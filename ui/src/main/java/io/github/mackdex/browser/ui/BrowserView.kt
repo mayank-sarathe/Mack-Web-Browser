@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.text.Editable
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -21,6 +23,7 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.view.isVisible
 import io.github.mackdex.browser.engine.BrowserEngine
@@ -39,6 +42,8 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
     private val tabs = mutableListOf<EngineTab>()
     private var current: EngineTab? = null
     private var desktopMode = prefs.getBoolean(PREF_DESKTOP, true)
+    private var userEditing = false     // true once the user types in the omnibox; page updates then leave the text alone
+    private var settingText = false
     private val loadingRequested = mutableSetOf<Int>() // tabs given a URL that has not reported it yet
 
     private val tabStrip = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.BOTTOM }
@@ -63,6 +68,12 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
     private val content = FrameLayout(context)
 
     init {
+        omnibox.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { if (!settingText) userEditing = true }
+        })
+        omnibox.setOnFocusChangeListener { _, focused -> if (!focused) userEditing = false }
         orientation = VERTICAL
         setBackgroundColor(Color.parseColor("#FFE4E7EF"))
         addView(tabScroll, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)))
@@ -101,7 +112,9 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
         return true
     }
 
-    fun openTab(url: String?, select: Boolean = true): EngineTab {
+    /** Opens a tab, or null (with a toast) at the [MAX_TABS] limit. */
+    fun openTab(url: String?, select: Boolean = true): EngineTab? {
+        if (tabs.size >= MAX_TABS) { Toast.makeText(context, "Tab limit reached ($MAX_TABS)", Toast.LENGTH_SHORT).show(); return null }
         val tab = engine.createTab(TabRequest(desktopMode = desktopMode), this)
         tab.view.visibility = GONE
         content.addView(tab.view)
@@ -179,7 +192,7 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
         security.isVisible = !blank
         security.setImageResource(if (UrlPolicy.isSecure(tab.url)) R.drawable.ic_lock else R.drawable.ic_lock_open)
         security.contentDescription = if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)" else "Not secure"
-        if (force || !omnibox.hasFocus()) omnibox.setText(if (blank) "" else tab.url)
+        if (force || !userEditing) { settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
     }
 
     private fun refreshStrip() {
@@ -211,8 +224,9 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
     }
 
     private fun submitOmnibox() {
-        val tab = current ?: openTab(null)
+        val tab = current ?: openTab(null) ?: return
         tab.loadUrl(UrlPolicy.resolveInput(omnibox.text.toString()))
+        userEditing = false
         omnibox.clearFocus()
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(omnibox.windowToken, 0)
         tab.view.requestFocus()
@@ -256,6 +270,7 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
         }
     }
     override fun onCreateTab(opener: EngineTab): EngineTab? = openTab(null)
+    override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { Toast.makeText(context, "Upgraded to https", Toast.LENGTH_SHORT).show() }
     override fun onCloseRequested(tab: EngineTab) = closeTab(tab)
 
     // ---- helpers ----
@@ -270,6 +285,7 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
     private companion object {
+        const val MAX_TABS = 12
         const val PREF_DESKTOP = "desktop_mode"
         const val PREF_SESSION = "session_urls"
         const val PREF_INDEX = "session_index"

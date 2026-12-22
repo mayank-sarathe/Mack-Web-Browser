@@ -20,6 +20,17 @@ object UrlPolicy {
         return scheme == "https" || scheme == "http"
     }
 
+    /** Loopback only. LAN addresses are not exempt: they get https like everything else (error page offers an escape). */
+    fun isLoopback(host: String): Boolean =
+        host.equals("localhost", true) || host.endsWith(".localhost", true) || host == "::1" || host == "[::1]" || host.startsWith("127.")
+
+    /** Plain http becomes https, except for loopback. Anything else is returned unchanged. */
+    fun upgradeToHttps(url: String): String {
+        if (!url.startsWith("http://", ignoreCase = true)) return url
+        val host = try { URI(url).host } catch (_: Exception) { null } ?: return url
+        return if (isLoopback(host)) url else "https://" + url.substring("http://".length)
+    }
+
     fun isSecure(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
 
     /** Turn omnibox text into a URL: a web address, or a search. Never produces a non-web scheme. */
@@ -27,8 +38,9 @@ object UrlPolicy {
         val text = input.trim()
         if (text.isEmpty()) return BLANK
         if (DANGEROUS.containsMatchIn(text)) return search(text)
-        if (HAS_HTTP_SCHEME.matches(text)) return text
-        if (LOCALHOST.matches(text) || IPV4.matches(text)) return "http://$text"
+        if (HAS_HTTP_SCHEME.matches(text)) return upgradeToHttps(text)
+        if (LOCALHOST.matches(text) || (IPV4.matches(text) && text.startsWith("127."))) return "http://$text"
+        if (IPV4.matches(text)) return "https://$text"
         if (HOST_LIKE.matches(text)) return "https://$text"
         return search(text)
     }

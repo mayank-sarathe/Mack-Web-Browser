@@ -5,7 +5,8 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
 
 ## Status
 - Pushed so far: `docs/BROWSER_IPC.md`, `assets/branding/mackdex-browser-icon.webp`.
-- Not started: Gradle project, native module, any source code.
+- Built: multi-module baseline (tabs, omnibox, desktop mode, hardened WebView, https upgrade, 12-tab limit), release-signed with the MackDex key, installed and launched on `99c68969`.
+- Not built: Meetings home, consent dialogs, sidebar, blocker, userscripts, downloads, screen-share shim and UI (see the contract doc).
 - MackDex side is done: `FrameService` (signature-gated), `WorkMode.kt` routing, download card.
   End-to-end IPC (caller check, settings switch, real stream) is **untested** until this app exists, signed with the MackDex key.
 
@@ -17,6 +18,9 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
   If real extensions become a hard requirement, switch to GeckoView, not a Chromium fork.
 - **Screen sharing:** a `getDisplayMedia` shim. MackDex's helper streams H.264 Annex-B over a pipe; the browser feeds a
   WebCodecs `VideoDecoder` in the page, draws to a canvas, and returns `canvas.captureStream()`. **Needs a spike first.**
+
+## MackDex contract and port backlog
+See [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md) (launch intents, https upgrade, screen-frame facts, and the status of every feature to port).
 
 ## Modules (start small)
 | Module | Role |

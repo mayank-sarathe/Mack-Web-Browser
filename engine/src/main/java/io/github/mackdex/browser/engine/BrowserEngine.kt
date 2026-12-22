@@ -30,6 +30,9 @@ interface TabListener {
     /** A page asked for a new window (user gesture only). Return the tab that should host it, or null to refuse. */
     fun onCreateTab(opener: EngineTab): EngineTab?
     fun onCloseRequested(tab: EngineTab)
+
+    /** A plain-http navigation was rewritten to https. */
+    fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) {}
 }
 
 interface EngineTab {

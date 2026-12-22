@@ -25,6 +25,8 @@ import io.github.mackdex.browser.engine.TabRequest
 import io.github.mackdex.browser.engine.UrlPolicy
 import java.io.ByteArrayInputStream
 
+private const val DOWNGRADE_SCHEME = "mdxhttp"
+
 internal class WebViewTab(
     override val id: Int,
     context: Context,
@@ -57,7 +59,26 @@ internal class WebViewTab(
     }
 
     override fun loadUrl(url: String) {
-        if (UrlPolicy.isNavigable(url)) webView.loadUrl(url)
+        if (!UrlPolicy.isNavigable(url)) return
+        val target = upgrade(url)
+        webView.loadUrl(target)
+    }
+
+    /** The http URL the user may choose to open after its https upgrade failed. Only our own error page can trigger it. */
+    private var downgradeOffer: String? = null
+    private var errorUrl: String? = null
+    private var lastUpgradeFrom = ""
+    private var lastUpgradeTo = ""
+
+    private fun openDowngrade(link: String) {
+        val wanted = try { java.net.URLDecoder.decode(link.substring(DOWNGRADE_SCHEME.length + 1), "UTF-8") } catch (_: Exception) { return }
+        if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; webView.loadUrl(wanted) }
+    }
+
+    private fun upgrade(url: String): String {
+        val https = UrlPolicy.upgradeToHttps(url)
+        if (https != url) { lastUpgradeFrom = url; lastUpgradeTo = https; listener.onHttpsUpgrade(this, url, https) }
+        return https
     }
     override fun goBack() = webView.goBack()
     override fun goForward() = webView.goForward()
@@ -84,17 +105,35 @@ internal class WebViewTab(
         webView.destroy()
     }
 
+    private fun esc(v: String) = v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
     private fun showErrorPage(failingUrl: String?, heading: String, detail: String) {
-        val safeUrl = (failingUrl ?: "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val safeUrl = esc(failingUrl ?: "")
+        downgradeOffer = null
+        var offer = ""
+        if (failingUrl != null && failingUrl.startsWith("https://", true) && failingUrl == lastUpgradeTo) {
+            downgradeOffer = lastUpgradeFrom
+            offer = """<p><a href="$DOWNGRADE_SCHEME:${esc(java.net.URLEncoder.encode(lastUpgradeFrom, "UTF-8"))}">Open the http version (not secure)</a></p>"""
+        }
         val html = """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-            <body style="font-family:sans-serif;margin:12vh 8vw;color:#1f2430;background:#f6f7fb">
-            <h2>$heading</h2><p>$detail</p><p style="color:#666;word-break:break-all">$safeUrl</p></body>"""
+            <title>${esc(heading)}</title><body style="font-family:sans-serif;margin:12vh 8vw;color:#1f2430;background:#f6f7fb">
+            <h2>$heading</h2><p>$detail</p>$offer<p style="color:#666;word-break:break-all">$safeUrl</p></body>"""
         webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", failingUrl)
+        errorUrl = failingUrl
+        if (failingUrl != null) { currentUrl = failingUrl; currentTitle = heading; listener.onUrlChanged(this, failingUrl); listener.onTitleChanged(this, heading) }
     }
 
     private inner class Client : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            !UrlPolicy.isNavigable(request.url.toString()) // refuse intent:, market:, file: ... (nothing leaves the browser)
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val target = request.url.toString()
+            if (target.startsWith("$DOWNGRADE_SCHEME:", true)) { openDowngrade(target); return true }
+            if (!UrlPolicy.isNavigable(target)) return true // refuse intent:, market:, file: ... (nothing leaves the browser)
+            if (request.isForMainFrame) {
+                val https = UrlPolicy.upgradeToHttps(target)
+                if (https != target) { view.post { loadUrl(target) }; return true }
+            }
+            return false
+        }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val target = request.url.toString()
@@ -140,6 +179,9 @@ internal class WebViewTab(
         }
 
         private fun updateUrl(url: String) {
+            // An error page is loaded as data and reports data:/about:blank; keep showing the failing address instead.
+            if (url.startsWith("data:") || (url == UrlPolicy.BLANK && errorUrl != null)) return
+            if (url != errorUrl) errorUrl = null
             if (url == currentUrl) return
             currentUrl = url
             listener.onUrlChanged(this@WebViewTab, url)

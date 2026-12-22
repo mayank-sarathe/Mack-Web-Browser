@@ -21,8 +21,10 @@ class UrlPolicyTest {
         assertEquals("https://example.com", UrlPolicy.resolveInput("example.com"))
         assertEquals("https://meet.google.com/abc-defg", UrlPolicy.resolveInput(" meet.google.com/abc-defg "))
         assertEquals("http://localhost:8080", UrlPolicy.resolveInput("localhost:8080"))
-        assertEquals("http://192.168.1.1", UrlPolicy.resolveInput("192.168.1.1"))
-        assertEquals("http://x.org/a", UrlPolicy.resolveInput("http://x.org/a"))
+        assertEquals("http://127.0.0.1:3000", UrlPolicy.resolveInput("127.0.0.1:3000"))
+        assertEquals("https://192.168.1.1", UrlPolicy.resolveInput("192.168.1.1"))
+        assertEquals("https://x.org/a", UrlPolicy.resolveInput("http://x.org/a"))
+        assertEquals("http://localhost:8080/x", UrlPolicy.resolveInput("http://localhost:8080/x"))
     }
 
     @Test fun dangerousAndPlainTextBecomeSearches() {
@@ -30,6 +32,16 @@ class UrlPolicyTest {
         for (u in listOf("javascript:alert(document.cookie)", "file:///etc/passwd", "DATA:text/html,x", "intent://x#Intent;end"))
             assertTrue(u, UrlPolicy.resolveInput(u).startsWith(UrlPolicy.SEARCH_TEMPLATE))
         assertEquals(UrlPolicy.BLANK, UrlPolicy.resolveInput("   "))
+    }
+
+    @Test fun httpIsUpgradedExceptLoopback() {
+        assertEquals("https://example.com/a?b=1", UrlPolicy.upgradeToHttps("http://example.com/a?b=1"))
+        assertEquals("https://example.com", UrlPolicy.upgradeToHttps("HTTP://example.com"))
+        assertEquals("http://localhost:3000/", UrlPolicy.upgradeToHttps("http://localhost:3000/"))
+        assertEquals("http://127.0.0.1/", UrlPolicy.upgradeToHttps("http://127.0.0.1/"))
+        assertEquals("http://app.localhost/", UrlPolicy.upgradeToHttps("http://app.localhost/"))
+        assertEquals("https://a.b", UrlPolicy.upgradeToHttps("https://a.b"))
+        assertEquals("https://192.168.0.1/", UrlPolicy.upgradeToHttps("http://192.168.0.1/"))
     }
 
     @Test fun secureDetection() {

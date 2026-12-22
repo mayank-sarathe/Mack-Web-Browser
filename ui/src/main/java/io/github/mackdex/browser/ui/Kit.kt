@@ -134,7 +134,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
 
     /** The engine's logo as a drawable (bundled mark, or the cached site icon for a custom engine); null while a custom engine has none yet. */
     fun engineDrawable(e: io.github.mackdex.browser.engine.SearchEngine): Drawable? {
-        BrandIcons.engine(e)?.let { return it }
+        BrandIcons.engine(context, e)?.let { return it }
         val host = Regex("^https?://([^/?#:]+)").find(e.template)?.groupValues?.get(1).orEmpty().removePrefix("www.")
         val store = FaviconStore.shared ?: return null
         store.request(host)
@@ -143,7 +143,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
 
     /** A search engine's logo: the bundled brand mark for built-in engines, the site's icon for custom ones. */
     fun engineIcon(e: io.github.mackdex.browser.engine.SearchEngine, sizeDp: Int = 28): View {
-        BrandIcons.engine(e)?.let { d -> return ImageView(context).apply { setImageDrawable(d); layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)); contentDescription = e.name } }
+        BrandIcons.engine(context, e)?.let { d -> return ImageView(context).apply { setImageDrawable(d); layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)); contentDescription = e.name } }
         val host = Regex("^https?://([^/?#:]+)").find(e.template)?.groupValues?.get(1).orEmpty().ifEmpty { e.name }
         return siteIcon(host, sizeDp)
     }

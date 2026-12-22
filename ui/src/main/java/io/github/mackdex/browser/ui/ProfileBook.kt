@@ -57,6 +57,11 @@ class ProfileBook(private val context: Context) {
         list[i] = list[i].copy(name = name.trim().ifEmpty { list[i].name }.take(24)); save()
     }
 
+    fun setColor(id: String, color: Int) {
+        val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return
+        list[i] = list[i].copy(color = color); save()
+    }
+
     fun remove(id: String) { if (id != DEFAULT) { list.removeAll { it.id == id }; avatarFile(id).delete(); save() } }
 
     /** SharedPreferences name for per-profile data (bookmarks, history, session). Default keeps its original names. */

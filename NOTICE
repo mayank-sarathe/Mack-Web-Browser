@@ -22,3 +22,11 @@ Bundled filter lists (shields/src/main/assets/filters, unmodified, downloaded 20
   EasyPrivacy     https://easylist.to/easylist/easyprivacy.txt     GPLv3+ or CC BY-SA 3.0 (the EasyList authors)
   We use them under CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). The files carry their own headers and are unchanged.
 
+
+Brand artwork (Step 5.5)
+------------------------
+The search-engine and meeting-service icons in ui/src/main/res/drawable-nodpi/brand_*.png are the vendors' own app icons (Google, Google Meet,
+Microsoft Bing, Microsoft Teams, Zoom, Discord, Zoho Meeting, Cisco Webex, Jitsi Meet, Brave, DuckDuckGo, Startpage, Ecosia), taken at 256 px from
+each app's public App Store listing artwork and rounded to a 192 px tile. They are trademarks and artwork of their respective owners and are used
+only to identify those services inside this browser (nominative use); they are NOT covered by this project's GPL-3 licence. No affiliation or
+endorsement is implied. To remove or replace an icon, delete or overwrite the matching file; the code falls back to a coloured letter.

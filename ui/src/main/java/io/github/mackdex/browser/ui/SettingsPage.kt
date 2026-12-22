@@ -7,6 +7,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -47,6 +48,11 @@ interface SettingsHost {
     fun addProfile(name: String)
     fun renameProfile(id: String, name: String)
     fun removeProfile(id: String)
+    val webAccounts: AccountSessionManager
+    fun connectWeb(profileId: String, p: WebProvider)
+    fun disconnectWeb(profileId: String, p: WebProvider)
+    fun clearProfileSignIns(id: String)
+    fun setProfileColor(id: String, color: Int)
     fun browseAsGuest()
 
     fun openDownloads()
@@ -299,15 +305,29 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
     private fun profileEntries(): List<Entry> {
         val out = ArrayList<Entry>()
         out += Entry("local only no sync account") { note("Profiles live on this device. Signing in with Google, Microsoft or Apple adds your name, email and photo to a profile; cloud sync is not configured, so nothing is uploaded or synced. Each profile keeps its own cookies, logins, history, bookmarks, tabs, Shields modes and site permissions.") }
-        for (p in host.profiles.all()) out += Entry("profile ${p.name}") {
+        for (p in host.profiles.all()) out += Entry("profile ${p.name} ${p.account?.email.orEmpty()} account google microsoft apple sign in rename avatar color clear remove switch") {
             val active = host.profiles.activeId == p.id && !host.profiles.isGuest
-            val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            if (active) actions.addView(kit.text("Active", 12f, kit.accent, true).apply { setPadding(kit.dp(8), 0, kit.dp(8), 0) })
-            else actions.addView(kit.smallButton("Switch", primary = true) { host.switchProfile(p.id); refresh() })
-            if (p.id != ProfileBook.DEFAULT && !active) actions.addView(kit.smallButton("Remove", danger = true) { host.removeProfile(p.id); refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginStart = kit.dp(6) })
-            kit.row(kit.profileAvatar(p.name, p.color, host.profiles.avatarFile(p.id), 36, if (p.account != null) p.color else 0), p.name, (if (active) "Current profile" else "Local profile") + (p.account?.let { " · ${it.provider} · ${it.email.ifBlank { it.name }}" } ?: ""), actions) {
-                host.prompt("Rename profile", p.name) { n -> host.renameProfile(p.id, n); refresh() }
+            val box = kit.card()
+            box.addView(kit.row(kit.profileAvatar(p.name, p.color, host.profiles.avatarFile(p.id), 40, if (p.account != null) p.color else 0), p.name,
+                (if (active) "Current profile" else "Profile") + (p.account?.let { " · ${it.provider} · ${it.email.ifBlank { it.name }}" } ?: " · Not signed in"),
+                if (active) kit.text("Active", 12f, kit.accent, true) else null))
+            box.addView(kit.hairline(12))
+            WebProvider.entries.forEach { wp ->
+                val on = host.webAccounts.state(p.id, wp) == WebSessionState.SESSION_ACTIVE
+                val mark = android.widget.ImageView(context).apply { setImageDrawable(ProviderMarks.of(context, wp, kit.dark)); layoutParams = LinearLayout.LayoutParams(kit.dp(24), kit.dp(24)) }
+                box.addView(kit.row(mark, if (on) "${wp.label} connected" else "${wp.label} not connected", if (on) "Signed in on this profile only" else "Opens ${wp.label}\u2019s real sign-in page in this profile",
+                    if (on) kit.smallButton("Disconnect", danger = true) { host.disconnectWeb(p.id, wp); refresh() } else kit.smallButton("Connect", primary = true) { host.connectWeb(p.id, wp) }))
             }
+            box.addView(kit.hairline(12))
+            val acts = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), kit.dp(8), kit.dp(12), kit.dp(10)) }
+            fun add(v: View) { acts.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginEnd = kit.dp(6) }) }
+            if (!active) add(kit.smallButton("Switch", primary = true) { host.switchProfile(p.id); refresh() })
+            add(kit.smallButton("Rename") { host.prompt("Rename profile", p.name) { n -> host.renameProfile(p.id, n); refresh() } })
+            add(kit.smallButton("Color") { val cs = ProfileBook.COLORS; host.setProfileColor(p.id, cs[(cs.indexOf(p.color) + 1) % cs.size]); refresh() })
+            add(kit.smallButton("Clear sign-ins", danger = true) { host.clearProfileSignIns(p.id); refresh() })
+            if (p.id != ProfileBook.DEFAULT && !active) add(kit.smallButton("Remove", danger = true) { host.removeProfile(p.id); refresh() })
+            box.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(acts) })
+            box
         }
         out += Entry("add new profile") { kit.row(kit.icon("userAdd", kit.accent), "Add profile", "A separate set of cookies, logins and bookmarks", chevron()) { host.prompt("New profile", "") { n -> host.addProfile(n); refresh() } } }
         out += Entry("guest browse as guest ephemeral private") { kit.row(kit.icon("guest", kit.mute), "Browse as guest", "Nothing is kept when you leave the guest session", chevron()) { host.browseAsGuest() } }

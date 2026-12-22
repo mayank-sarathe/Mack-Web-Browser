@@ -212,7 +212,7 @@ class OmniboxController(
     fun engineJson(): JSONObject = search.default.let { e ->
         val host = Regex("^https?://([^/?#:]+)").find(e.template)?.groupValues?.get(1).orEmpty()
         JSONObject().put("name", e.name).put("color", String.format("#%06x", e.color and 0xFFFFFF)).put("keyword", e.keyword)
-            .put("svg", io.github.mackdex.browser.engine.BrandMarks.ENGINES[e.id]?.takeIf { e.builtIn }?.svg() ?: JSONObject.NULL)
+            .put("img", (if (e.builtIn) BrandIcons.dataUrl(context, e.id) else null) ?: JSONObject.NULL)
             .put("icon", if (e.builtIn) JSONObject.NULL else FaviconStore.shared?.also { it.request(host.removePrefix("www.")) }?.dataUrl(host.removePrefix("www.")) ?: JSONObject.NULL)
     }
 

@@ -209,7 +209,8 @@ internal class WebViewTab(
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
                 lastTouchX = ev.x; lastTouchY = ev.y
                 // A mouse right-click: let the WebView see the press first so its hit test is current, then ask.
-                if (ev.buttonState and MotionEvent.BUTTON_SECONDARY != 0) { val x = ev.x; val y = ev.y; webView.postDelayed({ requestContext(x, y, mouse = true) }, 40) }
+                // On a map page the right-click belongs to the page: Google Maps drops its own pin and shows its own coordinate menu.
+                if (ev.buttonState and MotionEvent.BUTTON_SECONDARY != 0 && !passThroughContext()) { val x = ev.x; val y = ev.y; webView.postDelayed({ requestContext(x, y, mouse = true) }, 40) }
             }
             false
         }
@@ -223,10 +224,14 @@ internal class WebViewTab(
     }
 
     /** Called by the chrome for keyboard-triggered menus (Shift+F10, Menu key): the menu opens where the pointer last was. */
-    override fun requestContextMenuAtLastPoint() = requestContext(lastTouchX, lastTouchY, mouse = true)
+    override fun requestContextMenuAtLastPoint() { lastMenuViaKeyboard = true; try { requestContext(lastTouchX, lastTouchY, mouse = true) } finally { lastMenuViaKeyboard = false } }
+    private var lastMenuViaKeyboard = false
+
+    private fun passThroughContext() = io.github.mackdex.browser.engine.ContextPolicy.passesThrough(webView.url)
 
     private fun requestContext(x: Float, y: Float, mouse: Boolean) {
         if (isSleeping || destroyed) return
+        if (passThroughContext() && lastMenuViaKeyboard.not()) return
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastMenuAt < 350) return // a press can report both a right-click and a long-press
         lastMenuAt = now

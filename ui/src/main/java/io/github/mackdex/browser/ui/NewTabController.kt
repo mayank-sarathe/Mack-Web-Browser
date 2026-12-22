@@ -90,7 +90,7 @@ class NewTabController(
         host.pickFiles(listOf("image/*"), false) { uris ->
             val uri = uris?.firstOrNull() ?: return@pickFiles
             Thread {
-                val ok = try { copyScaled(Uri.parse(uri), imageFile()) } catch (_: Exception) { false }
+                val ok = try { copyScaled(Uri.parse(uri), imageFile()) } catch (e: Throwable) { android.util.Log.w("NewTab", "background copy failed", e); false }
                 signals.ui.post {
                     if (ok) { data.setBackground(activeProfile(), NewTabBackground.IMAGE); push(tab) } else signals.toast("Could not use that picture")
                 }
@@ -100,7 +100,7 @@ class NewTabController(
 
     private fun copyScaled(uri: Uri, out: File): Boolean {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return false
+        (context.contentResolver.openInputStream(uri) ?: return false).use { BitmapFactory.decodeStream(it, null, opts) } // bounds only: the bitmap is null by design
         if (opts.outWidth <= 0) return false
         var sample = 1; while (maxOf(opts.outWidth, opts.outHeight) / sample > 2400) sample *= 2
         val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return false

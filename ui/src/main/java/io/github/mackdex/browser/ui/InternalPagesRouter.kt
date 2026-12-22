@@ -39,10 +39,10 @@ class InternalPagesRouter(
         val plan = InternalRouting.plan(model.tabs.map { TabRef(it.id, it.url) }, model.current?.id, page)
         return when (plan) {
             is InternalPlan.Switch -> model.byId(plan.tabId)?.also { t ->
-                if (section != null) source.show(page, section)
+                if (section != null) { source.show(page, section); (t as? InternalTab)?.fragment = section }
                 tabs.select(t)
             }
-            is InternalPlan.Open -> tabs.openTab(if (section == null) page.url else "${page.url}/$section", insertAt = plan.index)
+            is InternalPlan.Open -> tabs.openTab(if (section == null) page.url else "${page.url}#$section", insertAt = plan.index)
         }
     }
 
@@ -64,7 +64,7 @@ class InternalPagesRouter(
                 val at = model.tabs.indexOf(tab)
                 tabs.openTab(url.takeIf { it != io.github.mackdex.browser.engine.UrlPolicy.BLANK }, insertAt = if (at < 0) null else at + 1)
                 tabs.closeTab(tab)
-            })
+            }).also { it.fragment = section }
     }
 
     /** Closes the tab showing [page], if there is one (the page's own close button). */

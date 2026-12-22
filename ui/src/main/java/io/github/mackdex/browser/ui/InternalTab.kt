@@ -17,7 +17,9 @@ class InternalTab(
     override val id: Int, val page: InternalPage, override val view: View, override val favicon: Bitmap?,
     private val onShow: () -> Unit, private val onDispose: () -> Unit, private val onNavigateAway: (InternalTab, String) -> Unit,
 ) : EngineTab {
-    override val url: String get() = page.url
+    /** The section shown, as the address fragment: `mackdex://settings#profiles`. */
+    var fragment: String? = null
+    override val url: String get() = fragment?.let { "${page.url}#$it" } ?: page.url
     override val title: String get() = page.title
     override val progress = 100
     override val canGoBack = false

@@ -119,11 +119,24 @@ class FaviconTest {
 }
 
 class BrandMarksTest {
-    @Test fun everyBuiltInEngineHasALogo() { for (e in SearchEngines.BUILT_IN) assertNotNull("logo for ${e.id}", BrandMarks.ENGINES[e.id]) }
+    @Test fun everyBuiltInEngineHasALogo() { for (e in SearchEngines.BUILT_IN) assertTrue("logo for ${e.id}", e.id in BrandMarks.ENGINE_IDS) }
     @Test fun everyMeetingTileHasALogo() {
         for (n in listOf("Google Meet", "Teams", "Zoom", "Discord", "Zoho Meeting", "Webex", "Jitsi Meet", "meet.jit.si", "meeting.zoho.in", "web.webex.com", "teams.microsoft.com"))
-            assertNotNull(n, BrandMarks.meetingFor(n))
-        assertEquals(7, BrandMarks.MEETINGS.size)
+            assertTrue(n, BrandMarks.meetingFor(n) in BrandMarks.MEETING_IDS)
+        assertEquals(7, BrandMarks.MEETING_IDS.size)
     }
-    @Test fun svgIsWellFormed() { assertTrue(BrandMarks.ENGINES.getValue("google").svg().startsWith("<svg")); assertTrue(BrandMarks.HEART.paths.single().fill == 0xFFE53935.toInt()) }
+    @Test fun heartIsSolidRed() { assertTrue(BrandMarks.HEART.paths.single().fill == 0xFFE53935.toInt()) }
+}
+
+class ContextPolicyTest {
+    @Test fun mapsOwnTheirContextMenu() {
+        assertTrue(ContextPolicy.passesThrough("https://www.google.com/maps/@28.6,77.2,15z"))
+        assertTrue(ContextPolicy.passesThrough("https://www.openstreetmap.org/#map=17/28.6/77.2"))
+        assertTrue(ContextPolicy.passesThrough("https://maps.app.goo.gl/abc"))
+    }
+    @Test fun otherPagesKeepTheBrowserMenu() {
+        assertFalse(ContextPolicy.passesThrough("https://example.com/"))
+        assertFalse(ContextPolicy.passesThrough("https://www.google.com/search?q=maps"))
+        assertFalse(ContextPolicy.passesThrough(null))
+    }
 }

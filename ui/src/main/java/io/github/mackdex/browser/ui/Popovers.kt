@@ -136,102 +136,114 @@ class ProfileActions(
     val onConnectWeb: (WebProvider) -> Unit = {}, val onDisconnectWeb: (WebProvider) -> Unit = {},
 )
 
-/** The profile card under the toolbar avatar: identity header, quick tiles, profile switcher, account sign-in. Local only: it says so. */
+/**
+ * The profile card under the toolbar avatar, on a 4 dp grid: identity banner (photo or monogram, name, provider pill, email), the account
+ * actions, a 2 x 2 grid of shortcuts, the profile switcher. Signing in opens the provider's real page in a tab of this profile.
+ */
 class ProfileCard(private val context: Context, private val kit: Kit) {
     private var window: PopupWindow? = null
     fun dismiss() { window?.dismiss() }
 
+    private fun lp(w: Int = ViewGroup.LayoutParams.MATCH_PARENT, h: Int = ViewGroup.LayoutParams.WRAP_CONTENT) = LinearLayout.LayoutParams(w, h)
+
+    private fun providerBadge(p: WebProvider, size: Int): View = android.widget.ImageView(context).apply {
+        setImageDrawable(ProviderMarks.of(context, p, kit.dark)); setPadding(kit.dp(size / 5), kit.dp(size / 5), kit.dp(size / 5), kit.dp(size / 5))
+        background = kit.shape(if (p == WebProvider.APPLE && kit.dark) 0xFF2A2A2E.toInt() else Color.WHITE, kit.dp(size / 3), kit.line)
+        layoutParams = LinearLayout.LayoutParams(kit.dp(size), kit.dp(size))
+    }
+
     fun show(host: View, anchor: View, book: ProfileBook, auth: AuthManager?, web: AccountSessionManager?, touchLayout: Boolean, bottomOffset: Int, maxHeight: Int, act: ProfileActions) {
-        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), kit.dp(12), kit.dp(12), kit.dp(14)) }
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), kit.dp(12), kit.dp(12), kit.dp(12)) }
         val a = book.active
         val acct = a.account
-        // Header card
-        val head = kit.card(14).apply { background = kit.shape(kit.surfaceCard, kit.radius, kit.line); elevation = kit.dp(1).toFloat() }
+        val signedProvider = WebProvider.entries.firstOrNull { it.label == acct?.provider }
+
+        // Identity banner
+        val head = kit.card(16).apply { background = kit.shape(kit.surfaceCard, kit.radius, kit.line); elevation = kit.dp(1).toFloat() }
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(kit.profileAvatar(a.name, a.color, book.avatarFile(a.id), 60, if (acct != null) kit.accent else 0), LinearLayout.LayoutParams(kit.dp(60), kit.dp(60)).apply { marginEnd = kit.dp(14) })
+        top.addView(kit.profileAvatar(a.name, a.color, book.avatarFile(a.id), 64, if (acct != null) kit.accent else 0), LinearLayout.LayoutParams(kit.dp(64), kit.dp(64)).apply { marginEnd = kit.dp(16) })
         val t = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        t.addView(kit.text(a.name, 18f, kit.ink, true, 1))
-        val sub = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(3), 0, 0) }
-        sub.addView(kit.badge(when { book.isGuest -> "Guest"; acct != null -> acct.provider; else -> "Local" }, if (acct != null) kit.accent else kit.mute, if (acct != null) kit.accentSoft else kit.surfacePill))
-        if (acct != null && acct.email.isNotBlank()) sub.addView(kit.text(acct.email, 12f, kit.mute, false, 1).apply { setPadding(kit.dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        t.addView(sub)
+        t.addView(kit.text(if (acct != null && acct.name.isNotBlank()) acct.name else a.name, 18f, kit.ink, true, 1))
+        val pill = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(4), 0, 0) }
+        pill.addView(kit.badge(when { book.isGuest -> "Guest"; acct != null -> acct.provider; else -> "Not signed in" }, if (acct != null) kit.accent else kit.mute, if (acct != null) kit.accentSoft else kit.surfacePill))
+        t.addView(pill)
+        if (acct != null && acct.email.isNotBlank()) t.addView(kit.text(acct.email, 12.5f, kit.mute, false, 1).apply { setPadding(0, kit.dp(4), 0, 0) })
+        else t.addView(kit.text(if (book.isGuest) "Nothing is saved" else "Profile: ${a.name}", 12.5f, kit.mute, false, 1).apply { setPadding(0, kit.dp(4), 0, 0) })
         top.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(top)
-        head.addView(kit.text(when { book.isGuest -> "Guest session. Nothing is saved when you leave."; acct != null -> "Signed in · Local profile (Cloud sync not configured)"; else -> "Local profile · stays on this device" }, 11.5f, kit.mute).apply { setPadding(0, kit.dp(10), 0, 0) })
-        val actions = LinearLayout(context).apply { setPadding(0, kit.dp(10), 0, 0) }
-        if (acct != null) actions.addView(kit.smallButton("Sign out") { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginEnd = kit.dp(8) })
-        actions.addView(kit.smallButton("Manage", primary = false) { dismiss(); act.onManage() })
-        if (!book.isGuest) head.addView(actions)
+        if (!book.isGuest) {
+            val actions = LinearLayout(context).apply { setPadding(0, kit.dp(12), 0, 0) }
+            actions.addView(kit.smallButton("Manage profiles", primary = true) { dismiss(); act.onManage() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)).apply { marginEnd = kit.dp(8) })
+            if (acct != null) actions.addView(kit.smallButton("Sign out", primary = false) { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)))
+            head.addView(actions)
+        }
         col.addView(head)
 
-        // Quick tiles
-        val tiles = LinearLayout(context).apply { setPadding(0, kit.dp(12), 0, 0) }
-        listOf(Triple("key", "Passwords", "autofill"), Triple("history", "History", "history"), Triple("download", "Downloads", "downloads"), Triple("settings", "Settings", "settings")).forEachIndexed { i, (ic, label, key) ->
-            val tile = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, kit.dp(10), 0, kit.dp(8))
-                background = kit.ripple(kit.shape(kit.surfaceCard, kit.radius, kit.line)); isClickable = true; isFocusable = true
-                setOnClickListener { dismiss(); act.onTile(key) }
+        // Sign in / connected accounts
+        if (!book.isGuest && web != null) {
+            val connected = WebProvider.entries.filter { web.state(a.id, it) == WebSessionState.SESSION_ACTIVE }
+            col.addView(kit.section(if (connected.isEmpty()) "Sign in" else "Accounts"))
+            val box = kit.card()
+            WebProvider.entries.forEachIndexed { i, p ->
+                val on = p in connected
+                val trailing: View? = if (on) kit.smallButton("Disconnect", danger = true) { dismiss(); act.onDisconnectWeb(p) } else null
+                val r = kit.row(providerBadge(p, 32), if (on) "${p.label} account" else "Sign in with ${p.label}", if (on) "Signed in · stays in this profile" else "Opens ${p.label}\u2019s sign-in page here", trailing) { dismiss(); act.onConnectWeb(p) }
+                if (on) ((r.getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView)?.setTextColor(kit.ok)
+                if (i > 0) box.addView(kit.hairline(56)); box.addView(r)
             }
-            tile.addView(kit.icon(ic, kit.accent, 22), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)).apply { bottomMargin = kit.dp(4) })
-            tile.addView(kit.text(label, 11.5f, kit.ink, false, 1))
-            tiles.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = kit.dp(8) })
+            col.addView(box)
         }
-        col.addView(tiles)
+
+        // 2 x 2 shortcuts
+        col.addView(kit.section("Quick access"))
+        val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val items = listOf(Triple("key", "Passwords & Autofill", "autofill"), Triple("history", "History", "history"), Triple("download", "Downloads", "downloads"), Triple("settings", "Settings", "settings"))
+        items.chunked(2).forEachIndexed { ri, pair ->
+            val rowV = LinearLayout(context)
+            pair.forEachIndexed { ci, (ic, label, key) ->
+                val cell = LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), 0, kit.dp(8), 0)
+                    background = kit.ripple(kit.shape(kit.surfaceCard, kit.radius, kit.line)); isClickable = true; isFocusable = true
+                    setOnClickListener { dismiss(); act.onTile(key) }
+                }
+                cell.addView(kit.icon(ic, kit.accent, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(8) })
+                cell.addView(kit.text(label, 12.5f, kit.ink, false, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                rowV.addView(cell, LinearLayout.LayoutParams(0, kit.dp(52), 1f).apply { if (ci > 0) marginStart = kit.dp(8) })
+            }
+            grid.addView(rowV, lp().apply { if (ri > 0) topMargin = kit.dp(8) })
+        }
+        col.addView(grid)
 
         // Switch profile
-        col.addView(kit.section("Switch profile"))
+        col.addView(kit.section("Profiles"))
         val list = kit.card()
         if (book.isGuest) list.addView(kit.row(kit.icon("user", kit.ink), "Leave guest session", "Back to ${book.all().first().name}", null) { dismiss(); act.onSwitch(ProfileBook.DEFAULT) })
         book.all().forEachIndexed { i, p ->
             val active = p.id == book.activeId && !book.isGuest
             if (i > 0 || book.isGuest) list.addView(kit.hairline(52))
-            list.addView(kit.row(kit.profileAvatar(p.name, p.color, book.avatarFile(p.id), 32, if (p.account != null) p.color else 0), p.name, if (active) "Current profile" else p.account?.let { "${it.provider} · ${it.email.ifBlank { it.name }}" } ?: "Local",
+            list.addView(kit.row(kit.profileAvatar(p.name, p.color, book.avatarFile(p.id), 32, if (p.account != null) p.color else 0), p.name, if (active) "Current profile" else p.account?.let { "${it.provider} · ${it.email.ifBlank { it.name }}" } ?: "Not signed in",
                 if (active) kit.icon("check", kit.accent, 18) else null) { dismiss(); if (!active) act.onSwitch(p.id) })
         }
         col.addView(list)
 
-        // Web accounts: real sign-in pages, kept in this profile only
-        if (!book.isGuest && web != null) {
-            col.addView(kit.section("Web accounts"))
-            col.addView(kit.text("Android keeps this browser\u2019s sessions apart from Gmail and your other apps, so each profile signs in once here.", 11.5f, kit.mute).apply { setPadding(kit.dp(4), 0, kit.dp(4), kit.dp(8)) })
-            val webCard = kit.card()
-            WebProvider.entries.forEachIndexed { i, p ->
-                val st = web.state(a.id, p)
-                val letter = TextView(context).apply { text = p.label.take(1); gravity = Gravity.CENTER; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); textSize = 13f
-                    background = kit.shape(p.brand, kit.dp(8)); layoutParams = LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)) }
-                val trailing: View? = if (st == WebSessionState.SESSION_ACTIVE) kit.smallButton("Disconnect", danger = true) { dismiss(); act.onDisconnectWeb(p) } else null
-                val title = if (st == WebSessionState.NOT_CONNECTED) "Connect ${p.label} Account" else if (st == WebSessionState.SESSION_ACTIVE) "${p.label} account" else "Reconnect ${p.label} Account"
-                val sub = web.pillText(a.id, p) ?: "Opens the real sign-in page; stays in this profile"
-                val r = kit.row(letter, title, sub, trailing) { dismiss(); act.onConnectWeb(p) }
-                if (st == WebSessionState.SESSION_ACTIVE) ((r.getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView)?.setTextColor(kit.ok)
-                if (i > 0) webCard.addView(kit.hairline(52)); webCard.addView(r)
-            }
-            col.addView(webCard)
-        }
-
-        // Accounts
+        // Native identity sign-in: only when a client ID is configured
         val anyIdentity = Provider.entries.any { auth?.available(it) == true }
-        val accts = kit.card()
-        if (anyIdentity) col.addView(kit.section(if (acct == null) "Sign in" else "Another account"))
-        fun providerRow(p: Provider, newProfile: Boolean, last: Boolean) {
-            val ok = auth?.available(p) == true
-            val letter = TextView(context).apply { text = p.label.take(1); gravity = Gravity.CENTER; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); textSize = 13f
-                background = kit.shape(when (p) { Provider.GOOGLE -> 0xFF4285F4.toInt(); Provider.MICROSOFT -> 0xFF2F2F2F; Provider.APPLE -> 0xFF111111 }.toInt(), kit.dp(8)); layoutParams = LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)) }
-            val r = kit.row(letter, "Continue with ${p.label}", if (ok) "Local profile, no cloud sync" else "Add client ID in oauth.properties to enable", null) { if (ok) { dismiss(); act.onSignIn(p, newProfile) } else android.widget.Toast.makeText(context, "${p.label} sign-in needs a client ID in oauth.properties (see oauth.properties.example)", android.widget.Toast.LENGTH_LONG).show() }
-            r.alpha = if (ok) 1f else .6f
-            accts.addView(r); if (!last) accts.addView(kit.hairline(52))
+        if (anyIdentity) {
+            col.addView(kit.section(if (acct == null) "Sign in with Android" else "Another account"))
+            val accts = kit.card()
+            val ready = Provider.entries.filter { auth?.available(it) == true }
+            ready.forEachIndexed { i, p ->
+                val wp = WebProvider.entries.first { it.label == p.label }
+                accts.addView(kit.row(providerBadge(wp, 32), "Continue with ${p.label}", "Android account sheet", null) { dismiss(); act.onSignIn(p, acct != null || book.isGuest) })
+                if (i < ready.lastIndex) accts.addView(kit.hairline(56))
+            }
+            col.addView(accts)
         }
-        val all = Provider.entries
-        if (acct == null && !book.isGuest) all.forEachIndexed { i, p -> providerRow(p, false, i == all.lastIndex) }
-        else if (acct != null) all.forEachIndexed { i, p -> providerRow(p, true, i == all.lastIndex) }
-        else all.forEachIndexed { i, p -> providerRow(p, true, i == all.lastIndex) }
-        if (anyIdentity) col.addView(accts)
 
         col.addView(kit.card().apply {
-            (layoutParams as? LinearLayout.LayoutParams)
             addView(kit.row(kit.icon("userAdd", kit.ink), "Create local profile", null, null) { dismiss(); act.onNewLocal() })
             if (!book.isGuest) { addView(kit.hairline(52)); addView(kit.row(kit.icon("guest", kit.ink), "Browse as guest", "Cleared when you leave", null) { dismiss(); act.onGuest() }) }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12) })
+        }, lp().apply { topMargin = kit.dp(12) })
 
         val scroll = CappedScroll(context).apply { addView(col); maxHeightPx = maxHeight }
         val card = android.widget.FrameLayout(context).apply {

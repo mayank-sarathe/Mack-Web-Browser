@@ -19,7 +19,7 @@ enum class WebProvider(
         listOf("https://accounts.google.com/", "https://www.google.com/", "https://myaccount.google.com/"),
         listOf("https://accounts.google.com/", "https://www.google.com/", "https://google.com/", "https://myaccount.google.com/", "https://mail.google.com/",
             "https://meet.google.com/", "https://docs.google.com/", "https://drive.google.com/", "https://accounts.youtube.com/", "https://www.youtube.com/"), 0xFF4285F4.toInt()),
-    MICROSOFT("Microsoft", "https://login.microsoftonline.com/",
+    MICROSOFT("Microsoft", "https://account.microsoft.com/",
         setOf("ESTSAUTH", "ESTSAUTHPERSISTENT", "ESTSAUTHLIGHT", "MSPAuth", "RPSSecAuth", "MSPOK"),
         listOf("https://login.microsoftonline.com/", "https://login.live.com/"),
         listOf("https://login.microsoftonline.com/", "https://login.live.com/", "https://account.live.com/", "https://teams.microsoft.com/",

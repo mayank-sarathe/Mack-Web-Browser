@@ -31,6 +31,8 @@ class ProfileSession(
     var store = BrowserStore(context, profiles.suffix())
         private set
     var auth: AuthManager? = null
+    /** Reads the signed-in name, email and photo from the provider's account page and puts them on the active profile. */
+    val scraper = AccountScraper(profiles, accounts) { listener.profileChanged(); listener.refreshSettings() }
     private fun toast(t: String) = signals.toast(t)
 
     /** Site permissions and Shields modes belong to the active profile. */
@@ -94,6 +96,8 @@ class ProfileSession(
     }
 
     /** Opens the provider's real sign-in page in a tab of the active profile. The session then lives in that profile's cookie jar. */
+    fun connectWebFor(profileId: String, p: WebProvider) { if (profileId != profiles.activeId || profiles.isGuest) switchProfile(profileId); connectWeb(p) }
+
     fun connectWeb(p: WebProvider) {
         if (profiles.isGuest) { toast("Guest sessions keep nothing. Create or pick a profile to connect ${p.label}."); return }
         accounts.markConnected(profiles.activeId, p)
@@ -129,7 +133,7 @@ class ProfileSession(
             onSwitch = { switchProfile(it) },
             onNewLocal = { kit.prompt("New local profile", "") { n -> addProfile(n) } },
             onGuest = { browseAsGuest() },
-            onManage = { listener.openSettings(SettingsPage.Section.PROFILES) },
+            onManage = { listener.openSettings(SettingsPage.Section.PROFILES) }, // mackdex://settings#profiles
             onSignIn = { prov, newProfile ->
                 val target = if (newProfile || profiles.isGuest) null else profiles.activeId
                 if (prov == Provider.GOOGLE && auth?.available(prov) == true) {

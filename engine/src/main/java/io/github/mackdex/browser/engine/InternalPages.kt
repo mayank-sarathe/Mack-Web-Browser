@@ -25,7 +25,10 @@ enum class InternalPage(val host: String, val title: String) {
         fun section(url: String?): String? {
             val u = url?.trim()?.lowercase() ?: return null
             if (!u.startsWith("$SCHEME://")) return null
-            return u.removePrefix("$SCHEME://").substringBefore('?').substringBefore('#').substringAfter('/', "").substringBefore('/').ifEmpty { null }
+            val rest = u.removePrefix("$SCHEME://")
+            val path = rest.substringBefore('?').substringBefore('#').substringAfter('/', "").substringBefore('/')
+            // `mackdex://settings#profiles` and `mackdex://settings/profiles` name the same section.
+            return path.ifEmpty { rest.substringAfter('#', "").substringBefore('?').substringBefore('/').ifEmpty { null } }
         }
 
         fun isInternal(url: String?) = parse(url) != null

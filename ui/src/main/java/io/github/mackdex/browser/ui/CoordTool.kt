@@ -134,7 +134,10 @@ return JSON.stringify(o)}catch(e){return '{}'}})()"""
         val url = host.currentTab?.url
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(14), kit.dp(16), kit.dp(14)) }
         col.addView(kit.text("Coordinates", 17f, kit.ink, true))
-        col.addView(kit.text("Copied exactly as the map shows them, no rounding.", 12f, kit.mute).apply { setPadding(0, kit.dp(2), 0, kit.dp(10)) })
+        col.addView(kit.text("Copied exactly as the map shows them, no rounding.", 12f, kit.mute).apply { setPadding(0, kit.dp(2), 0, kit.dp(if (MapPages.isMapUrl(url)) 6 else 10)) })
+        if (MapPages.isMapUrl(url)) col.addView(kit.text("Drop pin here: right-click (or press and hold) the exact spot on the map, then tap the pin button. Pin, map centre and GPS are shown below; the pin is the one to copy.", 12f, kit.ink).apply {
+            setPadding(kit.dp(10), kit.dp(8), kit.dp(10), kit.dp(8)); background = kit.shape(kit.accentSoft, kit.dp(10)); (layoutParams as? LinearLayout.LayoutParams)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = kit.dp(10) })
         val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val values = HashMap<String, Coord?>()
         fun render() {

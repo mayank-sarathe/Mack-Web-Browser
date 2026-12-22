@@ -154,3 +154,13 @@ copied from it keep MPL headers; Brave branding is not used. Details in `NOTICE`
 3. Ask MackDex to send `io.github.mackdex.extra.LAYOUT` so the browser follows the desktop layout automatically.
 4. Page thumbnails in the switcher; arm64-only release split to save about 4.6 MB if x86 devices are not needed.
 5. Measure the 700 ms consent guard; screen share at 1920x1200.
+
+## Step 1: SOLID refactor, true dark mode, four layouts, About & Support
+
+- `BrowserView.kt` went from 2240 lines to 430: a layout shell. `BrowserComponent` (114 lines) is the composition root; it builds every collaborator in dependency order and closes the few real cycles once, in `build()`.
+- Extracted: `TabsModel`, `TabController`, `TabStripView`, `VerticalTabsView`, `TabChips`, `TabSwitcher`, `Thumbnails`, `SessionStore`, `OmniboxController` (+ `SuggestionSource`), `ToolbarView` (owns `ToolbarBudget`), `Sidebar` + one `SidebarPanel` per page, `DownloadController`, `SitePolicy`, `SitePanels`, `ProfileSession`, `ShortcutMap` (tested), `OverlayHost`, `MainMenu`, `SplitPanes`, `TouchGestures`, `SharePresenter`, `FindBar`, `PageActions`, `BrowserTabListener`.
+- `Shields.kt` is split into one file per class (`ShieldsMode`, `FilterEngine`, `SiteShields`, `ShieldsRequestFilter`, `TrackingParams`, `HostListEngine`, `AdblockEngine`).
+- Theme: `ChromeTheme` owns `ChromeStyle` + `Kit`; Settings, Appearance, Theme (System/Light/Dark) drives `AppCompatDelegate` night mode, the start page (`:root.dk`) and `EngineTab.setDarkTheme` (algorithmic darkening, feature-guarded). Four layouts have distinct shapes and palettes in `ChromeStyle`.
+- About & Support: heart button in the toolbar (budgeted slot "about", before the tab count) and Settings, About. Links come from the MackDex repo. `AboutLinks.DONATE_URL` is empty (as in MackDex), so the Sponsor row is hidden until set. `BROWSER_REPO` is this project's git remote; confirm it is public before release.
+- Not done here (deferred by scope): cookie/UA/SSO fixes (Step 2), context menus and reopen-closed-tab (Step 3).
+- Verified: 65 unit tests pass; release APK 12,173,505 bytes (baseline 12,093,237); `zipalign -c -P 16` OK; no FATAL/ANR in logcat on 99c68969.

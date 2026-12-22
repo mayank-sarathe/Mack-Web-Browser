@@ -19,11 +19,11 @@ interface OnboardingHost {
 
 /** Three skippable steps: Desktop mode, Privacy Shields, Meetings and screen sharing. */
 class Onboarding(private val context: Context, private var kit: Kit, private val host: OnboardingHost) {
-    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(Color.parseColor("#80101626")); isClickable = true }
+    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(kit.scrim); isClickable = true }
     private var step = 0
     val isOpen get() = root.visibility == View.VISIBLE
 
-    fun restyle(k: Kit) { kit = k }
+    fun restyle(k: Kit) { kit = k; root.setBackgroundColor(k.scrim) }
     fun show() { step = 0; root.visibility = View.VISIBLE; render() }
     fun hide() { root.visibility = View.GONE }
 

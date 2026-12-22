@@ -1,0 +1,20 @@
+package io.github.mackdex.browser.ui
+
+/** Names of the values the browser keeps in its "browser" preferences file. */
+internal object PrefKeys {
+    const val DESKTOP = "desktop_mode"
+    const val ZOOM = "zoom"
+    const val SESSION = "session_urls"
+    const val INDEX = "session_index"
+    const val GROUPS = "session_groups"
+    const val ONBOARDED = "onboarded_v1"
+    const val TGROUPS = "tab_groups"
+    const val TGROUP_OF = "session_tab_group"
+    const val MODE = "layout_mode"
+    const val STYLE = "layout_style"
+    const val VTABS = "vertical_tabs"
+    const val VTAB_COLLAPSED = "vertical_tabs_collapsed"
+    const val MAX_TABS = 12
+    /** Name of the page bridge the Meetings home page talks through. */
+    const val HOME_BRIDGE = "mackdexHome"
+}

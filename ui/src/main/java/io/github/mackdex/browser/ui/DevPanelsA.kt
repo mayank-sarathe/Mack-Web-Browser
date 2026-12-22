@@ -324,7 +324,7 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
             val sp = if (isEl) {
                 val a = n.attrs; val sb = StringBuilder("<" + n.tag)
                 a?.keys()?.asSequence()?.take(4)?.forEach { k -> sb.append(' ').append(k).append("=\"").append(a.getString(k).take(36)).append('"') }
-                if ((a?.length() ?: 0) > 4) sb.append(" …"); sb.append('>'); SpannableString(sb).also { s -> s.setSpan(ForegroundColorSpan(Color.parseColor("#FF8B3FC4")), 0, n.tag.length + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); val g = sb.indexOf(" "); if (g > 0) s.setSpan(ForegroundColorSpan(Color.parseColor("#FF1A5FB4")), g, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                if ((a?.length() ?: 0) > 4) sb.append(" …"); sb.append('>'); SpannableString(sb).also { s -> s.setSpan(ForegroundColorSpan(c.SYN_KEY), 0, n.tag.length + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); val g = sb.indexOf(" "); if (g > 0) s.setSpan(ForegroundColorSpan(c.SYN_VAL), g, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             } else SpannableString("\"" + n.text + "\"").also { it.setSpan(ForegroundColorSpan(kit.mute), 0, it.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             line.addView(c.mono(sp, kit.ink, 12f).apply { setPadding(0, 0, 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             line.setOnClickListener { select(n.id) }
@@ -348,7 +348,7 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
                 else {
                     val a = n.attrs
                     a?.keys()?.asSequence()?.forEach { k -> body.addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), c.rowPad, kit.dp(8), c.rowPad)
-                        addView(c.mono(k, Color.parseColor("#FFB45309"), 12f).apply { setPadding(0, 0, kit.dp(8), 0) }); addView(c.mono(a.getString(k), Color.parseColor("#FF1A5FB4"), 12f).apply { setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                        addView(c.mono(k, c.SYN_ATTR, 12f).apply { setPadding(0, 0, kit.dp(8), 0) }); addView(c.mono(a.getString(k), c.SYN_VAL, 12f).apply { setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                         addView(kit.smallButton("Edit") { editAttr(n, k, a.getString(k)) }); addView(c.gap(4)); addView(kit.smallButton("✕", danger = true) { c.call("delAttr(${n.id},${JSONObject.quote(k)})") { select(n.id) } }) }) }
                     body.addView(kit.smallButton("+ Add attribute") { editAttr(n, "", "") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { setMargins(kit.dp(12), kit.dp(8), 0, 0) })
                     body.addView(kit.text("\$0 is bound to this element. Use it in the Console.", 11.5f, kit.mute).apply { setPadding(kit.dp(12), kit.dp(10), kit.dp(12), 0) })

@@ -20,6 +20,7 @@ import io.github.mackdex.browser.userscripts.UserscriptStore
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.mackdex.browser.ui.BrowserHost
+import io.github.mackdex.browser.ui.BrowserComponent
 import io.github.mackdex.browser.ui.BrowserView
 import io.github.mackdex.browser.ui.OAuthConfig
 import io.github.mackdex.browser.ui.Provider
@@ -68,8 +69,8 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val shields = ShieldsRequestFilter(this)
-        val engine = WebViewEngine(this, shields, BrowserView.bridges())
-        browser = BrowserView(this, engine, this, shields, UserscriptStore(this))
+        val engine = WebViewEngine(this, shields, BrowserComponent.bridges())
+        browser = BrowserComponent(this, engine, this, shields, UserscriptStore(this)).build()
         browser.setOAuth(OAuthConfig(mapOf(
             Provider.GOOGLE to ProviderConfig(BuildConfig.OAUTH_GOOGLE_CLIENT_ID, BuildConfig.OAUTH_GOOGLE_REDIRECT_URI),
             Provider.MICROSOFT to ProviderConfig(BuildConfig.OAUTH_MICROSOFT_CLIENT_ID, BuildConfig.OAUTH_MICROSOFT_REDIRECT_URI),

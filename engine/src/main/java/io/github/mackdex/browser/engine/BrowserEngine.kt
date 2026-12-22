@@ -138,6 +138,9 @@ interface EngineTab {
     fun stop()
     fun setDesktopMode(enabled: Boolean)
     fun setZoomPercent(percent: Int)
+
+    /** Lets pages that do not have a dark theme of their own be darkened to match the browser (when the WebView supports it). */
+    fun setDarkTheme(dark: Boolean) {}
     fun setPopupsAllowed(allowed: Boolean)
     fun setThirdPartyCookies(enabled: Boolean)
 

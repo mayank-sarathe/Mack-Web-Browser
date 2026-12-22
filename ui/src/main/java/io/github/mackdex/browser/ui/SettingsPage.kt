@@ -18,6 +18,7 @@ interface SettingsHost {
     val sites: SiteStore
     val search: SearchBook
     var shieldsDefault: ShieldsMode
+    var themeChoice: ThemeChoice
     var modeChoice: ModeChoice
     var styleChoice: LayoutStyle
     var verticalTabs: Boolean
@@ -45,6 +46,7 @@ interface SettingsHost {
     fun resetAppearance()
     fun resetSitePermissions()
     fun prompt(title: String, initial: String, ok: (String) -> Unit)
+    fun openAbout()
     fun close()
 }
 
@@ -77,7 +79,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         }
     }
 
-    fun restyle(k: Kit) { kit = k; if (isOpen) build() }
+    fun restyle(k: Kit) { kit = k; root.setBackgroundColor(k.surfaceCanvas); if (isOpen) build() }
 
     fun open(s: Section? = null) { if (s != null) section = s; query = ""; root.visibility = View.VISIBLE; build() }
     fun close() { root.visibility = View.GONE; host.close() }
@@ -225,6 +227,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
         )
         Section.APPEARANCE -> listOf(
+            Entry("theme light dark system night mode appearance") {
+                block("Theme", kit.segmented(ThemeChoice.entries.map { it.label }, host.themeChoice.ordinal) { host.themeChoice = ThemeChoice.entries[it] }).also { b ->
+                    b.addView(kit.text("System follows your device. Light and Dark override it for the browser and for pages that support a dark theme.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
             Entry("chrome mode automatic touch desktop") {
                 block("Interface", kit.segmented(ModeChoice.entries.map { it.label.substringBefore(" (") }, host.modeChoice.ordinal) { host.modeChoice = ModeChoice.entries[it]; refresh() }).also { b ->
                     b.addView(kit.text("Automatic follows the window: portrait with only a touchscreen gets the phone layout, anything else gets the desktop layout.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
@@ -259,6 +266,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         )
         Section.ABOUT -> listOf(
             Entry("version") { kit.row(kit.icon("info", kit.accent), "MackDex Browser", "Version ${host.appVersion()} · GPL-3") },
+            Entry("about support heart donate star discord feedback contact credits developer") { kit.row(kit.icon("heart", kit.heart), "About & Support", "The developer, ways to help, contact and credits", chevron()) { host.openAbout() } },
             Entry("engine webview chromium") { kit.row(kit.icon("tools", kit.mute), "Engine", host.engineName()) },
             Entry("filter lists adblock rust easylist") { kit.row(kit.icon("shield", kit.mute), "Filter engine", host.filterEngineName()) },
             Entry("webview limits x-requested-with header known") {

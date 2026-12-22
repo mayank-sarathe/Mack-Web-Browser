@@ -222,6 +222,10 @@ internal class WebViewTab(
         Hardening.applyDesktopMode(webView, enabled, desktopUa)
     }
 
+    override fun setDarkTheme(dark: Boolean) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, dark)
+    }
+
     override fun setZoomPercent(percent: Int) { webView.settings.textZoom = percent.coerceIn(50, 200) }
 
     override fun find(query: String) { if (query.isEmpty()) webView.clearMatches() else webView.findAllAsync(query) }

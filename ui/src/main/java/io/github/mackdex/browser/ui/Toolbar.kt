@@ -1,0 +1,185 @@
+package io.github.mackdex.browser.ui
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams
+import android.widget.TextView
+import androidx.core.view.isVisible
+import io.github.mackdex.browser.engine.EngineTab
+
+/** What the toolbar buttons do. Implemented by the chrome. */
+interface ToolbarActions {
+    fun back()
+    fun forward()
+    fun reloadOrStop()
+    fun home()
+    fun shields()
+    fun toggleDesktop()
+    fun toggleSwitcher()
+    fun toggleSidebar()
+    fun about()
+    fun profile(anchor: View)
+    fun menu(anchor: View)
+    fun copyCoordinates()
+    fun coordinatePopover(anchor: View)
+    fun relayout()
+}
+
+/** What the toolbar shows about the current tab, gathered by the chrome so this class stays free of stores and shields. */
+class ToolbarState(val desktopMode: Boolean, val blocked: Int, val shieldsOff: Boolean, val coordsDetected: Boolean)
+
+/**
+ * The toolbar: back, forward, reload, home, the omnibox, then the right-hand buttons. It owns [ToolbarBudget] decisions:
+ * which buttons fit the measured width, most important first; the rest move to the overflow menu.
+ */
+class ToolbarView(private val context: Context, private val theme: ChromeTheme, val omnibox: OmniboxController, private val actions: ToolbarActions) {
+    private val kit get() = theme.kit
+    private val style get() = theme.style
+    private fun dp(v: Int) = context.dpPx(v)
+    private val tinted = ArrayList<ImageButton>()
+    private fun button(icon: Int, desc: String, onClick: (View) -> Unit) = toolButton(context, kit, icon, desc, onClick).also { tinted += it }
+
+    val back = button(R.drawable.ic_back, "Back") { actions.back() }
+    val forward = button(R.drawable.ic_forward, "Forward") { actions.forward() }
+    val reload = button(R.drawable.ic_refresh, "Reload") { actions.reloadOrStop() }
+    val homeButton = button(R.drawable.ic_home, "Home") { actions.home() }
+    val shieldButton = button(R.drawable.ic_shield, "Shields") { actions.shields() }
+    private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); isVisible = false }
+    private val shieldWrap = FrameLayout(context).apply {
+        addView(shieldButton, FrameLayout.LayoutParams(dp(40), dp(40)))
+        addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(2) })
+        layoutParams = LayoutParams(dp(40), dp(40))
+    }
+    val desktopChip = button(R.drawable.ic_desktop, "Desktop site") { actions.toggleDesktop() }
+    /** The About and Support heart, placed right before the tab-count ("All tabs") button. */
+    val heartButton = ImageButton(context).apply {
+        setImageDrawable(Icons.get("heart", theme.kit.heart)); contentDescription = "About and Support"; background = pressFeedback(context)
+        val p = dp(9); setPadding(p, p, p, p); scaleType = ImageView.ScaleType.FIT_CENTER; layoutParams = LayoutParams(dp(40), dp(40)); isFocusable = true
+        setOnClickListener { actions.about() }
+    }
+    val tabsButton = TextView(context).apply {
+        gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); contentDescription = "Tabs"
+        layoutParams = LayoutParams(dp(40), dp(40)); setOnClickListener { actions.toggleSwitcher() }
+    }
+    val sidebarButton = button(R.drawable.ic_sidebar, "Sidebar") { actions.toggleSidebar() }
+    private val profileAvatar = TextView(context).apply { gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.WHITE) }
+    val profileSlot = FrameLayout(context).apply {
+        contentDescription = "Profile"; isClickable = true; isFocusable = true
+        addView(profileAvatar, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+        layoutParams = LayoutParams(dp(40), dp(40)); background = pressFeedback(context); setOnClickListener { actions.profile(it) }
+    }
+    val menu = button(R.drawable.ic_more, "Menu") { actions.menu(it) }
+    private val coordIcon = ImageView(context)
+    private val coordDot = View(context).apply { visibility = View.GONE }
+    val coordButton = FrameLayout(context).apply {
+        layoutParams = LayoutParams(dp(40), dp(40)); contentDescription = "Copy coordinates"; isFocusable = true; background = pressFeedback(context)
+        addView(coordIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        addView(coordDot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply { topMargin = dp(7); rightMargin = dp(8) })
+        setOnClickListener { actions.copyCoordinates() }
+        setOnLongClickListener { actions.coordinatePopover(it); true }
+        setOnContextClickListener { actions.coordinatePopover(it); true }
+    }
+
+    /** One toolbar button that can be moved to the overflow menu. [wanted] says whether the current chrome shows it at all. */
+    private class Slot(val id: String, val view: View, val wanted: () -> Boolean)
+    private var slots: List<Slot> = emptyList()
+    /** Ids of the buttons that did not fit and live in the overflow menu now. */
+    val hiddenSlots = HashSet<String>()
+    private var touchChrome = false
+    private var lastWidth = -1
+
+    val bar = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4))
+        addView(back); addView(forward); addView(reload); addView(homeButton)
+        addView(omnibox.omniWrap, LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
+        addView(coordButton)
+        addView(shieldWrap)
+        addView(desktopChip); addView(heartButton); addView(tabsButton); addView(sidebarButton); addView(profileSlot); addView(menu)
+    }
+
+    init {
+        slots = listOf(
+            Slot("tabs", tabsButton) { touchChrome },
+            Slot("reload", reload) { true }, Slot("back", back) { true },
+            Slot("shield", shieldWrap) { true }, Slot("star", omnibox.star) { true }, Slot("coords", coordButton) { true },
+            Slot("sidebar", sidebarButton) { !touchChrome },
+            Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
+            Slot("about", heartButton) { true },
+            Slot("profile", profileSlot) { true },
+        )
+        bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastWidth) { lastWidth = r - l; bar.post { actions.relayout() } } }
+        restyle()
+    }
+
+    fun restyle() {
+        tinted.forEach { tintToolButton(it, kit) }
+        heartButton.setImageDrawable(Icons.get("heart", kit.heart))
+        coordIcon.setImageDrawable(Icons.get("pin", kit.ink))
+        tabsButton.setTextColor(kit.ink)
+        coordDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) }
+        shieldBadge.background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(style.accent) }
+        shieldBadge.setTextColor(style.onAccent); shieldBadge.setPadding(dp(4), dp(1), dp(4), dp(1))
+        bar.background = style.toolbar(bar, hairlineOnTop = touchChrome)
+        bar.elevation = dp(style.elevationDp.toInt()).toFloat()
+        omnibox.restyle()
+        setTabCount(lastCount)
+    }
+
+    private var lastCount = 0
+    fun setTabCount(n: Int) {
+        lastCount = n
+        tabsButton.text = n.toString()
+        tabsButton.background = GradientDrawable().apply { cornerRadius = dp(6).toFloat(); setStroke(dp(2), kit.ink); setColor(Color.TRANSPARENT) }.let { g -> InsetDrawable(g, dp(9)) }
+    }
+
+    fun setTouchChrome(on: Boolean) { touchChrome = on; bar.background = style.toolbar(bar, hairlineOnTop = on) }
+
+    fun setProfile(name: String, color: Int, photo: android.graphics.Bitmap?, resources: android.content.res.Resources) {
+        if (photo != null) {
+            profileAvatar.text = ""
+            profileAvatar.background = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(resources, photo).apply { isCircular = true }
+        } else {
+            profileAvatar.text = name.trim().take(1).uppercase().ifEmpty { "?" }
+            profileAvatar.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        }
+        profileSlot.contentDescription = "Profile: $name"
+    }
+
+    /** Fits the buttons into [totalWidth], most important first; what does not fit goes to [hiddenSlots]. */
+    fun budget(totalWidth: Int, touch: Boolean) {
+        touchChrome = touch
+        fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
+        val avail = totalWidth - bar.paddingLeft - bar.paddingRight - lpw(menu) - omnibox.minWidthPx()
+        val wanted = slots.filter { it.wanted() }
+        val fit = ToolbarBudget.fit(avail, wanted.map { lpw(it.view) })
+        hiddenSlots.clear()
+        for (sl in slots) if (!sl.wanted()) sl.view.isVisible = false
+        wanted.forEachIndexed { i, sl -> sl.view.isVisible = fit[i]; if (!fit[i]) hiddenSlots += sl.id }
+    }
+
+    fun refresh(tab: EngineTab, state: ToolbarState, bookmarked: Boolean, force: Boolean) {
+        back.isEnabled = tab.canGoBack; back.alpha = if (tab.canGoBack) 1f else .35f
+        forward.isEnabled = tab.canGoForward; forward.alpha = if (tab.canGoForward) 1f else .35f
+        reload.setImageResource(if (tab.progress in 1..99) R.drawable.ic_close else R.drawable.ic_refresh)
+        coordDot.isVisible = state.coordsDetected
+        omnibox.render(tab, bookmarked, force)
+        desktopChip.alpha = if (state.desktopMode) 1f else .45f
+        desktopChip.background = if (state.desktopMode) LayerDrawable(arrayOf(GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor((style.accent and 0x00FFFFFF) or 0x22000000) }, pressFeedback(context))) else pressFeedback(context)
+        shieldBadge.isVisible = state.blocked > 0 && !tab.isErrorPage
+        shieldBadge.text = if (state.blocked > 99) "99+" else state.blocked.toString()
+        shieldButton.alpha = if (state.shieldsOff) .35f else 1f
+    }
+
+    val badgeText: String get() = shieldBadge.text.toString()
+    val badgeVisible: Boolean get() = shieldBadge.isVisible
+}

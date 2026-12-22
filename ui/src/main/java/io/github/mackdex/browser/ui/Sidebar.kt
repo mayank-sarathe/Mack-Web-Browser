@@ -1,0 +1,183 @@
+package io.github.mackdex.browser.ui
+
+import android.app.AlertDialog
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.text.TextUtils
+import android.util.LruCache
+import android.view.Gravity
+import android.view.PixelCopy
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams
+import android.widget.PopupMenu
+import android.widget.TextView
+import android.widget.ScrollView
+import android.widget.EditText
+import android.widget.Switch
+import android.widget.ProgressBar
+import android.app.DownloadManager
+import android.content.Intent
+import android.net.Uri
+import android.view.inputmethod.EditorInfo
+import io.github.mackdex.browser.engine.BookmarkIO
+import io.github.mackdex.browser.engine.HistoryLogic
+import io.github.mackdex.browser.userscripts.UserscriptStore
+import io.github.mackdex.browser.screenshare.FrameClient
+import androidx.core.view.isVisible
+import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.TabGroupLogic
+import io.github.mackdex.browser.engine.UrlPolicy
+import io.github.mackdex.browser.shields.ShieldsRequestFilter
+
+
+/** One page of the sidebar. The sidebar draws the header, tab row and search field; the panel fills the body. */
+interface SidebarPanel {
+    val id: String
+    val label: String
+    val icon: String
+    /** Hint for the search field, or null when the panel has none. */
+    val searchHint: String?
+    fun render(body: LinearLayout, query: String)
+}
+
+/** What panels may do to the rest of the browser. */
+class PanelEnv(
+    val context: Context, val theme: ChromeTheme, val model: TabsModel, val ui: Handler,
+    val store: () -> BrowserStore, val host: BrowserHost,
+    val toast: (String) -> Unit, val loadInCurrent: (String) -> Unit, val openTab: (String) -> Unit,
+    val refreshToolbar: () -> Unit, val sidebar: () -> Sidebar,
+)
+
+/** Small building blocks shared by the panels. */
+class PanelKit(val env: PanelEnv) {
+    val context get() = env.context
+    val kit get() = env.theme.kit
+    fun dp(v: Int) = context.dpPx(v)
+
+    fun matches(query: String, vararg fields: String) = query.isEmpty() || fields.any { it.contains(query, true) }
+
+    fun emptyState(body: LinearLayout, icon: String, title: String, text: String) = body.addView(kit.empty(icon, title, text))
+
+    fun <T> listCard(body: LinearLayout, items: List<T>, row: (T) -> View) {
+        val card = kit.card()
+        items.forEachIndexed { i, it -> if (i > 0) card.addView(kit.hairline(52)); card.addView(row(it)) }
+        body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    fun iconButton(icon: String, desc: String, size: Int = 36, tint: Int = kit.mute, onClick: () -> Unit) = kit.icon(icon, tint, 16).apply {
+        contentDescription = desc; setPadding(dp(10), dp(10), dp(10), dp(10)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true
+        layoutParams = LayoutParams(dp(size), dp(size)); setOnClickListener { onClick() }
+    }
+
+    /** The site icon when a tab of that site has one, else a coloured letter. */
+    fun siteBadge(url: String, size: Int = 28): View {
+        val h = ShieldsRequestFilter.hostOf(url).orEmpty()
+        val fav = env.model.tabs.firstOrNull { it.favicon != null && ShieldsRequestFilter.hostOf(it.url) == h }?.favicon
+        if (fav != null) return ImageView(context).apply { setImageBitmap(fav); layoutParams = LayoutParams(dp(size), dp(size)); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(3), dp(3), dp(3), dp(3)); background = kit.shape(kit.surfacePill, dp(8)) }
+        return kit.letterBadge(h.ifEmpty { url }, size)
+    }
+
+    fun pageRow(title: String, url: String, removeLabel: String?, onRemove: (() -> Unit)?): View {
+        val trailing = if (removeLabel != null) iconButton("close", removeLabel, 32) { onRemove?.invoke() } else null
+        return kit.row(siteBadge(url), title.ifBlank { url }, ShieldsRequestFilter.hostOf(url) ?: url, trailing) { env.loadInCurrent(url); env.sidebar().hide() }
+    }
+}
+
+/**
+ * The sidebar: header, a row of page buttons, a search field and a scrolling body. Each page is a [SidebarPanel], so adding one
+ * means adding a class and listing it in [BrowserComponent], not editing this one.
+ */
+class Sidebar(private val context: Context, private val theme: ChromeTheme, private val panels: List<SidebarPanel>) {
+    private val kit get() = theme.kit
+    private fun dp(v: Int) = context.dpPx(v)
+    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = false; elevation = dp(8).toFloat() }
+    private val tabsRow = LinearLayout(context)
+    private val searchHost = FrameLayout(context)
+    private val scroll = ScrollView(context)
+    private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private var current: SidebarPanel = panels.first { it.id == "bookmarks" }
+    private var last: SidebarPanel = current
+    private var query = ""
+    val isVisible get() = root.isVisible
+    val isShowing: (String) -> Boolean get() = { id -> root.isVisible && current.id == id }
+
+    fun hide() { root.isVisible = false }
+
+    fun show(id: String) {
+        val p = panels.firstOrNull { it.id == id } ?: return
+        if (p !== current) query = ""
+        current = p; last = p
+        root.isVisible = true
+        render()
+    }
+
+    fun toggle() { if (root.isVisible) hide() else show(last.id) }
+
+    /** Rebuilds header, tab row and body in the current theme. */
+    fun restyle() {
+        root.removeAllViews()
+        root.setBackgroundColor(kit.canvas)
+        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(6), dp(4)); setBackgroundColor(kit.surfaceChrome) }
+        header.addView(kit.text("Sidebar", 17f, kit.ink, true), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(kit.icon("close", kit.mute, 16).apply {
+            contentDescription = "Close sidebar"; setPadding(dp(10), dp(10), dp(10), dp(10)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true
+            layoutParams = LayoutParams(dp(36), dp(36)); setOnClickListener { hide() }
+        })
+        root.addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        tabsRow.removeAllViews(); tabsRow.setBackgroundColor(kit.surfaceChrome); tabsRow.setPadding(dp(6), 0, dp(6), dp(6))
+        for (p in panels) {
+            val cell = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; tag = p; contentDescription = p.label; setPadding(dp(2), dp(7), dp(2), dp(6))
+                addView(kit.icon(p.icon, kit.mute, 20)); addView(kit.text(p.label, 11f, kit.mute, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
+                setOnClickListener { query = ""; show(p.id) }
+            }
+            tabsRow.addView(cell, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        }
+        root.addView(tabsRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        root.addView(kit.hairline(), LayoutParams(LayoutParams.MATCH_PARENT, 1))
+        searchHost.removeAllViews(); searchHost.tag = null
+        root.addView(searchHost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        (body.parent as? ViewGroup)?.removeView(body)
+        scroll.removeAllViews(); scroll.addView(body)
+        body.setPadding(dp(12), dp(6), dp(12), dp(16))
+        root.addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        if (root.isVisible) render()
+    }
+
+    /** Re-renders the visible page (after data changed). Cheap when the sidebar is closed. */
+    fun render() {
+        if (!root.isVisible) return
+        for (i in 0 until tabsRow.childCount) {
+            val c = tabsRow.getChildAt(i) as LinearLayout; val on = c.tag === current; val p = c.tag as SidebarPanel
+            c.background = kit.ripple(if (on) kit.shape(kit.accentSoft, kit.radius) else null)
+            (c.getChildAt(0) as ImageView).setImageDrawable(Icons.get(p.icon, if (on) kit.accent else kit.mute))
+            (c.getChildAt(1) as TextView).setTextColor(if (on) kit.accent else kit.mute)
+        }
+        val hint = current.searchHint
+        if (hint == null) { searchHost.removeAllViews(); searchHost.tag = null }
+        else if (searchHost.childCount == 0 || searchHost.tag !== current) {
+            searchHost.removeAllViews(); searchHost.tag = current
+            searchHost.setPadding(dp(12), dp(10), dp(12), dp(4))
+            searchHost.addView(kit.searchField(hint) { q -> query = q.trim(); renderBody() }.also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(40)))
+        }
+        renderBody()
+    }
+
+    fun renderBody() { body.removeAllViews(); current.render(body, query) }
+}

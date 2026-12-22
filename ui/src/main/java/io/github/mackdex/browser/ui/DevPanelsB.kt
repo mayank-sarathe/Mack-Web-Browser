@@ -57,8 +57,8 @@ class SourcesPanel(private val c: DevCtx, private val host: DevHost) : DevCtx.Pa
         val str = sb.toString()
         fun paint(re: Regex, color: Int) = re.findAll(str).forEach { m -> sb.setSpan(ForegroundColorSpan(color), m.range.first, m.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         if (str.length < 250_000) {
-            paint(Regex("\\b(function|return|var|let|const|if|else|for|while|new|this|class|import|export|from|async|await|try|catch|throw|typeof|switch|case|break|default|null|undefined|true|false)\\b"), Color.parseColor("#FF8B3FC4"))
-            paint(Regex("\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'"), Color.parseColor("#FF1A7F4B"))
+            paint(Regex("\\b(function|return|var|let|const|if|else|for|while|new|this|class|import|export|from|async|await|try|catch|throw|typeof|switch|case|break|default|null|undefined|true|false)\\b"), c.SYN_KEY)
+            paint(Regex("\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'"), c.SYN_STR)
             paint(Regex("//[^\\n]*|/\\*[\\s\\S]*?\\*/"), kit.mute)
         }
         if (find.isNotEmpty()) Regex(Regex.escape(find), RegexOption.IGNORE_CASE).findAll(str).take(300).forEach { m -> sb.setSpan(BackgroundColorSpan(Color.parseColor("#66FFD54F")), m.range.first, m.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
@@ -76,7 +76,7 @@ class SourcesPanel(private val c: DevCtx, private val host: DevHost) : DevCtx.Pa
         if (sel == null) {
             val l = c.vlist()
             if (files.isEmpty()) l.addView(kit.empty("code", "No files found yet", "Scripts, styles and the page itself appear here once the page has loaded."))
-            files.forEach { (u, t) -> l.addView(kit.row(kit.badge(t.uppercase(), if (t == "js") Color.parseColor("#FF9A6700") else if (t == "css") Color.parseColor("#FF1A5FB4") else kit.mute), u.substringAfterLast('/').ifEmpty { u }.take(70), u.substringAfter("://").substringBefore('/'), null) { selected = u; tries = 0; pretty = false; find = ""; fetch(u) }.apply { minimumHeight = kit.dp(44) }) ; l.addView(c.divider()) }
+            files.forEach { (u, t) -> l.addView(kit.row(kit.badge(t.uppercase(), if (t == "js") c.WARN else if (t == "css") c.SYN_VAL else kit.mute), u.substringAfterLast('/').ifEmpty { u }.take(70), u.substringAfter("://").substringBefore('/'), null) { selected = u; tries = 0; pretty = false; find = ""; fetch(u) }.apply { minimumHeight = kit.dp(44) }) ; l.addView(c.divider()) }
             col.addView(c.scroll(l), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         } else {
             val ff = kit.searchField("Find in file") { find = it; val t2 = text; (b.tag as? TextView)?.text = highlight(t2) }
@@ -201,7 +201,7 @@ class AppPanel(private val c: DevCtx) : DevCtx.Panel() {
         if (a.length() == 0) l.addView(kit.empty("lock", "Nothing stored", "This page has no entries here."))
         for (i in 0 until a.length()) { val p = a.getJSONArray(i); val k = p.getString(0); val v = p.getString(1)
             l.addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(10), c.rowPad, kit.dp(8), c.rowPad)
-                addView(c.mono(k, Color.parseColor("#FFB45309"), 12f).apply { width = kit.dp(140) }); addView(c.mono(v, kit.ink, 12f).apply { maxLines = 3; setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(c.mono(k, c.SYN_ATTR, 12f).apply { width = kit.dp(140) }); addView(c.mono(v, kit.ink, 12f).apply { maxLines = 3; setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 addView(kit.smallButton("Edit") { edit(kind, k, v) }); addView(c.gap(4)); addView(kit.smallButton("✕", danger = true) { c.call(if (kind == "cookie") "cdel(${JSONObject.quote(k)})" else "sdel('$kind',${JSONObject.quote(k)})") { show() } }) }); l.addView(c.divider()) }
         l.addView(kit.smallButton("+ Add entry") { edit(kind, "", "") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { setMargins(kit.dp(12), kit.dp(10), 0, kit.dp(10)) })
     }

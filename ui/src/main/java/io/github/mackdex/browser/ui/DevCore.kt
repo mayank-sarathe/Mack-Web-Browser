@@ -93,9 +93,14 @@ class DevCtx(val context: Context, var kit: Kit, val host: DevHost, private val 
     fun copy(label: String, text: String) { (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(label, text)); android.widget.Toast.makeText(context, "Copied $label", android.widget.Toast.LENGTH_SHORT).show() }
 
     // ---- view helpers ----
-    val ERR get() = Color.parseColor("#FFC5382F")
-    val WARN get() = Color.parseColor("#FF9A6700")
-    val OK get() = Color.parseColor("#FF1F7A4D")
+    /** Code colours that stay readable on both the light and the dark panel. */
+    val SYN_KEY get() = Color.parseColor(if (kit.dark) "#FFC792EA" else "#FF8B3FC4")
+    val SYN_STR get() = Color.parseColor(if (kit.dark) "#FF8FD6A8" else "#FF1A7F4B")
+    val SYN_ATTR get() = Color.parseColor(if (kit.dark) "#FFFFB86B" else "#FFB45309")
+    val SYN_VAL get() = Color.parseColor(if (kit.dark) "#FF7DB4FF" else "#FF1A5FB4")
+    val ERR get() = kit.danger
+    val WARN get() = kit.warn
+    val OK get() = kit.ok
 
     fun mono(t: CharSequence, color: Int = kit.ink, sp: Float = 11.5f) = TextView(context).apply {
         text = t; textSize = sp; setTextColor(color); typeface = Typeface.MONOSPACE; setPadding(kit.dp(10), kit.dp(if (compact) 1 else 3), kit.dp(10), kit.dp(if (compact) 1 else 3)); fontFeatureSettings = "tnum"

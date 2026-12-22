@@ -1,0 +1,40 @@
+package io.github.mackdex.browser.ui
+
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.UrlPolicy
+
+/** Saves the open tabs (and their groups) per profile, and brings them back. A guest session leaves nothing behind. */
+class SessionStore(private val prefs: SharedPreferences, private val model: TabsModel, private val profiles: ProfileBook) {
+    private fun sk(base: String) = base + profiles.suffix()
+    private fun restorable(t: EngineTab) = !t.isPrivate && UrlPolicy.isNavigable(t.url) && t.url != UrlPolicy.BLANK
+
+    fun restore(open: (url: String) -> EngineTab?) {
+        val urls = prefs.getString(sk(PrefKeys.SESSION), "").orEmpty().split("\n")
+        val gs = prefs.getString(sk(PrefKeys.GROUPS), "").orEmpty().split("\n")
+        model.groups.load(prefs.getString(sk(PrefKeys.TGROUPS), "[]"))
+        val tg = prefs.getString(sk(PrefKeys.TGROUP_OF), "").orEmpty().split("\n")
+        urls.forEachIndexed { i, u ->
+            if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) open(u)?.let { t ->
+                gs.getOrNull(i)?.takeIf { it in Workspaces.NAMES }?.let { g -> model.workspaces[t.id] = g }
+                tg.getOrNull(i)?.toIntOrNull()?.let { model.groups.assign(t.id, it) }
+            }
+        }
+    }
+
+    /** Index of the tab that was in front, to select after [restore]. */
+    fun savedIndex(count: Int) = prefs.getInt(sk(PrefKeys.INDEX), 0).coerceIn(0, (count - 1).coerceAtLeast(0))
+
+    fun save() {
+        if (profiles.isGuest) return
+        val tabs = model.tabs
+        prefs.edit {
+            putString(sk(PrefKeys.SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }.joinToString("\n"))
+            putString(sk(PrefKeys.GROUPS), tabs.filter { restorable(it) }.joinToString("\n") { model.workspaces[it.id].orEmpty() })
+            putString(sk(PrefKeys.TGROUPS), model.groups.toJson())
+            putString(sk(PrefKeys.TGROUP_OF), tabs.filter { restorable(it) }.joinToString("\n") { model.groups.groupOf(it.id)?.toString().orEmpty() })
+            putInt(sk(PrefKeys.INDEX), tabs.filter { !it.isPrivate }.indexOf(model.current).coerceAtLeast(0))
+        }
+    }
+}

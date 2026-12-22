@@ -1,0 +1,244 @@
+package io.github.mackdex.browser.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import androidx.core.content.edit
+import io.github.mackdex.browser.engine.BrowserEngine
+import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.shields.ShieldsMode
+import io.github.mackdex.browser.shields.ShieldsRequestFilter
+
+/** What the full-page tools need from the chrome that holds them. Implemented by [BrowserView]; set once by the composition root. */
+interface ShellOps {
+    val canSplit: Boolean
+    val splitOn: Boolean
+    fun toggleSplit()
+    fun layoutReadout(): String
+    fun applyLayout()
+    fun showPanel(id: String)
+    /** Hides the sidebar and the tab grid (a full page is about to cover them). */
+    fun hideTransients()
+    fun confirmClearData()
+    fun focusPage()
+    /** Full-screen video from a page: [view] fills the window until [hideCustomView]. */
+    fun showCustomView(view: View, onHidden: () -> Unit)
+    fun hideCustomView(callEngine: Boolean)
+}
+
+/**
+ * The full-page and docked tools: Settings, About & Support, Developer tools, device mode, task manager, first-run tour and the
+ * coordinates tool. It owns each tool and the host adapters they need, so the chrome only has to add their views and ask them to close.
+ */
+class OverlayHost(
+    private val context: Context, private val theme: ChromeTheme, private val prefs: SharedPreferences,
+    private val engine: BrowserEngine, private val host: BrowserHost, private val shields: ShieldsRequestFilter, private val sites: SiteStore,
+    private val search: SearchBook, private val model: TabsModel, private val tabs: TabController, private val thumbs: Thumbnails,
+    private val sharingTab: () -> EngineTab?, private val session: ProfileSession, private val defaults: PageDefaults,
+    private val layoutPrefs: LayoutPrefs, private val signals: UiSignals, private val policy: SitePolicy,
+) {
+    /** Set once in the composition root, after the chrome exists. */
+    lateinit var shell: ShellOps
+    private val kit get() = theme.kit
+    private fun dp(v: Int) = context.dpPx(v)
+    private val current get() = model.current
+    var dockInset = 0
+        private set
+    var dockSide = 0
+        private set
+
+    private fun appVersion() = try { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
+
+    val coordTool = CoordTool(context, kit, object : CoordHost {
+        override val currentTab: EngineTab? get() = current
+        override fun hasLocationPermission() = host.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+        override fun requestLocationPermission(done: (Boolean) -> Unit) = host.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), done)
+        override fun openUrl(url: String) { tabs.openTab(url) }
+    })
+
+    val devTools: DevTools = DevTools(context, kit, object : DevHost {
+        override val currentTab: EngineTab? get() = current
+        override var remoteDebugging: Boolean
+            get() = engine.remoteDebugging
+            set(v) { engine.remoteDebugging = v }
+        override fun close() { model.tabs.forEach { it.setRequestLogging(false) }; current?.view?.requestFocus() }
+        override fun tabCounts() = Triple(model.size, model.tabs.count { !it.isSleeping }, thumbs.sizeBytes.toLong())
+        override fun sleepInactive(): Int {
+            var n = 0
+            model.tabs.toList().forEach { t -> if (t !== current && t !== model.split && t !== sharingTab() && !t.isSleeping) { t.sleep(); n++ } }
+            signals.refreshStrip(); return n
+        }
+        override fun trimCache() { thumbs.evictAll(); System.gc() }
+        override fun shieldsLabel(host: String) = shields.sites.modeFor(host).label
+        override fun permissionsLabel(host: String): String {
+            val p = listOf("Camera" to SiteStore.CAMERA to Perm.ASK, "Microphone" to SiteStore.MIC to Perm.ASK, "Location" to SiteStore.LOCATION to Perm.BLOCK, "Popups" to SiteStore.POPUPS to Perm.BLOCK)
+            return p.joinToString(" · ") { (a, d) -> "${a.first} ${sites.perm(host, a.second, d, current?.isPrivate == true).name.lowercase()}" }
+        }
+        override fun docked(inset: Int, side: Int) { if (inset >= 0) { dockInset = inset; dockSide = side }; signals.applyPagesFrame() }
+        override fun toggleDeviceMode() { deviceMode.toggle() }
+    })
+
+    val deviceMode: DeviceMode = DeviceMode(context, kit, { devTools.ctx }, { current }, { signals.applyPagesFrame() })
+
+    val onboarding: Onboarding = Onboarding(context, kit, object : OnboardingHost {
+        override var desktopDefault: Boolean
+            get() = defaults.desktopMode
+            set(v) { defaults.setDesktopMode(v) }
+        override var shieldsDefault: ShieldsMode
+            get() = shields.sites.defaultMode
+            set(v) { shields.sites.defaultMode = v }
+        override fun openMeetings() { shell.showPanel("meetings") }
+        override fun finished() { prefs.edit { putBoolean(PrefKeys.ONBOARDED, true) } }
+    })
+
+    val taskManager: TaskManager = TaskManager(context, kit, object : TaskHost {
+        override fun tabs() = model.tabs.toList()
+        override val currentTab: EngineTab? get() = current
+        override fun blocked(tab: EngineTab) = shields.blockedCount(tab.id)
+        override fun sleep(tab: EngineTab) {
+            if (tab === current || tab === model.split || tab === sharingTab()) { signals.toast("This tab is in use"); return }
+            tab.sleep(); signals.refreshStrip()
+        }
+        override fun end(tab: EngineTab) = tabs.closeTab(tab)
+        override fun select(tab: EngineTab) = tabs.select(tab)
+        override fun thumbnailBytes() = thumbs.sizeBytes
+        override fun profileName(tab: EngineTab) = session.profiles.all().firstOrNull { session.profiles.engineProfile(it.id) == tab.profile }?.name ?: "Profile"
+        override fun close() { current?.view?.requestFocus() }
+    })
+
+    val about: AboutPage = AboutPage(context, kit, object : AboutHost {
+        override fun appVersion() = this@OverlayHost.appVersion()
+        override fun engineName() = engine.name
+        override fun filterEngineName() = shields.engineName
+        override fun blockedToday() = shields.blockedToday()
+        override fun close() { current?.view?.requestFocus() }
+    })
+
+    val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
+        override val profiles get() = session.profiles
+        override val sites get() = this@OverlayHost.sites
+        override val search get() = this@OverlayHost.search
+        override var shieldsDefault: ShieldsMode
+            get() = shields.sites.defaultMode
+            set(v) { shields.sites.defaultMode = v }
+        override var themeChoice: ThemeChoice
+            get() = theme.choice
+            set(v) { theme.setChoice(v) }
+        override var modeChoice: ModeChoice
+            get() = layoutPrefs.modeChoice
+            set(v) { layoutPrefs.modeChoice = v; shell.applyLayout() }
+        override var styleChoice: LayoutStyle
+            get() = layoutPrefs.styleChoice
+            set(v) { layoutPrefs.styleChoice = v; shell.applyLayout() }
+        override var verticalTabs: Boolean
+            get() = layoutPrefs.verticalTabs
+            set(v) { layoutPrefs.verticalTabs = v; shell.applyLayout() }
+        override var desktopByDefault: Boolean
+            get() = defaults.desktopMode
+            set(v) { defaults.setDesktopMode(v) }
+        override val canSplit get() = shell.canSplit
+        override val splitOn get() = shell.splitOn
+        override fun setSplit(on: Boolean) { if (on != shell.splitOn) shell.toggleSplit() }
+        override fun layoutReadout() = shell.layoutReadout()
+        override fun blockedToday() = shields.blockedToday()
+        override fun filterEngineName() = shields.engineName
+        override fun engineName() = engine.name
+        override fun appVersion() = this@OverlayHost.appVersion()
+        override fun downloadCount() = session.store.downloads().size
+        override fun switchProfile(id: String) = session.switchProfile(id)
+        override fun addProfile(name: String) { val p = session.profiles.add(name); session.switchProfile(p.id) }
+        override fun renameProfile(id: String, name: String) { session.profiles.rename(id, name); session.listener.profileChanged() }
+        override fun removeProfile(id: String) = session.removeProfile(id)
+        override fun browseAsGuest() { session.browseAsGuest(); closeSettings() }
+        override fun openDownloads() { shell.showPanel("downloads") }
+        override fun openAutofillSettings() {
+            try { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
+            catch (_: Exception) { try { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) { signals.toast("Open Android Settings, then Passwords & autofill") } }
+        }
+        override fun confirmClearData() = shell.confirmClearData()
+        override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
+        override fun resetAppearance() {
+            theme.setChoice(ThemeChoice.SYSTEM)
+            layoutPrefs.modeChoice = ModeChoice.AUTO; layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.verticalTabs = false
+            shell.applyLayout(); signals.toast("Appearance reset")
+        }
+        override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }
+        override fun prompt(title: String, initial: String, ok: (String) -> Unit) = kit.prompt(title, initial, ok)
+        override fun openAbout() { about.open() }
+        override fun close() { current?.view?.requestFocus() }
+    })
+
+    private fun closeSettings() = settings.close()
+
+    /** Every overlay view, added on top of the page area in this order. */
+    val views: List<Pair<View, FrameLayout.LayoutParams>> get() = listOf(
+        settings.root to full(), about.root to full(),
+        deviceMode.bar to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(46), Gravity.TOP),
+        devTools.root to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM),
+        onboarding.root to full(), taskManager.root to full(),
+        coordTool.pill to FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) },
+    )
+    private fun full() = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+
+    /** Re-skins every tool after a theme or layout change. */
+    fun restyle() {
+        val k = kit
+        settings.restyle(k); about.restyle(k); coordTool.restyle(k); devTools.restyle(k); deviceMode.restyle(k); onboarding.restyle(k); taskManager.restyle(k)
+    }
+
+    fun openSettings(section: SettingsPage.Section?) { shell.hideTransients(); taskManager.close(); settings.open(section) }
+    fun openAbout() { shell.hideTransients(); taskManager.close(); about.open() }
+
+    fun toggleDevTools() {
+        if (devTools.isOpen) { devTools.close(); return }
+        model.tabs.forEach { it.setRequestLogging(true) }
+        devTools.open()
+        signals.applyPagesFrame()
+    }
+
+    fun toggleTaskManager() { if (taskManager.isOpen) taskManager.close() else { shell.hideTransients(); taskManager.open() } }
+
+    /** Closes the topmost tool. Returns true if one was open. */
+    fun closeTop(): Boolean {
+        if (onboarding.isOpen) { prefs.edit { putBoolean(PrefKeys.ONBOARDED, true) }; onboarding.hide(); return true }
+        if (taskManager.isOpen) { taskManager.close(); return true }
+        if (about.isOpen) { about.close(); return true }
+        if (settings.isOpen) { settings.close(); return true }
+        if (devTools.isOpen) { devTools.close(); signals.applyPagesFrame(); return true }
+        if (deviceMode.isOn) { deviceMode.off(); return true }
+        return false
+    }
+
+    /** Closes the tools that point at tabs (profile switch). */
+    fun closeAll() { settings.close(); about.close(); devTools.close(); taskManager.close() }
+
+    /** Insets the page area for a docked DevTools panel and applies the device-mode viewport (scaled to fit). */
+    fun applyPagesFrame(pages: View) {
+        val lp = pages.layoutParams as? FrameLayout.LayoutParams ?: return
+        val bodyV = pages.parent as? View ?: return
+        val bw = bodyV.width; val bh = bodyV.height
+        if (bw <= 0 || bh <= 0) return
+        val rightInset = if (devTools.isOpen && dockSide == 1) dockInset else 0
+        val bottomInset = if (devTools.isOpen && dockSide == 0) dockInset else 0
+        val topInset = if (deviceMode.isOn) dp(46) else 0
+        val availW = bw - rightInset; val availH = bh - bottomInset - topInset
+        if (deviceMode.isOn) {
+            val w = dp(deviceMode.effW); val h = dp(deviceMode.effH)
+            val sc = minOf(1f, availW.toFloat() / w, availH.toFloat() / h)
+            lp.width = w; lp.height = h; lp.gravity = Gravity.TOP or Gravity.START
+            lp.leftMargin = ((availW - w * sc) / 2f - w * (1 - sc) / 2f).toInt(); lp.topMargin = topInset + ((availH - h * sc) / 2f - h * (1 - sc) / 2f).toInt(); lp.rightMargin = 0; lp.bottomMargin = 0
+            pages.pivotX = w / 2f; pages.pivotY = h / 2f; pages.scaleX = sc; pages.scaleY = sc
+            pages.elevation = dp(6).toFloat()
+        } else {
+            lp.width = FrameLayout.LayoutParams.MATCH_PARENT; lp.height = FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.NO_GRAVITY
+            lp.leftMargin = 0; lp.topMargin = 0; lp.rightMargin = rightInset; lp.bottomMargin = bottomInset
+            pages.scaleX = 1f; pages.scaleY = 1f; pages.elevation = 0f
+        }
+        pages.layoutParams = lp
+    }
+}

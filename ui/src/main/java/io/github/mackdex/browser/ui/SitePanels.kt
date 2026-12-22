@@ -1,0 +1,137 @@
+package io.github.mackdex.browser.ui
+
+import android.app.AlertDialog
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.text.TextUtils
+import android.util.LruCache
+import android.view.Gravity
+import android.view.PixelCopy
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams
+import android.widget.PopupMenu
+import android.widget.TextView
+import android.widget.ScrollView
+import android.widget.EditText
+import android.widget.Switch
+import android.widget.ProgressBar
+import android.app.DownloadManager
+import android.content.Intent
+import android.net.Uri
+import android.Manifest
+import android.os.Environment
+import android.webkit.URLUtil
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.widget.Spinner
+import io.github.mackdex.browser.engine.BrowserEngine
+import io.github.mackdex.browser.engine.MediaKind
+import io.github.mackdex.browser.shields.ShieldsMode
+import android.view.inputmethod.EditorInfo
+import io.github.mackdex.browser.engine.BookmarkIO
+import io.github.mackdex.browser.engine.HistoryLogic
+import io.github.mackdex.browser.userscripts.UserscriptStore
+import io.github.mackdex.browser.screenshare.FrameClient
+import androidx.core.view.isVisible
+import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.TabGroupLogic
+import io.github.mackdex.browser.engine.UrlPolicy
+import io.github.mackdex.browser.shields.ShieldsRequestFilter
+
+
+
+/** The Shields card and the Site settings dialog for the current tab. */
+class SitePanels(
+    private val context: Context, private val theme: ChromeTheme, private val sites: SiteStore, private val shields: ShieldsRequestFilter,
+    private val policy: SitePolicy, private val defaults: PageDefaults, private val model: TabsModel, private val signals: UiSignals,
+    private val openSettings: (SettingsPage.Section?) -> Unit,
+) {
+    private val kit get() = theme.kit
+    private val current get() = model.current
+    private val ui get() = signals.ui
+    private val desktopMode get() = defaults.desktopMode
+    private fun dp(v: Int) = context.dpPx(v)
+    private fun toast(t: String) = signals.toast(t)
+    private fun refreshToolbar() = signals.refreshToolbar()
+    private fun hostOf(url: String): String? = ShieldsRequestFilter.hostOf(url)
+    private fun applySiteSettings(tab: EngineTab, url: String) = policy.apply(tab, url)
+    private val VERTICAL = LinearLayout.VERTICAL
+
+    private val reloadAfterShields = Runnable { current?.reload() }
+
+    fun showShields() {
+        val tab = current ?: return
+        val h = hostOf(tab.url)
+        if (h == null) { toast("Shields apply to websites"); return }
+        val priv = tab.isPrivate
+        ShieldsCard.show(context, kit,
+            ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h),
+                sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW),
+            onMode = { m ->
+                shields.sites.setMode(h, m); tab.setThirdPartyCookies(m != ShieldsMode.STRICT); refreshToolbar()
+                ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
+            },
+            onDesktop = { v -> sites.setDesktop(h, v, priv); applySiteSettings(tab, tab.url); refreshToolbar() },
+            onPopups = { v -> sites.setPerm(h, SiteStore.POPUPS, if (v) Perm.ALLOW else Perm.BLOCK, priv); tab.setPopupsAllowed(v) },
+            onSettings = { openSettings(SettingsPage.Section.PRIVACY) },
+            onSiteSettings = { showSitePanel() })
+    }
+
+    fun showSitePanel() {
+        val tab = current ?: return
+        val h = hostOf(tab.url)
+        if (h == null) { toast("Site settings apply to websites"); return }
+        val priv = tab.isPrivate
+        val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        form.addView(TextView(context).apply {
+            text = (if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)\n" else "Not secure\n") + h + if (priv) "\nPrivate tab: choices here are forgotten when it closes." else ""
+            textSize = 13f; setPadding(0, 0, 0, dp(8)); setTextColor(kit.ink)
+        })
+        fun row(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
+            val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            line.addView(TextView(context).apply { text = label; textSize = 14f }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            line.addView(Spinner(context).apply {
+                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options); setSelection(selected, false)
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { if (pos != selected) onPick(pos) }
+                    override fun onNothingSelected(p: AdapterView<*>?) {}
+                }
+            })
+            form.addView(line)
+        }
+        val permNames = Perm.values().map { it.label }
+        fun permRow(label: String, key: String, def: Perm, after: () -> Unit = {}) =
+            row(label, permNames, sites.perm(h, key, def, priv).ordinal) { sites.setPerm(h, key, Perm.values()[it], priv); after() }
+        permRow("Camera", SiteStore.CAMERA, Perm.ASK) { policy.forgetMediaChoices(h) }
+        permRow("Microphone", SiteStore.MIC, Perm.ASK) { policy.forgetMediaChoices(h) }
+        permRow("Location", SiteStore.LOCATION, Perm.BLOCK)
+        permRow("Popups", SiteStore.POPUPS, Perm.BLOCK) { tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW) }
+        val d = sites.desktop(h, priv)
+        row("Desktop site", listOf("Default (${if (desktopMode) "on" else "off"})", "On", "Off"), when (d) { null -> 0; true -> 1; false -> 2 }) {
+            sites.setDesktop(h, when (it) { 1 -> true; 2 -> false; else -> null }, priv)
+            val want = sites.desktop(h, priv) ?: desktopMode
+            if (want != tab.desktopMode) { tab.setDesktopMode(want); tab.reload() }
+            refreshToolbar()
+        }
+        row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h).ordinal) {
+            shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(ShieldsMode.values()[it] != ShieldsMode.STRICT); tab.reload(); refreshToolbar()
+        }
+        AlertDialog.Builder(context).setTitle("Site settings").setView(form).setPositiveButton("Done", null).show()
+    }
+}

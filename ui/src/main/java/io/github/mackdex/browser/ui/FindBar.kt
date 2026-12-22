@@ -1,0 +1,63 @@
+package io.github.mackdex.browser.ui
+
+import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams
+import android.widget.TextView
+import androidx.core.view.isVisible
+import io.github.mackdex.browser.engine.EngineTab
+
+/** Find in page: a bar with a text field, match count, previous, next and close. */
+class FindBar(private val context: Context, private val theme: ChromeTheme, private val model: TabsModel) {
+    private val kit get() = theme.kit
+    private fun dp(v: Int) = context.dpPx(v)
+    private val current get() = model.current
+
+    private val input = EditText(context).apply {
+        setSingleLine(); hint = "Find in page"; textSize = 14f; imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        setOnEditorActionListener { _, _, _ -> current?.findNext(true); true }
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { current?.find(s.toString()); if (s.isNullOrEmpty()) count.text = "" }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+    }
+    private val count = TextView(context).apply { textSize = 13f; setPadding(dp(8), 0, dp(8), 0) }
+    private val tinted = ArrayList<android.widget.ImageButton>()
+    val view = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
+        addView(input, LayoutParams(0, dp(40), 1f)); addView(count)
+        for ((icon, desc, act) in listOf<Triple<Int, String, () -> Unit>>(
+            Triple(R.drawable.ic_up, "Previous match") { current?.findNext(false) },
+            Triple(R.drawable.ic_down, "Next match") { current?.findNext(true) },
+            Triple(R.drawable.ic_close, "Close find") { close() },
+        )) addView(toolButton(context, kit, icon, desc) { act() }.also { tinted += it })
+    }
+    val isVisible get() = view.isVisible
+
+    fun restyle() {
+        view.setBackgroundColor(kit.surfaceChrome); input.setTextColor(kit.ink); input.setHintTextColor(kit.faint); count.setTextColor(kit.mute)
+        tinted.forEach { tintToolButton(it, kit) }
+    }
+
+    fun open() {
+        view.isVisible = true; input.requestFocus(); input.selectAll()
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, 0)
+    }
+
+    fun close() {
+        view.isVisible = false; count.text = ""; current?.clearFind()
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
+        current?.view?.requestFocus()
+    }
+
+    fun onResult(tab: EngineTab, activeIndex: Int, total: Int) {
+        if (tab === current && view.isVisible) count.text = if (input.text.isNullOrEmpty()) "" else if (total == 0) "No matches" else "$activeIndex of $total"
+    }
+}

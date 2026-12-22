@@ -1,9 +1,9 @@
 <resources>
-    <style name="Theme.MackDexBrowser" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="Theme.MackDexBrowser" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/chrome_background</item>
         <item name="android:statusBarColor">@color/chrome_background</item>
         <item name="android:navigationBarColor">@color/chrome_background</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
     </style>
 </resources>

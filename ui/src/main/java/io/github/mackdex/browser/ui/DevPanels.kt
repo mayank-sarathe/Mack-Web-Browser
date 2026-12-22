@@ -36,13 +36,13 @@ interface TaskHost {
 /** Live table of tabs: state, blocked trackers, profile, plus End / Sleep. Refreshes once a second while visible. */
 class TaskManager(private val context: Context, private var kit: Kit, private val host: TaskHost) {
     private val ui = Handler(Looper.getMainLooper())
-    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(Color.parseColor("#66101626")); isClickable = true; setOnClickListener { close() } }
+    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(kit.scrim); isClickable = true; setOnClickListener { close() } }
     private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val summary = TextView(context)
     private val domCounts = HashMap<Int, Int>()
     private val tick = object : Runnable { override fun run() { if (root.visibility == View.VISIBLE) { fill(); ui.postDelayed(this, 1000) } } }
 
-    fun restyle(k: Kit) { kit = k }
+    fun restyle(k: Kit) { kit = k; root.setBackgroundColor(k.scrim) }
     val isOpen get() = root.visibility == View.VISIBLE
 
     fun open() {
@@ -88,9 +88,9 @@ class TaskManager(private val context: Context, private var kit: Kit, private va
             row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = kit.dp(8) })
             val profileName = if (t.isPrivate) "Private" else host.profileName(t)
             row.addView(kit.badge(profileName, if (t.isPrivate) Color.WHITE else kit.accent, if (t.isPrivate) Color.parseColor("#FF3A4254") else kit.accentSoft), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(10) })
-            val dot = View(context).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(if (t.isSleeping) kit.faint else Color.parseColor("#FF1F7A4D")) } }
+            val dot = View(context).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(if (t.isSleeping) kit.faint else kit.ok) } }
             row.addView(dot, LinearLayout.LayoutParams(kit.dp(8), kit.dp(8)).apply { marginEnd = kit.dp(6) })
-            row.addView(kit.text(if (t.isSleeping) "Sleeping" else if (cur) "Active" else "Awake", 12f, if (t.isSleeping) kit.faint else if (cur) kit.accent else Color.parseColor("#FF1F7A4D"), true).apply { width = kit.dp(64) })
+            row.addView(kit.text(if (t.isSleeping) "Sleeping" else if (cur) "Active" else "Awake", 12f, if (t.isSleeping) kit.faint else if (cur) kit.accent else kit.ok, true).apply { width = kit.dp(64) })
             row.addView(kit.tnum(kit.text("${host.blocked(t)} blocked", 12f, kit.mute)).apply { width = kit.dp(76) })
             if (!t.isSleeping && !cur) row.addView(kit.smallButton("Sleep") { host.sleep(t); fill() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginEnd = kit.dp(6) })
             row.addView(kit.smallButton("End", danger = true) { host.end(t); fill() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)))

@@ -26,39 +26,43 @@ import android.view.inputmethod.EditorInfo
  * Every new surface (sidebar, menu, settings, profile card, developer tools, task manager) is built from this, so the four
  * layout styles only differ through [ChromeStyle] (accent, corner radius, hairline colour).
  */
-class Kit(val context: Context, val style: ChromeStyle, val dark: Boolean = false) {
+class Kit(val context: Context, val style: ChromeStyle) {
     private val kind get() = style.kind
-    // [dark] stays false until the toolbar, tab strip and start page have dark variants too; a dark card over a light toolbar looks broken.
+    val dark get() = style.dark
 
-    // ---- MackDex design tokens: layered surfaces, text, hairlines. Light and dark, tuned per layout style. ----
-    val ink = if (dark) Color.parseColor("#FFEDEFF5") else Color.parseColor("#FF1F2430")
-    val mute = if (dark) Color.parseColor("#FFA3AAB9") else Color.parseColor("#FF667085")
-    val faint = if (dark) Color.parseColor("#FF7C8497") else Color.parseColor("#FF98A0B3")
+    // ---- MackDex design tokens: layered surfaces, text, hairlines. All of them come from [ChromeStyle], so Light/Dark/System is one switch. ----
+    val ink = style.ink
+    val mute = style.mute
+    val faint = style.faint
     /** Page behind everything (settings body, sidebar). */
-    val surfaceCanvas = if (dark) Color.parseColor("#FF14161C") else when (kind) {
-        LayoutStyle.MACOS -> Color.parseColor("#FFF6F6F9"); LayoutStyle.WIN10 -> Color.parseColor("#FFF0F0F0")
-        LayoutStyle.CHROMEOS -> Color.parseColor("#FFF5F7FB"); else -> Color.parseColor("#FFF3F5FA") }
+    val surfaceCanvas = style.canvas
     /** Toolbar, rail and panel headers. */
-    val surfaceChrome = if (dark) Color.parseColor("#FF1B1E26") else style.toolbarBg
+    val surfaceChrome = style.toolbarBg
     /** Cards and rows that sit on the canvas. */
-    val surfaceCard = if (dark) Color.parseColor("#FF21252F") else Color.WHITE
+    val surfaceCard = style.card
     /** Popovers float above everything: one step lighter than a card in dark mode, a faint tint in Windows 11 (Mica-like). */
-    val surfacePopover = if (dark) Color.parseColor("#FF282D39") else if (kind == LayoutStyle.WIN11) Color.parseColor("#FFFBFCFE") else Color.WHITE
+    val surfacePopover = style.popover
     /** Chips, segmented tracks, search fields. */
-    val surfacePill = if (dark) Color.parseColor("#FF303644") else when (kind) {
-        LayoutStyle.WIN10 -> Color.parseColor("#FFE6E6E6"); LayoutStyle.MACOS -> Color.parseColor("#FFEBEBF1"); else -> Color.parseColor("#FFEDF0F6") }
+    val surfacePill = style.pill
     val surfaceHover get() = (style.accent and 0x00FFFFFF) or 0x14000000
     val surface get() = surfaceCard
     val canvas get() = surfaceCanvas
-    /** 1 dp hairline: ink at 12 % (20 % on Windows 10, where the structure is drawn with lines). */
-    val line = (ink and 0x00FFFFFF) or (if (kind == LayoutStyle.WIN10) 0x33000000 else 0x1F000000)
+    /** 1 dp hairline: ink at 12 % (20 % in Light on Windows 10, where the structure is drawn with lines; a little stronger in Dark). */
+    val line = (ink and 0x00FFFFFF) or (if (kind == LayoutStyle.WIN10) 0x40000000 else if (dark) 0x2B000000 else 0x1F000000)
     val accent get() = style.accent
-    val accentSoft get() = (style.accent and 0x00FFFFFF) or 0x1F000000
-    val danger = Color.parseColor("#FFC5382F")
+    val accentSoft get() = (style.accent and 0x00FFFFFF) or (if (dark) 0x33000000 else 0x1F000000)
+    val danger = Color.parseColor(if (dark) "#FFFF7B72" else "#FFC5382F")
+    /** Status colours: a secure connection, and a warning. Tuned per theme so both stay readable. */
+    val ok = Color.parseColor(if (dark) "#FF4CC38A" else "#FF1E8E3E")
+    val warn = Color.parseColor(if (dark) "#FFFFB454" else "#FFC26A00")
+    /** The heart in the toolbar and the Support page. */
+    val heart = Color.parseColor(if (dark) "#FFFF7A85" else "#FFE5484D")
+    /** Dimmed backdrop behind full-screen panels. */
+    val scrim = 0x80000000.toInt()
     /** Cards and rows: macOS rounded, Windows 11 medium, Windows 10 nearly square, ChromeOS generous. */
-    val radius get() = dp(when (kind) { LayoutStyle.MACOS -> 14; LayoutStyle.WIN11 -> 10; LayoutStyle.WIN10 -> 3; LayoutStyle.CHROMEOS -> 16; else -> 10 })
+    val radius get() = dp(style.cardRadiusDp)
     /** Popover and dialog corner radius. */
-    val popRadius get() = dp(when (kind) { LayoutStyle.MACOS -> 18; LayoutStyle.WIN11 -> 12; LayoutStyle.WIN10 -> 2; LayoutStyle.CHROMEOS -> 22; else -> 12 })
+    val popRadius get() = dp(style.popRadiusDp)
     /** Standard interactive row height: 44 dp pointer, same for touch. */
     val rowH get() = dp(44)
 
@@ -133,8 +137,8 @@ class Kit(val context: Context, val style: ChromeStyle, val dark: Boolean = fals
         val sw = Switch(context).apply {
             isChecked = on; setOnCheckedChangeListener { _, v -> onChange(v) }
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-            thumbTintList = ColorStateList(states, intArrayOf(accent, Color.parseColor("#FFB4BAC8")))
-            trackTintList = ColorStateList(states, intArrayOf((accent and 0x00FFFFFF) or 0x66000000, Color.parseColor("#FFE1E4EC")))
+            thumbTintList = ColorStateList(states, intArrayOf(accent, faint))
+            trackTintList = ColorStateList(states, intArrayOf((accent and 0x00FFFFFF) or 0x66000000, surfacePill))
         }
         return row(lead, title, sub, sw) { sw.toggle() }
     }
@@ -142,7 +146,7 @@ class Kit(val context: Context, val style: ChromeStyle, val dark: Boolean = fals
     fun smallButton(label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) = TextView(context).apply {
         text = label; textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0); minHeight = dp(34)
         setTypeface(typeface, Typeface.BOLD)
-        val fg = when { primary -> Color.WHITE; danger -> this@Kit.danger; else -> accent }
+        val fg = when { primary -> style.onAccent; danger -> this@Kit.danger; else -> accent }
         setTextColor(fg)
         background = ripple(if (primary) shape(accent, radius) else shape(Color.TRANSPARENT, radius, if (danger) this@Kit.danger else line), radius)
         isClickable = true; isFocusable = true; setOnClickListener { onClick() }
@@ -265,4 +269,10 @@ fun Kit.field(label: String, value: String = "", hint: String = ""): Pair<View, 
     col.addView(text(label, 12f, mute, true).apply { setPadding(dp(2), 0, 0, dp(4)) })
     col.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
     return col to et
+}
+
+/** A small name-entry card (new profile, rename). */
+fun Kit.prompt(title: String, initial: String, ok: (String) -> Unit) {
+    val (f, input) = field("Name", initial, "Name")
+    sheet(title, f, "OK") { ok(input.text.toString()); true }.show()
 }

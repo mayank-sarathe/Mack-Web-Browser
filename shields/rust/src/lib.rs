@@ -49,3 +49,27 @@ pub unsafe extern "C" fn mdx_cosmetic(h: *mut Handle, url: *const c_char) -> *mu
 pub unsafe extern "C" fn mdx_str_free(p: *mut c_char) {
     if !p.is_null() { drop(CString::from_raw(p)); }
 }
+
+/// Compiled engine as bytes (fast to reload than re-parsing lists). Free with `mdx_buf_free`.
+#[no_mangle]
+pub unsafe extern "C" fn mdx_serialize(h: *mut Handle, len: *mut usize) -> *mut u8 {
+    if h.is_null() { return std::ptr::null_mut(); }
+    let Ok(e) = (*h).0.lock() else { return std::ptr::null_mut() };
+    let v = e.serialize().into_boxed_slice();
+    *len = v.len();
+    Box::into_raw(v) as *mut u8
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn mdx_buf_free(p: *mut u8, len: usize) {
+    if !p.is_null() { drop(Box::from_raw(std::slice::from_raw_parts_mut(p, len))); }
+}
+
+/// Null when the bytes are not a valid engine (stale or corrupt cache).
+#[no_mangle]
+pub unsafe extern "C" fn mdx_deserialize(p: *const u8, len: usize) -> *mut Handle {
+    if p.is_null() { return std::ptr::null_mut(); }
+    let mut e = Engine::default();
+    if e.deserialize(std::slice::from_raw_parts(p, len)).is_err() { return std::ptr::null_mut(); }
+    Box::into_raw(Box::new(Handle(Mutex::new(e))))
+}

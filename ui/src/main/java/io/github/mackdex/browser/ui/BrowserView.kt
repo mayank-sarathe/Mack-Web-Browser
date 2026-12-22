@@ -291,6 +291,7 @@ class BrowserView(
         }
         if (tabs.isNotEmpty()) select(tabs[prefs.getInt(PREF_INDEX, 0).coerceIn(0, tabs.lastIndex)])
         if (!handleIntent(launchIntent) && tabs.isEmpty()) openTab(null)
+        ui.postDelayed({ pruneThumbs() }, 3000)
     }
 
     /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
@@ -317,7 +318,7 @@ class BrowserView(
     fun closeTab(tab: EngineTab) {
         val i = tabs.indexOf(tab).takeIf { it >= 0 } ?: return
         shareController.onTabGone(tab)
-        tabs.removeAt(i); loadingRequested -= tab.id; scriptsRan.remove(tab.id); tabGroup.remove(tab.id); thumbs.remove(tab.id)
+        tabs.removeAt(i); loadingRequested -= tab.id; scriptsRan.remove(tab.id); tabGroup.remove(tab.id); dropThumb(tab, tabs)
         if (splitTab === tab) { splitTab = null; layoutPanes() }
         if (!tab.isSleeping) pages.removeView(tab.view)
         tab.destroy()
@@ -352,6 +353,7 @@ class BrowserView(
             KeyEvent.KEYCODE_T -> { openTab(null); true }
             KeyEvent.KEYCODE_N -> { if (event.isShiftPressed) { openTab(null, private = true); true } else false }
             KeyEvent.KEYCODE_K -> { showShieldsDialog(); true }
+            KeyEvent.KEYCODE_A -> { if (event.isShiftPressed) { toggleSwitcher(); true } else false }
             KeyEvent.KEYCODE_B -> { toggleSidebar(); true }
             KeyEvent.KEYCODE_BACKSLASH -> { toggleSplit(); true }
             KeyEvent.KEYCODE_W -> { tab?.let { closeTab(it) }; true }
@@ -514,6 +516,48 @@ class BrowserView(
         return null
     }
 
+    // ---- persistent thumbnails: cacheDir/thumbs/<sha1(url)>.webp, so restored background tabs keep their last real picture ----
+    private val thumbDir = java.io.File(context.cacheDir, "thumbs")
+    private val diskIo = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mdx-thumbs").apply { priority = Thread.MIN_PRIORITY } }
+
+    private fun thumbFile(url: String): java.io.File? {
+        if (!url.startsWith("http")) return null
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest(url.substringBefore('#').toByteArray()).joinToString("") { "%02x".format(it) }.take(20)
+        return java.io.File(thumbDir, "$h.webp")
+    }
+
+    private fun saveThumb(tab: EngineTab, bmp: Bitmap) {
+        if (tab.isPrivate) return // private tabs leave nothing on disk
+        val f = thumbFile(tab.url) ?: return
+        diskIo.execute {
+            try {
+                thumbDir.mkdirs()
+                @Suppress("DEPRECATION")
+                java.io.FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.WEBP, 60, it) }
+            } catch (_: Exception) { f.delete() }
+        }
+    }
+
+    /** Memory first, then disk. Safe to call on the main thread: files are a few KB. */
+    private fun thumbFor(tab: EngineTab): Bitmap? {
+        thumbs.get(tab.id)?.let { return it }
+        if (tab.isPrivate) return null
+        val f = thumbFile(tab.url)?.takeIf { it.isFile } ?: return null
+        return try { android.graphics.BitmapFactory.decodeFile(f.path)?.also { thumbs.put(tab.id, it) } } catch (_: Exception) { null }
+    }
+
+    private fun dropThumb(tab: EngineTab, remaining: List<EngineTab>) {
+        thumbs.remove(tab.id)
+        val f = thumbFile(tab.url) ?: return
+        if (remaining.none { it !== tab && !it.isPrivate && thumbFile(it.url)?.name == f.name }) diskIo.execute { f.delete() }
+    }
+
+    /** Deletes thumbnails that belong to no open tab. */
+    fun pruneThumbs() {
+        val keep = tabs.filter { !it.isPrivate }.mapNotNull { thumbFile(it.url)?.name }.toSet()
+        diskIo.execute { thumbDir.listFiles()?.forEach { if (it.name !in keep) it.delete() } }
+    }
+
     /** Copies what the tab shows on screen into a small bitmap. Only works while the tab is visible. */
     private fun captureThumb(tab: EngineTab, then: (() -> Unit)? = null) {
         val v = tab.view
@@ -524,7 +568,7 @@ class BrowserView(
         val bmp = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)
         try {
             PixelCopy.request(win, Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height), bmp, { r ->
-                if (r == PixelCopy.SUCCESS) thumbs.put(tab.id, bmp)
+                if (r == PixelCopy.SUCCESS) { thumbs.put(tab.id, bmp); saveThumb(tab, bmp) }
                 then?.invoke()
             }, ui)
         } catch (e: IllegalArgumentException) { then?.invoke() }
@@ -533,7 +577,7 @@ class BrowserView(
     /** Memory pressure: drop thumbnails first, then put background tabs to sleep. */
     fun onTrimMemory(level: Int) {
         if (level >= 10) thumbs.trimToSize(thumbs.size() / 2)
-        if (level == 15 || level >= 40) { thumbs.evictAll(); sleepBackgroundTabs() }
+        if (level == 15 || level >= 40) { thumbs.evictAll(); sleepBackgroundTabs() } // disk copies stay; they are re-read when the switcher opens
     }
 
     override fun onFaviconChanged(tab: EngineTab) { ui.removeCallbacks(stripRefresh); ui.postDelayed(stripRefresh, 150) }
@@ -1152,6 +1196,10 @@ class BrowserView(
         toggle("Desktop site", "Ask this site for its desktop layout", sites.desktop(h, priv) ?: desktopMode) { v -> sites.setDesktop(h, v, priv); applySiteSettings(tab, tab.url); refreshToolbar() }
         toggle("Allow pop-ups", "Let this site open new windows", sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW) { v -> sites.setPerm(h, SiteStore.POPUPS, if (v) Perm.ALLOW else Perm.BLOCK, priv); tab.setPopupsAllowed(v) }
         card.addView(TextView(context).apply { text = "Filter engine: ${shields.engineName}"; textSize = 11f; setTextColor(mute); setPadding(0, dp(8), 0, 0) })
+        card.addView(TextView(context).apply {
+            text = "Known limit: Android System WebView adds an X-Requested-With header with this app's id to requests. This WebView version offers no switch to remove it."
+            textSize = 11f; setTextColor(mute); setPadding(0, dp(6), 0, 0)
+        })
         paint()
         AlertDialog.Builder(context).setView(card)
             .setNegativeButton("Close", null)
@@ -1476,17 +1524,17 @@ class BrowserView(
             top.addView(ImageButton(context).apply {
                 setImageResource(R.drawable.ic_close); background = pressFeedback(); contentDescription = "Close tab"; setPadding(dp(7), dp(7), dp(7), dp(7))
                 if (dark) setColorFilter(Color.WHITE)
-                setOnClickListener { closeTab(tab) }
+                setOnClickListener { closeTab(tab); if (switcher.isVisible) renderSwitcher() }
             }, LayoutParams(dp(30), dp(30)))
             card.addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-            val thumb = thumbs.get(tab.id)
+            val thumb = thumbFor(tab)
             val tv = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                if (thumb != null && !tab.isSleeping) setImageBitmap(thumb)
+                if (thumb != null) setImageBitmap(thumb)
                 else setImageDrawable(GradientDrawable().apply { setColor(if (dark) Color.parseColor("#FF3A3F52") else Color.parseColor("#FFF1F3F8")) })
                 outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(9).toFloat()) } }
                 clipToOutline = true
-                if (thumb == null || tab.isSleeping) { alpha = 1f }
+                if (tab.isSleeping && thumb != null) alpha = .55f
             }
             val holder = FrameLayout(context)
             holder.addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))

@@ -33,12 +33,28 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
   collapse to an icon rail with a width animation; split view has a drag grabber (30-70 %) and an accent bar on the active pane.
   Screenshots: `docs/screenshots/`. `X-Requested-With`: `REQUESTED_WITH_HEADER_ALLOW_LIST` is **unsupported on WebView 159**
   (checked on device), so the header is still sent; the call is kept behind the feature check for newer WebViews.
-- Recommended filter lists, **not downloaded, awaiting approval**: EasyList `https://easylist.to/easylist/easylist.txt` (about 2.5 MB)
-  and EasyPrivacy `https://easylist.to/easylist/easyprivacy.txt` (about 1.3 MB). Sizes are from memory, not measured. Licence: GPLv3+ or
-  CC BY-SA 3.0. Packed as assets they would add about 1 MB compressed to the APK, plus memory when loaded into adblock-rust.
+- **EasyList + EasyPrivacy (approved and bundled, 2026-12-22):** `shields/src/main/assets/filters/easylist.lst` (84,482 lines, 2,208,878 bytes,
+  sha256 59d31f9c...) and `easyprivacy.lst` (57,929 lines, 1,533,649 bytes, sha256 99771bfb...), versions 202612221700 / 202612221647. APK deflates
+  them to 779,655 + 456,498 bytes. 141,529 rules in the engine (with the small built-in lists). `AdblockEngine.fromAssets` returns the small engine
+  at once; a low-priority thread builds the full engine, caches the compiled bytes in `cacheDir/filters-<installTime>-<ver>.bin` (first launch after an
+  install: about 560-950 ms, later launches: 44 ms) and swaps it in. Requests that arrive during that window wait (max 2 s, never on the UI thread) so a
+  restored tab is never loaded half-filtered. One shared engine serves Standard; Strict also queries a small strict-only engine. Generic EasyList
+  cosmetic rules (`##.class`) are not applied (adblock-rust needs the page's real class/id list); site-specific cosmetic rules are. To refresh the lists,
+  replace both files (keep the names) and rebuild.
+- **Persistent thumbnails:** `cacheDir/thumbs/<sha1(url)>.webp` (60 %), written off the main thread, never for private tabs, read when the switcher opens,
+  deleted when the last tab with that URL closes, pruned against open tabs 3 s after start. Memory trim only drops the in-memory copies. Ctrl+Shift+A opens
+  the switcher in desktop chrome.
+- **X-Requested-With on WebView 159:** `WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST` reports unsupported (androidx.webkit 1.14.0, checked at runtime), so
+  the header cannot be removed through a supported API on this WebView. There is no supported flag for an app to pass, and rewriting it in
+  `shouldInterceptRequest` would mean re-fetching every request ourselves, so it is left as a known System WebView limitation. The guarded call stays.
+- **Window-size matrix (this pass):** the tablet only rotates between the two landscape orientations (`wm user-rotation lock 0` falls back to landscape, so
+  real portrait cannot be reached; original rotation setting restored). `wm size 700x1200` (about 600x350 dp, reset right after) was run: Pass, no clipping in desktop
+  chrome (tab strip shrinks, Back/Forward/Reload/Shields/Sidebar/Menu stay, Home and Desktop go to the menu). Forced touch chrome at that size: Untested (my taps missed).
+  Portrait 412x915 dp and narrow 640x360 dp are covered by unit tests only (`LayoutStateTest`, `ToolbarBudgetTest`): Pass (unit), Untested (device).
+- Fixed in this pass: closing a tab from the switcher left the card on screen; a tab restored at launch could load before the full filter engine and keep a black ad slot.
 - Not done / untested: real portrait rotation and small floating windows (device could not be resized, see matrix), consent-guard
   timing, external-browser fallback, Android Autofill service, page thumbnails in the tab switcher (text cards), full EasyList.
-- APK: 10,548,951 bytes (10,531,207 before the polish pass; baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64, stored uncompressed for 16 KB alignment).
+- APK: 11,847,460 bytes (10,548,951 before the filter lists; 10,531,207 before the polish pass; baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64, stored uncompressed for 16 KB alignment).
 
 ## Decisions (made 2026-12-22)
 - **Engine: system WebView, hardened**, behind a `BrowserEngine` interface so GeckoView can be added later.

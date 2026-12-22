@@ -8,6 +8,9 @@ extern void mdx_engine_free(void *h);
 extern int mdx_check(void *h, const char *url, const char *source, const char *rtype);
 extern char *mdx_cosmetic(void *h, const char *url);
 extern void mdx_str_free(char *p);
+extern unsigned char *mdx_serialize(void *h, size_t *len);
+extern void mdx_buf_free(unsigned char *p, size_t len);
+extern void *mdx_deserialize(const unsigned char *p, size_t len);
 
 JNIEXPORT jstring JNICALL
 Java_io_github_mackdex_browser_shields_NativeShields_nativeVersion(JNIEnv *env, jobject thiz) {
@@ -48,4 +51,24 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeCosmetic(JNIEnv *env,
     jstring js = (*env)->NewStringUTF(env, out);
     mdx_str_free(out);
     return js;
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeSerialize(JNIEnv *env, jobject thiz, jlong h) {
+    size_t len = 0;
+    unsigned char *p = mdx_serialize((void *)(intptr_t)h, &len);
+    if (!p) return NULL;
+    jbyteArray arr = (*env)->NewByteArray(env, (jsize)len);
+    if (arr) (*env)->SetByteArrayRegion(env, arr, 0, (jsize)len, (const jbyte *)p);
+    mdx_buf_free(p, len);
+    return arr;
+}
+
+JNIEXPORT jlong JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeDeserialize(JNIEnv *env, jobject thiz, jbyteArray bytes) {
+    jsize len = (*env)->GetArrayLength(env, bytes);
+    jbyte *p = (*env)->GetByteArrayElements(env, bytes, NULL);
+    void *h = mdx_deserialize((const unsigned char *)p, (size_t)len);
+    (*env)->ReleaseByteArrayElements(env, bytes, p, JNI_ABORT);
+    return (jlong)(intptr_t)h;
 }

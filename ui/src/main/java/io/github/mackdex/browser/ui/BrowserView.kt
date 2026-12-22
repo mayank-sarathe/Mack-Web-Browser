@@ -236,6 +236,22 @@ class BrowserView(
         addView(profileAvatar, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
         layoutParams = LayoutParams(dp(40), dp(40)); background = pressFeedback(); setOnClickListener { showProfileCard(it) }
     }
+    private val coordHost: CoordHost = object : CoordHost {
+        override val currentTab: EngineTab? get() = current
+        override fun hasLocationPermission() = host.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+        override fun requestLocationPermission(done: (Boolean) -> Unit) = host.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), done)
+        override fun openUrl(url: String) { openTab(url) }
+    }
+    private val coordTool = CoordTool(context, kit, coordHost)
+    private val coordDot = View(context).apply { visibility = GONE }
+    private val coordButton = FrameLayout(context).apply {
+        layoutParams = LayoutParams(dp(40), dp(40)); contentDescription = "Copy coordinates"; isFocusable = true; background = pressFeedback()
+        addView(ImageView(context).apply { setImageDrawable(Icons.get("pin", Color.parseColor("#FF3A4256"))) }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        addView(coordDot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply { topMargin = dp(7); rightMargin = dp(8) })
+        setOnClickListener { coordTool.quickCopy() }
+        setOnLongClickListener { coordTool.showPopover(this@BrowserView, it); true }
+        setOnContextClickListener { coordTool.showPopover(this@BrowserView, it); true }
+    }
     private val exitFullscreen = TextView(context).apply {
         text = "Exit full screen  (Esc)"; textSize = 12.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
         background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.parseColor("#CC1F2430")) }; isVisible = false
@@ -345,6 +361,7 @@ class BrowserView(
             gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(4), dp(8), dp(4))
             addView(back); addView(forward); addView(reload); addView(homeButton)
             addView(omniWrap, LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
+            addView(coordButton)
             addView(FrameLayout(context).apply {
                 addView(shieldButton, FrameLayout.LayoutParams(dp(40), dp(40)))
                 addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(2) })
@@ -355,7 +372,7 @@ class BrowserView(
         slots = listOf(
             Slot("tabs", tabsButton) { appliedMode == ChromeMode.TOUCH },
             Slot("reload", reload) { true }, Slot("back", back) { true },
-            Slot("shield", shieldButton.parent as View) { true }, Slot("star", star) { true },
+            Slot("shield", shieldButton.parent as View) { true }, Slot("star", star) { true }, Slot("coords", coordButton) { true },
             Slot("sidebar", sidebarButton) { appliedMode == ChromeMode.DESKTOP },
             Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
             Slot("profile", profileSlot) { true },
@@ -399,6 +416,7 @@ class BrowserView(
         body.addView(settings.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         body.addView(devTools.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM))
         body.addView(taskManager.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        body.addView(coordTool.pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) })
         body.addView(exitFullscreen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(12) })
         body.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
             if (b - t != ob - ot) (devTools.root.layoutParams as FrameLayout.LayoutParams).let { it.height = ((b - t) * 0.45f).toInt().coerceAtLeast(dp(180)); devTools.root.layoutParams = it }
@@ -515,11 +533,11 @@ class BrowserView(
             KeyEvent.KEYCODE_B -> { toggleSidebar(); true }
             KeyEvent.KEYCODE_BACKSLASH -> { toggleSplit(); true }
             KeyEvent.KEYCODE_W -> { tab?.let { closeTab(it) }; true }
-            KeyEvent.KEYCODE_L -> { omnibox.requestFocus(); true }
             KeyEvent.KEYCODE_R -> { tab?.reload(); true }
             KeyEvent.KEYCODE_F -> { openFind(); true }
             KeyEvent.KEYCODE_D -> { toggleBookmark(); true }
             KeyEvent.KEYCODE_H -> { showPanel(PanelMode.HISTORY); true }
+            KeyEvent.KEYCODE_L -> if (event.isShiftPressed) { coordTool.quickCopy(); true } else { omnibox.requestFocus(); true }
             KeyEvent.KEYCODE_I -> { if (event.isShiftPressed) { toggleDevTools(); true } else false }
             KeyEvent.KEYCODE_COMMA -> { openSettings(null); true }
             KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> { if (event.isShiftPressed) { confirmClearData(); true } else false }
@@ -581,6 +599,8 @@ class BrowserView(
         forward.isEnabled = tab.canGoForward; forward.alpha = if (tab.canGoForward) 1f else .35f
         reload.setImageResource(if (tab.progress in 1..99) R.drawable.ic_close else R.drawable.ic_refresh)
         omniBg?.setProgress(tab.progress)
+        coordDot.isVisible = coordTool.detected(tab.url)
+        if (coordDot.isVisible) coordDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) }
         val blank = tab.url == UrlPolicy.BLANK
         val secure = UrlPolicy.isSecure(tab.url) && !tab.isErrorPage
         security.isVisible = !blank
@@ -1061,6 +1081,7 @@ class BrowserView(
         m.divider()
         m.item("split", "Split view", "Ctrl+\\", enabled = layout?.canSplit == true, checked = splitTab != null) { toggleSplit() }
         m.item("find", "Find in page", "Ctrl+F") { openFind() }
+        m.item("pin", "Copy coordinates", "Ctrl+Shift+L") { coordTool.quickCopy() }
         m.item("trash", "Clear browsing data", "Ctrl+Shift+Del") { confirmClearData() }
         m.divider()
         m.group("tools", "More tools") { mm ->
@@ -1668,7 +1689,7 @@ class BrowserView(
         style = ChromeStyle.of(effective)
         if (effective != kitStyle) {
             kitStyle = effective; kit = Kit(context, style)
-            settings.restyle(kit); devTools.restyle(kit); taskManager.restyle(kit); buildPanelChrome(); if (panel.isVisible) renderPanel()
+            settings.restyle(kit); coordTool.restyle(kit); coordDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) }; devTools.restyle(kit); taskManager.restyle(kit); buildPanelChrome(); if (panel.isVisible) renderPanel()
         }
         if (st.mode != appliedMode) { appliedMode = st.mode; arrangeChrome(st.mode) }
         if (splitTab != null && !st.canSplit) splitTab = null

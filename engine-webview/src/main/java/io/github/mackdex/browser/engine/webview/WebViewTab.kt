@@ -96,6 +96,19 @@ internal class WebViewTab(
     @Volatile private var logRequests = false
     override fun setRequestLogging(on: Boolean) { logRequests = on }
 
+    override fun certificate(): io.github.mackdex.browser.engine.CertInfo? {
+        if (isSleeping) return null
+        val c = webView.certificate ?: return null
+        return io.github.mackdex.browser.engine.CertInfo(c.issuedTo?.cName ?: c.issuedTo?.dName.orEmpty(), c.issuedBy?.cName ?: c.issuedBy?.dName.orEmpty(), c.validNotBeforeDate?.time ?: 0L, c.validNotAfterDate?.time ?: 0L)
+    }
+
+    override fun setDisableCache(on: Boolean) { if (!isSleeping) webView.settings.cacheMode = if (on) android.webkit.WebSettings.LOAD_NO_CACHE else android.webkit.WebSettings.LOAD_DEFAULT }
+
+    override fun setUserAgentOverride(ua: String?) {
+        if (isSleeping) return
+        if (ua == null) Hardening.applyDesktopMode(webView, desktopMode, desktopUa) else webView.settings.userAgentString = ua
+    }
+
     private fun kindOf(r: WebResourceRequest): String {
         if (r.isForMainFrame) return "document"
         val a = r.requestHeaders["Accept"].orEmpty()

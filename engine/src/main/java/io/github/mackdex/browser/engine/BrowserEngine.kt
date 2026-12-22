@@ -147,6 +147,15 @@ interface EngineTab {
     /** The network log costs a callback per request: only report while developer tools are open. */
     fun setRequestLogging(on: Boolean)
 
+    /** TLS certificate of the current page (issuer, subject, validity), or null for non-HTTPS pages. */
+    fun certificate(): CertInfo?
+
+    /** Developer tools: bypass the HTTP cache for this tab. */
+    fun setDisableCache(on: Boolean)
+
+    /** Developer tools: user-agent override (null restores the normal one). Applies to the next load. */
+    fun setUserAgentOverride(ua: String?)
+
     /** Runs JavaScript and hands back its JSON-encoded result (developer tools console). */
     fun evaluate(js: String, result: (String?) -> Unit)
 
@@ -180,3 +189,6 @@ interface RequestFilter {
         }
     }
 }
+
+/** Summary of a TLS certificate for the Security panel. */
+data class CertInfo(val issuedTo: String, val issuedBy: String, val validFrom: Long, val validUntil: Long)

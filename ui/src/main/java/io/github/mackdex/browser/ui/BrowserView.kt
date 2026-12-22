@@ -263,8 +263,21 @@ class BrowserView(
             get() = engine.remoteDebugging
             set(v) { engine.remoteDebugging = v }
         override fun close() { tabs.forEach { it.setRequestLogging(false) }; current?.view?.requestFocus() }
+        override fun tabCounts() = Triple(tabs.size, tabs.count { !it.isSleeping }, thumbs.size().toLong())
+        override fun sleepInactive(): Int { var n = 0; tabs.toList().forEach { t -> if (t !== current && t !== splitTab && t !== shareController.sharingTab && !t.isSleeping) { t.sleep(); n++ } }; refreshStrip(); return n }
+        override fun trimCache() { thumbs.evictAll(); System.gc() }
+        override fun shieldsLabel(host: String) = shields.sites.modeFor(host).label
+        override fun permissionsLabel(host: String): String {
+            val p = listOf("Camera" to SiteStore.CAMERA to Perm.ASK, "Microphone" to SiteStore.MIC to Perm.ASK, "Location" to SiteStore.LOCATION to Perm.BLOCK, "Popups" to SiteStore.POPUPS to Perm.BLOCK)
+            return p.joinToString(" · ") { (a, d) -> "${a.first} ${sites.perm(host, a.second, d, current?.isPrivate == true).name.lowercase()}" }
+        }
+        override fun docked(inset: Int, side: Int) { if (inset >= 0) { dockInset = inset; dockSide = side }; applyPagesFrame() }
+        override fun toggleDeviceMode() { deviceMode.toggle() }
     }
+    private var dockInset = 0
+    private var dockSide = 0
     private val devTools: DevTools = DevTools(context, kit, devHost)
+    private val deviceMode: DeviceMode = DeviceMode(context, kit, { devTools.ctx }, { current }, { applyPagesFrame() })
     private val taskHost: TaskHost = object : TaskHost {
         override fun tabs() = this@BrowserView.tabs.toList()
         override val currentTab: EngineTab? get() = current
@@ -414,13 +427,15 @@ class BrowserView(
         body.addView(switcher, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         body.addView(panel, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         body.addView(settings.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        body.addView(deviceMode.bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(46), Gravity.TOP))
         body.addView(devTools.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM))
         body.addView(taskManager.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         body.addView(coordTool.pill, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) })
         body.addView(exitFullscreen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(12) })
         body.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
-            if (b - t != ob - ot) (devTools.root.layoutParams as FrameLayout.LayoutParams).let { it.height = ((b - t) * 0.45f).toInt().coerceAtLeast(dp(180)); devTools.root.layoutParams = it }
+            if (b - t != ob - ot) post { devTools.onResize(); applyPagesFrame() }
         }
+        body.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) post { devTools.onResize(); applyPagesFrame() } }
         body.addView(customHost, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         bodyRow.addView(vtabScroll, LayoutParams(0, LayoutParams.MATCH_PARENT))
         bodyRow.addView(body, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
@@ -504,7 +519,8 @@ class BrowserView(
         if (chromeFs) { setChromeFullscreen(false); return true }
         if (taskManager.isOpen) { taskManager.close(); return true }
         if (settings.isOpen) { settings.close(); return true }
-        if (devTools.isOpen) { devTools.close(); return true }
+        if (devTools.isOpen) { devTools.close(); applyPagesFrame(); return true }
+        if (deviceMode.isOn) { deviceMode.off(); return true }
         if (switcher.isVisible) { switcher.isVisible = false; return true }
         if (panel.isVisible) { panel.isVisible = false; return true }
         if (findBar.isVisible) { closeFind(); return true }
@@ -539,6 +555,8 @@ class BrowserView(
             KeyEvent.KEYCODE_H -> { showPanel(PanelMode.HISTORY); true }
             KeyEvent.KEYCODE_L -> if (event.isShiftPressed) { coordTool.quickCopy(); true } else { omnibox.requestFocus(); true }
             KeyEvent.KEYCODE_I -> { if (event.isShiftPressed) { toggleDevTools(); true } else false }
+            KeyEvent.KEYCODE_C -> { if (event.isShiftPressed) { tabs.forEach { it.setRequestLogging(true) }; devTools.startPicker(); true } else false }
+            KeyEvent.KEYCODE_M -> { if (event.isShiftPressed) { deviceMode.toggle(); true } else false }
             KeyEvent.KEYCODE_COMMA -> { openSettings(null); true }
             KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> { if (event.isShiftPressed) { confirmClearData(); true } else false }
             KeyEvent.KEYCODE_J -> { showPanel(PanelMode.DOWNLOADS); true }
@@ -1034,6 +1052,7 @@ class BrowserView(
         if (devTools.isOpen) { devTools.close(); return }
         tabs.forEach { it.setRequestLogging(true) }
         devTools.open()
+        applyPagesFrame()
     }
 
     private fun toggleTaskManager() { if (taskManager.isOpen) taskManager.close() else { panel.isVisible = false; taskManager.open() } }
@@ -1338,6 +1357,7 @@ class BrowserView(
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
         if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
+        if (progress == 100) devTools.onPageFinished(tab)
         if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {
             if (!tab.isPrivate) store.addHistory(tab.title, tab.url)
             runUserscripts(tab)
@@ -1689,7 +1709,7 @@ class BrowserView(
         style = ChromeStyle.of(effective)
         if (effective != kitStyle) {
             kitStyle = effective; kit = Kit(context, style)
-            settings.restyle(kit); coordTool.restyle(kit); coordDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) }; devTools.restyle(kit); taskManager.restyle(kit); buildPanelChrome(); if (panel.isVisible) renderPanel()
+            settings.restyle(kit); coordTool.restyle(kit); coordDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) }; devTools.restyle(kit); deviceMode.restyle(kit); taskManager.restyle(kit); buildPanelChrome(); if (panel.isVisible) renderPanel()
         }
         if (st.mode != appliedMode) { appliedMode = st.mode; arrangeChrome(st.mode) }
         if (splitTab != null && !st.canSplit) splitTab = null
@@ -1767,6 +1787,31 @@ class BrowserView(
         tab.view.visibility = GONE
         pages.addView(tab.view)
         if (blank) tab.loadHomePage(homeHtml)
+    }
+
+    /** Insets the page area for a docked DevTools panel and applies the device-mode viewport (scaled to fit). */
+    private fun applyPagesFrame() {
+        val lp = pages.layoutParams as? FrameLayout.LayoutParams ?: return
+        val bodyV = pages.parent as? View ?: return
+        val bw = bodyV.width; val bh = bodyV.height
+        if (bw <= 0 || bh <= 0) return
+        val rightInset = if (devTools.isOpen && dockSide == 1) dockInset else 0
+        val bottomInset = if (devTools.isOpen && dockSide == 0) dockInset else 0
+        val topInset = if (deviceMode.isOn) dp(46) else 0
+        val availW = bw - rightInset; val availH = bh - bottomInset - topInset
+        if (deviceMode.isOn) {
+            val w = dp(deviceMode.effW); val h = dp(deviceMode.effH)
+            val sc = minOf(1f, availW.toFloat() / w, availH.toFloat() / h)
+            lp.width = w; lp.height = h; lp.gravity = Gravity.TOP or Gravity.START
+            lp.leftMargin = ((availW - w * sc) / 2f - w * (1 - sc) / 2f).toInt(); lp.topMargin = topInset + ((availH - h * sc) / 2f - h * (1 - sc) / 2f).toInt(); lp.rightMargin = 0; lp.bottomMargin = 0
+            pages.pivotX = w / 2f; pages.pivotY = h / 2f; pages.scaleX = sc; pages.scaleY = sc
+            pages.elevation = dp(6).toFloat()
+        } else {
+            lp.width = FrameLayout.LayoutParams.MATCH_PARENT; lp.height = FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.NO_GRAVITY
+            lp.leftMargin = 0; lp.topMargin = 0; lp.rightMargin = rightInset; lp.bottomMargin = bottomInset
+            pages.scaleX = 1f; pages.scaleY = 1f; pages.elevation = 0f
+        }
+        pages.layoutParams = lp
     }
 
     private fun layoutPanes() {

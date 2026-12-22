@@ -6,12 +6,17 @@ import org.json.JSONObject
 enum class Perm(val label: String) { ASK("Ask"), ALLOW("Allow"), BLOCK("Block") }
 
 /** Per-site choices made in the site panel. Host -> setting. Private tabs keep theirs in memory only. */
-class SiteStore(context: Context) {
-    private val prefs = context.getSharedPreferences("site_settings", Context.MODE_PRIVATE)
+class SiteStore(private val context: Context) {
+    private var prefs = context.getSharedPreferences("site_settings", Context.MODE_PRIVATE)
     private val persisted = HashMap<String, MutableMap<String, String>>()
     private val memory = HashMap<String, MutableMap<String, String>>() // private tabs
 
-    init {
+    init { load("") }
+
+    /** Per-profile: "" for the default profile, "_<id>" for the others. */
+    fun load(suffix: String) {
+        prefs = context.getSharedPreferences("site_settings$suffix", Context.MODE_PRIVATE)
+        persisted.clear(); memory.clear()
         try {
             val j = JSONObject(prefs.getString("sites", "{}"))
             j.keys().forEach { h -> val o = j.getJSONObject(h); persisted[h] = o.keys().asSequence().associateWithTo(HashMap()) { o.getString(it) } }

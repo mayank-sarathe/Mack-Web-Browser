@@ -48,6 +48,15 @@
                 <data android:scheme="https" />
                 <data android:scheme="http" />
             </intent-filter>
+            <!-- OAuth redirect (sign-in with Google, Microsoft or Apple). The schemes come from oauth.properties at build time. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${googleScheme}" />
+                <data android:scheme="${microsoftScheme}" />
+                <data android:scheme="${appleScheme}" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

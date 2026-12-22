@@ -34,16 +34,21 @@ object UrlPolicy {
     fun isSecure(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
 
     /** Turn omnibox text into a URL: a web address, or a search. Never produces a non-web scheme. */
-    fun resolveInput(input: String): String {
+    fun resolveInput(input: String): String = resolveInput(input, null, emptyList())
+
+    /** As above, but searches go to [engine] (default DuckDuckGo) and `@keyword query` goes to the engine that owns the keyword. */
+    fun resolveInput(input: String, engine: SearchEngine?, engines: List<SearchEngine>): String {
         val text = input.trim()
         if (text.isEmpty()) return BLANK
-        if (DANGEROUS.containsMatchIn(text)) return search(text)
+        SearchEngines.parseBang(text, engines)?.let { return if (it.query.isEmpty()) BLANK else it.engine.urlFor(it.query) }
+        if (DANGEROUS.containsMatchIn(text)) return search(text, engine)
         if (HAS_HTTP_SCHEME.matches(text)) return upgradeToHttps(text)
         if (LOCALHOST.matches(text) || (IPV4.matches(text) && text.startsWith("127."))) return "http://$text"
         if (IPV4.matches(text)) return "https://$text"
         if (HOST_LIKE.matches(text)) return "https://$text"
-        return search(text)
+        return search(text, engine)
     }
 
-    private fun search(text: String) = SEARCH_TEMPLATE + java.net.URLEncoder.encode(text, "UTF-8")
+    private fun search(text: String, engine: SearchEngine?) =
+        engine?.urlFor(text) ?: (SEARCH_TEMPLATE + java.net.URLEncoder.encode(text, "UTF-8"))
 }

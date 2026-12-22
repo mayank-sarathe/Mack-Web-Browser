@@ -95,6 +95,16 @@ class BrowserView(
     private var store = BrowserStore(context, profiles.suffix())
     private val shareController = ScreenShareController(context, this)
     private val sites = SiteStore(context)
+    private val search = SearchBook(context)
+    private val secure = SecureStore(context)
+    private var auth: AuthManager? = null
+
+    /** Sign-in settings come from the app (read from oauth.properties at build time). */
+    fun setOAuth(cfg: OAuthConfig) { auth = AuthManager(context, cfg, secure, profiles).also { profiles.avatarChanged = { refreshProfileButton() } } }
+
+    /** Site permissions and Shields modes belong to the active profile. */
+    private fun scopeStores() { sites.load(profiles.suffix()); shields.sites.load(profiles.suffix()) }
+    private fun wipeGuestScope() { sites.load("_guest"); sites.clearAll(); shields.sites.load("_guest"); shields.sites.clearAll() }
     private val ui = Handler(Looper.getMainLooper())
     private var customView: View? = null
     private lateinit var toolbarView: View
@@ -179,6 +189,16 @@ class BrowserView(
             if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { submitOmnibox(); true } else false
         }
     }
+    private var chipEngine: io.github.mackdex.browser.engine.SearchEngine? = null
+    private val engineChip = TextView(context).apply {
+        visibility = GONE; textSize = 12f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER
+        setPadding(dp(10), 0, dp(8), 0); contentDescription = "Search engine for this search. Tap to remove."
+    }
+    private val engineButton = TextView(context).apply {
+        gravity = Gravity.CENTER; textSize = 11f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); visibility = GONE
+        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }
+    }
+    private var suggestPop: android.widget.PopupWindow? = null
     private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#FF3D7BFF")); setPadding(dp(3), 0, dp(3), 0); isVisible = false }
     private val shieldButton = toolButton(R.drawable.ic_shield, "Shields") { showShieldsDialog() }
     private val star = toolButton(R.drawable.ic_star_outline, "Bookmark this page") { toggleBookmark() }
@@ -288,6 +308,7 @@ class BrowserView(
         }
         override fun resetSitePermissions() { sites.clearAll(); mediaChoices.clear(); toast("Site permissions reset") }
         override fun prompt(title: String, initial: String, ok: (String) -> Unit) = this@BrowserView.prompt(title, initial, ok)
+        override val search get() = this@BrowserView.search
         override fun close() { current?.view?.requestFocus() }
     }
     private val settings: SettingsPage = SettingsPage(context, kit, settingsHost)
@@ -299,14 +320,25 @@ class BrowserView(
         omnibox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { if (!settingText) userEditing = true }
+            override fun afterTextChanged(s: Editable?) {
+                if (settingText) return
+                userEditing = true
+                io.github.mackdex.browser.engine.SearchEngines.chipTrigger(s?.toString().orEmpty(), search.all())?.let { e ->
+                    settingText = true; s?.clear(); settingText = false; setChip(e); return
+                }
+                scheduleSuggestions(s?.toString().orEmpty())
+            }
         })
-        omnibox.setOnFocusChangeListener { _, focused -> if (!focused) userEditing = false; omniFocused = focused; if (::omniWrap.isInitialized) applyOmniBackground() }
+        omnibox.setOnKeyListener { _, code, ev -> if (code == KeyEvent.KEYCODE_DEL && ev.action == KeyEvent.ACTION_DOWN && chipEngine != null && omnibox.text.isNullOrEmpty()) { setChip(null); true } else false }
+        search.onChange = { refreshEngineUi() }
+        omnibox.setOnFocusChangeListener { _, focused -> if (!focused) { userEditing = false; suggestPop?.dismiss() }; omniFocused = focused; engineButton.isVisible = focused; refreshEngineUi(); if (::omniWrap.isInitialized) applyOmniBackground() }
 
         omniWrap = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; background = resources.getDrawable(R.drawable.bg_omnibox, null)
             addView(security, LayoutParams(dp(34), dp(40)))
+            addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(6) })
             addView(omnibox, LayoutParams(0, dp(40), 1f))
+            addView(engineButton, LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(4) })
             addView(star, LayoutParams(dp(36), dp(36)))
         }
         toolbar = LinearLayout(context).apply {
@@ -383,6 +415,7 @@ class BrowserView(
 
     /** Restore the last session, or open a home tab. Call once. */
     fun start(launchIntent: Intent?) {
+        scopeStores()
         restoreSession()
         if (!handleIntent(launchIntent) && tabs.isEmpty()) openTab(null)
         ui.postDelayed({ pruneThumbs() }, 3000)
@@ -410,6 +443,11 @@ class BrowserView(
 
     /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
     fun handleIntent(intent: Intent?): Boolean {
+        val a = auth
+        if (a != null && a.isRedirect(intent?.data)) {
+            a.handleRedirect(intent!!.data!!) { id, msg -> toast(msg); if (id != null) { refreshProfileButton(); settings.refresh(); if (profiles.activeId != id && !profiles.isGuest && profiles.all().any { it.id == id }) switchProfile(id) } }
+            return true
+        }
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
         if (!UrlPolicy.isNavigable(uri) || uri == UrlPolicy.BLANK) return false
         openTab(uri)
@@ -559,7 +597,7 @@ class BrowserView(
         val hostNow = hostOf(tab.url)
         shieldButton.alpha = if (hostNow != null && shields.sites.modeFor(hostNow) == ShieldsMode.OFF) .35f else 1f
         applyStripColour(tab.isPrivate)
-        if (force || !userEditing) { settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
+        if (force || !userEditing) { if (chipEngine != null) setChip(null); settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
     }
 
     private fun visibleTabs(): List<EngineTab> = if (activeGroup == null) tabs else tabs.filter { tabGroup[it.id] == activeGroup }
@@ -752,11 +790,72 @@ class BrowserView(
 
     private fun submitOmnibox() {
         val tab = current ?: openTab(null) ?: return
-        tab.loadUrl(UrlPolicy.resolveInput(omnibox.text.toString()))
+        val raw = omnibox.text.toString()
+        val url = chipEngine?.let { e -> raw.trim().takeIf { it.isNotEmpty() }?.let { e.urlFor(it) } } ?: UrlPolicy.resolveInput(raw, search.default, search.all())
+        setChip(null); suggestPop?.dismiss()
+        tab.loadUrl(url)
         userEditing = false
         omnibox.clearFocus()
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(omnibox.windowToken, 0)
         tab.view.requestFocus()
+    }
+
+    private fun setChip(e: io.github.mackdex.browser.engine.SearchEngine?) {
+        chipEngine = e
+        engineChip.isVisible = e != null
+        if (e != null) { engineChip.text = "Search ${e.name}"; engineChip.background = kit.shape(e.color, dp(13)); omnibox.hint = "Search ${e.name}" } else omnibox.hint = "Search or enter address"
+        engineChip.setOnClickListener { setChip(null) }
+    }
+
+    private fun refreshEngineUi() {
+        val d = search.default
+        engineButton.text = d.name.take(1).uppercase(); engineButton.background = kit.shape(d.color, dp(13)); engineButton.contentDescription = "Search engine: ${d.name}"
+        current?.takeIf { it.url == UrlPolicy.BLANK }?.postToPage(HOME_BRIDGE, JSONObject().put("type", "engine").put("engine", engineJson()).toString())
+    }
+
+    private fun engineJson(): JSONObject = search.default.let { JSONObject().put("name", it.name).put("color", String.format("#%06x", it.color and 0xFFFFFF)) }
+
+    private fun showEnginePicker(anchor: View) {
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
+        lateinit var pw: android.widget.PopupWindow
+        search.all().forEach { e ->
+            val on = e.id == search.defaultId
+            col.addView(kit.row(TextView(context).apply { text = e.name.take(1).uppercase(); gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); background = kit.shape(e.color, dp(9)); layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)) },
+                e.name, e.keyword, if (on) kit.icon("check", kit.accent, 18) else null) { search.defaultId = e.id; pw.dismiss() })
+        }
+        col.addView(kit.hairline())
+        col.addView(kit.row(kit.icon("settings", kit.mute, 20), "Search engine settings", null, null) { pw.dismiss(); openSettings(SettingsPage.Section.SEARCH) })
+        val card = CappedScroll(context).apply { addView(col); maxHeightPx = (height * .8f).toInt(); background = kit.popover(); clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }
+        pw = android.widget.PopupWindow(card, minOf(dp(300), (width * .92f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        pw.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(14).toFloat(); pw.isOutsideTouchable = true
+        if (anchor === pages) pw.showAtLocation(this, Gravity.CENTER_HORIZONTAL or Gravity.TOP, 0, dp(200)) else pw.showAsDropDown(anchor, 0, dp(6), Gravity.END)
+        kit.animateIn(card)
+    }
+
+    private var suggestJob: Runnable? = null
+    private fun scheduleSuggestions(text: String) {
+        suggestJob?.let { ui.removeCallbacks(it) }
+        if (!search.suggestions || chipEngine == null && text.length < 2 || text.isBlank() || text.contains("://") || text.startsWith("@") && !text.contains(' ')) { suggestPop?.dismiss(); return }
+        val job = Runnable {
+            Thread {
+                val list = search.fetchSuggestions(text.trim())
+                ui.post { if (omnibox.hasFocus() && omnibox.text.toString() == text) showSuggestions(list) }
+            }.start()
+        }
+        suggestJob = job; ui.postDelayed(job, 250)
+    }
+
+    private fun showSuggestions(list: List<String>) {
+        suggestPop?.dismiss()
+        if (list.isEmpty()) return
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
+        lateinit var pw: android.widget.PopupWindow
+        list.forEach { q -> col.addView(kit.row(kit.icon("search", kit.mute, 18), q, null, null) { pw.dismiss(); omnibox.setText(q); submitOmnibox() }) }
+        col.background = kit.popover()
+        pw = android.widget.PopupWindow(col, omniWrap.width, ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        pw.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(10).toFloat()
+        suggestPop = pw
+        pw.showAsDropDown(omniWrap, 0, dp(4))
     }
 
     private fun goHome() { current?.loadHomePage(homeHtml) }
@@ -829,8 +928,8 @@ class BrowserView(
         if (profiles.all().none { it.id == id }) return
         val wasGuest = profiles.isGuest
         saveSession(); closeAllTabs()
-        if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData() }
-        profiles.activate(id)
+        if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
+        profiles.activate(id); scopeStores()
         store = BrowserStore(context, profiles.suffix())
         restoreSession(); if (tabs.isEmpty()) openTab(null)
         refreshProfileButton(); if (panel.isVisible) renderPanel(); settings.refresh()
@@ -843,7 +942,7 @@ class BrowserView(
         saveSession(); closeAllTabs()
         engine.deletePrivateData()
         store = BrowserStore(context, "_guest").also { it.wipe() }
-        profiles.activate(ProfileBook.GUEST)
+        profiles.activate(ProfileBook.GUEST); wipeGuestScope()
         openTab(null)
         refreshProfileButton(); if (panel.isVisible) renderPanel()
         toast("Guest session. Nothing is saved.")
@@ -860,6 +959,8 @@ class BrowserView(
                 val suffix = profiles.suffix(id)
                 BrowserStore(context, suffix).wipe()
                 prefs.edit { remove(PREF_SESSION + suffix); remove(PREF_GROUPS + suffix); remove(PREF_INDEX + suffix) }
+                context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
+                auth?.signOut(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 profiles.remove(id); settings.refresh(); toast(if (gone) "Profile removed" else "Profile removed (web data is cleared on next start)")
             }.show()
@@ -867,24 +968,39 @@ class BrowserView(
 
     private fun refreshProfileButton() {
         val a = profiles.active
-        profileAvatar.text = a.name.trim().take(1).uppercase().ifEmpty { "?" }
-        profileAvatar.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(a.color) }
+        val photo = profiles.avatarFile(a.id).takeIf { a.account != null && it.exists() && it.length() > 0 }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+        if (photo != null) {
+            profileAvatar.text = ""
+            profileAvatar.background = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(resources, photo).apply { isCircular = true }
+        } else {
+            profileAvatar.text = a.name.trim().take(1).uppercase().ifEmpty { "?" }
+            profileAvatar.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(a.color) }
+        }
         profileSlot.contentDescription = "Profile: ${a.name}"
     }
 
     private fun showProfileCard(anchor: View) {
-        profileCard.show(this, anchor, profiles, appliedMode == ChromeMode.TOUCH, (height - toolbar.top).coerceAtLeast(0),
+        val vis = Rect(); getWindowVisibleDisplayFrame(vis)
+        val loc = IntArray(2); anchor.getLocationOnScreen(loc)
+        val touch = appliedMode == ChromeMode.TOUCH
+        val room = if (touch) loc[1] - vis.top - kit.dp(12) else vis.bottom - (loc[1] + anchor.height) - kit.dp(56)
+        profileCard.show(this, anchor, profiles, auth, touch, (height - toolbar.top).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
             onSwitch = { switchProfile(it) },
-            onAdd = { prompt("New profile", "") { n -> val p = profiles.add(n); switchProfile(p.id) } },
+            onNewLocal = { prompt("New local profile", "") { n -> val p = profiles.add(n); switchProfile(p.id) } },
             onGuest = { browseAsGuest() },
-            onManage = { openSettings(SettingsPage.Section.PROFILES) })
+            onManage = { openSettings(SettingsPage.Section.PROFILES) },
+            onSignIn = { prov, newProfile ->
+                val target = if (newProfile || profiles.isGuest) null else profiles.activeId
+                if (auth?.begin(prov, target) != true) toast("Could not open the ${prov.label} sign-in page") else toast("Finish signing in in your browser, then come back")
+            },
+            onSignOut = { val id = profiles.activeId; auth?.signOut(id); refreshProfileButton(); settings.refresh(); toast("Signed out. This profile is local again") },
+            onTile = { when (it) { "autofill" -> openSettings(SettingsPage.Section.PASSWORDS); "history" -> showPanel(PanelMode.HISTORY); "downloads" -> showPanel(PanelMode.DOWNLOADS); else -> openSettings(null) } },
+        ))
     }
 
     private fun prompt(title: String, initial: String, ok: (String) -> Unit) {
-        val input = EditText(context).apply { setText(initial); setSingleLine(); setSelectAllOnFocus(true); hint = "Name"; imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI }
-        AlertDialog.Builder(context).setTitle(title)
-            .setView(FrameLayout(context).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) })
-            .setNegativeButton("Cancel", null).setPositiveButton("OK") { _, _ -> ok(input.text.toString()) }.show()
+        val (f, input) = kit.field("Name", initial, "Name")
+        kit.sheet(title, f, "OK") { ok(input.text.toString()); true }.show()
     }
 
     // ---- settings, developer tools, task manager, full screen ----
@@ -1265,7 +1381,8 @@ class BrowserView(
 
     private fun onHomeMessage(tab: EngineTab, message: String) {
         when {
-            message.startsWith("open:") -> tab.loadUrl(UrlPolicy.resolveInput(message.removePrefix("open:")))
+            message.startsWith("open:") -> tab.loadUrl(UrlPolicy.resolveInput(message.removePrefix("open:"), search.default, search.all()))
+            message == "engine" -> showEnginePicker(pages)
             message == "paste" -> {
                 val text = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
                     ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().take(2000)
@@ -1282,6 +1399,7 @@ class BrowserView(
                     .put("mic", host.hasPermission(Manifest.permission.RECORD_AUDIO))
                     .put("helper", helper)
                     .put("blockedToday", shields.blockedToday())
+                    .put("engine", engineJson())
                     .put("bookmarks", org.json.JSONArray().also { a -> store.bookmarks().take(12).forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
                     .toString())
             }

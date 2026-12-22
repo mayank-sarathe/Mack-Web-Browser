@@ -7,20 +7,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
 
-data class UserProfile(val id: String, val name: String, val color: Int)
+data class Account(val provider: String, val name: String, val email: String)
+
+data class UserProfile(val id: String, val name: String, val color: Int, val account: Account? = null)
 
 /**
  * Local profiles. Each one is an isolated `androidx.webkit` profile (own cookies, storage, cache) plus its own bookmarks,
  * history, downloads list and open tabs. Nothing is synced anywhere. Guest is an in-memory session on the private engine profile.
  */
-class ProfileBook(context: Context) {
+class ProfileBook(private val context: Context) {
+    var avatarChanged: (() -> Unit)? = null
+    fun avatarFile(id: String) = java.io.File(context.filesDir, "avatar_$id.img")
+    fun setAccount(id: String, a: Account?) {
+        val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return
+        list[i] = list[i].copy(account = a, name = if (a != null && list[i].account == null && list[i].name.startsWith("Profile ")) a.name.take(24) else list[i].name); save()
+    }
     private val prefs = context.getSharedPreferences("profiles", Context.MODE_PRIVATE)
     private val list = ArrayList<UserProfile>()
 
     init {
         try {
             val a = JSONArray(prefs.getString("list", "[]"))
-            for (i in 0 until a.length()) a.getJSONObject(i).let { list += UserProfile(it.getString("id"), it.getString("n"), it.getInt("c")) }
+            for (i in 0 until a.length()) a.getJSONObject(i).let { o -> list += UserProfile(o.getString("id"), o.getString("n"), o.getInt("c"), o.optJSONObject("a")?.let { Account(it.getString("p"), it.getString("n"), it.getString("e")) }) }
         } catch (_: Exception) { list.clear() }
         if (list.none { it.id == DEFAULT }) list.add(0, UserProfile(DEFAULT, "Personal", COLORS[0]))
     }
@@ -49,13 +57,13 @@ class ProfileBook(context: Context) {
         list[i] = list[i].copy(name = name.trim().ifEmpty { list[i].name }.take(24)); save()
     }
 
-    fun remove(id: String) { if (id != DEFAULT) { list.removeAll { it.id == id }; save() } }
+    fun remove(id: String) { if (id != DEFAULT) { list.removeAll { it.id == id }; avatarFile(id).delete(); save() } }
 
     /** SharedPreferences name for per-profile data (bookmarks, history, session). Default keeps its original names. */
     fun suffix(id: String = activeId) = if (id == DEFAULT) "" else "_$id"
 
     private fun save() {
-        val a = JSONArray(); list.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("c", it.color)) }
+        val a = JSONArray(); list.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("c", it.color).also { o -> it.account?.let { ac -> o.put("a", JSONObject().put("p", ac.provider).put("n", ac.name).put("e", ac.email)) } }) }
         prefs.edit().putString("list", a.toString()).apply()
     }
 

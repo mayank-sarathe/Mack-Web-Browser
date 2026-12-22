@@ -1,0 +1,20 @@
+# Copy to oauth.properties (gitignored) and fill in YOUR OWN client IDs. Nothing here is a real credential.
+# Leave a provider blank and the browser shows "Add client ID in oauth.properties to enable" for it.
+#
+# All three use Authorization Code + PKCE. The redirect must come back to this app, so its scheme is added to the manifest at build time.
+#
+# Google: create an OAuth client in Google Cloud Console. Use the redirect form it gives you for Android/native apps,
+#         for example  com.googleusercontent.apps.<CLIENT_NUMBER>:/oauth2redirect
+GOOGLE_CLIENT_ID=
+GOOGLE_REDIRECT_URI=
+# Microsoft (personal accounts and Entra ID, tenant "common"): register an app in Entra, platform "Mobile and desktop",
+#         redirect for example  mackdexbrowser://auth/microsoft  (any custom scheme you register)
+MICROSOFT_CLIENT_ID=
+MICROSOFT_REDIRECT_URI=
+# Apple: Sign in with Apple on Android needs a Services ID and an HTTPS return URL you host. Apple answers with a form POST, so
+#         your page must forward the query (code, state) to  <APPLE_APP_SCHEME>://auth  . Apple also needs a client secret JWT that you
+#         sign with your own key (it expires after at most 6 months). The browser never contains your private key.
+APPLE_CLIENT_ID=
+APPLE_REDIRECT_URI=
+APPLE_APP_SCHEME=
+APPLE_CLIENT_SECRET=

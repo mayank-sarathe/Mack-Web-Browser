@@ -90,7 +90,7 @@ class ChromeStyle(
     val stripBg: Int, val privateStripBg: Int, val toolbarBg: Int, val toolbarBg2: Int, val accent: Int, val hairline: Int,
     private val tabRadiusDp: Float, private val tabInset: Boolean, private val tabUnderline: Boolean, private val tabDivider: Boolean,
     private val omniRadiusDp: Float, private val omniFill: Int, private val omniStrokeDp: Float, private val omniStroke: Int,
-    val tabGapDp: Int, val elevationDp: Float,
+    val tabGapDp: Int, val elevationDp: Float, val kind: LayoutStyle = LayoutStyle.WIN11,
 ) {
     /** Corner radius shared by cards, popovers and rows: square on Windows 10, rounder on macOS and ChromeOS. */
     val cardRadiusDp: Float get() = if (omniRadiusDp == 0f) 0f else (omniRadiusDp * 0.7f).coerceIn(8f, 16f)
@@ -162,19 +162,19 @@ class ChromeStyle(
             LayoutStyle.MACOS -> ChromeStyle(
                 stripBg = c("#FFE7E7EC"), privateStripBg = c("#FF2B2F3E"), toolbarBg = c("#FFF8F8FB"), toolbarBg2 = c("#FFF1F1F6"), accent = c("#FFE5484D"), hairline = c("#FFD9D9E1"),
                 tabRadiusDp = 15f, tabInset = true, tabUnderline = false, tabDivider = false,
-                omniRadiusDp = 19f, omniFill = c("#FFEAEAF0"), omniStrokeDp = 0f, omniStroke = c("#FFD2D2DC"), tabGapDp = 5, elevationDp = 1f,
+                omniRadiusDp = 19f, omniFill = c("#FFEAEAF0"), omniStrokeDp = 0f, omniStroke = c("#FFD2D2DC"), tabGapDp = 5, elevationDp = 1f, kind = LayoutStyle.MACOS,
             )
             // Windows 10: flat, high contrast, square, 1 px structural dividers.
             LayoutStyle.WIN10 -> ChromeStyle(
                 stripBg = c("#FFD7D7D7"), privateStripBg = c("#FF2B2F3E"), toolbarBg = Color.WHITE, toolbarBg2 = Color.WHITE, accent = c("#FF0078D7"), hairline = c("#FFA6A6A6"),
                 tabRadiusDp = 0f, tabInset = false, tabUnderline = false, tabDivider = true,
-                omniRadiusDp = 0f, omniFill = Color.WHITE, omniStrokeDp = 1f, omniStroke = c("#FF7A7A7A"), tabGapDp = 0, elevationDp = 0f,
+                omniRadiusDp = 0f, omniFill = Color.WHITE, omniStrokeDp = 1f, omniStroke = c("#FF7A7A7A"), tabGapDp = 0, elevationDp = 0f, kind = LayoutStyle.WIN10,
             )
             // Chrome / Material tonal containers.
             LayoutStyle.CHROMEOS -> ChromeStyle(
                 stripBg = c("#FFDDE1E8"), privateStripBg = c("#FF2B2F3E"), toolbarBg = c("#FFFAFBFD"), toolbarBg2 = c("#FFF6F8FB"), accent = c("#FF1A73E8"), hairline = c("#FFDADEE6"),
                 tabRadiusDp = 11f, tabInset = false, tabUnderline = false, tabDivider = false,
-                omniRadiusDp = 22f, omniFill = c("#FFEEF1F6"), omniStrokeDp = 0f, omniStroke = 0, tabGapDp = 2, elevationDp = 1f,
+                omniRadiusDp = 22f, omniFill = c("#FFEEF1F6"), omniStrokeDp = 0f, omniStroke = 0, tabGapDp = 2, elevationDp = 1f, kind = LayoutStyle.CHROMEOS,
             )
             // Edge / Windows 11: tonal Mica-like layers, medium corners, blue accent, underline on the active tab.
             else -> ChromeStyle(

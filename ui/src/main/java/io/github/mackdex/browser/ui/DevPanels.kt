@@ -81,10 +81,10 @@ class DevTools(private val context: Context, private var kit: Kit, private val h
     private fun render() {
         root.removeAllViews()
         val d = kit.dp(1)
-        root.setBackgroundColor(Color.WHITE)
+        root.setBackgroundColor(kit.surfaceCard)
         root.addView(View(context).apply { setBackgroundColor(kit.line) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         tabsRow.removeAllViews()
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(10), kit.dp(4), kit.dp(6), kit.dp(4)); setBackgroundColor(Color.parseColor("#FFF5F7FB")) }
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(10), kit.dp(4), kit.dp(6), kit.dp(4)); setBackgroundColor(kit.surfaceCanvas) }
         bar.addView(kit.icon("devtools", kit.accent, 18), LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)).apply { marginEnd = kit.dp(8) })
         listOf("Console" to Page.CONSOLE, "Network" to Page.NETWORK, "Inspect" to Page.INSPECT).forEach { (label, p) ->
             bar.addView(kit.text(label, 13f, if (p == page) kit.accent else kit.mute, p == page).apply {
@@ -160,7 +160,7 @@ class DevTools(private val context: Context, private var kit: Kit, private val h
             }
         }
         input.setOnEditorActionListener { v, _, _ -> run(v.text.toString()); v.text = ""; true }
-        val bottom = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(10), 0, kit.dp(10), 0); setBackgroundColor(Color.parseColor("#FFF5F7FB")) }
+        val bottom = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(10), 0, kit.dp(10), 0); setBackgroundColor(kit.surfaceCanvas) }
         bottom.addView(kit.text("›", 16f, kit.accent, true).apply { setPadding(0, 0, kit.dp(8), 0) })
         bottom.addView(input, LinearLayout.LayoutParams(0, kit.dp(44), 1f))
         body.addView(listShell(top, list, bottom), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

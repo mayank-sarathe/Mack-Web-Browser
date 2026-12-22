@@ -21,16 +21,30 @@ interface FilterEngine {
 }
 
 /** Per-site modes, kept in app-private preferences. Private tabs read it but the UI does not write for them. */
-class SiteShields(context: Context) {
-    private val prefs = context.getSharedPreferences("shields", Context.MODE_PRIVATE)
-    private val modes = ConcurrentHashMap<String, ShieldsMode>().also { m ->
-        try { JSONObject(prefs.getString("sites", "{}")).let { j -> j.keys().forEach { k -> m[k] = ShieldsMode.parse(j.getString(k)) } } } catch (_: Exception) {}
+class SiteShields(private val context: Context) {
+    private var prefs = context.getSharedPreferences("shields", Context.MODE_PRIVATE)
+    private val modes = ConcurrentHashMap<String, ShieldsMode>()
+
+    private var def: ShieldsMode = ShieldsMode.STANDARD
+
+    /** Switches to another profile's modes. [suffix] is "" for the default profile, "_<id>" for others. */
+    fun load(suffix: String) {
+        prefs = context.getSharedPreferences("shields$suffix", Context.MODE_PRIVATE)
+        modes.clear()
+        try { JSONObject(prefs.getString("sites", "{}")).let { j -> j.keys().forEach { k -> modes[k] = ShieldsMode.parse(j.getString(k)) } } } catch (_: Exception) {}
+        def = ShieldsMode.parse(prefs.getString("default", null))
     }
 
-    var defaultMode: ShieldsMode = ShieldsMode.parse(prefs.getString("default", null))
-        set(v) { field = v; prefs.edit().putString("default", v.name).apply() }
+    var defaultMode: ShieldsMode
+        get() = def
+        set(v) { def = v; prefs.edit().putString("default", v.name).apply() }
+
+    init { load("") }
 
     fun modeFor(host: String): ShieldsMode = modes[host.lowercase()] ?: defaultMode
+
+    /** Forget everything in the currently loaded profile scope (used for the guest session). */
+    fun clearAll() { modes.clear(); def = ShieldsMode.STANDARD; prefs.edit().clear().apply() }
 
     fun setMode(host: String, mode: ShieldsMode) {
         val h = host.lowercase()

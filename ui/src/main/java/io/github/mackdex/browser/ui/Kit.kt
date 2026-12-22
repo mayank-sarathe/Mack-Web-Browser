@@ -26,17 +26,53 @@ import android.view.inputmethod.EditorInfo
  * Every new surface (sidebar, menu, settings, profile card, developer tools, task manager) is built from this, so the four
  * layout styles only differ through [ChromeStyle] (accent, corner radius, hairline colour).
  */
-class Kit(val context: Context, val style: ChromeStyle) {
-    val ink = Color.parseColor("#FF1F2430")
-    val mute = Color.parseColor("#FF667085")
-    val faint = Color.parseColor("#FF98A0B3")
-    val surface = Color.WHITE
-    val canvas = Color.parseColor("#FFF5F7FB")
-    val line get() = style.hairline
+class Kit(val context: Context, val style: ChromeStyle, val dark: Boolean = false) {
+    private val kind get() = style.kind
+    // [dark] stays false until the toolbar, tab strip and start page have dark variants too; a dark card over a light toolbar looks broken.
+
+    // ---- MackDex design tokens: layered surfaces, text, hairlines. Light and dark, tuned per layout style. ----
+    val ink = if (dark) Color.parseColor("#FFEDEFF5") else Color.parseColor("#FF1F2430")
+    val mute = if (dark) Color.parseColor("#FFA3AAB9") else Color.parseColor("#FF667085")
+    val faint = if (dark) Color.parseColor("#FF7C8497") else Color.parseColor("#FF98A0B3")
+    /** Page behind everything (settings body, sidebar). */
+    val surfaceCanvas = if (dark) Color.parseColor("#FF14161C") else when (kind) {
+        LayoutStyle.MACOS -> Color.parseColor("#FFF6F6F9"); LayoutStyle.WIN10 -> Color.parseColor("#FFF0F0F0")
+        LayoutStyle.CHROMEOS -> Color.parseColor("#FFF5F7FB"); else -> Color.parseColor("#FFF3F5FA") }
+    /** Toolbar, rail and panel headers. */
+    val surfaceChrome = if (dark) Color.parseColor("#FF1B1E26") else style.toolbarBg
+    /** Cards and rows that sit on the canvas. */
+    val surfaceCard = if (dark) Color.parseColor("#FF21252F") else Color.WHITE
+    /** Popovers float above everything: one step lighter than a card in dark mode, a faint tint in Windows 11 (Mica-like). */
+    val surfacePopover = if (dark) Color.parseColor("#FF282D39") else if (kind == LayoutStyle.WIN11) Color.parseColor("#FFFBFCFE") else Color.WHITE
+    /** Chips, segmented tracks, search fields. */
+    val surfacePill = if (dark) Color.parseColor("#FF303644") else when (kind) {
+        LayoutStyle.WIN10 -> Color.parseColor("#FFE6E6E6"); LayoutStyle.MACOS -> Color.parseColor("#FFEBEBF1"); else -> Color.parseColor("#FFEDF0F6") }
+    val surfaceHover get() = (style.accent and 0x00FFFFFF) or 0x14000000
+    val surface get() = surfaceCard
+    val canvas get() = surfaceCanvas
+    /** 1 dp hairline: ink at 12 % (20 % on Windows 10, where the structure is drawn with lines). */
+    val line = (ink and 0x00FFFFFF) or (if (kind == LayoutStyle.WIN10) 0x33000000 else 0x1F000000)
     val accent get() = style.accent
     val accentSoft get() = (style.accent and 0x00FFFFFF) or 0x1F000000
     val danger = Color.parseColor("#FFC5382F")
-    val radius get() = dp(style.cardRadiusDp.toInt())
+    /** Cards and rows: macOS rounded, Windows 11 medium, Windows 10 nearly square, ChromeOS generous. */
+    val radius get() = dp(when (kind) { LayoutStyle.MACOS -> 14; LayoutStyle.WIN11 -> 10; LayoutStyle.WIN10 -> 3; LayoutStyle.CHROMEOS -> 16; else -> 10 })
+    /** Popover and dialog corner radius. */
+    val popRadius get() = dp(when (kind) { LayoutStyle.MACOS -> 18; LayoutStyle.WIN11 -> 12; LayoutStyle.WIN10 -> 2; LayoutStyle.CHROMEOS -> 22; else -> 12 })
+    /** Standard interactive row height: 44 dp pointer, same for touch. */
+    val rowH get() = dp(44)
+
+    /** Tabular figures so counters and coordinates do not jitter. */
+    fun <T : TextView> tnum(t: T): T { t.fontFeatureSettings = "tnum"; return t }
+
+    /** Popover enter: 140 ms fade plus a small scale from the edge it opens from. */
+    fun animateIn(v: View, fromTop: Boolean = true) {
+        v.alpha = 0f; v.scaleX = .96f; v.scaleY = .96f
+        v.post { v.pivotX = v.width * .85f; v.pivotY = if (fromTop) 0f else v.height.toFloat(); v.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(android.view.animation.DecelerateInterpolator()).start() }
+    }
+
+    /** Elevated popover surface. */
+    fun popover(): android.graphics.drawable.GradientDrawable = shape(surfacePopover, popRadius, line)
 
     fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), context.resources.displayMetrics).toInt()
 
@@ -59,7 +95,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
     }
 
     fun card(pad: Int = 0): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL; background = shape(surface, radius, line); setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
+        orientation = LinearLayout.VERTICAL; background = shape(surfaceCard, radius, line); setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
         clipToOutline = true
     }
 
@@ -115,11 +151,11 @@ class Kit(val context: Context, val style: ChromeStyle) {
 
     /** Equal-width segments, one selected. Used for Standard / Strict / Off and the layout pickers. */
     fun segmented(options: List<String>, selected: Int, onPick: (Int) -> Unit): LinearLayout {
-        val box = LinearLayout(context).apply { background = shape(Color.parseColor("#FFECEEF4"), radius); setPadding(dp(3), dp(3), dp(3), dp(3)) }
+        val box = LinearLayout(context).apply { background = shape(surfacePill, radius); setPadding(dp(3), dp(3), dp(3), dp(3)) }
         val cells = ArrayList<TextView>()
         fun paint(sel: Int) = cells.forEachIndexed { i, t ->
             val on = i == sel
-            t.background = if (on) shape(Color.WHITE, (radius * .8f).toInt(), line) else null
+            t.background = if (on) shape(surfaceCard, (radius * .8f).toInt(), line) else null
             t.elevation = if (on) dp(1).toFloat() else 0f
             t.setTextColor(if (on) accent else mute); t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
         }
@@ -135,7 +171,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
     }
 
     fun searchField(hint: String, onChange: (String) -> Unit) = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; background = shape(Color.parseColor("#FFEEF1F6"), radius); setPadding(dp(10), 0, dp(10), 0)
+        gravity = Gravity.CENTER_VERTICAL; background = shape(surfacePill, radius); setPadding(dp(10), 0, dp(10), 0)
         addView(icon("search", mute, 18), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
         addView(EditText(context).apply {
             this.hint = hint; textSize = 14f; setSingleLine(); background = null; setTextColor(ink); setHintTextColor(faint)
@@ -160,4 +196,73 @@ class Kit(val context: Context, val style: ChromeStyle) {
         setTypeface(typeface, Typeface.BOLD); background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
     }
+}
+
+/** A scroll container that never grows past [maxHeightPx], so tall popovers stay inside the visible window. */
+class CappedScroll(context: Context) : android.widget.ScrollView(context) {
+    var maxHeightPx = Int.MAX_VALUE
+    init { isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER }
+    override fun onMeasure(w: Int, h: Int) {
+        super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(minOf(maxHeightPx, View.MeasureSpec.getSize(h).takeIf { it > 0 } ?: Int.MAX_VALUE), View.MeasureSpec.AT_MOST))
+    }
+}
+
+/** A circular avatar: the account photo when there is one, otherwise a gradient monogram. A ring marks a signed-in account. */
+fun Kit.profileAvatar(name: String, color: Int, photo: java.io.File?, sizeDp: Int, ring: Int = 0): View {
+    val bmp = photo?.takeIf { it.exists() && it.length() > 0 }?.let { try { android.graphics.BitmapFactory.decodeFile(it.path) } catch (_: Exception) { null } }
+    val size = dp(sizeDp)
+    val v = object : View(context) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val txt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE; typeface = Typeface.DEFAULT_BOLD; textAlign = android.graphics.Paint.Align.CENTER }
+        override fun onDraw(c: android.graphics.Canvas) {
+            val w = width.toFloat(); val ringW = if (ring != 0) dp(2).toFloat() else 0f; val gap = if (ring != 0) dp(2).toFloat() else 0f
+            val inset = ringW + gap; val r = w / 2f - inset
+            if (ring != 0) { paint.shader = null; paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = ringW; paint.color = ring; c.drawCircle(w / 2, w / 2, w / 2 - ringW / 2, paint) }
+            paint.style = android.graphics.Paint.Style.FILL
+            if (bmp != null) {
+                val sh = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                val m = android.graphics.Matrix(); val sc = (2 * r) / minOf(bmp.width, bmp.height); m.setScale(sc, sc); m.postTranslate(inset - (bmp.width * sc - 2 * r) / 2, inset - (bmp.height * sc - 2 * r) / 2)
+                sh.setLocalMatrix(m); paint.shader = sh; c.drawCircle(w / 2, w / 2, r, paint)
+            } else {
+                val hsv = FloatArray(3); Color.colorToHSV(color, hsv); hsv[2] *= .72f
+                paint.shader = android.graphics.LinearGradient(inset, inset, w - inset, w - inset, color, Color.HSVToColor(hsv), android.graphics.Shader.TileMode.CLAMP)
+                c.drawCircle(w / 2, w / 2, r, paint)
+                txt.textSize = r * 0.95f; c.drawText(name.trim().take(1).uppercase().ifEmpty { "?" }, w / 2, w / 2 - (txt.ascent() + txt.descent()) / 2, txt)
+            }
+        }
+    }
+    v.layoutParams = LinearLayout.LayoutParams(size, size)
+    return v
+}
+
+/** Small rounded label such as `Google`, `Local`, `Pin`. */
+fun Kit.badge(label: String, fg: Int = mute, bg: Int = surfacePill) = TextView(context).apply {
+    text = label; textSize = 10.5f; setTextColor(fg); setTypeface(typeface, Typeface.BOLD); letterSpacing = .02f
+    setPadding(dp(8), dp(2), dp(8), dp(2)); background = shape(bg, dp(20))
+}
+
+/** A styled modal card instead of a stock AlertDialog: title, body view, Cancel / OK. [onOk] returns false to keep the dialog open. */
+fun Kit.sheet(title: String, body: View, ok: String = "OK", cancel: String? = "Cancel", onOk: () -> Boolean): android.app.Dialog {
+    val d = android.app.Dialog(context)
+    d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+    val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(14)) }
+    col.addView(text(title, 18f, ink, true).apply { setPadding(0, 0, 0, dp(12)) })
+    col.addView(body)
+    val foot = LinearLayout(context).apply { gravity = Gravity.END; setPadding(0, dp(16), 0, 0) }
+    if (cancel != null) foot.addView(smallButton(cancel) { d.dismiss() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginEnd = dp(8) })
+    foot.addView(smallButton(ok, primary = true) { if (onOk()) d.dismiss() })
+    col.addView(foot)
+    d.setContentView(col)
+    d.window?.apply { setBackgroundDrawable(popover()); setLayout(minOf(dp(400), (context.resources.displayMetrics.widthPixels * 0.92f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT); setDimAmount(.32f) }
+    return d
+}
+
+/** A labelled text field for [sheet]. */
+fun Kit.field(label: String, value: String = "", hint: String = ""): Pair<View, EditText> {
+    val et = EditText(context).apply { setText(value); this.hint = hint; textSize = 14f; setSingleLine(); setTextColor(ink); setHintTextColor(faint); setPadding(dp(12), 0, dp(12), 0)
+        background = shape(surfacePill, radius); imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI; setSelectAllOnFocus(true) }
+    val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(10)) }
+    col.addView(text(label, 12f, mute, true).apply { setPadding(dp(2), 0, 0, dp(4)) })
+    col.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+    return col to et
 }

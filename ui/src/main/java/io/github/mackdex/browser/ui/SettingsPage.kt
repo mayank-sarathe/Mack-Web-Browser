@@ -16,6 +16,7 @@ import io.github.mackdex.browser.shields.ShieldsMode
 interface SettingsHost {
     val profiles: ProfileBook
     val sites: SiteStore
+    val search: SearchBook
     var shieldsDefault: ShieldsMode
     var modeChoice: ModeChoice
     var styleChoice: LayoutStyle
@@ -53,14 +54,14 @@ interface SettingsHost {
  */
 class SettingsPage(private val context: Context, private var kit: Kit, private val host: SettingsHost) {
     enum class Section(val label: String, val icon: String) {
-        PROFILES("Profiles", "user"), PRIVACY("Privacy & Shields", "shield"), APPEARANCE("Appearance & Layout", "palette"),
+        PROFILES("Profiles", "user"), SEARCH("Search engine", "search"), PRIVACY("Privacy & Shields", "shield"), APPEARANCE("Appearance & Layout", "palette"),
         DOWNLOADS("Downloads", "download"), PERMISSIONS("Site permissions", "lock"), PASSWORDS("Passwords & Autofill", "key"),
         RESET("Reset & Clear data", "reset"), ABOUT("About", "info")
     }
 
     private class Entry(val keywords: String, val build: () -> View)
 
-    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(Color.parseColor("#FFF5F7FB")); isClickable = true }
+    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(kit.surfaceCanvas); isClickable = true }
     private var section = Section.PROFILES
     private var query = ""
     private var rail: LinearLayout? = null
@@ -85,7 +86,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
     private fun build() {
         root.removeAllViews()
         val row = LinearLayout(context)
-        rail = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(10), kit.dp(14), kit.dp(10), kit.dp(10)); setBackgroundColor(Color.WHITE) }
+        rail = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(10), kit.dp(14), kit.dp(10), kit.dp(10)); setBackgroundColor(kit.surfaceChrome) }
         content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         row.addView(rail, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
         row.addView(View(context).apply { setBackgroundColor(kit.line) }, LinearLayout.LayoutParams(1, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -160,10 +161,52 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14))
         addView(kit.text(title, 14f, kit.ink, true).apply { setPadding(0, 0, 0, kit.dp(8)) }); addView(body)
     }
+    private fun engineBadge(e: io.github.mackdex.browser.engine.SearchEngine, size: Int = 28) = TextView(context).apply {
+        text = e.name.take(1).uppercase(); gravity = Gravity.CENTER; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); textSize = size * .42f
+        background = kit.shape(e.color, kit.dp(size / 3)); layoutParams = LinearLayout.LayoutParams(kit.dp(size), kit.dp(size))
+    }
+
+    private fun searchEntries(): List<Entry> {
+        val sb = host.search
+        val list = ArrayList<Entry>()
+        sb.all().forEach { e ->
+            list += Entry("search engine default ${e.name} ${e.keyword}") {
+                val on = e.id == sb.defaultId
+                val trailing = LinearLayout(context).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    if (!e.builtIn) {
+                        addView(kit.smallButton("Edit") { editEngine(e) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(30)).apply { marginEnd = kit.dp(6) })
+                        addView(kit.smallButton("Delete", danger = true) { sb.delete(e.id); refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(30)).apply { marginEnd = kit.dp(6) })
+                    }
+                    if (on) addView(kit.icon("check", kit.accent, 20))
+                }
+                kit.row(engineBadge(e), e.name, "Type ${e.keyword} and a space in the address bar", trailing) { sb.defaultId = e.id; refresh() }
+            }
+        }
+        list += Entry("add custom search engine keyword url") { kit.row(kit.icon("userAdd", kit.accent), "Add search engine", "Name, keyword such as @yt, and a query URL with %s", null) { editEngine(null) } }
+        list += Entry("search suggestions autocomplete privacy") {
+            kit.toggleRow("Search suggestions", "Off by default. When on, what you type in the address bar is sent to ${sb.default.name} to suggest searches.", sb.suggestions, { sb.suggestions = it }, kit.icon("search", kit.mute))
+        }
+        return list
+    }
+
+    private fun editEngine(e: io.github.mackdex.browser.engine.SearchEngine?) {
+        val (n, nf) = kit.field("Name", e?.name.orEmpty(), "My engine")
+        val (k, kf) = kit.field("Keyword", e?.keyword.orEmpty(), "@yt")
+        val (u, uf) = kit.field("Query URL (use %s for the search)", e?.template.orEmpty(), "https://example.com/search?q=%s")
+        val err = kit.text("", 12f, kit.danger)
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(n); addView(k); addView(u); addView(err) }
+        kit.sheet(if (e == null) "Add search engine" else "Edit search engine", body, "Save") {
+            val m = host.search.save(e?.id, nf.text.toString(), kf.text.toString(), uf.text.toString())
+            if (m != null) { err.text = m; false } else { refresh(); true }
+        }.show()
+    }
+
     private fun chevron() = kit.icon("chevron", kit.faint, 16)
 
     private fun entries(s: Section): List<Entry> = when (s) {
         Section.PROFILES -> profileEntries()
+        Section.SEARCH -> searchEntries()
         Section.PRIVACY -> listOf(
             Entry("block trackers ads default shields standard strict off") {
                 block("Block trackers & ads", kit.segmented(ShieldsMode.entries.map { it.label }, host.shieldsDefault.ordinal) { host.shieldsDefault = ShieldsMode.entries[it]; refresh() }.also { }) .also { b ->
@@ -229,14 +272,14 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
 
     private fun profileEntries(): List<Entry> {
         val out = ArrayList<Entry>()
-        out += Entry("local only no sync account") { note("Profiles live on this device only. There is no account and nothing is synced. Each profile has its own cookies, logins, history, bookmarks and open tabs.") }
+        out += Entry("local only no sync account") { note("Profiles live on this device. Signing in with Google, Microsoft or Apple adds your name, email and photo to a profile; cloud sync is not configured, so nothing is uploaded or synced. Each profile keeps its own cookies, logins, history, bookmarks, tabs, Shields modes and site permissions.") }
         for (p in host.profiles.all()) out += Entry("profile ${p.name}") {
             val active = host.profiles.activeId == p.id && !host.profiles.isGuest
             val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             if (active) actions.addView(kit.text("Active", 12f, kit.accent, true).apply { setPadding(kit.dp(8), 0, kit.dp(8), 0) })
             else actions.addView(kit.smallButton("Switch", primary = true) { host.switchProfile(p.id); refresh() })
             if (p.id != ProfileBook.DEFAULT && !active) actions.addView(kit.smallButton("Remove", danger = true) { host.removeProfile(p.id); refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginStart = kit.dp(6) })
-            kit.row(kit.avatar(p.name, p.color, 36), p.name, if (active) "Current profile" else "Local profile", actions) {
+            kit.row(kit.profileAvatar(p.name, p.color, host.profiles.avatarFile(p.id), 36, if (p.account != null) p.color else 0), p.name, (if (active) "Current profile" else "Local profile") + (p.account?.let { " · ${it.provider} · ${it.email.ifBlank { it.name }}" } ?: ""), actions) {
                 host.prompt("Rename profile", p.name) { n -> host.renameProfile(p.id, n); refresh() }
             }
         }

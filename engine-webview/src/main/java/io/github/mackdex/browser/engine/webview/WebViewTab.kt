@@ -23,6 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.mackdex.browser.engine.EngineTab
@@ -85,6 +86,9 @@ internal class WebViewTab(
         webView.setDownloadListener { u, ua, cd, mime, len -> listener.onDownloadRequested(this, u, ua, cd, mime, len) }
         webView.setFindListener { active, total, done -> if (done) listener.onFindResult(this, if (total == 0) 0 else active + 1, total) }
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS, setOf("*")) // Global Privacy Control for scripts
         bridges.forEach { installBridge(it) }
     }
 
@@ -118,7 +122,7 @@ internal class WebViewTab(
 
     override fun loadUrl(url: String) {
         if (!UrlPolicy.isNavigable(url)) return
-        webView.loadUrl(upgrade(filter.rewriteNavigation(url)))
+        webView.loadUrl(upgrade(filter.rewriteNavigation(url)), mapOf("Sec-GPC" to "1")) // GPC header on the main request
     }
 
     override fun setPopupsAllowed(allowed: Boolean) { popupsAllowed = allowed }
@@ -334,3 +338,5 @@ internal class WebViewTab(
         }
     }
 }
+
+private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"

@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>cosmetic test</title>
+<h2>Cosmetic + GPC test</h2>
+<div class="ad-banner" style="background:#f99;padding:20px">AD BANNER (should be hidden in Standard/Strict)</div>
+<div class="newsletter-popup" style="background:#9cf;padding:20px">NEWSLETTER (hidden in Strict only)</div>
+<p id="o"></p>
+<script>document.getElementById('o').textContent='navigator.globalPrivacyControl = '+navigator.globalPrivacyControl</script>

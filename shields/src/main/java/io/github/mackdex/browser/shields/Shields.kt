@@ -44,13 +44,26 @@ class SiteShields(context: Context) {
  * The browser's request filter: per-site modes, blocked counters, tracking-parameter stripping.
  * Rules: never block a main frame, never block first-party requests, answer 204 (done by the engine), exempt meeting hosts.
  */
-class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShields(context), private val engine: FilterEngine = HostListEngine.fromAssets(context)) : RequestFilter {
+class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShields(context), private val engine: FilterEngine = AdblockEngine.fromAssets(context) ?: HostListEngine.fromAssets(context)) : RequestFilter {
     private val blocked = ConcurrentHashMap<Int, AtomicInteger>()
     private val stripped = AtomicInteger()
 
     val engineName: String get() = engine.name
     fun blockedCount(tabId: Int): Int = blocked[tabId]?.get() ?: 0
     fun strippedTotal(): Int = stripped.get()
+
+    /** JS that injects a `display:none` stylesheet of cosmetic rules for [url]; null when off or nothing to hide. Safe to run twice. */
+    fun cosmeticScript(url: String): String? {
+        val eng = engine as? AdblockEngine ?: return null
+        val host = hostOf(url) ?: return null
+        val mode = sites.modeFor(host)
+        if (mode == ShieldsMode.OFF || isMeetingHost(host)) return null
+        val sel = eng.cosmeticSelectors(url, mode == ShieldsMode.STRICT).filter { !it.contains('\\') && !it.contains('`') }.take(2000)
+        if (sel.isEmpty()) return null
+        val css = sel.joinToString(",") + "{display:none!important}"
+        val lit = JSONObject.quote(css)
+        return "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('mdx-cosmetic'))return;var s=document.createElement('style');s.id='mdx-cosmetic';s.textContent=$lit;d.appendChild(s)}a()})()"
+    }
 
     override fun onNavigation(tabId: Int, url: String) { blocked.remove(tabId) }
 
@@ -156,6 +169,64 @@ class HostListEngine(standard: List<String>, strict: List<String>) : FilterEngin
         fun fromAssets(context: Context): HostListEngine {
             fun read(n: String) = try { context.assets.open("filters/$n").bufferedReader().use { it.readLines() } } catch (_: Exception) { emptyList() }
             return HostListEngine(read("standard.txt"), read("strict.txt"))
+        }
+    }
+}
+
+/**
+ * adblock-rust engines (Standard and Strict) over ABP-syntax rules.
+ * Rules come from the .abp files in `assets/filters` plus the host lists converted to `||host^$third-party`.
+ * Drop a full EasyList / EasyPrivacy text file into `assets/filters/` as an .abp file to extend it: it is picked up as-is.
+ */
+class AdblockEngine private constructor(private val std: Long, private val strict: Long, private val ruleCount: Int, private val genericStd: List<String>, private val genericStrict: List<String>) : FilterEngine {
+    override val name = "adblock-rust ${NativeShields.version().substringAfter(' ')} ($ruleCount rules)"
+
+    override fun matches(url: String, host: String, pageHost: String, thirdParty: Boolean, strict: Boolean): Boolean {
+        val h = if (strict) this.strict else std
+        val src = "https://$pageHost/"
+        return NativeShields.nativeCheck(h, url, src, typeOf(url))
+    }
+
+    /** CSS selectors (one per line) to hide on [url]. Empty when nothing applies. */
+    fun cosmeticSelectors(url: String, strict: Boolean): List<String> {
+        val s = NativeShields.nativeCosmetic(if (strict) this.strict else std, url)
+        val site = if (s.isEmpty()) emptyList() else s.split('\n')
+        // adblock-rust hands generic class/id rules out only against a page's real classes and ids, so plain `##sel` rules are applied directly.
+        return site + (if (strict) genericStrict else genericStd)
+    }
+
+    companion object {
+        /** WebView does not say what a sub-resource is, so guess from the path. */
+        fun typeOf(url: String): String {
+            val p = url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.', "").lowercase()
+            return when (p) {
+                "js", "mjs" -> "script"
+                "css" -> "stylesheet"
+                "png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "avif" -> "image"
+                "woff", "woff2", "ttf", "otf" -> "font"
+                "mp4", "webm", "mp3", "ogg", "m3u8" -> "media"
+                "html", "htm" -> "subdocument"
+                else -> "xmlhttprequest"
+            }
+        }
+
+        private fun abp(lines: List<String>): List<String> = lines.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+            .map { "||$it" + (if (it.contains('/')) "" else "^") + "\$third-party" }
+
+        fun fromAssets(context: Context): AdblockEngine? {
+            if (!NativeShields.available) return null
+            return try {
+                fun read(n: String) = context.assets.open("filters/$n").bufferedReader().readLines()
+                val extra = (context.assets.list("filters") ?: emptyArray()).filter { it.endsWith(".abp") }.sorted()
+                val extraStd = extra.filter { !it.startsWith("strict") }.flatMap { read(it) }
+                val extraStrict = extra.filter { it.startsWith("strict") }.flatMap { read(it) }
+                val stdRules = abp(read("standard.txt")) + extraStd
+                val strictRules = stdRules + abp(read("strict.txt")) + extraStrict
+                val a = NativeShields.nativeNew(stdRules.joinToString("\n"))
+                val b = NativeShields.nativeNew(strictRules.joinToString("\n"))
+                fun generic(l: List<String>) = l.map { it.trim() }.filter { it.startsWith("##") }.map { it.removePrefix("##") }
+                if (a == 0L || b == 0L) null else AdblockEngine(a, b, strictRules.size, generic(stdRules), generic(strictRules))
+            } catch (e: Exception) { null }
         }
     }
 }

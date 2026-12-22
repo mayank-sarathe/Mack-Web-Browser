@@ -1,0 +1,9 @@
+! Strict mode extras.
+/embed/sdk.js$script,third-party
+/widgets.js$script,third-party
+/fbevents.js$script,third-party
+##.fb-like
+##.twitter-follow-button
+##.addthis_toolbox
+##.newsletter-popup
+##iframe[src*="facebook.com/plugins"]

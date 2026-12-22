@@ -1,8 +1,51 @@
-// Placeholder for the adblock-rust JNI bridge. It only proves the native toolchain, packaging and
-// 16 KB alignment work end to end; the real filter engine replaces it.
+// JNI glue between Kotlin (NativeShields) and brave/adblock-rust (shields/rust, MPL-2.0).
 #include <jni.h>
+#include <stdint.h>
+#include <stdlib.h>
+
+extern void *mdx_engine_new(const char *rules);
+extern void mdx_engine_free(void *h);
+extern int mdx_check(void *h, const char *url, const char *source, const char *rtype);
+extern char *mdx_cosmetic(void *h, const char *url);
+extern void mdx_str_free(char *p);
 
 JNIEXPORT jstring JNICALL
 Java_io_github_mackdex_browser_shields_NativeShields_nativeVersion(JNIEnv *env, jobject thiz) {
-    return (*env)->NewStringUTF(env, "mdxshields-stub-0");
+    return (*env)->NewStringUTF(env, "adblock-rust 0.14.0");
+}
+
+JNIEXPORT jlong JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeNew(JNIEnv *env, jobject thiz, jstring rules) {
+    const char *r = (*env)->GetStringUTFChars(env, rules, NULL);
+    void *h = mdx_engine_new(r);
+    (*env)->ReleaseStringUTFChars(env, rules, r);
+    return (jlong)(intptr_t)h;
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeFree(JNIEnv *env, jobject thiz, jlong h) {
+    mdx_engine_free((void *)(intptr_t)h);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeCheck(JNIEnv *env, jobject thiz, jlong h, jstring url, jstring src, jstring type) {
+    const char *u = (*env)->GetStringUTFChars(env, url, NULL);
+    const char *s = (*env)->GetStringUTFChars(env, src, NULL);
+    const char *t = (*env)->GetStringUTFChars(env, type, NULL);
+    int r = mdx_check((void *)(intptr_t)h, u, s, t);
+    (*env)->ReleaseStringUTFChars(env, url, u);
+    (*env)->ReleaseStringUTFChars(env, src, s);
+    (*env)->ReleaseStringUTFChars(env, type, t);
+    return r ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jstring JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeCosmetic(JNIEnv *env, jobject thiz, jlong h, jstring url) {
+    const char *u = (*env)->GetStringUTFChars(env, url, NULL);
+    char *out = mdx_cosmetic((void *)(intptr_t)h, u);
+    (*env)->ReleaseStringUTFChars(env, url, u);
+    if (!out) return (*env)->NewStringUTF(env, "");
+    jstring js = (*env)->NewStringUTF(env, out);
+    mdx_str_free(out);
+    return js;
 }

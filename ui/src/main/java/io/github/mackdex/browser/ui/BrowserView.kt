@@ -653,6 +653,7 @@ class BrowserView(
     override fun onTitleChanged(tab: EngineTab, title: String) = refreshStrip()
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
+        if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
         if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {
             if (!tab.isPrivate) store.addHistory(tab.title, tab.url)
             runUserscripts(tab)

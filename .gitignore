@@ -18,3 +18,5 @@ keystore.properties
 
 # Rust / native build output
 /native/**/target/
+shields/rust/target/
+shields/src/main/rustlibs/

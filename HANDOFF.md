@@ -274,3 +274,11 @@ Known limits / open items
 - Verified on device 99c68969 (PASS, Device): "Continue with Google" opens the Android account sheet; afterwards the profile card and toolbar show the real name, email and photo.
 - NOT RUN: sign-out clearing name/photo (PRIVACY.md states it), PKCE fallback without Play services, a second Google account, Microsoft/Apple.
 - Next: optional Drive `appDataFolder` sync (needs `drive.appdata`; check its sensitivity in the Console first), then Step 7.
+
+## Drive bookmark sync (v1)
+- `drive.appdata` shows as non-sensitive in the Console (no lock icon); Drive API enabled; scope declared under Data access.
+- Engine: `BookmarkSync.merge` (newest event per URL wins, tombstones for deletes, tie keeps the bookmark). 9 unit tests.
+- UI: `DriveSync` (Play Identity AuthorizationClient -> access token -> Drive REST on `appDataFolder`, file `mackdex-sync-v1.json`), `BrowserStore` now stores bookmark times and deletion tombstones. Settings -> Profiles -> "Sync now" on a Google-signed profile.
+- PASS (Device): Sync now on 99c68969 -> "Synced 2 bookmarks with Google Drive". Unit: 238 tests per variant, 0 failures.
+- NOT RUN: second device pulling/merging, delete propagation across devices, consent sheet on a fresh account, 401 refresh handling (token is fetched per sync, never stored), shortcuts/settings sync, passwords (excluded on purpose).
+- Gotcha: a stray tap once triggered "Clear sign-ins" in Settings (cause not found; sync tap later worked).

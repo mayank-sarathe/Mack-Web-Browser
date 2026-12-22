@@ -1,0 +1,153 @@
+package io.github.mackdex.browser.ui
+
+import android.accounts.Account
+import android.app.Activity
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import io.github.mackdex.browser.engine.BookmarkSync
+import io.github.mackdex.browser.engine.SyncBookmark
+import io.github.mackdex.browser.engine.SyncState
+import io.github.mackdex.browser.engine.SyncTomb
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Reads and writes the sync file. Split out so the HTTP and the Google consent flow can change independently. */
+internal interface SyncRemote {
+    /** The state stored for the account, or [SyncState.EMPTY] when nothing has been uploaded yet. */
+    fun download(token: String): SyncState
+    fun upload(token: String, state: SyncState)
+}
+
+/**
+ * The sync file in the app's private Drive folder (`appDataFolder`, scope drive.appdata). Only this app can see it; it does not appear in
+ * the user's Drive and cannot touch any other Drive file. Nothing goes to any server of ours.
+ */
+internal class DriveAppDataRemote : SyncRemote {
+    private fun open(url: String, token: String, method: String = "GET"): HttpURLConnection =
+        (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = if (method == "PATCH") "POST" else method
+            if (method == "PATCH") setRequestProperty("X-HTTP-Method-Override", "PATCH")
+            setRequestProperty("Authorization", "Bearer $token"); connectTimeout = 10_000; readTimeout = 15_000
+        }
+
+    private fun HttpURLConnection.body(): String {
+        if (responseCode !in 200..299) throw SyncException(responseCode, errorStream?.bufferedReader()?.use { it.readText() }.orEmpty())
+        return inputStream.bufferedReader().use { it.readText() }
+    }
+
+    private fun findId(token: String): String? {
+        val q = URLEncoder.encode("name='$FILE'", "UTF-8")
+        val c = open("$API/files?spaces=appDataFolder&q=$q&fields=files(id)&pageSize=1", token)
+        return JSONObject(c.body()).optJSONArray("files")?.optJSONObject(0)?.optString("id")?.ifBlank { null }
+    }
+
+    override fun download(token: String): SyncState {
+        val id = findId(token) ?: return SyncState.EMPTY
+        return SyncCodec.decode(open("$API/files/$id?alt=media", token).body())
+    }
+
+    override fun upload(token: String, state: SyncState) {
+        val data = SyncCodec.encode(state)
+        val id = findId(token)
+        if (id != null) {
+            val c = open("$UPLOAD/files/$id?uploadType=media", token, "PATCH").apply { doOutput = true; setRequestProperty("Content-Type", "application/json") }
+            c.outputStream.use { it.write(data.toByteArray()) }; c.body(); return
+        }
+        val meta = JSONObject().put("name", FILE).put("parents", JSONArray().put("appDataFolder")).toString()
+        val payload = "--$BOUNDARY\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$BOUNDARY\r\nContent-Type: application/json\r\n\r\n$data\r\n--$BOUNDARY--"
+        val c = open("$UPLOAD/files?uploadType=multipart", token, "POST").apply { doOutput = true; setRequestProperty("Content-Type", "multipart/related; boundary=$BOUNDARY") }
+        c.outputStream.use { it.write(payload.toByteArray()) }; c.body()
+    }
+
+    private companion object {
+        const val API = "https://www.googleapis.com/drive/v3"
+        const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"
+        const val FILE = "mackdex-sync-v1.json"
+        const val BOUNDARY = "mackdexsyncboundary"
+    }
+}
+
+internal class SyncException(val code: Int, detail: String) : Exception("HTTP $code $detail".take(200))
+
+/** The sync file's JSON. Unknown or broken input decodes to nothing rather than crashing. */
+internal object SyncCodec {
+    fun encode(s: SyncState): String = JSONObject().put("v", 1)
+        .put("bookmarks", JSONArray().also { a -> s.bookmarks.forEach { a.put(JSONObject().put("t", it.title).put("u", it.url).put("w", it.time)) } })
+        .put("tombs", JSONArray().also { a -> s.tombs.forEach { a.put(JSONObject().put("u", it.url).put("w", it.time)) } }).toString()
+
+    fun decode(text: String): SyncState = try {
+        val o = JSONObject(text)
+        val b = o.optJSONArray("bookmarks") ?: JSONArray(); val t = o.optJSONArray("tombs") ?: JSONArray()
+        SyncState(
+            (0 until b.length()).mapNotNull { i -> b.optJSONObject(i)?.let { x -> x.optString("u").takeIf { it.startsWith("http") || it.startsWith("mackdex:") }?.let { u -> SyncBookmark(x.optString("t", u), u, x.optLong("w")) } } },
+            (0 until t.length()).mapNotNull { i -> t.optJSONObject(i)?.let { x -> x.optString("u").takeIf { it.isNotBlank() }?.let { u -> SyncTomb(u, x.optLong("w")) } } },
+        )
+    } catch (_: Exception) { SyncState.EMPTY }
+}
+
+/**
+ * Syncs the active profile's bookmarks with its own Google Drive private folder. [sync] asks Google for the drive.appdata permission
+ * (Android shows its consent sheet the first time), downloads the other devices' state, merges it with [BookmarkSync] and uploads the result.
+ */
+class DriveSync(private val activity: () -> Activity?) {
+    private val main = Handler(Looper.getMainLooper())
+    private val remote: SyncRemote = DriveAppDataRemote()
+
+    /** [done] runs on the main thread: (success, message). */
+    fun sync(email: String, store: BrowserStore, done: (Boolean, String) -> Unit) {
+        val act = activity() as? ComponentActivity ?: return done(false, "No window to ask Google for permission in")
+        authorize(act, email) { token, err ->
+            if (token == null) { done(false, err); return@authorize }
+            val local = store.syncState()
+            Thread {
+                val result = try {
+                    val theirs = remote.download(token)
+                    val merged = BookmarkSync.merge(local, theirs)
+                    if (merged != theirs) remote.upload(token, merged)
+                    Result.success(merged)
+                } catch (e: Exception) { Result.failure(e) }
+                main.post {
+                    result.onSuccess { merged ->
+                        val now = BookmarkSync.merge(store.syncState(), merged) // anything edited while the network was busy is kept
+                        store.applySync(now); done(true, "Synced ${now.bookmarks.size} bookmarks with Google Drive")
+                    }.onFailure { done(false, explain(it)) }
+                }
+            }.start()
+        }
+    }
+
+    private fun explain(e: Throwable): String = when {
+        e is SyncException && e.code == 401 -> "Google rejected the sign-in. Sign in again and retry"
+        e is SyncException && e.code == 403 -> "Google Drive refused access (is the Drive API enabled for this app's Google project?)"
+        e is SyncException -> "Google Drive error ${e.code}"
+        else -> "Could not reach Google Drive"
+    }
+
+    private fun authorize(act: ComponentActivity, email: String, got: (String?, String) -> Unit) {
+        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).setAccount(Account(email, "com.google")).build()
+        val client = Identity.getAuthorizationClient(act)
+        client.authorize(request).addOnSuccessListener { r ->
+            val pending = r.pendingIntent
+            if (!r.hasResolution() || pending == null) { got(r.accessToken, if (r.accessToken == null) "Google gave no access token" else ""); return@addOnSuccessListener }
+            val key = "drive-appdata-" + System.nanoTime()
+            lateinit var launcher: androidx.activity.result.ActivityResultLauncher<IntentSenderRequest>
+            launcher = act.activityResultRegistry.register(key, ActivityResultContracts.StartIntentSenderForResult()) { res ->
+                launcher.unregister()
+                val token = try { client.getAuthorizationResultFromIntent(res.data).accessToken } catch (_: Exception) { null }
+                got(token, if (token == null) "Permission was not granted" else "")
+            }
+            launcher.launch(IntentSenderRequest.Builder(pending.intentSender).build())
+        }.addOnFailureListener { got(null, "Google could not authorise Drive access on this device") }
+    }
+
+    private companion object { const val SCOPE = "https://www.googleapis.com/auth/drive.appdata" }
+}

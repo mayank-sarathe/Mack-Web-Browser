@@ -176,6 +176,8 @@ class OverlayHost(
         override fun connectWeb(profileId: String, p: WebProvider) { session.connectWebFor(profileId, p) }
         override fun disconnectWeb(profileId: String, p: WebProvider) { session.accounts.disconnect(profileId, p); session.profiles.setAccount(profileId, null); session.profiles.avatarFile(profileId).delete(); session.listener.profileChanged() }
         override fun clearProfileSignIns(id: String) { WebProvider.entries.forEach { session.accounts.disconnect(id, it) }; session.profiles.setAccount(id, null); session.profiles.avatarFile(id).delete(); session.listener.profileChanged(); signals.toast("Signed out of every account in this profile") }
+        override val canSyncBookmarks get() = session.canSync()
+        override fun syncBookmarks(done: (String) -> Unit) = session.syncBookmarks(done)
         override fun setProfileColor(id: String, color: Int) { session.profiles.setColor(id, color); session.listener.profileChanged() }
         override fun browseAsGuest() { session.browseAsGuest() }
         override fun openDownloads() { router.open(io.github.mackdex.browser.engine.InternalPage.DOWNLOADS) }

@@ -35,6 +35,19 @@ class ProfileSession(
     val scraper = AccountScraper(profiles, accounts) { listener.profileChanged(); listener.refreshSettings() }
     private fun toast(t: String) = signals.toast(t)
 
+    /** Bookmark sync with the signed-in Google account's private Drive folder. */
+    private val drive = DriveSync { context as? android.app.Activity }
+
+    /** True when the active profile is signed in with Google, the only account sync works with. */
+    fun canSync() = !profiles.isGuest && profiles.active.account.let { it != null && it.provider == Provider.GOOGLE.label && it.email.isNotBlank() }
+
+    /** [done] gets the result message. Only the active profile's bookmarks are synced; guests never are. */
+    fun syncBookmarks(done: (String) -> Unit = {}) {
+        val email = profiles.active.account?.email
+        if (!canSync() || email == null) { toast("Sign in with Google on this profile to sync"); return }
+        drive.sync(email, store) { ok, msg -> if (ok) listener.profileChanged(); toast(msg); done(msg) }
+    }
+
     /** Site permissions and Shields modes belong to the active profile. */
     fun scopeStores() { sites.load(profiles.suffix()); shields.sites.load(profiles.suffix()) }
     private fun wipeGuestScope() { sites.load("_guest"); sites.clearAll(); shields.sites.load("_guest"); shields.sites.clearAll() }

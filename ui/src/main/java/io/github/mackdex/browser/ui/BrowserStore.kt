@@ -1,6 +1,9 @@
 package io.github.mackdex.browser.ui
 
 import android.content.Context
+import io.github.mackdex.browser.engine.SyncBookmark
+import io.github.mackdex.browser.engine.SyncState
+import io.github.mackdex.browser.engine.SyncTomb
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,7 +18,9 @@ class BrowserStore(context: Context, suffix: String = "") {
     )
 
     private val prefs = context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE)
-    private val bookmarks = load("bookmarks") { Entry(it.getString("t"), it.getString("u")) }
+    private val bookmarks = load("bookmarks") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L)) }
+    /** Deleted bookmarks, so a sync does not bring them back. */
+    private val tombs = load("bookmark_tombs") { SyncTomb(it.getString("u"), it.optLong("w", 0L)) }
     private val history = load("history") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L)) }
     private val downloads = load("downloads2") { Download(
         it.getLong("i"), it.getString("n"), it.getString("u"), it.optString("k", "http"), it.optString("m").ifBlank { null }, it.optString("s", "COMPLETED"),
@@ -30,23 +35,24 @@ class BrowserStore(context: Context, suffix: String = "") {
 
     /** Returns true if the page is now bookmarked. */
     fun toggleBookmark(title: String, url: String): Boolean {
-        if (bookmarks.removeAll { it.url == url }) { save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }; return false }
-        bookmarks.add(0, Entry(title.ifBlank { url }, url))
+        if (bookmarks.removeAll { it.url == url }) { entomb(url); saveBookmarks(); return false }
+        tombs.removeAll { it.url == url }; saveTombs()
+        bookmarks.add(0, Entry(title.ifBlank { url }, url, System.currentTimeMillis()))
         while (bookmarks.size > MAX_BOOKMARKS) bookmarks.removeAt(bookmarks.lastIndex)
-        save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }
+        saveBookmarks()
         return true
     }
 
     fun removeBookmark(url: String) {
-        bookmarks.removeAll { it.url == url }
-        save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }
+        if (bookmarks.removeAll { it.url == url }) entomb(url)
+        saveBookmarks()
     }
 
     /** Renames a bookmark (the address stays). */
     fun renameBookmark(url: String, title: String) {
         val i = bookmarks.indexOfFirst { it.url == url }; if (i < 0) return
-        bookmarks[i] = bookmarks[i].copy(title = title.ifBlank { url })
-        save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }
+        bookmarks[i] = bookmarks[i].copy(title = title.ifBlank { url }, time = System.currentTimeMillis())
+        saveBookmarks()
     }
 
     fun addHistory(title: String, url: String) {
@@ -57,7 +63,7 @@ class BrowserStore(context: Context, suffix: String = "") {
     }
 
     /** Drops everything this store holds (guest sessions). */
-    fun wipe() { bookmarks.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply() }
+    fun wipe() { bookmarks.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply() }
 
     fun clearHistory() { history.clear(); saveHistory() }
 
@@ -72,8 +78,8 @@ class BrowserStore(context: Context, suffix: String = "") {
     /** Adds bookmarks that are not already there; returns how many were new. */
     fun importBookmarks(items: List<Entry>): Int {
         var n = 0
-        items.forEach { e -> if (bookmarks.none { it.url == e.url } && bookmarks.size < MAX_BOOKMARKS) { bookmarks.add(Entry(e.title.ifBlank { e.url }, e.url)); n++ } }
-        save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }; return n
+        items.forEach { e -> if (bookmarks.none { it.url == e.url } && bookmarks.size < MAX_BOOKMARKS) { bookmarks.add(Entry(e.title.ifBlank { e.url }, e.url, System.currentTimeMillis())); tombs.removeAll { it.url == e.url }; n++ } }
+        saveBookmarks(); saveTombs(); return n
     }
 
     private fun saveDownloads() = save("downloads2", downloads) {
@@ -90,6 +96,24 @@ class BrowserStore(context: Context, suffix: String = "") {
     }
 
     fun removeDownload(id: Long) { downloads.removeAll { it.id == id }; saveDownloads() }
+
+    private fun saveBookmarks() = save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url).put("w", it.time) }
+    private fun saveTombs() = save("bookmark_tombs", tombs) { JSONObject().put("u", it.url).put("w", it.time) }
+    private fun entomb(url: String) {
+        tombs.removeAll { it.url == url }; tombs.add(0, SyncTomb(url, System.currentTimeMillis()))
+        while (tombs.size > io.github.mackdex.browser.engine.BookmarkSync.MAX_TOMBS) tombs.removeAt(tombs.lastIndex)
+        saveTombs()
+    }
+
+    /** What this device has to say about bookmarks, for [io.github.mackdex.browser.engine.BookmarkSync.merge]. */
+    fun syncState() = SyncState(bookmarks.map { SyncBookmark(it.title, it.url, it.time) }, tombs.toList())
+
+    /** Replaces the bookmarks with a merged state. */
+    fun applySync(state: SyncState) {
+        bookmarks.clear(); bookmarks.addAll(state.bookmarks.map { Entry(it.title, it.url, it.time) })
+        tombs.clear(); tombs.addAll(state.tombs)
+        saveBookmarks(); saveTombs()
+    }
 
     private fun <T> load(key: String, parse: (JSONObject) -> T): MutableList<T> {
         val out = ArrayList<T>()

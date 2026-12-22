@@ -52,6 +52,9 @@ interface SettingsHost {
     fun connectWeb(profileId: String, p: WebProvider)
     fun disconnectWeb(profileId: String, p: WebProvider)
     fun clearProfileSignIns(id: String)
+    /** True when the active profile is signed in with Google, so bookmark sync is possible. */
+    val canSyncBookmarks: Boolean
+    fun syncBookmarks(done: (String) -> Unit)
     fun setProfileColor(id: String, color: Int)
     fun browseAsGuest()
 
@@ -304,7 +307,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
 
     private fun profileEntries(): List<Entry> {
         val out = ArrayList<Entry>()
-        out += Entry("local only no sync account") { note("Profiles live on this device. Signing in with Google, Microsoft or Apple adds your name, email and photo to a profile; cloud sync is not configured, so nothing is uploaded or synced. Each profile keeps its own cookies, logins, history, bookmarks, tabs, Shields modes and site permissions.") }
+        out += Entry("local only no sync account") { note("Profiles live on this device. Signing in with Google, Microsoft or Apple adds your name, email and photo to a profile; nothing is uploaded unless you press Sync now, which stores them in a private folder of your own Google Drive that only this app can read. Each profile keeps its own cookies, logins, history, bookmarks, tabs, Shields modes and site permissions.") }
         for (p in host.profiles.all()) out += Entry("profile ${p.name} ${p.account?.email.orEmpty()} account google microsoft apple sign in rename avatar color clear remove switch") {
             val active = host.profiles.activeId == p.id && !host.profiles.isGuest
             val box = kit.card()
@@ -317,6 +320,12 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 val mark = android.widget.ImageView(context).apply { setImageDrawable(ProviderMarks.of(context, wp, kit.dark)); layoutParams = LinearLayout.LayoutParams(kit.dp(24), kit.dp(24)) }
                 box.addView(kit.row(mark, if (on) "${wp.label} connected" else "${wp.label} not connected", if (on) "Signed in on this profile only" else "Opens ${wp.label}\u2019s real sign-in page in this profile",
                     if (on) kit.smallButton("Disconnect", danger = true) { host.disconnectWeb(p.id, wp); refresh() } else kit.smallButton("Connect", primary = true) { host.connectWeb(p.id, wp) }))
+            }
+            if (active && host.canSyncBookmarks) {
+                box.addView(kit.hairline(12))
+                val sub = kit.text("", 12f, kit.mute)
+                box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks with Google Drive", "Stored in this app's private Drive folder, visible to no one else",
+                    kit.smallButton("Sync now", primary = true) { host.syncBookmarks { refresh() } }))
             }
             box.addView(kit.hairline(12))
             val acts = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), kit.dp(8), kit.dp(12), kit.dp(10)) }

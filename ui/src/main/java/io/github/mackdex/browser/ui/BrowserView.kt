@@ -39,6 +39,7 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
     private val tabs = mutableListOf<EngineTab>()
     private var current: EngineTab? = null
     private var desktopMode = prefs.getBoolean(PREF_DESKTOP, true)
+    private val loadingRequested = mutableSetOf<Int>() // tabs given a URL that has not reported it yet
 
     private val tabStrip = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.BOTTOM }
     private val tabScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(tabStrip) }
@@ -105,14 +106,14 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
         tab.view.visibility = GONE
         content.addView(tab.view)
         tabs += tab
-        if (url != null) tab.loadUrl(url)
+        if (url != null) { loadingRequested += tab.id; tab.loadUrl(url) }
         if (select) select(tab) else refreshStrip()
         return tab
     }
 
     fun closeTab(tab: EngineTab) {
         val i = tabs.indexOf(tab).takeIf { it >= 0 } ?: return
-        tabs.removeAt(i)
+        tabs.removeAt(i); loadingRequested -= tab.id
         content.removeView(tab.view)
         tab.destroy()
         if (tabs.isEmpty()) { current = null; openTab(null); omnibox.requestFocus() }
@@ -161,11 +162,13 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
         current = tab
         tab.view.visibility = VISIBLE
         tab.onResume()
-        refreshStrip(); refreshToolbar()
-        if (tab.url == UrlPolicy.BLANK) omnibox.requestFocus() else tab.view.requestFocus()
+        refreshStrip(); refreshToolbar(force = true)
+        // A tab that is empty and not loading anything gets the address bar; otherwise the page gets the keyboard.
+        if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !loadingRequested.contains(tab.id)) omnibox.requestFocus()
+        else { omnibox.clearFocus(); tab.view.requestFocus() }
     }
 
-    private fun refreshToolbar() {
+    private fun refreshToolbar(force: Boolean = false) {
         val tab = current ?: return
         back.isEnabled = tab.canGoBack; back.alpha = if (tab.canGoBack) 1f else .35f
         forward.isEnabled = tab.canGoForward; forward.alpha = if (tab.canGoForward) 1f else .35f
@@ -176,7 +179,7 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
         security.isVisible = !blank
         security.setImageResource(if (UrlPolicy.isSecure(tab.url)) R.drawable.ic_lock else R.drawable.ic_lock_open)
         security.contentDescription = if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)" else "Not secure"
-        if (!omnibox.hasFocus()) omnibox.setText(if (blank) "" else tab.url)
+        if (force || !omnibox.hasFocus()) omnibox.setText(if (blank) "" else tab.url)
     }
 
     private fun refreshStrip() {
@@ -241,7 +244,7 @@ class BrowserView(context: Context, private val engine: BrowserEngine) : LinearL
 
     // ---- TabListener ----
 
-    override fun onUrlChanged(tab: EngineTab, url: String) { if (tab === current) refreshToolbar() }
+    override fun onUrlChanged(tab: EngineTab, url: String) { loadingRequested -= tab.id; if (tab === current) refreshToolbar() }
     override fun onTitleChanged(tab: EngineTab, title: String) = refreshStrip()
     override fun onProgressChanged(tab: EngineTab, progress: Int) { if (tab === current) refreshToolbar() }
     override fun onNavigationStateChanged(tab: EngineTab) { if (tab === current) refreshToolbar() }

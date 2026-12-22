@@ -4,11 +4,16 @@ Repo: `mayank-sarathe/MackDex-Browser`, branch `main`. Package `io.github.mackde
 Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into MackDex or the reverse.**
 
 ## Status
-- Pushed so far: `docs/BROWSER_IPC.md`, `assets/branding/mackdex-browser-icon.webp`.
-- Built: multi-module baseline (tabs, omnibox, desktop mode, hardened WebView, https upgrade, 12-tab limit), release-signed with the MackDex key, installed and launched on `99c68969`.
-- Not built: Meetings home, consent dialogs, sidebar, blocker, userscripts, downloads, screen-share shim and UI (see the contract doc).
-- MackDex side is done: `FrameService` (signature-gated), `WorkMode.kt` routing, download card.
-  End-to-end IPC (caller check, settings switch, real stream) is **untested** until this app exists, signed with the MackDex key.
+- Built and verified on `99c68969` (release-signed, MackDex key): tabs (max 12), omnibox, desktop mode, hardened WebView,
+  https upgrade, Meetings home, find, zoom, bookmarks/history/downloads panel, clear data, media prompt, responsive collapse,
+  Ctrl shortcuts, `FrameClient`, Annex-B parser, `getDisplayMedia` shim, consent dialog and sharing banner.
+- **Blocked on MackDex:** `FrameService.onBind` checks `Binder.getCallingUid()`. Inside `onBind` that is the system server, not
+  the caller, so the check fails, `onBind` returns null and the connection never opens (the browser gets `onNullBinding`).
+  The caller check must move to the first `MSG_OPEN` (which already checks `sendingUid`) or rely on the signature permission.
+  Until MackDex ships that fix the live stream **cannot start**. The browser now reports it to the page as
+  `NotReadableError: MackDex is not available`. Live fps/CPU/size numbers are therefore untested.
+- Not built: adblock-rust (stub only), userscripts, layout looks, cleartext error-page variant.
+- APK: 1,097,247 bytes (baseline 1,022,757).
 
 ## Decisions (made 2026-12-22)
 - **Engine: system WebView, hardened**, behind a `BrowserEngine` interface so GeckoView can be added later.
@@ -63,6 +68,8 @@ GPL-3. Credit MackDex / Smart Dock 1.15.0 (axel358, GPL-3) via the companion app
 copied from it keep MPL headers; Brave branding is not used. Details in `NOTICE`.
 
 ## Next steps
+0. After MackDex fixes `onBind`: flip `work_mode_allow_frames`, run `tools/test-pages/screenshare.html`
+   (`python3 -m http.server 8000`, `adb reverse tcp:8000 tcp:8000`), record width/height at 2560x1600, fps, CPU, clean stop.
 1. Gradle scaffold (`:app`, `:engine`) opening a WebView with desktop UA, release-signed, installed on `99c68969`.
 2. Screen-share spike: bind `FrameService`, read the pipe, WebCodecs decode in a test page.
 3. adblock-rust JNI proof (`cargo-ndk`, 16 KB aligned) and a request-blocking test.

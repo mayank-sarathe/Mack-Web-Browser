@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MackDex Browser screen-share test</title>
+<style>
+  body{font-family:sans-serif;margin:16px;background:#fff;color:#111} button{font-size:16px;padding:8px 16px;margin-right:8px}
+  video{width:640px;max-width:100%;background:#000;display:block;margin:12px 0} pre{background:#f3f4f8;padding:8px;height:160px;overflow:auto;font-size:12px}
+</style></head>
+<body>
+<h2>Screen-share test</h2>
+<p>Serve with <code>python3 -m http.server 8000</code> from this folder and <code>adb reverse tcp:8000 tcp:8000</code>, then open <code>http://localhost:8000/screenshare.html</code>.</p>
+<button id="share">Share screen</button><button id="stop" disabled>Stop (track.stop)</button>
+<video id="v" autoplay muted playsinline></video>
+<div id="stats">idle</div>
+<pre id="log"></pre>
+<script>
+  var log = function (m) { var l = document.getElementById('log'); l.textContent += new Date().toISOString().slice(11, 23) + ' ' + m + '\n'; l.scrollTop = l.scrollHeight; console.log(m); };
+  var track = null, frames = 0, t0 = 0;
+  document.getElementById('share').onclick = function () {
+    log('typeof getDisplayMedia = ' + typeof navigator.mediaDevices.getDisplayMedia);
+    navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (stream) {
+      var v = document.getElementById('v'); v.srcObject = stream; track = stream.getVideoTracks()[0];
+      log('resolved: ' + JSON.stringify(track.getSettings()));
+      track.addEventListener('ended', function () { log('track ended'); document.getElementById('stop').disabled = true; });
+      stream.addEventListener('inactive', function () { log('stream inactive'); });
+      document.getElementById('stop').disabled = false;
+      frames = 0; t0 = performance.now();
+      (function tick() { v.requestVideoFrameCallback && v.requestVideoFrameCallback(function () { frames++; tick(); }); })();
+      setInterval(function () { var s = (performance.now() - t0) / 1000; document.getElementById('stats').textContent = 'video ' + v.videoWidth + 'x' + v.videoHeight + '  ' + (frames / s).toFixed(1) + ' fps (avg)  track=' + track.readyState; }, 1000);
+    }).catch(function (e) { log('rejected: ' + e.name + ': ' + e.message); });
+  };
+  document.getElementById('stop').onclick = function () { if (track) { track.stop(); log('track.stop() called, readyState=' + track.readyState); } };
+</script></body></html>

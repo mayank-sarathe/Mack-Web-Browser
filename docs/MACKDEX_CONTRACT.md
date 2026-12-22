@@ -27,17 +27,33 @@ Transport, messages, clamps, stream format and gates: see `BROWSER_IPC.md`. Addi
 ## Features to port from the embedded `WorkBrowserActivity`
 | Feature | Status |
 |---|---|
-| Tabs, max 12, strip with +/x/active, popups as tabs (`onCreateWindow`) | done (overflow scrolling only) |
+| Tabs, max 12, strip with +/x/active, popups as tabs (`onCreateWindow`) | done (verified: Ctrl+T/W, close, restore) |
 | Omnibox: URL + DuckDuckGo search, lock/warning, refuses javascript:/data:/file:/intent:/content:, bare host -> https, localhost -> http | done (error indicator todo) |
 | Error page for cleartext/SSL/network, reload retries failing URL | partly (no cleartext variant) |
-| Nav: back, forward, reload/stop; home, bookmark star; Desktop-site switch (default on) | back/forward/reload/switch done; home, bookmark todo |
-| Sidebar: bookmarks, history, downloads, userscripts, quick meetings | todo |
-| Find in page, zoom 50-200%, clear browsing data, open in external browser, Safe Browsing | Safe Browsing done; rest todo |
-| Camera/mic: in-app dialog first, per-origin session cache | todo (currently denied) |
+| Nav: back, forward, reload/stop; home, bookmark star; Desktop-site switch (default on) | done (verified: Desktop toggle swaps UA) |
+| Sidebar: bookmarks, history, downloads, userscripts, quick meetings | bookmarks/history/downloads done; userscripts todo |
+| Find in page, zoom 50-200%, clear browsing data, open in external browser, Safe Browsing | done (find verified 1 of 2; zoom verified; clear data and external open untested) |
+| Camera/mic: in-app dialog first, per-origin session cache | done (dialog untested on device: Android permission dialog is the user's) |
 | Ad/tracker blocker (built-in list, default off, third-party only, never main frame, 204) | todo (replaced by adblock-rust path; keep the same defaults) |
 | Userscripts: name / pattern with `*` / code <= 20 KB, injected after load; honest note that `.crx` cannot run | todo |
-| Downloads via DownloadManager (ask first); bookmarks <= 300, history <= 200, downloads <= 50 | todo |
-| Meetings home as New Tab: join-with-link, services, camera/mic status, helper status | todo |
-| Responsive collapse (<640 dp, <760 dp, <480 dp) | todo |
+| Downloads via DownloadManager (ask first); bookmarks <= 300, history <= 200, downloads <= 50 | done (download untested on device) |
+| Meetings home as New Tab: join-with-link, services, camera/mic status, helper status | done (renders as New Tab) |
+| Responsive collapse (<640 dp, <760 dp, <480 dp) | done (untested: tablet only) |
 | Layout looks: macOS, Windows 11, Windows 10, ChromeOS | todo |
 | Icon: white background, gradient M in four-colour ring, within radius 33 of 108 dp | done (art from the supplied WebP, within 33 dp) |
+
+## Test matrix (device `99c68969`, release build 1,097,247 bytes)
+| Test | Result |
+|---|---|
+| Omnibox typing, Enter, http -> https upgrade | Pass |
+| Ctrl+T, Ctrl+L, Ctrl+F, Ctrl+=, Ctrl+0, Ctrl+W, Esc | Pass |
+| Desktop-site toggle (UA changes, reloads) | Pass |
+| Tab close and session restore after force-stop of the browser | Pass |
+| Consent dialog: shown, "Not now" rejects page with `NotAllowedError` | Pass |
+| Consent dialog: outside tap does not decide; default focus "Not now"; 700 ms guard | Untested (guard timing not measured) |
+| `MSG_DENIED` arg1=2 (switch off) | **Untested: unreachable**, MackDex's `onBind` returns null first (see HANDOFF) |
+| `MSG_DENIED` arg1=3 (helper unavailable) | Untested (same cause) |
+| Null binder / bind timeout (6 s) -> page gets `NotReadableError: MackDex is not available` | Pass (30 ms) |
+| Live stream: 2560x1600 H.264 size, fps, CPU, `screenrecord` 170 s restart, Stop | **Untested: blocked by MackDex `onBind` bug** |
+| Crashes / ANRs in logcat during the session | 0 / 0 |
+| Unit tests: UrlPolicy, AnnexBParser (6) | Pass |

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.http.SslError
 import android.os.Bundle
 import android.os.Message
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
@@ -17,15 +18,24 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import io.github.mackdex.browser.engine.EngineTab
 import io.github.mackdex.browser.engine.LoadError
+import io.github.mackdex.browser.engine.MediaKind
+import io.github.mackdex.browser.engine.PageBridge
 import io.github.mackdex.browser.engine.RequestFilter
 import io.github.mackdex.browser.engine.TabListener
 import io.github.mackdex.browser.engine.TabRequest
 import io.github.mackdex.browser.engine.UrlPolicy
 import java.io.ByteArrayInputStream
+import java.net.URI
 
+private const val TAG = "MackDexTab"
 private const val DOWNGRADE_SCHEME = "mdxhttp"
+private const val HOME_BASE = "https://browser.mackdex.invalid/home"
 
 internal class WebViewTab(
     override val id: Int,
@@ -34,6 +44,7 @@ internal class WebViewTab(
     private val listener: TabListener,
     private val desktopUa: String,
     private val filter: RequestFilter,
+    bridges: List<PageBridge>,
 ) : EngineTab {
     val webView = WebView(context)
     override val view: View get() = webView
@@ -44,35 +55,70 @@ internal class WebViewTab(
     private var currentUrl: String = UrlPolicy.BLANK
     private var currentTitle: String = ""
     private var destroyed = false
+    private var errorUrl: String? = null
+    private var downgradeOffer: String? = null
+    private var lastUpgradeFrom = ""
+    private var lastUpgradeTo = ""
+    private val replyProxies = HashMap<String, JavaScriptReplyProxy>()
 
     override val url: String get() = currentUrl
     override val title: String get() = currentTitle
     override val canGoBack: Boolean get() = webView.canGoBack()
     override val canGoForward: Boolean get() = webView.canGoForward()
+    override val isErrorPage: Boolean get() = errorUrl != null
 
     init {
         Hardening.harden(webView, request.profile)
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa)
+        webView.settings.textZoom = request.zoomPercent
         webView.webViewClient = Client()
         webView.webChromeClient = Chrome()
+        webView.setDownloadListener { u, ua, cd, mime, len -> listener.onDownloadRequested(this, u, ua, cd, mime, len) }
+        webView.setFindListener { active, total, done -> if (done) listener.onFindResult(this, if (total == 0) 0 else active + 1, total) }
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        bridges.forEach { installBridge(it) }
+    }
+
+    private fun installBridge(b: PageBridge) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        try {
+            WebViewCompat.addWebMessageListener(webView, b.name, b.allowedOrigins) { _, message, sourceOrigin, isMainFrame, reply ->
+                if (!isMainFrame) return@addWebMessageListener
+                val origin = sourceOrigin.toString().trimEnd('/')
+                if (!b.acceptOrigin(origin)) return@addWebMessageListener
+                if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
+                replyProxies[b.name] = reply
+                listener.onPageMessage(this, b.name, origin, message.data.orEmpty())
+            }
+            val script = b.documentStartScript
+            if (script != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+                WebViewCompat.addDocumentStartJavaScript(webView, script, b.allowedOrigins)
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Bridge ${b.name} rejected: ${e.message}") // bad origin rule: the feature is off, the browser still runs
+        }
+    }
+
+    override fun postToPage(bridge: String, text: String) {
+        try { replyProxies[bridge]?.postMessage(text) } catch (e: Exception) { Log.w(TAG, "postToPage(text) failed: ${e.message}") }
+    }
+
+    override fun postToPage(bridge: String, bytes: ByteArray) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)) return
+        try { replyProxies[bridge]?.postMessage(bytes) } catch (e: Exception) { Log.w(TAG, "postToPage(bytes) failed: ${e.message}") }
     }
 
     override fun loadUrl(url: String) {
         if (!UrlPolicy.isNavigable(url)) return
-        val target = upgrade(url)
-        webView.loadUrl(target)
+        webView.loadUrl(upgrade(url))
     }
 
-    /** The http URL the user may choose to open after its https upgrade failed. Only our own error page can trigger it. */
-    private var downgradeOffer: String? = null
-    private var errorUrl: String? = null
-    private var lastUpgradeFrom = ""
-    private var lastUpgradeTo = ""
-
-    private fun openDowngrade(link: String) {
-        val wanted = try { java.net.URLDecoder.decode(link.substring(DOWNGRADE_SCHEME.length + 1), "UTF-8") } catch (_: Exception) { return }
-        if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; webView.loadUrl(wanted) }
+    override fun loadHomePage(html: String) {
+        errorUrl = null
+        webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
+        currentUrl = UrlPolicy.BLANK
+        currentTitle = "Meetings home"
+        listener.onUrlChanged(this, currentUrl)
+        listener.onTitleChanged(this, currentTitle)
     }
 
     private fun upgrade(url: String): String {
@@ -80,6 +126,12 @@ internal class WebViewTab(
         if (https != url) { lastUpgradeFrom = url; lastUpgradeTo = https; listener.onHttpsUpgrade(this, url, https) }
         return https
     }
+
+    private fun openDowngrade(link: String) {
+        val wanted = try { java.net.URLDecoder.decode(link.substring(DOWNGRADE_SCHEME.length + 1), "UTF-8") } catch (_: Exception) { return }
+        if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; webView.loadUrl(wanted) }
+    }
+
     override fun goBack() = webView.goBack()
     override fun goForward() = webView.goForward()
     override fun reload() = webView.reload()
@@ -91,10 +143,18 @@ internal class WebViewTab(
         Hardening.applyDesktopMode(webView, enabled, desktopUa)
     }
 
+    override fun setZoomPercent(percent: Int) { webView.settings.textZoom = percent.coerceIn(50, 200) }
+
+    override fun find(query: String) { if (query.isEmpty()) webView.clearMatches() else webView.findAllAsync(query) }
+    override fun findNext(forward: Boolean) = webView.findNext(forward)
+    override fun clearFind() = webView.clearMatches()
+
     override fun saveState(): Bundle? = Bundle().also { if (webView.saveState(it) == null) return null }
     override fun restoreState(state: Bundle) { webView.restoreState(state) }
     override fun onPause() = webView.onPause()
     override fun onResume() = webView.onResume()
+
+    fun clearCache() { if (!destroyed) webView.clearCache(true) }
 
     override fun destroy() {
         if (destroyed) return
@@ -108,18 +168,18 @@ internal class WebViewTab(
     private fun esc(v: String) = v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     private fun showErrorPage(failingUrl: String?, heading: String, detail: String) {
-        val safeUrl = esc(failingUrl ?: "")
         downgradeOffer = null
         var offer = ""
         if (failingUrl != null && failingUrl.startsWith("https://", true) && failingUrl == lastUpgradeTo) {
             downgradeOffer = lastUpgradeFrom
             offer = """<p><a href="$DOWNGRADE_SCHEME:${esc(java.net.URLEncoder.encode(lastUpgradeFrom, "UTF-8"))}">Open the http version (not secure)</a></p>"""
         }
+        val retry = if (failingUrl != null && UrlPolicy.isNavigable(failingUrl)) """<p><a href="${esc(failingUrl)}">Try again</a></p>""" else ""
         val html = """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>${esc(heading)}</title><body style="font-family:sans-serif;margin:12vh 8vw;color:#1f2430;background:#f6f7fb">
-            <h2>$heading</h2><p>$detail</p>$offer<p style="color:#666;word-break:break-all">$safeUrl</p></body>"""
-        webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", failingUrl)
+            <h2>${esc(heading)}</h2><p>${esc(detail)}</p>$retry$offer<p style="color:#666;word-break:break-all">${esc(failingUrl ?: "")}</p></body>"""
         errorUrl = failingUrl
+        webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", failingUrl)
         if (failingUrl != null) { currentUrl = failingUrl; currentTitle = heading; listener.onUrlChanged(this, failingUrl); listener.onTitleChanged(this, heading) }
     }
 
@@ -144,7 +204,9 @@ internal class WebViewTab(
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             progress = 0
+            replyProxies.clear() // proxies belong to the previous page
             url?.let { updateUrl(it) }
+            listener.onPageStarted(this@WebViewTab, url.orEmpty())
             listener.onProgressChanged(this@WebViewTab, 0)
             listener.onNavigationStateChanged(this@WebViewTab)
         }
@@ -179,8 +241,9 @@ internal class WebViewTab(
         }
 
         private fun updateUrl(url: String) {
-            // An error page is loaded as data and reports data:/about:blank; keep showing the failing address instead.
-            if (url.startsWith("data:") || (url == UrlPolicy.BLANK && errorUrl != null)) return
+            if (url.startsWith("data:")) return // error pages are data loads; keep showing the failing address
+            if (url.startsWith(HOME_BASE)) { if (currentUrl != UrlPolicy.BLANK) { currentUrl = UrlPolicy.BLANK; listener.onUrlChanged(this@WebViewTab, currentUrl) }; return }
+            if (url == UrlPolicy.BLANK && errorUrl != null) return
             if (url != errorUrl) errorUrl = null
             if (url == currentUrl) return
             currentUrl = url
@@ -209,8 +272,23 @@ internal class WebViewTab(
 
         override fun onCloseWindow(window: WebView) = listener.onCloseRequested(this@WebViewTab)
 
-        // Baseline: pages never get camera, microphone or location. A consent UI comes with the meetings work.
-        override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+        override fun onPermissionRequest(request: PermissionRequest) {
+            val origin = request.origin.toString().trimEnd('/')
+            val host = try { URI(origin).host.orEmpty() } catch (_: Exception) { "" }
+            val trusted = UrlPolicy.isSecure(origin) || (origin.startsWith("http://") && UrlPolicy.isLoopback(host))
+            val wanted = HashSet<MediaKind>()
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources) wanted += MediaKind.CAMERA
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources) wanted += MediaKind.MICROPHONE
+            if (!trusted || wanted.isEmpty()) { request.deny(); return }
+            listener.onMediaPermissionRequest(this@WebViewTab, origin, wanted) { allowed ->
+                val grant = ArrayList<String>()
+                if (MediaKind.CAMERA in allowed) grant += PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                if (MediaKind.MICROPHONE in allowed) grant += PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                if (grant.isEmpty()) request.deny() else request.grant(grant.toTypedArray())
+            }
+        }
+
+        // Location is never offered to pages.
         override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) =
             callback.invoke(origin, false, false)
     }

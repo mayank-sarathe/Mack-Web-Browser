@@ -4,6 +4,12 @@
     <!-- Signature permission defined by MackDex: only granted because this app is signed with the same key. -->
     <uses-permission android:name="io.github.mackdex.permission.SCREEN_FRAMES" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Camera and microphone are only used after the user allows a site in the browser's own dialog. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <queries>
         <package android:name="io.github.mackdex" />

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -28,19 +29,28 @@ class FrameClient(context: Context, private val listener: Listener) {
     }
 
     private val context = context.applicationContext
-    private val main = Handler(Looper.getMainLooper())
     private val replies = Messenger(Handler(Looper.getMainLooper()) { handleReply(it); true })
     private var service: Messenger? = null
     private var bound = false
     private var pendingOpen: Bundle? = null
+    private val timeout = Handler(Looper.getMainLooper())
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+            Log.i(TAG, "FrameService connected")
+            timeout.removeCallbacksAndMessages(null)
             service = Messenger(binder)
             pendingOpen?.let { send(MSG_OPEN, it) }
             pendingOpen = null
         }
         override fun onServiceDisconnected(name: ComponentName) { service = null }
+        // The service refused to hand out a binder (MackDex returns null when its own caller check fails).
+        override fun onNullBinding(name: ComponentName) {
+            Log.w(TAG, "FrameService returned a null binder")
+            timeout.removeCallbacksAndMessages(null)
+            release()
+            listener.onUnavailable("MackDex did not accept the connection")
+        }
     }
 
     fun open(width: Int = 1280, height: Int = 800, bitrate: Int = 3_000_000) {
@@ -55,7 +65,10 @@ class FrameClient(context: Context, private val listener: Listener) {
         if (bound) return
         val intent = Intent(ACTION).setComponent(ComponentName(MACKDEX_PACKAGE, SERVICE_CLASS))
         bound = try { context.bindService(intent, connection, Context.BIND_AUTO_CREATE) } catch (e: SecurityException) { false }
-        if (!bound) { pendingOpen = null; listener.onUnavailable("Could not bind to MackDex (permission or service missing)") }
+        if (!bound) { pendingOpen = null; listener.onUnavailable("Could not bind to MackDex (permission or service missing)"); return }
+        timeout.postDelayed({
+            if (service == null && bound) { Log.w(TAG, "bind timed out"); release(); listener.onUnavailable("MackDex did not respond") }
+        }, BIND_TIMEOUT_MS)
     }
 
     fun close() {
@@ -64,19 +77,22 @@ class FrameClient(context: Context, private val listener: Listener) {
     }
 
     private fun release() {
+        timeout.removeCallbacksAndMessages(null)
         pendingOpen = null
         if (bound) { try { context.unbindService(connection) } catch (_: IllegalArgumentException) {} ; bound = false }
         service = null
     }
 
     private fun send(what: Int, data: Bundle?) {
+        Log.i(TAG, "send what=$what")
         val m = Message.obtain(null, what).apply { replyTo = replies; if (data != null) this.data = data }
         try { service?.send(m) } catch (_: Exception) { listener.onUnavailable("MackDex service went away") ; release() }
     }
 
     private fun handleReply(m: Message) {
         // Only the real MackDex may answer: Messenger fills in the sender uid, so check it.
-        if (m.sendingUid != mackdexUid()) return
+        Log.i(TAG, "reply what=${m.what} arg1=${m.arg1} uid=${m.sendingUid}")
+        if (m.sendingUid != mackdexUid()) { Log.w(TAG, "ignored reply from uid ${m.sendingUid}, expected ${mackdexUid()}"); return }
         when (m.what) {
             MSG_OPENED -> {
                 val d = m.data.apply { classLoader = ParcelFileDescriptor::class.java.classLoader }
@@ -111,10 +127,14 @@ class FrameClient(context: Context, private val listener: Listener) {
         const val END_CLOSED = 1
         const val END_CAPTURE_FAILED = 2
 
+        private const val TAG = "MackDexShare"
+        private const val BIND_TIMEOUT_MS = 6000L
         private const val KEY_WIDTH = "width"
         private const val KEY_HEIGHT = "height"
         private const val KEY_BITRATE = "bitrate"
         private const val KEY_PFD = "pfd"
+
+        fun isMackDexInstalled(context: Context): Boolean = try { context.packageManager.getPackageInfo(MACKDEX_PACKAGE, 0); true } catch (_: Exception) { false }
 
         /** True if MackDex is installed and signed with the same certificate as this app. */
         fun isMackDexTrusted(context: Context): Boolean = try {

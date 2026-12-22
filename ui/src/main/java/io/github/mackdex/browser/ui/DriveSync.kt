@@ -12,6 +12,7 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import io.github.mackdex.browser.engine.BookmarkSync
 import io.github.mackdex.browser.engine.SyncBookmark
+import io.github.mackdex.browser.engine.SyncSet
 import io.github.mackdex.browser.engine.SyncState
 import io.github.mackdex.browser.engine.SyncTomb
 import org.json.JSONArray
@@ -80,22 +81,27 @@ internal class SyncException(val code: Int, detail: String) : Exception("HTTP $c
 
 /** The sync file's JSON. Unknown or broken input decodes to nothing rather than crashing. */
 internal object SyncCodec {
+    private fun JSONArray.items(set: List<SyncBookmark>) = also { a -> set.forEach { a.put(JSONObject().put("t", it.title).put("u", it.url).put("w", it.time)) } }
+    private fun JSONArray.tombs(set: List<SyncTomb>) = also { a -> set.forEach { a.put(JSONObject().put("u", it.url).put("w", it.time)) } }
+
     fun encode(s: SyncState): String = JSONObject().put("v", 1)
-        .put("bookmarks", JSONArray().also { a -> s.bookmarks.forEach { a.put(JSONObject().put("t", it.title).put("u", it.url).put("w", it.time)) } })
-        .put("tombs", JSONArray().also { a -> s.tombs.forEach { a.put(JSONObject().put("u", it.url).put("w", it.time)) } }).toString()
+        .put("bookmarks", JSONArray().items(s.bookmarks)).put("tombs", JSONArray().tombs(s.tombs))
+        .put("shortcuts", JSONArray().items(s.shortcuts.items)).put("shortcutTombs", JSONArray().tombs(s.shortcuts.tombs)).toString()
+
+    private fun readItems(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { i -> a!!.optJSONObject(i)?.let { x ->
+        x.optString("u").takeIf { it.startsWith("http") || it.startsWith("mackdex:") }?.let { u -> SyncBookmark(x.optString("t", u), u, x.optLong("w")) } } }
+    private fun readTombs(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { i -> a!!.optJSONObject(i)?.let { x ->
+        x.optString("u").takeIf { it.isNotBlank() }?.let { u -> SyncTomb(u, x.optLong("w")) } } }
 
     fun decode(text: String): SyncState = try {
         val o = JSONObject(text)
-        val b = o.optJSONArray("bookmarks") ?: JSONArray(); val t = o.optJSONArray("tombs") ?: JSONArray()
-        SyncState(
-            (0 until b.length()).mapNotNull { i -> b.optJSONObject(i)?.let { x -> x.optString("u").takeIf { it.startsWith("http") || it.startsWith("mackdex:") }?.let { u -> SyncBookmark(x.optString("t", u), u, x.optLong("w")) } } },
-            (0 until t.length()).mapNotNull { i -> t.optJSONObject(i)?.let { x -> x.optString("u").takeIf { it.isNotBlank() }?.let { u -> SyncTomb(u, x.optLong("w")) } } },
-        )
+        SyncState(readItems(o.optJSONArray("bookmarks")), readTombs(o.optJSONArray("tombs")),
+            SyncSet(readItems(o.optJSONArray("shortcuts")), readTombs(o.optJSONArray("shortcutTombs"))))
     } catch (_: Exception) { SyncState.EMPTY }
 }
 
 /**
- * Syncs the active profile's bookmarks with its own Google Drive private folder. [sync] asks Google for the drive.appdata permission
+ * Syncs the active profile's bookmarks and New Tab shortcuts with its own Google Drive private folder. [sync] asks Google for the drive.appdata permission
  * (Android shows its consent sheet the first time), downloads the other devices' state, merges it with [BookmarkSync] and uploads the result.
  */
 class DriveSync(private val activity: () -> Activity?) {
@@ -103,22 +109,22 @@ class DriveSync(private val activity: () -> Activity?) {
     private val remote: SyncRemote = DriveAppDataRemote()
 
     /** [done] runs on the main thread: (success, message). */
-    fun sync(email: String, store: BrowserStore, done: (Boolean, String) -> Unit) {
+    fun sync(email: String, local: () -> SyncState, apply: (SyncState) -> Unit, done: (Boolean, String) -> Unit) {
         val act = activity() as? ComponentActivity ?: return done(false, "No window to ask Google for permission in")
         authorize(act, email) { token, err ->
             if (token == null) { done(false, err); return@authorize }
-            val local = store.syncState()
+            val mine = local()
             Thread {
                 val result = try {
                     val theirs = remote.download(token)
-                    val merged = BookmarkSync.merge(local, theirs)
-                    if (merged != theirs) remote.upload(token, merged)
+                    val merged = BookmarkSync.merge(mine, theirs)
+                    if (!merged.sameContent(theirs)) remote.upload(token, merged)
                     Result.success(merged)
                 } catch (e: Exception) { Result.failure(e) }
                 main.post {
                     result.onSuccess { merged ->
-                        val now = BookmarkSync.merge(store.syncState(), merged) // anything edited while the network was busy is kept
-                        store.applySync(now); done(true, "Synced ${now.bookmarks.size} bookmarks with Google Drive")
+                        val now = BookmarkSync.merge(local(), merged) // anything edited while the network was busy is kept
+                        apply(now); done(true, "Synced ${now.bookmarks.size} bookmarks and ${now.shortcuts.items.size} shortcuts with Google Drive")
                     }.onFailure { done(false, explain(it)) }
                 }
             }.start()

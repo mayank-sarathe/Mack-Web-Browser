@@ -28,6 +28,15 @@ Use of information received from Google APIs adheres to the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements.
 
+## Syncing with Google Drive (optional, off until you press it)
+
+If you press **Sync now** (Settings → Profiles) on a profile signed in with Google, the app asks Google for the `drive.appdata`
+permission. It uses it to keep one small file with your bookmarks and New Tab shortcuts (titles and addresses) in the app's private
+`appDataFolder` in **your own** Google Drive, so your other devices running this app can merge them. That folder is hidden from your
+normal Drive view, only this app can read it, and the app cannot see any other file in your Drive. Nothing is sent to the developer or
+any third party. Passwords, history, cookies and downloads are never synced. You can revoke the permission in your Google Account
+(Security → Third-party access), which also lets you delete the app's hidden Drive data.
+
 ## Websites you visit
 
 Websites you open can set their own cookies and see your IP address, like in any

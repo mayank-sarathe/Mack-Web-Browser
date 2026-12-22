@@ -282,3 +282,9 @@ Known limits / open items
 - PASS (Device): Sync now on 99c68969 -> "Synced 2 bookmarks with Google Drive". Unit: 238 tests per variant, 0 failures.
 - NOT RUN: second device pulling/merging, delete propagation across devices, consent sheet on a fresh account, 401 refresh handling (token is fetched per sync, never stored), shortcuts/settings sync, passwords (excluded on purpose).
 - Gotcha: a stray tap once triggered "Clear sign-ins" in Settings (cause not found; sync tap later worked).
+
+## Shortcut (New Tab tile) sync
+- `SyncState.shortcuts: SyncSet`; `NewTabPrefs.setShortcuts` now stamps adds/renames and records deletions (`shortcutSync` / `applyShortcutSync`). Shortcuts keep the local order, remote-only tiles are appended; the file is only re-uploaded when content differs (order ignored). Old remote files without shortcuts still merge.
+- PASS (Device): Sync now -> "Synced 2 bookmarks and 1 shortcuts with Google Drive". Unit: BookmarkSyncTest 14, plus 2 NewTabPrefs stamping tests.
+- NOT RUN: two devices, reorder of tiles (order is not synced), theme/palette/background sync (not included).
+- PRIVACY.md now describes Drive sync.

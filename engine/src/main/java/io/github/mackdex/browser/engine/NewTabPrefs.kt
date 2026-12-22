@@ -51,7 +51,34 @@ class NewTabPrefs(private val kv: KeyValue) {
     fun setGradient(profile: String, i: Int) = kv.put(key(profile, "grad"), i.coerceIn(0, GRADIENTS - 1).toString())
 
     fun shortcuts(profile: String): List<Shortcut> = decode(kv.get(key(profile, "shortcuts")))
-    fun setShortcuts(profile: String, list: List<Shortcut>) = kv.put(key(profile, "shortcuts"), encode(list))
+    /** Saves the tiles and stamps what changed (new or renamed tiles get [now], removed ones leave a deletion record) so they can sync. */
+    fun setShortcuts(profile: String, list: List<Shortcut>, now: Long = System.currentTimeMillis()) {
+        val old = shortcuts(profile); val fresh = decode(encode(list))
+        val times = times(profile).toMutableMap(); val tombs = tombs(profile).toMutableMap()
+        for (s in fresh) if (old.none { it.url == s.url && it.name == s.name }) { times[s.url] = now; tombs.remove(s.url) }
+        for (o in old) if (fresh.none { it.url == o.url }) { times.remove(o.url); tombs[o.url] = now }
+        kv.put(key(profile, "shortcuts"), encode(fresh)); putTimes(profile, times, tombs)
+    }
+
+    /** The tiles and their deletion records, ready for [BookmarkSync.merge]. */
+    fun shortcutSync(profile: String): SyncSet {
+        val t = times(profile)
+        return SyncSet(shortcuts(profile).map { SyncBookmark(it.name, it.url, t[it.url] ?: 0L) }, tombs(profile).map { SyncTomb(it.key, it.value) })
+    }
+
+    /** Replaces the tiles with a merged set, keeping the merged timestamps. */
+    fun applyShortcutSync(profile: String, set: SyncSet) {
+        kv.put(key(profile, "shortcuts"), encode(set.items.map { Shortcut(it.title, it.url) }))
+        putTimes(profile, set.items.associate { it.url to it.time }, set.tombs.associate { it.url to it.time })
+    }
+
+    private fun times(profile: String) = parseMap(kv.get(key(profile, "shortcut_times")))
+    private fun tombs(profile: String) = parseMap(kv.get(key(profile, "shortcut_tombs")))
+    private fun putTimes(profile: String, times: Map<String, Long>, tombs: Map<String, Long>) {
+        kv.put(key(profile, "shortcut_times"), times.entries.joinToString("\n") { clean(it.key) + "\t" + it.value })
+        kv.put(key(profile, "shortcut_tombs"), tombs.entries.joinToString("\n") { clean(it.key) + "\t" + it.value })
+    }
+    private fun parseMap(s: String?): Map<String, Long> = s.orEmpty().split('\n').mapNotNull { l -> l.split('\t').takeIf { it.size == 2 && it[0].isNotBlank() }?.let { it[0] to (it[1].toLongOrNull() ?: 0L) } }.toMap()
 
     companion object {
         const val GRADIENTS = 6

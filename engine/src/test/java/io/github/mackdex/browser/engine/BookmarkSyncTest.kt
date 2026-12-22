@@ -56,4 +56,31 @@ class BookmarkSyncTest {
     }
 
     @Test fun emptyMergeIsEmpty() { assertEquals(SyncState.EMPTY, BookmarkSync.merge(SyncState.EMPTY, SyncState.EMPTY)) }
+
+    private fun sc(vararg i: SyncBookmark, tombs: List<SyncTomb> = emptyList()) = SyncState(emptyList(), emptyList(), SyncSet(i.toList(), tombs))
+
+    @Test fun shortcutsKeepLocalOrderAndAppendRemoteOnes() {
+        val r = BookmarkSync.merge(sc(b("a", 1), b("b", 2)), sc(b("c", 9), b("a", 1)))
+        assertEquals(listOf("a", "b", "c"), r.shortcuts.items.map { it.url })
+    }
+
+    @Test fun shortcutDeleteAndRenamePropagate() {
+        val r = BookmarkSync.merge(sc(b("a", 1, "Old"), b("b", 1)), sc(b("a", 5, "New"), tombs = listOf(SyncTomb("b", 7))))
+        assertEquals(listOf("New"), r.shortcuts.items.map { it.title })
+    }
+
+    @Test fun shortcutsAreCapped() {
+        val many = (1..40).map { b("u$it", it.toLong()) }
+        assertEquals(BookmarkSync.MAX_SHORTCUTS, BookmarkSync.merge(SyncState(emptyList(), emptyList(), SyncSet(many, emptyList())), SyncState.EMPTY).shortcuts.items.size)
+    }
+
+    @Test fun sameContentIgnoresOrder() {
+        assertTrue(sc(b("a", 1), b("b", 2)).sameContent(sc(b("b", 2), b("a", 1))))
+        assertTrue(!sc(b("a", 1)).sameContent(sc(b("a", 2))))
+    }
+
+    @Test fun oldRemoteWithoutShortcutsKeepsLocalTiles() {
+        val r = BookmarkSync.merge(sc(b("a", 3)), SyncState(listOf(b("x", 1)), emptyList()))
+        assertEquals(listOf("a"), r.shortcuts.items.map { it.url }); assertEquals(listOf("x"), r.bookmarks.map { it.url })
+    }
 }

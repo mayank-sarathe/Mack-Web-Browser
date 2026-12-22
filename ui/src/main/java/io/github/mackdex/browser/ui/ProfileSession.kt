@@ -42,10 +42,17 @@ class ProfileSession(
     fun canSync() = !profiles.isGuest && profiles.active.account.let { it != null && it.provider == Provider.GOOGLE.label && it.email.isNotBlank() }
 
     /** [done] gets the result message. Only the active profile's bookmarks are synced; guests never are. */
+    /** The active profile's New Tab shortcut tiles; set by the composition root once the New Tab store exists. */
+    var newTabData: io.github.mackdex.browser.engine.NewTabPrefs? = null
+
     fun syncBookmarks(done: (String) -> Unit = {}) {
         val email = profiles.active.account?.email
         if (!canSync() || email == null) { toast("Sign in with Google on this profile to sync"); return }
-        drive.sync(email, store) { ok, msg -> if (ok) listener.profileChanged(); toast(msg); done(msg) }
+        val id = profiles.activeId; val st = store
+        drive.sync(email,
+            local = { st.syncState().copy(shortcuts = newTabData?.shortcutSync(id) ?: io.github.mackdex.browser.engine.SyncSet.EMPTY) },
+            apply = { s -> st.applySync(s); newTabData?.applyShortcutSync(id, s.shortcuts) },
+        ) { ok, msg -> if (ok) listener.profileChanged(); toast(msg); done(msg) }
     }
 
     /** Site permissions and Shields modes belong to the active profile. */

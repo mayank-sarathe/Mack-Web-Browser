@@ -60,6 +60,26 @@ class BookmarksBarBudgetTest {
 class NewTabPrefsTest {
     private class Mem : KeyValue { val m = HashMap<String, String>(); override fun get(key: String) = m[key]; override fun put(key: String, value: String?) { if (value == null) m.remove(key) else m[key] = value } }
 
+    @Test fun shortcutEditsAreStampedForSync() {
+        val p = NewTabPrefs(Mem())
+        p.setShortcuts("a", listOf(Shortcut("One", "https://one.test"), Shortcut("Two", "https://two.test")), now = 100)
+        p.setShortcuts("a", listOf(Shortcut("One", "https://one.test"), Shortcut("Two!", "https://two.test")), now = 200)
+        p.setShortcuts("a", listOf(Shortcut("Two!", "https://two.test")), now = 300)
+        val s = p.shortcutSync("a")
+        assertEquals(listOf("https://two.test" to 200L), s.items.map { it.url to it.time })
+        assertEquals(listOf("https://one.test" to 300L), s.tombs.map { it.url to it.time })
+        p.setShortcuts("a", listOf(Shortcut("One", "https://one.test"), Shortcut("Two!", "https://two.test")), now = 400)
+        assertTrue(p.shortcutSync("a").tombs.isEmpty())
+    }
+
+    @Test fun appliedShortcutSyncRoundTripsAndStaysPerProfile() {
+        val p = NewTabPrefs(Mem())
+        p.applyShortcutSync("a", SyncSet(listOf(SyncBookmark("X", "https://x.test", 5)), listOf(SyncTomb("https://y.test", 6))))
+        assertEquals(listOf(Shortcut("X", "https://x.test")), p.shortcuts("a"))
+        assertEquals(5L, p.shortcutSync("a").items.single().time); assertEquals(6L, p.shortcutSync("a").tombs.single().time)
+        assertTrue(p.shortcuts("b").isEmpty())
+    }
+
     @Test fun paletteIsStoredPerProfile() {
         val p = NewTabPrefs(Mem())
         assertEquals(Palettes.DEFAULT_ID, p.palette("a").id)

@@ -142,6 +142,7 @@ class BrowserComponent(
     })
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
+    init { profileSession.newTabData = palettes.data }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons)
     val downloadBadge = DownloadBadge(downloads, signals) { f, fin, n -> badgeSink(f, fin, n) }
     /** Filled in by the chrome: the toolbar's Downloads button. */

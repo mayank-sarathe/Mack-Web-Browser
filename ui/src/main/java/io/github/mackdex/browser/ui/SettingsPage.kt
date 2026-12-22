@@ -324,7 +324,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             if (active && host.canSyncBookmarks) {
                 box.addView(kit.hairline(12))
                 val sub = kit.text("", 12f, kit.mute)
-                box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks with Google Drive", "Stored in this app's private Drive folder, visible to no one else",
+                box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks and shortcuts with Google Drive", "Stored in this app's private Drive folder, visible to no one else",
                     kit.smallButton("Sync now", primary = true) { host.syncBookmarks { refresh() } }))
             }
             box.addView(kit.hairline(12))

@@ -59,6 +59,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (mode == ShieldsMode.OFF) return false
         val third = registrable(host) != registrable(pageHost)
         if (!third || isMeetingHost(host)) return false
+        if (sites.ssoProtection && SsoAllowlist.covers(url, sourceUrl)) return false
         val hit = engine.matches(url, host, pageHost, third, mode == ShieldsMode.STRICT)
         if (hit) { blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday() }
         return hit

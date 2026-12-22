@@ -34,6 +34,7 @@ enum class Provider(val label: String, val authUrl: String, val tokenUrl: String
     MICROSOFT("Microsoft", "https://login.microsoftonline.com/common/oauth2/v2.0/authorize", "https://login.microsoftonline.com/common/oauth2/v2.0/token", "openid email profile offline_access", mapOf("prompt" to "select_account")),
     APPLE("Apple", "https://appleid.apple.com/auth/authorize", "https://appleid.apple.com/auth/token", "name email", mapOf("response_mode" to "form_post"));
     val key get() = name.lowercase()
+    val endpoints get() = Endpoints(authUrl, tokenUrl, scope, extra)
 }
 
 /** Client settings for one provider, read at build time from the gitignored `oauth.properties`. No secrets live in source. */
@@ -48,8 +49,8 @@ class OAuthConfig(private val map: Map<Provider, ProviderConfig>) {
     companion object { val NONE = OAuthConfig(emptyMap()) }
 }
 
-/** AES-GCM encryption with a non-exportable Android Keystore key. Tokens are never written in plaintext. */
-class SecureStore(context: Context) {
+/** [TokenVault] backed by a non-exportable Android Keystore AES key. Tokens are never written in plaintext. */
+class SecureStore(context: Context) : TokenVault {
     private val prefs = context.getSharedPreferences("secure_tokens", Context.MODE_PRIVATE)
 
     private fun key(): SecretKey {
@@ -62,81 +63,58 @@ class SecureStore(context: Context) {
         }
     }
 
-    fun put(name: String, value: String) {
-        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val ct = c.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(name, Base64.encodeToString(c.iv + ct, Base64.NO_WRAP)).apply()
-    }
+    override fun put(name: String, value: String) { prefs.edit().putString(name, Base64.encodeToString(AesGcm.encrypt(key(), value), Base64.NO_WRAP)).apply() }
 
-    fun get(name: String): String? = try {
-        val raw = Base64.decode(prefs.getString(name, null) ?: "", Base64.NO_WRAP).also { if (it.size < 13) throw IllegalStateException() }
-        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw, 0, 12)) }
-        String(c.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8)
-    } catch (_: Exception) { null }
+    override fun get(name: String): String? = try { AesGcm.decrypt(key(), Base64.decode(prefs.getString(name, null) ?: "", Base64.NO_WRAP)) } catch (_: Exception) { null }
 
-    fun remove(name: String) { prefs.edit().remove(name).apply() }
+    override fun remove(name: String) { prefs.edit().remove(name).apply() }
     private companion object { const val ALIAS = "mackdex_oauth_v1" }
 }
 
 /**
- * Authorization Code + PKCE sign-in for Google, Microsoft and Apple. The browser (the system's default one, which gives a real
- * address bar and the user's own sessions) shows the provider's page; the redirect comes back to [handleRedirect].
- * What we keep: display name, email, avatar and the refresh token (encrypted). There is no cloud sync behind it.
+ * Authorization Code + PKCE sign-in for Google, Microsoft and Apple. The provider's page opens in a Chrome Custom Tab (the user's own
+ * browser session, a real address bar) and falls back to any browser when none supports Custom Tabs; the redirect comes back to
+ * [handleRedirect]. What we keep: display name, email, avatar and the refresh token (encrypted). There is no cloud sync behind it.
+ * The protocol itself is [OidcFlow].
  */
-class AuthManager(private val context: Context, val config: OAuthConfig, private val secure: SecureStore, private val book: ProfileBook) {
+class AuthManager(private val context: Context, val config: OAuthConfig, secure: TokenVault, private val book: ProfileBook) {
     private val main = Handler(Looper.getMainLooper())
+    private val flow = OidcFlow({ config[it] }, { it.endpoints }, secure, object : AccountSink {
+        override fun hasProfile(id: String) = book.all().any { it.id == id }
+        override fun addProfile(name: String) = book.add(name).id
+        override fun setAccount(id: String, account: Account?) { book.setAccount(id, account); if (account == null) book.avatarFile(id).delete() }
+    })
 
     fun configured(p: Provider) = config[p].configured
 
     /** [targetProfile] null = create a new profile for the account once sign-in succeeds. */
     fun begin(p: Provider, targetProfile: String?): Boolean {
-        val c = config[p]; if (!c.configured) return false
-        val verifier = Pkce.verifier(); val state = Pkce.state()
-        secure.put("pending", JSONObject().put("p", p.key).put("v", verifier).put("s", state).put("t", targetProfile ?: "").toString())
-        val q = linkedMapOf("client_id" to c.clientId, "redirect_uri" to c.redirectUri, "response_type" to "code", "scope" to p.scope,
-            "state" to state, "code_challenge" to Pkce.challenge(verifier), "code_challenge_method" to "S256") + p.extra
-        val url = p.authUrl + "?" + q.entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, "UTF-8")}" }
-        return try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
+        val url = flow.begin(p, targetProfile) ?: return false
+        return try {
+            // Custom Tabs when a browser offers them; otherwise the same intent opens a plain browser tab.
+            val tab = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
+            tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            tab.launchUrl(context, Uri.parse(url)); true
+        } catch (_: Exception) {
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
+        }
     }
 
-    fun isRedirect(uri: Uri?): Boolean = uri != null && Provider.values().any { config[it].configured && config[it].listenScheme.equals(uri.scheme, true) }
+    fun isRedirect(uri: Uri?): Boolean = uri != null && Provider.entries.any { config[it].configured && config[it].listenScheme.equals(uri.scheme, true) }
 
     /** [done] runs on the main thread: (profileId, message). profileId is null on failure. */
     fun handleRedirect(uri: Uri, done: (String?, String) -> Unit) {
-        val pending = try { JSONObject(secure.get("pending") ?: "") } catch (_: Exception) { null }
-        secure.remove("pending")
-        if (pending == null) { done(null, "Sign-in was not started here"); return }
-        val p = Provider.values().first { it.key == pending.getString("p") }
-        if (uri.getQueryParameter("state") != pending.getString("s")) { done(null, "Sign-in answer did not match (state)"); return }
-        uri.getQueryParameter("error")?.let { done(null, "$p: $it"); return }
-        val code = uri.getQueryParameter("code") ?: run { done(null, "No code returned"); return }
-        val c = config[p]
+        val params = listOf("state", "code", "error").mapNotNull { k -> uri.getQueryParameter(k)?.let { k to it } }.toMap()
         Thread {
-            val result = try {
-                val form = linkedMapOf("grant_type" to "authorization_code", "code" to code, "redirect_uri" to c.redirectUri, "client_id" to c.clientId, "code_verifier" to pending.getString("v"))
-                if (c.clientSecret.isNotBlank()) form["client_secret"] = c.clientSecret
-                val tok = JSONObject(post(p.tokenUrl, form))
-                val claims = claims(tok.getString("id_token"))
-                val name = claims.optString("name").ifBlank { claims.optString("preferred_username") }.ifBlank { claims.optString("email").substringBefore('@') }.ifBlank { p.label + " user" }
-                val email = claims.optString("email").ifBlank { claims.optString("preferred_username") }
-                val avatar = claims.optString("picture").takeIf { it.startsWith("https://") }
-                var target = pending.getString("t")
-                main.post { /* profile bookkeeping below runs on main */ }
-                Triple(tok, Triple(name, email, avatar), target)
-            } catch (e: Exception) { null }
+            val r = flow.complete(params)
             main.post {
-                if (result == null) { done(null, "Could not finish ${p.label} sign-in"); return@post }
-                val (tok, who, target) = result
-                val id = if (target.isNotEmpty() && book.all().any { it.id == target }) target else book.add(who.first).id
-                book.setAccount(id, Account(p.label, who.first, who.second))
-                tok.optString("refresh_token").takeIf { it.isNotEmpty() }?.let { secure.put("rt_$id", it) }
-                who.third?.let { fetchAvatar(id, it) }
-                done(id, "Signed in with ${p.label} as ${who.second.ifBlank { who.first }}")
+                r.avatarUrl?.let { u -> r.profileId?.let { fetchAvatar(it, u) } }
+                done(r.profileId, r.message)
             }
         }.start()
     }
 
-    fun signOut(profileId: String) { secure.remove("rt_$profileId"); book.setAccount(profileId, null); book.avatarFile(profileId).delete() }
+    fun signOut(profileId: String) = flow.signOut(profileId)
 
     private fun fetchAvatar(id: String, url: String) = Thread {
         try {
@@ -145,19 +123,4 @@ class AuthManager(private val context: Context, val config: OAuthConfig, private
             main.post { book.avatarChanged?.invoke() }
         } catch (_: Exception) {}
     }.start()
-
-    private fun post(url: String, form: Map<String, String>): String {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 10000; c.readTimeout = 15000
-        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded"); c.setRequestProperty("Accept", "application/json")
-        c.outputStream.use { it.write(form.entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, "UTF-8")}" }.toByteArray()) }
-        val ok = c.responseCode in 200..299
-        val body = (if (ok) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
-        if (!ok) throw IllegalStateException("token endpoint ${c.responseCode}")
-        return body
-    }
-
-    /** The ID token comes straight from the provider's token endpoint over TLS, so its claims are read without a signature check (OIDC Core 3.1.3.7). */
-    private fun claims(jwt: String): JSONObject =
-        JSONObject(String(java.util.Base64.getUrlDecoder().decode(jwt.split('.')[1]), Charsets.UTF_8))
 }

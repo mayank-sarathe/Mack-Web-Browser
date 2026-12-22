@@ -25,6 +25,7 @@ class ProfileSession(
     private val context: Context, private val prefs: SharedPreferences, private val engine: BrowserEngine, val profiles: ProfileBook,
     private val sites: SiteStore, private val shields: ShieldsRequestFilter, private val tabsCtl: TabController, private val model: TabsModel,
     private val session: SessionStore, private val signals: UiSignals, private val theme: ChromeTheme,
+    val accounts: AccountSessionManager,
 ) {
     lateinit var listener: ProfileListener
     var store = BrowserStore(context, profiles.suffix())
@@ -53,7 +54,7 @@ class ProfileSession(
         if (id == profiles.activeId && !profiles.isGuest) return
         if (profiles.all().none { it.id == id }) return
         val wasGuest = profiles.isGuest
-        session.save(); tabsCtl.closeAll()
+        engine.flushCookies(); session.save(); tabsCtl.closeAll()
         if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
         profiles.activate(id); scopeStores()
         store = BrowserStore(context, profiles.suffix())
@@ -65,7 +66,7 @@ class ProfileSession(
     /** A throwaway session on the private engine profile. Entering and leaving both wipe it. */
     fun browseAsGuest() {
         if (profiles.isGuest) return
-        session.save(); tabsCtl.closeAll()
+        engine.flushCookies(); session.save(); tabsCtl.closeAll()
         engine.deletePrivateData()
         store = BrowserStore(context, "_guest").also { it.wipe() }
         profiles.activate(ProfileBook.GUEST); wipeGuestScope()
@@ -88,8 +89,31 @@ class ProfileSession(
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 auth?.signOut(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
-                profiles.remove(id); listener.refreshSettings(); toast(if (gone) "Profile removed" else "Profile removed (web data is cleared on next start)")
+                accounts.forget(id); profiles.remove(id); listener.refreshSettings(); toast(if (gone) "Profile removed" else "Profile removed (web data is cleared on next start)")
             }.show()
+    }
+
+    /** Opens the provider's real sign-in page in a tab of the active profile. The session then lives in that profile's cookie jar. */
+    fun connectWeb(p: WebProvider) {
+        if (profiles.isGuest) { toast("Guest sessions keep nothing. Create or pick a profile to connect ${p.label}."); return }
+        accounts.markConnected(profiles.activeId, p)
+        tabsCtl.openTab(p.loginUrl)
+    }
+
+    /** After a new profile is created: offer to connect an account right away. Everything can be skipped. */
+    fun offerConnect() {
+        val kit = theme.kit
+        val col = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(4), kit.dp(16), 0) }
+        col.addView(kit.text("Sign in once and Meet, Teams, Docs, Drive and GitHub open already signed in for ${profiles.active.name}. Nothing is shared with other profiles.", 13f, kit.mute))
+        val dialog = kit.sheet("Connect an account", col, ok = "Skip", cancel = null) { true }
+        WebProvider.entries.forEach { p -> col.addView(kit.smallButton("Connect ${p.label} Account", primary = true) { dialog.dismiss(); connectWeb(p) },
+            android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(40)).apply { topMargin = kit.dp(8) }) }
+        dialog.show()
+    }
+
+    /** Creates a profile, switches to it and offers to connect an account. */
+    fun addProfile(name: String) {
+        val p = profiles.add(name); switchProfile(p.id); offerConnect()
     }
 
     /** The avatar photo of a signed-in profile, or null for the monogram. */
@@ -101,9 +125,9 @@ class ProfileSession(
         val vis = Rect(); host.getWindowVisibleDisplayFrame(vis)
         val loc = IntArray(2); anchor.getLocationOnScreen(loc)
         val room = if (touch) loc[1] - vis.top - kit.dp(12) else vis.bottom - (loc[1] + anchor.height) - kit.dp(56)
-        ProfileCard(context, kit).show(host, anchor, profiles, auth, touch, (host.height - toolbarTop).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
+        ProfileCard(context, kit).show(host, anchor, profiles, auth, accounts, touch, (host.height - toolbarTop).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
             onSwitch = { switchProfile(it) },
-            onNewLocal = { kit.prompt("New local profile", "") { n -> val p = profiles.add(n); switchProfile(p.id) } },
+            onNewLocal = { kit.prompt("New local profile", "") { n -> addProfile(n) } },
             onGuest = { browseAsGuest() },
             onManage = { listener.openSettings(SettingsPage.Section.PROFILES) },
             onSignIn = { prov, newProfile ->
@@ -111,6 +135,8 @@ class ProfileSession(
                 if (auth?.begin(prov, target) != true) toast("Could not open the ${prov.label} sign-in page") else toast("Finish signing in in your browser, then come back")
             },
             onSignOut = { val id = profiles.activeId; auth?.signOut(id); listener.profileChanged(); listener.refreshSettings(); toast("Signed out. This profile is local again") },
+            onConnectWeb = { connectWeb(it) },
+            onDisconnectWeb = { p -> accounts.disconnect(profiles.activeId, p); listener.profileChanged(); toast("${p.label} signed out of this profile only") },
             onTile = { when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } },
         ))
     }

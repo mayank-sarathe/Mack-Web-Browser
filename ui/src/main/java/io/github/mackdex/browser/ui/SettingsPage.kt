@@ -18,6 +18,10 @@ interface SettingsHost {
     val sites: SiteStore
     val search: SearchBook
     var shieldsDefault: ShieldsMode
+    /** "Allow sign-in & SSO scripts": the Google, Microsoft and Apple sign-in allowlist in the filter. */
+    var ssoProtection: Boolean
+    /** "Allow sign-in & SSO cookies": third-party cookies on sign-in and meeting origins even in Strict. */
+    var ssoCookies: Boolean
     var themeChoice: ThemeChoice
     var modeChoice: ModeChoice
     var styleChoice: LayoutStyle
@@ -219,6 +223,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     }, 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
+            Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("filter lists easylist easyprivacy rules engine") { kit.row(kit.icon("shield", kit.accent), "Filter lists", host.filterEngineName()) },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with every page request") },
@@ -256,6 +262,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         Section.PERMISSIONS -> permissionEntries()
         Section.PASSWORDS -> listOf(
             Entry("autofill service password manager") { kit.row(kit.icon("key", kit.mute), "Autofill service", "Choose the app that fills passwords and cards", chevron()) { host.openAutofillSettings() } },
+            Entry("webview support passkeys credential manager autofill honest") { block("What works in this browser", kit.text("• Android autofill: supported. The browser tells the autofill service when a sign-in form is submitted, so it can offer to save.\n• Passkeys and Credential Manager: depend on the installed Android System WebView. Where it exposes the WebAuthn bridge, passkeys work; where it does not, the page falls back to a password. This browser cannot add support the WebView lacks.\n• Web sign-in: your Google, Microsoft and Apple sessions stay inside each profile; connect them from the profile card.", 12.5f, kit.mute)) },
             Entry("passwords stored never") { note("MackDex Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )
         Section.RESET -> listOf(

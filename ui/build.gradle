@@ -9,10 +9,12 @@ android {
 
 dependencies {
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013' // the Android stub of org.json does nothing on the JVM
     api project(':engine')
     api project(':screenshare')
     api project(':shields')
     api project(':userscripts')
     implementation 'androidx.core:core-ktx:1.16.0'
     implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.browser:browser:1.8.0'
 }

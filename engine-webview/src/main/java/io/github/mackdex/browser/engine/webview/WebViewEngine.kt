@@ -1,6 +1,7 @@
 package io.github.mackdex.browser.engine.webview
 
 import android.content.Context
+import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import androidx.webkit.ProfileStore
@@ -24,6 +25,7 @@ class WebViewEngine(
     private val ids = AtomicInteger()
     private val liveTabs = java.util.Collections.newSetFromMap(java.util.WeakHashMap<WebViewTab, Boolean>())
     private val desktopUa = Hardening.desktopUserAgent(WebSettings.getDefaultUserAgent(context))
+    private val mobileUa = Hardening.mobileUserAgent(WebSettings.getDefaultUserAgent(context))
 
     override val name: String = WebViewCompat.getCurrentWebViewPackage(context)
         ?.let { "System WebView ${it.versionName}" } ?: "System WebView"
@@ -46,7 +48,7 @@ class WebViewEngine(
     }
 
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab =
-        WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, filter, bridges).also { liveTabs += it }
+        WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges).also { liveTabs += it }
 
     override fun clearBrowsingData() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -79,4 +81,30 @@ class WebViewEngine(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
             ProfileStore.getInstance().getProfile(profile)?.cookieManager?.getCookie(url)
         else CookieManager.getInstance().getCookie(url)
+
+    private fun jar(profile: String): android.webkit.CookieManager? =
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) ProfileStore.getInstance().getProfile(profile)?.cookieManager else CookieManager.getInstance()
+
+    override fun flushCookies(profile: String?) {
+        if (profile != null) { jar(profile)?.flush(); return }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) { val s = ProfileStore.getInstance(); s.allProfileNames.forEach { s.getProfile(it)?.cookieManager?.flush() } }
+        else CookieManager.getInstance().flush()
+    }
+
+    override fun hasCookies(profile: String, urls: List<String>): Boolean = urls.any { !jar(profile)?.getCookie(it).isNullOrEmpty() }
+
+    override fun clearSiteCookies(profile: String, urls: List<String>) {
+        val cm = jar(profile) ?: return
+        for (url in urls) {
+            val host = Uri.parse(url).host ?: continue
+            val names = cm.getCookie(url)?.split(';')?.mapNotNull { it.substringBefore('=').trim().takeIf { n -> n.isNotEmpty() } }.orEmpty()
+            // Domain cookies (.example.com) and host-only cookies are different entries: expire both spellings, on every parent domain.
+            val domains = host.split('.').let { p -> (0 until p.size - 1).map { p.drop(it).joinToString(".") } }
+            for (n in names) {
+                cm.setCookie(url, "$n=; Max-Age=0; Path=/")
+                for (d in domains) cm.setCookie(url, "$n=; Max-Age=0; Path=/; Domain=$d")
+            }
+        }
+        cm.flush()
+    }
 }

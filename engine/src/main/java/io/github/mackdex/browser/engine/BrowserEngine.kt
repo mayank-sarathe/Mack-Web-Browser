@@ -20,6 +20,15 @@ interface BrowserEngine {
     /** Deletes a named profile's cookies, storage and cache. Refused (returns false) while a tab still uses it. */
     fun deleteProfile(name: String): Boolean
 
+    /** Writes cookies to disk now, for [profile] or (null) every profile. Chromium otherwise flushes on a timer and can lose a fresh sign-in. */
+    fun flushCookies(profile: String? = null) {}
+
+    /** True when [profile]'s cookie jar holds any cookie for one of [urls]. */
+    fun hasCookies(profile: String, urls: List<String>): Boolean = false
+
+    /** Expires every cookie that [urls] can see in [profile]'s jar only (other profiles and other sites are untouched). */
+    fun clearSiteCookies(profile: String, urls: List<String>) {}
+
     /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
     fun deletePrivateData()
 }
@@ -143,6 +152,9 @@ interface EngineTab {
     fun setDarkTheme(dark: Boolean) {}
     fun setPopupsAllowed(allowed: Boolean)
     fun setThirdPartyCookies(enabled: Boolean)
+
+    /** Writes this tab's profile cookies to disk now. */
+    fun flushCookies() {}
 
     /** Runs JavaScript in the current page (userscripts). Fire and forget. */
     fun runScript(js: String)

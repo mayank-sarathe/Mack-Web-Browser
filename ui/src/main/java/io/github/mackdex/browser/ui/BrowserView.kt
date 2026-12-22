@@ -190,8 +190,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         ui.removeCallbacks(ticker)
         model.current?.let { c.thumbs.captureThumb(it) }
         model.current?.onPause()
+        c.engine.flushCookies()
         c.sessionStore.save()
     }
+
+    /** Called from Activity.onStop: the process may be killed any time after this. */
+    fun onStop() { c.engine.flushCookies() }
 
     fun onResume() { model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 

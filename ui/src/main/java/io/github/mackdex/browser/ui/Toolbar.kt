@@ -112,9 +112,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             Slot("tabs", tabsButton) { touchChrome },
             Slot("reload", reload) { true }, Slot("back", back) { true },
             Slot("shield", shieldWrap) { true }, Slot("star", omnibox.star) { true }, Slot("coords", coordButton) { true },
+            Slot("about", heartButton) { true }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
             Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
-            Slot("about", heartButton) { true },
             Slot("profile", profileSlot) { true },
         )
         bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastWidth) { lastWidth = r - l; bar.post { actions.relayout() } } }

@@ -47,6 +47,7 @@ internal class WebViewTab(
     private val request: TabRequest,
     private val listener: TabListener,
     private val desktopUa: String,
+    private val mobileUa: String,
     private val filter: RequestFilter,
     private val bridges: List<PageBridge>,
 ) : EngineTab {
@@ -106,7 +107,7 @@ internal class WebViewTab(
 
     override fun setUserAgentOverride(ua: String?) {
         if (isSleeping) return
-        if (ua == null) Hardening.applyDesktopMode(webView, desktopMode, desktopUa) else webView.settings.userAgentString = ua
+        if (ua == null) Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa) else webView.settings.userAgentString = ua
     }
 
     private fun kindOf(r: WebResourceRequest): String {
@@ -127,7 +128,7 @@ internal class WebViewTab(
 
     private fun setup() {
         Hardening.harden(webView, request.profile)
-        Hardening.applyDesktopMode(webView, desktopMode, desktopUa)
+        Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa)
         webView.settings.textZoom = request.zoomPercent
         webView.settings.setGeolocationEnabled(true) // pages still get nothing unless the chrome says yes (onGeolocationRequest)
         webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES // Android Autofill framework hook (password managers)
@@ -178,7 +179,18 @@ internal class WebViewTab(
 
     override fun setPopupsAllowed(allowed: Boolean) { popupsAllowed = allowed }
 
-    override fun setThirdPartyCookies(enabled: Boolean) { CookieManager.getInstance().setAcceptThirdPartyCookies(webView, enabled) }
+    override fun setThirdPartyCookies(enabled: Boolean) {
+        // The tab's own profile jar, not the process-wide default one (which would silently apply the policy to the wrong profile).
+        if (isSleeping) return
+        val cm = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.getProfile(webView).cookieManager else CookieManager.getInstance()
+        cm.setAcceptThirdPartyCookies(webView, enabled)
+    }
+
+    override fun flushCookies() {
+        if (isSleeping) return
+        val cm = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) WebViewCompat.getProfile(webView).cookieManager else CookieManager.getInstance()
+        cm.flush()
+    }
 
     override fun runScript(js: String) { if (!destroyed && !isSleeping) webView.evaluateJavascript(js, null) }
 
@@ -219,7 +231,7 @@ internal class WebViewTab(
     override fun setDesktopMode(enabled: Boolean) {
         if (enabled == desktopMode) return
         desktopMode = enabled
-        Hardening.applyDesktopMode(webView, enabled, desktopUa)
+        Hardening.applyDesktopMode(webView, enabled, desktopUa, mobileUa)
     }
 
     override fun setDarkTheme(dark: Boolean) {
@@ -315,6 +327,8 @@ internal class WebViewTab(
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             progress = 0
+            // A sign-in form was probably just submitted: tell the autofill service so it can offer to save the credentials.
+            runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
             if (url != null && !url.startsWith(HOME_BASE) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page

@@ -1,5 +1,6 @@
 package io.github.mackdex.browser.ui
 
+import io.github.mackdex.browser.engine.AuthCookiePolicy
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -70,11 +71,14 @@ class SitePolicy(
     /** Forgets this session's camera/microphone answers (all of them, or only those for [hostName]). */
     fun forgetMediaChoices(hostName: String? = null) { if (hostName == null) mediaChoices.clear() else mediaChoices.keys.filter { hostOf(it) == hostName }.forEach { mediaChoices.remove(it) } }
 
+    /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
+    fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h) == ShieldsMode.STRICT, shields.sites.ssoCookies)
+
     /** Applies the site's saved choices (desktop site, popups, shield level) as a page starts. */
     fun apply(tab: EngineTab, url: String) {
         val h = hostOf(url) ?: return
         tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, tab.isPrivate) == Perm.ALLOW)
-        tab.setThirdPartyCookies(shields.sites.modeFor(h) != ShieldsMode.STRICT)
+        tab.setThirdPartyCookies(cookiesAllowed(h))
         val want = sites.desktop(h, tab.isPrivate) ?: desktopMode
         if (want != tab.desktopMode) { tab.setDesktopMode(want); ui.post { tab.reload() } }
     }

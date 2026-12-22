@@ -43,21 +43,23 @@ internal object Hardening {
         }
     }
 
-    fun applyDesktopMode(webView: WebView, enabled: Boolean, desktopUa: String) {
+    /** Always sets an explicit, clean UA: the WebView default (`; wv)`, `Version/4.0`) is never left in place. Client hints match it. */
+    fun applyDesktopMode(webView: WebView, enabled: Boolean, desktopUa: String, mobileUa: String) {
         val s = webView.settings
-        s.userAgentString = if (enabled) desktopUa else null
+        s.userAgentString = if (enabled) desktopUa else mobileUa
         if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
             runCatching {
-                val meta = if (enabled) UserAgentMetadata.Builder().setMobile(false).setPlatform("Linux").build()
-                else UserAgentMetadata.Builder().build()
+                val major = Regex("Chrome/(\\d+)").find(if (enabled) desktopUa else mobileUa)?.groupValues?.get(1) ?: "120"
+                fun brand(name: String, v: String) = UserAgentMetadata.BrandVersion.Builder().setBrand(name).setMajorVersion(v).setFullVersion("$v.0.0.0").build()
+                val meta = UserAgentMetadata.Builder()
+                    .setBrandVersionList(listOf(brand("Chromium", major), brand("Google Chrome", major), brand("Not.A/Brand", "99")))
+                    .setMobile(!enabled).setPlatform(if (enabled) "Linux" else "Android")
+                    .build()
                 WebSettingsCompat.setUserAgentMetadata(s, meta)
             }
         }
     }
 
-    /** A desktop Chrome user agent that tracks the installed WebView's major version. */
-    fun desktopUserAgent(defaultUa: String): String {
-        val major = Regex("Chrome/(\\d+)").find(defaultUa)?.groupValues?.get(1) ?: "120"
-        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Safari/537.36"
-    }
+    fun desktopUserAgent(defaultUa: String) = io.github.mackdex.browser.engine.UserAgents.desktop(defaultUa)
+    fun mobileUserAgent(defaultUa: String) = io.github.mackdex.browser.engine.UserAgents.mobile(defaultUa)
 }

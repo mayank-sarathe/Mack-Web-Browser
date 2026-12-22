@@ -84,7 +84,7 @@ class SitePanels(
             ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h),
                 sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW),
             onMode = { m ->
-                shields.sites.setMode(h, m); tab.setThirdPartyCookies(m != ShieldsMode.STRICT); refreshToolbar()
+                shields.sites.setMode(h, m); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); refreshToolbar()
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
             },
             onDesktop = { v -> sites.setDesktop(h, v, priv); applySiteSettings(tab, tab.url); refreshToolbar() },
@@ -130,7 +130,7 @@ class SitePanels(
             refreshToolbar()
         }
         row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h).ordinal) {
-            shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(ShieldsMode.values()[it] != ShieldsMode.STRICT); tab.reload(); refreshToolbar()
+            shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); tab.reload(); refreshToolbar()
         }
         AlertDialog.Builder(context).setTitle("Site settings").setView(form).setPositiveButton("Done", null).show()
     }

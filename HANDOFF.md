@@ -164,3 +164,15 @@ copied from it keep MPL headers; Brave branding is not used. Details in `NOTICE`
 - About & Support: heart button in the toolbar (budgeted slot "about", before the tab count) and Settings, About. Links come from the MackDex repo. `AboutLinks.DONATE_URL` is empty (as in MackDex), so the Sponsor row is hidden until set. `BROWSER_REPO` is this project's git remote; confirm it is public before release.
 - Not done here (deferred by scope): cookie/UA/SSO fixes (Step 2), context menus and reopen-closed-tab (Step 3).
 - Verified: 65 unit tests pass; release APK 12,173,505 bytes (baseline 12,093,237); `zipalign -c -P 16` OK; no FATAL/ANR in logcat on 99c68969.
+
+## Step 2: Connected profiles, persistent sessions, cookie/UA/SSO hardening
+
+- **Cookies per profile:** `WebViewTab` uses `WebViewCompat.getProfile(webView).cookieManager` (not `CookieManager.getInstance()`). `BrowserEngine.flushCookies/hasCookies/clearSiteCookies` added. Flush on `onPause`, `onStop`, profile switch/guest exit, and when an auth-host page finishes loading (`AuthCookiePolicy.isAuthHost`).
+- **Strict + SSO cookies:** `AuthCookiePolicy.allowThirdParty(host, strict, ssoCookies)`; `SitePolicy.cookiesAllowed` is the single entry point. Settings → Privacy & Shields → "Allow sign-in & SSO cookies" (default on).
+- **User agent:** `UserAgents` (engine, pure) builds a clean mobile Chrome UA and a desktop UA; the WebView default (`; wv)`, `Version/4.0`) is never used. Client hints follow the UA. Verified on device: httpbin echoes `Mozilla/5.0 (Linux; Android 10; K) ... Chrome/159.0.0.0 Mobile Safari/537.36`.
+- **SSO allowlist:** `shields/SsoAllowlist` is checked before the filter lists; toggle "Sign-in protection" (default on). Tested against the real `strict.txt`.
+- **Web accounts per profile:** `AccountSessionManager` (Google/Microsoft/Apple). Profile card "Web accounts" opens the real login page in a tab of that profile; pills read `Google · Session active` (cookie markers in that profile's jar), "Disconnect" expires that provider's cookies in that profile only. New-profile flow offers Connect (all skippable).
+- **OAuth:** `OidcFlow` (pure Kotlin) holds the PKCE exchange; `AuthManager` launches a Custom Tab (falls back to any browser). `OidcFlowTest` runs the full round trip against a loopback mock provider (wrong verifier and wrong state rejected, refresh token stored only as AES-GCM ciphertext).
+- **Autofill / passkeys:** `AutofillManager.commit()` on main-frame navigation. Settings → Passwords & Autofill states plainly what depends on the installed WebView. `androidx.credentials` was *not* wired: WebView 159 here does not expose a Credential Manager bridge to pages.
+- **Heart** now has priority ahead of the sidebar button in `ToolbarBudget`, so it shows in desktop chrome.
+- Not done / limits: real sign-in was not performed (no credentials typed); `oauth.properties` is not configured, so OIDC was tested against the mock only. `Connect` state is "session active" when marker cookies exist; Apple's marker cookie names are best-effort.

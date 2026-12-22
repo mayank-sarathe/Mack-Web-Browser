@@ -42,7 +42,8 @@ class BrowserComponent(
     val pages = PagesLayout(context)
     val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
     val sessionStore = SessionStore(prefs, model, profiles)
-    val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme)
+    val accounts = AccountSessionManager(context.getSharedPreferences("web_accounts", Context.MODE_PRIVATE), engine, profiles)
+    val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme, accounts)
     val pageActions = PageActions(model, profileSession, home, signals)
 
     // ---- screen sharing ----

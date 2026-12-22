@@ -133,6 +133,7 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
 class ProfileActions(
     val onSwitch: (String) -> Unit, val onNewLocal: () -> Unit, val onGuest: () -> Unit, val onManage: () -> Unit,
     val onSignIn: (Provider, Boolean) -> Unit, val onSignOut: () -> Unit, val onTile: (String) -> Unit,
+    val onConnectWeb: (WebProvider) -> Unit = {}, val onDisconnectWeb: (WebProvider) -> Unit = {},
 )
 
 /** The profile card under the toolbar avatar: identity header, quick tiles, profile switcher, account sign-in. Local only: it says so. */
@@ -140,7 +141,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
     private var window: PopupWindow? = null
     fun dismiss() { window?.dismiss() }
 
-    fun show(host: View, anchor: View, book: ProfileBook, auth: AuthManager?, touchLayout: Boolean, bottomOffset: Int, maxHeight: Int, act: ProfileActions) {
+    fun show(host: View, anchor: View, book: ProfileBook, auth: AuthManager?, web: AccountSessionManager?, touchLayout: Boolean, bottomOffset: Int, maxHeight: Int, act: ProfileActions) {
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), kit.dp(12), kit.dp(12), kit.dp(14)) }
         val a = book.active
         val acct = a.account
@@ -188,6 +189,24 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
                 if (active) kit.icon("check", kit.accent, 18) else null) { dismiss(); if (!active) act.onSwitch(p.id) })
         }
         col.addView(list)
+
+        // Web accounts: real sign-in pages, kept in this profile only
+        if (!book.isGuest && web != null) {
+            col.addView(kit.section("Web accounts"))
+            val webCard = kit.card()
+            WebProvider.entries.forEachIndexed { i, p ->
+                val st = web.state(a.id, p)
+                val letter = TextView(context).apply { text = p.label.take(1); gravity = Gravity.CENTER; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); textSize = 13f
+                    background = kit.shape(p.brand, kit.dp(8)); layoutParams = LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)) }
+                val trailing: View? = if (st == WebSessionState.SESSION_ACTIVE) kit.smallButton("Disconnect", danger = true) { dismiss(); act.onDisconnectWeb(p) } else null
+                val title = if (st == WebSessionState.NOT_CONNECTED) "Connect ${p.label} Account" else if (st == WebSessionState.SESSION_ACTIVE) "${p.label} account" else "Reconnect ${p.label} Account"
+                val sub = web.pillText(a.id, p) ?: "Sign in once, stay signed in"
+                val r = kit.row(letter, title, sub, trailing) { dismiss(); act.onConnectWeb(p) }
+                if (st == WebSessionState.SESSION_ACTIVE) ((r.getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView)?.setTextColor(kit.ok)
+                if (i > 0) webCard.addView(kit.hairline(52)); webCard.addView(r)
+            }
+            col.addView(webCard)
+        }
 
         // Accounts
         col.addView(kit.section(if (acct == null) "Sign in" else "Another account"))

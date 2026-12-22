@@ -126,6 +126,12 @@ class OverlayHost(
         override var shieldsDefault: ShieldsMode
             get() = shields.sites.defaultMode
             set(v) { shields.sites.defaultMode = v }
+        override var ssoProtection: Boolean
+            get() = shields.sites.ssoProtection
+            set(v) { shields.sites.ssoProtection = v }
+        override var ssoCookies: Boolean
+            get() = shields.sites.ssoCookies
+            set(v) { shields.sites.ssoCookies = v }
         override var themeChoice: ThemeChoice
             get() = theme.choice
             set(v) { theme.setChoice(v) }
@@ -151,7 +157,7 @@ class OverlayHost(
         override fun appVersion() = this@OverlayHost.appVersion()
         override fun downloadCount() = session.store.downloads().size
         override fun switchProfile(id: String) = session.switchProfile(id)
-        override fun addProfile(name: String) { val p = session.profiles.add(name); session.switchProfile(p.id) }
+        override fun addProfile(name: String) { session.addProfile(name) }
         override fun renameProfile(id: String, name: String) { session.profiles.rename(id, name); session.listener.profileChanged() }
         override fun removeProfile(id: String) = session.removeProfile(id)
         override fun browseAsGuest() { session.browseAsGuest(); closeSettings() }

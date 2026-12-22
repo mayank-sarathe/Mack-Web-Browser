@@ -26,6 +26,16 @@ class SiteShields(private val context: Context) {
         get() = def
         set(v) { def = v; prefs.edit().putString("default", v.name).apply() }
 
+    /** Let sign-in scripts and OAuth pages through even in Strict mode (see [SsoAllowlist]). On by default. */
+    var ssoProtection: Boolean
+        get() = prefs.getBoolean("sso_protection", true)
+        set(v) { prefs.edit().putBoolean("sso_protection", v).apply() }
+
+    /** Allow third-party cookies on sign-in and meeting origins in Strict mode. On by default. */
+    var ssoCookies: Boolean
+        get() = prefs.getBoolean("sso_cookies", true)
+        set(v) { prefs.edit().putBoolean("sso_cookies", v).apply() }
+
     init { load("") }
 
     fun modeFor(host: String): ShieldsMode = modes[host.lowercase()] ?: defaultMode

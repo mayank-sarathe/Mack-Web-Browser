@@ -13,17 +13,26 @@ interface BrowserEngine {
 
     /** Cookie header to send with a download for [url], or null. */
     fun cookiesFor(url: String): String?
+
+    /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
+    fun deletePrivateData()
 }
 
 object Profiles {
     const val DEFAULT = "default"
+    /** Incognito: a separate engine profile, deleted when the last private tab closes (and on every start). */
+    const val PRIVATE = "private"
 }
 
 data class TabRequest(
     val profile: String = Profiles.DEFAULT,
     val desktopMode: Boolean = true,
     val zoomPercent: Int = 100,
-)
+    val popupsAllowed: Boolean = false,
+    val blockThirdPartyCookies: Boolean = false,
+) {
+    val isPrivate: Boolean get() = profile == Profiles.PRIVATE
+}
 
 /**
  * A named channel between page JavaScript and native code (`addWebMessageListener`, never `addJavascriptInterface`).
@@ -66,6 +75,19 @@ interface TabListener {
     /** A page wants camera and/or microphone. Call [decision] exactly once with the kinds to allow (empty = deny). */
     fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<MediaKind>, decision: (Set<MediaKind>) -> Unit) = decision(emptySet())
 
+    /** A page asked for the file picker. Call [result] exactly once with the chosen content URIs (null = cancelled). */
+    fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) = result(null)
+
+    /** Full-screen video (or other custom view). [onHidden] must be called when the chrome removes it. */
+    fun onShowCustomView(tab: EngineTab, view: View, onHidden: () -> Unit) { onHidden() }
+    fun onHideCustomView(tab: EngineTab) {}
+
+    /** A page wants the device location. Call [decision] once. Default: deny. */
+    fun onGeolocationRequest(tab: EngineTab, origin: String, decision: (Boolean) -> Unit) = decision(false)
+
+    /** A window.open() without a user gesture was refused. */
+    fun onPopupBlocked(tab: EngineTab) {}
+
     fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {}
 }
 
@@ -79,6 +101,7 @@ interface EngineTab {
     val canGoForward: Boolean
     val desktopMode: Boolean
     val isErrorPage: Boolean
+    val isPrivate: Boolean
 
     fun loadUrl(url: String)
 
@@ -90,6 +113,11 @@ interface EngineTab {
     fun stop()
     fun setDesktopMode(enabled: Boolean)
     fun setZoomPercent(percent: Int)
+    fun setPopupsAllowed(allowed: Boolean)
+    fun setThirdPartyCookies(enabled: Boolean)
+
+    /** Runs JavaScript in the current page (userscripts). Fire and forget. */
+    fun runScript(js: String)
 
     fun find(query: String)
     fun findNext(forward: Boolean)
@@ -105,11 +133,19 @@ interface EngineTab {
     fun destroy()
 }
 
-/** Hook for the shields: asked for every sub-resource and navigation request, on a background thread. */
-fun interface RequestFilter {
-    fun shouldBlock(url: String, sourceUrl: String?, isMainFrame: Boolean): Boolean
+/** Hook for the shields. [shouldBlock] runs for every sub-resource and navigation request, on a background thread. */
+interface RequestFilter {
+    fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean): Boolean
+
+    /** A main-frame page load began in [tabId]: per-page counters reset here. */
+    fun onNavigation(tabId: Int, url: String) {}
+
+    /** Lets the shields clean a main-frame URL (tracking parameters) before it loads. Return [url] unchanged to leave it. */
+    fun rewriteNavigation(url: String): String = url
 
     companion object {
-        val ALLOW_ALL = RequestFilter { _, _, _ -> false }
+        val ALLOW_ALL = object : RequestFilter {
+            override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean) = false
+        }
     }
 }

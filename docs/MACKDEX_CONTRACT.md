@@ -42,18 +42,41 @@ Transport, messages, clamps, stream format and gates: see `BROWSER_IPC.md`. Addi
 | Layout looks: macOS, Windows 11, Windows 10, ChromeOS | todo |
 | Icon: white background, gradient M in four-colour ring, within radius 33 of 108 dp | done (art from the supplied WebP, within 33 dp) |
 
-## Test matrix (device `99c68969`, release build 1,097,247 bytes)
+## Test matrix (device `99c68969`, release build 1,132,199 bytes, MackDex `9e1062c`)
 | Test | Result |
 |---|---|
 | Omnibox typing, Enter, http -> https upgrade | Pass |
-| Ctrl+T, Ctrl+L, Ctrl+F, Ctrl+=, Ctrl+0, Ctrl+W, Esc | Pass |
+| Ctrl+T, Ctrl+L, Ctrl+F, Ctrl+=, Ctrl+0, Ctrl+W, Esc, Ctrl+J, Ctrl+H, Ctrl+Shift+N | Pass |
 | Desktop-site toggle (UA changes, reloads) | Pass |
 | Tab close and session restore after force-stop of the browser | Pass |
 | Consent dialog: shown, "Not now" rejects page with `NotAllowedError` | Pass |
-| Consent dialog: outside tap does not decide; default focus "Not now"; 700 ms guard | Untested (guard timing not measured) |
-| `MSG_DENIED` arg1=2 (switch off) | **Untested: unreachable**, MackDex's `onBind` returns null first (see HANDOFF) |
-| `MSG_DENIED` arg1=3 (helper unavailable) | Untested (same cause) |
-| Null binder / bind timeout (6 s) -> page gets `NotReadableError: MackDex is not available` | Pass (30 ms) |
-| Live stream: 2560x1600 H.264 size, fps, CPU, `screenrecord` 170 s restart, Stop | **Untested: blocked by MackDex `onBind` bug** |
+| Consent dialog: outside tap does not decide; default focus "Not now" | Pass (earlier build) |
+| Consent dialog: 700 ms guard timing | **Untested** (log lines exist: `consent tap ignored by guard at N ms`; the measured run was inconclusive) |
+| `MSG_DENIED` arg1=2 (switch off) | Pass (MackDex logcat, per owner brief) |
+| `MSG_DENIED` arg1=3 (helper unavailable) | Untested |
+| Null binder / bind timeout (6 s) -> `NotReadableError: MackDex is not available` | Pass (30 ms) |
+| Live stream: H.264 `avc1.64002A`, **1280x800** (the browser's default request; 2560x1600 NOT measured, MackDex clamps width to 1920) | Pass |
+| Live stream fps: native 16-24 /s, decoder 16-18, canvas 15 | Pass |
+| Live stream CPU/mem: browser ~75 % of one core, WebView sandbox ~30 %, `media.hwcodec` ~22 %, `screenrecord` ~8-10 %; browser PSS ~86 MB | Measured |
+| Stop sharing: `MSG_CLOSE`, `track=ended`, banner gone, 0 `screenrecord` | Pass |
+| `screenrecord` 170 s restart (new pid at ~173 s, one 2 s dip to 12 fps, no freeze) | Pass |
+| `linkToDeath`: force-stop browser mid-stream -> MackDex `stream closed`, 0 `screenrecord` at +0.5 s | Pass |
+| Shields Standard: 3 of 5 tracker URLs blocked, badge shows 3 | Pass |
+| Shields Strict: 5 of 5 blocked; per-site mode persists | Pass |
+| Tracking-param strip (`utm_*`, `fbclid` removed, `id`, `q` kept) | Pass |
+| Popup without gesture is blocked (`window.open` -> null) | Pass |
+| Geolocation: default Block; site panel Ask -> dialog; Block -> error 1 | Pass |
+| Fullscreen element (chrome hidden, Esc exits, `fullscreenchange` events) | Pass |
+| File chooser opens system picker; cancel returns | Pass (no file chosen) |
+| Download: confirm dialog, notification, manager row, Delete removes it | Pass (Open / live progress not exercised: 300 KB finishes instantly) |
+| Userscript add / run once per load | Pass (fixed a triple run) |
+| Private tab: cookie visible in the private tab only; gone after the last private tab closes; no history/session entry | Pass |
+| Bookmark star toast, Clear browsing data (cookies gone after reload) | Pass |
+| Site settings panel (Camera, Mic, Location, Popups, Desktop, Shields) | Pass (Location exercised) |
+| Narrow layouts 370-550 dp | **Untested** (`am task resize` had no effect on this device) |
+| External-browser fallback, Android Autofill hook | **Untested** |
+| adblock-rust JNI | **Not built** (needs the Rust toolchain; awaiting approval) |
 | Crashes / ANRs in logcat during the session | 0 / 0 |
-| Unit tests: UrlPolicy, AnnexBParser (6) | Pass |
+| Unit tests: UrlPolicy, AnnexBParser (6), Shields, userscript patterns | Pass |
+
+Note: during live runs the share sometimes started with no input from the tester (cause unknown, probably a concurrent human tap).

@@ -6,4 +6,10 @@ interface BrowserHost {
 
     /** Shows the Android permission dialog (the user answers it). [done] gets true only if every permission was granted. */
     fun requestPermissions(permissions: Array<String>, done: (Boolean) -> Unit)
+
+    /** Opens the system document picker. [result] gets content URIs, or null if the user cancelled. */
+    fun pickFiles(mimeTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit)
+
+    /** Hides or shows the system bars for full-screen video. */
+    fun setFullscreen(on: Boolean)
 }

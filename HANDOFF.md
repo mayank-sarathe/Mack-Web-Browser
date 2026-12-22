@@ -4,16 +4,18 @@ Repo: `mayank-sarathe/MackDex-Browser`, branch `main`. Package `io.github.mackde
 Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into MackDex or the reverse.**
 
 ## Status
-- Built and verified on `99c68969` (release-signed, MackDex key): tabs (max 12), omnibox, desktop mode, hardened WebView,
-  https upgrade, Meetings home, find, zoom, bookmarks/history/downloads panel, clear data, media prompt, responsive collapse,
-  Ctrl shortcuts, `FrameClient`, Annex-B parser, `getDisplayMedia` shim, consent dialog and sharing banner.
-- **Blocked on MackDex:** `FrameService.onBind` checks `Binder.getCallingUid()`. Inside `onBind` that is the system server, not
-  the caller, so the check fails, `onBind` returns null and the connection never opens (the browser gets `onNullBinding`).
-  The caller check must move to the first `MSG_OPEN` (which already checks `sendingUid`) or rely on the signature permission.
-  Until MackDex ships that fix the live stream **cannot start**. The browser now reports it to the page as
-  `NotReadableError: MackDex is not available`. Live fps/CPU/size numbers are therefore untested.
-- Not built: adblock-rust (stub only), userscripts, layout looks, cleartext error-page variant.
-- APK: 1,097,247 bytes (baseline 1,022,757).
+- Verified on `99c68969` (release-signed, MackDex key, MackDex `9e1062c`): tabs (max 12), omnibox, desktop mode, hardened WebView,
+  https upgrade, Meetings home, find, zoom, bookmarks/history/downloads/scripts panel, clear data, per-site permissions panel,
+  private tabs (separate WebView profile, wiped on close), popup blocking, geolocation prompt, fullscreen, file chooser,
+  Shields (pure-Kotlin host-list engine + tracking-param stripping), userscripts, Ctrl shortcuts, live screen share.
+- **Live stream works**: 1280x800 H.264, ~15 fps canvas, clean Stop, 170 s restart, `linkToDeath` cleanup. See the matrix in
+  `docs/MACKDEX_CONTRACT.md`. Not measured: 2560x1600 (browser requests 1280x800; MackDex clamps width to 1920).
+- **Shields design:** `FilterEngine` seam in `:shields`; `HostListEngine` reads `assets/filters/{standard,strict}.txt` (147 hand-curated rules).
+  Never blocks main frames, first-party or meeting hosts. adblock-rust is **not built yet**: the Rust toolchain is not installed
+  (needs the rustup installer, awaiting the owner's approval).
+- Not done / untested: adblock-rust JNI, narrow-width layouts, consent-guard timing, external-browser fallback, Android Autofill
+  (hook is set: `importantForAutofill=YES`), layout looks, cleartext error-page variant.
+- APK: 1,132,199 bytes (baseline 1,097,247; +34,952 with no native library).
 
 ## Decisions (made 2026-12-22)
 - **Engine: system WebView, hardened**, behind a `BrowserEngine` interface so GeckoView can be added later.
@@ -68,11 +70,9 @@ GPL-3. Credit MackDex / Smart Dock 1.15.0 (axel358, GPL-3) via the companion app
 copied from it keep MPL headers; Brave branding is not used. Details in `NOTICE`.
 
 ## Next steps
-0. After MackDex fixes `onBind`: flip `work_mode_allow_frames`, run `tools/test-pages/screenshare.html`
-   (`python3 -m http.server 8000`, `adb reverse tcp:8000 tcp:8000`), record width/height at 2560x1600, fps, CPU, clean stop.
-1. Gradle scaffold (`:app`, `:engine`) opening a WebView with desktop UA, release-signed, installed on `99c68969`.
-2. Screen-share spike: bind `FrameService`, read the pipe, WebCodecs decode in a test page.
-3. adblock-rust JNI proof (`cargo-ndk`, 16 KB aligned) and a request-blocking test.
-4. Port tabs, omnibox, find, zoom, userscripts from MackDex's `WorkBrowserActivity`.
-5. Adaptive icon: extract a transparent foreground from the WebP, keep inside the safe zone.
-6. Only after all of this works on `99c68969` may MackDex drop its embedded `WorkBrowserActivity`.
+1. Approve and install Rust (`rustup`, targets `aarch64-linux-android` `x86_64-linux-android`, `cargo-ndk`); build `brave/adblock-rust`
+   as a JNI `FilterEngine` (16 KB aligned, `-Wl,-z,max-page-size=16384`), bundle a list, report the APK delta.
+2. Narrow-width layout check (370-550 dp) on a phone or a resizable window; measure the 700 ms consent guard.
+3. Screen share at 1920x1200 or full 2560x1600 if the owner wants it (MackDex clamps width to 1920).
+4. Adaptive icon foreground; layout looks (macOS/Windows/ChromeOS).
+5. Only after all of this may MackDex drop anything embedded.

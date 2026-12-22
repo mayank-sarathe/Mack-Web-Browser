@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MackDex Browser feature test</title>
+<style>body{font-family:sans-serif;margin:16px}button,input{font-size:16px;margin:4px;padding:6px 12px}pre{background:#f3f4f8;padding:8px;font-size:12px;height:140px;overflow:auto}</style></head>
+<body>
+<h2>Feature test</h2>
+<button id="geo">Location</button>
+<button id="pop">Popup (no gesture, after 7 s)</button>
+<button id="fs">Fullscreen div</button>
+<a href="sample.bin" download>Download sample.bin (300 KB)</a>
+<a id="trk-link" href="https://httpbin.org/get?utm_source=n&id=42&fbclid=abc&q=x">Tracking-param link</a>
+<input type="file" id="file" multiple>
+<button id="trk">Load trackers</button>
+<div id="box" style="background:#1d3b78;color:#fff;padding:30px;margin:10px 0">fullscreen target</div>
+<pre id="log"></pre>
+<script>
+var L=function(m){var l=document.getElementById('log');l.textContent+=m+'\n';l.scrollTop=l.scrollHeight};
+document.getElementById('geo').onclick=function(){navigator.geolocation.getCurrentPosition(function(p){L('location ok '+p.coords.latitude.toFixed(2))},function(e){L('location error '+e.code+' '+e.message)},{timeout:8000})};
+document.getElementById('pop').onclick=function(){setTimeout(function(){var w=window.open('about:blank');L('window.open -> '+(w?'opened':'null (blocked)'))},7000)};
+document.getElementById('fs').onclick=function(){document.getElementById('box').requestFullscreen().then(function(){L('fullscreen on')}).catch(function(e){L('fullscreen failed '+e)})};
+document.addEventListener('fullscreenchange',function(){L('fullscreenchange '+!!document.fullscreenElement)});
+document.getElementById('file').onchange=function(e){L('files: '+Array.prototype.map.call(e.target.files,function(f){return f.name+' '+f.size}).join(', '))};
+document.getElementById('trk').onclick=function(){
+  ['https://stats.g.doubleclick.net/x.gif','https://www.google-analytics.com/collect','https://static.hotjar.com/c.js','https://connect.facebook.net/en_US/fbevents.js','https://www.googletagmanager.com/gtm.js?id=GTM-X'].forEach(function(u){
+    var i=new Image(); i.onload=function(){L('loaded '+u)}; i.onerror=function(){L('failed/blocked '+u)}; i.src=u+(u.indexOf('?')<0?'?':'&')+'t='+Date.now();});
+};
+</script></body></html>

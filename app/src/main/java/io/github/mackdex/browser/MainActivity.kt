@@ -16,6 +16,9 @@ import io.github.mackdex.browser.engine.webview.WebViewEngine
 import io.github.mackdex.browser.screenshare.FrameClient
 import io.github.mackdex.browser.shields.NativeShields
 import io.github.mackdex.browser.shields.ShieldsRequestFilter
+import io.github.mackdex.browser.userscripts.UserscriptStore
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.github.mackdex.browser.ui.BrowserHost
 import io.github.mackdex.browser.ui.BrowserView
 
@@ -33,10 +36,29 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         permissionLauncher.launch(permissions)
     }
 
+    private var filesDone: ((List<String>?) -> Unit)? = null
+    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        filesDone?.invoke(if (uris.isNullOrEmpty()) null else uris.map { it.toString() }); filesDone = null
+    }
+
+    override fun pickFiles(mimeTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) {
+        filesDone?.invoke(null) // a second request replaces the first
+        filesDone = result
+        val types = mimeTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.contains('/') }.ifEmpty { listOf("*/*") }
+        filePicker.launch(types.toTypedArray())
+    }
+
+    override fun setFullscreen(on: Boolean) {
+        val c = WindowInsetsControllerCompat(window, window.decorView)
+        if (on) { c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()); c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+        else c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val engine = WebViewEngine(this, ShieldsRequestFilter(), BrowserView.bridges())
-        browser = BrowserView(this, engine, this)
+        val shields = ShieldsRequestFilter(this)
+        val engine = WebViewEngine(this, shields, BrowserView.bridges())
+        browser = BrowserView(this, engine, this, shields, UserscriptStore(this))
         setContentView(browser)
         ViewCompat.setOnApplyWindowInsetsListener(browser) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())

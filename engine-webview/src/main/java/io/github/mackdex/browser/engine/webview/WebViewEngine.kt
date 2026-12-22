@@ -28,6 +28,23 @@ class WebViewEngine(
     override val name: String = WebViewCompat.getCurrentWebViewPackage(context)
         ?.let { "System WebView ${it.versionName}" } ?: "System WebView"
 
+    init { deletePrivateData() } // anything a crashed private session left behind
+
+    override fun deletePrivateData() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+        try {
+            val store = ProfileStore.getInstance()
+            if (Profiles.PRIVATE !in store.allProfileNames) return
+            // Empty it first: this works even while a WebView still holds the profile open.
+            store.getProfile(Profiles.PRIVATE)?.let { p ->
+                p.cookieManager.removeAllCookies(null)
+                p.cookieManager.flush()
+                p.webStorage.deleteAllData()
+            }
+            store.deleteProfile(Profiles.PRIVATE) // removes the profile's cache and databases; refused while in use
+        } catch (e: IllegalStateException) { /* still in use: emptied above; the next start deletes it */ }
+    }
+
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab =
         WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, filter, bridges).also { liveTabs += it }
 

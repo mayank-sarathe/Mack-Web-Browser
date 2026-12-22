@@ -27,11 +27,13 @@ object ScreenShareShim {
   function err(name, msg) { try { return new DOMException(msg, name); } catch (e) { var x = new Error(msg); x.name = name; return x; } }
   function bridge() { return window.$BRIDGE; }
   function send(m) { try { bridge().postMessage(m); } catch (e) {} }
+  function dbg(m) { send('log:' + m); }
 
   function newDecoder(s) {
     return new VideoDecoder({
       output: function (f) { s.decoded++; if (s.latest) s.latest.close(); s.latest = f; },
-      error: function () {
+      error: function (e) {
+        dbg('decoder error ' + (e && e.message));
         // Corrupt data (for example the cut-off frame when screenrecord restarts): rebuild and wait for a key frame.
         s.needKey = true; s.decoder = null;
         if (!s.done && s.codec) configure(s, s.codec, true);
@@ -44,7 +46,7 @@ object ScreenShareShim {
     if (!force && s.codec === codec && s.decoder.state === 'configured') { s.needKey = true; return; }
     s.codec = codec;
     try { s.decoder.configure({ codec: codec, optimizeForLatency: true }); s.needKey = true; }
-    catch (e) { finish(s, true); }
+    catch (e) { dbg('configure failed ' + codec + ' ' + e); finish(s, true); }
   }
 
   function onFrame(buf) {
@@ -57,10 +59,11 @@ object ScreenShareShim {
       s.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: s.ts, data: v.subarray(1) }));
       s.ts += FRAME_US;
       if (key) s.needKey = false;
-    } catch (e) { s.needKey = true; }
+    } catch (e) { dbg('decode threw ' + e); s.needKey = true; }
   }
 
   function draw(s) {
+   try {
     var f = s.latest;
     if (f) {
       var w = f.displayWidth, h = f.displayHeight;
@@ -72,6 +75,7 @@ object ScreenShareShim {
       send('stats:' + (s.decoded * 1000 / (now - s.lastStat)).toFixed(1) + ':' + s.canvas.width + ':' + s.canvas.height);
       s.decoded = 0; s.lastStat = now;
     }
+   } catch (e) { dbg('draw threw ' + e); }
   }
 
   function finish(s, notifyNative) {
@@ -100,7 +104,7 @@ object ScreenShareShim {
     var realSettings = s.track.getSettings.bind(s.track);
     s.track.stop = function () { finish(s, true); };
     s.track.getSettings = function () { var o = realSettings(); o.displaySurface = 'monitor'; return o; };
-    s.timer = setInterval(function () { draw(s); }, FRAME_US);
+    s.timer = setInterval(function () { draw(s); }, Math.round(1000 / FPS));
     S = s;
     var p = pending; pending = null; p.resolve(s.stream);
   }
@@ -110,7 +114,7 @@ object ScreenShareShim {
     if (typeof d === 'string') {
       var p = d.split(':');
       if (p[0] === 'opened') start(+p[1], +p[2]);
-      else if (p[0] === 'config') { if (S) configure(S, p[1], false); }
+      else if (p[0] === 'config') { dbg('config ' + p[1] + ' S=' + !!S); if (S) configure(S, p[1], false); }
       else if (p[0] === 'denied') {
         if (pending) { var c = +p[1]; var r = pending; pending = null; r.reject(err(c === 9 ? 'NotReadableError' : 'NotAllowedError', REASON[c] || 'Denied')); }
       }
@@ -118,7 +122,9 @@ object ScreenShareShim {
         if (pending) { var r2 = pending; pending = null; r2.reject(err('NotAllowedError', REASON[0])); }
         if (S) finish(S, false);
       }
-    } else if (d instanceof ArrayBuffer) onFrame(d);
+    } else {
+      if (d instanceof ArrayBuffer) onFrame(d); else if (d && d.buffer instanceof ArrayBuffer) onFrame(d.buffer);
+    }
   }
 
   navigator.mediaDevices.getDisplayMedia = function () {

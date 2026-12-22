@@ -49,6 +49,11 @@ class BrowserStore(context: Context) {
         save("downloads", downloads) { JSONObject().put("i", it.id).put("n", it.name).put("u", it.url) }
     }
 
+    fun removeDownload(id: Long) {
+        downloads.removeAll { it.id == id }
+        save("downloads", downloads) { JSONObject().put("i", it.id).put("n", it.name).put("u", it.url) }
+    }
+
     private fun <T> load(key: String, parse: (JSONObject) -> T): MutableList<T> {
         val out = ArrayList<T>()
         try {

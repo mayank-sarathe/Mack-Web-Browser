@@ -43,7 +43,7 @@ class ScreenShareController(private val context: Context, private val presenter:
         when {
             message == "request" -> request(tab, origin)
             message == "stop" -> if (session?.tab === tab) end(notifyPage = false)
-            message.startsWith("stats:") -> Log.i(TAG, "page $message")
+            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(200)}")
         }
     }
 

@@ -44,7 +44,21 @@ import io.github.mackdex.browser.engine.TabListener
 import io.github.mackdex.browser.engine.TabRequest
 import io.github.mackdex.browser.engine.UrlPolicy
 import io.github.mackdex.browser.screenshare.FrameClient
+import io.github.mackdex.browser.engine.Profiles
 import io.github.mackdex.browser.screenshare.ScreenShareController
+import io.github.mackdex.browser.shields.ShieldsMode
+import io.github.mackdex.browser.shields.ShieldsRequestFilter
+import io.github.mackdex.browser.userscripts.UserscriptStore
+import android.net.Uri as AndroidUri
+import android.widget.CheckBox
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.Spinner
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.widget.Switch
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONObject
 
 /**
@@ -55,10 +69,17 @@ class BrowserView(
     context: Context,
     private val engine: BrowserEngine,
     private val host: BrowserHost,
+    private val shields: ShieldsRequestFilter,
+    private val scripts: UserscriptStore,
 ) : LinearLayout(context), TabListener, ScreenShareController.Presenter {
     private val prefs = context.getSharedPreferences("browser", Context.MODE_PRIVATE)
     private val store = BrowserStore(context)
     private val shareController = ScreenShareController(context, this)
+    private val sites = SiteStore(context)
+    private val ui = Handler(Looper.getMainLooper())
+    private var customView: View? = null
+    private lateinit var toolbarView: View
+    private val customHost = FrameLayout(context).apply { setBackgroundColor(Color.BLACK); isVisible = false }
     private val homeHtml: String = resources.openRawResource(R.raw.home).bufferedReader().use { it.readText() }
     private val tabs = mutableListOf<EngineTab>()
     private var current: EngineTab? = null
@@ -88,6 +109,8 @@ class BrowserView(
             if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { submitOmnibox(); true } else false
         }
     }
+    private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#FF3D7BFF")); setPadding(dp(3), 0, dp(3), 0); isVisible = false }
+    private val shieldButton = toolButton(R.drawable.ic_shield, "Shields") { showShieldsDialog() }
     private val star = toolButton(R.drawable.ic_star_outline, "Bookmark this page") { toggleBookmark() }
     private val desktopChip = toolButton(R.drawable.ic_desktop, "Desktop site") { setDesktopMode(!desktopMode); toast(if (desktopMode) "Desktop site on" else "Desktop site off") }
     private val menu = toolButton(R.drawable.ic_more, "Menu") { showMenu(it) }
@@ -112,10 +135,11 @@ class BrowserView(
     }
     private val panelBody = LinearLayout(context).apply { orientation = VERTICAL }
     private var panelMode = PanelMode.BOOKMARKS
-    private enum class PanelMode { BOOKMARKS, HISTORY, DOWNLOADS }
+    private enum class PanelMode { BOOKMARKS, HISTORY, DOWNLOADS, SCRIPTS }
 
     init {
         orientation = VERTICAL
+        security.setOnClickListener { showSitePanel() }
         setBackgroundColor(Color.parseColor("#FFE4E7EF"))
         omnibox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
@@ -135,8 +159,13 @@ class BrowserView(
             gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(4), dp(8), dp(4))
             addView(back); addView(forward); addView(reload); addView(homeButton)
             addView(omniWrap, LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
+            addView(FrameLayout(context).apply {
+                addView(shieldButton, FrameLayout.LayoutParams(dp(40), dp(40)))
+                addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(2) })
+            }, LayoutParams(dp(40), dp(40)))
             addView(desktopChip); addView(menu)
         }
+        toolbarView = toolbar
         addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, dp(52)))
         addView(progressBar, LayoutParams(LayoutParams.MATCH_PARENT, dp(3)).apply { topMargin = -dp(2) })
 
@@ -163,6 +192,7 @@ class BrowserView(
         body.addView(pages, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         body.addView(panel, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         addView(body, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        body.addView(customHost, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         buildPanelChrome()
     }
 
@@ -185,9 +215,9 @@ class BrowserView(
     }
 
     /** Opens a tab (the home page when [url] is null), or returns null with a toast at the [MAX_TABS] limit. */
-    fun openTab(url: String?, select: Boolean = true): EngineTab? {
+    fun openTab(url: String?, select: Boolean = true, private: Boolean = false): EngineTab? {
         if (tabs.size >= MAX_TABS) { toast("Tab limit reached ($MAX_TABS)"); return null }
-        val tab = engine.createTab(TabRequest(desktopMode = desktopMode, zoomPercent = zoom), this)
+        val tab = engine.createTab(TabRequest(profile = if (private) Profiles.PRIVATE else Profiles.DEFAULT, desktopMode = desktopMode, zoomPercent = zoom), this)
         tab.view.visibility = GONE
         pages.addView(tab.view)
         tabs += tab
@@ -199,14 +229,16 @@ class BrowserView(
     fun closeTab(tab: EngineTab) {
         val i = tabs.indexOf(tab).takeIf { it >= 0 } ?: return
         shareController.onTabGone(tab)
-        tabs.removeAt(i); loadingRequested -= tab.id
+        tabs.removeAt(i); loadingRequested -= tab.id; scriptsRan.remove(tab.id)
         pages.removeView(tab.view)
         tab.destroy()
+        if (tab.isPrivate && tabs.none { it.isPrivate }) engine.deletePrivateData().also { ui.postDelayed({ if (tabs.none { it.isPrivate }) engine.deletePrivateData() }, 1500) }
         if (tabs.isEmpty()) { current = null; openTab(null) }
         else if (current === tab) select(tabs[minOf(i, tabs.lastIndex)]) else refreshStrip()
     }
 
     private fun closeOverlays(): Boolean {
+        if (customView != null) { leaveFullscreen(callEngine = true); return true }
         if (panel.isVisible) { panel.isVisible = false; return true }
         if (findBar.isVisible) { closeFind(); return true }
         return false
@@ -228,6 +260,8 @@ class BrowserView(
         if (event.keyCode == KeyEvent.KEYCODE_F5) { tab?.reload(); return true }
         if (event.isCtrlPressed) return when (event.keyCode) {
             KeyEvent.KEYCODE_T -> { openTab(null); true }
+            KeyEvent.KEYCODE_N -> { if (event.isShiftPressed) { openTab(null, private = true); true } else false }
+            KeyEvent.KEYCODE_K -> { showShieldsDialog(); true }
             KeyEvent.KEYCODE_W -> { tab?.let { closeTab(it) }; true }
             KeyEvent.KEYCODE_L -> { omnibox.requestFocus(); true }
             KeyEvent.KEYCODE_R -> { tab?.reload(); true }
@@ -248,14 +282,18 @@ class BrowserView(
     }
 
     fun onPause() {
+        ui.removeCallbacks(ticker)
         current?.onPause()
         prefs.edit {
-            putString(PREF_SESSION, tabs.map { it.url }.filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }.joinToString("\n"))
-            putInt(PREF_INDEX, tabs.indexOf(current).coerceAtLeast(0))
+            putString(PREF_SESSION, tabs.filter { !it.isPrivate }.map { it.url }.filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }.joinToString("\n"))
+            putInt(PREF_INDEX, tabs.filter { !it.isPrivate }.indexOf(current).coerceAtLeast(0))
         }
     }
 
-    fun onResume() { current?.onResume() }
+    fun onResume() { current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
+
+    /** Keeps the shield badge live while requests (not page loads) are blocked. */
+    private val ticker = object : Runnable { override fun run() { current?.let { t -> val n = shields.blockedCount(t.id); if (n.toString() != shieldBadge.text.toString() || shieldBadge.isVisible != (n > 0)) refreshToolbar() }; ui.postDelayed(this, 1500) } }
 
     fun destroy() { shareController.stop(); tabs.toList().forEach { it.destroy() }; tabs.clear() }
 
@@ -293,6 +331,12 @@ class BrowserView(
         star.setImageResource(if (store.isBookmarked(tab.url)) R.drawable.ic_star else R.drawable.ic_star_outline)
         star.isEnabled = !blank && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
         desktopChip.alpha = if (desktopMode) 1f else .4f
+        val n = shields.blockedCount(tab.id)
+        shieldBadge.isVisible = n > 0 && !tab.isErrorPage
+        shieldBadge.text = if (n > 99) "99+" else n.toString()
+        val hostNow = hostOf(tab.url)
+        shieldButton.alpha = if (hostNow != null && shields.sites.modeFor(hostNow) == ShieldsMode.OFF) .35f else 1f
+        tabStrip.parent?.let { (it as View).setBackgroundColor(Color.parseColor(if (tab.isPrivate) "#FF2B2F3E" else "#FFE4E7EF")) }
         if (force || !userEditing) { settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
     }
 
@@ -306,9 +350,9 @@ class BrowserView(
     private fun tabChip(tab: EngineTab): View {
         val selected = tab === current
         val label = TextView(context).apply {
-            text = tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) "New tab" else tab.url }
+            text = (if (tab.isPrivate) "\uD83D\uDD76 " else "") + tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) "New tab" else tab.url }
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f
-            setTextColor(Color.parseColor(if (selected) "#FF1F2430" else "#FF55596B"))
+            setTextColor(Color.parseColor(if (tab.isPrivate && !selected) "#FFC8CCDA" else if (selected) "#FF1F2430" else "#FF55596B"))
         }
         val close = ImageButton(context).apply {
             setImageResource(R.drawable.ic_close); background = null; contentDescription = "Close tab"
@@ -394,12 +438,14 @@ class BrowserView(
             var order = 0
             fun item(id: Int, title: String) = menu.add(0, id, order++, title)
             item(1, "New tab")
+            item(13, "New private tab")
             if (minimal) { item(20, "Back").isEnabled = current?.canGoBack == true; item(21, "Forward").isEnabled = current?.canGoForward == true; item(22, "Home") }
             if (minimal || narrow) item(23, if (store.isBookmarked(current?.url.orEmpty())) "Remove bookmark" else "Bookmark this page")
             item(2, "Desktop site").apply { isCheckable = true; isChecked = desktopMode }
             item(3, "Find in page")
             item(4, "Zoom in"); item(5, "Zoom out"); item(6, "Reset zoom ($zoom%)")
-            item(7, "Bookmarks"); item(8, "History"); item(9, "Downloads")
+            item(7, "Bookmarks"); item(8, "History"); item(9, "Downloads"); item(14, "Userscripts")
+            item(15, "Shields for this site"); item(16, "Site settings")
             item(10, "Clear browsing data...")
             item(11, "Open in external browser")
             item(12, "Close tab")
@@ -407,6 +453,10 @@ class BrowserView(
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> openTab(null)
+                    13 -> openTab(null, private = true)
+                    14 -> showPanel(PanelMode.SCRIPTS)
+                    15 -> showShieldsDialog()
+                    16 -> showSitePanel()
                     2 -> setDesktopMode(!desktopMode)
                     3 -> openFind()
                     4 -> stepZoom(+1); 5 -> stepZoom(-1); 6 -> setZoom(100)
@@ -445,7 +495,7 @@ class BrowserView(
 
     private fun buildPanelChrome() {
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.parseColor("#FFF1F3F8")) }
-        for ((label, mode) in listOf("Bookmarks" to PanelMode.BOOKMARKS, "History" to PanelMode.HISTORY, "Downloads" to PanelMode.DOWNLOADS))
+        for ((label, mode) in listOf("Bookmarks" to PanelMode.BOOKMARKS, "History" to PanelMode.HISTORY, "Downloads" to PanelMode.DOWNLOADS, "Scripts" to PanelMode.SCRIPTS))
             header.addView(Button(context).apply {
                 text = label; isAllCaps = false; textSize = 12f; minWidth = 0; minimumWidth = 0; setPadding(dp(8), 0, dp(8), 0)
                 background = null; setTextColor(Color.parseColor("#FF2F6BFF"))
@@ -482,9 +532,93 @@ class BrowserView(
                 val list = store.downloads()
                 if (list.isEmpty()) panelNote("No downloads yet.")
                 val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                list.forEach { d -> panelRow(d.name, downloadStatus(dm, d.id), null, null) }
+                var active = false
+                list.forEach { d -> if (downloadRow(dm, d)) active = true }
+                if (active) ui.postDelayed({ if (panel.isVisible && panelMode == PanelMode.DOWNLOADS) renderPanel() }, 1000) // live progress
             }
+            PanelMode.SCRIPTS -> renderScripts()
         }
+    }
+
+    /** One downloads row with progress, Open and Delete. Returns true while the download is still running. */
+    private fun downloadRow(dm: DownloadManager, d: BrowserStore.Download): Boolean {
+        var status = -1; var done = 0L; var total = 0L
+        try {
+            dm.query(DownloadManager.Query().setFilterById(d.id)).use { c ->
+                if (c.moveToFirst()) {
+                    status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                }
+            }
+        } catch (_: Exception) {}
+        val running = status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_PAUSED
+        val text = when (status) {
+            DownloadManager.STATUS_SUCCESSFUL -> "Saved to Downloads"
+            DownloadManager.STATUS_FAILED -> "Failed"
+            DownloadManager.STATUS_PAUSED -> "Paused"
+            -1 -> "Removed"
+            else -> if (total > 0) "Downloading ${done * 100 / total}% (${done / 1024} of ${total / 1024} KB)" else "Downloading..."
+        }
+        val row = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(14), dp(8), dp(8), dp(8)) }
+        row.addView(TextView(context).apply { this.text = d.name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 14f; setTextColor(Color.parseColor("#FF1F2430")) })
+        row.addView(TextView(context).apply { this.text = text; textSize = 12f; setTextColor(Color.parseColor("#FF667085")) })
+        if (running && total > 0) row.addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = (done * 100 / total).toInt() },
+            LayoutParams(LayoutParams.MATCH_PARENT, dp(6)))
+        val actions = LinearLayout(context)
+        if (status == DownloadManager.STATUS_SUCCESSFUL) actions.addView(smallButton("Open") { openDownload(dm, d) })
+        actions.addView(smallButton(if (running) "Cancel" else "Delete") { dm.remove(d.id); store.removeDownload(d.id); renderPanel() })
+        row.addView(actions)
+        panelBody.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        return running
+    }
+
+    private fun smallButton(label: String, onClick: () -> Unit) = Button(context).apply {
+        text = label; isAllCaps = false; textSize = 12f; background = null; minWidth = 0; minimumWidth = 0
+        setTextColor(Color.parseColor("#FF2F6BFF")); setOnClickListener { onClick() }
+        layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(36))
+    }
+
+    private fun openDownload(dm: DownloadManager, d: BrowserStore.Download) {
+        val uri = dm.getUriForDownloadedFile(d.id) ?: run { toast("The file is gone"); return }
+        val mime = dm.getMimeTypeForDownloadedFile(d.id)
+        try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+        catch (_: Exception) { toast("No app can open this file") }
+    }
+
+    private fun renderScripts() {
+        panelBody.addView(TextView(context).apply {
+            text = "Userscripts run in the page after it loads. Chrome extensions (.crx) cannot run in this browser."
+            textSize = 12f; setPadding(dp(14), dp(10), dp(14), dp(4)); setTextColor(Color.parseColor("#FF667085"))
+        })
+        panelBody.addView(smallButton("+ Add userscript") { showAddScript() })
+        val list = scripts.all()
+        if (list.isEmpty()) panelNote("No userscripts yet.")
+        list.forEach { sc ->
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(6), dp(8), dp(6)) }
+            val texts = LinearLayout(context).apply { orientation = VERTICAL }
+            texts.addView(TextView(context).apply { text = sc.name; textSize = 14f; maxLines = 1; setTextColor(Color.parseColor("#FF1F2430")) })
+            texts.addView(TextView(context).apply { text = sc.matches.joinToString(", "); textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(Color.parseColor("#FF667085")) })
+            row.addView(texts, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(Switch(context).apply { isChecked = sc.enabled; setOnCheckedChangeListener { _, on -> scripts.setEnabled(sc.id, on) } })
+            row.addView(smallButton("Delete") { scripts.remove(sc.id); renderPanel() })
+            panelBody.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    private fun showAddScript() {
+        val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+        val name = EditText(context).apply { hint = "Name" ; setSingleLine() }
+        val pats = EditText(context).apply { hint = "URL patterns, e.g. https://example.com/*"; setSingleLine() }
+        val code = EditText(context).apply { hint = "JavaScript (max 20 KB)"; minLines = 5; gravity = Gravity.TOP; textSize = 12f; typeface = android.graphics.Typeface.MONOSPACE }
+        form.addView(name); form.addView(pats); form.addView(code)
+        val dialog = AlertDialog.Builder(context).setTitle("Add userscript").setView(form)
+            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val err = scripts.add(name.text.toString(), pats.text.toString(), code.text.toString())
+            if (err != null) toast(err) else { dialog.dismiss(); renderPanel() }
+        } }
+        dialog.show()
     }
 
     private fun downloadStatus(dm: DownloadManager, id: Long): String = try {
@@ -519,12 +653,39 @@ class BrowserView(
     override fun onTitleChanged(tab: EngineTab, title: String) = refreshStrip()
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
-        if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) store.addHistory(tab.title, tab.url)
+        if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {
+            if (!tab.isPrivate) store.addHistory(tab.title, tab.url)
+            runUserscripts(tab)
+        }
+        if (progress in 1..99 || progress == 100) ui.removeCallbacks(badgeTick).also { if (progress < 100 && tab === current) ui.postDelayed(badgeTick, 800) }
         if (tab === current) refreshToolbar()
+    }
+
+    private val badgeTick = object : Runnable { override fun run() { refreshToolbar(); if ((current?.progress ?: 100) < 100) ui.postDelayed(this, 800) } }
+
+    private val scriptsRan = HashSet<Int>() // tabs whose current page already got its userscripts (progress hits 100 more than once)
+
+    private fun runUserscripts(tab: EngineTab) {
+        if (!scriptsRan.add(tab.id)) return
+        for (sc in scripts.scriptsFor(tab.url)) {
+            val js = "(function(){try{\n" + sc.source + "\n}catch(e){console.error('userscript \"" + sc.name.replace("\\", "").replace("\"", "") + "\" failed',e)}})();"
+            tab.runScript(js)
+        }
+    }
+
+    /** Applies the site's saved choices (desktop site, popups, shield level) as a page starts. */
+    private fun applySiteSettings(tab: EngineTab, url: String) {
+        val h = hostOf(url) ?: return
+        tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, tab.isPrivate) == Perm.ALLOW)
+        tab.setThirdPartyCookies(shields.sites.modeFor(h) != ShieldsMode.STRICT)
+        val want = sites.desktop(h, tab.isPrivate) ?: desktopMode
+        if (want != tab.desktopMode) { tab.setDesktopMode(want); ui.post { tab.reload() } }
     }
 
     override fun onPageStarted(tab: EngineTab, url: String) {
         if (url.startsWith("data:")) return
+        scriptsRan.remove(tab.id)
+        applySiteSettings(tab, url)
         shareController.onTabNavigated(tab) // a new page load ends a share: the shim lived in the old page
     }
 
@@ -538,7 +699,7 @@ class BrowserView(
         }
     }
 
-    override fun onCreateTab(opener: EngineTab): EngineTab? = openTab(null)
+    override fun onCreateTab(opener: EngineTab): EngineTab? = openTab(null, private = opener.isPrivate)
     override fun onCloseRequested(tab: EngineTab) = closeTab(tab)
     override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast("Upgraded to https") }
 
@@ -576,7 +737,12 @@ class BrowserView(
     }
 
     override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<MediaKind>, decision: (Set<MediaKind>) -> Unit) {
+        val h = hostOf(origin) ?: ""
         val cache = mediaChoices.getOrPut(origin) { HashMap() }
+        for (k in kinds) {
+            val key = if (k == MediaKind.CAMERA) SiteStore.CAMERA else SiteStore.MIC
+            when (sites.perm(h, key, Perm.ASK, tab.isPrivate)) { Perm.ALLOW -> cache[k] = true; Perm.BLOCK -> cache[k] = false; Perm.ASK -> {} }
+        }
         val undecided = kinds.filter { it !in cache }
         if (undecided.isEmpty()) { finishMedia(kinds.filter { cache[it] == true }.toSet(), decision); return }
         val what = undecided.joinToString(" and ") { if (it == MediaKind.CAMERA) "camera" else "microphone" }
@@ -622,10 +788,132 @@ class BrowserView(
                     userAgent?.let { req.addRequestHeader("User-Agent", it) }
                     engine.cookiesFor(url)?.let { req.addRequestHeader("Cookie", it) }
                     val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                    store.addDownload(id, name, url)
+                    if (!tab.isPrivate) store.addDownload(id, name, url)
                     toast("Downloading $name")
                 } catch (e: Exception) { toast("Could not start the download") }
             }.show()
+    }
+
+    override fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) =
+        host.pickFiles(acceptTypes, multiple, result)
+
+    override fun onShowCustomView(tab: EngineTab, view: View, onHidden: () -> Unit) {
+        customView?.let { customHost.removeView(it) }
+        customView = view
+        customHost.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        customHost.isVisible = true
+        tabScroll.isVisible = false; toolbarView.isVisible = false; progressBar.isVisible = false; findBar.isVisible = false
+        host.setFullscreen(true)
+        fullscreenDone = onHidden
+    }
+
+    override fun onHideCustomView(tab: EngineTab) = leaveFullscreen(callEngine = false)
+
+    private var fullscreenDone: (() -> Unit)? = null
+
+    private fun leaveFullscreen(callEngine: Boolean) {
+        customView?.let { customHost.removeView(it) }
+        customView = null
+        customHost.isVisible = false
+        tabScroll.isVisible = true; toolbarView.isVisible = true
+        host.setFullscreen(false)
+        refreshToolbar()
+        val done = fullscreenDone; fullscreenDone = null
+        if (callEngine) done?.invoke()
+    }
+
+    override fun onGeolocationRequest(tab: EngineTab, origin: String, decision: (Boolean) -> Unit) {
+        val h = hostOf(origin) ?: return decision(false)
+        fun grant() {
+            val perms = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+            if (perms.any { host.hasPermission(it) }) decision(true)
+            else host.requestPermissions(perms) { decision(perms.any { p -> host.hasPermission(p) }) } // Android's own dialog: the user answers
+        }
+        when (sites.perm(h, SiteStore.LOCATION, Perm.BLOCK, tab.isPrivate)) {
+            Perm.BLOCK -> decision(false)
+            Perm.ALLOW -> grant()
+            Perm.ASK -> {
+                var answered = false
+                AlertDialog.Builder(context).setTitle("Share your location?")
+                    .setMessage("$origin wants to know where you are.")
+                    .setNegativeButton("Block") { _, _ -> if (!answered) { answered = true; decision(false) } }
+                    .setPositiveButton("Allow once") { _, _ -> if (!answered) { answered = true; grant() } }
+                    .setOnCancelListener { if (!answered) { answered = true; decision(false) } }.show()
+            }
+        }
+    }
+
+    override fun onPopupBlocked(tab: EngineTab) { toast("Popup blocked. Allow popups for this site in Site settings.") }
+
+    // ---- shields and site panels ----
+
+    private fun hostOf(url: String): String? = ShieldsRequestFilter.hostOf(url)
+
+    private fun showShieldsDialog() {
+        val tab = current ?: return
+        val h = hostOf(tab.url)
+        if (h == null) { toast("Shields apply to websites"); return }
+        val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        form.addView(TextView(context).apply { text = h; textSize = 15f; setTextColor(Color.parseColor("#FF1F2430")) })
+        form.addView(TextView(context).apply {
+            text = "${shields.blockedCount(tab.id)} blocked on this page, ${shields.strippedTotal()} tracking parameters removed this session. Filter engine: ${shields.engineName}."
+            textSize = 12f; setPadding(0, dp(4), 0, dp(10)); setTextColor(Color.parseColor("#FF667085"))
+        })
+        val group = RadioGroup(context)
+        val current = shields.sites.modeFor(h)
+        val notes = mapOf(ShieldsMode.STANDARD to "Blocks known ads and trackers (third-party).", ShieldsMode.STRICT to "Also blocks social widgets, session replay and tag managers, and third-party cookies. Some sites may break.", ShieldsMode.OFF to "No blocking and no URL cleaning for this site.")
+        for (m in ShieldsMode.values()) group.addView(RadioButton(context).apply {
+            id = View.generateViewId(); text = "${m.label}: ${notes[m]}"; textSize = 13f; isChecked = m == current; tag = m
+        })
+        form.addView(group)
+        AlertDialog.Builder(context).setTitle("Shields").setView(form)
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Apply") { _, _ ->
+                val chosen = group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? ShieldsMode ?: return@setPositiveButton
+                if (chosen != current) { shields.sites.setMode(h, chosen); tab.setThirdPartyCookies(chosen != ShieldsMode.STRICT); tab.reload(); refreshToolbar() }
+            }.show()
+    }
+
+    private fun showSitePanel() {
+        val tab = current ?: return
+        val h = hostOf(tab.url)
+        if (h == null) { toast("Site settings apply to websites"); return }
+        val priv = tab.isPrivate
+        val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        form.addView(TextView(context).apply {
+            text = (if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)\n" else "Not secure\n") + h + if (priv) "\nPrivate tab: choices here are forgotten when it closes." else ""
+            textSize = 13f; setPadding(0, 0, 0, dp(8)); setTextColor(Color.parseColor("#FF1F2430"))
+        })
+        fun row(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
+            val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            line.addView(TextView(context).apply { text = label; textSize = 14f }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            line.addView(Spinner(context).apply {
+                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options); setSelection(selected, false)
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { if (pos != selected) onPick(pos) }
+                    override fun onNothingSelected(p: AdapterView<*>?) {}
+                }
+            })
+            form.addView(line)
+        }
+        val permNames = Perm.values().map { it.label }
+        fun permRow(label: String, key: String, def: Perm, after: () -> Unit = {}) =
+            row(label, permNames, sites.perm(h, key, def, priv).ordinal) { sites.setPerm(h, key, Perm.values()[it], priv); after() }
+        permRow("Camera", SiteStore.CAMERA, Perm.ASK) { mediaChoices.keys.filter { hostOf(it) == h }.forEach { mediaChoices.remove(it) } }
+        permRow("Microphone", SiteStore.MIC, Perm.ASK) { mediaChoices.keys.filter { hostOf(it) == h }.forEach { mediaChoices.remove(it) } }
+        permRow("Location", SiteStore.LOCATION, Perm.BLOCK)
+        permRow("Popups", SiteStore.POPUPS, Perm.BLOCK) { tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW) }
+        val d = sites.desktop(h, priv)
+        row("Desktop site", listOf("Default (${if (desktopMode) "on" else "off"})", "On", "Off"), when (d) { null -> 0; true -> 1; false -> 2 }) {
+            sites.setDesktop(h, when (it) { 1 -> true; 2 -> false; else -> null }, priv)
+            val want = sites.desktop(h, priv) ?: desktopMode
+            if (want != tab.desktopMode) { tab.setDesktopMode(want); tab.reload() }
+            refreshToolbar()
+        }
+        row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h).ordinal) {
+            shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(ShieldsMode.values()[it] != ShieldsMode.STRICT); tab.reload(); refreshToolbar()
+        }
+        AlertDialog.Builder(context).setTitle("Site settings").setView(form).setPositiveButton("Done", null).show()
     }
 
     // ---- ScreenShareController.Presenter ----
@@ -651,7 +939,9 @@ class BrowserView(
             val shownAt = android.os.SystemClock.uptimeMillis()
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()   // default focus on "Not now"
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (android.os.SystemClock.uptimeMillis() - shownAt < CONSENT_GUARD_MS) return@setOnClickListener // ignore taps that were meant for the page
+                val age = android.os.SystemClock.uptimeMillis() - shownAt
+                if (age < CONSENT_GUARD_MS) { android.util.Log.i("MackDexShare", "consent tap ignored by guard at ${age} ms"); return@setOnClickListener } // ignore taps that were meant for the page
+                android.util.Log.i("MackDexShare", "consent tap accepted at ${age} ms")
                 answer(true); dialog.dismiss()
             }
         }
@@ -679,6 +969,7 @@ class BrowserView(
         desktopChip.isVisible = !narrow
         back.isVisible = !minimal
         star.isVisible = !minimal
+        (shieldButton.parent as View).isVisible = !minimal
         (panel.layoutParams as FrameLayout.LayoutParams).width = if (dpWidth < 760) FrameLayout.LayoutParams.MATCH_PARENT else dp(360)
         panel.requestLayout()
     }

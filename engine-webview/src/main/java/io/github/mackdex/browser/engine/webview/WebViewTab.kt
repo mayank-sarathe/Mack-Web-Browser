@@ -8,7 +8,10 @@ import android.os.Message
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
+import android.net.Uri
+import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.ValueCallback
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
@@ -66,11 +69,17 @@ internal class WebViewTab(
     override val canGoBack: Boolean get() = webView.canGoBack()
     override val canGoForward: Boolean get() = webView.canGoForward()
     override val isErrorPage: Boolean get() = errorUrl != null
+    override val isPrivate: Boolean = request.isPrivate
+    private var popupsAllowed = request.popupsAllowed
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
     init {
         Hardening.harden(webView, request.profile)
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa)
         webView.settings.textZoom = request.zoomPercent
+        webView.settings.setGeolocationEnabled(true) // pages still get nothing unless the chrome says yes (onGeolocationRequest)
+        webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES // Android Autofill framework hook (password managers)
+        setThirdPartyCookies(!request.blockThirdPartyCookies)
         webView.webViewClient = Client()
         webView.webChromeClient = Chrome()
         webView.setDownloadListener { u, ua, cd, mime, len -> listener.onDownloadRequested(this, u, ua, cd, mime, len) }
@@ -109,8 +118,14 @@ internal class WebViewTab(
 
     override fun loadUrl(url: String) {
         if (!UrlPolicy.isNavigable(url)) return
-        webView.loadUrl(upgrade(url))
+        webView.loadUrl(upgrade(filter.rewriteNavigation(url)))
     }
+
+    override fun setPopupsAllowed(allowed: Boolean) { popupsAllowed = allowed }
+
+    override fun setThirdPartyCookies(enabled: Boolean) { CookieManager.getInstance().setAcceptThirdPartyCookies(webView, enabled) }
+
+    override fun runScript(js: String) { if (!destroyed) webView.evaluateJavascript(js, null) }
 
     override fun loadHomePage(html: String) {
         errorUrl = null
@@ -159,6 +174,7 @@ internal class WebViewTab(
     override fun destroy() {
         if (destroyed) return
         destroyed = true
+        if (isPrivate) { webView.clearCache(true); webView.clearHistory(); webView.clearFormData() }
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading()
         webView.webChromeClient = null
@@ -189,15 +205,15 @@ internal class WebViewTab(
             if (target.startsWith("$DOWNGRADE_SCHEME:", true)) { openDowngrade(target); return true }
             if (!UrlPolicy.isNavigable(target)) return true // refuse intent:, market:, file: ... (nothing leaves the browser)
             if (request.isForMainFrame) {
-                val https = UrlPolicy.upgradeToHttps(target)
-                if (https != target) { view.post { loadUrl(target) }; return true }
+                val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
+                if (clean != target) { view.post { loadUrl(target) }; return true }
             }
             return false
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val target = request.url.toString()
-            return if (filter.shouldBlock(target, currentUrl, request.isForMainFrame))
+            return if (filter.shouldBlock(id, target, currentUrl, request.isForMainFrame))
                 WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
             else null
         }
@@ -205,6 +221,8 @@ internal class WebViewTab(
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             progress = 0
             replyProxies.clear() // proxies belong to the previous page
+            filter.onNavigation(id, url.orEmpty())
+            if (url != null && !url.startsWith(HOME_BASE) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
             url?.let { updateUrl(it) }
             listener.onPageStarted(this@WebViewTab, url.orEmpty())
             listener.onProgressChanged(this@WebViewTab, 0)
@@ -263,7 +281,7 @@ internal class WebViewTab(
         }
 
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
-            if (!isUserGesture) return false
+            if (!isUserGesture && !popupsAllowed) { listener.onPopupBlocked(this@WebViewTab); return false }
             val target = listener.onCreateTab(this@WebViewTab) as? WebViewTab ?: return false
             (resultMsg.obj as WebView.WebViewTransport).webView = target.webView
             resultMsg.sendToTarget()
@@ -288,8 +306,31 @@ internal class WebViewTab(
             }
         }
 
-        // Location is never offered to pages.
-        override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) =
-            callback.invoke(origin, false, false)
+        // Location only after the chrome says yes (per-site setting, secure origins only); never remembered by the engine.
+        override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+            val clean = origin.trimEnd('/')
+            val h = try { URI(clean).host.orEmpty() } catch (_: Exception) { "" }
+            if (!(UrlPolicy.isSecure(clean) || (clean.startsWith("http://") && UrlPolicy.isLoopback(h)))) { callback.invoke(origin, false, false); return }
+            listener.onGeolocationRequest(this@WebViewTab, clean) { allow -> callback.invoke(origin, allow, false) }
+        }
+
+        override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            val multiple = params.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+            listener.onFileChooser(this@WebViewTab, params.acceptTypes.filter { it.isNotBlank() }, multiple) { uris ->
+                callback.onReceiveValue(uris?.map { Uri.parse(it) }?.toTypedArray())
+            }
+            return true
+        }
+
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            customViewCallback?.onCustomViewHidden()
+            customViewCallback = callback
+            listener.onShowCustomView(this@WebViewTab, view) { customViewCallback?.onCustomViewHidden(); customViewCallback = null }
+        }
+
+        override fun onHideCustomView() {
+            customViewCallback = null
+            listener.onHideCustomView(this@WebViewTab)
+        }
     }
 }

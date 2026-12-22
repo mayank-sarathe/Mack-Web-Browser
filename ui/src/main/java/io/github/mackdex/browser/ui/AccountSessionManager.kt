@@ -5,9 +5,9 @@ import androidx.core.content.edit
 import io.github.mackdex.browser.engine.BrowserEngine
 
 /**
- * A web sign-in a profile can have. Signing in happens on the provider's real page inside a tab of that profile, so its cookies live
- * only in that profile's isolated cookie jar; every later Meet, Teams, Docs, Drive or GitHub tab in the profile is already signed in.
- * No client ID is needed, and nothing leaves the device.
+ * The Google web sign-in a profile can have (Meet, Gmail, Maps). Only Google is a profile identity; other sites sign in on their own pages.
+ * Signing in happens on Google's real page inside a tab of that profile, so its cookies live only in that profile's isolated cookie jar;
+ * every later Meet, Gmail or Maps tab in the profile is already signed in. Nothing leaves the device.
  */
 enum class WebProvider(
     val label: String, val loginUrl: String,
@@ -18,16 +18,7 @@ enum class WebProvider(
         setOf("SID", "SAPISID", "__Secure-1PSID", "__Secure-3PSID", "LSID"),
         listOf("https://accounts.google.com/", "https://www.google.com/", "https://myaccount.google.com/"),
         listOf("https://accounts.google.com/", "https://www.google.com/", "https://google.com/", "https://myaccount.google.com/", "https://mail.google.com/",
-            "https://meet.google.com/", "https://docs.google.com/", "https://drive.google.com/", "https://accounts.youtube.com/", "https://www.youtube.com/"), 0xFF4285F4.toInt()),
-    MICROSOFT("Microsoft", "https://account.microsoft.com/",
-        setOf("ESTSAUTH", "ESTSAUTHPERSISTENT", "ESTSAUTHLIGHT", "MSPAuth", "RPSSecAuth", "MSPOK"),
-        listOf("https://login.microsoftonline.com/", "https://login.live.com/"),
-        listOf("https://login.microsoftonline.com/", "https://login.live.com/", "https://account.live.com/", "https://teams.microsoft.com/",
-            "https://outlook.office.com/", "https://www.office.com/", "https://live.com/", "https://microsoft.com/"), 0xFF2F2F2F.toInt()),
-    APPLE("Apple", "https://appleid.apple.com/sign-in",
-        setOf("myacinfo", "aidsp", "DSID"),
-        listOf("https://appleid.apple.com/", "https://idmsa.apple.com/"),
-        listOf("https://appleid.apple.com/", "https://idmsa.apple.com/", "https://www.icloud.com/"), 0xFF111111.toInt());
+            "https://meet.google.com/", "https://docs.google.com/", "https://drive.google.com/", "https://accounts.youtube.com/", "https://www.youtube.com/"), 0xFF4285F4.toInt());
 
     val key get() = name.lowercase()
 }
@@ -35,7 +26,7 @@ enum class WebProvider(
 enum class WebSessionState { NOT_CONNECTED, SESSION_ACTIVE, SIGNED_OUT }
 
 /** Which web providers each profile has connected, whether their session is still alive, and clearing one provider's session only. */
-class AccountSessionManager(private val prefs: SharedPreferences, private val engine: BrowserEngine, private val profiles: ProfileBook) {
+class AccountSessionManager(private val prefs: SharedPreferences, private val engine: BrowserEngine, private val profiles: ProfileRepository) {
     private fun key(profileId: String) = "web_accounts_$profileId"
     private fun jar(profileId: String) = profiles.engineProfile(profileId)
 

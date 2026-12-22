@@ -168,17 +168,22 @@ class OverlayHost(
         override fun engineName() = engine.name
         override fun appVersion() = this@OverlayHost.appVersion()
         override fun downloadCount() = session.store.downloads().size
-        override fun switchProfile(id: String) = session.switchProfile(id)
-        override fun addProfile(name: String) { session.addProfile(name) }
-        override fun renameProfile(id: String, name: String) { session.profiles.rename(id, name); session.listener.profileChanged() }
-        override fun removeProfile(id: String) = session.removeProfile(id)
-        override val webAccounts get() = session.accounts
-        override fun connectWeb(profileId: String, p: WebProvider) { session.connectWebFor(profileId, p) }
-        override fun disconnectWeb(profileId: String, p: WebProvider) { session.accounts.disconnect(profileId, p); session.profiles.setAccount(profileId, null); session.profiles.avatarFile(profileId).delete(); session.listener.profileChanged() }
-        override fun clearProfileSignIns(id: String) { session.signOutProfile(id); session.listener.profileChanged(); signals.toast("Signed out of every account in this profile") }
-        override val canSyncBookmarks get() = session.canSync()
-        override fun syncBookmarks(done: (String) -> Unit) = session.syncBookmarks(done)
+        // Switching closes the old profile's tabs, Settings included: bring Settings back so the page does not vanish under the tap.
+        override fun switchProfile(id: String) { session.switchProfile(id); openSettings(SettingsPage.Section.PROFILES) }
+        override fun showAddProfile() = session.showAddProfile()
+        override fun editProfile(id: String) = session.editProfile(id)
         override fun setProfileColor(id: String, color: Int) { session.profiles.setColor(id, color); session.listener.profileChanged() }
+        override fun removeProfile(id: String) = session.removeProfile(id)
+        override fun clearProfileData(id: String) = session.clearProfileData(id)
+        override val googleAvailable get() = session.googleAvailable
+        override fun signInProfile(id: String) = session.signIn(id)
+        override fun signOutProfile(id: String) { session.signOutProfile(id); signals.toast("Signed out. This profile is local again") }
+        override fun googleWebActive(id: String) = session.accounts.hasSession(id, WebProvider.GOOGLE)
+        override fun connectGoogleWeb(id: String) = session.connectWebFor(id)
+        override fun disconnectGoogleWeb(id: String) = session.disconnectWeb(id)
+        override val canSyncBookmarks get() = session.canSync()
+        override fun syncStatus(id: String) = session.syncStatus(id)
+        override fun syncBookmarks(done: (String) -> Unit) = session.syncBookmarks(done)
         override fun browseAsGuest() { session.browseAsGuest() }
         override fun openDownloads() { router.open(io.github.mackdex.browser.engine.InternalPage.DOWNLOADS) }
         override fun openAutofillSettings() {

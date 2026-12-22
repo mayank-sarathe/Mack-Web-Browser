@@ -36,18 +36,10 @@ class MarkDrawable(private val mark: BrandMark, private val paths: List<Path>) :
     override fun getIntrinsicHeight() = 96
 }
 
-/** Sign-in provider marks: Google uses its bundled icon; Microsoft's four squares and Apple's logo are plain geometry (Apple path: Simple Icons, CC0). */
+/** The Google mark (bundled icon) used by the profile UI. */
 object ProviderMarks {
-    private val APPLE = BrandMark("apple", 0, listOf(MarkPath("M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701", 0xFF111111.toInt())))
-    private val APPLE_DARK = BrandMark("apple_dark", 0, listOf(MarkPath(APPLE.paths[0].d, 0xFFFFFFFF.toInt())))
-    private val MS = BrandMark("microsoft", 0, listOf(
-        MarkPath("M2 2h9.500v9.500H2z", 0xFFF25022.toInt()), MarkPath("M12.500 2H22v9.500h-9.500z", 0xFF7FBA00.toInt()),
-        MarkPath("M2 12.500h9.500V22H2z", 0xFF00A4EF.toInt()), MarkPath("M12.500 12.500H22V22h-9.500z", 0xFFFFB900.toInt())))
-
     fun of(context: Context, p: WebProvider, dark: Boolean): Drawable? = when (p) {
         WebProvider.GOOGLE -> androidx.core.content.res.ResourcesCompat.getDrawable(context.resources, R.drawable.brand_google, null)
-        WebProvider.MICROSOFT -> BrandIcons.drawable(MS)
-        WebProvider.APPLE -> BrandIcons.drawable(if (dark) APPLE_DARK else APPLE)
     }
 }
 

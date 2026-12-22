@@ -37,7 +37,7 @@ class BrowserTabListener(
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
         if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
-        if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab); session.scraper.pageLoaded(tab) }
+        if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackdex.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackdex.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()
         if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {

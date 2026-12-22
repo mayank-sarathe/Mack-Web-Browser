@@ -28,7 +28,7 @@ class TabController(
     private val engine: BrowserEngine,
     private val model: TabsModel,
     private val pages: ViewGroup,
-    private val profiles: ProfileBook,
+    private val profiles: ProfileRepository,
     private val defaults: PageDefaults,
     private val thumbs: Thumbnails,
     private val home: HomePage,

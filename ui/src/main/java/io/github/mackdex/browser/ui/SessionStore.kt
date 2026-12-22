@@ -8,7 +8,7 @@ import io.github.mackdex.browser.engine.TabFlagsCodec
 import io.github.mackdex.browser.engine.UrlPolicy
 
 /** Saves the open tabs (and their groups) per profile, and brings them back. A guest session leaves nothing behind. */
-class SessionStore(private val prefs: SharedPreferences, private val model: TabsModel, private val profiles: ProfileBook) {
+class SessionStore(private val prefs: SharedPreferences, private val model: TabsModel, private val profiles: ProfileRepository) {
     private fun sk(base: String) = base + profiles.suffix()
     private fun ok(u: String) = InternalPage.isInternal(u) || (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK)
     private fun restorable(t: EngineTab) = !t.isPrivate && ok(t.url)

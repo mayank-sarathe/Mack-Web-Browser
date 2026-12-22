@@ -23,24 +23,22 @@ interface ProfileListener {
  * its sign-in, and the open tabs that belong to it. Switching profile saves the tabs, tears them down and brings the next profile's back.
  */
 class ProfileSession(
-    private val context: Context, private val prefs: SharedPreferences, private val engine: BrowserEngine, val profiles: ProfileBook,
+    private val context: Context, private val prefs: SharedPreferences, private val engine: BrowserEngine, val profiles: ProfileRepository,
     private val sites: SiteStore, private val shields: ShieldsRequestFilter, private val tabsCtl: TabController, private val model: TabsModel,
     private val session: SessionStore, private val signals: UiSignals, private val theme: ChromeTheme,
-    val accounts: AccountSessionManager,
+    val accounts: AccountSessionManager, private val avatars: AvatarLoader,
 ) {
     lateinit var listener: ProfileListener
     var store = BrowserStore(context, profiles.suffix())
         private set
-    var auth: AuthManager? = null
-    /** Reads the signed-in name, email and photo from the provider's account page and puts them on the active profile. */
-    val scraper = AccountScraper(profiles, accounts, { auth?.available(Provider.GOOGLE) == true }) { listener.profileChanged(); listener.refreshSettings() }
+    var auth: GoogleProfileAuth? = null
     private fun toast(t: String) = signals.toast(t)
 
     /** Bookmark sync with the signed-in Google account's private Drive folder. */
     private val drive = DriveSync { context as? android.app.Activity }
 
     /** True when the active profile is signed in with Google, the only account sync works with. */
-    fun canSync() = !profiles.isGuest && profiles.active.account.let { it != null && it.provider == Provider.GOOGLE.label && it.email.isNotBlank() }
+    fun canSync() = !profiles.isGuest && profiles.active.account?.email?.isNotBlank() == true
 
     /** [done] gets the result message. Only the active profile's bookmarks are synced; guests never are. */
     /** The active profile's New Tab shortcut tiles; set by the composition root once the New Tab store exists. */
@@ -53,7 +51,7 @@ class ProfileSession(
         drive.sync(email,
             local = { st.syncState().copy(shortcuts = newTabData?.shortcutSync(id) ?: io.github.mackdex.browser.engine.SyncSet.EMPTY) },
             apply = { s -> st.applySync(s); newTabData?.applyShortcutSync(id, s.shortcuts) },
-        ) { ok, msg -> if (ok) listener.profileChanged(); toast(msg); done(msg) }
+        ) { ok, msg -> if (ok) { prefs.edit { putLong("drive_sync_$id", System.currentTimeMillis()) }; listener.profileChanged() }; listener.refreshSettings(); toast(msg); done(msg) }
     }
 
     /** Site permissions and Shields modes belong to the active profile. */
@@ -62,6 +60,7 @@ class ProfileSession(
 
     /** Restores the active profile's tabs (or one home tab). */
     fun start(openIntent: () -> Boolean) {
+        avatars.retryMissing()
         scopeStores()
         restoreTabs()
         if (!openIntent() && model.tabs.isEmpty()) tabsCtl.openTab(null)
@@ -92,76 +91,128 @@ class ProfileSession(
         engine.flushCookies(); session.save(); tabsCtl.closeAll()
         engine.deletePrivateData()
         store = BrowserStore(context, "_guest").also { it.wipe() }
-        profiles.activate(ProfileBook.GUEST); wipeGuestScope()
+        profiles.activate(ProfileRepository.GUEST); wipeGuestScope()
         tabsCtl.openTab(null)
         listener.profileChanged()
         toast("Guest session. Nothing is saved.")
     }
 
-    /** The one identity sign-in: Google through the Android account sheet when configured, else the provider's browser flow. [newProfile] creates a profile for the account. */
-    fun signIn(prov: Provider, newProfile: Boolean) {
-        val target = if (newProfile || profiles.isGuest) null else profiles.activeId
-        val blocked = if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles) else null
-        if (blocked != null) toast(blocked)
-        else if (prov == Provider.GOOGLE && auth?.available(prov) == true) {
-            auth?.beginNativeGoogle(target) { id, msg -> if (id != null) { listener.profileChanged(); listener.refreshSettings() }; toast(msg.ifBlank { "Signed in" }) }
-        } else if (auth?.begin(prov, target) != true) toast("Could not open the ${prov.label} sign-in page") else toast("Finish signing in in your browser, then come back")
+    /** The avatar photo of a signed-in profile, or null for the monogram. */
+    fun activePhoto() = profiles.active.let { a -> profiles.avatarFile(a.id).takeIf { a.account != null && it.exists() && it.length() > 0 }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }
+
+    private fun lastSyncOf(id: String) = prefs.getLong("drive_sync_$id", 0L)
+
+    /** "Last synced 3 min ago", or "Never synced". */
+    fun syncStatus(id: String): String = lastSyncOf(id).let { t -> if (t <= 0L) "Never synced" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+
+    // ---- Google identity ----
+
+    val googleAvailable get() = auth?.available == true
+
+    /** The one sign-in. [target] null creates a profile for the account. Every outcome is visible: a toast for success and failure, silence only on cancel. */
+    fun signIn(target: String?) {
+        val a = auth
+        if (a == null || !a.available) { toast("Google sign-in is not set up in this build"); return }
+        if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
+        a.signIn(target) { r ->
+            when (r) {
+                is SignInOutcome.Success -> { listener.profileChanged(); listener.refreshSettings(); toast(r.message); if (target == null) switchProfile(r.profileId) }
+                SignInOutcome.Cancelled -> Unit
+                is SignInOutcome.Failure -> toast(r.message)
+            }
+        }
     }
 
-    /** Signs one profile out: its account, photo, refresh token and web-session markers and cookies. No other profile is touched. */
+    /** Signs the active (or given) profile in; from Guest a new profile is created for the account. */
+    fun signInActive() = signIn(if (profiles.isGuest) null else profiles.activeId)
+
+    /** Clears the account, photo and this profile's Google web session. No other profile is touched. */
     fun signOutProfile(id: String) {
-        auth?.signOut(id)
-        profiles.setAccount(id, null); profiles.avatarFile(id).delete()
+        auth?.signOut(id) ?: profiles.clearAccount(id, "user signed out")
         WebProvider.entries.forEach { accounts.disconnect(id, it) }
+        listener.profileChanged(); listener.refreshSettings()
     }
 
-    fun removeProfile(id: String) {
-        if (id == ProfileBook.DEFAULT) return
-        val p = profiles.all().firstOrNull { it.id == id } ?: return
-        AlertDialog.Builder(context).setTitle("Remove ${p.name}?")
-            .setMessage("Its bookmarks, history, cookies and logins on this device are deleted. This cannot be undone.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Remove") { _, _ ->
-                if (profiles.activeId == id) switchProfile(ProfileBook.DEFAULT)
-                val suffix = profiles.suffix(id)
-                BrowserStore(context, suffix).wipe()
-                prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix) }
-                context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
-                auth?.signOut(id); newTabData?.forget(id)
-                val gone = engine.deleteProfile(profiles.engineProfile(id))
-                accounts.forget(id); profiles.remove(id); listener.refreshSettings(); toast(if (gone) "Profile removed" else "Profile removed (web data is cleared on next start)")
-            }.show()
+    // ---- Google on the web (Meet, Gmail, Maps) in the profile's own cookie jar ----
+
+    fun connectWebFor(profileId: String) {
+        if (profiles.all().none { it.id == profileId }) { toast("That profile no longer exists"); return }
+        if (profileId != profiles.activeId || profiles.isGuest) switchProfile(profileId)
+        accounts.markConnected(profileId, WebProvider.GOOGLE)
+        tabsCtl.openTab(WebProvider.GOOGLE.loginUrl)
     }
 
-    /** Opens the provider's real sign-in page in a tab of the active profile. The session then lives in that profile's cookie jar. */
-    fun connectWebFor(profileId: String, p: WebProvider) { if (profileId != profiles.activeId || profiles.isGuest) switchProfile(profileId); connectWeb(p) }
+    fun disconnectWeb(profileId: String) { accounts.disconnect(profileId, WebProvider.GOOGLE); listener.refreshSettings(); toast("Google web session signed out of this profile only") }
 
-    fun connectWeb(p: WebProvider) {
-        if (profiles.isGuest) { toast("Guest sessions keep nothing. Create or pick a profile to connect ${p.label}."); return }
-        accounts.markConnected(profiles.activeId, p)
-        tabsCtl.openTab(p.loginUrl)
-    }
+    // ---- profile lifecycle ----
 
-    /** After a new profile is created: offer to connect an account right away. Everything can be skipped. */
-    fun offerConnect() {
+    /** The Chrome-style "Add profile" sheet: a name, a colour, and either Google or no account. */
+    fun showAddProfile() {
+        ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
         val kit = theme.kit
-        val col = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(4), kit.dp(16), 0) }
-        col.addView(kit.text("Sign in once and Meet, Teams, Docs and Drive open already signed in for ${profiles.active.name}. Android keeps this browser\u2019s sessions apart from Gmail and other apps, and each profile has its own.", 13f, kit.mute))
-        val dialog = kit.sheet("Connect an account", col, ok = "Skip", cancel = null) { true }
-        val googleNative = auth?.available(Provider.GOOGLE) == true
-        WebProvider.entries.forEach { p -> col.addView(kit.smallButton(if (p == WebProvider.GOOGLE && googleNative) "Sign in with Google" else "Connect ${p.label} Account", primary = true) { dialog.dismiss(); if (p == WebProvider.GOOGLE && googleNative) signIn(Provider.GOOGLE, false) else connectWeb(p) },
-            android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(40)).apply { topMargin = kit.dp(8) }) }
+        var color = ProfileRepository.COLORS[profiles.all().size % ProfileRepository.COLORS.size]
+        val (nameField, name) = kit.field("Name", "", "Profile ${profiles.all().size + 1}")
+        val body = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        body.addView(nameField)
+        body.addView(ProfileDialogs.colorDots(context, kit, color) { color = it })
+        val dialog = kit.sheet("Add profile", body, ok = "Continue without an account", cancel = "Cancel") {
+            val n = name.text.toString().trim().ifEmpty { "Profile ${profiles.all().size + 1}" }
+            val p = profiles.add(n); profiles.setColor(p.id, color); switchProfile(p.id); true
+        }
+        if (googleAvailable) body.addView(kit.smallButton("Sign in with Google", primary = true) {
+            dialog.dismiss()
+            signIn(null)
+        }, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(40)).apply { topMargin = kit.dp(14) })
         dialog.show()
     }
 
-    /** Creates a profile, switches to it and offers to connect an account. */
-    fun addProfile(name: String) {
-        ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
-        val p = profiles.add(name); switchProfile(p.id); offerConnect()
+    /** Rename and colour of one profile (the pencil on the card, Edit in Settings). Empty names are refused with a message. */
+    fun editProfile(id: String) {
+        val p = profiles.get(id) ?: run { toast("That profile no longer exists"); return }
+        val kit = theme.kit
+        var color = p.color
+        val (nameField, name) = kit.field("Name", p.name, "Name")
+        val body = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        body.addView(nameField)
+        body.addView(ProfileDialogs.colorDots(context, kit, color) { color = it })
+        kit.sheet("Edit profile", body, ok = "Save") {
+            if (!profiles.rename(id, name.text.toString())) { toast("The name can\u2019t be empty"); false }
+            else { profiles.setColor(id, color); listener.profileChanged(); listener.refreshSettings(); true }
+        }.show()
     }
 
-    /** The avatar photo of a signed-in profile, or null for the monogram. */
-    fun activePhoto() = profiles.active.let { a -> profiles.avatarFile(a.id).takeIf { a.account != null && it.exists() && it.length() > 0 }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }
+    fun removeProfile(id: String) {
+        val p = profiles.get(id) ?: return
+        if (!profiles.canRemove(id)) { toast(if (id == ProfileRepository.DEFAULT) "The Personal profile can\u2019t be deleted. Use Clear data instead." else "You can\u2019t delete the only profile"); return }
+        AlertDialog.Builder(context).setTitle("Delete ${p.name}?")
+            .setMessage("Its bookmarks, history, cookies, logins and photo on this device are deleted. This cannot be undone.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                if (profiles.activeId == id) switchProfile(ProfileRepository.DEFAULT)
+                val suffix = profiles.suffix(id)
+                BrowserStore(context, suffix).wipe()
+                prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id") }
+                context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
+                newTabData?.forget(id)
+                val gone = engine.deleteProfile(profiles.engineProfile(id))
+                accounts.forget(id); profiles.remove(id); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
+            }.show()
+    }
+
+    /** Bookmarks, history and cookies of one profile; the profile, its name and its Google account stay. */
+    fun clearProfileData(id: String) {
+        val p = profiles.get(id) ?: return
+        AlertDialog.Builder(context).setTitle("Clear data for ${p.name}?")
+            .setMessage("Bookmarks, history, cookies and site data of this profile are deleted. The profile and its Google account stay.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Clear") { _, _ ->
+                BrowserStore(context, profiles.suffix(id)).wipe()
+                engine.clearProfileData(profiles.engineProfile(id))
+                accounts.forget(id)
+                if (id == profiles.activeId) store = BrowserStore(context, profiles.suffix())
+                listener.profileChanged(); listener.refreshSettings(); toast("Data cleared for ${p.name}")
+            }.show()
+    }
 
     /** The profile card under [anchor]. [touch] and [toolbarTop] come from the chrome's current geometry. */
     fun showCard(host: View, anchor: View, touch: Boolean, toolbarTop: Int) {
@@ -169,16 +220,32 @@ class ProfileSession(
         val vis = Rect(); host.getWindowVisibleDisplayFrame(vis)
         val loc = IntArray(2); anchor.getLocationOnScreen(loc)
         val room = if (touch) loc[1] - vis.top - kit.dp(12) else vis.bottom - (loc[1] + anchor.height) - kit.dp(56)
-        ProfileCard(context, kit).show(host, anchor, profiles, auth, accounts, touch, (host.height - toolbarTop).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
+        ProfileCard(context, kit).show(host, anchor, profiles, googleAvailable, canSync(), syncStatus(profiles.activeId), touch, (host.height - toolbarTop).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
             onSwitch = { switchProfile(it) },
-            onNewLocal = { kit.prompt("New local profile", "") { n -> addProfile(n) } },
+            onEdit = { editProfile(profiles.activeId) },
+            onAdd = { showAddProfile() },
             onGuest = { browseAsGuest() },
             onManage = { listener.openSettings(SettingsPage.Section.PROFILES) }, // mackdex://settings#profiles
-            onSignIn = { prov, newProfile -> signIn(prov, newProfile) },
-            onSignOut = { val id = profiles.activeId; signOutProfile(id); listener.profileChanged(); listener.refreshSettings(); toast("Signed out. This profile is local again") },
-            onConnectWeb = { connectWeb(it) },
-            onDisconnectWeb = { p -> accounts.disconnect(profiles.activeId, p); listener.profileChanged(); toast("${p.label} signed out of this profile only") },
+            onSignIn = { signInActive() },
+            onSignOut = { signOutProfile(profiles.activeId); toast("Signed out. This profile is local again") },
+            onSync = { syncBookmarks() },
             onTile = { when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } },
         ))
+    }
+}
+
+/** Small pieces shared by the profile dialogs. */
+object ProfileDialogs {
+    /** A row of colour dots; the picked one gets a ring. [onPick] gets the colour. */
+    fun colorDots(context: Context, kit: Kit, selected: Int, onPick: (Int) -> Unit): View {
+        val row = android.widget.LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(6), 0, 0) }
+        val dots = ArrayList<View>()
+        fun paint(sel: Int) = dots.forEachIndexed { i, d -> d.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(ProfileRepository.COLORS[i]); if (ProfileRepository.COLORS[i] == sel) setStroke(kit.dp(3), kit.ink) } }
+        ProfileRepository.COLORS.forEachIndexed { i, c ->
+            val d = View(context).apply { isClickable = true; isFocusable = true; contentDescription = "Colour ${i + 1}"; setOnClickListener { paint(c); onPick(c) } }
+            dots += d; row.addView(d, android.widget.LinearLayout.LayoutParams(kit.dp(32), kit.dp(32)).apply { marginEnd = kit.dp(10) })
+        }
+        paint(selected)
+        return row
     }
 }

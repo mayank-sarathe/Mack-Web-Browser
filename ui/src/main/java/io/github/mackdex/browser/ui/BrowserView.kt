@@ -113,8 +113,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     // ---- public API (used by MainActivity) ----
 
-    /** Sign-in settings come from the app (read from oauth.properties at build time). */
-    fun setOAuth(googleWebClientId: String, cfg: OAuthConfig) { c.profileSession.auth = AuthManager(context, cfg, c.secure, c.profiles, NativeCredentialManager({ context as? android.app.Activity }, googleWebClientId)) }
+    /** The Google web client ID (from oauth.properties at build time) turns on "Sign in with Google" through Android's account sheet. */
+    fun setGoogleWebClientId(googleWebClientId: String) {
+        c.profileSession.auth = GoogleProfileAuth({ GoogleProfileAuth.activityOf(context) }, googleWebClientId, c.profiles, c.avatars) { android.util.Log.i("GoogleAuth", it) }
+    }
 
     /** Tells the view how it was started: from MackDex (pins desktop chrome) and the optional MackDex layout name. */
     fun setLaunchContext(fromMackDex: Boolean, layoutKey: String?) {
@@ -132,14 +134,6 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
     fun handleIntent(intent: Intent?): Boolean {
-        val a = c.profileSession.auth
-        if (a != null && a.isRedirect(intent?.data)) {
-            a.handleRedirect(intent!!.data!!) { id, msg ->
-                signals.toast(msg)
-                if (id != null) { refreshProfileButton(); overlays.settings.refresh(); if (c.profiles.activeId != id && !c.profiles.isGuest && c.profiles.all().any { it.id == id }) c.profileSession.switchProfile(id) }
-            }
-            return true
-        }
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
         if (!UrlPolicy.isNavigable(uri) || uri == UrlPolicy.BLANK) return false
         tabs.openTab(uri)

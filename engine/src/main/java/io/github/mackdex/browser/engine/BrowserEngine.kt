@@ -26,6 +26,9 @@ interface BrowserEngine {
     /** Deletes a named profile's cookies, storage and cache. Refused (returns false) while a tab still uses it. */
     fun deleteProfile(name: String): Boolean
 
+    /** Deletes cookies and site storage of one profile but keeps the profile itself. */
+    fun clearProfileData(profile: String) {}
+
     /** Writes cookies to disk now, for [profile] or (null) every profile. Chromium otherwise flushes on a timer and can lose a fresh sign-in. */
     fun flushCookies(profile: String? = null) {}
 

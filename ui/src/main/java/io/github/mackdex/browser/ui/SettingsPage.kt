@@ -15,7 +15,7 @@ import io.github.mackdex.browser.shields.ShieldsMode
 
 /** Everything the settings page reads or changes. Implemented by the browser view. */
 interface SettingsHost {
-    val profiles: ProfileBook
+    val profiles: ProfileRepository
     val sites: SiteStore
     val search: SearchBook
     var shieldsDefault: ShieldsMode
@@ -45,17 +45,21 @@ interface SettingsHost {
     fun downloadCount(): Int
 
     fun switchProfile(id: String)
-    fun addProfile(name: String)
-    fun renameProfile(id: String, name: String)
-    fun removeProfile(id: String)
-    val webAccounts: AccountSessionManager
-    fun connectWeb(profileId: String, p: WebProvider)
-    fun disconnectWeb(profileId: String, p: WebProvider)
-    fun clearProfileSignIns(id: String)
-    /** True when the active profile is signed in with Google, so bookmark sync is possible. */
-    val canSyncBookmarks: Boolean
-    fun syncBookmarks(done: (String) -> Unit)
+    fun showAddProfile()
+    fun editProfile(id: String)
     fun setProfileColor(id: String, color: Int)
+    fun removeProfile(id: String)
+    fun clearProfileData(id: String)
+    val googleAvailable: Boolean
+    fun signInProfile(id: String)
+    fun signOutProfile(id: String)
+    fun googleWebActive(id: String): Boolean
+    fun connectGoogleWeb(id: String)
+    fun disconnectGoogleWeb(id: String)
+    /** Bookmark sync works for the active profile when it is signed in with Google. */
+    val canSyncBookmarks: Boolean
+    fun syncStatus(id: String): String
+    fun syncBookmarks(done: (String) -> Unit)
     fun browseAsGuest()
 
     fun openDownloads()
@@ -307,38 +311,41 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
 
     private fun profileEntries(): List<Entry> {
         val out = ArrayList<Entry>()
-        out += Entry("local only no sync account") { note("Profiles live on this device. Signing in with Google, Microsoft or Apple adds your name, email and photo to a profile; nothing is uploaded unless you press Sync now, which stores them in a private folder of your own Google Drive that only this app can read. Each profile keeps its own cookies, logins, history, bookmarks, tabs, Shields modes and site permissions.") }
-        for (p in host.profiles.all()) out += Entry("profile ${p.name} ${p.account?.email.orEmpty()} account google microsoft apple sign in rename avatar color clear remove switch") {
+        out += Entry("add new profile") {
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(4), 0, kit.dp(4), kit.dp(8)) }
+            row.addView(kit.text("Each profile keeps its own cookies, logins, history, bookmarks, tabs and Shields modes. Google is the only account that signs a profile in; Sync stores bookmarks in a private folder of your own Google Drive.", 12.5f, kit.mute), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(kit.smallButton("+ Add profile", primary = true) { host.showAddProfile() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)).apply { marginStart = kit.dp(12) })
+            row
+        }
+        for (p in host.profiles.all()) out += Entry("profile ${p.name} ${p.account?.email.orEmpty()} google sign in out rename color clear delete switch sync") {
             val active = host.profiles.activeId == p.id && !host.profiles.isGuest
+            val acct = p.account
             val box = kit.card()
-            box.addView(kit.row(kit.profileAvatar(p.name, p.color, host.profiles.avatarFile(p.id), 40, if (p.account != null) p.color else 0), p.name,
-                (if (active) "Current profile" else "Profile") + (p.account?.let { " · ${it.provider} · ${it.email.ifBlank { it.name }}" } ?: " · Not signed in"),
-                if (active) kit.text("Active", 12f, kit.accent, true) else null))
+            box.addView(kit.row(kit.profileAvatar(p.name, p.color, host.profiles.avatarFile(p.id), 40, if (acct != null) p.color else 0), p.name,
+                if (acct != null) "Google \u00b7 ${acct.email}" else "Local profile",
+                if (active) kit.badge("Active", kit.accent, kit.accentSoft) else null))
+            // colour dots: tapping one changes the profile colour at once
+            box.addView(LinearLayout(context).apply { setPadding(kit.dp(12), 0, kit.dp(12), kit.dp(10)); addView(ProfileDialogs.colorDots(context, kit, p.color) { c -> host.setProfileColor(p.id, c); refresh() }) })
             box.addView(kit.hairline(12))
-            WebProvider.entries.forEach { wp ->
-                val on = host.webAccounts.state(p.id, wp) == WebSessionState.SESSION_ACTIVE
-                val mark = android.widget.ImageView(context).apply { setImageDrawable(ProviderMarks.of(context, wp, kit.dark)); layoutParams = LinearLayout.LayoutParams(kit.dp(24), kit.dp(24)) }
-                box.addView(kit.row(mark, if (on) "${wp.label} connected" else "${wp.label} not connected", if (on) "Signed in on this profile only" else "Opens ${wp.label}\u2019s real sign-in page in this profile",
-                    if (on) kit.smallButton("Disconnect", danger = true) { host.disconnectWeb(p.id, wp); refresh() } else kit.smallButton("Connect", primary = true) { host.connectWeb(p.id, wp) }))
-            }
-            if (active && host.canSyncBookmarks) {
-                box.addView(kit.hairline(12))
-                val sub = kit.text("", 12f, kit.mute)
-                box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks and shortcuts with Google Drive", "Stored in this app's private Drive folder, visible to no one else",
-                    kit.smallButton("Sync now", primary = true) { host.syncBookmarks { refresh() } }))
-            }
+            // Google account (the profile's identity)
+            if (acct != null) box.addView(kit.row(kit.icon("user", kit.ok), "Google account connected", acct.displayName.ifBlank { acct.email }, kit.smallButton("Sign out", danger = true) { host.signOutProfile(p.id); refresh() }))
+            else box.addView(kit.row(kit.icon("user", kit.mute), "Not signed in", if (host.googleAvailable) "Sign in to show your Google name and photo" else "Google sign-in is not set up in this build",
+                kit.smallButton("Sign in with Google", primary = true) { host.signInProfile(p.id) }))
+            if (active && host.canSyncBookmarks) box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks and shortcuts", host.syncStatus(p.id), kit.smallButton("Sync now", primary = true) { host.syncBookmarks { refresh() } }))
+            // Google on the web (cookie jar of this profile only): subtle, optional
+            val web = host.googleWebActive(p.id)
+            box.addView(kit.row(kit.icon("meet", kit.faint, 20), if (web) "Google on the web: signed in" else "Google on the web (Meet, Gmail, Maps)", if (web) "Stays in this profile only" else "Optional \u00b7 opens Google\u2019s sign-in page in this profile",
+                if (web) kit.smallButton("Disconnect", danger = true) { host.disconnectGoogleWeb(p.id); refresh() } else kit.smallButton("Sign in") { host.connectGoogleWeb(p.id) }))
             box.addView(kit.hairline(12))
             val acts = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), kit.dp(8), kit.dp(12), kit.dp(10)) }
             fun add(v: View) { acts.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginEnd = kit.dp(6) }) }
             if (!active) add(kit.smallButton("Switch", primary = true) { host.switchProfile(p.id); refresh() })
-            add(kit.smallButton("Rename") { host.prompt("Rename profile", p.name) { n -> host.renameProfile(p.id, n); refresh() } })
-            add(kit.smallButton("Color") { val cs = ProfileBook.COLORS; host.setProfileColor(p.id, cs[(cs.indexOf(p.color) + 1) % cs.size]); refresh() })
-            add(kit.smallButton("Clear sign-ins", danger = true) { host.clearProfileSignIns(p.id); refresh() })
-            if (p.id != ProfileBook.DEFAULT && !active) add(kit.smallButton("Remove", danger = true) { host.removeProfile(p.id); refresh() })
+            add(kit.smallButton("Rename") { host.editProfile(p.id) })
+            add(kit.smallButton("Clear data", danger = true) { host.clearProfileData(p.id) })
+            add(kit.smallButton("Delete", danger = true) { host.removeProfile(p.id) }.apply { if (!host.profiles.canRemove(p.id)) alpha = .4f })
             box.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(acts) })
             box
         }
-        out += Entry("add new profile") { kit.row(kit.icon("userAdd", kit.accent), "Add profile", "A separate set of cookies, logins and bookmarks", chevron()) { host.prompt("New profile", "") { n -> host.addProfile(n); refresh() } } }
         out += Entry("guest browse as guest ephemeral private") { kit.row(kit.icon("guest", kit.mute), "Browse as guest", "Nothing is kept when you leave the guest session", chevron()) { host.browseAsGuest() } }
         return out
     }

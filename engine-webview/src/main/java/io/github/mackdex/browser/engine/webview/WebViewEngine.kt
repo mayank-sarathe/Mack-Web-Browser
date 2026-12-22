@@ -81,6 +81,12 @@ class WebViewEngine(
         } catch (e: IllegalStateException) { false }
     }
 
+    override fun clearProfileData(profile: String) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+        ProfileStore.getInstance().getProfile(profile)?.let { p -> p.cookieManager.removeAllCookies(null); p.cookieManager.flush(); p.webStorage.deleteAllData() }
+        liveTabs.filter { it.profile == profile }.forEach { it.clearCache() }
+    }
+
     override fun cookiesFor(url: String, profile: String): String? =
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
             ProfileStore.getInstance().getProfile(profile)?.cookieManager?.getCookie(url)

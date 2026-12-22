@@ -40,10 +40,11 @@ class BrowserComponent(
     val theme = ChromeTheme(context, prefs)
     val layoutPrefs = LayoutPrefs(prefs)
     val model: TabsModel = DefaultTabsModel(TabGroups())
-    val profiles = ProfileBook(context)
+    val profiles = ProfileRepository.of(context)
     val sites = SiteStore(context)
     val search = SearchBook(context)
-    val secure = SecureStore(context)
+    /** Photos of Google-signed-in profiles; a failed download is retried on the next launch and when the network returns. */
+    val avatars = AvatarLoader(profiles, log = { android.util.Log.i("Avatar", it) }).also { context.deleteSharedPreferences("secure_tokens"); it.watchNetwork(context) }
     val defaults = PageDefaults(prefs, model, signals)
     val home = HomePage(context, theme)
 
@@ -53,7 +54,7 @@ class BrowserComponent(
     val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
     val sessionStore = SessionStore(prefs, model, profiles)
     val accounts = AccountSessionManager(context.getSharedPreferences("web_accounts", Context.MODE_PRIVATE), engine, profiles)
-    val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme, accounts)
+    val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme, accounts, avatars)
     val pageActions = PageActions(model, profileSession, home, signals)
 
     // ---- screen sharing ----

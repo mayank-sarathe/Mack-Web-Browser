@@ -22,9 +22,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import io.github.mackdex.browser.ui.BrowserHost
 import io.github.mackdex.browser.ui.BrowserComponent
 import io.github.mackdex.browser.ui.BrowserView
-import io.github.mackdex.browser.ui.OAuthConfig
-import io.github.mackdex.browser.ui.Provider
-import io.github.mackdex.browser.ui.ProviderConfig
 
 class MainActivity : AppCompatActivity(), BrowserHost {
     private lateinit var browser: BrowserView
@@ -87,11 +84,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         val shields = ShieldsRequestFilter(this)
         val engine = WebViewEngine(this, shields, BrowserComponent.bridges())
         browser = BrowserComponent(this, engine, this, shields, UserscriptStore(this)).build()
-        browser.setOAuth(BuildConfig.OAUTH_GOOGLE_WEB_CLIENT_ID, OAuthConfig(mapOf(
-            Provider.GOOGLE to ProviderConfig(BuildConfig.OAUTH_GOOGLE_CLIENT_ID, BuildConfig.OAUTH_GOOGLE_REDIRECT_URI),
-            Provider.MICROSOFT to ProviderConfig(BuildConfig.OAUTH_MICROSOFT_CLIENT_ID, BuildConfig.OAUTH_MICROSOFT_REDIRECT_URI),
-            Provider.APPLE to ProviderConfig(BuildConfig.OAUTH_APPLE_CLIENT_ID, BuildConfig.OAUTH_APPLE_REDIRECT_URI, BuildConfig.OAUTH_APPLE_SECRET, BuildConfig.OAUTH_APPLE_SCHEME),
-        )))
+        browser.setGoogleWebClientId(BuildConfig.OAUTH_GOOGLE_WEB_CLIENT_ID)
         setContentView(browser)
         ViewCompat.setOnApplyWindowInsetsListener(browser) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())

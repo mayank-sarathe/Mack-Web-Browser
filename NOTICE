@@ -1,0 +1,14 @@
+MackDex Browser
+Copyright (C) 2026 the MackDex contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3, or (at your option) any
+later version. It is distributed WITHOUT ANY WARRANTY. See LICENSE.
+
+Companion app: MackDex (io.github.mackdex), itself based on Smart Dock 1.15.0
+(axel358 and contributors, GPL-3, https://github.com/axel358/smartdock).
+
+Ideas and, where stated in the source headers, code adapted from:
+  Brave (brave-core, brave-browser, adblock-rust), MPL-2.0, https://github.com/brave
+  Files copied from MPL-2.0 projects keep their original MPL headers. Brave names
+  and logos are not used.

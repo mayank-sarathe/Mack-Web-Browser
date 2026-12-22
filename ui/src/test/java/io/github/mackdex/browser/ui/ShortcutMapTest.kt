@@ -8,6 +8,14 @@ import org.junit.Test
 class ShortcutMapTest {
     private fun r(k: Int, ctrl: Boolean = false, shift: Boolean = false, alt: Boolean = false) = ShortcutMap.resolve(k, ctrl, shift, alt)
 
+    @Test fun printScreenshotAndPip() {
+        assertEquals(Command.PRINT, r(KeyEvent.KEYCODE_P, ctrl = true))
+        assertEquals(Command.SCREENSHOT, r(KeyEvent.KEYCODE_S, ctrl = true, shift = true))
+        assertEquals(Command.PICTURE_IN_PICTURE, r(KeyEvent.KEYCODE_P, ctrl = true, alt = true))
+        assertEquals(Command.PIN_TAB, r(KeyEvent.KEYCODE_P, ctrl = true, shift = true))
+        assertNull(r(KeyEvent.KEYCODE_S, ctrl = true)); assertNull(r(KeyEvent.KEYCODE_P))
+    }
+
     @Test fun ctrlShortcuts() {
         assertEquals(Command.NEW_TAB, r(KeyEvent.KEYCODE_T, ctrl = true))
         assertEquals(Command.CLOSE_TAB, r(KeyEvent.KEYCODE_W, ctrl = true))
@@ -51,7 +59,7 @@ class ShortcutMapTest {
         assertEquals(Command.DUPLICATE_TAB, r(KeyEvent.KEYCODE_E, ctrl = true, shift = true))
         assertEquals(Command.MUTE_TAB, r(KeyEvent.KEYCODE_M, ctrl = true))
         assertEquals(Command.DEVICE_MODE, r(KeyEvent.KEYCODE_M, ctrl = true, shift = true))
-        assertNull(r(KeyEvent.KEYCODE_P, ctrl = true))
+        assertEquals(Command.PRINT, r(KeyEvent.KEYCODE_P, ctrl = true)) // Ctrl+P is Print since Step 4; pinning needs Shift
     }
 
     @Test fun contextMenuKeys() {

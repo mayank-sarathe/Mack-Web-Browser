@@ -15,4 +15,7 @@ interface BrowserHost {
 
     /** Hides or shows the system bars for full-screen video. */
     fun setFullscreen(on: Boolean)
+
+    /** Floats the window as Picture-in-Picture with this aspect ratio. False when the system refuses. */
+    fun enterPictureInPicture(width: Int, height: Int): Boolean = false
 }

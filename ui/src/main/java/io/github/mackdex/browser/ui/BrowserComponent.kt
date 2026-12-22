@@ -60,7 +60,8 @@ class BrowserComponent(
 
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals)
-    val downloads = DownloadController(context, engine, { profileSession.store }, signals)
+    val mediaSaver = MediaSaver(context)
+    val downloads = DownloadController(context, engine, { profileSession.store }, signals, mediaSaver)
 
     // ---- full-page tools and the site cards ----
     val overlays = OverlayHost(context, theme, prefs, engine, host, shields, sites, search, model, tabs, thumbs, { share.sharingTab }, profileSession, defaults, layoutPrefs, signals, policy)
@@ -115,11 +116,17 @@ class BrowserComponent(
     )).also { sidebarRef = it }
 
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
+    /** The chrome's root view, set by [build]; floating bits (the action pill) anchor to it. */
+    var rootView: android.view.View? = null
+    val capture = CaptureController(context, model, mediaSaver, signals)
+    val media = MediaController(model, host, signals)
+    val pill = ActionPill(context, theme, signals.ui) { rootView }
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */
     fun build(): BrowserView {
         val view = BrowserView(context, this)
+        rootView = view
         // The cycles, closed exactly once:
         tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, pages) { view }
             .also { view.tabListener = it }

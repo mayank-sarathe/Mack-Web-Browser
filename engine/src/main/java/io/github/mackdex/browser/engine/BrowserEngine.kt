@@ -179,6 +179,12 @@ interface EngineTab {
     /** How far the page is scrolled, in view pixels, for reopening a closed tab where it was. */
     val scrollOffset: Int get() = 0
 
+    /** A print adapter for Android's Print / Save as PDF dialog, or null when the engine cannot print. */
+    fun printAdapter(jobName: String): android.print.PrintDocumentAdapter? = null
+
+    /** Height of the whole page in view pixels (full-page screenshots). 0 when unknown. */
+    val contentHeightPx: Int get() = 0
+
     /** Runs JavaScript in the current page (userscripts). Fire and forget. */
     fun runScript(js: String)
 

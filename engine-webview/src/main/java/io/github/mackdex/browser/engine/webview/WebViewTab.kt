@@ -142,7 +142,7 @@ internal class WebViewTab(
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
-            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
+            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
         bridges.forEach { installBridge(it) }
     }
 
@@ -191,6 +191,11 @@ internal class WebViewTab(
         if (isSleeping || destroyed) return
         webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = !isMuted && (r?.trim('"')?.toIntOrNull() ?: 0) > 0 }
     }
+
+    override fun printAdapter(jobName: String) = if (isSleeping || destroyed) null else webView.createPrintDocumentAdapter(jobName)
+
+    @Suppress("DEPRECATION")
+    override val contentHeightPx: Int get() = if (isSleeping || destroyed) 0 else (webView.contentHeight * webView.scale).toInt()
 
     override val scrollOffset: Int get() = if (isSleeping || destroyed) 0 else webView.scrollY
 
@@ -531,3 +536,8 @@ internal class WebViewTab(
  */
 private const val GEO_JS = "try{var g=navigator.geolocation;if(g){var gc=g.getCurrentPosition.bind(g),wp=g.watchPosition.bind(g);var fix=function(o){o=Object.assign({},o||{});o.enableHighAccuracy=true;if(o.maximumAge===undefined)o.maximumAge=0;if(!o.timeout)o.timeout=30000;return o};Object.defineProperty(g,'getCurrentPosition',{value:function(s,e,o){return gc(s,e,fix(o))},configurable:true});Object.defineProperty(g,'watchPosition',{value:function(s,e,o){return wp(s,e,fix(o))},configurable:true})}}catch(e){}"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"
+
+/** Remembers the `download` attribute of the last anchor that was clicked (by the user or by script) so a blob: or data: download keeps its file name. */
+private const val DL_JS = "try{(function(){function rec(a){try{if(a&&a.hasAttribute&&a.hasAttribute('download')){window.__mdxDl=a.getAttribute('download')||'';window.__mdxDlAt=Date.now()}}catch(e){}}" +
+    "var c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){rec(this);return c.apply(this,arguments)};" +
+    "document.addEventListener('click',function(e){var t=e.target;while(t&&t!==document){if(t.tagName==='A'){rec(t);break}t=t.parentNode}},true)})()}catch(e){}"

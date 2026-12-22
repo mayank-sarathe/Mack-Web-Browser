@@ -6,7 +6,7 @@ import android.view.KeyEvent
 enum class Command {
     NEW_TAB, NEW_PRIVATE_TAB, CLOSE_TAB, NEXT_TAB, PREVIOUS_TAB, TAB_SWITCHER, SIDEBAR, SPLIT_VIEW,
     RELOAD, FIND, BOOKMARK, HISTORY, DOWNLOADS, FOCUS_OMNIBOX, COPY_COORDINATES, SHIELDS,
-    REOPEN_TAB, DUPLICATE_TAB, PIN_TAB, MUTE_TAB, CONTEXT_MENU, DEVTOOLS, ELEMENT_PICKER, DEVICE_MODE, TASK_MANAGER, SETTINGS, CLEAR_DATA,
+    PRINT, SCREENSHOT, PICTURE_IN_PICTURE, REOPEN_TAB, DUPLICATE_TAB, PIN_TAB, MUTE_TAB, CONTEXT_MENU, DEVTOOLS, ELEMENT_PICKER, DEVICE_MODE, TASK_MANAGER, SETTINGS, CLEAR_DATA,
     ZOOM_IN, ZOOM_OUT, ZOOM_RESET, BACK, FORWARD, HOME, ESCAPE,
 }
 
@@ -19,7 +19,8 @@ object ShortcutMap {
         if (keyCode == KeyEvent.KEYCODE_M && ctrl && !shift) return Command.MUTE_TAB
         if (ctrl) return when (keyCode) {
             KeyEvent.KEYCODE_T -> if (shift) Command.REOPEN_TAB else Command.NEW_TAB
-            KeyEvent.KEYCODE_P -> if (shift) Command.PIN_TAB else null
+            KeyEvent.KEYCODE_P -> if (alt) Command.PICTURE_IN_PICTURE else if (shift) Command.PIN_TAB else Command.PRINT
+            KeyEvent.KEYCODE_S -> if (shift) Command.SCREENSHOT else null
             KeyEvent.KEYCODE_E -> if (shift) Command.DUPLICATE_TAB else null
             KeyEvent.KEYCODE_N -> if (shift) Command.NEW_PRIVATE_TAB else null
             KeyEvent.KEYCODE_K -> Command.SHIELDS

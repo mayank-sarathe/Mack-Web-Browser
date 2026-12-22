@@ -7,12 +7,20 @@ import org.json.JSONObject
 /** Bookmarks (max 300), history (max 200) and download records (max 50), kept as JSON in app-private preferences. */
 class BrowserStore(context: Context, suffix: String = "") {
     data class Entry(val title: String, val url: String, val time: Long = 0L)
-    data class Download(val id: Long, val name: String, val url: String)
+    /** [kind] is http, blob or data. [state] is a [io.github.mackdex.browser.engine.DownloadState] name. [uri] is the MediaStore entry once saved. */
+    data class Download(
+        val id: Long, val name: String, val url: String, val kind: String = "http", val mime: String? = null, val state: String = "COMPLETED",
+        val done: Long = 0, val total: Long = -1, val uri: String? = null, val etag: String? = null, val profile: String = "default",
+        val ua: String? = null, val error: String? = null, val priv: Boolean = false,
+    )
 
     private val prefs = context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE)
     private val bookmarks = load("bookmarks") { Entry(it.getString("t"), it.getString("u")) }
     private val history = load("history") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L)) }
-    private val downloads = load("downloads") { Download(it.getLong("i"), it.getString("n"), it.getString("u")) }
+    private val downloads = load("downloads2") { Download(
+        it.getLong("i"), it.getString("n"), it.getString("u"), it.optString("k", "http"), it.optString("m").ifBlank { null }, it.optString("s", "COMPLETED"),
+        it.optLong("d"), it.optLong("t", -1), it.optString("r").ifBlank { null }, it.optString("e").ifBlank { null }, it.optString("p", "default"),
+        it.optString("a").ifBlank { null }, it.optString("x").ifBlank { null }) }
 
     fun bookmarks(): List<Entry> = bookmarks.toList()
     fun history(): List<Entry> = history.toList()
@@ -61,16 +69,20 @@ class BrowserStore(context: Context, suffix: String = "") {
         save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }; return n
     }
 
-    fun addDownload(id: Long, name: String, url: String) {
-        downloads.add(0, Download(id, name, url))
-        while (downloads.size > MAX_DOWNLOADS) downloads.removeAt(downloads.lastIndex)
-        save("downloads", downloads) { JSONObject().put("i", it.id).put("n", it.name).put("u", it.url) }
+    private fun saveDownloads() = save("downloads2", downloads) {
+        JSONObject().put("i", it.id).put("n", it.name).put("u", it.url).put("k", it.kind).put("m", it.mime ?: "").put("s", it.state).put("d", it.done)
+            .put("t", it.total).put("r", it.uri ?: "").put("e", it.etag ?: "").put("p", it.profile).put("a", it.ua ?: "").put("x", it.error ?: "")
     }
 
-    fun removeDownload(id: Long) {
-        downloads.removeAll { it.id == id }
-        save("downloads", downloads) { JSONObject().put("i", it.id).put("n", it.name).put("u", it.url) }
+    /** Adds a download record, or replaces the one with the same id. */
+    fun putDownload(d: Download) {
+        val i = downloads.indexOfFirst { it.id == d.id }
+        if (i >= 0) downloads[i] = d else downloads.add(0, d)
+        while (downloads.size > MAX_DOWNLOADS) downloads.removeAt(downloads.lastIndex)
+        saveDownloads()
     }
+
+    fun removeDownload(id: Long) { downloads.removeAll { it.id == id }; saveDownloads() }
 
     private fun <T> load(key: String, parse: (JSONObject) -> T): MutableList<T> {
         val out = ArrayList<T>()

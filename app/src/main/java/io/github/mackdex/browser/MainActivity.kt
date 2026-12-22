@@ -62,8 +62,24 @@ class MainActivity : AppCompatActivity(), BrowserHost {
 
     override fun setFullscreen(on: Boolean) {
         val c = WindowInsetsControllerCompat(window, window.decorView)
+        window.attributes = window.attributes.also { it.layoutInDisplayCutoutMode = if (on) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT }
         if (on) { c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()); c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
         else c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun enterPictureInPicture(width: Int, height: Int): Boolean = try {
+        val w = width.coerceAtLeast(1); val h = height.coerceAtLeast(1)
+        // Android only accepts ratios between 1:2.39 and 2.39:1.
+        val ratio = (w.toFloat() / h).coerceIn(0.42f, 2.39f)
+        val r = android.util.Rational((ratio * 1000).toInt(), 1000)
+        enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(r).build())
+    } catch (_: Exception) { false }
+
+    override fun onUserLeaveHint() { super.onUserLeaveHint(); if (::browser.isInitialized) browser.onUserLeaveHint() }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (::browser.isInitialized) browser.onPictureInPictureModeChanged(isInPictureInPictureMode)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +116,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = browser.handleKey(event) || super.dispatchKeyEvent(event)
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); browser.onTrimMemory(level) }
-    override fun onPause() { browser.onPause(); super.onPause() }
+    override fun onPause() { browser.onPause(isInPictureInPictureMode); super.onPause() }
     override fun onStop() { browser.onStop(); super.onStop() }
     override fun onResume() { super.onResume(); browser.onResume() }
     override fun onDestroy() { browser.destroy(); super.onDestroy() }

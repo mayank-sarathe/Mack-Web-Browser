@@ -49,7 +49,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     // ---- views the shell owns ----
     private val toolbar = ToolbarView(context, theme, c.omnibox, this)
-    private val menu = MainMenu(context, theme, c.engine, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, signals, { this }, { this }, this)
+    private val menu = MainMenu(context, theme, c.engine, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, signals, { this }, { this }, this, c.capture, c.media)
     private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val body = FrameLayout(context)
     private val customHost = FrameLayout(context).apply { setBackgroundColor(Color.BLACK); isVisible = false } // video letterbox: black in both themes
@@ -80,10 +80,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         signals.refreshStrip = { refreshStrip() }
         signals.refreshToolbar = { force -> refreshToolbar(force) }
         signals.renderPanel = { c.sidebar.render() }
+        signals.showPill = { t, a -> c.pill.show(t, a) }
         signals.applyLayout = { applyLayout() }
         signals.applyPagesFrame = { overlays.applyPagesFrame(c.pages) }
         signals.layoutPanes = { c.split.layout() }
         c.profiles.avatarChanged = { refreshProfileButton() }
+        c.media.onChromeVisible = { setPipChrome(it) }
         c.split.canSplit = { layout?.canSplit == true }
         c.search.onChange = { c.omnibox.refreshEngineUi() }
         theme.onChange { restyleAll() }
@@ -158,6 +160,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             Command.TASK_MANAGER -> { overlays.toggleTaskManager(); true }
             Command.RELOAD -> { tab?.reload(); true }
             Command.NEW_TAB -> { tabs.openTab(null); true }
+            Command.PRINT -> { c.capture.print(); true }
+            Command.SCREENSHOT -> { c.capture.screenshot(); true }
+            Command.PICTURE_IN_PICTURE -> { c.media.enterPip(); true }
             Command.REOPEN_TAB -> { tabs.reopenClosed(); true }
             Command.DUPLICATE_TAB -> { tab?.let { tabs.duplicate(it) }; true }
             Command.PIN_TAB -> { tab?.let { tabs.togglePin(it) }; true }
@@ -191,16 +196,15 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         }
     }
 
-    fun onPause() {
-        ui.removeCallbacks(ticker)
-        model.current?.let { c.thumbs.captureThumb(it) }
-        model.current?.onPause()
+    /** [inPip]: the window shrank to Picture-in-Picture. The page keeps running there (a paused WebView would freeze the video). */
+    fun onPause(inPip: Boolean = false) {
+        if (!inPip) { ui.removeCallbacks(ticker); model.current?.let { c.thumbs.captureThumb(it) }; model.current?.onPause() }
         c.engine.flushCookies()
         c.sessionStore.save()
     }
 
     /** Called from Activity.onStop: the process may be killed any time after this. */
-    fun onStop() { c.engine.flushCookies() }
+    fun onStop() { model.current?.onPause(); c.engine.flushCookies() }
 
     fun onResume() { model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
@@ -209,6 +213,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val ticker = object : Runnable {
         override fun run() {
             run { var sig = 0; model.tabs.forEach { t -> t.refreshAudio(); if (t.isAudible) sig = sig * 31 + t.id + 1 }; if (sig != lastAudioSig) { lastAudioSig = sig; refreshStrip() } }
+            c.media.tick()
             model.current?.let { t -> val n = c.shields.blockedCount(t.id); if (n.toString() != toolbar.badgeText || toolbar.badgeVisible != (n > 0)) refreshToolbar(false) }
             ui.postDelayed(this, 1500)
         }
@@ -257,7 +262,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         customView?.let { customHost.removeView(it) }
         customView = view
         customHost.addView(view, fill())
+        customHost.addView(pipButton, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { topMargin = dp(56); marginEnd = dp(16) })
         customHost.isVisible = true
+        c.media.setFullscreenVideo(true)
         strip.scroll.isVisible = false; toolbar.bar.isVisible = false; c.findBar.view.isVisible = false
         host.setFullscreen(true)
         fullscreenDone = onHidden
@@ -265,7 +272,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     override fun hideCustomView(callEngine: Boolean) {
         customView?.let { customHost.removeView(it) }
+        customHost.removeView(pipButton)
         customView = null
+        c.media.setFullscreenVideo(false)
         customHost.isVisible = false
         strip.scroll.isVisible = layout?.mode == ChromeMode.DESKTOP && !layoutPrefs.verticalTabs && !chromeFs; toolbar.bar.isVisible = !chromeFs
         host.setFullscreen(false)
@@ -409,6 +418,34 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         (c.sidebar.root.layoutParams as FrameLayout.LayoutParams).width = if (st.widthDp < 360f * 1.5f) FrameLayout.LayoutParams.MATCH_PARENT else dp(360)
         bodyRow.requestLayout(); c.sidebar.root.requestLayout()
         refreshStrip(); c.split.layout(); refreshToolbar(false)
+        if (c.media.state.inPip) hidePipChrome()
+        if (customView != null) { strip.scroll.isVisible = false; toolbar.bar.isVisible = false; c.findBar.view.isVisible = false } // full-screen video owns the window
+    }
+
+    // ---- Picture-in-Picture: only the video is left, then the chrome comes back ----
+    private val pipSaved = HashMap<View, Int>()
+    private val pipChromeViews get() = listOf(c.strip.scroll, toolbar.bar, c.verticalTabs.scroll, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, pipButton) + overlays.views.map { it.first }
+
+    private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
+
+    private fun setPipChrome(visible: Boolean) {
+        if (!visible) { hidePipChrome(); return }
+        pipChromeViews.forEach { v -> pipSaved.remove(v)?.let { v.visibility = it } }
+        pipSaved.clear(); applyLayout(); refreshToolbar(true)
+    }
+
+    /** Activity.onUserLeaveHint. */
+    fun onUserLeaveHint() = c.media.onUserLeaveHint()
+
+    /** Activity.onPictureInPictureModeChanged. */
+    fun onPictureInPictureModeChanged(inPip: Boolean) { c.media.onPipChanged(inPip); if (inPip) model.current?.onResume() }
+
+    private val pipButton by lazy {
+        kit.icon("pip", Color.WHITE, 22).apply {
+            val pad = dp(9); setPadding(pad, pad, pad, pad); contentDescription = "Picture-in-picture"
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+            setOnClickListener { c.media.enterPip() }
+        }
     }
 
     private fun arrangeChromeNow() {

@@ -19,6 +19,9 @@ class UiSignals(private val context: Context) {
     var applyPagesFrame: () -> Unit = {}
     var layoutPanes: () -> Unit = {}
 
+    /** Floating message with actions (Open, Share). Filled in by the chrome. */
+    var showPill: (text: String, actions: List<Pair<String, () -> Unit>>) -> Unit = { t, _ -> toast(t) }
+
     fun refreshToolbar() = refreshToolbar(false)
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }

@@ -41,6 +41,8 @@ import io.github.mackdex.browser.userscripts.UserscriptStore
 import io.github.mackdex.browser.screenshare.FrameClient
 import androidx.core.view.isVisible
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.ByteFormat
+import io.github.mackdex.browser.engine.DownloadState
 import io.github.mackdex.browser.engine.TabGroupLogic
 import io.github.mackdex.browser.engine.UrlPolicy
 import io.github.mackdex.browser.shields.ShieldsRequestFilter
@@ -156,43 +158,77 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
     private val store get() = env.store()
 
     override fun render(body: LinearLayout, query: String) {
-        val list = store.downloads().filter { k.matches(query, it.name, it.url) }
+        val list = downloads.rows().filter { k.matches(query, it.d.name, it.d.url) }
         if (list.isEmpty()) { k.emptyState(body, "download", if (query.isEmpty()) "No downloads yet" else "No matches", if (query.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches that search."); return }
         var active = false
+        views.clear(); lastSig = signature(downloads.rows())
         val card = kit.card()
-        list.forEachIndexed { i, d -> if (i > 0) card.addView(kit.hairline(12)); if (row(card, d)) active = true }
+        list.forEachIndexed { i, r -> if (i > 0) card.addView(kit.hairline(12)); if (row(card, r)) active = true }
         body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        if (active) env.ui.postDelayed({ if (env.sidebar().isShowing(id)) env.sidebar().renderBody() }, 1000) // live progress
+        env.ui.removeCallbacks(tick)
+        if (active) env.ui.postDelayed(tick, 500)
     }
 
-    /** One downloads row with progress, Open and Delete. Returns true while the download is still running. */
-    private fun row(into: LinearLayout, d: BrowserStore.Download): Boolean {
-        val s = downloads.status(d.id)
-        val status = s.status; val done = s.done; val total = s.total
-        val running = status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_PAUSED
-        val text = when (status) {
-            DownloadManager.STATUS_SUCCESSFUL -> "Saved to Downloads"
-            DownloadManager.STATUS_FAILED -> "Failed"
-            DownloadManager.STATUS_PAUSED -> "Paused"
-            -1 -> "Removed"
-            else -> if (total > 0) "Downloading ${done * 100 / total}%  \u00B7  ${done / 1024} of ${total / 1024} KB" else "Downloading..."
+    // Progress is updated in place. Rebuilding the rows twice a second would replace the buttons under a finger and lose the press.
+    private val views = HashMap<Long, Pair<TextView, ProgressBar?>>()
+    private var lastSig = ""
+    private fun signature(rows: List<DownloadController.Row>) = rows.joinToString("|") { "${it.d.id}:${it.state}" }
+    private val tick: Runnable = object : Runnable {
+        override fun run() {
+            if (!env.sidebar().isShowing(id)) return
+            val rows = downloads.rows()
+            if (signature(rows) != lastSig) { env.sidebar().renderBody(); return }
+            rows.forEach { r -> views[r.d.id]?.let { (t, p) -> t.text = statusText(r); p?.progress = if (r.total > 0) (r.done * 1000 / r.total).toInt().coerceIn(0, 1000) else 0 } }
+            if (rows.any { it.state.isActive }) env.ui.postDelayed(this, 500)
         }
+    }
+
+    private fun statusText(r: DownloadController.Row): String {
+        val d = r.d
+        return when (r.state) {
+            DownloadState.COMPLETED -> "Saved to Downloads \u00B7 " + ByteFormat.size(maxOf(r.total, r.done))
+            DownloadState.FAILED -> "Failed" + (d.error?.let { " \u00B7 $it" } ?: "") + if (r.done > 0) " \u00B7 ${ByteFormat.size(r.done)} kept" else ""
+            DownloadState.CANCELED -> "Canceled"
+            DownloadState.PAUSED -> "Paused \u00B7 " + (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done))
+            else -> {
+                val rate = ByteFormat.rate(r.bytesPerSecond)
+                (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done)) + if (rate.isNotEmpty()) " \u00B7 $rate" else ""
+            }
+        }
+    }
+
+    /** One downloads row: name, size and speed in tabular numerals, a progress bar, and the buttons that fit the state. Returns true while it is moving. */
+    private fun row(into: LinearLayout, r: DownloadController.Row): Boolean {
+        val d = r.d; val st = r.state; val http = d.kind == "http"
         val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(10), dp(8)) }
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(kit.icon("download", kit.accent, 22), LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
+        top.addView(kit.icon("download", if (st == DownloadState.FAILED) kit.danger else kit.accent, 22), LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(kit.text(d.name, 14f, kit.ink, false, 1)); col.addView(kit.text(text, 12f, if (status == DownloadManager.STATUS_FAILED) kit.danger else kit.mute, false, 1))
+        col.addView(kit.text(d.name, 14f, kit.ink, false, 1))
+        val statusView = kit.tnum(kit.text(statusText(r), 12f, if (st == DownloadState.FAILED) kit.danger else kit.mute, false, 1))
+        col.addView(statusView)
         top.addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         row.addView(top)
-        if (running && total > 0) row.addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100; progress = (done * 100 / total).toInt(); progressTintList = ColorStateList.valueOf(kit.accent)
-        }, LayoutParams(LayoutParams.MATCH_PARENT, dp(4)).apply { topMargin = dp(8) })
+        var bar: ProgressBar? = null
+        if ((st.isActive || st == DownloadState.PAUSED) && r.total > 0) {
+            bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 1000; progress = (r.done * 1000 / r.total).toInt().coerceIn(0, 1000); progressTintList = ColorStateList.valueOf(if (st == DownloadState.PAUSED) kit.mute else kit.accent)
+            }
+            row.addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, dp(4)).apply { topMargin = dp(8) })
+        }
+        views[d.id] = statusView to bar
         val actions = LinearLayout(context).apply { gravity = Gravity.END; setPadding(0, dp(8), 0, 0) }
-        if (status == DownloadManager.STATUS_SUCCESSFUL) actions.addView(kit.smallButton("Open", primary = true) { downloads.open(d) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(8) })
-        actions.addView(kit.smallButton(if (running) "Cancel" else "Delete", danger = true) { downloads.remove(d); env.sidebar().renderBody() })
+        fun add(label: String, primary: Boolean = false, danger: Boolean = false, run: () -> Unit) =
+            actions.addView(kit.smallButton(label, primary = primary, danger = danger) { run(); env.sidebar().renderBody() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(8) })
+        when (st) {
+            DownloadState.COMPLETED -> { add("Open", primary = true) { downloads.open(d.id) }; add("Share") { downloads.share(d.id) }; add("Delete", danger = true) { downloads.delete(d.id) } }
+            DownloadState.QUEUED, DownloadState.RUNNING -> { if (http) add("Pause", primary = true) { downloads.pause(d.id) }; add("Cancel", danger = true) { downloads.cancel(d.id) } }
+            DownloadState.PAUSED -> { add("Resume", primary = true) { downloads.resume(d.id) }; add("Cancel", danger = true) { downloads.cancel(d.id) } }
+            DownloadState.FAILED, DownloadState.CANCELED -> { if (http) add("Retry", primary = true) { downloads.retry(d.id) }; add("Delete", danger = true) { downloads.delete(d.id) } }
+        }
         row.addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         into.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        return running
+        return st.isActive
     }
 }
 

@@ -17,7 +17,7 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
   browser (referrer `io.github.mackdex`). TOUCH chrome (portrait, no pointer/keyboard): bottom omnibox, tab-switcher grid, pull to
   refresh, swipe the bar to change tab. DESKTOP chrome: tab strip or vertical tabs, sidebar, split view (only when each pane keeps 3/4 of
   the window height in width), workspaces (Work, Meetings, Personal). Toolbar buttons are budgeted from the measured toolbar width
-  (`ToolbarBudget`); what does not fit goes to the menu. Sidebar -> Layout shows the live readout and overrides (Auto/Touch/Desktop,
+  (`ToolbarBudget`); what does not fit goes to the menu. Settings -> Appearance & Layout shows the live readout and overrides (Auto/Touch/Desktop,
   layout style). Background tabs sleep on `onTrimMemory` (WebView state saved, WebView destroyed, wake on select).
 - **Layout style:** macOS (`bar_dock`), Windows 11 (`centered`), Windows 10 (`classic`), ChromeOS (`shelf`) are `ChromeStyle`s. The browser
   cannot learn MackDex's current layout today: the launch intent has no extras. It reads an optional extra
@@ -54,7 +54,26 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
 - Fixed in this pass: closing a tab from the switcher left the card on screen; a tab restored at launch could load before the full filter engine and keep a black ad slot.
 - Not done / untested: real portrait rotation and small floating windows (device could not be resized, see matrix), consent-guard
   timing, external-browser fallback, Android Autofill service, page thumbnails in the tab switcher (text cards), full EasyList.
-- APK: 11,847,460 bytes (10,548,951 before the filter lists; 10,531,207 before the polish pass; baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64, stored uncompressed for 16 KB alignment).
+- **Implement-then-audit pass (2026-12-22):**
+  - **Back/Forward:** `WebViewTab` computes `canGoBack`/`goBack` from `copyBackForwardList()` and skips the duplicate entry a load-error page adds, so Back from an error page
+    no longer loops on the failing URL. State is refreshed from `onPageStarted`, `onPageFinished` and `doUpdateVisitedHistory` (which also fires for `pushState`), and
+    `BrowserView.navigate` refreshes the toolbar at once and again at 150 / 700 ms. Test page: `tools/test-pages/history.html`.
+  - **New surfaces, all built from `ui/Kit.kt` (cards, rows, segmented control, switches) and `ui/Icons.kt` (path icons, no image files) and so follow the active `ChromeStyle`
+    (accent, corner radius, hairline):** sidebar (icon+label tabs, search, favicon badges, empty states), overflow popover with shortcut hints, inline zoom row, pinned Settings/Help and a
+    "More tools" group (`ui/Popovers.kt`), Shields card without engine jargon, profile card, Settings page with a searchable rail that collapses to icons by ratio (`ui/SettingsPage.kt`),
+    developer tools drawer and task manager (`ui/DevPanels.kt`). Popovers open upward in the touch layout. No fixed 600 dp cutoffs were added.
+  - **Profiles (`ui/ProfileBook.kt`):** local only. Each profile is an isolated `androidx.webkit` profile (`p_<id>`; cookies, storage, cache), its own `browser_data_<id>` store (bookmarks, history,
+    downloads) and its own saved tabs. Guest = the private engine profile with a throwaway store, wiped on entry and exit. Verified with a cookie set in Personal and absent in Work.
+    Site permissions and Shields site modes are still shared by all profiles.
+  - **Developer tools** (Ctrl+Shift+I): console from `onConsoleMessage` with filter and eval box, network log from `shouldInterceptRequest` (blocked / type / method; WebView reports no status for
+    ordinary responses, only for blocked ones and HTTP errors), DOM / storage / page quick inspect, remote-debugging switch (off at every start). **Task manager** (Shift+Esc): awake / sleeping,
+    blocked count, Sleep and End. WebView does not report per-tab memory, so the table says so and shows the whole-app PSS.
+  - **Geolocation:** the Android permission now asks for fine + coarse together so Android offers Precise. A document-start shim makes `getCurrentPosition` / `watchPosition` default to
+    `enableHighAccuracy: true, maximumAge: 0` unless the page passed its own options; values come from the system untouched (full double precision, accuracy, altitude, heading, speed when the
+    device has them). The shim is verified on device; an actual fix is **Untested** because the location permission is not granted on `99c68969` and a person has to answer Android's dialog.
+  - Moved out of the main UI: the "Filter engine" and `X-Requested-With` notes now live in Settings -> About; the old Layout sidebar page is Settings -> Appearance & Layout.
+  - Fixed on the way: startup NPE (sidebar fields declared after `init`).
+- APK: 11,931,248 bytes (11,847,460 before this pass; 10,548,951 before the filter lists; 10,531,207 before the polish pass; baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64, stored uncompressed for 16 KB alignment).
 
 ## Decisions (made 2026-12-22)
 - **Engine: system WebView, hardened**, behind a `BrowserEngine` interface so GeckoView can be added later.

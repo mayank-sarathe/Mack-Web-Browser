@@ -1,0 +1,13 @@
+plugins {
+    id 'com.android.library'
+    id 'kotlin-android'
+}
+
+android {
+    namespace 'io.github.mackdex.browser.engine.webview'
+}
+
+dependencies {
+    api project(':engine')
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

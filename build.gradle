@@ -1,0 +1,28 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.11.2'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.20'
+    }
+}
+
+// Settings shared by every module. Per-module files only hold namespace and dependencies.
+subprojects {
+    plugins.withId('com.android.library') {
+        def android = project.extensions.getByName('android')
+        android.compileSdk = 36
+        android.defaultConfig.minSdk = 30
+        android.compileOptions.sourceCompatibility = JavaVersion.VERSION_17
+        android.compileOptions.targetCompatibility = JavaVersion.VERSION_17
+        // Native libraries are stored uncompressed and page aligned (16 KB, Android 15+ requirement).
+        android.packagingOptions.jniLibs.useLegacyPackaging = false
+    }
+    plugins.withId('org.jetbrains.kotlin.android') {
+        tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+            kotlinOptions { jvmTarget = '17' }
+        }
+    }
+}

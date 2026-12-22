@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.MackDexBrowser" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/chrome_background</item>
+        <item name="android:statusBarColor">@color/chrome_background</item>
+        <item name="android:navigationBarColor">@color/chrome_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

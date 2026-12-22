@@ -70,19 +70,22 @@ class MainActivity : AppCompatActivity(), BrowserHost {
                 if (!browser.handleBack()) { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         })
+        browser.setLaunchContext(referrer?.host == "io.github.mackdex", intent.getStringExtra(EXTRA_LAYOUT))
         browser.start(if (savedInstanceState == null) intent else null)
         Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${FrameClient.isMackDexTrusted(this)}")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (referrer?.host == "io.github.mackdex" || intent.hasExtra(EXTRA_LAYOUT)) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
         browser.handleIntent(intent)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = browser.handleKey(event) || super.dispatchKeyEvent(event)
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) browser.sleepBackgroundTabs() }
     override fun onPause() { browser.onPause(); super.onPause() }
     override fun onResume() { super.onResume(); browser.onResume() }
     override fun onDestroy() { browser.destroy(); super.onDestroy() }
 
-    private companion object { const val TAG = "MackDexBrowser" }
+    private companion object { const val TAG = "MackDexBrowser"; const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT" }
 }

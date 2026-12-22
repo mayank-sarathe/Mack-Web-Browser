@@ -103,6 +103,11 @@ interface EngineTab {
     val isErrorPage: Boolean
     val isPrivate: Boolean
 
+    /** A sleeping tab has no WebView running; [view] must be re-added to its parent after [wake]. */
+    val isSleeping: Boolean
+    fun sleep()
+    fun wake()
+
     fun loadUrl(url: String)
 
     /** The built-in new-tab page. Reported as about:blank with the title "Meetings home". */

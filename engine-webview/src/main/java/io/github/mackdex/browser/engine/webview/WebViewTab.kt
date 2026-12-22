@@ -43,14 +43,15 @@ private const val HOME_BASE = "https://browser.mackdex.invalid/home"
 
 internal class WebViewTab(
     override val id: Int,
-    context: Context,
-    request: TabRequest,
+    private val ctx: Context,
+    private val request: TabRequest,
     private val listener: TabListener,
     private val desktopUa: String,
     private val filter: RequestFilter,
-    bridges: List<PageBridge>,
+    private val bridges: List<PageBridge>,
 ) : EngineTab {
-    val webView = WebView(context)
+    var webView = WebView(ctx)
+        private set
     override val view: View get() = webView
     override var desktopMode: Boolean = request.desktopMode
         private set
@@ -74,7 +75,9 @@ internal class WebViewTab(
     private var popupsAllowed = request.popupsAllowed
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
-    init {
+    init { setup() }
+
+    private fun setup() {
         Hardening.harden(webView, request.profile)
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa)
         webView.settings.textZoom = request.zoomPercent
@@ -129,7 +132,7 @@ internal class WebViewTab(
 
     override fun setThirdPartyCookies(enabled: Boolean) { CookieManager.getInstance().setAcceptThirdPartyCookies(webView, enabled) }
 
-    override fun runScript(js: String) { if (!destroyed) webView.evaluateJavascript(js, null) }
+    override fun runScript(js: String) { if (!destroyed && !isSleeping) webView.evaluateJavascript(js, null) }
 
     override fun loadHomePage(html: String) {
         errorUrl = null
@@ -170,14 +173,39 @@ internal class WebViewTab(
 
     override fun saveState(): Bundle? = Bundle().also { if (webView.saveState(it) == null) return null }
     override fun restoreState(state: Bundle) { webView.restoreState(state) }
-    override fun onPause() = webView.onPause()
-    override fun onResume() = webView.onResume()
+    override fun onPause() { if (!isSleeping) webView.onPause() }
+    override fun onResume() { if (!isSleeping) webView.onResume() }
 
     fun clearCache() { if (!destroyed) webView.clearCache(true) }
+
+    override var isSleeping: Boolean = false
+        private set
+    private var sleepState: Bundle? = null
+
+    /** Frees the WebView (renderer, memory) but keeps URL, title and back/forward state. [wake] brings it back. */
+    override fun sleep() {
+        if (destroyed || isSleeping) return
+        val b = Bundle(); webView.saveState(b); sleepState = b
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.stopLoading(); webView.webChromeClient = null; webView.destroy()
+        isSleeping = true
+    }
+
+    override fun wake() {
+        if (destroyed || !isSleeping) return
+        webView = WebView(ctx)
+        replyProxies.clear()
+        setup()
+        isSleeping = false
+        val st = sleepState; sleepState = null
+        if (st != null && webView.restoreState(st) != null) return
+        if (currentUrl != UrlPolicy.BLANK) webView.loadUrl(currentUrl)
+    }
 
     override fun destroy() {
         if (destroyed) return
         destroyed = true
+        if (isSleeping) return
         if (isPrivate) { webView.clearCache(true); webView.clearHistory(); webView.clearFormData() }
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading()

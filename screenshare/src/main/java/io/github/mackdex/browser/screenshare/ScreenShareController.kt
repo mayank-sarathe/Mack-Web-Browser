@@ -37,6 +37,7 @@ class ScreenShareController(private val context: Context, private val presenter:
     private var session: Session? = null
 
     val isSharing: Boolean get() = session != null
+    val sharingTab: EngineTab? get() = session?.tab
 
     /** Page -> native: `request`, `stop`, `stats:...`. */
     fun onPageMessage(tab: EngineTab, origin: String, message: String) {

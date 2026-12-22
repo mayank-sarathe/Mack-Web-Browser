@@ -75,7 +75,18 @@ Transport, messages, clamps, stream format and gates: see `BROWSER_IPC.md`. Addi
 | Site settings panel (Camera, Mic, Location, Popups, Desktop, Shields) | Pass (Location exercised) |
 | Narrow layouts 370-550 dp | **Untested** (`am task resize` had no effect on this device) |
 | External-browser fallback, Android Autofill hook | **Untested** |
-| adblock-rust JNI | **Not built** (needs the Rust toolchain; awaiting approval) |
+| adblock-rust 0.14.0 JNI loads, blocks (Standard 4 of 5, incl. `gtm.js` by path rule), 16 KB aligned `.so` | Pass |
+| Cosmetic hiding (`.ad-banner` hidden in Standard, `.newsletter-popup` also in Strict) | Pass |
+| GPC: `Sec-GPC: 1` request header, `navigator.globalPrivacyControl === true` | Pass |
+| Chrome mode readout from live geometry (1280x800 dp landscape -> DESKTOP) | Pass |
+| TOUCH chrome (forced): bottom omnibox, tab-count button, switcher grid, swipe bar -> next tab, pull-to-refresh hint | Pass |
+| Real portrait rotation / small floating window (370-550 dp) | **Untested** (could not rotate or resize on this device; budget logic unit-tested at 370/450/550/700/900/1280 dp) |
+| Split view: two panes, divider, accent marker, tap right pane moves focus | Pass |
+| Vertical tabs, workspaces (Work dot, filter), persisted across restart | Pass |
+| Sleeping tabs: trim-memory MODERATE slept 1 tab, tap woke it and restored the page | Pass |
+| Reader mode on an article page | Pass |
+| Four layout styles (macOS, Windows 11, Windows 10, ChromeOS) render distinct chrome | Pass (screenshots) |
+| Toolbar budget unit tests (3) | Pass |
 | Crashes / ANRs in logcat during the session | 0 / 0 |
 | Unit tests: UrlPolicy, AnnexBParser (6), Shields, userscript patterns | Pass |
 

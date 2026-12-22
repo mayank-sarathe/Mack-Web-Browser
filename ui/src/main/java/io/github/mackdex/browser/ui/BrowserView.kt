@@ -58,6 +58,14 @@ import android.widget.ArrayAdapter
 import android.widget.AdapterView
 import android.widget.Switch
 import android.os.Handler
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.util.Log
+import kotlin.math.abs
+import android.view.ViewGroup
+import android.widget.GridLayout
+import android.hardware.input.InputManager
+import android.graphics.drawable.GradientDrawable
 import android.os.Looper
 import org.json.JSONObject
 
@@ -89,12 +97,45 @@ class BrowserView(
     private var settingText = false
     private val loadingRequested = mutableSetOf<Int>() // tabs given a URL that has not reported it yet
     private val mediaChoices = HashMap<String, HashMap<MediaKind, Boolean>>() // per origin, this session only
-    private var narrow = false
-    private var minimal = false
+    // layout state: decided from live window geometry and input devices (see LayoutResolver), never from a fixed width
+    private var fromMackDex = false
+    private var mackdexStyle = LayoutStyle.AUTO
+    private var modeChoice = ModeChoice.entries.firstOrNull { it.name == prefs.getString(PREF_MODE, null) } ?: ModeChoice.AUTO
+    private var styleChoice = LayoutStyle.parse(prefs.getString(PREF_STYLE, null))
+    private var style = ChromeStyle.of(styleChoice)
+    private var layout: LayoutState? = null
+    private var appliedMode: ChromeMode? = null
+    private var verticalTabs = prefs.getBoolean(PREF_VTABS, false)
+    private var splitTab: EngineTab? = null
+    private var currentOnRight = false
+    private val hiddenSlots = HashSet<String>()
+    private val tabGroup = HashMap<Int, String>()
+    private var activeGroup: String? = null
+    private var lastToolbarWidth = -1
+    private var lastSidebarMode = PanelMode.BOOKMARKS
+    private class Slot(val id: String, val view: View, val wanted: () -> Boolean)
+    private lateinit var slots: List<Slot>
 
     // ---- views ----
     private val tabStrip = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.BOTTOM }
     private val tabScroll = HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(tabStrip) }
+    private val vtabs = LinearLayout(context).apply { orientation = VERTICAL }
+    private val vtabScroll = ScrollView(context).apply { addView(vtabs); isVisible = false }
+    private val tabsButton = TextView(context).apply {
+        gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); contentDescription = "Tabs"
+        layoutParams = LayoutParams(dp(40), dp(40)); setOnClickListener { toggleSwitcher() }
+    }
+    private val sidebarButton = toolButton(R.drawable.ic_sidebar, "Sidebar") { toggleSidebar() }
+    private val switcherBody = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
+    private val switcher = ScrollView(context).apply { setBackgroundColor(Color.parseColor("#FFF1F3F8")); isVisible = false; addView(switcherBody); elevation = dp(6).toFloat() }
+    private val splitDivider = View(context).apply { setBackgroundColor(Color.parseColor("#FFB8BDCC")); isVisible = false }
+    private val paneMarker = View(context).apply { isVisible = false }
+    private val pullHint = TextView(context).apply {
+        text = "Release to refresh"; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#CC1F2430")); isVisible = false
+    }
+    private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
+    private lateinit var omniWrap: LinearLayout
+    private lateinit var toolbar: LinearLayout
     private val back = toolButton(R.drawable.ic_back, "Back") { current?.goBack() }
     private val forward = toolButton(R.drawable.ic_forward, "Forward") { current?.goForward() }
     private val reload = toolButton(R.drawable.ic_refresh, "Reload") { current?.let { if (it.progress in 1..99) it.stop() else it.reload() } }
@@ -129,13 +170,13 @@ class BrowserView(
     private val banner = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(Color.parseColor("#FFC62828")); setPadding(dp(14), dp(4), dp(8), dp(4)); isVisible = false
     }
-    private val pages = FrameLayout(context).apply { setBackgroundColor(Color.WHITE) }
+    private val pages = PagesLayout(context).apply { setBackgroundColor(Color.WHITE) }
     private val panel = LinearLayout(context).apply {
         orientation = VERTICAL; setBackgroundColor(Color.WHITE); isVisible = false; elevation = dp(8).toFloat()
     }
     private val panelBody = LinearLayout(context).apply { orientation = VERTICAL }
     private var panelMode = PanelMode.BOOKMARKS
-    private enum class PanelMode { BOOKMARKS, HISTORY, DOWNLOADS, SCRIPTS }
+    private enum class PanelMode { MEETINGS, BOOKMARKS, HISTORY, DOWNLOADS, SCRIPTS, LAYOUT }
 
     init {
         orientation = VERTICAL
@@ -148,14 +189,13 @@ class BrowserView(
         })
         omnibox.setOnFocusChangeListener { _, focused -> if (!focused) userEditing = false }
 
-        addView(tabScroll, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)))
-        val omniWrap = LinearLayout(context).apply {
+        omniWrap = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; background = resources.getDrawable(R.drawable.bg_omnibox, null)
             addView(security, LayoutParams(dp(34), dp(40)))
             addView(omnibox, LayoutParams(0, dp(40), 1f))
             addView(star, LayoutParams(dp(36), dp(36)))
         }
-        val toolbar = LinearLayout(context).apply {
+        toolbar = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(4), dp(8), dp(4))
             addView(back); addView(forward); addView(reload); addView(homeButton)
             addView(omniWrap, LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
@@ -163,11 +203,19 @@ class BrowserView(
                 addView(shieldButton, FrameLayout.LayoutParams(dp(40), dp(40)))
                 addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(2) })
             }, LayoutParams(dp(40), dp(40)))
-            addView(desktopChip); addView(menu)
+            addView(desktopChip); addView(tabsButton); addView(sidebarButton); addView(menu)
         }
         toolbarView = toolbar
-        addView(toolbar, LayoutParams(LayoutParams.MATCH_PARENT, dp(52)))
-        addView(progressBar, LayoutParams(LayoutParams.MATCH_PARENT, dp(3)).apply { topMargin = -dp(2) })
+        slots = listOf(
+            Slot("tabs", tabsButton) { appliedMode == ChromeMode.TOUCH },
+            Slot("reload", reload) { true }, Slot("back", back) { true },
+            Slot("shield", shieldButton.parent as View) { true }, Slot("star", star) { true },
+            Slot("sidebar", sidebarButton) { appliedMode == ChromeMode.DESKTOP },
+            Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
+        )
+        toolbar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastToolbarWidth) { lastToolbarWidth = r - l; post { applyLayout() } } }
+        pages.onPaneTouch = { x -> onPaneTouch(x) }
+        pages.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { layoutPanes() } }
 
         findBar.addView(findInput, LayoutParams(0, dp(40), 1f))
         findBar.addView(findCount)
@@ -179,29 +227,36 @@ class BrowserView(
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { current?.find(s.toString()); if (s.isNullOrEmpty()) findCount.text = "" }
             override fun afterTextChanged(s: Editable?) {}
         })
-        addView(findBar, LayoutParams(LayoutParams.MATCH_PARENT, dp(44)))
 
         banner.addView(bannerText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         banner.addView(Button(context).apply {
             text = "Stop sharing"; isAllCaps = false; setTextColor(Color.parseColor("#FFC62828")); setBackgroundColor(Color.WHITE)
             setOnClickListener { shareController.stop() }
         }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(36)))
-        addView(banner, LayoutParams(LayoutParams.MATCH_PARENT, dp(44)))
 
         val body = FrameLayout(context)
         body.addView(pages, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        body.addView(splitDivider, FrameLayout.LayoutParams(dp(2), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
+        body.addView(paneMarker, FrameLayout.LayoutParams(0, dp(3), Gravity.TOP))
+        body.addView(pullHint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(28), Gravity.TOP))
+        body.addView(switcher, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         body.addView(panel, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
-        addView(body, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         body.addView(customHost, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        bodyRow.addView(vtabScroll, LayoutParams(0, LayoutParams.MATCH_PARENT))
+        bodyRow.addView(body, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         buildPanelChrome()
+        applyStyleViews()
     }
 
     // ---- public API ----
 
     /** Restore the last session, or open a home tab. Call once. */
     fun start(launchIntent: Intent?) {
-        val saved = prefs.getString(PREF_SESSION, "").orEmpty().lines().filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }
-        saved.forEach { openTab(it, select = false) }
+        val urls = prefs.getString(PREF_SESSION, "").orEmpty().split("\n")
+        val gs = prefs.getString(PREF_GROUPS, "").orEmpty().split("\n")
+        urls.forEachIndexed { i, u ->
+            if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) openTab(u, select = false)?.let { t -> gs.getOrNull(i)?.takeIf { it in GROUPS }?.let { g -> tabGroup[t.id] = g } }
+        }
         if (tabs.isNotEmpty()) select(tabs[prefs.getInt(PREF_INDEX, 0).coerceIn(0, tabs.lastIndex)])
         if (!handleIntent(launchIntent) && tabs.isEmpty()) openTab(null)
     }
@@ -221,6 +276,7 @@ class BrowserView(
         tab.view.visibility = GONE
         pages.addView(tab.view)
         tabs += tab
+        activeGroup?.let { tabGroup[tab.id] = it }
         if (url != null) { loadingRequested += tab.id; tab.loadUrl(url) } else tab.loadHomePage(homeHtml)
         if (select) select(tab) else refreshStrip()
         return tab
@@ -229,8 +285,9 @@ class BrowserView(
     fun closeTab(tab: EngineTab) {
         val i = tabs.indexOf(tab).takeIf { it >= 0 } ?: return
         shareController.onTabGone(tab)
-        tabs.removeAt(i); loadingRequested -= tab.id; scriptsRan.remove(tab.id)
-        pages.removeView(tab.view)
+        tabs.removeAt(i); loadingRequested -= tab.id; scriptsRan.remove(tab.id); tabGroup.remove(tab.id)
+        if (splitTab === tab) { splitTab = null; layoutPanes() }
+        if (!tab.isSleeping) pages.removeView(tab.view)
         tab.destroy()
         if (tab.isPrivate && tabs.none { it.isPrivate }) engine.deletePrivateData().also { ui.postDelayed({ if (tabs.none { it.isPrivate }) engine.deletePrivateData() }, 1500) }
         if (tabs.isEmpty()) { current = null; openTab(null) }
@@ -239,6 +296,7 @@ class BrowserView(
 
     private fun closeOverlays(): Boolean {
         if (customView != null) { leaveFullscreen(callEngine = true); return true }
+        if (switcher.isVisible) { switcher.isVisible = false; return true }
         if (panel.isVisible) { panel.isVisible = false; return true }
         if (findBar.isVisible) { closeFind(); return true }
         return false
@@ -262,6 +320,8 @@ class BrowserView(
             KeyEvent.KEYCODE_T -> { openTab(null); true }
             KeyEvent.KEYCODE_N -> { if (event.isShiftPressed) { openTab(null, private = true); true } else false }
             KeyEvent.KEYCODE_K -> { showShieldsDialog(); true }
+            KeyEvent.KEYCODE_B -> { toggleSidebar(); true }
+            KeyEvent.KEYCODE_BACKSLASH -> { toggleSplit(); true }
             KeyEvent.KEYCODE_W -> { tab?.let { closeTab(it) }; true }
             KeyEvent.KEYCODE_L -> { omnibox.requestFocus(); true }
             KeyEvent.KEYCODE_R -> { tab?.reload(); true }
@@ -286,6 +346,7 @@ class BrowserView(
         current?.onPause()
         prefs.edit {
             putString(PREF_SESSION, tabs.filter { !it.isPrivate }.map { it.url }.filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }.joinToString("\n"))
+            putString(PREF_GROUPS, tabs.filter { !it.isPrivate && UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK }.joinToString("\n") { tabGroup[it.id].orEmpty() })
             putInt(PREF_INDEX, tabs.filter { !it.isPrivate }.indexOf(current).coerceAtLeast(0))
         }
     }
@@ -300,11 +361,17 @@ class BrowserView(
     // ---- selection and chrome state ----
 
     private fun select(tab: EngineTab) {
-        current?.takeIf { it !== tab }?.let { it.view.visibility = GONE; it.onPause(); it.clearFind() }
+        ensureAwake(tab)
+        val old = current
+        if (splitTab === tab) { splitTab = old; currentOnRight = !currentOnRight }
+        old?.takeIf { it !== tab && it !== splitTab }?.let { it.onPause(); it.clearFind() }
         current = tab
-        tab.view.visibility = VISIBLE
+        val g = tabGroup[tab.id]
+        if (activeGroup != null && g != activeGroup) activeGroup = g
+        layoutPanes()
         tab.onResume()
         if (findBar.isVisible) closeFind()
+        if (switcher.isVisible) switcher.isVisible = false
         refreshStrip(); refreshToolbar(force = true)
         // An empty tab that is not loading anything gets the address bar; otherwise the page gets the keyboard.
         if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !loadingRequested.contains(tab.id)) omnibox.requestFocus()
@@ -336,23 +403,62 @@ class BrowserView(
         shieldBadge.text = if (n > 99) "99+" else n.toString()
         val hostNow = hostOf(tab.url)
         shieldButton.alpha = if (hostNow != null && shields.sites.modeFor(hostNow) == ShieldsMode.OFF) .35f else 1f
-        tabStrip.parent?.let { (it as View).setBackgroundColor(Color.parseColor(if (tab.isPrivate) "#FF2B2F3E" else "#FFE4E7EF")) }
+        applyStripColour(tab.isPrivate)
         if (force || !userEditing) { settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
     }
 
+    private fun visibleTabs(): List<EngineTab> = if (activeGroup == null) tabs else tabs.filter { tabGroup[it.id] == activeGroup }
+
     private fun refreshStrip() {
-        tabStrip.removeAllViews()
-        for (tab in tabs) tabStrip.addView(tabChip(tab))
+        val vis = visibleTabs()
+        tabsButton.text = tabs.size.toString()
+        tabsButton.background = GradientDrawable().apply { cornerRadius = dp(6).toFloat(); setStroke(dp(2), Color.parseColor("#FF444B5E")); setColor(Color.TRANSPARENT) }.let { g -> android.graphics.drawable.InsetDrawable(g, dp(9)) }
+        tabStrip.removeAllViews(); vtabs.removeAllViews()
+        if (verticalTabs && appliedMode == ChromeMode.DESKTOP) {
+            vtabs.addView(groupChip(), LayoutParams(LayoutParams.MATCH_PARENT, dp(36)))
+            for (tab in vis) vtabs.addView(tabChip(tab, vertical = true))
+            vtabs.addView(toolButton(R.drawable.ic_add, "New tab") { openTab(null) }, LayoutParams(dp(40), dp(40)))
+            return
+        }
+        tabStrip.addView(groupChip(), LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(4) })
+        val avail = (tabScroll.width.takeIf { it > 0 } ?: width) - dp(40) - dp(96)
+        val tabW = (avail / vis.size.coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
+        for (tab in vis) tabStrip.addView(tabChip(tab, false, tabW))
         tabStrip.addView(toolButton(R.drawable.ic_add, "New tab") { openTab(null) }, LayoutParams(dp(40), dp(40)))
-        current?.let { c -> tabScroll.post { tabStrip.getChildAt(tabs.indexOf(c))?.let { v -> tabScroll.smoothScrollTo(maxOf(0, v.left - dp(40)), 0) } } }
+        current?.let { c -> tabScroll.post { tabStrip.getChildAt(vis.indexOf(c) + 1)?.let { v -> tabScroll.smoothScrollTo(maxOf(0, v.left - dp(40)), 0) } } }
     }
 
-    private fun tabChip(tab: EngineTab): View {
-        val selected = tab === current
+    private fun groupChip(): View = TextView(context).apply {
+        text = (activeGroup ?: "All tabs") + " \u25BE"; textSize = 12f; gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
+        setTextColor(Color.parseColor(GROUP_COLORS[activeGroup] ?: "#FF444B5E")); contentDescription = "Tab group"
+        background = style.omnibox(this)
+        setOnClickListener { v ->
+            PopupMenu(context, v).apply {
+                menu.add(0, 0, 0, "All tabs"); GROUPS.forEachIndexed { i, g -> menu.add(0, i + 1, i + 1, g) }
+                setOnMenuItemClickListener { m ->
+                    activeGroup = if (m.itemId == 0) null else GROUPS[m.itemId - 1]
+                    val vis = visibleTabs()
+                    if (current != null && current !in vis && vis.isNotEmpty()) select(vis.first()) else refreshStrip()
+                    true
+                }
+            }.show()
+        }
+    }
+
+    private fun tabLabel(tab: EngineTab): String =
+        (if (tab.isPrivate) "\uD83D\uDD76 " else "") + (if (tab.isSleeping) "\uD83D\uDCA4 " else "") +
+            tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) "New tab" else tab.url }
+
+    private fun tabChip(tab: EngineTab, vertical: Boolean, widthPx: Int = 0): View {
+        val selected = tab === current || tab === splitTab
         val label = TextView(context).apply {
-            text = (if (tab.isPrivate) "\uD83D\uDD76 " else "") + tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) "New tab" else tab.url }
+            text = tabLabel(tab)
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f
             setTextColor(Color.parseColor(if (tab.isPrivate && !selected) "#FFC8CCDA" else if (selected) "#FF1F2430" else "#FF55596B"))
+        }
+        val dot = View(context).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(GROUP_COLORS[tabGroup[tab.id]] ?: "#00000000")) }
+            isVisible = tabGroup[tab.id] != null
         }
         val close = ImageButton(context).apply {
             setImageResource(R.drawable.ic_close); background = null; contentDescription = "Close tab"
@@ -361,12 +467,25 @@ class BrowserView(
         }
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(2), 0)
-            background = resources.getDrawable(if (selected) R.drawable.bg_tab_selected else R.drawable.bg_tab, null)
+            background = style.tab(this, tab === current)
+            if (tab === current) elevation = 0f
+            addView(dot, LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) })
             addView(label, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             addView(close, LayoutParams(dp(28), dp(28)).apply { marginStart = dp(4) })
             setOnClickListener { select(tab) }
-            layoutParams = LayoutParams(dp(200), dp(34)).apply { marginEnd = dp(3) }
+            setOnLongClickListener { chooseGroup(tab); true }
+            layoutParams = if (vertical) LayoutParams(LayoutParams.MATCH_PARENT, dp(36)).apply { bottomMargin = dp(style.tabGapDp) }
+                else LayoutParams(widthPx, dp(34)).apply { marginEnd = dp(style.tabGapDp) }
         }
+    }
+
+    private fun chooseGroup(tab: EngineTab) {
+        val names = listOf("None") + GROUPS
+        AlertDialog.Builder(context).setTitle("Move tab to workspace").setItems(names.toTypedArray()) { _, i ->
+            if (i == 0) tabGroup.remove(tab.id) else tabGroup[tab.id] = names[i]
+            refreshStrip()
+            if (panel.isVisible && panelMode == PanelMode.LAYOUT) renderPanel()
+        }.show()
     }
 
     // ---- omnibox, navigation ----
@@ -439,8 +558,15 @@ class BrowserView(
             fun item(id: Int, title: String) = menu.add(0, id, order++, title)
             item(1, "New tab")
             item(13, "New private tab")
-            if (minimal) { item(20, "Back").isEnabled = current?.canGoBack == true; item(21, "Forward").isEnabled = current?.canGoForward == true; item(22, "Home") }
-            if (minimal || narrow) item(23, if (store.isBookmarked(current?.url.orEmpty())) "Remove bookmark" else "Bookmark this page")
+            if ("back" in hiddenSlots) item(20, "Back").isEnabled = current?.canGoBack == true
+            if ("forward" in hiddenSlots) item(21, "Forward").isEnabled = current?.canGoForward == true
+            if ("home" in hiddenSlots) item(22, "Home")
+            if ("star" in hiddenSlots) item(23, if (store.isBookmarked(current?.url.orEmpty())) "Remove bookmark" else "Bookmark this page")
+            if ("sidebar" in hiddenSlots) item(26, "Sidebar")
+            if (layout?.canSplit == true) item(17, "Split view").apply { isCheckable = true; isChecked = splitTab != null }
+            item(18, "Reader mode")
+            item(24, "Workspace for this tab...")
+            item(19, "Layout and sidebar...")
             item(2, "Desktop site").apply { isCheckable = true; isChecked = desktopMode }
             item(3, "Find in page")
             item(4, "Zoom in"); item(5, "Zoom out"); item(6, "Reset zoom ($zoom%)")
@@ -466,6 +592,11 @@ class BrowserView(
                     12 -> current?.let { t -> closeTab(t) }
                     20 -> current?.goBack(); 21 -> current?.goForward(); 22 -> goHome()
                     23 -> toggleBookmark()
+                    17 -> toggleSplit()
+                    18 -> readerMode()
+                    19 -> showPanel(PanelMode.LAYOUT)
+                    24 -> current?.let { chooseGroup(it) }
+                    26 -> toggleSidebar()
                 }
                 true
             }
@@ -494,28 +625,34 @@ class BrowserView(
     // ---- side panel ----
 
     private fun buildPanelChrome() {
-        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.parseColor("#FFF1F3F8")) }
-        for ((label, mode) in listOf("Bookmarks" to PanelMode.BOOKMARKS, "History" to PanelMode.HISTORY, "Downloads" to PanelMode.DOWNLOADS, "Scripts" to PanelMode.SCRIPTS))
-            header.addView(Button(context).apply {
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        for ((label, mode) in listOf("Meetings" to PanelMode.MEETINGS, "Bookmarks" to PanelMode.BOOKMARKS, "History" to PanelMode.HISTORY, "Downloads" to PanelMode.DOWNLOADS, "Scripts" to PanelMode.SCRIPTS, "Layout" to PanelMode.LAYOUT))
+            row.addView(Button(context).apply {
                 text = label; isAllCaps = false; textSize = 12f; minWidth = 0; minimumWidth = 0; setPadding(dp(8), 0, dp(8), 0)
                 background = null; setTextColor(Color.parseColor("#FF2F6BFF"))
                 setOnClickListener { showPanel(mode) }
             }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(36)))
-        header.addView(View(context), LayoutParams(0, 1, 1f))
+        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.parseColor("#FFF1F3F8")) }
+        header.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         header.addView(toolButton(R.drawable.ic_close, "Close panel") { panel.isVisible = false })
         panel.addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         panel.addView(ScrollView(context).apply { addView(panelBody) }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     private fun showPanel(mode: PanelMode) {
-        panelMode = mode
+        panelMode = mode; lastSidebarMode = mode
+        switcher.isVisible = false
         panel.isVisible = true
         renderPanel()
     }
 
+    private fun toggleSidebar() { if (panel.isVisible) panel.isVisible = false else showPanel(lastSidebarMode) }
+
     private fun renderPanel() {
         panelBody.removeAllViews()
         when (panelMode) {
+            PanelMode.MEETINGS -> renderMeetings()
+            PanelMode.LAYOUT -> renderLayoutPanel()
             PanelMode.BOOKMARKS -> {
                 val list = store.bookmarks()
                 if (list.isEmpty()) panelNote("No bookmarks yet. Tap the star in the address bar.")
@@ -960,19 +1097,299 @@ class BrowserView(
 
     // ---- responsive layout ----
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        val dpWidth = w / resources.displayMetrics.density
-        narrow = dpWidth < 640
-        minimal = dpWidth < 480
-        forward.isVisible = !narrow
-        homeButton.isVisible = !narrow
-        desktopChip.isVisible = !narrow
-        back.isVisible = !minimal
-        star.isVisible = !minimal
-        (shieldButton.parent as View).isVisible = !minimal
-        (panel.layoutParams as FrameLayout.LayoutParams).width = if (dpWidth < 760) FrameLayout.LayoutParams.MATCH_PARENT else dp(360)
-        panel.requestLayout()
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { applyLayout() } }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) { super.onConfigurationChanged(newConfig); post { applyLayout() } }
+
+    private val inputListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) { post { applyLayout() } }
+        override fun onInputDeviceRemoved(deviceId: Int) { post { applyLayout() } }
+        override fun onInputDeviceChanged(deviceId: Int) { post { applyLayout() } }
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); (context.getSystemService(Context.INPUT_SERVICE) as InputManager).registerInputDeviceListener(inputListener, ui) }
+    override fun onDetachedFromWindow() { (context.getSystemService(Context.INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(inputListener); super.onDetachedFromWindow() }
+
+    /** Tells the view how it was started: from MackDex (pins desktop chrome) and the optional MackDex layout name. */
+    fun setLaunchContext(fromMackDex: Boolean, layoutKey: String?) {
+        this.fromMackDex = fromMackDex
+        mackdexStyle = LayoutStyle.parse(layoutKey)
+        post { applyLayout() }
+    }
+
+    /** Frees the WebView of every background tab (called on low memory). They wake when selected. */
+    fun sleepBackgroundTabs(): Int {
+        var n = 0
+        val sharing = shareController.sharingTab
+        for (t in tabs) if (t !== current && t !== splitTab && t !== sharing && !t.isSleeping) { t.sleep(); n++ }
+        if (n > 0) { Log.i(TAG, "slept $n background tabs"); refreshStrip() }
+        return n
+    }
+
+    private fun applyLayout() {
+        if (width == 0 || height == 0) return
+        val st = LayoutResolver.resolve(this, fromMackDex, modeChoice)
+        layout = st
+        style = ChromeStyle.of(if (styleChoice != LayoutStyle.AUTO) styleChoice else mackdexStyle)
+        if (st.mode != appliedMode) { appliedMode = st.mode; arrangeChrome(st.mode) }
+        if (splitTab != null && !st.canSplit) splitTab = null
+        budgetToolbar(st)
+        applyStyleViews()
+        val d = resources.displayMetrics.density
+        val vw = if (verticalTabs && st.mode == ChromeMode.DESKTOP) (st.widthDp * 0.18f).coerceIn(160f, 260f) * d else 0f
+        (vtabScroll.layoutParams as LinearLayout.LayoutParams).width = vw.toInt()
+        vtabScroll.isVisible = vw > 0
+        tabScroll.isVisible = st.mode == ChromeMode.DESKTOP && !verticalTabs
+        (panel.layoutParams as FrameLayout.LayoutParams).width = if (st.widthDp < 360f * 1.5f) FrameLayout.LayoutParams.MATCH_PARENT else dp(360)
+        bodyRow.requestLayout(); panel.requestLayout()
+        refreshStrip(); layoutPanes(); refreshToolbar()
+        if (panel.isVisible && panelMode == PanelMode.LAYOUT) renderPanel()
+    }
+
+    private fun arrangeChrome(mode: ChromeMode) {
+        removeAllViews()
+        val mp = LayoutParams.MATCH_PARENT
+        if (mode == ChromeMode.DESKTOP) {
+            addView(tabScroll, LayoutParams(mp, dp(40)))
+            addView(toolbar, LayoutParams(mp, dp(52)))
+            addView(progressBar, LayoutParams(mp, dp(3)).apply { topMargin = -dp(2) })
+            addView(findBar, LayoutParams(mp, dp(44)))
+            addView(banner, LayoutParams(mp, dp(44)))
+            addView(bodyRow, LayoutParams(mp, 0, 1f))
+        } else {
+            addView(findBar, LayoutParams(mp, dp(44)))
+            addView(banner, LayoutParams(mp, dp(44)))
+            addView(bodyRow, LayoutParams(mp, 0, 1f))
+            addView(progressBar, LayoutParams(mp, dp(3)))
+            addView(toolbar, LayoutParams(mp, dp(52)))
+        }
+    }
+
+    /** Fits toolbar buttons into the measured width, most important first; what does not fit moves to the overflow menu. */
+    private fun budgetToolbar(st: LayoutState) {
+        val total = (toolbar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight))
+        fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
+        val omniMin = (omnibox.paint.measureText("https://www.example.com/path") + lpw(security)).toInt() + dp(12)
+        val avail = total - toolbar.paddingLeft - toolbar.paddingRight - lpw(menu) - omniMin
+        val wanted = slots.filter { it.wanted() }
+        val fit = ToolbarBudget.fit(avail, wanted.map { lpw(it.view) })
+        hiddenSlots.clear()
+        for (sl in slots) if (!sl.wanted()) sl.view.isVisible = false
+        wanted.forEachIndexed { i, sl -> sl.view.isVisible = fit[i]; if (!fit[i]) hiddenSlots += sl.id }
+    }
+
+    private fun applyStyleViews() {
+        omniWrap.background = style.omnibox(omniWrap)
+        toolbar.setBackgroundColor(style.toolbarBg)
+        progressBar.progressTintList = ColorStateList.valueOf(style.accent)
+        shieldBadge.setBackgroundColor(style.accent)
+        applyStripColour(current?.isPrivate == true)
+    }
+
+    private fun applyStripColour(priv: Boolean) {
+        val c = if (priv) style.privateStripBg else style.stripBg
+        setBackgroundColor(c); tabScroll.setBackgroundColor(c); vtabScroll.setBackgroundColor(c)
+    }
+
+    // ---- panes (split view), sleeping tabs, tab switcher ----
+
+    private fun ensureAwake(tab: EngineTab) {
+        if (!tab.isSleeping) return
+        val blank = tab.url == UrlPolicy.BLANK
+        tab.wake()
+        tab.view.visibility = GONE
+        pages.addView(tab.view)
+        if (blank) tab.loadHomePage(homeHtml)
+    }
+
+    private fun layoutPanes() {
+        val st = layout
+        val split = splitTab?.takeIf { st?.canSplit == true && it !== current && !it.isSleeping }
+        if (split == null && splitTab != null && st?.canSplit == true && splitTab === current) splitTab = null
+        val pw = pages.width
+        val half = if (pw > 0) pw / 2 - dp(1) else ViewGroup.LayoutParams.MATCH_PARENT
+        for (t in tabs) {
+            if (t.isSleeping) continue
+            val v = t.view
+            val lp = (v.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            lp.height = FrameLayout.LayoutParams.MATCH_PARENT
+            when {
+                t === current -> { lp.width = if (split != null) half else FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = if (split != null && currentOnRight) Gravity.END else Gravity.START; v.visibility = VISIBLE }
+                t === split -> { lp.width = half; lp.gravity = if (currentOnRight) Gravity.START else Gravity.END; v.visibility = VISIBLE }
+                else -> v.visibility = GONE
+            }
+            v.layoutParams = lp
+        }
+        splitDivider.isVisible = split != null
+        paneMarker.isVisible = split != null
+        if (split != null) {
+            val mlp = paneMarker.layoutParams as FrameLayout.LayoutParams
+            mlp.width = half; mlp.gravity = Gravity.TOP or (if (currentOnRight) Gravity.END else Gravity.START)
+            paneMarker.setBackgroundColor(style.accent); paneMarker.layoutParams = mlp
+            paneMarker.bringToFront()
+        }
+    }
+
+    private fun onPaneTouch(x: Float) {
+        val sp = splitTab ?: return
+        if (layout?.canSplit != true) return
+        val right = x > pages.width / 2f
+        if (right != currentOnRight) {
+            val old = current
+            current = sp; splitTab = old; currentOnRight = right
+            sp.onResume()
+            refreshStrip(); refreshToolbar(force = true); layoutPanes()
+        }
+    }
+
+    private fun toggleSplit() {
+        if (splitTab != null) { splitTab = null; layoutPanes(); refreshStrip(); return }
+        if (layout?.canSplit != true) { toast("Not enough room for two pages side by side"); return }
+        val other = tabs.firstOrNull { it !== current } ?: openTab(null, select = false) ?: return
+        ensureAwake(other)
+        splitTab = other; currentOnRight = false
+        other.onResume()
+        layoutPanes(); refreshStrip()
+    }
+
+    private fun toggleSwitcher() { if (switcher.isVisible) switcher.isVisible = false else { panel.isVisible = false; switcher.isVisible = true; renderSwitcher() } }
+
+    private fun renderSwitcher() {
+        switcherBody.removeAllViews()
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun chip(label: String, onClick: () -> Unit) = Button(context).apply {
+            text = label; isAllCaps = false; textSize = 13f; setOnClickListener { onClick() }
+        }
+        bar.addView(chip("+ New tab") { openTab(null) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(6) })
+        bar.addView(chip("+ Private") { openTab(null, private = true) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(6) })
+        bar.addView(groupChip(), LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)))
+        bar.addView(View(context), LayoutParams(0, 1, 1f))
+        bar.addView(chip("Done") { switcher.isVisible = false }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)))
+        switcherBody.addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        val cols = (width / dp(170)).coerceIn(2, 6)
+        val cardW = (width - paddingLeft - paddingRight - dp(20) - dp(8) * cols) / cols
+        val grid = GridLayout(context).apply { columnCount = cols }
+        for (tab in visibleTabs()) {
+            val sel = tab === current
+            val card = LinearLayout(context).apply {
+                orientation = VERTICAL; setPadding(dp(10), dp(6), dp(4), dp(10))
+                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(if (tab.isPrivate) Color.parseColor("#FF2B2F3E") else Color.WHITE); setStroke(dp(if (sel) 3 else 1), if (sel) style.accent else Color.parseColor("#FFD7DAE3")) }
+                setOnClickListener { select(tab) }
+            }
+            val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            top.addView(TextView(context).apply {
+                text = tabLabel(tab); maxLines = 2; ellipsize = TextUtils.TruncateAt.END; textSize = 14f
+                setTextColor(if (tab.isPrivate) Color.WHITE else Color.parseColor("#FF1F2430"))
+            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            top.addView(ImageButton(context).apply {
+                setImageResource(R.drawable.ic_close); background = null; contentDescription = "Close tab"; setPadding(dp(6), dp(6), dp(6), dp(6))
+                setOnClickListener { closeTab(tab) }
+            }, LayoutParams(dp(32), dp(32)))
+            card.addView(top)
+            card.addView(TextView(context).apply {
+                text = hostOf(tab.url) ?: "New tab"; textSize = 12f; setTextColor(Color.parseColor("#FF8A91A3")); maxLines = 1
+            })
+            tabGroup[tab.id]?.let { g -> card.addView(TextView(context).apply { text = "\u25CF $g"; textSize = 11f; setTextColor(Color.parseColor(GROUP_COLORS[g] ?: "#FF444B5E")) }) }
+            grid.addView(card, GridLayout.LayoutParams().apply { width = cardW; height = dp(120); setMargins(dp(4), dp(8), dp(4), dp(4)) })
+        }
+        switcherBody.addView(grid)
+    }
+
+    // ---- sidebar pages ----
+
+    private fun renderMeetings() {
+        val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(4)) }
+        val input = EditText(context).apply { hint = "Paste a meeting link"; setSingleLine(); inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI }
+        form.addView(input)
+        form.addView(Button(context).apply {
+            text = "Join"; isAllCaps = false
+            setOnClickListener {
+                val u = UrlPolicy.resolveInput(input.text.toString())
+                if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) { openTab(u); panel.isVisible = false } else toast("Not a valid link")
+            }
+        })
+        val helper = FrameClient.isMackDexTrusted(context)
+        form.addView(TextView(context).apply {
+            text = if (helper) "Screen sharing: MackDex found. Pages ask you before sharing." else "Screen sharing: MackDex not found or not trusted."
+            textSize = 12f; setTextColor(Color.parseColor("#FF667085")); setPadding(0, dp(6), 0, dp(6))
+        })
+        panelBody.addView(form)
+        listOf("Google Meet" to "https://meet.google.com/", "Microsoft Teams" to "https://teams.microsoft.com/", "Zoom" to "https://zoom.us/join",
+            "Webex" to "https://www.webex.com/", "Jitsi Meet" to "https://meet.jit.si/", "Zoho Meeting" to "https://meeting.zoho.in/")
+            .forEach { (n, u) -> panelRow(n, u, "New tab") { openTab(u); panel.isVisible = false } }
+    }
+
+    private fun renderLayoutPanel() {
+        val st = layout
+        val f = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)) }
+        fun label(t: String) = TextView(context).apply { text = t; textSize = 12f; setTextColor(Color.parseColor("#FF667085")); setPadding(0, dp(10), 0, dp(2)) }
+        if (st != null) f.addView(TextView(context).apply {
+            textSize = 12f; setTextColor(Color.parseColor("#FF1F2430")); typeface = android.graphics.Typeface.MONOSPACE
+            text = "window  %.0f x %.0f dp  aspect %.2f  %s\nmulti-window %s  external display %s\npointer %s  keyboard %s  from MackDex %s\nchrome %s  style %s  split %s\ntoolbar overflow: %s".format(
+                st.widthDp, st.heightDp, st.aspect, if (st.isPortrait) "portrait" else "landscape", st.multiWindow, st.externalDisplay,
+                st.hasPointer, st.hasKeyboard, st.fromMackDex, st.mode, (if (styleChoice != LayoutStyle.AUTO) styleChoice else mackdexStyle).let { if (it == LayoutStyle.AUTO) "WIN11" else it.name },
+                if (st.canSplit) "possible" else "no room", if (hiddenSlots.isEmpty()) "none" else hiddenSlots.joinToString())
+        })
+        f.addView(Switch(context).apply {
+            text = "Vertical tabs (desktop chrome)"; isChecked = verticalTabs
+            setOnCheckedChangeListener { _, on -> verticalTabs = on; prefs.edit { putBoolean(PREF_VTABS, on) }; applyLayout() }
+        })
+        f.addView(Switch(context).apply {
+            text = "Split view"; isChecked = splitTab != null; isEnabled = st?.canSplit == true
+            setOnCheckedChangeListener { _, on -> if (on != (splitTab != null)) toggleSplit() }
+        })
+        f.addView(label("Chrome"))
+        f.addView(RadioGroup(context).apply {
+            ModeChoice.entries.forEach { m -> addView(RadioButton(context).apply { text = m.label; id = View.generateViewId(); isChecked = m == modeChoice; setOnClickListener { modeChoice = m; prefs.edit { putString(PREF_MODE, m.name) }; applyLayout() } }) }
+        })
+        f.addView(label("Layout style (MackDex layouts)"))
+        f.addView(RadioGroup(context).apply {
+            LayoutStyle.entries.forEach { m -> addView(RadioButton(context).apply { text = m.label; id = View.generateViewId(); isChecked = m == styleChoice; setOnClickListener { styleChoice = m; prefs.edit { putString(PREF_STYLE, m.name) }; applyLayout() } }) }
+        })
+        f.addView(Button(context).apply { text = "Workspace for this tab: " + (current?.let { tabGroup[it.id] } ?: "none"); isAllCaps = false; setOnClickListener { current?.let { chooseGroup(it) } } })
+        panelBody.addView(f)
+    }
+
+    private fun readerMode() {
+        current?.runScript(READER_JS)
+    }
+
+    // ---- touch gestures (touch chrome only): pull to refresh, swipe the bar to switch tabs ----
+
+    private var downX = 0f
+    private var downY = 0f
+    private var pullEligible = false
+    private var pullReady = false
+    private var swipeOnBar = false
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (appliedMode == ChromeMode.TOUCH) touchGestures(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun touchGestures(ev: MotionEvent) {
+        val slop = ViewConfiguration.get(context).scaledTouchSlop
+        fun inside(v: View): Boolean { val l = IntArray(2); v.getLocationOnScreen(l); return ev.rawX >= l[0] && ev.rawX <= l[0] + v.width && ev.rawY >= l[1] && ev.rawY <= l[1] + v.height }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.rawX; downY = ev.rawY
+                swipeOnBar = inside(toolbar) && !inside(omniWrap)
+                pullEligible = inside(pages) && !panel.isVisible && !switcher.isVisible && customView == null && current?.view?.canScrollVertically(-1) == false
+                pullReady = false
+            }
+            MotionEvent.ACTION_MOVE -> if (pullEligible) {
+                val dy = ev.rawY - downY; val dx = abs(ev.rawX - downX)
+                if (dy > slop * 3 && dy > dx * 2) {
+                    pullReady = dy > pages.height / 6f
+                    pullHint.text = if (pullReady) "Release to refresh" else "Pull to refresh"; pullHint.isVisible = true
+                } else if (dy <= 0) { pullHint.isVisible = false; pullReady = false }
+            }
+            MotionEvent.ACTION_UP -> {
+                pullHint.isVisible = false
+                if (pullEligible && pullReady) current?.reload()
+                if (swipeOnBar) { val dx = ev.rawX - downX; val dy = ev.rawY - downY; if (abs(dx) > slop * 8 && abs(dx) > abs(dy) * 2) cycleTab(if (dx < 0) 1 else -1) }
+                pullEligible = false; swipeOnBar = false; pullReady = false
+            }
+            MotionEvent.ACTION_CANCEL -> { pullHint.isVisible = false; pullEligible = false; swipeOnBar = false; pullReady = false }
+        }
     }
 
     // ---- helpers ----
@@ -988,8 +1405,22 @@ class BrowserView(
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
+    private class PagesLayout(context: Context) : FrameLayout(context) {
+        var onPaneTouch: ((Float) -> Unit)? = null
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean { if (ev.actionMasked == MotionEvent.ACTION_DOWN) onPaneTouch?.invoke(ev.x); return false }
+    }
+
     companion object {
         const val MAX_TABS = 12
+        private const val TAG = "MackDexUI"
+        private val READER_JS = """(function(){if(window.__mdxReader){location.reload();return}
+var a=document.querySelector('article')||document.querySelector('main')||document.querySelector('[role=main]');
+if(!a){var best=null,bl=0;document.querySelectorAll('div,section').forEach(function(e){var t=0;e.querySelectorAll(':scope>p').forEach(function(p){t+=p.textContent.length});if(t>bl){bl=t;best=e}});a=best}
+if(!a)return;
+var h=document.querySelector('h1');var title=h?h.textContent:document.title;var out='';
+a.querySelectorAll('p,h2,h3,li,blockquote,img').forEach(function(n){var tg=n.tagName.toLowerCase();if(tg==='img'){if(n.src)out+='<img src="'+n.src.replace(/"/g,'')+'">'}else{var t=n.textContent.trim();if(t)out+='<'+tg+'>'+t.replace(/</g,'&lt;')+'</'+tg+'>'}});
+document.body.innerHTML='<div id=mdxr><h1></h1>'+out+'</div>';document.querySelector('#mdxr h1').textContent=title;
+var st=document.createElement('style');st.textContent='body{background:#faf7f0;color:#222;margin:0}#mdxr{max-width:42em;margin:0 auto;padding:24px;font:19px/1.6 Georgia,serif}#mdxr img{max-width:100%}';document.head.appendChild(st);window.__mdxReader=1})()"""
         private const val HOME_BRIDGE = "mackdexHome"
         private const val CONSENT_GUARD_MS = 700L
         private val ZOOM_STEPS = listOf(50, 75, 90, 100, 110, 125, 150, 175, 200)
@@ -997,6 +1428,12 @@ class BrowserView(
         private const val PREF_ZOOM = "zoom"
         private const val PREF_SESSION = "session_urls"
         private const val PREF_INDEX = "session_index"
+        private const val PREF_GROUPS = "session_groups"
+        private const val PREF_MODE = "layout_mode"
+        private const val PREF_STYLE = "layout_style"
+        private const val PREF_VTABS = "vertical_tabs"
+        val GROUPS = listOf("Work", "Meetings", "Personal")
+        private val GROUP_COLORS = mapOf("Work" to "#FF2F6BFF", "Meetings" to "#FF1E9E6A", "Personal" to "#FFE08A00")
 
         /** The page bridges the engine must be created with: screen sharing and the Meetings home page. */
         fun bridges(): List<PageBridge> = listOf(

@@ -12,3 +12,7 @@ Ideas and, where stated in the source headers, code adapted from:
   Brave (brave-core, brave-browser, adblock-rust), MPL-2.0, https://github.com/brave
   Files copied from MPL-2.0 projects keep their original MPL headers. Brave names
   and logos are not used.
+
+Linked library: adblock-rust 0.14.0 (https://github.com/brave/adblock-rust), MPL-2.0, built from crates.io into libmdxshields.so
+(shields/rust). Its dependencies are listed in shields/rust/Cargo.lock. The MPL-2.0 text is at https://www.mozilla.org/MPL/2.0/ ;
+the library source is unmodified and available at the URL above.

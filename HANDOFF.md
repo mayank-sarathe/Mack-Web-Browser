@@ -4,18 +4,29 @@ Repo: `mayank-sarathe/MackDex-Browser`, branch `main`. Package `io.github.mackde
 Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into MackDex or the reverse.**
 
 ## Status
-- Verified on `99c68969` (release-signed, MackDex key, MackDex `9e1062c`): tabs (max 12), omnibox, desktop mode, hardened WebView,
-  https upgrade, Meetings home, find, zoom, bookmarks/history/downloads/scripts panel, clear data, per-site permissions panel,
-  private tabs (separate WebView profile, wiped on close), popup blocking, geolocation prompt, fullscreen, file chooser,
-  Shields (pure-Kotlin host-list engine + tracking-param stripping), userscripts, Ctrl shortcuts, live screen share.
-- **Live stream works**: 1280x800 H.264, ~15 fps canvas, clean Stop, 170 s restart, `linkToDeath` cleanup. See the matrix in
-  `docs/MACKDEX_CONTRACT.md`. Not measured: 2560x1600 (browser requests 1280x800; MackDex clamps width to 1920).
-- **Shields design:** `FilterEngine` seam in `:shields`; `HostListEngine` reads `assets/filters/{standard,strict}.txt` (147 hand-curated rules).
-  Never blocks main frames, first-party or meeting hosts. adblock-rust is **not built yet**: the Rust toolchain is not installed
-  (needs the rustup installer, awaiting the owner's approval).
-- Not done / untested: adblock-rust JNI, narrow-width layouts, consent-guard timing, external-browser fallback, Android Autofill
-  (hook is set: `importantForAutofill=YES`), layout looks, cleartext error-page variant.
-- APK: 1,132,199 bytes (baseline 1,097,247; +34,952 with no native library).
+- Verified on `99c68969` (release-signed, MackDex key, MackDex `9e1062c`): see the matrix in `docs/MACKDEX_CONTRACT.md`.
+- **Shields = brave/adblock-rust 0.14.0** (MPL-2.0) through `shields/rust` (Rust staticlib, C ABI) + `shields.c` (JNI) + `AdblockEngine`
+  behind `FilterEngine`; falls back to the pure-Kotlin host list if the `.so` is missing. Standard and Strict engines, ABP lists in
+  `shields/src/main/assets/filters` (host lists converted to `||host^$third-party`, plus `*.abp` extras with path and `##` cosmetic rules),
+  cosmetic hiding injected as a stylesheet, tracking-parameter stripping, `Sec-GPC: 1` header + `navigator.globalPrivacyControl`,
+  WebView Safe Browsing on, HTTPS upgrade. **Build the Rust libs first: `tools/build-rust.sh`** (rustup + `aarch64-linux-android` +
+  `x86_64-linux-android` + `cargo-ndk` + NDK 27). The `.a` files are not committed. `.so` files are 16 KB aligned (`0x4000`, `zipalign -P 16` OK).
+  The bundled lists are small and hand-written; drop a full EasyList / EasyPrivacy text file in as another `.abp` file to widen coverage.
+- **Dynamic chrome** (`ui/LayoutResolver.kt`, `BrowserView.applyLayout`): no width breakpoints. `LayoutState` reads the real window size,
+  aspect, orientation, multi-window, mouse/touchpad (`InputDevice`), hardware keyboard, external display and whether MackDex started the
+  browser (referrer `io.github.mackdex`). TOUCH chrome (portrait, no pointer/keyboard): bottom omnibox, tab-switcher grid, pull to
+  refresh, swipe the bar to change tab. DESKTOP chrome: tab strip or vertical tabs, sidebar, split view (only when each pane keeps 3/4 of
+  the window height in width), workspaces (Work, Meetings, Personal). Toolbar buttons are budgeted from the measured toolbar width
+  (`ToolbarBudget`); what does not fit goes to the menu. Sidebar -> Layout shows the live readout and overrides (Auto/Touch/Desktop,
+  layout style). Background tabs sleep on `onTrimMemory` (WebView state saved, WebView destroyed, wake on select).
+- **Layout style:** macOS (`bar_dock`), Windows 11 (`centered`), Windows 10 (`classic`), ChromeOS (`shelf`) are `ChromeStyle`s. The browser
+  cannot learn MackDex's current layout today: the launch intent has no extras. It reads an optional extra
+  `io.github.mackdex.extra.LAYOUT` (`bar_dock|centered|classic|shelf`) if MackDex ever sends it; otherwise Automatic = Windows 11.
+- Product layer: Meetings hub, bookmarks, history, downloads manager, userscripts, per-site permissions, private tabs, file chooser,
+  fullscreen, find, zoom 50-200 %, reader mode, clear data.
+- Not done / untested: real portrait rotation and small floating windows (device could not be resized, see matrix), consent-guard
+  timing, external-browser fallback, Android Autofill service, page thumbnails in the tab switcher (text cards), full EasyList.
+- APK: 10,531,207 bytes (baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64 stored uncompressed for 16 KB alignment).
 
 ## Decisions (made 2026-12-22)
 - **Engine: system WebView, hardened**, behind a `BrowserEngine` interface so GeckoView can be added later.
@@ -70,9 +81,8 @@ GPL-3. Credit MackDex / Smart Dock 1.15.0 (axel358, GPL-3) via the companion app
 copied from it keep MPL headers; Brave branding is not used. Details in `NOTICE`.
 
 ## Next steps
-1. Approve and install Rust (`rustup`, targets `aarch64-linux-android` `x86_64-linux-android`, `cargo-ndk`); build `brave/adblock-rust`
-   as a JNI `FilterEngine` (16 KB aligned, `-Wl,-z,max-page-size=16384`), bundle a list, report the APK delta.
-2. Narrow-width layout check (370-550 dp) on a phone or a resizable window; measure the 700 ms consent guard.
-3. Screen share at 1920x1200 or full 2560x1600 if the owner wants it (MackDex clamps width to 1920).
-4. Adaptive icon foreground; layout looks (macOS/Windows/ChromeOS).
-5. Only after all of this may MackDex drop anything embedded.
+1. Test portrait rotation and a small floating window on a device that allows resizing; confirm overflow and TOUCH chrome there.
+2. Ship a real EasyList/EasyPrivacy build (needs the owner's OK to download lists) and measure blocking and memory.
+3. Ask MackDex to send `io.github.mackdex.extra.LAYOUT` so the browser follows the desktop layout automatically.
+4. Page thumbnails in the switcher; arm64-only release split to save about 4.6 MB if x86 devices are not needed.
+5. Measure the 700 ms consent guard; screen share at 1920x1200.

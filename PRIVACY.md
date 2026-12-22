@@ -1,0 +1,43 @@
+# MackDex Browser – Privacy Policy
+
+_Last updated: 2026-12-23_
+
+MackDex Browser is a free, open-source (GPL-3) Android browser. The developer
+does not operate any server for it and does not collect, receive, sell or share
+your data.
+
+## What stays on your device
+
+Browsing history, bookmarks, tabs, downloads, site permissions, settings,
+profiles and cookies are stored only on your device, inside the app's private
+storage. Nothing is uploaded to the developer.
+
+## Signing in with Google (optional)
+
+If you choose to sign in with Google, the app asks Google for the basic
+`openid`, `email` and `profile` scopes only. It receives your name, email
+address and profile picture. These are stored locally on your device to show
+your name and avatar in the browser and in your local profile. They are not sent
+to the developer or to any third party.
+
+You can sign out at any time from the profile card; this removes the stored
+name, email and picture from the device. You can also revoke the app's access
+in your Google Account under Security → Third-party access.
+
+Use of information received from Google APIs adheres to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements.
+
+## Websites you visit
+
+Websites you open can set their own cookies and see your IP address, like in any
+browser. Their handling of your data is governed by their own policies.
+
+## Contact
+
+Questions: open an issue at
+<https://github.com/mayank-sarathe/MackDex-Browser/issues>.
+
+## Changes
+
+Changes to this policy are published in this file in the project repository.

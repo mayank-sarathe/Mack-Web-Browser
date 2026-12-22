@@ -5,11 +5,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Bookmarks (max 300), history (max 200) and download records (max 50), kept as JSON in app-private preferences. */
-class BrowserStore(context: Context) {
+class BrowserStore(context: Context, suffix: String = "") {
     data class Entry(val title: String, val url: String)
     data class Download(val id: Long, val name: String, val url: String)
 
-    private val prefs = context.getSharedPreferences("browser_data", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE)
     private val bookmarks = load("bookmarks") { Entry(it.getString("t"), it.getString("u")) }
     private val history = load("history") { Entry(it.getString("t"), it.getString("u")) }
     private val downloads = load("downloads") { Download(it.getLong("i"), it.getString("n"), it.getString("u")) }
@@ -40,6 +40,9 @@ class BrowserStore(context: Context) {
         while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
         save("history", history) { JSONObject().put("t", it.title).put("u", it.url) }
     }
+
+    /** Drops everything this store holds (guest sessions). */
+    fun wipe() { bookmarks.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply() }
 
     fun clearHistory() { history.clear(); save("history", history) { JSONObject() } }
 

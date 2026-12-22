@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>History test</title>
+<style>body{font:20px system-ui;padding:24px}button,a{font:inherit;margin:6px;padding:10px 16px;display:inline-block}</style>
+<h1 id="v">view: home</h1>
+<p>Single-page navigation (pushState) and the cases Back/Forward must get right.</p>
+<button id="a" onclick="go('a')">push /a</button>
+<button id="b" onclick="go('b')">push /b</button>
+<button id="r" onclick="history.replaceState({}, '', '#replaced');set('replaced')">replaceState</button>
+<a id="e" href="http://localhost:9/">dead link (load error)</a>
+<script>
+function set(t){document.getElementById('v').textContent='view: '+t}
+function go(n){history.pushState({n:n},'','#'+n);set(n)}
+addEventListener('popstate',e=>set((e.state&&e.state.n)||location.hash.slice(1)||'home'))
+</script>

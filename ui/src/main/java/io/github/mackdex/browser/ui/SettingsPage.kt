@@ -1,0 +1,262 @@
+package io.github.mackdex.browser.ui
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import io.github.mackdex.browser.shields.ShieldsMode
+
+/** Everything the settings page reads or changes. Implemented by the browser view. */
+interface SettingsHost {
+    val profiles: ProfileBook
+    val sites: SiteStore
+    var shieldsDefault: ShieldsMode
+    var modeChoice: ModeChoice
+    var styleChoice: LayoutStyle
+    var verticalTabs: Boolean
+    var desktopByDefault: Boolean
+    val canSplit: Boolean
+    val splitOn: Boolean
+    fun setSplit(on: Boolean)
+    fun layoutReadout(): String
+    fun blockedToday(): Int
+    fun filterEngineName(): String
+    fun engineName(): String
+    fun appVersion(): String
+    fun downloadCount(): Int
+
+    fun switchProfile(id: String)
+    fun addProfile(name: String)
+    fun renameProfile(id: String, name: String)
+    fun removeProfile(id: String)
+    fun browseAsGuest()
+
+    fun openDownloads()
+    fun openAutofillSettings()
+    fun confirmClearData()
+    fun clearHistory()
+    fun resetAppearance()
+    fun resetSitePermissions()
+    fun prompt(title: String, initial: String, ok: (String) -> Unit)
+    fun close()
+}
+
+/**
+ * Full-page settings: a left rail (icons only when the window is narrow, measured against the rail itself) and a searchable content column.
+ * The section list, wording and the card shapes follow the active layout style through [Kit].
+ */
+class SettingsPage(private val context: Context, private var kit: Kit, private val host: SettingsHost) {
+    enum class Section(val label: String, val icon: String) {
+        PROFILES("Profiles", "user"), PRIVACY("Privacy & Shields", "shield"), APPEARANCE("Appearance & Layout", "palette"),
+        DOWNLOADS("Downloads", "download"), PERMISSIONS("Site permissions", "lock"), PASSWORDS("Passwords & Autofill", "key"),
+        RESET("Reset & Clear data", "reset"), ABOUT("About", "info")
+    }
+
+    private class Entry(val keywords: String, val build: () -> View)
+
+    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(Color.parseColor("#FFF5F7FB")); isClickable = true }
+    private var section = Section.PROFILES
+    private var query = ""
+    private var rail: LinearLayout? = null
+    private var content: LinearLayout? = null
+    private var iconOnly = false
+    val isOpen get() = root.visibility == View.VISIBLE
+
+    init {
+        root.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or2, _ ->
+            val w = r - l
+            val narrow = w < kit.dp(220) * 3.2f // the rail keeps its labels while the content column can still be 2.2x as wide
+            if (isOpen && (narrow != iconOnly || (r - l) != (or2 - ol))) { iconOnly = narrow; renderRail() }
+        }
+    }
+
+    fun restyle(k: Kit) { kit = k; if (isOpen) build() }
+
+    fun open(s: Section? = null) { if (s != null) section = s; query = ""; root.visibility = View.VISIBLE; build() }
+    fun close() { root.visibility = View.GONE; host.close() }
+    fun refresh() { if (isOpen) renderContent() }
+
+    private fun build() {
+        root.removeAllViews()
+        val row = LinearLayout(context)
+        rail = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(10), kit.dp(14), kit.dp(10), kit.dp(10)); setBackgroundColor(Color.WHITE) }
+        content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        row.addView(rail, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        row.addView(View(context).apply { setBackgroundColor(kit.line) }, LinearLayout.LayoutParams(1, ViewGroup.LayoutParams.MATCH_PARENT))
+        val right = FrameLayout(context)
+        val sv = ScrollView(context).apply { isFillViewport = true; addView(FrameLayout(context).apply { addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)) }) }
+        right.addView(sv)
+        row.addView(right, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        root.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        iconOnly = root.width in 1 until (kit.dp(220) * 3.2f).toInt()
+        renderRail(); renderContent()
+    }
+
+    private fun renderRail() {
+        val r = rail ?: return
+        r.removeAllViews()
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(4), 0, kit.dp(4), kit.dp(10)) }
+        head.addView(kit.icon("close", kit.mute, 18).apply { setPadding(kit.dp(9), kit.dp(9), kit.dp(9), kit.dp(9)); background = kit.ripple(null, kit.dp(20)); contentDescription = "Close settings"; setOnClickListener { close() } }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
+        if (!iconOnly) head.addView(kit.text("Settings", 20f, kit.ink, true).apply { setPadding(kit.dp(6), 0, 0, 0) })
+        r.addView(head)
+        for (s in Section.entries) {
+            val on = s == section && query.isEmpty()
+            val item = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), 0, kit.dp(12), 0); contentDescription = s.label
+                background = kit.ripple(if (on) kit.shape(kit.accentSoft, kit.radius) else null)
+                setOnClickListener { section = s; query = ""; renderRail(); renderContent() }
+            }
+            item.addView(kit.icon(s.icon, if (on) kit.accent else kit.mute, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)))
+            if (!iconOnly) item.addView(kit.text(s.label, 14f, if (on) kit.accent else kit.ink, on).apply { setPadding(kit.dp(12), 0, 0, 0) })
+            r.addView(item, LinearLayout.LayoutParams(if (iconOnly) kit.dp(44) else kit.dp(220), kit.dp(44)).apply { bottomMargin = kit.dp(2) })
+        }
+        if (!iconOnly) r.layoutParams = (r.layoutParams as LinearLayout.LayoutParams)
+    }
+
+    private fun renderContent() {
+        val c = content ?: return
+        c.removeAllViews()
+        c.setPadding(kit.dp(20), kit.dp(16), kit.dp(20), kit.dp(32))
+        c.addView(kit.searchField("Search settings") { q -> query = q.trim(); renderResults() }.also { sf ->
+            (sf.getChildAt(1) as? android.widget.EditText)?.setText(query)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(44)).apply { bottomMargin = kit.dp(4) })
+        results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(results, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        renderResults()
+        c.layoutParams = (c.layoutParams as FrameLayout.LayoutParams).apply { width = minOf(kit.dp(720), root.width.takeIf { it > 0 } ?: kit.dp(720)) }
+    }
+
+    private var results: LinearLayout? = null
+
+    private fun renderResults() {
+        val box = results ?: return
+        box.removeAllViews()
+        if (query.isEmpty()) { box.addView(heading(section.label)); addCards(box, entries(section)); renderRail(); return }
+        var any = false
+        for (s in Section.entries) {
+            val hit = entries(s).filter { (it.keywords + " " + s.label).contains(query, true) }
+            if (hit.isNotEmpty()) { any = true; box.addView(kit.section(s.label)); addCards(box, hit) }
+        }
+        if (!any) box.addView(kit.empty("search", "Nothing matches \"$query\"", "Try a shorter word, like cookies, layout or camera."))
+        renderRail()
+    }
+
+    private fun heading(t: String) = kit.text(t, 22f, kit.ink, true).apply { setPadding(kit.dp(4), kit.dp(14), kit.dp(4), kit.dp(10)) }
+
+    private fun addCards(box: LinearLayout, list: List<Entry>) {
+        val card = kit.card()
+        list.forEachIndexed { i, e -> if (i > 0) card.addView(kit.hairline(12)); card.addView(e.build()) }
+        box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun note(t: String) = kit.text(t, 12.5f, kit.mute).apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
+    private fun block(title: String, body: View) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14))
+        addView(kit.text(title, 14f, kit.ink, true).apply { setPadding(0, 0, 0, kit.dp(8)) }); addView(body)
+    }
+    private fun chevron() = kit.icon("chevron", kit.faint, 16)
+
+    private fun entries(s: Section): List<Entry> = when (s) {
+        Section.PROFILES -> profileEntries()
+        Section.PRIVACY -> listOf(
+            Entry("block trackers ads default shields standard strict off") {
+                block("Block trackers & ads", kit.segmented(ShieldsMode.entries.map { it.label }, host.shieldsDefault.ordinal) { host.shieldsDefault = ShieldsMode.entries[it]; refresh() }.also { }) .also { b ->
+                    b.addView(kit.text(when (host.shieldsDefault) {
+                        ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
+                        ShieldsMode.STRICT -> "Also blocks social widgets, session replay, tag managers and third-party cookies. Some sites may break."
+                        ShieldsMode.OFF -> "No blocking by default. You can still turn Shields on for a single site."
+                    }, 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
+            Entry("filter lists easylist easyprivacy rules engine") { kit.row(kit.icon("shield", kit.accent), "Filter lists", host.filterEngineName()) },
+            Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with every page request") },
+            Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), "Upgrade to HTTPS", "http links open securely when the site supports it") },
+            Entry("tracking parameters clean links utm") { kit.row(kit.icon("check", kit.accent), "Clean tracking links", "Removes utm_, fbclid, gclid and similar parameters") },
+            Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
+        )
+        Section.APPEARANCE -> listOf(
+            Entry("chrome mode automatic touch desktop") {
+                block("Interface", kit.segmented(ModeChoice.entries.map { it.label.substringBefore(" (") }, host.modeChoice.ordinal) { host.modeChoice = ModeChoice.entries[it]; refresh() }).also { b ->
+                    b.addView(kit.text("Automatic follows the window: portrait with only a touchscreen gets the phone layout, anything else gets the desktop layout.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("layout style macos windows chromeos bar_dock centered classic shelf theme") {
+                block("Layout style", kit.segmented(listOf("Auto", "macOS", "Win 11", "Win 10", "ChromeOS"), host.styleChoice.ordinal) { host.styleChoice = LayoutStyle.entries[it]; refresh() }).also { b ->
+                    b.addView(kit.text("Matches your MackDex desktop layout: macOS, Windows 11, Windows 10 or ChromeOS. Automatic follows MackDex when it launches the browser.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("vertical tabs") { kit.toggleRow("Vertical tabs", "Tabs down the left side in the desktop layout", host.verticalTabs, { host.verticalTabs = it }, kit.icon("tab", kit.mute)) },
+            Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
+            Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Sites get their desktop layout by default", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },
+            Entry("layout readout window size aspect pointer keyboard") {
+                block("Layout readout", kit.text(host.layoutReadout(), 11.5f, kit.ink).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) })
+            },
+        )
+        Section.DOWNLOADS -> listOf(
+            Entry("downloads folder location") { kit.row(kit.icon("download", kit.mute), "Download location", "Saved to the Downloads folder on this device") },
+            Entry("downloads list open") { kit.row(kit.icon("download", kit.mute), "Downloads", "${host.downloadCount()} items", chevron()) { host.close(); close(); host.openDownloads() } },
+        )
+        Section.PERMISSIONS -> permissionEntries()
+        Section.PASSWORDS -> listOf(
+            Entry("autofill service password manager") { kit.row(kit.icon("key", kit.mute), "Autofill service", "Choose the app that fills passwords and cards", chevron()) { host.openAutofillSettings() } },
+            Entry("passwords stored never") { note("MackDex Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
+        )
+        Section.RESET -> listOf(
+            Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
+            Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
+            Entry("reset appearance layout vertical tabs style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic interface and layout, horizontal tabs", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
+            Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },
+        )
+        Section.ABOUT -> listOf(
+            Entry("version") { kit.row(kit.icon("info", kit.accent), "MackDex Browser", "Version ${host.appVersion()} · GPL-3") },
+            Entry("engine webview chromium") { kit.row(kit.icon("tools", kit.mute), "Engine", host.engineName()) },
+            Entry("filter lists adblock rust easylist") { kit.row(kit.icon("shield", kit.mute), "Filter engine", host.filterEngineName()) },
+            Entry("webview limits x-requested-with header known") {
+                block("Known WebView limit", kit.text("Android System WebView adds an X-Requested-With header carrying this app's id to requests. WebView 159 has no switch to remove it; the browser turns it off automatically on WebViews that support doing so.", 12.5f, kit.mute))
+            },
+            Entry("licenses credits smart dock mozilla brave easylist") {
+                block("Credits", kit.text("Companion to MackDex, itself based on Smart Dock (axel358, GPL-3). Ad blocking uses brave/adblock-rust (MPL-2.0) with EasyList and EasyPrivacy (CC BY-SA 3.0).", 12.5f, kit.mute))
+            },
+        )
+    }
+
+    private fun profileEntries(): List<Entry> {
+        val out = ArrayList<Entry>()
+        out += Entry("local only no sync account") { note("Profiles live on this device only. There is no account and nothing is synced. Each profile has its own cookies, logins, history, bookmarks and open tabs.") }
+        for (p in host.profiles.all()) out += Entry("profile ${p.name}") {
+            val active = host.profiles.activeId == p.id && !host.profiles.isGuest
+            val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+            if (active) actions.addView(kit.text("Active", 12f, kit.accent, true).apply { setPadding(kit.dp(8), 0, kit.dp(8), 0) })
+            else actions.addView(kit.smallButton("Switch", primary = true) { host.switchProfile(p.id); refresh() })
+            if (p.id != ProfileBook.DEFAULT && !active) actions.addView(kit.smallButton("Remove", danger = true) { host.removeProfile(p.id); refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginStart = kit.dp(6) })
+            kit.row(kit.avatar(p.name, p.color, 36), p.name, if (active) "Current profile" else "Local profile", actions) {
+                host.prompt("Rename profile", p.name) { n -> host.renameProfile(p.id, n); refresh() }
+            }
+        }
+        out += Entry("add new profile") { kit.row(kit.icon("userAdd", kit.accent), "Add profile", "A separate set of cookies, logins and bookmarks", chevron()) { host.prompt("New profile", "") { n -> host.addProfile(n); refresh() } } }
+        out += Entry("guest browse as guest ephemeral private") { kit.row(kit.icon("guest", kit.mute), "Browse as guest", "Nothing is kept when you leave the guest session", chevron()) { host.browseAsGuest() } }
+        return out
+    }
+
+    private fun permissionEntries(): List<Entry> {
+        val out = ArrayList<Entry>()
+        out += Entry("defaults ask camera microphone location popups") { note("Camera and microphone ask each time. Location and pop-ups stay blocked until you allow them for a site. Choices made from a site's lock icon are listed here.") }
+        val hosts = host.sites.hosts()
+        if (hosts.isEmpty()) out += Entry("no sites saved") { kit.empty("lock", "No saved site choices", "When you allow or block something for a site, it shows up here.") }
+        for (h in hosts) out += Entry("site $h permissions") {
+            val c = host.sites.choices(h)
+            fun lab(k: String, name: String) = c[k]?.let { v -> "$name ${Perm.entries.firstOrNull { it.name == v }?.label?.lowercase() ?: v.lowercase()}" }
+            val desktop = c["desktop"]?.let { if (it == "ON") "desktop site" else "mobile site" }
+            val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), desktop).joinToString(" · ")
+            kit.row(kit.letterBadge(h, 30), h, summary, kit.smallButton("Reset") { host.sites.clearHost(h); refresh() })
+        }
+        return out
+    }
+}

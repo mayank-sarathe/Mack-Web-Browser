@@ -91,7 +91,8 @@ class BrowserView(
     private val scripts: UserscriptStore,
 ) : LinearLayout(context), TabListener, ScreenShareController.Presenter {
     private val prefs = context.getSharedPreferences("browser", Context.MODE_PRIVATE)
-    private val store = BrowserStore(context)
+    private val profiles = ProfileBook(context)
+    private var store = BrowserStore(context, profiles.suffix())
     private val shareController = ScreenShareController(context, this)
     private val sites = SiteStore(context)
     private val ui = Handler(Looper.getMainLooper())
@@ -113,6 +114,10 @@ class BrowserView(
     private var modeChoice = ModeChoice.entries.firstOrNull { it.name == prefs.getString(PREF_MODE, null) } ?: ModeChoice.AUTO
     private var styleChoice = LayoutStyle.parse(prefs.getString(PREF_STYLE, null))
     private var style = ChromeStyle.of(styleChoice)
+    private var kit = Kit(context, style)
+    private var kitStyle: LayoutStyle? = null
+    private var chromeFs = false
+    private val profileCard by lazy { ProfileCard(context, kit) }
     private var layout: LayoutState? = null
     private var appliedMode: ChromeMode? = null
     private var verticalTabs = prefs.getBoolean(PREF_VTABS, false)
@@ -160,8 +165,8 @@ class BrowserView(
     private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
     private lateinit var omniWrap: LinearLayout
     private lateinit var toolbar: LinearLayout
-    private val back = toolButton(R.drawable.ic_back, "Back") { current?.goBack() }
-    private val forward = toolButton(R.drawable.ic_forward, "Forward") { current?.goForward() }
+    private val back = toolButton(R.drawable.ic_back, "Back") { navigate { it.goBack() } }
+    private val forward = toolButton(R.drawable.ic_forward, "Forward") { navigate { it.goForward() } }
     private val reload = toolButton(R.drawable.ic_refresh, "Reload") { current?.let { if (it.progress in 1..99) it.stop() else it.reload() } }
     private val homeButton = toolButton(R.drawable.ic_home, "Home") { goHome() }
     private val security = ImageView(context).apply { setPadding(dp(10), 0, dp(4), 0) }
@@ -201,6 +206,91 @@ class BrowserView(
     private val panelBody = LinearLayout(context).apply { orientation = VERTICAL }
     private var panelMode = PanelMode.BOOKMARKS
     private enum class PanelMode { MEETINGS, BOOKMARKS, HISTORY, DOWNLOADS, SCRIPTS, LAYOUT }
+    private var panelQuery = ""
+    private val panelTabs = LinearLayout(context)
+    private val panelSearch = FrameLayout(context)
+    private val panelScroll = ScrollView(context)
+    private val profileAvatar = TextView(context).apply { gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.WHITE) }
+    private val profileSlot = FrameLayout(context).apply {
+        contentDescription = "Profile"; isClickable = true; isFocusable = true
+        addView(profileAvatar, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+        layoutParams = LayoutParams(dp(40), dp(40)); background = pressFeedback(); setOnClickListener { showProfileCard(it) }
+    }
+    private val exitFullscreen = TextView(context).apply {
+        text = "Exit full screen  (Esc)"; textSize = 12.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
+        background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.parseColor("#CC1F2430")) }; isVisible = false
+        setOnClickListener { setChromeFullscreen(false) }
+    }
+    private val devHost: DevHost = object : DevHost {
+        override val currentTab: EngineTab? get() = current
+        override var remoteDebugging: Boolean
+            get() = engine.remoteDebugging
+            set(v) { engine.remoteDebugging = v }
+        override fun close() { tabs.forEach { it.setRequestLogging(false) }; current?.view?.requestFocus() }
+    }
+    private val devTools: DevTools = DevTools(context, kit, devHost)
+    private val taskHost: TaskHost = object : TaskHost {
+        override fun tabs() = this@BrowserView.tabs.toList()
+        override val currentTab: EngineTab? get() = current
+        override fun blocked(tab: EngineTab) = shields.blockedCount(tab.id)
+        override fun sleep(tab: EngineTab) {
+            if (tab === current || tab === splitTab || tab === shareController.sharingTab) { toast("This tab is in use"); return }
+            tab.sleep(); refreshStrip()
+        }
+        override fun end(tab: EngineTab) = closeTab(tab)
+        override fun select(tab: EngineTab) = this@BrowserView.select(tab)
+        override fun thumbnailBytes() = thumbs.size()
+        override fun close() { current?.view?.requestFocus() }
+    }
+    private val taskManager: TaskManager = TaskManager(context, kit, taskHost)
+    private val settingsHost: SettingsHost = object : SettingsHost {
+        override val profiles get() = this@BrowserView.profiles
+        override val sites get() = this@BrowserView.sites
+        override var shieldsDefault: ShieldsMode
+            get() = shields.sites.defaultMode
+            set(v) { shields.sites.defaultMode = v }
+        override var modeChoice: ModeChoice
+            get() = this@BrowserView.modeChoice
+            set(v) { this@BrowserView.modeChoice = v; prefs.edit { putString(PREF_MODE, v.name) }; applyLayout() }
+        override var styleChoice: LayoutStyle
+            get() = this@BrowserView.styleChoice
+            set(v) { this@BrowserView.styleChoice = v; prefs.edit { putString(PREF_STYLE, v.name) }; applyLayout() }
+        override var verticalTabs: Boolean
+            get() = this@BrowserView.verticalTabs
+            set(v) { this@BrowserView.verticalTabs = v; prefs.edit { putBoolean(PREF_VTABS, v) }; applyLayout() }
+        override var desktopByDefault: Boolean
+            get() = desktopMode
+            set(v) { setDesktopMode(v) }
+        override val canSplit get() = layout?.canSplit == true
+        override val splitOn get() = splitTab != null
+        override fun setSplit(on: Boolean) { if (on != (splitTab != null)) toggleSplit() }
+        override fun layoutReadout() = this@BrowserView.layoutReadout()
+        override fun blockedToday() = shields.blockedToday()
+        override fun filterEngineName() = shields.engineName
+        override fun engineName() = engine.name
+        override fun appVersion() = try { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() } catch (_: Exception) { "" }
+        override fun downloadCount() = store.downloads().size
+        override fun switchProfile(id: String) = this@BrowserView.switchProfile(id)
+        override fun addProfile(name: String) { val p = profiles.add(name); this@BrowserView.switchProfile(p.id) }
+        override fun renameProfile(id: String, name: String) { profiles.rename(id, name); refreshProfileButton() }
+        override fun removeProfile(id: String) = this@BrowserView.removeProfile(id)
+        override fun browseAsGuest() { this@BrowserView.browseAsGuest(); settings.close() }
+        override fun openDownloads() { showPanel(PanelMode.DOWNLOADS) }
+        override fun openAutofillSettings() {
+            try { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
+            catch (_: Exception) { try { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) { toast("Open Android Settings, then Passwords & autofill") } }
+        }
+        override fun confirmClearData() = this@BrowserView.confirmClearData()
+        override fun clearHistory() { store.clearHistory(); toast("History cleared") }
+        override fun resetAppearance() {
+            modeChoice = ModeChoice.AUTO; styleChoice = LayoutStyle.AUTO; verticalTabs = false
+            toast("Appearance reset")
+        }
+        override fun resetSitePermissions() { sites.clearAll(); mediaChoices.clear(); toast("Site permissions reset") }
+        override fun prompt(title: String, initial: String, ok: (String) -> Unit) = this@BrowserView.prompt(title, initial, ok)
+        override fun close() { current?.view?.requestFocus() }
+    }
+    private val settings: SettingsPage = SettingsPage(context, kit, settingsHost)
 
     init {
         orientation = VERTICAL
@@ -227,7 +317,7 @@ class BrowserView(
                 addView(shieldButton, FrameLayout.LayoutParams(dp(40), dp(40)))
                 addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(2) })
             }, LayoutParams(dp(40), dp(40)))
-            addView(desktopChip); addView(tabsButton); addView(sidebarButton); addView(menu)
+            addView(desktopChip); addView(tabsButton); addView(sidebarButton); addView(profileSlot); addView(menu)
         }
         toolbarView = toolbar
         slots = listOf(
@@ -236,6 +326,7 @@ class BrowserView(
             Slot("shield", shieldButton.parent as View) { true }, Slot("star", star) { true },
             Slot("sidebar", sidebarButton) { appliedMode == ChromeMode.DESKTOP },
             Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
+            Slot("profile", profileSlot) { true },
         )
         toolbar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastToolbarWidth) { lastToolbarWidth = r - l; post { applyLayout() } } }
         pages.onPaneTouch = { x -> onPaneTouch(x) }
@@ -273,10 +364,18 @@ class BrowserView(
         body.addView(pullHint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(28), Gravity.TOP))
         body.addView(switcher, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         body.addView(panel, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
+        body.addView(settings.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        body.addView(devTools.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM))
+        body.addView(taskManager.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        body.addView(exitFullscreen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(12) })
+        body.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
+            if (b - t != ob - ot) (devTools.root.layoutParams as FrameLayout.LayoutParams).let { it.height = ((b - t) * 0.45f).toInt().coerceAtLeast(dp(180)); devTools.root.layoutParams = it }
+        }
         body.addView(customHost, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         bodyRow.addView(vtabScroll, LayoutParams(0, LayoutParams.MATCH_PARENT))
         bodyRow.addView(body, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         buildPanelChrome()
+        refreshProfileButton()
         applyStyleViews()
     }
 
@@ -284,14 +383,29 @@ class BrowserView(
 
     /** Restore the last session, or open a home tab. Call once. */
     fun start(launchIntent: Intent?) {
-        val urls = prefs.getString(PREF_SESSION, "").orEmpty().split("\n")
-        val gs = prefs.getString(PREF_GROUPS, "").orEmpty().split("\n")
+        restoreSession()
+        if (!handleIntent(launchIntent) && tabs.isEmpty()) openTab(null)
+        ui.postDelayed({ pruneThumbs() }, 3000)
+    }
+
+    private fun sk(base: String) = base + profiles.suffix()
+
+    private fun restoreSession() {
+        val urls = prefs.getString(sk(PREF_SESSION), "").orEmpty().split("\n")
+        val gs = prefs.getString(sk(PREF_GROUPS), "").orEmpty().split("\n")
         urls.forEachIndexed { i, u ->
             if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) openTab(u, select = false)?.let { t -> gs.getOrNull(i)?.takeIf { it in GROUPS }?.let { g -> tabGroup[t.id] = g } }
         }
-        if (tabs.isNotEmpty()) select(tabs[prefs.getInt(PREF_INDEX, 0).coerceIn(0, tabs.lastIndex)])
-        if (!handleIntent(launchIntent) && tabs.isEmpty()) openTab(null)
-        ui.postDelayed({ pruneThumbs() }, 3000)
+        if (tabs.isNotEmpty()) select(tabs[prefs.getInt(sk(PREF_INDEX), 0).coerceIn(0, tabs.lastIndex)])
+    }
+
+    private fun saveSession() {
+        if (profiles.isGuest) return // a guest session leaves nothing behind
+        prefs.edit {
+            putString(sk(PREF_SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }.joinToString("\n"))
+            putString(sk(PREF_GROUPS), tabs.filter { !it.isPrivate && UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK }.joinToString("\n") { tabGroup[it.id].orEmpty() })
+            putInt(sk(PREF_INDEX), tabs.filter { !it.isPrivate }.indexOf(current).coerceAtLeast(0))
+        }
     }
 
     /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
@@ -305,8 +419,9 @@ class BrowserView(
     /** Opens a tab (the home page when [url] is null), or returns null with a toast at the [MAX_TABS] limit. */
     fun openTab(url: String?, select: Boolean = true, private: Boolean = false): EngineTab? {
         if (tabs.size >= MAX_TABS) { toast("Tab limit reached ($MAX_TABS)"); return null }
-        val tab = engine.createTab(TabRequest(profile = if (private) Profiles.PRIVATE else Profiles.DEFAULT, desktopMode = desktopMode, zoomPercent = zoom), this)
+        val tab = engine.createTab(TabRequest(profile = if (private || profiles.isGuest) Profiles.PRIVATE else profiles.engineProfile(), desktopMode = desktopMode, zoomPercent = zoom), this)
         tab.view.visibility = GONE
+        if (devTools.isOpen) tab.setRequestLogging(true)
         pages.addView(tab.view)
         tabs += tab
         activeGroup?.let { tabGroup[tab.id] = it }
@@ -318,6 +433,7 @@ class BrowserView(
     fun closeTab(tab: EngineTab) {
         val i = tabs.indexOf(tab).takeIf { it >= 0 } ?: return
         shareController.onTabGone(tab)
+        devTools.forget(tab)
         tabs.removeAt(i); loadingRequested -= tab.id; scriptsRan.remove(tab.id); tabGroup.remove(tab.id); dropThumb(tab, tabs)
         if (splitTab === tab) { splitTab = null; layoutPanes() }
         if (!tab.isSleeping) pages.removeView(tab.view)
@@ -329,6 +445,10 @@ class BrowserView(
 
     private fun closeOverlays(): Boolean {
         if (customView != null) { leaveFullscreen(callEngine = true); return true }
+        if (chromeFs) { setChromeFullscreen(false); return true }
+        if (taskManager.isOpen) { taskManager.close(); return true }
+        if (settings.isOpen) { settings.close(); return true }
+        if (devTools.isOpen) { devTools.close(); return true }
         if (switcher.isVisible) { switcher.isVisible = false; return true }
         if (panel.isVisible) { panel.isVisible = false; return true }
         if (findBar.isVisible) { closeFind(); return true }
@@ -339,7 +459,7 @@ class BrowserView(
     fun handleBack(): Boolean {
         if (closeOverlays()) return true
         val tab = current ?: return false
-        if (tab.canGoBack) { tab.goBack(); return true }
+        if (tab.canGoBack) { navigate { it.goBack() }; return true }
         if (tabs.size > 1) { closeTab(tab); return true }
         return false
     }
@@ -347,7 +467,7 @@ class BrowserView(
     fun handleKey(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
         val tab = current
-        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) return closeOverlays()
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) { if (event.isShiftPressed) { toggleTaskManager(); return true }; return closeOverlays() }
         if (event.keyCode == KeyEvent.KEYCODE_F5) { tab?.reload(); return true }
         if (event.isCtrlPressed) return when (event.keyCode) {
             KeyEvent.KEYCODE_T -> { openTab(null); true }
@@ -362,6 +482,9 @@ class BrowserView(
             KeyEvent.KEYCODE_F -> { openFind(); true }
             KeyEvent.KEYCODE_D -> { toggleBookmark(); true }
             KeyEvent.KEYCODE_H -> { showPanel(PanelMode.HISTORY); true }
+            KeyEvent.KEYCODE_I -> { if (event.isShiftPressed) { toggleDevTools(); true } else false }
+            KeyEvent.KEYCODE_COMMA -> { openSettings(null); true }
+            KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_FORWARD_DEL -> { if (event.isShiftPressed) { confirmClearData(); true } else false }
             KeyEvent.KEYCODE_J -> { showPanel(PanelMode.DOWNLOADS); true }
             KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { stepZoom(+1); true }
             KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { stepZoom(-1); true }
@@ -369,8 +492,8 @@ class BrowserView(
             KeyEvent.KEYCODE_TAB -> { cycleTab(if (event.isShiftPressed) -1 else 1); true }
             else -> false
         }
-        if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { tab?.goBack(); return true }
-        if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { tab?.goForward(); return true }
+        if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) { navigate { it.goBack() }; return true }
+        if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) { navigate { it.goForward() }; return true }
         if (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_HOME) { goHome(); return true }
         return false
     }
@@ -379,11 +502,7 @@ class BrowserView(
         ui.removeCallbacks(ticker)
         current?.let { captureThumb(it) }
         current?.onPause()
-        prefs.edit {
-            putString(PREF_SESSION, tabs.filter { !it.isPrivate }.map { it.url }.filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }.joinToString("\n"))
-            putString(PREF_GROUPS, tabs.filter { !it.isPrivate && UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK }.joinToString("\n") { tabGroup[it.id].orEmpty() })
-            putInt(PREF_INDEX, tabs.filter { !it.isPrivate }.indexOf(current).coerceAtLeast(0))
-        }
+        saveSession()
     }
 
     fun onResume() { current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
@@ -691,57 +810,173 @@ class BrowserView(
         current?.view?.requestFocus()
     }
 
+    // ---- profiles ----
+
+    private fun closeAllTabs() {
+        splitTab = null; settings.close(); devTools.close(); taskManager.close(); closeOverlays()
+        tabs.toList().forEach { t ->
+            shareController.onTabGone(t); devTools.forget(t)
+            tabGroup.remove(t.id); loadingRequested -= t.id; scriptsRan.remove(t.id); dropThumb(t, tabs - t)
+            if (!t.isSleeping) pages.removeView(t.view)
+            t.destroy()
+        }
+        tabs.clear(); current = null; activeGroup = null
+    }
+
+    /** Leaves the current profile (its open tabs are saved first) and opens [id] with its own cookies, history, bookmarks and tabs. */
+    private fun switchProfile(id: String) {
+        if (id == profiles.activeId && !profiles.isGuest) return
+        if (profiles.all().none { it.id == id }) return
+        val wasGuest = profiles.isGuest
+        saveSession(); closeAllTabs()
+        if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData() }
+        profiles.activate(id)
+        store = BrowserStore(context, profiles.suffix())
+        restoreSession(); if (tabs.isEmpty()) openTab(null)
+        refreshProfileButton(); if (panel.isVisible) renderPanel(); settings.refresh()
+        toast("Profile: ${profiles.active.name}")
+    }
+
+    /** A throwaway session on the private engine profile. Entering and leaving both wipe it. */
+    private fun browseAsGuest() {
+        if (profiles.isGuest) return
+        saveSession(); closeAllTabs()
+        engine.deletePrivateData()
+        store = BrowserStore(context, "_guest").also { it.wipe() }
+        profiles.activate(ProfileBook.GUEST)
+        openTab(null)
+        refreshProfileButton(); if (panel.isVisible) renderPanel()
+        toast("Guest session. Nothing is saved.")
+    }
+
+    private fun removeProfile(id: String) {
+        if (id == ProfileBook.DEFAULT) return
+        val p = profiles.all().firstOrNull { it.id == id } ?: return
+        AlertDialog.Builder(context).setTitle("Remove ${p.name}?")
+            .setMessage("Its bookmarks, history, cookies and logins on this device are deleted. This cannot be undone.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Remove") { _, _ ->
+                if (profiles.activeId == id) switchProfile(ProfileBook.DEFAULT)
+                val suffix = profiles.suffix(id)
+                BrowserStore(context, suffix).wipe()
+                prefs.edit { remove(PREF_SESSION + suffix); remove(PREF_GROUPS + suffix); remove(PREF_INDEX + suffix) }
+                val gone = engine.deleteProfile(profiles.engineProfile(id))
+                profiles.remove(id); settings.refresh(); toast(if (gone) "Profile removed" else "Profile removed (web data is cleared on next start)")
+            }.show()
+    }
+
+    private fun refreshProfileButton() {
+        val a = profiles.active
+        profileAvatar.text = a.name.trim().take(1).uppercase().ifEmpty { "?" }
+        profileAvatar.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(a.color) }
+        profileSlot.contentDescription = "Profile: ${a.name}"
+    }
+
+    private fun showProfileCard(anchor: View) {
+        profileCard.show(this, anchor, profiles, appliedMode == ChromeMode.TOUCH, (height - toolbar.top).coerceAtLeast(0),
+            onSwitch = { switchProfile(it) },
+            onAdd = { prompt("New profile", "") { n -> val p = profiles.add(n); switchProfile(p.id) } },
+            onGuest = { browseAsGuest() },
+            onManage = { openSettings(SettingsPage.Section.PROFILES) })
+    }
+
+    private fun prompt(title: String, initial: String, ok: (String) -> Unit) {
+        val input = EditText(context).apply { setText(initial); setSingleLine(); setSelectAllOnFocus(true); hint = "Name"; imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI }
+        AlertDialog.Builder(context).setTitle(title)
+            .setView(FrameLayout(context).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) })
+            .setNegativeButton("Cancel", null).setPositiveButton("OK") { _, _ -> ok(input.text.toString()) }.show()
+    }
+
+    // ---- settings, developer tools, task manager, full screen ----
+
+    private fun openSettings(section: SettingsPage.Section?) {
+        panel.isVisible = false; switcher.isVisible = false; taskManager.close()
+        settings.open(section)
+    }
+
+    private fun toggleDevTools() {
+        if (devTools.isOpen) { devTools.close(); return }
+        tabs.forEach { it.setRequestLogging(true) }
+        devTools.open()
+    }
+
+    private fun toggleTaskManager() { if (taskManager.isOpen) taskManager.close() else { panel.isVisible = false; taskManager.open() } }
+
+    /** Hides the tab strip and toolbar and the system bars. Esc or the pill brings them back. */
+    private fun setChromeFullscreen(on: Boolean) {
+        chromeFs = on
+        toolbar.isVisible = !on; exitFullscreen.isVisible = on
+        host.setFullscreen(on)
+        applyLayout()
+    }
+
     // ---- menu ----
 
+    /** Back and forward answer at once, then once more after the page reports its new history (the engine posts it). */
+    private fun navigate(go: (EngineTab) -> Unit) {
+        val tab = current ?: return
+        go(tab); refreshToolbar()
+        ui.postDelayed({ refreshToolbar() }, 150); ui.postDelayed({ refreshToolbar() }, 700)
+    }
+
     private fun showMenu(anchor: View) {
-        PopupMenu(context, anchor).apply {
-            var order = 0
-            fun item(id: Int, title: String) = menu.add(0, id, order++, title)
-            item(1, "New tab")
-            item(13, "New private tab")
-            if ("back" in hiddenSlots) item(20, "Back").isEnabled = current?.canGoBack == true
-            if ("forward" in hiddenSlots) item(21, "Forward").isEnabled = current?.canGoForward == true
-            if ("home" in hiddenSlots) item(22, "Home")
-            if ("star" in hiddenSlots) item(23, if (store.isBookmarked(current?.url.orEmpty())) "Remove bookmark" else "Bookmark this page")
-            if ("sidebar" in hiddenSlots) item(26, "Sidebar")
-            if (layout?.canSplit == true) item(17, "Split view").apply { isCheckable = true; isChecked = splitTab != null }
-            item(18, "Reader mode")
-            item(24, "Workspace for this tab...")
-            item(19, "Layout and sidebar...")
-            item(2, "Desktop site").apply { isCheckable = true; isChecked = desktopMode }
-            item(3, "Find in page")
-            item(4, "Zoom in"); item(5, "Zoom out"); item(6, "Reset zoom ($zoom%)")
-            item(7, "Bookmarks"); item(8, "History"); item(9, "Downloads"); item(14, "Userscripts")
-            item(15, "Shields for this site"); item(16, "Site settings")
-            item(10, "Clear browsing data...")
-            item(11, "Open in external browser")
-            item(12, "Close tab")
-            item(99, engine.name).isEnabled = false
-            setOnMenuItemClickListener {
-                when (it.itemId) {
-                    1 -> openTab(null)
-                    13 -> openTab(null, private = true)
-                    14 -> showPanel(PanelMode.SCRIPTS)
-                    15 -> showShieldsDialog()
-                    16 -> showSitePanel()
-                    2 -> setDesktopMode(!desktopMode)
-                    3 -> openFind()
-                    4 -> stepZoom(+1); 5 -> stepZoom(-1); 6 -> setZoom(100)
-                    7 -> showPanel(PanelMode.BOOKMARKS); 8 -> showPanel(PanelMode.HISTORY); 9 -> showPanel(PanelMode.DOWNLOADS)
-                    10 -> confirmClearData()
-                    11 -> openExternally()
-                    12 -> current?.let { t -> closeTab(t) }
-                    20 -> current?.goBack(); 21 -> current?.goForward(); 22 -> goHome()
-                    23 -> toggleBookmark()
-                    17 -> toggleSplit()
-                    18 -> readerMode()
-                    19 -> showPanel(PanelMode.LAYOUT)
-                    24 -> current?.let { chooseGroup(it) }
-                    26 -> toggleSidebar()
-                }
-                true
-            }
-        }.show()
+        val m = MenuPopover(context, kit)
+        val p = profiles.active
+        // The toolbar avatar is the way in to profiles; the menu only repeats it when the toolbar has no room for that button.
+        if ("profile" in hiddenSlots) m.header(kit.avatar(p.name, p.color, 32), p.name, if (profiles.isGuest) "Guest session" else "Local profile") { showProfileCard(anchor) }
+        val tab = current
+        if (hiddenSlots.any { it in setOf("back", "forward", "home", "star", "reload") }) m.iconRow(listOf(
+            Triple("back", "Back", Pair(tab?.canGoBack == true, { navigate { it.goBack() } })),
+            Triple("forward", "Forward", Pair(tab?.canGoForward == true, { navigate { it.goForward() } })),
+            Triple("reset", "Reload", Pair(tab != null, { tab?.reload() ; Unit })),
+            Triple("home", "Home", Pair(true, { goHome() })),
+            Triple("star", "Bookmark", Pair(tab != null && tab.url != UrlPolicy.BLANK && !tab.isErrorPage, { toggleBookmark() })),
+        ))
+        m.item("tab", "New tab", "Ctrl+T") { openTab(null) }
+        m.item("private", "New private tab", "Ctrl+Shift+N") { openTab(null, private = true) }
+        m.divider()
+        m.zoomRow(zoom, { dir -> stepZoom(dir); zoom }, { setZoom(100); zoom }) { setChromeFullscreen(true) }
+        m.divider()
+        m.item("star", "Bookmarks", "Ctrl+B") { showPanel(PanelMode.BOOKMARKS) }
+        m.item("history", "History", "Ctrl+H") { showPanel(PanelMode.HISTORY) }
+        m.item("download", "Downloads", "Ctrl+J") { showPanel(PanelMode.DOWNLOADS) }
+        m.item("code", "Scripts") { showPanel(PanelMode.SCRIPTS) }
+        m.item("key", "Passwords & autofill") { openSettings(SettingsPage.Section.PASSWORDS) }
+        m.divider()
+        m.item("split", "Split view", "Ctrl+\\", enabled = layout?.canSplit == true, checked = splitTab != null) { toggleSplit() }
+        m.item("find", "Find in page", "Ctrl+F") { openFind() }
+        m.item("trash", "Clear browsing data", "Ctrl+Shift+Del") { confirmClearData() }
+        m.divider()
+        m.group("tools", "More tools") { mm ->
+            mm.inner(this, "devtools", "Developer tools", "Ctrl+Shift+I") { toggleDevTools() }
+            mm.inner(this, "tasks", "Task manager", "Shift+Esc") { toggleTaskManager() }
+            mm.inner(this, "reader", "Reader mode") { readerMode() }
+            mm.inner(this, "layout", "Desktop site", checked = desktopMode) { setDesktopMode(!desktopMode) }
+            mm.inner(this, "palette", "Layout & appearance") { openSettings(SettingsPage.Section.APPEARANCE) }
+            mm.inner(this, "shield", "Shields for this site", "Ctrl+K") { showShieldsDialog() }
+            mm.inner(this, "lock", "Site settings") { showSitePanel() }
+            mm.inner(this, "tab", "Workspace for this tab") { current?.let { chooseGroup(it) } }
+            mm.inner(this, "external", "Open in another browser") { openExternally() }
+            mm.inner(this, "close", "Close tab", "Ctrl+W") { current?.let { closeTab(it) } }
+        }
+        m.pinned("settings", "Settings", "Ctrl+,") { openSettings(null) }
+        m.pinned("help", "Help & shortcuts") { showHelp() }
+        val vis = Rect(); getWindowVisibleDisplayFrame(vis)
+        val at = IntArray(2); anchor.getLocationOnScreen(at)
+        val touch = appliedMode == ChromeMode.TOUCH
+        val room = if (touch) at[1] - vis.top - dp(12) else vis.bottom - (at[1] + anchor.height) - dp(48) // leaves room for a floating dock
+        m.show(this, anchor, touch, room.coerceAtLeast(dp(240)), (height - toolbar.top).coerceAtLeast(0))
+    }
+
+    private fun showHelp() {
+        val rows = listOf("Ctrl+T" to "New tab", "Ctrl+Shift+N" to "New private tab", "Ctrl+W" to "Close tab", "Ctrl+Tab" to "Next tab", "Ctrl+L" to "Address bar",
+            "Ctrl+F" to "Find in page", "Ctrl+D" to "Bookmark page", "Ctrl+B" to "Sidebar", "Ctrl+H" to "History", "Ctrl+J" to "Downloads", "Ctrl+K" to "Shields",
+            "Ctrl+\\" to "Split view", "Ctrl+Shift+A" to "Tab switcher", "Ctrl+Plus / Minus / 0" to "Zoom", "Ctrl+Shift+I" to "Developer tools", "Shift+Esc" to "Task manager",
+            "Ctrl+," to "Settings", "Alt+Left / Right" to "Back / Forward", "Alt+Home" to "Home", "F5, Ctrl+R" to "Reload", "Esc" to "Close panel or full screen")
+        val col = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        rows.forEach { (k, v) -> col.addView(LinearLayout(context).apply { setPadding(0, dp(5), 0, dp(5))
+            addView(kit.text(v, 13.5f, kit.ink), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)); addView(kit.text(k, 12.5f, kit.mute).apply { typeface = android.graphics.Typeface.MONOSPACE }) }) }
+        AlertDialog.Builder(context).setTitle("Keyboard shortcuts").setView(ScrollView(context).apply { addView(col) }).setPositiveButton("Done", null).show()
     }
 
     private fun confirmClearData() {
@@ -763,24 +998,40 @@ class BrowserView(
         try { context.startActivity(chooser) } catch (_: Exception) { toast("No other browser found") }
     }
 
-    // ---- side panel ----
+    // ---- side panel (sidebar) ----
 
     private fun buildPanelChrome() {
-        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        for ((label, mode) in listOf("Meetings" to PanelMode.MEETINGS, "Bookmarks" to PanelMode.BOOKMARKS, "History" to PanelMode.HISTORY, "Downloads" to PanelMode.DOWNLOADS, "Scripts" to PanelMode.SCRIPTS, "Layout" to PanelMode.LAYOUT))
-            row.addView(Button(context).apply {
-                text = label; isAllCaps = false; textSize = 12f; minWidth = 0; minimumWidth = 0; setPadding(dp(8), 0, dp(8), 0)
-                background = null; setTextColor(Color.parseColor("#FF2F6BFF"))
-                setOnClickListener { showPanel(mode) }
-            }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(36)))
-        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.parseColor("#FFF1F3F8")) }
-        header.addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(toolButton(R.drawable.ic_close, "Close panel") { panel.isVisible = false })
+        panel.removeAllViews()
+        panel.setBackgroundColor(kit.canvas)
+        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(6), dp(4)); setBackgroundColor(Color.WHITE) }
+        header.addView(kit.text("Sidebar", 17f, kit.ink, true), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(iconButton("close", "Close sidebar") { panel.isVisible = false })
         panel.addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        panel.addView(ScrollView(context).apply { addView(panelBody) }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        panelTabs.removeAllViews(); panelTabs.setBackgroundColor(Color.WHITE); panelTabs.setPadding(dp(6), 0, dp(6), dp(6))
+        for ((icon, label, mode) in SIDEBAR_PAGES) {
+            val cell = LinearLayout(context).apply {
+                orientation = VERTICAL; gravity = Gravity.CENTER; tag = mode; contentDescription = label; setPadding(dp(2), dp(7), dp(2), dp(6))
+                addView(kit.icon(icon, kit.mute, 20)); addView(kit.text(label, 11f, kit.mute, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
+                setOnClickListener { panelQuery = ""; showPanel(mode) }
+            }
+            panelTabs.addView(cell, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        }
+        panel.addView(panelTabs, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        panel.addView(kit.hairline(), LayoutParams(LayoutParams.MATCH_PARENT, 1))
+        panel.addView(panelSearch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        (panelBody.parent as? ViewGroup)?.removeView(panelBody)
+        panelScroll.removeAllViews(); panelScroll.addView(panelBody)
+        panelBody.setPadding(dp(12), dp(6), dp(12), dp(16))
+        panel.addView(panelScroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    private fun iconButton(icon: String, desc: String, size: Int = 36, tint: Int = kit.mute, onClick: () -> Unit) = kit.icon(icon, tint, 16).apply {
+        contentDescription = desc; setPadding(dp(10), dp(10), dp(10), dp(10)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true
+        layoutParams = LayoutParams(dp(size), dp(size)); setOnClickListener { onClick() }
     }
 
     private fun showPanel(mode: PanelMode) {
+        if (mode != panelMode) panelQuery = ""
         panelMode = mode; lastSidebarMode = mode
         switcher.isVisible = false
         panel.isVisible = true
@@ -790,36 +1041,86 @@ class BrowserView(
     private fun toggleSidebar() { if (panel.isVisible) panel.isVisible = false else showPanel(lastSidebarMode) }
 
     private fun renderPanel() {
+        for (i in 0 until panelTabs.childCount) {
+            val c = panelTabs.getChildAt(i) as LinearLayout; val on = c.tag == panelMode
+            c.background = kit.ripple(if (on) kit.shape(kit.accentSoft, kit.radius) else null)
+            (c.getChildAt(0) as ImageView).setImageDrawable(Icons.get(SIDEBAR_PAGES[i].first, if (on) kit.accent else kit.mute))
+            (c.getChildAt(1) as TextView).setTextColor(if (on) kit.accent else kit.mute)
+        }
+        val searchable = panelMode != PanelMode.MEETINGS
+        val hasField = panelSearch.childCount > 0 && panelSearch.tag == panelMode
+        if (!searchable) { panelSearch.removeAllViews(); panelSearch.tag = null }
+        else if (!hasField) {
+            panelSearch.removeAllViews(); panelSearch.tag = panelMode
+            panelSearch.setPadding(dp(12), dp(10), dp(12), dp(4))
+            panelSearch.addView(kit.searchField(when (panelMode) { PanelMode.BOOKMARKS -> "Search bookmarks"; PanelMode.HISTORY -> "Search history"; PanelMode.DOWNLOADS -> "Search downloads"; else -> "Search scripts" }) { q -> panelQuery = q.trim(); renderPanelBody() })
+        }
+        renderPanelBody()
+    }
+
+    private fun renderPanelBody() {
         panelBody.removeAllViews()
         when (panelMode) {
             PanelMode.MEETINGS -> renderMeetings()
-            PanelMode.LAYOUT -> renderLayoutPanel()
+            PanelMode.LAYOUT -> { panelMode = PanelMode.BOOKMARKS; renderPanelBody() }
             PanelMode.BOOKMARKS -> {
-                val list = store.bookmarks()
-                if (list.isEmpty()) panelNote("No bookmarks yet. Tap the star in the address bar.")
-                list.forEach { e -> panelRow(e.title, e.url, "Remove") { store.removeBookmark(e.url); renderPanel(); refreshToolbar() } }
+                val list = store.bookmarks().filter { matchesQuery(it.title, it.url) }
+                if (list.isEmpty()) emptyState("star", if (panelQuery.isEmpty()) "No bookmarks yet" else "No matches", if (panelQuery.isEmpty()) "Tap the star in the address bar to keep a page here." else "Nothing in your bookmarks matches \"$panelQuery\".")
+                else listCard(list) { e -> pageRow(e.title, e.url, "Remove bookmark") { store.removeBookmark(e.url); renderPanelBody(); refreshToolbar() } }
             }
             PanelMode.HISTORY -> {
-                val list = store.history()
-                if (list.isEmpty()) panelNote("History is empty.") else panelBody.addView(Button(context).apply {
-                    text = "Clear history"; isAllCaps = false; setOnClickListener { store.clearHistory(); renderPanel() }
-                })
-                list.forEach { e -> panelRow(e.title, e.url, null, null) }
+                val all = store.history()
+                val list = all.filter { matchesQuery(it.title, it.url) }
+                if (list.isEmpty()) emptyState("history", if (panelQuery.isEmpty()) "History is empty" else "No matches", if (panelQuery.isEmpty()) "Pages you visit show up here. Private tabs are never recorded." else "Nothing in your history matches \"$panelQuery\".")
+                else {
+                    val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
+                    bar.addView(kit.text("${list.size} ${if (list.size == 1) "page" else "pages"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                    bar.addView(kit.smallButton("Clear history", danger = true) { store.clearHistory(); renderPanelBody() })
+                    panelBody.addView(bar)
+                    listCard(list) { e -> pageRow(e.title, e.url, null, null) }
+                }
             }
             PanelMode.DOWNLOADS -> {
-                val list = store.downloads()
-                if (list.isEmpty()) panelNote("No downloads yet.")
                 val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                var active = false
-                list.forEach { d -> if (downloadRow(dm, d)) active = true }
-                if (active) ui.postDelayed({ if (panel.isVisible && panelMode == PanelMode.DOWNLOADS) renderPanel() }, 1000) // live progress
+                val list = store.downloads().filter { matchesQuery(it.name, it.url) }
+                if (list.isEmpty()) emptyState("download", if (panelQuery.isEmpty()) "No downloads yet" else "No matches", if (panelQuery.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches \"$panelQuery\".")
+                else {
+                    var active = false
+                    val card = kit.card()
+                    list.forEachIndexed { i, d -> if (i > 0) card.addView(kit.hairline(12)); if (downloadRow(card, dm, d)) active = true }
+                    panelBody.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                    if (active) ui.postDelayed({ if (panel.isVisible && panelMode == PanelMode.DOWNLOADS) renderPanelBody() }, 1000) // live progress
+                }
             }
             PanelMode.SCRIPTS -> renderScripts()
         }
     }
 
+    private fun matchesQuery(vararg fields: String) = panelQuery.isEmpty() || fields.any { it.contains(panelQuery, true) }
+
+    private fun emptyState(icon: String, title: String, body: String) = panelBody.addView(kit.empty(icon, title, body))
+
+    private fun <T> listCard(items: List<T>, row: (T) -> View) {
+        val card = kit.card()
+        items.forEachIndexed { i, it -> if (i > 0) card.addView(kit.hairline(52)); card.addView(row(it)) }
+        panelBody.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    /** The site icon when a tab of that site has one, else a coloured letter. */
+    private fun siteBadge(url: String, size: Int = 28): View {
+        val h = hostOf(url).orEmpty()
+        val fav = tabs.firstOrNull { it.favicon != null && hostOf(it.url) == h }?.favicon
+        if (fav != null) return ImageView(context).apply { setImageBitmap(fav); layoutParams = LayoutParams(dp(size), dp(size)); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(3), dp(3), dp(3), dp(3)); background = kit.shape(Color.parseColor("#FFF1F3F8"), dp(8)) }
+        return kit.letterBadge(h.ifEmpty { url }, size)
+    }
+
+    private fun pageRow(title: String, url: String, removeLabel: String?, onRemove: (() -> Unit)?): View {
+        val trailing = if (removeLabel != null) iconButton("close", removeLabel, 32) { onRemove?.invoke() } else null
+        return kit.row(siteBadge(url), title.ifBlank { url }, hostOf(url) ?: url, trailing) { current?.loadUrl(url); panel.isVisible = false }
+    }
+
     /** One downloads row with progress, Open and Delete. Returns true while the download is still running. */
-    private fun downloadRow(dm: DownloadManager, d: BrowserStore.Download): Boolean {
+    private fun downloadRow(into: LinearLayout, dm: DownloadManager, d: BrowserStore.Download): Boolean {
         var status = -1; var done = 0L; var total = 0L
         try {
             dm.query(DownloadManager.Query().setFilterById(d.id)).use { c ->
@@ -836,25 +1137,24 @@ class BrowserView(
             DownloadManager.STATUS_FAILED -> "Failed"
             DownloadManager.STATUS_PAUSED -> "Paused"
             -1 -> "Removed"
-            else -> if (total > 0) "Downloading ${done * 100 / total}% (${done / 1024} of ${total / 1024} KB)" else "Downloading..."
+            else -> if (total > 0) "Downloading ${done * 100 / total}%  \u00B7  ${done / 1024} of ${total / 1024} KB" else "Downloading..."
         }
-        val row = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(14), dp(8), dp(8), dp(8)) }
-        row.addView(TextView(context).apply { this.text = d.name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 14f; setTextColor(Color.parseColor("#FF1F2430")) })
-        row.addView(TextView(context).apply { this.text = text; textSize = 12f; setTextColor(Color.parseColor("#FF667085")) })
-        if (running && total > 0) row.addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; progress = (done * 100 / total).toInt() },
-            LayoutParams(LayoutParams.MATCH_PARENT, dp(6)))
-        val actions = LinearLayout(context)
-        if (status == DownloadManager.STATUS_SUCCESSFUL) actions.addView(smallButton("Open") { openDownload(dm, d) })
-        actions.addView(smallButton(if (running) "Cancel" else "Delete") { dm.remove(d.id); store.removeDownload(d.id); renderPanel() })
-        row.addView(actions)
-        panelBody.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        val row = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(12), dp(10), dp(10), dp(8)) }
+        val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(kit.icon("download", kit.accent, 22), LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
+        val col = LinearLayout(context).apply { orientation = VERTICAL }
+        col.addView(kit.text(d.name, 14f, kit.ink, false, 1)); col.addView(kit.text(text, 12f, if (status == DownloadManager.STATUS_FAILED) kit.danger else kit.mute, false, 1))
+        top.addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(top)
+        if (running && total > 0) row.addView(ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = (done * 100 / total).toInt(); progressTintList = ColorStateList.valueOf(kit.accent)
+        }, LayoutParams(LayoutParams.MATCH_PARENT, dp(4)).apply { topMargin = dp(8) })
+        val actions = LinearLayout(context).apply { gravity = Gravity.END; setPadding(0, dp(8), 0, 0) }
+        if (status == DownloadManager.STATUS_SUCCESSFUL) actions.addView(kit.smallButton("Open", primary = true) { openDownload(dm, d) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(8) })
+        actions.addView(kit.smallButton(if (running) "Cancel" else "Delete", danger = true) { dm.remove(d.id); store.removeDownload(d.id); renderPanelBody() })
+        row.addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        into.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         return running
-    }
-
-    private fun smallButton(label: String, onClick: () -> Unit) = Button(context).apply {
-        text = label; isAllCaps = false; textSize = 12f; background = null; minWidth = 0; minimumWidth = 0
-        setTextColor(Color.parseColor("#FF2F6BFF")); setOnClickListener { onClick() }
-        layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(36))
     }
 
     private fun openDownload(dm: DownloadManager, d: BrowserStore.Download) {
@@ -865,22 +1165,17 @@ class BrowserView(
     }
 
     private fun renderScripts() {
-        panelBody.addView(TextView(context).apply {
-            text = "Userscripts run in the page after it loads. Chrome extensions (.crx) cannot run in this browser."
-            textSize = 12f; setPadding(dp(14), dp(10), dp(14), dp(4)); setTextColor(Color.parseColor("#FF667085"))
-        })
-        panelBody.addView(smallButton("+ Add userscript") { showAddScript() })
-        val list = scripts.all()
-        if (list.isEmpty()) panelNote("No userscripts yet.")
-        list.forEach { sc ->
-            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(6), dp(8), dp(6)) }
-            val texts = LinearLayout(context).apply { orientation = VERTICAL }
-            texts.addView(TextView(context).apply { text = sc.name; textSize = 14f; maxLines = 1; setTextColor(Color.parseColor("#FF1F2430")) })
-            texts.addView(TextView(context).apply { text = sc.matches.joinToString(", "); textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(Color.parseColor("#FF667085")) })
-            row.addView(texts, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(Switch(context).apply { isChecked = sc.enabled; setOnCheckedChangeListener { _, on -> scripts.setEnabled(sc.id, on) } })
-            row.addView(smallButton("Delete") { scripts.remove(sc.id); renderPanel() })
-            panelBody.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
+        head.addView(kit.text("Userscripts run in the page after it loads.", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(kit.smallButton("Add script", primary = true) { showAddScript() })
+        panelBody.addView(head)
+        val list = scripts.all().filter { matchesQuery(it.name, it.matches.joinToString(" ")) }
+        if (list.isEmpty()) { emptyState("code", if (panelQuery.isEmpty()) "No scripts yet" else "No matches", if (panelQuery.isEmpty()) "Add a userscript to change how a site looks or behaves. Chrome extensions (.crx) cannot run in this browser." else "No script matches \"$panelQuery\"."); return }
+        listCard(list) { sc ->
+            val sw = Switch(context).apply { isChecked = sc.enabled; setOnCheckedChangeListener { _, on -> scripts.setEnabled(sc.id, on) } }
+            val del = iconButton("trash", "Delete ${sc.name}", 32, kit.danger) { scripts.remove(sc.id); renderPanelBody() }
+            val right = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(sw); addView(del) }
+            kit.row(kit.icon("code", kit.accent, 22), sc.name, sc.matches.joinToString(", "), right)
         }
     }
 
@@ -894,35 +1189,9 @@ class BrowserView(
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val err = scripts.add(name.text.toString(), pats.text.toString(), code.text.toString())
-            if (err != null) toast(err) else { dialog.dismiss(); renderPanel() }
+            if (err != null) toast(err) else { dialog.dismiss(); renderPanelBody() }
         } }
         dialog.show()
-    }
-
-    private fun downloadStatus(dm: DownloadManager, id: Long): String = try {
-        dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
-            if (!c.moveToFirst()) "Removed" else when (c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                DownloadManager.STATUS_SUCCESSFUL -> "Saved to Downloads"
-                DownloadManager.STATUS_FAILED -> "Failed"
-                DownloadManager.STATUS_PAUSED -> "Paused"
-                else -> "Downloading..."
-            }
-        }
-    } catch (_: Exception) { "Unknown" }
-
-    private fun panelNote(text: String) = panelBody.addView(TextView(context).apply { this.text = text; setPadding(dp(16), dp(16), dp(16), dp(16)); setTextColor(Color.parseColor("#FF667085")) })
-
-    private fun panelRow(title: String, sub: String, action: String?, onAction: (() -> Unit)?) {
-        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(8), dp(8), dp(8)) }
-        val texts = LinearLayout(context).apply { orientation = VERTICAL }
-        texts.addView(TextView(context).apply { text = title; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 14f; setTextColor(Color.parseColor("#FF1F2430")) })
-        texts.addView(TextView(context).apply { text = sub; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 12f; setTextColor(Color.parseColor("#FF667085")) })
-        row.addView(texts, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        if (action != null) row.addView(Button(context).apply {
-            text = action; isAllCaps = false; textSize = 12f; background = null; setTextColor(Color.parseColor("#FFB3261E")); setOnClickListener { onAction?.invoke() }
-        }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(36)))
-        if (UrlPolicy.isNavigable(sub)) row.setOnClickListener { current?.loadUrl(sub); panel.isVisible = false }
-        panelBody.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
     // ---- TabListener ----
@@ -965,11 +1234,15 @@ class BrowserView(
     override fun onPageStarted(tab: EngineTab, url: String) {
         if (url.startsWith("data:")) return
         scriptsRan.remove(tab.id)
+        devTools.onNavigation(tab)
         applySiteSettings(tab, url)
         shareController.onTabNavigated(tab) // a new page load ends a share: the shim lived in the old page
     }
 
     override fun onNavigationStateChanged(tab: EngineTab) { if (tab === current) refreshToolbar() }
+
+    override fun onConsoleMessage(tab: EngineTab, level: String, message: String, source: String, line: Int) { devTools.onConsole(tab, level, message, source, line) }
+    override fun onRequestSeen(tab: EngineTab, method: String, url: String, kind: String, blocked: Boolean, status: Int) { devTools.onRequest(tab, method, url, kind, blocked, status) }
 
     override fun onLoadError(tab: EngineTab, failingUrl: String?, error: LoadError) {
         if (error == LoadError.CRASHED) {
@@ -1069,7 +1342,7 @@ class BrowserView(
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                     userAgent?.let { req.addRequestHeader("User-Agent", it) }
-                    engine.cookiesFor(url)?.let { req.addRequestHeader("Cookie", it) }
+                    engine.cookiesFor(url, tab.profile)?.let { req.addRequestHeader("Cookie", it) }
                     val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
                     if (!tab.isPrivate) store.addDownload(id, name, url)
                     toast("Downloading $name")
@@ -1108,9 +1381,14 @@ class BrowserView(
     override fun onGeolocationRequest(tab: EngineTab, origin: String, decision: (Boolean) -> Unit) {
         val h = hostOf(origin) ?: return decision(false)
         fun grant() {
-            val perms = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            if (perms.any { host.hasPermission(it) }) decision(true)
-            else host.requestPermissions(perms) { decision(perms.any { p -> host.hasPermission(p) }) } // Android's own dialog: the user answers
+            // Precise (GPS / fused) needs the fine permission. Ask for both so Android offers its Precise toggle; the user answers that dialog.
+            val fine = Manifest.permission.ACCESS_FINE_LOCATION; val coarse = Manifest.permission.ACCESS_COARSE_LOCATION
+            if (host.hasPermission(fine)) { decision(true); return }
+            host.requestPermissions(arrayOf(coarse, fine)) {
+                val ok = host.hasPermission(fine) || host.hasPermission(coarse)
+                if (ok && !host.hasPermission(fine)) toast("Approximate location only. Choose Precise in Android's prompt for GPS accuracy.")
+                decision(ok)
+            }
         }
         when (sites.perm(h, SiteStore.LOCATION, Perm.BLOCK, tab.isPrivate)) {
             Perm.BLOCK -> decision(false)
@@ -1132,80 +1410,24 @@ class BrowserView(
 
     private fun hostOf(url: String): String? = ShieldsRequestFilter.hostOf(url)
 
+    private val reloadAfterShields = Runnable { current?.reload() }
+
     private fun showShieldsDialog() {
         val tab = current ?: return
         val h = hostOf(tab.url)
         if (h == null) { toast("Shields apply to websites"); return }
-        val cur = shields.sites.modeFor(h)
-        var chosen = cur
-        val ink = Color.parseColor("#FF1F2430"); val mute = Color.parseColor("#FF667085")
-        val card = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(22), dp(20), dp(22), dp(4)) }
-        // Header: site + big counter
-        card.addView(TextView(context).apply { text = h; textSize = 13f; setTextColor(mute); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        val big = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(2)) }
-        val count = TextView(context).apply {
-            text = shields.blockedCount(tab.id).toString(); textSize = 44f; setTextColor(if (cur == ShieldsMode.OFF) mute else style.accent)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-        big.addView(count)
-        big.addView(TextView(context).apply { text = "  trackers and ads\n  blocked on this page"; textSize = 13f; setTextColor(ink) })
-        card.addView(big)
-        card.addView(TextView(context).apply {
-            text = "${shields.blockedToday()} blocked today  \u00B7  ${shields.strippedTotal()} tracking parameters removed"
-            textSize = 12f; setTextColor(mute); setPadding(0, 0, 0, dp(14))
-        })
-        // Segmented control
-        val seg = LinearLayout(context).apply {
-            background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.parseColor("#FFECEEF4")) }
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-        }
-        val note = TextView(context).apply { textSize = 12f; setTextColor(mute); setPadding(dp(2), dp(10), dp(2), dp(4)) }
-        val notes = mapOf(
-            ShieldsMode.STANDARD to "Blocks known ads and third-party trackers.",
-            ShieldsMode.STRICT to "Also blocks social widgets, session replay, tag managers and third-party cookies. Some sites may break.",
-            ShieldsMode.OFF to "No blocking and no URL cleaning for this site.")
-        val buttons = ArrayList<TextView>()
-        fun paint() {
-            buttons.forEach { t ->
-                val on = t.tag == chosen
-                t.background = if (on) GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(Color.WHITE); setStroke(1, Color.parseColor("#FFD5D9E3")) } else null
-                t.elevation = if (on) dp(1).toFloat() else 0f
-                t.setTextColor(if (on) style.accent else mute)
-                t.setTypeface(null, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-            }
-            note.text = notes[chosen]
-            count.setTextColor(if (chosen == ShieldsMode.OFF) mute else style.accent)
-        }
-        for (m in ShieldsMode.values()) {
-            val t = TextView(context).apply { text = m.label; tag = m; gravity = Gravity.CENTER; textSize = 14f; setPadding(0, dp(9), 0, dp(9)); setOnClickListener { chosen = m; paint() } }
-            buttons += t; seg.addView(t, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        }
-        card.addView(seg); card.addView(note)
-        // Per-site toggles
-        fun toggle(label: String, sub: String, on: Boolean, change: (Boolean) -> Unit) {
-            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8)) }
-            val col = LinearLayout(context).apply { orientation = VERTICAL }
-            col.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(ink) })
-            col.addView(TextView(context).apply { text = sub; textSize = 11f; setTextColor(mute) })
-            row.addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(Switch(context).apply { isChecked = on; setOnCheckedChangeListener { _, v -> change(v) } })
-            card.addView(View(context).apply { setBackgroundColor(Color.parseColor("#FFECEEF4")) }, LayoutParams(LayoutParams.MATCH_PARENT, 1))
-            card.addView(row)
-        }
         val priv = tab.isPrivate
-        toggle("Desktop site", "Ask this site for its desktop layout", sites.desktop(h, priv) ?: desktopMode) { v -> sites.setDesktop(h, v, priv); applySiteSettings(tab, tab.url); refreshToolbar() }
-        toggle("Allow pop-ups", "Let this site open new windows", sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW) { v -> sites.setPerm(h, SiteStore.POPUPS, if (v) Perm.ALLOW else Perm.BLOCK, priv); tab.setPopupsAllowed(v) }
-        card.addView(TextView(context).apply { text = "Filter engine: ${shields.engineName}"; textSize = 11f; setTextColor(mute); setPadding(0, dp(8), 0, 0) })
-        card.addView(TextView(context).apply {
-            text = "Known limit: Android System WebView adds an X-Requested-With header with this app's id to requests. This WebView version offers no switch to remove it."
-            textSize = 11f; setTextColor(mute); setPadding(0, dp(6), 0, 0)
-        })
-        paint()
-        AlertDialog.Builder(context).setView(card)
-            .setNegativeButton("Close", null)
-            .setPositiveButton("Apply") { _, _ ->
-                if (chosen != cur) { shields.sites.setMode(h, chosen); tab.setThirdPartyCookies(chosen != ShieldsMode.STRICT); tab.reload(); refreshToolbar() }
-            }.show().also { d -> d.window?.setBackgroundDrawable(GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.WHITE) }) }
+        ShieldsCard.show(context, kit,
+            ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h),
+                sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW),
+            onMode = { m ->
+                shields.sites.setMode(h, m); tab.setThirdPartyCookies(m != ShieldsMode.STRICT); refreshToolbar()
+                ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
+            },
+            onDesktop = { v -> sites.setDesktop(h, v, priv); applySiteSettings(tab, tab.url); refreshToolbar() },
+            onPopups = { v -> sites.setPerm(h, SiteStore.POPUPS, if (v) Perm.ALLOW else Perm.BLOCK, priv); tab.setPopupsAllowed(v) },
+            onSettings = { openSettings(SettingsPage.Section.PRIVACY) },
+            onSiteSettings = { showSitePanel() })
     }
 
     private fun showSitePanel() {
@@ -1324,15 +1546,20 @@ class BrowserView(
         if (width == 0 || height == 0) return
         val st = LayoutResolver.resolve(this, fromMackDex, modeChoice)
         layout = st
-        style = ChromeStyle.of(if (styleChoice != LayoutStyle.AUTO) styleChoice else mackdexStyle)
+        val effective = if (styleChoice != LayoutStyle.AUTO) styleChoice else mackdexStyle
+        style = ChromeStyle.of(effective)
+        if (effective != kitStyle) {
+            kitStyle = effective; kit = Kit(context, style)
+            settings.restyle(kit); devTools.restyle(kit); taskManager.restyle(kit); buildPanelChrome(); if (panel.isVisible) renderPanel()
+        }
         if (st.mode != appliedMode) { appliedMode = st.mode; arrangeChrome(st.mode) }
         if (splitTab != null && !st.canSplit) splitTab = null
         budgetToolbar(st)
         applyStyleViews()
         val vw = vtabWidthPx(st)
         (vtabScroll.layoutParams as LinearLayout.LayoutParams).width = vw
-        vtabScroll.isVisible = vw > 0
-        tabScroll.isVisible = st.mode == ChromeMode.DESKTOP && !verticalTabs
+        vtabScroll.isVisible = vw > 0 && !chromeFs
+        tabScroll.isVisible = st.mode == ChromeMode.DESKTOP && !verticalTabs && !chromeFs
         (panel.layoutParams as FrameLayout.LayoutParams).width = if (st.widthDp < 360f * 1.5f) FrameLayout.LayoutParams.MATCH_PARENT else dp(360)
         bodyRow.requestLayout(); panel.requestLayout()
         refreshStrip(); layoutPanes(); refreshToolbar()
@@ -1554,56 +1781,30 @@ class BrowserView(
     // ---- sidebar pages ----
 
     private fun renderMeetings() {
-        val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(4)) }
-        val input = EditText(context).apply { hint = "Paste a meeting link"; setSingleLine(); inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI }
-        form.addView(input)
-        form.addView(Button(context).apply {
-            text = "Join"; isAllCaps = false
-            setOnClickListener {
-                val u = UrlPolicy.resolveInput(input.text.toString())
-                if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) { openTab(u); panel.isVisible = false } else toast("Not a valid link")
-            }
-        })
+        val join = kit.card(12)
+        join.addView(kit.text("Join a meeting", 14f, kit.ink, true).apply { setPadding(0, 0, 0, dp(8)) })
+        val input = EditText(context).apply { hint = "Paste a meeting link"; setSingleLine(); textSize = 14f; inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
+            background = kit.shape(Color.parseColor("#FFEEF1F6"), kit.radius); setPadding(dp(12), 0, dp(12), 0); imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI }
+        join.addView(input, LayoutParams(LayoutParams.MATCH_PARENT, dp(42)))
+        val go = { val u = UrlPolicy.resolveInput(input.text.toString())
+            if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) { openTab(u); panel.isVisible = false } else toast("Not a valid link") }
+        join.addView(kit.smallButton("Join", primary = true) { go() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(8) })
         val helper = FrameClient.isMackDexTrusted(context)
-        form.addView(TextView(context).apply {
-            text = if (helper) "Screen sharing: MackDex found. Pages ask you before sharing." else "Screen sharing: MackDex not found or not trusted."
-            textSize = 12f; setTextColor(Color.parseColor("#FF667085")); setPadding(0, dp(6), 0, dp(6))
-        })
-        panelBody.addView(form)
-        listOf("Google Meet" to "https://meet.google.com/", "Microsoft Teams" to "https://teams.microsoft.com/", "Zoom" to "https://zoom.us/join",
+        join.addView(kit.text(if (helper) "Screen sharing is ready through MackDex. Pages always ask first." else "Screen sharing needs MackDex installed and trusted.", 12f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
+        panelBody.addView(join, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
+        panelBody.addView(kit.section("Open a service"))
+        val services = listOf("Google Meet" to "https://meet.google.com/", "Microsoft Teams" to "https://teams.microsoft.com/", "Zoom" to "https://zoom.us/join",
             "Webex" to "https://www.webex.com/", "Jitsi Meet" to "https://meet.jit.si/", "Zoho Meeting" to "https://meeting.zoho.in/")
-            .forEach { (n, u) -> panelRow(n, u, "New tab") { openTab(u); panel.isVisible = false } }
+        listCard(services) { (n, u) -> kit.row(kit.letterBadge(n, 30), n, hostOf(u), iconButton("external", "Open $n", 32) { openTab(u); panel.isVisible = false }) { openTab(u); panel.isVisible = false } }
     }
 
-    private fun renderLayoutPanel() {
-        val st = layout
-        val f = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)) }
-        fun label(t: String) = TextView(context).apply { text = t; textSize = 12f; setTextColor(Color.parseColor("#FF667085")); setPadding(0, dp(10), 0, dp(2)) }
-        if (st != null) f.addView(TextView(context).apply {
-            textSize = 12f; setTextColor(Color.parseColor("#FF1F2430")); typeface = android.graphics.Typeface.MONOSPACE
-            text = "window  %.0f x %.0f dp  aspect %.2f  %s\nmulti-window %s  external display %s\npointer %s  keyboard %s  from MackDex %s\nchrome %s  style %s  split %s\ntoolbar overflow: %s".format(
-                st.widthDp, st.heightDp, st.aspect, if (st.isPortrait) "portrait" else "landscape", st.multiWindow, st.externalDisplay,
-                st.hasPointer, st.hasKeyboard, st.fromMackDex, st.mode, (if (styleChoice != LayoutStyle.AUTO) styleChoice else mackdexStyle).let { if (it == LayoutStyle.AUTO) "WIN11" else it.name },
-                if (st.canSplit) "possible" else "no room", if (hiddenSlots.isEmpty()) "none" else hiddenSlots.joinToString())
-        })
-        f.addView(Switch(context).apply {
-            text = "Vertical tabs (desktop chrome)"; isChecked = verticalTabs
-            setOnCheckedChangeListener { _, on -> verticalTabs = on; prefs.edit { putBoolean(PREF_VTABS, on) }; applyLayout() }
-        })
-        f.addView(Switch(context).apply {
-            text = "Split view"; isChecked = splitTab != null; isEnabled = st?.canSplit == true
-            setOnCheckedChangeListener { _, on -> if (on != (splitTab != null)) toggleSplit() }
-        })
-        f.addView(label("Chrome"))
-        f.addView(RadioGroup(context).apply {
-            ModeChoice.entries.forEach { m -> addView(RadioButton(context).apply { text = m.label; id = View.generateViewId(); isChecked = m == modeChoice; setOnClickListener { modeChoice = m; prefs.edit { putString(PREF_MODE, m.name) }; applyLayout() } }) }
-        })
-        f.addView(label("Layout style (MackDex layouts)"))
-        f.addView(RadioGroup(context).apply {
-            LayoutStyle.entries.forEach { m -> addView(RadioButton(context).apply { text = m.label; id = View.generateViewId(); isChecked = m == styleChoice; setOnClickListener { styleChoice = m; prefs.edit { putString(PREF_STYLE, m.name) }; applyLayout() } }) }
-        })
-        f.addView(Button(context).apply { text = "Workspace for this tab: " + (current?.let { tabGroup[it.id] } ?: "none"); isAllCaps = false; setOnClickListener { current?.let { chooseGroup(it) } } })
-        panelBody.addView(f)
+    /** The live layout readout, shown in Settings under Appearance and layout. */
+    private fun layoutReadout(): String {
+        val st = layout ?: return "No layout yet"
+        return "window  %.0f x %.0f dp  aspect %.2f  %s\nmulti-window %s  external display %s\npointer %s  keyboard %s  from MackDex %s\nchrome %s  style %s  split %s\ntoolbar overflow: %s".format(
+            st.widthDp, st.heightDp, st.aspect, if (st.isPortrait) "portrait" else "landscape", st.multiWindow, st.externalDisplay,
+            st.hasPointer, st.hasKeyboard, st.fromMackDex, st.mode, (if (styleChoice != LayoutStyle.AUTO) styleChoice else mackdexStyle).let { if (it == LayoutStyle.AUTO) "WIN11" else it.name },
+            if (st.canSplit) "possible" else "no room", if (hiddenSlots.isEmpty()) "none" else hiddenSlots.joinToString())
     }
 
     private fun readerMode() {
@@ -1678,6 +1879,7 @@ class BrowserView(
 
     companion object {
         const val MAX_TABS = 12
+        private val SIDEBAR_PAGES = listOf(Triple("meet", "Meetings", PanelMode.MEETINGS), Triple("star", "Bookmarks", PanelMode.BOOKMARKS), Triple("history", "History", PanelMode.HISTORY), Triple("download", "Downloads", PanelMode.DOWNLOADS), Triple("code", "Scripts", PanelMode.SCRIPTS))
         private const val TAG = "MackDexUI"
         private val READER_JS = """(function(){if(window.__mdxReader){location.reload();return}
 var a=document.querySelector('article')||document.querySelector('main')||document.querySelector('[role=main]');

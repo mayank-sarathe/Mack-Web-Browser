@@ -12,7 +12,13 @@ interface BrowserEngine {
     fun clearBrowsingData()
 
     /** Cookie header to send with a download for [url], or null. */
-    fun cookiesFor(url: String): String?
+    fun cookiesFor(url: String, profile: String = Profiles.DEFAULT): String?
+
+    /** Chrome DevTools over USB (`chrome://inspect`) for every WebView. Off by default; the user turns it on in Developer tools. */
+    var remoteDebugging: Boolean
+
+    /** Deletes a named profile's cookies, storage and cache. Refused (returns false) while a tab still uses it. */
+    fun deleteProfile(name: String): Boolean
 
     /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
     fun deletePrivateData()
@@ -53,6 +59,12 @@ interface TabListener {
     fun onUrlChanged(tab: EngineTab, url: String)
     fun onTitleChanged(tab: EngineTab, title: String)
     fun onFaviconChanged(tab: EngineTab) {}
+
+    /** Page `console.*` output and uncaught errors (developer tools). [level] is log, info, warn, error or debug. */
+    fun onConsoleMessage(tab: EngineTab, level: String, message: String, source: String, line: Int) {}
+
+    /** One request seen by the engine, for the network log. [status] is 0 when the engine does not know it. Runs on a background thread. */
+    fun onRequestSeen(tab: EngineTab, method: String, url: String, kind: String, blocked: Boolean, status: Int) {}
     fun onProgressChanged(tab: EngineTab, progress: Int)
     fun onNavigationStateChanged(tab: EngineTab)
     fun onLoadError(tab: EngineTab, failingUrl: String?, error: LoadError)
@@ -104,6 +116,10 @@ interface EngineTab {
     val isErrorPage: Boolean
     val isPrivate: Boolean
 
+    /** Engine profile this tab lives in. */
+    val profile: String
+    val userAgent: String
+
     /** The page's icon once the page has reported one, else null. */
     val favicon: android.graphics.Bitmap?
 
@@ -127,6 +143,12 @@ interface EngineTab {
 
     /** Runs JavaScript in the current page (userscripts). Fire and forget. */
     fun runScript(js: String)
+
+    /** The network log costs a callback per request: only report while developer tools are open. */
+    fun setRequestLogging(on: Boolean)
+
+    /** Runs JavaScript and hands back its JSON-encoded result (developer tools console). */
+    fun evaluate(js: String, result: (String?) -> Unit)
 
     fun find(query: String)
     fun findNext(forward: Boolean)

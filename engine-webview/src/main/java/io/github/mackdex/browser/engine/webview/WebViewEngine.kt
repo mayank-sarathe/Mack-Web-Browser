@@ -62,8 +62,21 @@ class WebViewEngine(
         liveTabs.toList().forEach { it.clearCache() }
     }
 
-    override fun cookiesFor(url: String): String? =
+    override var remoteDebugging: Boolean = false
+        set(v) { field = v; android.webkit.WebView.setWebContentsDebuggingEnabled(v) }
+
+    override fun deleteProfile(name: String): Boolean {
+        if (name == Profiles.DEFAULT || !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return false
+        if (liveTabs.any { it.profile == name }) return false
+        return try {
+            val store = ProfileStore.getInstance()
+            store.getProfile(name)?.let { p -> p.cookieManager.removeAllCookies(null); p.webStorage.deleteAllData() }
+            store.deleteProfile(name)
+        } catch (e: IllegalStateException) { false }
+    }
+
+    override fun cookiesFor(url: String, profile: String): String? =
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE))
-            ProfileStore.getInstance().getProfile(Profiles.DEFAULT)?.cookieManager?.getCookie(url)
+            ProfileStore.getInstance().getProfile(profile)?.cookieManager?.getCookie(url)
         else CookieManager.getInstance().getCookie(url)
 }

@@ -92,6 +92,9 @@ class ChromeStyle(
     private val omniRadiusDp: Float, private val omniFill: Int, private val omniStrokeDp: Float, private val omniStroke: Int,
     val tabGapDp: Int, val elevationDp: Float,
 ) {
+    /** Corner radius shared by cards, popovers and rows: square on Windows 10, rounder on macOS and ChromeOS. */
+    val cardRadiusDp: Float get() = if (omniRadiusDp == 0f) 0f else (omniRadiusDp * 0.7f).coerceIn(8f, 16f)
+
     private fun px(v: View, dp: Float) = dp * v.resources.displayMetrics.density
     private fun hair(v: View) = px(v, 1f).toInt().coerceAtLeast(1)
 

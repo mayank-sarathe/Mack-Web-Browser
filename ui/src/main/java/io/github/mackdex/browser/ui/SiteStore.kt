@@ -30,6 +30,15 @@ class SiteStore(context: Context) {
     fun setPerm(host: String, key: String, value: Perm, private: Boolean) = put(host, key, value.name, private)
     fun setDesktop(host: String, value: Boolean?, private: Boolean) = put(host, KEY_DESKTOP, value?.let { if (it) "ON" else "OFF" }, private)
 
+    /** Hosts that have saved choices, and what they are (permission key to value). */
+    fun hosts(): List<String> = persisted.filter { it.value.isNotEmpty() }.keys.sorted()
+    fun choices(host: String): Map<String, String> = persisted[host.lowercase()].orEmpty()
+    fun clearHost(host: String) {
+        persisted.remove(host.lowercase()); memory.remove(host.lowercase())
+        val j = JSONObject(); persisted.forEach { (k, v) -> if (v.isNotEmpty()) j.put(k, JSONObject(v as Map<*, *>)) }
+        prefs.edit().putString("sites", j.toString()).apply()
+    }
+
     fun clearAll() { persisted.clear(); memory.clear(); prefs.edit().remove("sites").apply() }
 
     private fun put(host: String, key: String, value: String?, private: Boolean) {

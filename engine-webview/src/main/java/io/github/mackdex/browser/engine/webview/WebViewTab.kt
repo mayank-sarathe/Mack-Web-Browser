@@ -70,12 +70,45 @@ internal class WebViewTab(
 
     override val url: String get() = currentUrl
     override val title: String get() = currentTitle
-    override val canGoBack: Boolean get() = webView.canGoBack()
-    override val canGoForward: Boolean get() = webView.canGoForward()
+    override val canGoBack: Boolean get() = if (isSleeping || destroyed) navBack else backSteps() > 0
+    override val canGoForward: Boolean get() = if (isSleeping || destroyed) navForward else webView.canGoForward()
     override val isErrorPage: Boolean get() = errorUrl != null
     override val isPrivate: Boolean = request.isPrivate
+    override val profile: String get() = request.profile
+    override val userAgent: String get() = if (isSleeping) "" else webView.settings.userAgentString.orEmpty()
+    // Back/forward as the user sees it. A load error replaces its page with an error entry that repeats the failed URL, so Back skips those twins.
+    private var navBack = false
+    private var navForward = false
+    private fun backSteps(): Int {
+        if (isSleeping || destroyed) return if (navBack) 1 else 0
+        val l = webView.copyBackForwardList(); val i = l.currentIndex
+        var s = 1
+        while (i - s >= 0 && errorUrl != null && l.getItemAtIndex(i - s).url == errorUrl) s++
+        return if (i - s >= 0) s else 0
+    }
+    private fun updateNav() {
+        navBack = backSteps() > 0
+        navForward = !isSleeping && !destroyed && webView.canGoForward()
+    }
     private var popupsAllowed = request.popupsAllowed
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    /** The network log costs a callback per request, so the engine only reports while developer tools are open. */
+    @Volatile private var logRequests = false
+    override fun setRequestLogging(on: Boolean) { logRequests = on }
+
+    private fun kindOf(r: WebResourceRequest): String {
+        if (r.isForMainFrame) return "document"
+        val a = r.requestHeaders["Accept"].orEmpty()
+        val ext = r.url.lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
+        return when {
+            ext in setOf("js", "mjs") -> "script"; ext == "css" -> "style"
+            ext in setOf("png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "avif") || a.startsWith("image/") -> "image"
+            ext in setOf("woff", "woff2", "ttf", "otf") -> "font"
+            ext in setOf("mp4", "webm", "mp3", "m3u8", "ogg") -> "media"
+            a.contains("json") || ext == "json" -> "xhr"
+            else -> "other"
+        }
+    }
 
     init { setup() }
 
@@ -93,7 +126,7 @@ internal class WebViewTab(
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
-            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS, setOf("*")) // Global Privacy Control for scripts
+            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
         bridges.forEach { installBridge(it) }
     }
 
@@ -136,6 +169,8 @@ internal class WebViewTab(
 
     override fun runScript(js: String) { if (!destroyed && !isSleeping) webView.evaluateJavascript(js, null) }
 
+    override fun evaluate(js: String, result: (String?) -> Unit) { if (destroyed || isSleeping) result(null) else webView.evaluateJavascript(js) { result(it) } }
+
     override fun loadHomePage(html: String) {
         errorUrl = null
         webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
@@ -156,8 +191,15 @@ internal class WebViewTab(
         if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; webView.loadUrl(wanted) }
     }
 
-    override fun goBack() = webView.goBack()
-    override fun goForward() = webView.goForward()
+    override fun goBack() {
+        val s = backSteps()
+        if (s > 0) { if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
+        view.post { updateNav(); listener.onNavigationStateChanged(this) }
+    }
+    override fun goForward() {
+        if (webView.canGoForward()) webView.goForward()
+        view.post { updateNav(); listener.onNavigationStateChanged(this) }
+    }
     override fun reload() = webView.reload()
     override fun stop() = webView.stopLoading()
 
@@ -247,7 +289,9 @@ internal class WebViewTab(
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val target = request.url.toString()
-            return if (filter.shouldBlock(id, target, currentUrl, request.isForMainFrame))
+            val block = filter.shouldBlock(id, target, currentUrl, request.isForMainFrame)
+            if (logRequests) listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), target, kindOf(request), block, if (block) 204 else 0)
+            return if (block)
                 WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
             else null
         }
@@ -260,18 +304,22 @@ internal class WebViewTab(
             url?.let { updateUrl(it) }
             listener.onPageStarted(this@WebViewTab, url.orEmpty())
             listener.onProgressChanged(this@WebViewTab, 0)
-            listener.onNavigationStateChanged(this@WebViewTab)
+            updateNav(); listener.onNavigationStateChanged(this@WebViewTab)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
             progress = 100
             listener.onProgressChanged(this@WebViewTab, 100)
-            listener.onNavigationStateChanged(this@WebViewTab)
+            updateNav(); listener.onNavigationStateChanged(this@WebViewTab)
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
             url?.let { updateUrl(it) }
-            listener.onNavigationStateChanged(this@WebViewTab)
+            updateNav(); listener.onNavigationStateChanged(this@WebViewTab) // also fires for pushState, so single-page apps keep Back live
+        }
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+            listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), request.url.toString(), kindOf(request), false, errorResponse.statusCode)
         }
 
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
@@ -307,6 +355,12 @@ internal class WebViewTab(
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress = newProgress
             listener.onProgressChanged(this@WebViewTab, newProgress)
+        }
+
+        override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+            val lvl = when (m.messageLevel()) { android.webkit.ConsoleMessage.MessageLevel.ERROR -> "error"; android.webkit.ConsoleMessage.MessageLevel.WARNING -> "warn"; android.webkit.ConsoleMessage.MessageLevel.TIP -> "info"; android.webkit.ConsoleMessage.MessageLevel.DEBUG -> "debug"; else -> "log" }
+            listener.onConsoleMessage(this@WebViewTab, lvl, m.message().orEmpty(), m.sourceId().orEmpty(), m.lineNumber())
+            return true
         }
 
         override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
@@ -374,4 +428,9 @@ internal class WebViewTab(
     }
 }
 
+/**
+ * Sites that call getCurrentPosition/watchPosition without options get the coarse network fix. Ask for the best the device has
+ * (GPS/fused, fresh) unless the page set its own options. The values still come from the system untouched: full double precision.
+ */
+private const val GEO_JS = "try{var g=navigator.geolocation;if(g){var gc=g.getCurrentPosition.bind(g),wp=g.watchPosition.bind(g);var fix=function(o){o=Object.assign({},o||{});o.enableHighAccuracy=true;if(o.maximumAge===undefined)o.maximumAge=0;if(!o.timeout)o.timeout=30000;return o};Object.defineProperty(g,'getCurrentPosition',{value:function(s,e,o){return gc(s,e,fix(o))},configurable:true});Object.defineProperty(g,'watchPosition',{value:function(s,e,o){return wp(s,e,fix(o))},configurable:true})}}catch(e){}"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"

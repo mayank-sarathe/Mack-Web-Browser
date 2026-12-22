@@ -267,3 +267,10 @@ Known limits / open items
 - Requests made by a page before the agent installs (fetches in the first script of a page) do not show in Network unless the browser exposes them through Resource Timing; in testing they did not appear. Live fetch/XHR after load do. Step 7 should consider `addDocumentStartJavaScript` for the agent.
 - Right-click on the Maps canvas, the Android file picker (bookmark import, custom picture), real account sign-in and the Android system dialogs cannot be driven with adb; they are covered by unit tests or flagged in the report.
 - History on the test device still holds old localhost / sign-in test pages from earlier steps.
+
+## Google sign-in live (c1ffb5b+)
+- Cloud project `mackdex-browser`, External consent screen, **In production**, basic scopes only (openid/email/profile). Homepage = repo, privacy = PRIVACY.md, authorised domain github.com.
+- Android OAuth client (package + release-key SHA-1) and Web client created; public IDs live only in the gitignored `oauth.properties` (see `oauth.properties.example`). Every release must be signed with the same key.
+- Verified on device 99c68969 (PASS, Device): "Continue with Google" opens the Android account sheet; afterwards the profile card and toolbar show the real name, email and photo.
+- NOT RUN: sign-out clearing name/photo (PRIVACY.md states it), PKCE fallback without Play services, a second Google account, Microsoft/Apple.
+- Next: optional Drive `appDataFolder` sync (needs `drive.appdata`; check its sensitivity in the Console first), then Step 7.

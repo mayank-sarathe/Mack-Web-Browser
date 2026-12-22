@@ -151,14 +151,15 @@ class OmniboxController(
     fun render(tab: EngineTab, bookmarked: Boolean, force: Boolean) {
         omniBg?.setProgress(tab.progress)
         val blank = tab.url == UrlPolicy.BLANK
+        val internal = io.github.mackdex.browser.engine.InternalPage.isInternal(tab.url)
         val secure = UrlPolicy.isSecure(tab.url) && !tab.isErrorPage
-        security.isVisible = !blank
+        security.isVisible = !blank && !internal
         security.setImageResource(if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open)
         security.contentDescription = if (secure) "Secure connection (HTTPS)" else "Not secure or unavailable"
         security.setColorFilter(if (secure) kit.ok else kit.warn)
         star.setImageResource(if (bookmarked) R.drawable.ic_star else R.drawable.ic_star_outline)
         star.imageTintList = ColorStateList.valueOf(if (bookmarked) kit.accent else kit.ink)
-        star.isEnabled = !blank && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
+        star.isEnabled = !blank && !internal && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
         if (force || !userEditing) { if (chipEngine != null) setChip(null); settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
     }
 

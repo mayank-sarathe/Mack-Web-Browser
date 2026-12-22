@@ -25,6 +25,7 @@ class VerticalTabsView(
         list.removeAllViews()
         val collapsed = prefs.vtabCollapsed
         val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(chips.supportHeart(34), LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(6) })
         if (!collapsed) head.addView(chips.groupChip(), LayoutParams(0, dp(34), 1f).apply { marginEnd = dp(4) })
         head.addView(TextView(context).apply {
             text = if (collapsed) "\u203A" else "\u2039"; textSize = 22f; gravity = Gravity.CENTER; contentDescription = "Collapse tabs"

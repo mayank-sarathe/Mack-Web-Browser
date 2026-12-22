@@ -23,7 +23,7 @@ class BrowserTabListener(
     private val context: Context, private val model: TabsModel, private val tabs: TabController, private val shields: ShieldsRequestFilter,
     private val overlays: OverlayHost, private val session: ProfileSession, private val scripts: UserscriptStore, private val thumbs: Thumbnails,
     private val signals: UiSignals, private val share: ScreenShareController, private val policy: SitePolicy, private val downloads: DownloadController,
-    private val host: BrowserHost, private val omnibox: OmniboxController, private val search: SearchBook, private val findBar: FindBar, private val contextMenu: ContextMenuController,
+    private val host: BrowserHost, private val omnibox: OmniboxController, private val search: SearchBook, private val findBar: FindBar, private val contextMenu: ContextMenuController, private val newTab: NewTabController,
     private val pages: View, private val shell: () -> ShellOps,
 ) : TabListener {
     private val ui get() = signals.ui
@@ -94,6 +94,7 @@ class BrowserTabListener(
     }
 
     private fun onHomeMessage(tab: EngineTab, message: String) {
+        if (newTab.handle(tab, message)) return
         when {
             message.startsWith("open:") -> tab.loadUrl(UrlPolicy.resolveInput(message.removePrefix("open:"), search.default, search.all()))
             message == "engine" -> omnibox.showEnginePicker(pages)
@@ -114,6 +115,7 @@ class BrowserTabListener(
                     .put("helper", helper)
                     .put("blockedToday", shields.blockedToday())
                     .put("engine", omnibox.engineJson())
+                    .put("newtab", newTab.json())
                     .put("bookmarks", JSONArray().also { a -> session.store.bookmarks().take(12).forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
                     .toString())
             }

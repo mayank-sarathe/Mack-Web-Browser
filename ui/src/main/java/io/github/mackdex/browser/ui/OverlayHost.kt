@@ -44,6 +44,8 @@ class OverlayHost(
 ) {
     /** Set once in the composition root, after the chrome exists. */
     lateinit var shell: ShellOps
+    /** Opens the browser's own pages as tabs. Set once in the composition root. */
+    lateinit var router: InternalPagesRouter
     private val kit get() = theme.kit
     private fun dp(v: Int) = context.dpPx(v)
     private val current get() = model.current
@@ -116,7 +118,7 @@ class OverlayHost(
         override fun engineName() = engine.name
         override fun filterEngineName() = shields.engineName
         override fun blockedToday() = shields.blockedToday()
-        override fun close() { current?.view?.requestFocus() }
+        override fun close() { router.close(io.github.mackdex.browser.engine.InternalPage.ABOUT) }
     })
 
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
@@ -145,6 +147,9 @@ class OverlayHost(
         override var styleChoice: LayoutStyle
             get() = layoutPrefs.styleChoice
             set(v) { layoutPrefs.styleChoice = v; shell.applyLayout() }
+        override var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
+            get() = layoutPrefs.bookmarksBar
+            set(v) { layoutPrefs.bookmarksBar = v; shell.applyLayout() }
         override var verticalTabs: Boolean
             get() = layoutPrefs.verticalTabs
             set(v) { layoutPrefs.verticalTabs = v; shell.applyLayout() }
@@ -164,8 +169,8 @@ class OverlayHost(
         override fun addProfile(name: String) { session.addProfile(name) }
         override fun renameProfile(id: String, name: String) { session.profiles.rename(id, name); session.listener.profileChanged() }
         override fun removeProfile(id: String) = session.removeProfile(id)
-        override fun browseAsGuest() { session.browseAsGuest(); closeSettings() }
-        override fun openDownloads() { shell.showPanel("downloads") }
+        override fun browseAsGuest() { session.browseAsGuest() }
+        override fun openDownloads() { router.open(io.github.mackdex.browser.engine.InternalPage.DOWNLOADS) }
         override fun openAutofillSettings() {
             try { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
             catch (_: Exception) { try { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) { signals.toast("Open Android Settings, then Passwords & autofill") } }
@@ -179,15 +184,12 @@ class OverlayHost(
         }
         override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }
         override fun prompt(title: String, initial: String, ok: (String) -> Unit) = kit.prompt(title, initial, ok)
-        override fun openAbout() { about.open() }
-        override fun close() { current?.view?.requestFocus() }
+        override fun openAbout() { router.open(io.github.mackdex.browser.engine.InternalPage.ABOUT) }
+        override fun close() { router.close(io.github.mackdex.browser.engine.InternalPage.SETTINGS) }
     })
-
-    private fun closeSettings() = settings.close()
 
     /** Every overlay view, added on top of the page area in this order. */
     val views: List<Pair<View, FrameLayout.LayoutParams>> get() = listOf(
-        settings.root to full(), about.root to full(),
         deviceMode.bar to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(46), Gravity.TOP),
         devTools.root to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM),
         onboarding.root to full(), taskManager.root to full(),
@@ -201,8 +203,8 @@ class OverlayHost(
         settings.restyle(k); about.restyle(k); coordTool.restyle(k); devTools.restyle(k); deviceMode.restyle(k); onboarding.restyle(k); taskManager.restyle(k)
     }
 
-    fun openSettings(section: SettingsPage.Section?) { shell.hideTransients(); taskManager.close(); settings.open(section) }
-    fun openAbout() { shell.hideTransients(); taskManager.close(); about.open() }
+    fun openSettings(section: SettingsPage.Section?) { shell.hideTransients(); taskManager.close(); router.open(io.github.mackdex.browser.engine.InternalPage.SETTINGS, section?.name?.lowercase()) }
+    fun openAbout() { shell.hideTransients(); taskManager.close(); router.open(io.github.mackdex.browser.engine.InternalPage.ABOUT) }
 
     fun toggleDevTools() {
         if (devTools.isOpen) { devTools.close(); return }
@@ -217,15 +219,13 @@ class OverlayHost(
     fun closeTop(): Boolean {
         if (onboarding.isOpen) { prefs.edit { putBoolean(PrefKeys.ONBOARDED, true) }; onboarding.hide(); return true }
         if (taskManager.isOpen) { taskManager.close(); return true }
-        if (about.isOpen) { about.close(); return true }
-        if (settings.isOpen) { settings.close(); return true }
         if (devTools.isOpen) { devTools.close(); signals.applyPagesFrame(); return true }
         if (deviceMode.isOn) { deviceMode.off(); return true }
         return false
     }
 
     /** Closes the tools that point at tabs (profile switch). */
-    fun closeAll() { settings.close(); about.close(); devTools.close(); taskManager.close() }
+    fun closeAll() { devTools.close(); taskManager.close() }
 
     /** Insets the page area for a docked DevTools panel and applies the device-mode viewport (scaled to fit). */
     fun applyPagesFrame(pages: View) {

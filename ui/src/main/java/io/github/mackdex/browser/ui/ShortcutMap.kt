@@ -5,7 +5,7 @@ import android.view.KeyEvent
 /** Everything a keyboard shortcut can ask the browser to do. */
 enum class Command {
     NEW_TAB, NEW_PRIVATE_TAB, CLOSE_TAB, NEXT_TAB, PREVIOUS_TAB, TAB_SWITCHER, SIDEBAR, SPLIT_VIEW,
-    RELOAD, FIND, BOOKMARK, HISTORY, DOWNLOADS, FOCUS_OMNIBOX, COPY_COORDINATES, SHIELDS,
+    RELOAD, FIND, BOOKMARK, BOOKMARKS_BAR, HISTORY, DOWNLOADS, FOCUS_OMNIBOX, COPY_COORDINATES, SHIELDS,
     PRINT, SCREENSHOT, PICTURE_IN_PICTURE, REOPEN_TAB, DUPLICATE_TAB, PIN_TAB, MUTE_TAB, CONTEXT_MENU, DEVTOOLS, ELEMENT_PICKER, DEVICE_MODE, TASK_MANAGER, SETTINGS, CLEAR_DATA,
     ZOOM_IN, ZOOM_OUT, ZOOM_RESET, BACK, FORWARD, HOME, ESCAPE,
 }
@@ -25,7 +25,7 @@ object ShortcutMap {
             KeyEvent.KEYCODE_N -> if (shift) Command.NEW_PRIVATE_TAB else null
             KeyEvent.KEYCODE_K -> Command.SHIELDS
             KeyEvent.KEYCODE_A -> if (shift) Command.TAB_SWITCHER else null
-            KeyEvent.KEYCODE_B -> Command.SIDEBAR
+            KeyEvent.KEYCODE_B -> if (shift) Command.BOOKMARKS_BAR else Command.SIDEBAR
             KeyEvent.KEYCODE_BACKSLASH -> Command.SPLIT_VIEW
             KeyEvent.KEYCODE_W -> Command.CLOSE_TAB
             KeyEvent.KEYCODE_R -> Command.RELOAD

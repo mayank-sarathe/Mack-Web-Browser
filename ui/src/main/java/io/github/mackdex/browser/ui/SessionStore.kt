@@ -3,13 +3,15 @@ package io.github.mackdex.browser.ui
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.InternalPage
 import io.github.mackdex.browser.engine.TabFlagsCodec
 import io.github.mackdex.browser.engine.UrlPolicy
 
 /** Saves the open tabs (and their groups) per profile, and brings them back. A guest session leaves nothing behind. */
 class SessionStore(private val prefs: SharedPreferences, private val model: TabsModel, private val profiles: ProfileBook) {
     private fun sk(base: String) = base + profiles.suffix()
-    private fun restorable(t: EngineTab) = !t.isPrivate && UrlPolicy.isNavigable(t.url) && t.url != UrlPolicy.BLANK
+    private fun ok(u: String) = InternalPage.isInternal(u) || (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK)
+    private fun restorable(t: EngineTab) = !t.isPrivate && ok(t.url)
 
     fun restore(open: (url: String) -> EngineTab?) {
         val urls = prefs.getString(sk(PrefKeys.SESSION), "").orEmpty().split("\n")
@@ -19,7 +21,7 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
         val pins = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.PINNED), null), urls.size)
         val mutes = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.MUTED), null), urls.size)
         urls.forEachIndexed { i, u ->
-            if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) open(u)?.let { t ->
+            if (ok(u)) open(u)?.let { t ->
                 if (pins[i]) model.pin(t)
                 if (mutes[i]) t.setMuted(true)
                 gs.getOrNull(i)?.takeIf { it in Workspaces.NAMES }?.let { g -> model.workspaces[t.id] = g }
@@ -35,7 +37,7 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
         if (profiles.isGuest) return
         val tabs = model.tabs
         prefs.edit {
-            putString(sk(PrefKeys.SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }.joinToString("\n"))
+            putString(sk(PrefKeys.SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { ok(it) }.joinToString("\n"))
             putString(sk(PrefKeys.GROUPS), tabs.filter { restorable(it) }.joinToString("\n") { model.workspaces[it.id].orEmpty() })
             putString(sk(PrefKeys.TGROUPS), model.groups.toJson())
             putString(sk(PrefKeys.TGROUP_OF), tabs.filter { restorable(it) }.joinToString("\n") { model.groups.groupOf(it.id)?.toString().orEmpty() })

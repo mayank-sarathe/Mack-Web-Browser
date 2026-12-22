@@ -103,21 +103,23 @@ class PanelKit(val env: PanelEnv) {
  * The sidebar: header, a row of page buttons, a search field and a scrolling body. Each page is a [SidebarPanel], so adding one
  * means adding a class and listing it in [BrowserComponent], not editing this one.
  */
-class Sidebar(private val context: Context, private val theme: ChromeTheme, private val panels: List<SidebarPanel>) {
+class Sidebar(private val context: Context, private val theme: ChromeTheme, private val panels: List<SidebarPanel>, private val pageMode: Boolean = false) {
     private val kit get() = theme.kit
     private fun dp(v: Int) = context.dpPx(v)
-    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = false; elevation = dp(8).toFloat() }
+    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = pageMode; elevation = if (pageMode) 0f else dp(8).toFloat() }
+    /** Page mode (an internal tab): the title, search field and list share one centred, scrolling column. */
+    private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val tabsRow = LinearLayout(context)
     private val searchHost = FrameLayout(context)
     private val scroll = ScrollView(context)
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private var current: SidebarPanel = panels.first { it.id == "bookmarks" }
+    private var current: SidebarPanel = panels.firstOrNull { it.id == "bookmarks" } ?: panels.first()
     private var last: SidebarPanel = current
     private var query = ""
     val isVisible get() = root.isVisible
-    val isShowing: (String) -> Boolean get() = { id -> root.isVisible && current.id == id }
+    val isShowing: (String) -> Boolean get() = { id -> (if (pageMode) root.isShown else root.isVisible) && current.id == id }
 
-    fun hide() { root.isVisible = false }
+    fun hide() { if (!pageMode) root.isVisible = false }
 
     fun show(id: String) {
         val p = panels.firstOrNull { it.id == id } ?: return
@@ -131,6 +133,7 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
 
     /** Rebuilds header, tab row and body in the current theme. */
     fun restyle() {
+        if (pageMode) { restylePage(); return }
         root.removeAllViews()
         root.setBackgroundColor(kit.canvas)
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(6), dp(4)); setBackgroundColor(kit.surfaceChrome) }
@@ -160,9 +163,40 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
         if (root.isVisible) render()
     }
 
+    private fun restylePage() {
+        root.removeAllViews(); column.removeAllViews()
+        root.setBackgroundColor(kit.canvas)
+        column.setPadding(dp(20), dp(24), dp(20), dp(32))
+        column.addView(kit.text(current.label, 24f, kit.ink, true).apply { setPadding(dp(4), 0, 0, dp(8)) })
+        searchHost.removeAllViews(); searchHost.tag = null
+        column.addView(searchHost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        (body.parent as? ViewGroup)?.removeView(body)
+        body.setPadding(0, dp(6), 0, 0)
+        column.addView(body, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        scroll.removeAllViews()
+        scroll.addView(column, FrameLayout.LayoutParams(dp(760), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
+        (scroll.parent as? ViewGroup)?.removeView(scroll)
+        root.addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        // The column is as wide as the window allows, up to 760 dp: measured, not a breakpoint.
+        root.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+            val w = minOf(dp(760), r - l); val lp = column.layoutParams as? FrameLayout.LayoutParams
+            if (lp != null && lp.width != w && w > 0) { lp.width = w; column.layoutParams = lp }
+        }
+        render()
+    }
+
     /** Re-renders the visible page (after data changed). Cheap when the sidebar is closed. */
     fun render() {
-        if (!root.isVisible) return
+        if (!pageMode && !root.isVisible) return
+        if (pageMode) {
+            val hint = current.searchHint
+            if (hint == null) { searchHost.removeAllViews(); searchHost.tag = null }
+            else if (searchHost.childCount == 0 || searchHost.tag !== current) {
+                searchHost.removeAllViews(); searchHost.tag = current; searchHost.setPadding(0, dp(6), 0, dp(4))
+                searchHost.addView(kit.searchField(hint) { q -> query = q.trim(); renderBody() }.also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(44)))
+            }
+            renderBody(); return
+        }
         for (i in 0 until tabsRow.childCount) {
             val c = tabsRow.getChildAt(i) as LinearLayout; val on = c.tag === current; val p = c.tag as SidebarPanel
             c.background = kit.ripple(if (on) kit.shape(kit.accentSoft, kit.radius) else null)

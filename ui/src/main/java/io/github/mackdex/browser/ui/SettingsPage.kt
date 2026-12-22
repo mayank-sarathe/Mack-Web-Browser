@@ -29,6 +29,7 @@ interface SettingsHost {
     var modeChoice: ModeChoice
     var styleChoice: LayoutStyle
     var verticalTabs: Boolean
+    var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
     var desktopByDefault: Boolean
     val canSplit: Boolean
     val splitOn: Boolean
@@ -251,6 +252,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text("Matches your MackDex desktop layout: macOS, Windows 11, Windows 10 or ChromeOS. Automatic follows MackDex when it launches the browser.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("bookmarks bar favorites toolbar show hide new tab ctrl shift b") {
+                block("Bookmarks bar", kit.segmented(io.github.mackdex.browser.engine.BookmarksBarMode.entries.map { it.label }, host.bookmarksBar.ordinal) { host.bookmarksBar = io.github.mackdex.browser.engine.BookmarksBarMode.entries[it] }).also { b ->
+                    b.addView(kit.text("A row of your bookmarks under the address bar in the desktop layout. Ctrl+Shift+B shows or hides it.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
             Entry("vertical tabs") { kit.toggleRow("Vertical tabs", "Tabs down the left side in the desktop layout", host.verticalTabs, { host.verticalTabs = it }, kit.icon("tab", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
             Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Sites get their desktop layout by default", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },
@@ -260,7 +266,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         )
         Section.DOWNLOADS -> listOf(
             Entry("downloads folder location") { kit.row(kit.icon("download", kit.mute), "Download location", "Saved to the Downloads folder on this device") },
-            Entry("downloads list open") { kit.row(kit.icon("download", kit.mute), "Downloads", "${host.downloadCount()} items", chevron()) { host.close(); close(); host.openDownloads() } },
+            Entry("downloads list open") { kit.row(kit.icon("download", kit.mute), "Downloads", "${host.downloadCount()} items", chevron()) { host.openDownloads() } },
         )
         Section.PERMISSIONS -> permissionEntries()
         Section.PASSWORDS -> listOf(

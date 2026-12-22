@@ -16,6 +16,14 @@ class ShortcutMapTest {
         assertNull(r(KeyEvent.KEYCODE_S, ctrl = true)); assertNull(r(KeyEvent.KEYCODE_P))
     }
 
+    @Test fun bookmarksBarAndSidebarAndDownloads() {
+        assertEquals(Command.BOOKMARKS_BAR, r(KeyEvent.KEYCODE_B, ctrl = true, shift = true))
+        assertEquals(Command.SIDEBAR, r(KeyEvent.KEYCODE_B, ctrl = true))
+        assertEquals(Command.DOWNLOADS, r(KeyEvent.KEYCODE_J, ctrl = true))
+        assertEquals(Command.TAB_SWITCHER, r(KeyEvent.KEYCODE_A, ctrl = true, shift = true))
+        assertNull(r(KeyEvent.KEYCODE_B))
+    }
+
     @Test fun ctrlShortcuts() {
         assertEquals(Command.NEW_TAB, r(KeyEvent.KEYCODE_T, ctrl = true))
         assertEquals(Command.CLOSE_TAB, r(KeyEvent.KEYCODE_W, ctrl = true))

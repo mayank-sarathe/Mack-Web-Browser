@@ -8,6 +8,7 @@ import io.github.mackdex.browser.engine.ClosedTab
 import io.github.mackdex.browser.engine.ClosedTabs
 import io.github.mackdex.browser.engine.TabOrder
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.InternalPage
 import io.github.mackdex.browser.engine.Profiles
 import io.github.mackdex.browser.engine.TabListener
 import io.github.mackdex.browser.engine.TabRequest
@@ -35,6 +36,8 @@ class TabController(
 ) {
     /** Set once by the composition root before the first tab opens (the listener itself needs this controller). */
     lateinit var listener: TabListener
+    /** Creates the tab of a `mackdex://` page. Set once by the composition root. */
+    var internal: ((InternalPage, String?) -> EngineTab)? = null
     var hooks: TabHooks = object : TabHooks {}
 
     /** The tabs each profile closed most recently, for Ctrl+Shift+T. */
@@ -44,12 +47,15 @@ class TabController(
     /** Opens a tab (the home page when [url] is null), or returns null with a toast at the tab limit. */
     fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null): EngineTab? {
         if (model.size >= PrefKeys.MAX_TABS) { signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
-        val tab = engine.createTab(TabRequest(profile = if (private || profiles.isGuest) Profiles.PRIVATE else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        val page = InternalPage.parse(url)
+        val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
+        else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) Profiles.PRIVATE else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
         if (insertAt != null) model.addAt(tab, insertAt) else model.add(tab)
         hooks.created(tab)
-        if (url != null) { model.loadingRequested += tab.id; tab.loadUrl(url) } else tab.loadHomePage(home.html())
+        if (tab is InternalTab) Unit
+        else if (url != null) { model.loadingRequested += tab.id; tab.loadUrl(url) } else tab.loadHomePage(home.html())
         if (select) select(tab) else signals.refreshStrip()
         return tab
     }
@@ -71,7 +77,7 @@ class TabController(
 
     /** Puts a closing tab on its profile's closed-tab stack. Private tabs and the guest session leave nothing behind. */
     private fun remember(tab: EngineTab) {
-        if (tab.isPrivate || profiles.isGuest) return
+        if (tab.isPrivate || profiles.isGuest || tab is InternalTab) return
         closed.of(profiles.activeId).push(ClosedTab(tab.url, tab.title, model.groups.groupOf(tab.id), model.workspaces[tab.id], tab.scrollOffset, model.isPinned(tab)))
     }
 

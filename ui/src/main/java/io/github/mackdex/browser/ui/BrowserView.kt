@@ -18,6 +18,7 @@ import androidx.core.content.edit
 import androidx.core.view.isVisible
 import io.github.mackdex.browser.engine.BrowserEngine
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.InternalPage
 import io.github.mackdex.browser.engine.PageBridge
 import io.github.mackdex.browser.engine.TabListener
 import io.github.mackdex.browser.engine.UrlPolicy
@@ -79,7 +80,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     internal fun wire() {
         signals.refreshStrip = { refreshStrip() }
         signals.refreshToolbar = { force -> refreshToolbar(force) }
-        signals.renderPanel = { c.sidebar.render() }
+        c.badgeSink = { f, fin, n -> toolbar.setDownloads(f, fin, n) }
+        signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick() }
         signals.showPill = { t, a -> c.pill.show(t, a) }
         signals.applyLayout = { applyLayout() }
         signals.applyPagesFrame = { overlays.applyPagesFrame(c.pages) }
@@ -103,7 +105,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         bodyRow.addView(c.verticalTabs.scroll, LayoutParams(0, LayoutParams.MATCH_PARENT))
         bodyRow.addView(body, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
 
-        c.omnibox.restyle(); restyleAll(); refreshProfileButton()
+        c.palettes.apply()
+        c.omnibox.restyle(); restyleAll(); refreshProfileButton(); c.downloadBadge.kick()
     }
 
     private fun fill() = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
@@ -176,6 +179,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             Command.CLOSE_TAB -> { tab?.let { tabs.closeTab(it) }; true }
             Command.FIND -> { c.findBar.open(); true }
             Command.BOOKMARK -> { c.pageActions.toggleBookmark(); true }
+            Command.BOOKMARKS_BAR -> { toggleBookmarksBar(); true }
             Command.HISTORY -> { showPanel("history"); true }
             Command.DOWNLOADS -> { showPanel("downloads"); true }
             Command.FOCUS_OMNIBOX -> { c.omnibox.focus(); true }
@@ -213,7 +217,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val ticker = object : Runnable {
         override fun run() {
             run { var sig = 0; model.tabs.forEach { t -> t.refreshAudio(); if (t.isAudible) sig = sig * 31 + t.id + 1 }; if (sig != lastAudioSig) { lastAudioSig = sig; refreshStrip() } }
-            c.media.tick()
+            c.media.tick(); c.downloadBadge.kick()
             model.current?.let { t -> val n = c.shields.blockedCount(t.id); if (n.toString() != toolbar.badgeText || toolbar.badgeVisible != (n > 0)) refreshToolbar(false) }
             ui.postDelayed(this, 1500)
         }
@@ -253,7 +257,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             st.hasPointer, st.hasKeyboard, st.fromMackDex, st.mode, theme.layout.name, if (theme.dark) "dark" else "light",
             if (st.canSplit) "possible" else "no room", if (hidden.isEmpty()) "none" else hidden.joinToString())
     }
-    override fun showPanel(id: String) { c.switcher.hide(); c.sidebar.show(id) }
+    override fun showPanel(id: String) {
+        c.switcher.hide()
+        val page = when (id) { "bookmarks" -> InternalPage.BOOKMARKS; "history" -> InternalPage.HISTORY; "downloads" -> InternalPage.DOWNLOADS; else -> null }
+        if (page != null) { c.sidebar.hide(); c.internal.open(page) } else c.sidebar.show(id)
+    }
     override fun hideTransients() { c.sidebar.hide(); c.switcher.hide() }
     override fun confirmClearData() = menu.confirmClearData()
     override fun focusPage() { model.current?.view?.requestFocus() }
@@ -303,6 +311,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun toggleSwitcher() { c.switcher.toggle { c.sidebar.hide() } }
     override fun toggleSidebar() { c.switcher.hide(); c.sidebar.toggle() }
     override fun about() { overlays.openAbout() }
+    override fun downloads() { showPanel("downloads") }
     override fun profile(anchor: View) { c.profileSession.showCard(this, anchor, appliedMode == ChromeMode.TOUCH, toolbar.bar.top) }
     override fun menu(anchor: View) { menu.show(anchor) }
     override fun copyCoordinates() { overlays.coordTool.quickCopy() }
@@ -340,7 +349,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     // ---- ProfileListener ----
-    override fun profileChanged() { refreshProfileButton(); refreshStrip(); refreshToolbar(true) }
+    override fun profileChanged() { c.palettes.apply(); refreshProfileButton(); refreshStrip(); refreshToolbar(true) }
     override fun refreshSettings() { overlays.settings.refresh() }
     override fun openSettings(section: SettingsPage.Section?) { overlays.openSettings(section) }
 
@@ -356,7 +365,24 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val h = ShieldsRequestFilter.hostOf(tab.url)
         val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.detected(tab.url))
         toolbar.refresh(tab, state, c.profileSession.store.isBookmarked(tab.url), force)
+        updateBookmarksBar(force)
         applyStripColour(tab.isPrivate)
+    }
+
+    /** The bookmarks bar belongs to the desktop chrome; Settings decides when it shows. */
+    private fun updateBookmarksBar(force: Boolean) {
+        val onNewTab = model.current?.url == UrlPolicy.BLANK
+        val show = appliedMode == ChromeMode.DESKTOP && !chromeFs && customView == null && !c.media.state.inPip && layoutPrefs.bookmarksBar.showsOn(onNewTab)
+        c.bookmarksBar.view.isVisible = show
+        if (show) c.bookmarksBar.refresh(force) else c.bookmarksBar.dismiss()
+    }
+
+    private fun toggleBookmarksBar() {
+        if (appliedMode != ChromeMode.DESKTOP) { signals.toast("The bookmarks bar is part of the desktop layout"); return }
+        val next = layoutPrefs.bookmarksBar.toggled(c.bookmarksBar.view.isVisible)
+        layoutPrefs.bookmarksBar = next
+        signals.toast(if (next == io.github.mackdex.browser.engine.BookmarksBarMode.HIDE) "Bookmarks bar hidden" else "Bookmarks bar shown")
+        applyLayout(); overlays.settings.refresh()
     }
 
     private fun refreshStrip() {
@@ -369,12 +395,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun restyleAll() {
         val k = kit
         c.pages.setBackgroundColor(style.pageBg); body.setBackgroundColor(style.pageBg)
-        toolbar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle()
+        toolbar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle()
         model.tabs.forEach { it.setDarkTheme(theme.dark) }
+        // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
+        if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html()) }
+        lastDark = theme.dark
         applyStyleViews()
         refreshStrip(); refreshToolbar(true)
         if (layout != null) arrangeChromeNow()
     }
+
+    private var lastDark: Boolean? = null
 
     private fun applyStyleViews() {
         c.omnibox.applyBackground()
@@ -419,12 +450,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         bodyRow.requestLayout(); c.sidebar.root.requestLayout()
         refreshStrip(); c.split.layout(); refreshToolbar(false)
         if (c.media.state.inPip) hidePipChrome()
+        updateBookmarksBar(false)
         if (customView != null) { strip.scroll.isVisible = false; toolbar.bar.isVisible = false; c.findBar.view.isVisible = false } // full-screen video owns the window
     }
 
     // ---- Picture-in-Picture: only the video is left, then the chrome comes back ----
     private val pipSaved = HashMap<View, Int>()
-    private val pipChromeViews get() = listOf(c.strip.scroll, toolbar.bar, c.verticalTabs.scroll, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, pipButton) + overlays.views.map { it.first }
+    private val pipChromeViews get() = listOf(c.strip.scroll, toolbar.bar, c.verticalTabs.scroll, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, c.bookmarksBar.view, pipButton) + overlays.views.map { it.first }
 
     private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
 
@@ -455,6 +487,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (mode == ChromeMode.DESKTOP) {
             addView(c.strip.scroll, LayoutParams(mp, dp(style.tabHeightDp + style.tabBottomGapDp + 6)))
             addView(toolbar.bar, LayoutParams(mp, dp(52)))
+            addView(c.bookmarksBar.view, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
             addView(c.findBar.view, LayoutParams(mp, dp(44)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
             addView(bodyRow, LayoutParams(mp, 0, 1f))

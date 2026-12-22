@@ -11,6 +11,8 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
         set(v) { field = v; prefs.edit { putString(PrefKeys.STYLE, v.name) } }
     var verticalTabs: Boolean = prefs.getBoolean(PrefKeys.VTABS, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTABS, v) } }
+    var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode = io.github.mackdex.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == prefs.getString(PrefKeys.BOOKMARKS_BAR, null) } ?: io.github.mackdex.browser.engine.BookmarksBarMode.ALWAYS
+        set(v) { field = v; prefs.edit { putString(PrefKeys.BOOKMARKS_BAR, v.name) } }
     var vtabCollapsed: Boolean = prefs.getBoolean(PrefKeys.VTAB_COLLAPSED, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTAB_COLLAPSED, v) } }
 }

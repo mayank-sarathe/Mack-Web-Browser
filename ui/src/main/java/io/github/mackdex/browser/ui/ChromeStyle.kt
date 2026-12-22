@@ -137,6 +137,24 @@ class ChromeStyle(
     }
 
     /** Extra start padding a tab needs so its content clears the curved shoulders. */
+    /**
+     * This style in a chosen colour theme: the accent is replaced and the surfaces take a soft wash of the palette's tint, in Light and in
+     * Dark alike. The shapes of the layout (tab shape, radii, elevation) stay exactly as they are. The default palette returns this style.
+     */
+    fun tinted(p: io.github.mackdex.browser.engine.Palette): ChromeStyle {
+        val a = p.accent(dark); if (a == 0) return this
+        val t = p.tint(dark)
+        fun mix(base: Int, amount: Float) = androidx.core.graphics.ColorUtils.blendARGB(base, t, amount)
+        val s = if (dark) 1.3f else 1f
+        return ChromeStyle(kind, dark,
+            stripBg = mix(stripBg, .20f * s), privateStripBg = privateStripBg, toolbarBg = mix(toolbarBg, .10f * s), toolbarBg2 = mix(toolbarBg2, .10f * s),
+            canvas = mix(canvas, .08f * s), card = mix(card, .03f * s), popover = mix(popover, .05f * s), pill = mix(pill, .14f * s),
+            ink = ink, mute = mute, faint = faint, accent = a, hairline = mix(hairline, .12f * s),
+            tabSelected = mix(tabSelected, .10f * s), omniFill = mix(omniFill, .08f * s), omniFocusFill = omniFocusFill, omniStroke = if (omniStroke == 0) 0 else mix(omniStroke, .15f * s),
+            tabShape = tabShape, tabRadiusDp = tabRadiusDp, tabHeightDp = tabHeightDp, tabBottomGapDp = tabBottomGapDp, tabGapDp = tabGapDp,
+            omniRadiusDp = omniRadiusDp, omniStrokeDp = omniStrokeDp, toolbarLine = toolbarLine, elevationDp = elevationDp, cardRadiusDp = cardRadiusDp, popRadiusDp = popRadiusDp)
+    }
+
     fun tabContentInsetDp(): Int = if (tabShape == TabShape.SHOULDER) 8 else 0
 
     companion object {

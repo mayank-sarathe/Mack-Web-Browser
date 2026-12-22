@@ -19,6 +19,9 @@ class ChromeTheme(private val context: Context, private val prefs: SharedPrefere
         private set
     var layout: LayoutStyle = LayoutStyle.WIN11
         private set
+    /** The colour theme of the active profile. */
+    var palette: io.github.mackdex.browser.engine.Palette = io.github.mackdex.browser.engine.Palettes.all.first()
+        private set
     var style: ChromeStyle = ChromeStyle.of(layout, systemDark())
         private set
     var kit: Kit = Kit(context, style)
@@ -45,6 +48,12 @@ class ChromeTheme(private val context: Context, private val prefs: SharedPrefere
         layout = effective; rebuild()
     }
 
+    /** Switches the colour theme (the active profile's). Re-skins the whole chrome. */
+    fun setPalette(p: io.github.mackdex.browser.engine.Palette) { if (p.id == palette.id) return; palette = p; rebuild() }
+
+    /** What the current layout and mode look like with no colour theme, for the default swatch. */
+    fun untinted(): ChromeStyle = ChromeStyle.of(layout, style.dark)
+
     /** The device switched night mode while the app is open (only matters for System). */
     fun onSystemUiModeChanged() { if (choice == ThemeChoice.SYSTEM && style.dark != systemDark()) rebuild() }
 
@@ -52,7 +61,7 @@ class ChromeTheme(private val context: Context, private val prefs: SharedPrefere
     private fun systemDark() = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
     private fun rebuild() {
-        style = ChromeStyle.of(layout, wantDark()); kit = Kit(context, style)
+        style = ChromeStyle.of(layout, wantDark()).tinted(palette); kit = Kit(context, style)
         listeners.toList().forEach { it() }
     }
 

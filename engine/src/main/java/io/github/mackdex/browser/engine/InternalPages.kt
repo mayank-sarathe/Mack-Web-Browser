@@ -1,0 +1,52 @@
+package io.github.mackdex.browser.engine
+
+/** The browser's own pages. Each one lives in a real tab under a `mackdex://` address. */
+enum class InternalPage(val host: String, val title: String) {
+    SETTINGS("settings", "Settings"),
+    ABOUT("about", "About & Support"),
+    DOWNLOADS("downloads", "Downloads"),
+    HISTORY("history", "History"),
+    BOOKMARKS("bookmarks", "Bookmarks");
+
+    val url: String get() = "$SCHEME://$host"
+
+    companion object {
+        const val SCHEME = "mackdex"
+
+        /** The page behind [url] (`mackdex://settings`, a trailing path or query is ignored), or null for anything else. */
+        fun parse(url: String?): InternalPage? {
+            val u = url?.trim()?.lowercase() ?: return null
+            if (!u.startsWith("$SCHEME://")) return null
+            val host = u.removePrefix("$SCHEME://").substringBefore('/').substringBefore('?').substringBefore('#')
+            return entries.firstOrNull { it.host == host }
+        }
+
+        /** First path segment of an internal address (`mackdex://settings/appearance` gives "appearance"), or null. */
+        fun section(url: String?): String? {
+            val u = url?.trim()?.lowercase() ?: return null
+            if (!u.startsWith("$SCHEME://")) return null
+            return u.removePrefix("$SCHEME://").substringBefore('?').substringBefore('#').substringAfter('/', "").substringBefore('/').ifEmpty { null }
+        }
+
+        fun isInternal(url: String?) = parse(url) != null
+    }
+}
+
+/** What the router needs to know about an open tab. */
+data class TabRef(val id: Int, val url: String)
+
+/** The router's decision for an internal address: bring a tab forward, or open a new one right after the active tab. */
+sealed class InternalPlan {
+    data class Switch(val tabId: Int) : InternalPlan()
+    /** Open a new tab at [index] (right after the active tab; the end when nothing is active). */
+    data class Open(val index: Int) : InternalPlan()
+}
+
+object InternalRouting {
+    /** Smart tab reuse: a tab already showing [page] is reused; otherwise a new tab opens next to the active one. */
+    fun plan(tabs: List<TabRef>, activeId: Int?, page: InternalPage): InternalPlan {
+        tabs.firstOrNull { InternalPage.parse(it.url) == page }?.let { return InternalPlan.Switch(it.id) }
+        val at = tabs.indexOfFirst { it.id == activeId }
+        return InternalPlan.Open(if (at < 0) tabs.size else at + 1)
+    }
+}

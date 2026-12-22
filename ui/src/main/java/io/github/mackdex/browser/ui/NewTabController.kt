@@ -1,0 +1,104 @@
+package io.github.mackdex.browser.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.Base64
+import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.NewTabBackground
+import io.github.mackdex.browser.engine.NewTabPrefs
+import io.github.mackdex.browser.engine.Palettes
+import io.github.mackdex.browser.engine.Shortcut
+import io.github.mackdex.browser.engine.UrlPolicy
+import io.github.mackdex.browser.shields.ShieldsRequestFilter
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * The Customize drawer's native half: colour theme, New Tab backdrop (a gradient, or a picture the user picked, copied into app storage
+ * for this profile) and the shortcuts grid. The start page asks through its bridge; this class answers and keeps everything per profile.
+ */
+class NewTabController(
+    private val context: Context, private val theme: ChromeTheme, private val palettes: ThemePaletteStore, private val host: BrowserHost,
+    private val activeProfile: () -> String, private val signals: UiSignals,
+) {
+    private val data: NewTabPrefs get() = palettes.data
+    private val dir get() = File(context.filesDir, "newtab").also { it.mkdirs() }
+    private fun imageFile() = File(dir, "bg_${activeProfile().filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.jpg")
+    private fun hex(c: Int) = String.format("#%06x", c and 0xFFFFFF)
+
+    /** The start page's customisable state, as sent with its status message. */
+    fun json(): JSONObject {
+        val profile = activeProfile(); val dark = theme.dark
+        val base = theme.untinted()
+        val o = JSONObject()
+        val p = data.palette(profile)
+        o.put("palette", JSONObject().put("id", p.id).put("accent", if (p.accent(dark) == 0) JSONObject.NULL else hex(p.accent(dark))).put("tint", if (p.accent(dark) == 0) JSONObject.NULL else hex(p.tint(dark))).put("dark", dark))
+        o.put("palettes", JSONArray().also { a -> Palettes.all.forEach { q ->
+            val first = if (q.accent(dark) == 0) base.accent else q.accent(dark); val second = if (q.accent(dark) == 0) base.pill else q.tint(dark)
+            a.put(JSONObject().put("id", q.id).put("name", q.name).put("a", hex(first)).put("b", hex(second)))
+        } })
+        val kind = data.background(profile)
+        val img = if (kind == NewTabBackground.IMAGE) imageFile().takeIf { it.exists() }?.let { "data:image/jpeg;base64," + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) } else null
+        o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
+        o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
+        return o
+    }
+
+    /** Handles the customisation messages of the start page. Returns false for anything else. */
+    fun handle(tab: EngineTab, message: String): Boolean {
+        val profile = activeProfile()
+        when {
+            message.startsWith("palette:") -> { palettes.choose(message.removePrefix("palette:")); signals.applyLayout() }
+            message == "bg:clean" -> data.setBackground(profile, NewTabBackground.CLEAN)
+            message.startsWith("bg:grad:") -> { data.setGradient(profile, message.removePrefix("bg:grad:").toIntOrNull() ?: 0); data.setBackground(profile, NewTabBackground.GRADIENT) }
+            message == "bg:reset" -> { imageFile().delete(); data.setBackground(profile, NewTabBackground.CLEAN) }
+            message == "bg:image" -> { pickImage(tab); return true }
+            message.startsWith("sc:") -> shortcut(profile, message.removePrefix("sc:"))
+            else -> return false
+        }
+        push(tab); return true
+    }
+
+    private fun push(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, json().put("type", "newtab").toString())
+
+    private fun shortcut(profile: String, payload: String) {
+        val j = try { JSONObject(payload) } catch (_: Exception) { return }
+        val list = data.shortcuts(profile).toMutableList()
+        val i = j.optInt("i", -1)
+        if (j.optString("op") == "del") { if (i in list.indices) list.removeAt(i); data.setShortcuts(profile, list); return }
+        val url = UrlPolicy.resolveInput(j.optString("url").trim())
+        if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast("That does not look like a web address"); return }
+        val name = j.optString("name").trim().ifEmpty { ShieldsRequestFilter.hostOf(url)?.removePrefix("www.") ?: url }.take(40)
+        if (j.optString("op") == "edit" && i in list.indices) list[i] = Shortcut(name, url)
+        else if (list.size >= NewTabPrefs.MAX_SHORTCUTS) { signals.toast("Shortcut limit reached (${NewTabPrefs.MAX_SHORTCUTS})"); return } else list += Shortcut(name, url)
+        data.setShortcuts(profile, list)
+    }
+
+    /** Photo picker, then a downscaled copy in app storage (never a link to the original), then the page shows it. */
+    private fun pickImage(tab: EngineTab) {
+        host.pickFiles(listOf("image/*"), false) { uris ->
+            val uri = uris?.firstOrNull() ?: return@pickFiles
+            Thread {
+                val ok = try { copyScaled(Uri.parse(uri), imageFile()) } catch (_: Exception) { false }
+                signals.ui.post {
+                    if (ok) { data.setBackground(activeProfile(), NewTabBackground.IMAGE); push(tab) } else signals.toast("Could not use that picture")
+                }
+            }.start()
+        }
+    }
+
+    private fun copyScaled(uri: Uri, out: File): Boolean {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return false
+        if (opts.outWidth <= 0) return false
+        var sample = 1; while (maxOf(opts.outWidth, opts.outHeight) / sample > 2400) sample *= 2
+        val bmp = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return false
+        val scale = minOf(1f, 1600f / maxOf(bmp.width, bmp.height))
+        val fin = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
+        out.outputStream().use { fin.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        return true
+    }
+}

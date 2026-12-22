@@ -28,6 +28,7 @@ interface ToolbarActions {
     fun toggleSwitcher()
     fun toggleSidebar()
     fun about()
+    fun downloads()
     fun profile(anchor: View)
     fun menu(anchor: View)
     fun copyCoordinates()
@@ -47,6 +48,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     private val style get() = theme.style
     private fun dp(v: Int) = context.dpPx(v)
     private val tinted = ArrayList<ImageButton>()
+    private var dlIcon: ImageView? = null
     private fun button(icon: Int, desc: String, onClick: (View) -> Unit) = toolButton(context, kit, icon, desc, onClick).also { tinted += it }
 
     val back = button(R.drawable.ic_back, "Back") { actions.back() }
@@ -61,11 +63,13 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         layoutParams = LayoutParams(dp(40), dp(40))
     }
     val desktopChip = button(R.drawable.ic_desktop, "Desktop site") { actions.toggleDesktop() }
-    /** The About and Support heart, placed right before the tab-count ("All tabs") button. */
-    val heartButton = ImageButton(context).apply {
-        setImageDrawable(Icons.get("heart", theme.kit.heart)); contentDescription = "About and Support"; background = pressFeedback(context)
-        val p = dp(9); setPadding(p, p, p, p); scaleType = ImageView.ScaleType.FIT_CENTER; layoutParams = LayoutParams(dp(40), dp(40)); isFocusable = true
-        setOnClickListener { actions.about() }
+    /** Downloads (Ctrl+J). A thin accent ring fills while something downloads; it pulses once when a download finishes. */
+    val downloadRing = DownloadRingView(context)
+    val downloadsButton = FrameLayout(context).apply {
+        contentDescription = "Downloads"; isClickable = true; isFocusable = true; background = pressFeedback(context)
+        addView(ImageView(context).also { dlIcon = it }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        addView(downloadRing, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+        layoutParams = LayoutParams(dp(40), dp(40)); setOnClickListener { actions.downloads() }
     }
     val tabsButton = TextView(context).apply {
         gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); contentDescription = "Tabs"
@@ -104,7 +108,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         addView(omnibox.omniWrap, LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
         addView(coordButton)
         addView(shieldWrap)
-        addView(desktopChip); addView(heartButton); addView(tabsButton); addView(sidebarButton); addView(profileSlot); addView(menu)
+        addView(desktopChip); addView(downloadsButton); addView(tabsButton); addView(sidebarButton); addView(profileSlot); addView(menu)
     }
 
     init {
@@ -112,7 +116,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             Slot("tabs", tabsButton) { touchChrome },
             Slot("reload", reload) { true }, Slot("back", back) { true },
             Slot("shield", shieldWrap) { true }, Slot("star", omnibox.star) { true }, Slot("coords", coordButton) { true },
-            Slot("about", heartButton) { true }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
+            Slot("downloads", downloadsButton) { true }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
             Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
             Slot("profile", profileSlot) { true },
@@ -123,7 +127,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
 
     fun restyle() {
         tinted.forEach { tintToolButton(it, kit) }
-        heartButton.setImageDrawable(Icons.get("heart", kit.heart))
+        dlIcon?.setImageDrawable(Icons.get("download", kit.ink)); downloadRing.setColor(kit.accent)
         coordIcon.setImageDrawable(Icons.get("pin", kit.ink))
         tabsButton.setTextColor(kit.ink)
         coordDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) }
@@ -178,6 +182,12 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         shieldBadge.isVisible = state.blocked > 0 && !tab.isErrorPage
         shieldBadge.text = if (state.blocked > 99) "99+" else state.blocked.toString()
         shieldButton.alpha = if (state.shieldsOff) .35f else 1f
+    }
+
+    /** [fraction] 0..1 while downloading (negative: size unknown), null when idle; [finished] fires the completion pulse. */
+    fun setDownloads(fraction: Float?, finished: Boolean, count: Int) {
+        downloadRing.set(fraction); if (finished) downloadRing.pulse()
+        downloadsButton.contentDescription = if (count > 0) "Downloads: $count in progress" else "Downloads"
     }
 
     val badgeText: String get() = shieldBadge.text.toString()

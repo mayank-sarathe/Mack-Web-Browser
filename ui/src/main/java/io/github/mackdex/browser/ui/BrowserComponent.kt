@@ -82,6 +82,7 @@ class BrowserComponent(
         override fun reopenClosed() { tabs.reopenClosed() }
         override fun hasClosed() = !tabs.closed.of(profiles.activeId).isEmpty()
         override fun showInSplit(tab: EngineTab) = split.showInSplit(tab)
+        override fun about() = overlays.openAbout()
     }
     val chips = TabChips(context, theme, model, tabActions)
     val strip = TabStripView(context, theme, model, chips, tabActions)
@@ -115,6 +116,34 @@ class BrowserComponent(
         MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts),
     )).also { sidebarRef = it }
 
+    // ---- the browser's own pages, shown in real tabs ----
+    private fun pageSidebar(make: (PanelEnv) -> SidebarPanel): Sidebar {
+        lateinit var sb: Sidebar
+        val env = PanelEnv(context, theme, model, signals.ui, { profileSession.store }, host, signals::toast, { u -> tabs.openTab(u) }, { u -> tabs.openTab(u) }, { signals.refreshToolbar() }, { sb })
+        sb = Sidebar(context, theme, listOf(make(env)), pageMode = true)
+        return sb
+    }
+    val internalViews = InternalPageViews(context, theme, overlays, mapOf(
+        io.github.mackdex.browser.engine.InternalPage.BOOKMARKS to pageSidebar { BookmarksPanel(it) },
+        io.github.mackdex.browser.engine.InternalPage.HISTORY to pageSidebar { HistoryPanel(it) },
+        io.github.mackdex.browser.engine.InternalPage.DOWNLOADS to pageSidebar { DownloadsPanel(it, downloads) },
+    ))
+    val internal = InternalPagesRouter(context, theme, model, tabs, internalViews)
+
+    val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, { host -> model.tabs.firstOrNull { it.favicon != null && io.github.mackdex.browser.shields.ShieldsRequestFilter.hostOf(it.url) == host }?.favicon }, object : BookmarksBarActions {
+        override fun openHere(url: String) { model.current?.loadUrl(url) ?: tabs.openTab(url) }
+        override fun openInNewTab(url: String) { tabs.openTab(url) }
+        override fun allBookmarks() { internal.open(io.github.mackdex.browser.engine.InternalPage.BOOKMARKS) }
+        override fun rename(url: String, title: String) { kit0().prompt("Edit bookmark", title) { n -> profileSession.store.renameBookmark(url, n.trim()); signals.renderPanel(); signals.refreshToolbar() } }
+        override fun remove(url: String) { profileSession.store.removeBookmark(url); signals.renderPanel(); signals.refreshToolbar() }
+    })
+    private fun kit0() = theme.kit
+    val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
+    val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals)
+    val downloadBadge = DownloadBadge(downloads, signals) { f, fin, n -> badgeSink(f, fin, n) }
+    /** Filled in by the chrome: the toolbar's Downloads button. */
+    var badgeSink: (Float?, Boolean, Int) -> Unit = { _, _, _ -> }
+
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
     /** The chrome's root view, set by [build]; floating bits (the action pill) anchor to it. */
     var rootView: android.view.View? = null
@@ -127,8 +156,10 @@ class BrowserComponent(
     fun build(): BrowserView {
         val view = BrowserView(context, this)
         rootView = view
+        overlays.router = internal
+        tabs.internal = { p, s -> internal.create(p, s) }
         // The cycles, closed exactly once:
-        tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, pages) { view }
+        tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, newTab, pages) { view }
             .also { view.tabListener = it }
         tabs.hooks = view
         profileSession.listener = view

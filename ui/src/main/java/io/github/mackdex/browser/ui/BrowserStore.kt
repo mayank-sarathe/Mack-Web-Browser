@@ -42,6 +42,13 @@ class BrowserStore(context: Context, suffix: String = "") {
         save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }
     }
 
+    /** Renames a bookmark (the address stays). */
+    fun renameBookmark(url: String, title: String) {
+        val i = bookmarks.indexOfFirst { it.url == url }; if (i < 0) return
+        bookmarks[i] = bookmarks[i].copy(title = title.ifBlank { url })
+        save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url) }
+    }
+
     fun addHistory(title: String, url: String) {
         if (history.firstOrNull()?.url == url) return
         history.add(0, Entry(title.ifBlank { url }, url, System.currentTimeMillis()))

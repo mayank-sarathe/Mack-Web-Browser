@@ -26,10 +26,10 @@ class TabStripView(
     fun render(fallbackWidth: Int) {
         val vis = model.visible()
         strip.removeAllViews()
-        strip.addView(chips.groupChip(), LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(4); gravity = Gravity.CENTER_VERTICAL })
+        strip.addView(chips.supportHeart(34), LayoutParams(dp(34), dp(34)).apply { marginStart = dp(4); marginEnd = dp(6); gravity = Gravity.CENTER_VERTICAL })
         val pinnedCount = vis.count { model.isPinned(it) }
         val pinnedW = dp(44)
-        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(96) - pinnedCount * pinnedW
+        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(70) - pinnedCount * pinnedW
         val tabW = (avail / (vis.size - pinnedCount).coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
         for (it in chips.arrangeTabs(vis)) strip.addView(if (it.isHeader) chips.groupHeader(it, vertical = false) else model.byId(it.tabId!!)!!.let { t -> chips.tabChip(t, false, if (model.isPinned(t)) pinnedW else tabW) })
         strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, "New tab") { actions.open(null) }, LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_VERTICAL })

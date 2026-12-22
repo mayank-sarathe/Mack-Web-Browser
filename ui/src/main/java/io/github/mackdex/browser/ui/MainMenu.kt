@@ -100,7 +100,7 @@ class MainMenu(
 
     fun showHelp() {
         val rows = listOf("Ctrl+T" to "New tab", "Ctrl+Shift+N" to "New private tab", "Ctrl+W" to "Close tab", "Ctrl+Tab" to "Next tab", "Ctrl+L" to "Address bar",
-            "Ctrl+F" to "Find in page", "Ctrl+P" to "Print / Save as PDF", "Ctrl+Shift+S" to "Screenshot", "Ctrl+Alt+P" to "Picture-in-picture", "Ctrl+D" to "Bookmark page", "Ctrl+B" to "Sidebar", "Ctrl+H" to "History", "Ctrl+J" to "Downloads", "Ctrl+K" to "Shields",
+            "Ctrl+F" to "Find in page", "Ctrl+P" to "Print / Save as PDF", "Ctrl+Shift+S" to "Screenshot", "Ctrl+Alt+P" to "Picture-in-picture", "Ctrl+D" to "Bookmark page", "Ctrl+B" to "Sidebar", "Ctrl+Shift+B" to "Bookmarks bar", "Ctrl+H" to "History", "Ctrl+J" to "Downloads", "Ctrl+K" to "Shields",
             "Ctrl+\\" to "Split view", "Ctrl+Shift+A" to "Tab switcher", "Ctrl+Plus / Minus / 0" to "Zoom", "Ctrl+Shift+I" to "Developer tools", "Shift+Esc" to "Task manager",
             "Ctrl+," to "Settings", "Alt+Left / Right" to "Back / Forward", "Alt+Home" to "Home", "F5, Ctrl+R" to "Reload", "Esc" to "Close panel or full screen")
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }

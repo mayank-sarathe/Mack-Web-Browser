@@ -75,6 +75,27 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
   - Fixed on the way: startup NPE (sidebar fields declared after `init`).
 - APK: 11,931,248 bytes (11,847,460 before this pass; 10,548,951 before the filter lists; 10,531,207 before the polish pass; baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64, stored uncompressed for 16 KB alignment).
 
+## Milestones 1-4 (2026-12-22/23)
+Commits: M1 `ed17bf9` (identity, profiles, search), M2 `d95f27d` (coordinates), M3 `169b1f5` (DevTools), M4 (this file's commit: polish).
+APK 12,093,237 bytes (was 11,931,248), `zipalign -c -P 16` OK. Unit tests: engine (search, map coords, DevLogic, history, bookmarks, tab groups) and ui (PKCE).
+
+- **Per-profile model.** Each profile has its own WebView profile (cookies, storage), bookmarks, history, tabs, Shields modes, site permissions and tab groups
+  (`sk()` suffix keys in prefs; `BrowserStore(suffix)`, `SiteStore.load(suffix)`, `SiteShields.load(suffix)`). Guest is an in-memory session on the private profile and is wiped.
+- **Sign-in.** Real OAuth2 + OIDC with PKCE (`ui/Auth.kt`) for Google, Microsoft, Apple. Client IDs come from the gitignored `oauth.properties`
+  (see `oauth.properties.example`); without one the card says "Add client ID in oauth.properties to enable". Tokens are AES-GCM under an Android Keystore key.
+  Signing in only adds name, email and photo to a local profile: there is no sync backend. Apple needs an https relay and a client-secret JWT you supply.
+  Not tested on a device: no client IDs exist yet.
+- **DevTools** (`Dev*.kt`, `res/raw/devagent.js`): ten panels, docking (bottom / right / maximised, draggable splitter), element picker (Ctrl+Shift+C), device mode (Ctrl+Shift+M),
+  settings drawer. A page agent gives DOM, network detail (fetch/XHR/beacon), storage, perf, audits and the recorder; native hooks add console messages and Shields-blocked requests.
+  **Limits:** no V8 step debugging (needs USB Remote DevTools, toggle resets to OFF on cold start); throttling only delays fetch/XHR; DPR emulation is JS-level; cross-origin style sheets
+  and HttpOnly cookies are invisible; main-document request is not listed in Network; per-tab memory is not reported by WebView.
+- **Tab groups** (`TabGroups.kt`, `engine/TabGroupLogic.kt`): coloured, renamable, collapsible, in horizontal and vertical strips; long-press a tab. The older Work/Meetings/Personal "workspace" filter is separate and still there.
+- **History** is grouped by day (`engine/HistoryLogic.kt`); entries saved by older versions have no time and show under Earlier. "Clear last hour" never touches undated entries.
+- **Bookmarks** import/export use the Netscape HTML format (`engine/BookmarkIO`) through the system file picker (`BrowserHost.saveFile`).
+- **Onboarding** is three skippable steps (`Onboarding.kt`), flag `onboarded_v1`.
+- **Honest gaps.** Dark tokens exist in `Kit` but chrome stays light (toolbar, tab strip and start page have no dark variants). Win 11 and ChromeOS layouts look very alike.
+  Not exercised on the device: OAuth sign-in, GPS fix, the file-picker round trip of bookmark import/export, DevTools right-dock with a hardware keyboard other than adb key injection.
+
 ## Decisions (made 2026-12-22)
 - **Engine: system WebView, hardened**, behind a `BrowserEngine` interface so GeckoView can be added later.
   Chromium fork rejected (needs 100+ GB disk and 32 GB RAM; host has 15 GB; ongoing rebase burden).

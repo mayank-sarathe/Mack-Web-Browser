@@ -10,6 +10,9 @@ interface BrowserHost {
     /** Opens the system document picker. [result] gets content URIs, or null if the user cancelled. */
     fun pickFiles(mimeTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit)
 
+    /** Opens the system "save as" picker; [result] gets the content URI to write to, or null if cancelled. */
+    fun saveFile(name: String, mime: String, result: (String?) -> Unit)
+
     /** Hides or shows the system bars for full-screen video. */
     fun setFullscreen(on: Boolean)
 }

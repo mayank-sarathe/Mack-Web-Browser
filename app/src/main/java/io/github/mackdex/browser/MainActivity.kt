@@ -51,6 +51,14 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         filePicker.launch(types.toTypedArray())
     }
 
+    private var saveDone: ((String?) -> Unit)? = null
+    private var saveMime = "*/*"
+    private val saver = registerForActivityResult(object : ActivityResultContracts.CreateDocument("*/*") {
+        override fun createIntent(context: android.content.Context, input: String) = super.createIntent(context, input).setType(saveMime)
+    }) { uri -> saveDone?.invoke(uri?.toString()); saveDone = null }
+
+    override fun saveFile(name: String, mime: String, result: (String?) -> Unit) { saveDone?.invoke(null); saveDone = result; saveMime = mime; saver.launch(name) }
+
     override fun setFullscreen(on: Boolean) {
         val c = WindowInsetsControllerCompat(window, window.decorView)
         if (on) { c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()); c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }

@@ -24,8 +24,10 @@ data class Coord(val lat: String, val lng: String, val source: Source) {
     }
 
     companion object {
-        fun of(lat: Double, lng: Double, source: Source, decimals: Int = 7) =
-            Coord("%.${decimals}f".format(java.util.Locale.US, lat), "%.${decimals}f".format(java.util.Locale.US, lng), source)
+        /** Keeps every digit a `Double` carries (up to 17 significant): `28.61312022864921`, never `28.6131202`. Only meaningless trailing zeros go. */
+        fun plain(v: Double): String = java.math.BigDecimal(v.toString()).stripTrailingZeros().toPlainString()
+
+        fun of(lat: Double, lng: Double, source: Source) = Coord(plain(lat), plain(lng), source)
     }
 }
 
@@ -80,6 +82,15 @@ object MapCoords {
         }
         return null
     }
+
+    /** Decimals after the point in the shorter half of the pair: how precise the whole pair is. */
+    fun precision(c: Coord): Int = minOf(c.lat.substringAfter('.', "").length, c.lng.substringAfter('.', "").length)
+
+    /** The most precise pair among [texts] (menu items, labels, place-card text). Ties go to the first. Needs at least 4 decimals. */
+    fun mostPrecise(texts: List<String>, source: Coord.Source = Coord.Source.PAGE): Coord? =
+        texts.flatMap { t -> TEXT_PAIR.findAll(t).mapNotNull { m ->
+            if (m.groupValues[1].substringAfter('.', "").length < 4 || m.groupValues[2].substringAfter('.', "").length < 4) null else make(m.groupValues[1], m.groupValues[2], source)
+        }.toList() }.maxByOrNull { precision(it) }
 
     private fun param(url: String, key: String): String? =
         Regex("[?&#]$key=([^&#]*)").find(url)?.groupValues?.get(1)

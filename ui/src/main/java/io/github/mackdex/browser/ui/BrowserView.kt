@@ -363,7 +363,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun refreshToolbar(force: Boolean) {
         val tab = model.current ?: return
         val h = ShieldsRequestFilter.hostOf(tab.url)
-        val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.detected(tab.url))
+        val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
         toolbar.refresh(tab, state, c.profileSession.store.isBookmarked(tab.url), force)
         updateBookmarksBar(force)
         applyStripColour(tab.isPrivate)

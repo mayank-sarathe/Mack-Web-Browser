@@ -245,15 +245,15 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     }
 
     /**
-     * The Support heart at the start of the tab strip: a coral heart on a solid white rounded square in Light and in Dark, so it never turns
+     * The Support heart at the start of the tab strip: a solid red heart on a solid white rounded square in Light and in Dark, so it never turns
      * black. A hairline keeps the white square visible on a light strip.
      */
     fun supportHeart(size: Int = 34): View = android.widget.ImageView(context).apply {
-        setImageDrawable(Icons.get("heart", Color.parseColor("#FFE5484D")))
-        val p = dp(size / 4 + 1); setPadding(p, p, p, p); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        setImageDrawable(BrandIcons.heart())   // solid #E53935 heart, drawn large so it fills the badge
+        val p = dp(size / 8 + 1); setPadding(p, p, p, p); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         contentDescription = "About and Support"; isClickable = true; isFocusable = true
         background = android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x33E5484D),
+            android.content.res.ColorStateList.valueOf(0x33E53935),
             GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat(); setStroke(dp(1), if (theme.dark) 0x00FFFFFF else 0x26000000) }, null)
         setOnClickListener { actions.about() }
     }

@@ -80,7 +80,7 @@ class TaskManager(private val context: Context, private var kit: Kit, private va
             val hostName = runCatching { java.net.URI(t.url).host }.getOrNull().orEmpty().ifEmpty { "New tab" }
             val fav = t.favicon
             if (fav != null) row.addView(android.widget.ImageView(context).apply { setImageBitmap(fav); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; setPadding(kit.dp(3), kit.dp(3), kit.dp(3), kit.dp(3)); background = kit.shape(kit.surfacePill, kit.dp(8)) }, LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)).apply { marginEnd = kit.dp(10) })
-            else row.addView(kit.letterBadge(hostName, 28), LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)).apply { marginEnd = kit.dp(10) })
+            else row.addView(kit.siteIcon(hostName, 28), LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)).apply { marginEnd = kit.dp(10) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             col.addView(kit.text(t.title.ifBlank { hostName }, 13.5f, kit.ink, true, 1))
             val dom = if (cur && !t.isSleeping) domCounts[t.id]?.let { " · $it DOM nodes" }.orEmpty() else ""

@@ -76,7 +76,7 @@ class MeetingsPanel(private val env: PanelEnv) : SidebarPanel {
         panelBody.addView(kit.section("Open a service"))
         val services = listOf("Google Meet" to "https://meet.google.com/", "Microsoft Teams" to "https://teams.microsoft.com/", "Zoom" to "https://zoom.us/join",
             "Webex" to "https://www.webex.com/", "Jitsi Meet" to "https://meet.jit.si/", "Zoho Meeting" to "https://meeting.zoho.in/")
-        k.listCard(panelBody, services) { (n, u) -> kit.row(kit.letterBadge(n, 30), n, hostOf(u), k.iconButton("external", "Open $n", 32) { openTab(u); env.sidebar().hide() }) { openTab(u); env.sidebar().hide() } }
+        k.listCard(panelBody, services) { (n, u) -> kit.row(BrandIcons.meeting(n)?.let { d -> android.widget.ImageView(context).apply { setImageDrawable(d); layoutParams = LayoutParams(dp(30), dp(30)) } } ?: kit.letterBadge(n, 30), n, hostOf(u), k.iconButton("external", "Open $n", 32) { openTab(u); env.sidebar().hide() }) { openTab(u); env.sidebar().hide() } }
     }
 }
 

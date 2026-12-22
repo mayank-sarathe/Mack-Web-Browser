@@ -120,6 +120,34 @@ class Kit(val context: Context, val style: ChromeStyle) {
         }
     }
 
+    /** The site's real icon (cached, fetched in the background); a coloured letter only while there is none. */
+    fun siteIcon(host: String, sizeDp: Int = 28, plate: Boolean = false): View {
+        val h = host.removePrefix("www.")
+        val colors = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())
+        val letter = LetterDrawable(h.take(1).uppercase().ifEmpty { "?" }, colors[(h.hashCode() and 0x7fffffff) % colors.size])
+        return ImageView(context).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER; layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)); contentDescription = h
+            if (plate) { setPadding(dp(sizeDp / 8), dp(sizeDp / 8), dp(sizeDp / 8), dp(sizeDp / 8)); background = shape(0xFFFFFFFF.toInt(), dp((sizeDp * 0.28f).toInt())) }
+            FaviconStore.shared?.bind(this, h, letter) ?: setImageDrawable(letter)
+        }
+    }
+
+    /** The engine's logo as a drawable (bundled mark, or the cached site icon for a custom engine); null while a custom engine has none yet. */
+    fun engineDrawable(e: io.github.mackdex.browser.engine.SearchEngine): Drawable? {
+        BrandIcons.engine(e)?.let { return it }
+        val host = Regex("^https?://([^/?#:]+)").find(e.template)?.groupValues?.get(1).orEmpty().removePrefix("www.")
+        val store = FaviconStore.shared ?: return null
+        store.request(host)
+        return store.bitmap(host)?.let { android.graphics.drawable.BitmapDrawable(context.resources, it) }
+    }
+
+    /** A search engine's logo: the bundled brand mark for built-in engines, the site's icon for custom ones. */
+    fun engineIcon(e: io.github.mackdex.browser.engine.SearchEngine, sizeDp: Int = 28): View {
+        BrandIcons.engine(e)?.let { d -> return ImageView(context).apply { setImageDrawable(d); layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)); contentDescription = e.name } }
+        val host = Regex("^https?://([^/?#:]+)").find(e.template)?.groupValues?.get(1).orEmpty().ifEmpty { e.name }
+        return siteIcon(host, sizeDp)
+    }
+
     /** Leading visual + title + subtitle + optional trailing view; the whole row is the tap target. */
     fun row(lead: View?, title: String, sub: String? = null, trailing: View? = null, onClick: (() -> Unit)? = null): LinearLayout =
         LinearLayout(context).apply {

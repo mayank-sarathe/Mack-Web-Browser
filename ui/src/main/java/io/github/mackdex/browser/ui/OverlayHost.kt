@@ -138,6 +138,9 @@ class OverlayHost(
         override var ssoCookies: Boolean
             get() = shields.sites.ssoCookies
             set(v) { shields.sites.ssoCookies = v }
+        override var iconService: Boolean
+            get() = prefs.getBoolean(PrefKeys.FAVICON_SERVICE, true)
+            set(v) { prefs.edit().putBoolean(PrefKeys.FAVICON_SERVICE, v).apply() }
         override var themeChoice: ThemeChoice
             get() = theme.choice
             set(v) { theme.setChoice(v) }

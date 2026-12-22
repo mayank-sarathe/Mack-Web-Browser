@@ -71,8 +71,8 @@ class OmniboxController(
         visibility = View.GONE; textSize = 12f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER
         setPadding(dp(10), 0, dp(8), 0); contentDescription = "Search engine for this search. Tap to remove."
     }
-    private val engineButton = TextView(context).apply {
-        gravity = Gravity.CENTER; textSize = 11f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); visibility = View.GONE
+    private val engineButton = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(2), dp(2), dp(2), dp(2)); visibility = View.GONE
         contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }
     }
     val star = toolButton(context, kit, R.drawable.ic_star_outline, "Bookmark this page") { host.toggleBookmark() }
@@ -100,7 +100,7 @@ class OmniboxController(
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 if (settingText) return
-                userEditing = true
+                userEditing = true; host.currentTab?.let { applyLeading(it) }
                 SearchEngines.chipTrigger(s?.toString().orEmpty(), search.all())?.let { e ->
                     settingText = true; s?.clear(); settingText = false; setChip(e); return
                 }
@@ -120,7 +120,7 @@ class OmniboxController(
         search.onChange = { refreshEngineUi() }
         omnibox.setOnFocusChangeListener { _, focused ->
             if (!focused) { userEditing = false; suggestPop?.dismiss() }
-            omniFocused = focused; engineButton.isVisible = focused; refreshEngineUi(); applyBackground()
+            omniFocused = focused; refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
         }
         restyle()
     }
@@ -153,14 +153,31 @@ class OmniboxController(
         val blank = tab.url == UrlPolicy.BLANK
         val internal = io.github.mackdex.browser.engine.InternalPage.isInternal(tab.url)
         val secure = UrlPolicy.isSecure(tab.url) && !tab.isErrorPage
-        security.isVisible = !blank && !internal
-        security.setImageResource(if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open)
-        security.contentDescription = if (secure) "Secure connection (HTTPS)" else "Not secure or unavailable"
-        security.setColorFilter(if (secure) kit.ok else kit.warn)
+        applyLeading(tab)
         star.setImageResource(if (bookmarked) R.drawable.ic_star else R.drawable.ic_star_outline)
         star.imageTintList = ColorStateList.valueOf(if (bookmarked) kit.accent else kit.ink)
         star.isEnabled = !blank && !internal && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
         if (force || !userEditing) { if (chipEngine != null) setChip(null); settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
+    }
+
+    /**
+     * The icon at the start of the address bar: a magnifier while this is a search (empty Home tab, or the user is typing) with the active
+     * engine's logo at the end; the lock on a loaded page. Nothing on browser pages.
+     */
+    private fun applyLeading(tab: EngineTab) {
+        val blank = tab.url == UrlPolicy.BLANK
+        val internal = io.github.mackdex.browser.engine.InternalPage.isInternal(tab.url)
+        val searching = blank || (userEditing && omniFocused)
+        val secure = UrlPolicy.isSecure(tab.url) && !tab.isErrorPage
+        security.isVisible = searching || !internal
+        if (searching) {
+            security.setImageDrawable(Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search"
+        } else {
+            security.setImageResource(if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open)
+            security.contentDescription = if (secure) "Secure connection (HTTPS)" else "Not secure or unavailable"
+            security.setColorFilter(if (secure) kit.ok else kit.warn)
+        }
+        engineButton.isVisible = searching || omniFocused
     }
 
     private fun submit() {
@@ -178,24 +195,33 @@ class OmniboxController(
     private fun setChip(e: SearchEngine?) {
         chipEngine = e
         engineChip.isVisible = e != null
-        if (e != null) { engineChip.text = "Search ${e.name}"; engineChip.background = kit.shape(e.color, dp(13)); omnibox.hint = "Search ${e.name}" } else omnibox.hint = "Search or enter address"
+        if (e != null) {
+            engineChip.text = "${e.name} \u00B7 ${e.keyword}"; engineChip.setTextColor(kit.ink); engineChip.background = kit.shape(kit.surfacePill, dp(13)); omnibox.hint = "Search ${e.name}"
+            engineChip.compoundDrawablePadding = dp(6)
+            kit.engineDrawable(e)?.let { d -> d.setBounds(0, 0, dp(18), dp(18)); engineChip.setCompoundDrawablesRelative(d, null, null, null) } ?: engineChip.setCompoundDrawablesRelative(null, null, null, null)
+        } else omnibox.hint = "Search or enter address"
         engineChip.setOnClickListener { setChip(null) }
     }
 
     fun refreshEngineUi() {
         val d = search.default
-        engineButton.text = d.name.take(1).uppercase(); engineButton.background = kit.shape(d.color, dp(13)); engineButton.contentDescription = "Search engine: ${d.name}"
+        engineButton.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineButton.contentDescription = "Search engine: ${d.name}"
         host.currentTab?.takeIf { it.url == UrlPolicy.BLANK }?.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "engine").put("engine", engineJson()).toString())
     }
 
-    fun engineJson(): JSONObject = search.default.let { JSONObject().put("name", it.name).put("color", String.format("#%06x", it.color and 0xFFFFFF)) }
+    fun engineJson(): JSONObject = search.default.let { e ->
+        val host = Regex("^https?://([^/?#:]+)").find(e.template)?.groupValues?.get(1).orEmpty()
+        JSONObject().put("name", e.name).put("color", String.format("#%06x", e.color and 0xFFFFFF)).put("keyword", e.keyword)
+            .put("svg", io.github.mackdex.browser.engine.BrandMarks.ENGINES[e.id]?.takeIf { e.builtIn }?.svg() ?: JSONObject.NULL)
+            .put("icon", if (e.builtIn) JSONObject.NULL else FaviconStore.shared?.also { it.request(host.removePrefix("www.")) }?.dataUrl(host.removePrefix("www.")) ?: JSONObject.NULL)
+    }
 
     fun showEnginePicker(anchor: View) {
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
         lateinit var pw: PopupWindow
         search.all().forEach { e ->
             val on = e.id == search.defaultId
-            col.addView(kit.row(TextView(context).apply { text = e.name.take(1).uppercase(); gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); background = kit.shape(e.color, dp(9)); layoutParams = LayoutParams(dp(26), dp(26)) },
+            col.addView(kit.row(kit.engineIcon(e, 26),
                 e.name, e.keyword, if (on) kit.icon("check", kit.accent, 18) else null) { search.defaultId = e.id; pw.dismiss() })
         }
         col.addView(kit.hairline())

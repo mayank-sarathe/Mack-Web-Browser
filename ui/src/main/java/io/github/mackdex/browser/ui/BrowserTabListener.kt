@@ -23,7 +23,7 @@ class BrowserTabListener(
     private val context: Context, private val model: TabsModel, private val tabs: TabController, private val shields: ShieldsRequestFilter,
     private val overlays: OverlayHost, private val session: ProfileSession, private val scripts: UserscriptStore, private val thumbs: Thumbnails,
     private val signals: UiSignals, private val share: ScreenShareController, private val policy: SitePolicy, private val downloads: DownloadController,
-    private val host: BrowserHost, private val omnibox: OmniboxController, private val search: SearchBook, private val findBar: FindBar, private val contextMenu: ContextMenuController, private val newTab: NewTabController,
+    private val host: BrowserHost, private val omnibox: OmniboxController, private val search: SearchBook, private val findBar: FindBar, private val contextMenu: ContextMenuController, private val newTab: NewTabController, private val favicons: FaviconStore,
     private val pages: View, private val shell: () -> ShellOps,
 ) : TabListener {
     private val ui get() = signals.ui
@@ -33,7 +33,7 @@ class BrowserTabListener(
     override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackdex.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
-    override fun onFaviconChanged(tab: EngineTab) = signals.refreshStrip()
+    override fun onFaviconChanged(tab: EngineTab) { favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
         if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
@@ -117,6 +117,7 @@ class BrowserTabListener(
                     .put("engine", omnibox.engineJson())
                     .put("newtab", newTab.json())
                     .put("bookmarks", JSONArray().also { a -> session.store.bookmarks().take(12).forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
+                    .put("icons", favicons.iconsJson(session.store.bookmarks().take(12).mapNotNull { favicons.hostOf(it.url) }))
                     .toString())
             }
         }

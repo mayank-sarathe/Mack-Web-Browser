@@ -25,6 +25,8 @@ interface SettingsHost {
     val autofillStatus: String
     /** "Allow sign-in & SSO cookies": third-party cookies on sign-in and meeting origins even in Strict. */
     var ssoCookies: Boolean
+    /** "Fetch site icons from an icon service when a site has none": off means only the site itself is contacted. */
+    var iconService: Boolean
     var themeChoice: ThemeChoice
     var modeChoice: ModeChoice
     var styleChoice: LayoutStyle
@@ -171,10 +173,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14))
         addView(kit.text(title, 14f, kit.ink, true).apply { setPadding(0, 0, 0, kit.dp(8)) }); addView(body)
     }
-    private fun engineBadge(e: io.github.mackdex.browser.engine.SearchEngine, size: Int = 28) = TextView(context).apply {
-        text = e.name.take(1).uppercase(); gravity = Gravity.CENTER; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); textSize = size * .42f
-        background = kit.shape(e.color, kit.dp(size / 3)); layoutParams = LinearLayout.LayoutParams(kit.dp(size), kit.dp(size))
-    }
+    private fun engineBadge(e: io.github.mackdex.browser.engine.SearchEngine, size: Int = 28) = kit.engineIcon(e, size)
 
     private fun searchEntries(): List<Entry> {
         val sb = host.search
@@ -229,6 +228,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
+            Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks and shortcuts load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("filter lists easylist easyprivacy rules engine") { kit.row(kit.icon("shield", kit.accent), "Filter lists", host.filterEngineName()) },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with every page request") },
@@ -324,7 +324,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             fun lab(k: String, name: String) = c[k]?.let { v -> "$name ${Perm.entries.firstOrNull { it.name == v }?.label?.lowercase() ?: v.lowercase()}" }
             val desktop = c["desktop"]?.let { if (it == "ON") "desktop site" else "mobile site" }
             val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), desktop).joinToString(" · ")
-            kit.row(kit.letterBadge(h, 30), h, summary, kit.smallButton("Reset") { host.sites.clearHost(h); refresh() })
+            kit.row(kit.siteIcon(h, 30), h, summary, kit.smallButton("Reset") { host.sites.clearHost(h); refresh() })
         }
         return out
     }

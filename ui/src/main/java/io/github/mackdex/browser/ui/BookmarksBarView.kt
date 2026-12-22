@@ -33,7 +33,7 @@ interface BookmarksBarActions {
  */
 class BookmarksBarView(
     private val context: Context, private val theme: ChromeTheme, private val store: () -> BrowserStore,
-    private val faviconFor: (String) -> android.graphics.Bitmap?, private val actions: BookmarksBarActions,
+    private val actions: BookmarksBarActions,
 ) {
     private val kit get() = theme.kit
     private val style get() = theme.style
@@ -113,9 +113,7 @@ class BookmarksBarView(
     }
 
     private fun icon(url: String, host: String): View {
-        val fav = faviconFor(host)
-        return if (fav != null) ImageView(context).apply { setImageBitmap(fav); scaleType = ImageView.ScaleType.FIT_CENTER }
-        else kit.letterBadge(host.ifEmpty { url }, 16)
+        return kit.siteIcon(host.ifEmpty { url }, 16)
     }
 
     private fun chevron(all: List<BrowserStore.Entry>, from: Int): View = TextView(context).apply {

@@ -34,6 +34,8 @@ class BrowserComponent(
 ) {
     // ---- state and settings, no dependencies on views ----
     val prefs = context.getSharedPreferences("browser", Context.MODE_PRIVATE)
+    /** Site icons (disk + memory). Registered as the shared store so every [Kit] can draw real icons instead of letters. */
+    val favicons = FaviconStore(context, prefs).also { FaviconStore.shared = it }
     val signals = UiSignals(context)
     val theme = ChromeTheme(context, prefs)
     val layoutPrefs = LayoutPrefs(prefs)
@@ -130,7 +132,7 @@ class BrowserComponent(
     ))
     val internal = InternalPagesRouter(context, theme, model, tabs, internalViews)
 
-    val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, { host -> model.tabs.firstOrNull { it.favicon != null && io.github.mackdex.browser.shields.ShieldsRequestFilter.hostOf(it.url) == host }?.favicon }, object : BookmarksBarActions {
+    val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, object : BookmarksBarActions {
         override fun openHere(url: String) { model.current?.loadUrl(url) ?: tabs.openTab(url) }
         override fun openInNewTab(url: String) { tabs.openTab(url) }
         override fun allBookmarks() { internal.open(io.github.mackdex.browser.engine.InternalPage.BOOKMARKS) }
@@ -139,7 +141,7 @@ class BrowserComponent(
     })
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
-    val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals)
+    val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons)
     val downloadBadge = DownloadBadge(downloads, signals) { f, fin, n -> badgeSink(f, fin, n) }
     /** Filled in by the chrome: the toolbar's Downloads button. */
     var badgeSink: (Float?, Boolean, Int) -> Unit = { _, _, _ -> }
@@ -159,12 +161,13 @@ class BrowserComponent(
         overlays.router = internal
         tabs.internal = { p, s -> internal.create(p, s) }
         // The cycles, closed exactly once:
-        tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, newTab, pages) { view }
+        tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, newTab, favicons, pages) { view }
             .also { view.tabListener = it }
         tabs.hooks = view
         profileSession.listener = view
         overlays.shell = view
         sharePresenter.onStop = { share.stop() }
+        favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi(); signals.renderPanel() }
         view.wire()
         return view
     }

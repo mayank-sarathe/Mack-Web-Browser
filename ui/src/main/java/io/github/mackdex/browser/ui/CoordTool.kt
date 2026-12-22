@@ -20,6 +20,7 @@ import android.widget.TextView
 import io.github.mackdex.browser.engine.Coord
 import io.github.mackdex.browser.engine.EngineTab
 import io.github.mackdex.browser.engine.MapCoords
+import io.github.mackdex.browser.engine.MapPages
 import org.json.JSONObject
 import org.json.JSONTokener
 
@@ -44,14 +45,18 @@ class CoordTool(private val context: Context, private var kit: Kit, private val 
 
     fun restyle(k: Kit) { kit = k }
 
-    fun detected(url: String?) = MapCoords.parse(url) != null
+    /** The toolbar pin shows only on map services or when the address carries coordinates; never on Home or browser pages. */
+    fun visibleFor(url: String?) = MapPages.showsPin(url)
+
+    /** The exact pin is already in the address (shows the accent dot on the button). */
+    fun hasExactPin(url: String?) = MapCoords.pin(url) != null
 
     fun text(c: Coord) = when (format) { 1 -> c.dms; 2 -> c.json; 3 -> c.mapsLink; else -> c.decimal }
 
     fun copy(c: Coord, asFormat: Boolean = true) {
         val value = if (asFormat) text(c) else c.decimal
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Coordinates", value))
-        showPill("Copied  $value  ·  ${c.source.label}")
+        showPill("Copied: $value")
     }
 
     fun showPill(msg: String) {
@@ -61,19 +66,31 @@ class CoordTool(private val context: Context, private var kit: Kit, private val 
         hideJob = Runnable { pill.animate().alpha(0f).setDuration(200).withEndAction { pill.visibility = View.GONE }.start() }.also { main.postDelayed(it, 2800) }
     }
 
-    /** Page probe: reads canonical / image metadata and visible text for a `lat, lng` pair. Read-only. */
-    private val probeJs = """(function(){try{var o={m:[],t:[]};['link[rel=canonical]','meta[property="og:image"]','meta[itemprop=image]','meta[property="og:url"]'].forEach(function(s){var e=document.querySelector(s);if(e)o.m.push(e.content||e.href)});var tx=document.body?document.body.innerText.slice(0,200000):'';var m=tx.match(/-?\d{1,2}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}/g);if(m)o.t=m.slice(0,5);return JSON.stringify(o)}catch(e){return '{}'}})()"""
+    /**
+     * Page probe (read-only). On map pages it reads the places where the map shows the exact pin: right-click / context menu items, the place
+     * card's coordinate button and `aria-label`s, which carry 14 to 15 decimals even when the address only has 7. Elsewhere it also reads
+     * canonical / image metadata and visible text.
+     */
+    private fun probeJs(map: Boolean) = """(function(){try{var o={m:[],t:[],d:[]};var R=/-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}/;
+var els=document.querySelectorAll('[role=menuitem],[role=menu] *,[data-item-id],[data-tooltip],[aria-label],button,.fontBodyMedium,.fontTitleSmall');
+for(var i=0;i<els.length&&i<4000&&o.d.length<24;i++){var e=els[i];var a=e.getAttribute('aria-label')||'';var s=e.getAttribute('data-tooltip')||'';var t=e.children.length==0?(e.textContent||''):'';
+[a,s,t].forEach(function(x){if(x&&x.length<120&&R.test(x))o.d.push(x)})}
+if(!$map){['link[rel=canonical]','meta[property="og:image"]','meta[itemprop=image]','meta[property="og:url"]'].forEach(function(q){var e=document.querySelector(q);if(e)o.m.push(e.content||e.href)});
+var tx=document.body?document.body.innerText.slice(0,200000):'';var m=tx.match(/-?\d{1,2}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}/g);if(m)o.t=m.slice(0,5)}
+return JSON.stringify(o)}catch(e){return '{}'}})()"""
 
+    /** The most precise coordinate the open page shows for itself, or null. */
     fun probe(done: (Coord?) -> Unit) {
         val tab = host.currentTab ?: return done(null)
-        tab.evaluate(probeJs) { raw ->
+        val map = MapPages.isMapUrl(tab.url)
+        tab.evaluate(probeJs(map)) { raw ->
             val c = try {
                 val s = (JSONTokener(raw ?: "").nextValue() as? String) ?: ""
                 val o = JSONObject(s)
-                var found: Coord? = null
-                val m = o.optJSONArray("m")
-                if (m != null) for (i in 0 until m.length()) { found = MapCoords.parse(m.getString(i)); if (found != null) break }
-                found?.copy(source = Coord.Source.PAGE) ?: o.optJSONArray("t")?.let { MapCoords.fromText((0 until it.length()).joinToString("\n") { i -> it.getString(i) }) }
+                fun list(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+                MapCoords.mostPrecise(list("d"))
+                    ?: list("m").firstNotNullOfOrNull { MapCoords.parse(it) }?.copy(source = Coord.Source.PAGE)
+                    ?: MapCoords.fromText(list("t").joinToString("\n"))
             } catch (_: Exception) { null }
             main.post { done(c) }
         }
@@ -83,7 +100,7 @@ class CoordTool(private val context: Context, private var kit: Kit, private val 
     fun gps(done: (Coord?, Float?) -> Unit) {
         if (!host.hasLocationPermission()) { done(null, null); return }
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        fun fin(l: Location?) = done(l?.let { Coord("%.7f".format(java.util.Locale.US, it.latitude), "%.7f".format(java.util.Locale.US, it.longitude), Coord.Source.GPS) }, l?.accuracy)
+        fun fin(l: Location?) = done(l?.let { Coord.of(it.latitude, it.longitude, Coord.Source.GPS) }, l?.accuracy)
         try {
             val provider = listOf(LocationManager.GPS_PROVIDER, LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER).firstOrNull { lm.isProviderEnabled(it) }
             if (provider == null) { fin(null); return }
@@ -92,13 +109,17 @@ class CoordTool(private val context: Context, private var kit: Kit, private val 
         } catch (_: Exception) { fin(null) }
     }
 
-    /** Single tap: the best coordinate, in the chosen format, onto the clipboard. */
+    /**
+     * Single tap: the best coordinate onto the clipboard, every digit kept. The page's own pin (map menu / place card) is read first because it
+     * has more decimals than the address; the address pin, the map centre and live GPS follow.
+     */
     fun quickCopy() {
         val url = host.currentTab?.url
-        MapCoords.pin(url)?.let { copy(it); return }
-        showPill("Looking for coordinates…")
+        val urlPin = MapCoords.pin(url)
+        if (urlPin == null) showPill("Looking for coordinates\u2026")
         probe { page ->
-            if (page != null) { copy(page); return@probe }
+            val best = listOfNotNull(page, urlPin).maxWithOrNull(compareBy<Coord> { MapCoords.precision(it) }.thenBy { if (it === page) 1 else 0 })
+            if (best != null) { copy(best); return@probe }
             MapCoords.view(url)?.let { copy(it); return@probe }
             gps { g, _ ->
                 if (g != null) copy(g)
@@ -144,7 +165,7 @@ class CoordTool(private val context: Context, private var kit: Kit, private val 
         }.apply { setPadding(kit.dp(4), kit.dp(8), kit.dp(4), 0) })
         values["pin"] = MapCoords.pin(url); values["view"] = MapCoords.view(url)
         render()
-        probe { page -> if (page != null && values["pin"] == null) { values["pin"] = page; render() } }
+        probe { page -> val cur = values["pin"]; if (page != null && (cur == null || MapCoords.precision(page) > MapCoords.precision(cur))) { values["pin"] = page; render() } }
         gps { g, _ -> values["gps"] = g; render() }
         val card = CappedScroll(context).apply { addView(col); maxHeightPx = (host2.height * .85f).toInt(); background = kit.popover(); clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }
         val pw = PopupWindow(card, minOf(kit.dp(380), (host2.width * .94f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT, true)

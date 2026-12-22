@@ -88,9 +88,7 @@ class PanelKit(val env: PanelEnv) {
     /** The site icon when a tab of that site has one, else a coloured letter. */
     fun siteBadge(url: String, size: Int = 28): View {
         val h = ShieldsRequestFilter.hostOf(url).orEmpty()
-        val fav = env.model.tabs.firstOrNull { it.favicon != null && ShieldsRequestFilter.hostOf(it.url) == h }?.favicon
-        if (fav != null) return ImageView(context).apply { setImageBitmap(fav); layoutParams = LayoutParams(dp(size), dp(size)); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(3), dp(3), dp(3), dp(3)); background = kit.shape(kit.surfacePill, dp(8)) }
-        return kit.letterBadge(h.ifEmpty { url }, size)
+        return kit.siteIcon(h.ifEmpty { url }, size, plate = true)
     }
 
     fun pageRow(title: String, url: String, removeLabel: String?, onRemove: (() -> Unit)?): View {

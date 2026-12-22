@@ -84,7 +84,7 @@ class InternalPagesRouter(
     private fun icon(p: InternalPage): Bitmap {
         val s = 64
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
-        val d = Icons.get(iconName(p), if (p == InternalPage.ABOUT) theme.kit.heart else theme.kit.accent)
+        val d = if (p == InternalPage.ABOUT) BrandIcons.heart() else Icons.get(iconName(p), theme.kit.accent)
         d.setBounds(4, 4, s - 4, s - 4); d.draw(Canvas(bmp))
         return bmp
     }

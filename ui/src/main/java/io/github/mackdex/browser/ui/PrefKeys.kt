@@ -17,6 +17,7 @@ internal object PrefKeys {
     const val VTABS = "vertical_tabs"
     const val VTAB_COLLAPSED = "vertical_tabs_collapsed"
     const val BOOKMARKS_BAR = "bookmarks_bar"
+    const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = 12
     /** Name of the page bridge the Meetings home page talks through. */
     const val HOME_BRIDGE = "mackdexHome"

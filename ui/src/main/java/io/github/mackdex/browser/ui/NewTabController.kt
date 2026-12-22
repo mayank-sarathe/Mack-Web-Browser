@@ -22,7 +22,7 @@ import java.io.File
  */
 class NewTabController(
     private val context: Context, private val theme: ChromeTheme, private val palettes: ThemePaletteStore, private val host: BrowserHost,
-    private val activeProfile: () -> String, private val signals: UiSignals,
+    private val activeProfile: () -> String, private val signals: UiSignals, private val favicons: FaviconStore,
 ) {
     private val data: NewTabPrefs get() = palettes.data
     private val dir get() = File(context.filesDir, "newtab").also { it.mkdirs() }
@@ -44,6 +44,7 @@ class NewTabController(
         val img = if (kind == NewTabBackground.IMAGE) imageFile().takeIf { it.exists() }?.let { "data:image/jpeg;base64," + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) } else null
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
+        o.put("icons", favicons.iconsJson(data.shortcuts(profile).mapNotNull { favicons.hostOf(it.url) }))
         return o
     }
 
@@ -60,6 +61,13 @@ class NewTabController(
             else -> return false
         }
         push(tab); return true
+    }
+
+    /** A new icon for [host] reached the store: every open start page swaps its letter tile for the real icon. */
+    fun iconArrived(tabs: List<EngineTab>, host: String) {
+        val url = favicons.dataUrl(host) ?: return
+        val msg = JSONObject().put("type", "icons").put("icons", JSONObject().put(host.removePrefix("www."), url)).toString()
+        tabs.filter { it.url == io.github.mackdex.browser.engine.UrlPolicy.BLANK }.forEach { it.postToPage(PrefKeys.HOME_BRIDGE, msg) }
     }
 
     private fun push(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, json().put("type", "newtab").toString())

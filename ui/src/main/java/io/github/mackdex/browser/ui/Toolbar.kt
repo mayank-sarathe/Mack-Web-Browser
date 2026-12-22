@@ -37,7 +37,7 @@ interface ToolbarActions {
 }
 
 /** What the toolbar shows about the current tab, gathered by the chrome so this class stays free of stores and shields. */
-class ToolbarState(val desktopMode: Boolean, val blocked: Int, val shieldsOff: Boolean, val coordsDetected: Boolean)
+class ToolbarState(val desktopMode: Boolean, val blocked: Int, val shieldsOff: Boolean, val coordsVisible: Boolean, val coordsExact: Boolean)
 
 /**
  * The toolbar: back, forward, reload, home, the omnibox, then the right-hand buttons. It owns [ToolbarBudget] decisions:
@@ -101,6 +101,8 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     val hiddenSlots = HashSet<String>()
     private var touchChrome = false
     private var lastWidth = -1
+    /** The location pin belongs to map pages only; when this flips the toolbar budget is recomputed. */
+    private var coordsVisible = false
 
     val bar = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -115,7 +117,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         slots = listOf(
             Slot("tabs", tabsButton) { touchChrome },
             Slot("reload", reload) { true }, Slot("back", back) { true },
-            Slot("shield", shieldWrap) { true }, Slot("star", omnibox.star) { true }, Slot("coords", coordButton) { true },
+            Slot("shield", shieldWrap) { true }, Slot("star", omnibox.star) { true }, Slot("coords", coordButton) { coordsVisible },
             Slot("downloads", downloadsButton) { true }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
             Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
@@ -175,7 +177,13 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         back.isEnabled = tab.canGoBack; back.alpha = if (tab.canGoBack) 1f else .35f
         forward.isEnabled = tab.canGoForward; forward.alpha = if (tab.canGoForward) 1f else .35f
         reload.setImageResource(if (tab.progress in 1..99) R.drawable.ic_close else R.drawable.ic_refresh)
-        coordDot.isVisible = state.coordsDetected
+        coordDot.isVisible = state.coordsVisible && state.coordsExact
+        if (state.coordsVisible != coordsVisible) {
+            coordsVisible = state.coordsVisible
+            coordButton.alpha = if (coordsVisible) 0f else 1f
+            actions.relayout()
+            if (coordsVisible) coordButton.animate().alpha(1f).setDuration(180).start()
+        }
         omnibox.render(tab, bookmarked, force)
         desktopChip.alpha = if (state.desktopMode) 1f else .45f
         desktopChip.background = if (state.desktopMode) LayerDrawable(arrayOf(GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor((style.accent and 0x00FFFFFF) or 0x22000000) }, pressFeedback(context))) else pressFeedback(context)

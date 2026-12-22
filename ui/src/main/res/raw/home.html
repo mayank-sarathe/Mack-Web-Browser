@@ -118,6 +118,8 @@
 <div id="scrim"></div>
 <aside id="drawer" aria-label="Appearance and New Tab">
   <h2>Appearance &amp; New Tab <button type="button" id="dclose" aria-label="Close">&#x2715;</button></h2>
+  <h4>Appearance</h4>
+  <div class="bgo" id="modes"><button type="button" data-m="system">System</button><button type="button" data-m="light">Light</button><button type="button" data-m="dark">Dark</button></div>
   <h4>Color theme</h4><div class="sw" id="sw"></div>
   <h4>New Tab background</h4>
   <div class="bgo"><button type="button" id="bgc">Clean surface</button><button type="button" id="bgg">Soft gradients</button><button type="button" id="bgi">Custom image</button></div>
@@ -168,6 +170,7 @@
     (n.palettes||[]).forEach(function(p){var bt=document.createElement('button');bt.type='button';bt.className=(n.palette&&n.palette.id===p.id)?'on':'';
       var i=document.createElement('i');i.style.background='linear-gradient(135deg,'+p.a+' 50%,'+p.b+' 50%)';bt.appendChild(i);bt.appendChild(document.createTextNode(p.name.split(' ')[0]));
       bt.onclick=function(){b.postMessage('palette:'+p.id)};sw.appendChild(bt)});
+    Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.className=(x.getAttribute('data-m').toUpperCase()===n.mode)?'on':''});
     var bg=n.bg||{kind:'CLEAN'}, L=document.getElementById('bgl');
     L.className=''; L.style.backgroundImage='';
     if(bg.kind==='GRADIENT') L.className='g'+bg.gradient; else if(bg.kind==='IMAGE'&&bg.image){L.className='img';L.style.backgroundImage='url('+bg.image+')'}
@@ -203,6 +206,7 @@
   document.getElementById('cust').onclick=function(){drawer(true)}; document.getElementById('dclose').onclick=function(){drawer(false)}; document.getElementById('scrim').onclick=function(){drawer(false)};
   document.getElementById('bgc').onclick=function(){b&&b.postMessage('bg:clean')}; document.getElementById('bgg').onclick=function(){b&&b.postMessage('bg:grad:'+((NT.bg&&NT.bg.gradient)||0))};
   document.getElementById('bgi').onclick=function(){b&&b.postMessage('bg:image')}; document.getElementById('pick').onclick=function(){b&&b.postMessage('bg:image')}; document.getElementById('reset').onclick=function(){b&&b.postMessage('bg:reset')};
+  Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.onclick=function(){b&&b.postMessage('mode:'+x.getAttribute('data-m'))}});
   document.getElementById('addsc').onclick=function(){drawer(false);openDlg(-1)}; document.getElementById('dcancel').onclick=closeDlg;
   document.getElementById('ddel').onclick=function(){b.postMessage('sc:'+JSON.stringify({op:'del',i:editIdx}));closeDlg()};
   document.getElementById('dform').addEventListener('submit',function(e){e.preventDefault();var u=document.getElementById('du').value.trim();if(!u)return;

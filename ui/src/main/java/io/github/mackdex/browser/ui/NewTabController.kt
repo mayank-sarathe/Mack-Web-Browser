@@ -42,6 +42,7 @@ class NewTabController(
         } })
         val kind = data.background(profile)
         val img = if (kind == NewTabBackground.IMAGE) imageFile().takeIf { it.exists() }?.let { "data:image/jpeg;base64," + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) } else null
+        o.put("mode", theme.choice.name)
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
         o.put("icons", favicons.iconsJson(data.shortcuts(profile).mapNotNull { favicons.hostOf(it.url) }))
@@ -52,6 +53,7 @@ class NewTabController(
     fun handle(tab: EngineTab, message: String): Boolean {
         val profile = activeProfile()
         when {
+            message.startsWith("mode:") -> ThemeChoice.entries.firstOrNull { it.name.equals(message.removePrefix("mode:"), true) }?.let { theme.setChoice(it) }
             message.startsWith("palette:") -> { palettes.choose(message.removePrefix("palette:")); signals.applyLayout() }
             message == "bg:clean" -> data.setBackground(profile, NewTabBackground.CLEAN)
             message.startsWith("bg:grad:") -> { data.setGradient(profile, message.removePrefix("bg:grad:").toIntOrNull() ?: 0); data.setBackground(profile, NewTabBackground.GRADIENT) }

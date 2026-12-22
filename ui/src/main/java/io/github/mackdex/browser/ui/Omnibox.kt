@@ -19,21 +19,13 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.view.isVisible
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.OmniboxSuggestionProvider
+import io.github.mackdex.browser.engine.Suggestion
+import io.github.mackdex.browser.engine.SuggestionSource
 import io.github.mackdex.browser.engine.SearchEngine
 import io.github.mackdex.browser.engine.SearchEngines
 import io.github.mackdex.browser.engine.UrlPolicy
 import org.json.JSONObject
-
-/** One line in the omnibox drop-down. A [url] opens directly; otherwise [text] is searched or resolved like typed text. */
-data class Suggestion(val text: String, val subtitle: String? = null, val kind: Kind = Kind.SEARCH, val url: String? = null) {
-    enum class Kind { SEARCH, HISTORY, BOOKMARK, TAB, URL }
-}
-
-/** A provider of omnibox suggestions. Called off the main thread, so it may block (the search source goes to the network). */
-interface SuggestionSource {
-    val id: String
-    fun suggest(query: String, limit: Int): List<Suggestion>
-}
 
 /** Search-engine query suggestions. Off until the user turns them on in Settings, because every keystroke leaves the device. */
 class SearchSuggestionSource(private val search: SearchBook) : SuggestionSource {
@@ -49,12 +41,14 @@ interface OmniboxHost {
     fun openSearchSettings()
     fun showSitePanel()
     fun toggleBookmark()
+    /** "Switch to tab" in the suggestions. */
+    fun switchToTab(id: Int)
 }
 
 /** The address bar: text field, security icon, search-engine chip and picker, bookmark star, and the suggestion drop-down. */
 class OmniboxController(
     private val context: Context, private val theme: ChromeTheme, private val search: SearchBook,
-    private val sources: List<SuggestionSource>, private val signals: UiSignals, private val host: OmniboxHost,
+    private val provider: OmniboxSuggestionProvider, private val signals: UiSignals, private val host: OmniboxHost,
 ) {
     private val kit get() = theme.kit
     private val style get() = theme.style
@@ -69,7 +63,7 @@ class OmniboxController(
         imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         setSelectAllOnFocus(true)
         setOnEditorActionListener { _, action, event ->
-            if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { submit(); true } else false
+            if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { if (!activateSelected()) submit(); true } else false
         }
     }
     private var chipEngine: SearchEngine? = null
@@ -113,7 +107,16 @@ class OmniboxController(
                 scheduleSuggestions(s?.toString().orEmpty())
             }
         })
-        omnibox.setOnKeyListener { _, code, ev -> if (code == KeyEvent.KEYCODE_DEL && ev.action == KeyEvent.ACTION_DOWN && chipEngine != null && omnibox.text.isNullOrEmpty()) { setChip(null); true } else false }
+        omnibox.setOnKeyListener { _, code, ev ->
+            if (ev.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when {
+                code == KeyEvent.KEYCODE_DEL && chipEngine != null && omnibox.text.isNullOrEmpty() -> { setChip(null); true }
+                code == KeyEvent.KEYCODE_DPAD_DOWN && suggestPop?.isShowing == true -> { moveSelection(+1); true }
+                code == KeyEvent.KEYCODE_DPAD_UP && suggestPop?.isShowing == true -> { moveSelection(-1); true }
+                code == KeyEvent.KEYCODE_TAB && suggestPop?.isShowing == true && !ev.isShiftPressed -> { completeSelected(); true }
+                else -> false
+            }
+        }
         search.onChange = { refreshEngineUi() }
         omnibox.setOnFocusChangeListener { _, focused ->
             if (!focused) { userEditing = false; suggestPop?.dismiss() }
@@ -206,31 +209,79 @@ class OmniboxController(
 
     private fun scheduleSuggestions(text: String) {
         suggestJob?.let { signals.ui.removeCallbacks(it) }
-        if (chipEngine == null && text.length < 2 || text.isBlank() || text.contains("://") || text.startsWith("@") && !text.contains(' ')) { suggestPop?.dismiss(); return }
+        val atKeyword = text.startsWith("@") && !text.contains(' ')
+        if (chipEngine == null && text.length < 2 && !atKeyword || text.isBlank() || text.contains("://")) { suggestPop?.dismiss(); return }
         val job = Runnable {
+            provider.prepare() // snapshots open tabs on the main thread
             Thread {
-                val list = sources.flatMap { runCatching { it.suggest(text.trim(), MAX_SUGGESTIONS) }.getOrDefault(emptyList()) }.distinctBy { it.url ?: it.text }.take(MAX_SUGGESTIONS)
+                val list = runCatching { provider.suggest(text.trim(), MAX_SUGGESTIONS) }.getOrDefault(emptyList())
                 signals.ui.post { if (omnibox.hasFocus() && omnibox.text.toString() == text) showSuggestions(list) }
             }.start()
         }
-        suggestJob = job; signals.ui.postDelayed(job, 250)
+        suggestJob = job; signals.ui.postDelayed(job, 180)
     }
+
+    // ---- the drop-down: rows, keyboard selection ----
+    private var items: List<Suggestion> = emptyList()
+    private var rowViews: List<View> = emptyList()
+    private var selected = -1
+
+    private fun choose(s: Suggestion) {
+        suggestPop?.dismiss()
+        when {
+            s.kind == Suggestion.Kind.TAB && s.tabId != null -> { userEditing = false; omnibox.clearFocus(); host.switchToTab(s.tabId!!) }
+            s.kind == Suggestion.Kind.ENGINE -> search.all().firstOrNull { it.id == s.engineId }?.let { e -> settingText = true; omnibox.setText(""); settingText = false; setChip(e) }
+            s.url != null -> { userEditing = false; host.currentTab?.loadUrl(s.url!!); omnibox.clearFocus(); host.currentTab?.view?.requestFocus() }
+            else -> { omnibox.setText(s.text); submit() }
+        }
+    }
+
+    private fun moveSelection(step: Int) {
+        if (items.isEmpty()) return
+        selected = if (selected < 0) (if (step > 0) 0 else items.lastIndex) else (selected + step).mod(items.size)
+        paintSelection()
+    }
+
+    private fun paintSelection() {
+        rowViews.forEachIndexed { i, v -> v.background = if (i == selected) kit.shape(kit.accentSoft, kit.dp(8)) else null }
+    }
+
+    /** Enter with a highlighted row opens it. Returns false when nothing is highlighted (the typed text is submitted). */
+    private fun activateSelected(): Boolean {
+        val s = items.getOrNull(selected)?.takeIf { suggestPop?.isShowing == true } ?: return false
+        choose(s); return true
+    }
+
+    /** Tab copies the highlighted (or first) row into the field for further editing. */
+    private fun completeSelected() {
+        val s = items.getOrNull(if (selected >= 0) selected else 0) ?: return
+        val t = s.url ?: s.text
+        settingText = true; omnibox.setText(t); omnibox.setSelection(t.length); settingText = false
+    }
+
+    /** Esc: closes the drop-down first. Returns true when it was open. */
+    fun dismissIfShowing(): Boolean { val on = suggestPop?.isShowing == true; if (on) suggestPop?.dismiss(); return on }
 
     private fun showSuggestions(list: List<Suggestion>) {
         suggestPop?.dismiss()
+        items = list; selected = -1
         if (list.isEmpty()) return
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
-        lateinit var pw: PopupWindow
+        val views = ArrayList<View>()
         list.forEach { s ->
-            val icon = when (s.kind) { Suggestion.Kind.HISTORY -> "history"; Suggestion.Kind.BOOKMARK -> "star"; Suggestion.Kind.TAB -> "tab"; else -> "search" }
-            col.addView(kit.row(kit.icon(icon, kit.mute, 18), s.text, s.subtitle, null) {
-                pw.dismiss()
-                val u = s.url
-                if (u != null) host.currentTab?.loadUrl(u) else { omnibox.setText(s.text); submit() }
-            })
+            val icon = when (s.kind) { Suggestion.Kind.HISTORY -> "history"; Suggestion.Kind.BOOKMARK -> "star"; Suggestion.Kind.TAB -> "tab"; Suggestion.Kind.ENGINE -> "search"; else -> "search" }
+            val tint = if (s.kind == Suggestion.Kind.BOOKMARK) kit.accent else kit.mute
+            val pill: View? = when (s.kind) {
+                Suggestion.Kind.TAB -> kit.badge("Switch to tab", kit.accent, kit.accentSoft)
+                Suggestion.Kind.ENGINE -> kit.badge("Search engine", kit.mute, kit.surfacePill)
+                else -> null
+            }
+            val r = kit.row(kit.icon(icon, tint, 18), s.text, s.subtitle, pill) { choose(s) }
+            views += r; col.addView(r)
         }
+        rowViews = views
         col.background = kit.popover()
-        pw = PopupWindow(col, omniWrap.width, ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        val pw = PopupWindow(col, omniWrap.width, ViewGroup.LayoutParams.WRAP_CONTENT, false)
         pw.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(10).toFloat()
         suggestPop = pw
         pw.showAsDropDown(omniWrap, 0, dp(4))

@@ -104,7 +104,7 @@ class ProfileSession(
     fun offerConnect() {
         val kit = theme.kit
         val col = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(4), kit.dp(16), 0) }
-        col.addView(kit.text("Sign in once and Meet, Teams, Docs, Drive and GitHub open already signed in for ${profiles.active.name}. Nothing is shared with other profiles.", 13f, kit.mute))
+        col.addView(kit.text("Sign in once and Meet, Teams, Docs and Drive open already signed in for ${profiles.active.name}. Android keeps this browser\u2019s sessions apart from Gmail and other apps, and each profile has its own.", 13f, kit.mute))
         val dialog = kit.sheet("Connect an account", col, ok = "Skip", cancel = null) { true }
         WebProvider.entries.forEach { p -> col.addView(kit.smallButton("Connect ${p.label} Account", primary = true) { dialog.dismiss(); connectWeb(p) },
             android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(40)).apply { topMargin = kit.dp(8) }) }
@@ -132,7 +132,9 @@ class ProfileSession(
             onManage = { listener.openSettings(SettingsPage.Section.PROFILES) },
             onSignIn = { prov, newProfile ->
                 val target = if (newProfile || profiles.isGuest) null else profiles.activeId
-                if (auth?.begin(prov, target) != true) toast("Could not open the ${prov.label} sign-in page") else toast("Finish signing in in your browser, then come back")
+                if (prov == Provider.GOOGLE && auth?.available(prov) == true) {
+                    auth?.beginNativeGoogle(target) { id, msg -> if (id != null) { listener.profileChanged(); listener.refreshSettings() }; toast(msg.ifBlank { "Signed in" }) }
+                } else if (auth?.begin(prov, target) != true) toast("Could not open the ${prov.label} sign-in page") else toast("Finish signing in in your browser, then come back")
             },
             onSignOut = { val id = profiles.activeId; auth?.signOut(id); listener.profileChanged(); listener.refreshSettings(); toast("Signed out. This profile is local again") },
             onConnectWeb = { connectWeb(it) },

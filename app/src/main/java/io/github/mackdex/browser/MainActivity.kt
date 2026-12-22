@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         val shields = ShieldsRequestFilter(this)
         val engine = WebViewEngine(this, shields, BrowserComponent.bridges())
         browser = BrowserComponent(this, engine, this, shields, UserscriptStore(this)).build()
-        browser.setOAuth(OAuthConfig(mapOf(
+        browser.setOAuth(BuildConfig.OAUTH_GOOGLE_WEB_CLIENT_ID, OAuthConfig(mapOf(
             Provider.GOOGLE to ProviderConfig(BuildConfig.OAUTH_GOOGLE_CLIENT_ID, BuildConfig.OAUTH_GOOGLE_REDIRECT_URI),
             Provider.MICROSOFT to ProviderConfig(BuildConfig.OAUTH_MICROSOFT_CLIENT_ID, BuildConfig.OAUTH_MICROSOFT_REDIRECT_URI),
             Provider.APPLE to ProviderConfig(BuildConfig.OAUTH_APPLE_CLIENT_ID, BuildConfig.OAUTH_APPLE_REDIRECT_URI, BuildConfig.OAUTH_APPLE_SECRET, BuildConfig.OAUTH_APPLE_SCHEME),

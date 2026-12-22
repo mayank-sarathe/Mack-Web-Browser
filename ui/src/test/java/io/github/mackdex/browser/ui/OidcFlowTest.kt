@@ -137,4 +137,11 @@ class OidcFlowTest {
         val f = OidcFlow({ ProviderConfig("", "") }, { Endpoints("a", "b", "c") }, MemVault(key), MemProfiles())
         assertNull(f.begin(Provider.APPLE, null))
     }
+
+    @Test fun idTokenFromAndroidAccountSheetUpdatesTheProfileWithoutNetwork() {
+        val profiles = MemProfiles(); val f = flow(MemVault(key), profiles)
+        val r = f.applyIdToken(Provider.GOOGLE, "${b64("{}")}.${b64(idTokenClaims)}.sig", null)
+        assertEquals(Account("Google", "Ada Lovelace", "ada@example.test"), profiles.accounts[r.profileId]); assertTrue(tokenRequests.isEmpty())
+        assertNull(f.applyIdToken(Provider.GOOGLE, "garbage", null).profileId)
+    }
 }

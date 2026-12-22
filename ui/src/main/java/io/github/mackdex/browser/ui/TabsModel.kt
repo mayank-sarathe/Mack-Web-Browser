@@ -1,6 +1,7 @@
 package io.github.mackdex.browser.ui
 
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.TabOrder
 
 /** The two built-in workspaces tabs can be filed under (separate from coloured tab groups). */
 object Workspaces {
@@ -25,7 +26,15 @@ interface TabsModel {
     /** Tabs given a URL that has not reported it yet. */
     val loadingRequested: MutableSet<Int>
 
+    /** Ids of pinned tabs. Pinned tabs always sit at the start of [tabs]. */
+    val pinned: MutableSet<Int>
+
     fun add(tab: EngineTab)
+    /** Adds [tab] at [index] (clamped; never before the pinned block unless the tab is pinned). */
+    fun addAt(tab: EngineTab, index: Int)
+    fun pin(tab: EngineTab)
+    fun unpin(tab: EngineTab)
+    fun isPinned(tab: EngineTab) = tab.id in pinned
     /** Removes [tab] and everything attached to it; returns its former index, or -1 if it was not open. */
     fun remove(tab: EngineTab): Int
     fun clear()
@@ -46,17 +55,37 @@ class DefaultTabsModel(override val groups: TabGroups = TabGroups()) : TabsModel
     override var activeWorkspace: String? = null
     override val loadingRequested = mutableSetOf<Int>()
 
+    override val pinned = mutableSetOf<Int>()
+
     override fun add(tab: EngineTab) { list += tab; activeWorkspace?.let { workspaces[tab.id] = it } }
+
+    override fun addAt(tab: EngineTab, index: Int) {
+        val floor = if (tab.id in pinned) 0 else list.count { it.id in pinned }
+        list.add(index.coerceIn(floor, list.size), tab); activeWorkspace?.let { workspaces[tab.id] = it }
+    }
+
+    override fun pin(tab: EngineTab) {
+        if (tab !in list || tab.id in pinned) return
+        list.remove(tab)
+        list.add(TabOrder.insertionIndexForPin(list.map { it.id }, pinned), tab)
+        pinned += tab.id
+    }
+
+    override fun unpin(tab: EngineTab) {
+        if (tab.id !in pinned) return
+        pinned -= tab.id; list.remove(tab)
+        list.add(list.count { it.id in pinned }, tab)
+    }
 
     override fun remove(tab: EngineTab): Int {
         val i = list.indexOf(tab)
         if (i < 0) return -1
-        list.removeAt(i); loadingRequested -= tab.id; workspaces.remove(tab.id); groups.forget(tab.id)
+        list.removeAt(i); pinned -= tab.id; loadingRequested -= tab.id; workspaces.remove(tab.id); groups.forget(tab.id)
         if (split === tab) split = null
         return i
     }
 
-    override fun clear() { list.clear(); current = null; split = null; activeWorkspace = null; workspaces.clear(); loadingRequested.clear(); groups.clear() }
+    override fun clear() { list.clear(); pinned.clear(); current = null; split = null; activeWorkspace = null; workspaces.clear(); loadingRequested.clear(); groups.clear() }
     override fun byId(id: Int) = list.firstOrNull { it.id == id }
     override fun visible(): List<EngineTab> = activeWorkspace.let { w -> if (w == null) list else list.filter { workspaces[it.id] == w } }
     override fun neighbour(step: Int): EngineTab? = if (list.size < 2) null else list[(list.indexOf(current) + step + list.size) % list.size]

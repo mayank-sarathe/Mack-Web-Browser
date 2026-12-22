@@ -1,4 +1,4 @@
 <resources>
-    <color name="icon_background">#FFF7F8FB</color>
+    <color name="icon_background">#FFFFFFFF</color>
     <color name="chrome_background">#FFE4E7EF</color>
 </resources>

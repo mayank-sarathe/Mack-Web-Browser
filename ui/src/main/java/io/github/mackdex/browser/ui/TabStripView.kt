@@ -27,9 +27,11 @@ class TabStripView(
         val vis = model.visible()
         strip.removeAllViews()
         strip.addView(chips.groupChip(), LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(4); gravity = Gravity.CENTER_VERTICAL })
-        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(96)
-        val tabW = (avail / vis.size.coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
-        for (it in chips.arrangeTabs(vis)) strip.addView(if (it.isHeader) chips.groupHeader(it, vertical = false) else chips.tabChip(model.byId(it.tabId!!)!!, false, tabW))
+        val pinnedCount = vis.count { model.isPinned(it) }
+        val pinnedW = dp(44)
+        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(96) - pinnedCount * pinnedW
+        val tabW = (avail / (vis.size - pinnedCount).coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
+        for (it in chips.arrangeTabs(vis)) strip.addView(if (it.isHeader) chips.groupHeader(it, vertical = false) else model.byId(it.tabId!!)!!.let { t -> chips.tabChip(t, false, if (model.isPinned(t)) pinnedW else tabW) })
         strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, "New tab") { actions.open(null) }, LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_VERTICAL })
         model.current?.let { c -> scroll.post { (0 until strip.childCount).map { strip.getChildAt(it) }.firstOrNull { v -> v.tag === c }?.let { v -> scroll.smoothScrollTo(maxOf(0, v.left - dp(40)), 0) } } }
     }

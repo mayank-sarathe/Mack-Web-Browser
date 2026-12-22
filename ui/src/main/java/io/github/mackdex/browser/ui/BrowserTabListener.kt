@@ -23,7 +23,7 @@ class BrowserTabListener(
     private val context: Context, private val model: TabsModel, private val tabs: TabController, private val shields: ShieldsRequestFilter,
     private val overlays: OverlayHost, private val session: ProfileSession, private val scripts: UserscriptStore, private val thumbs: Thumbnails,
     private val signals: UiSignals, private val share: ScreenShareController, private val policy: SitePolicy, private val downloads: DownloadController,
-    private val host: BrowserHost, private val omnibox: OmniboxController, private val search: SearchBook, private val findBar: FindBar,
+    private val host: BrowserHost, private val omnibox: OmniboxController, private val search: SearchBook, private val findBar: FindBar, private val contextMenu: ContextMenuController,
     private val pages: View, private val shell: () -> ShellOps,
 ) : TabListener {
     private val ui get() = signals.ui
@@ -31,12 +31,13 @@ class BrowserTabListener(
     private fun toast(t: String) = signals.toast(t)
 
     override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar() }
+    override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackdex.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
     override fun onFaviconChanged(tab: EngineTab) = signals.refreshStrip()
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
         if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
-        if (progress == 100) overlays.devTools.onPageFinished(tab)
+        if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackdex.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackdex.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()
         if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {

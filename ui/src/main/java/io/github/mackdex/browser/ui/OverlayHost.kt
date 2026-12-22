@@ -126,6 +126,10 @@ class OverlayHost(
         override var shieldsDefault: ShieldsMode
             get() = shields.sites.defaultMode
             set(v) { shields.sites.defaultMode = v }
+        override val webAuthnStatus: String get() = engine.webAuthenticationStatus
+        override val autofillStatus: String get() = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.let {
+            if (it.isAutofillSupported && it.hasEnabledAutofillServices()) "On: your autofill service fills and saves sign-in forms" else if (it.isAutofillSupported) "No autofill service selected. Choose one below" else "Not supported on this device"
+        } ?: "Not supported on this device"
         override var ssoProtection: Boolean
             get() = shields.sites.ssoProtection
             set(v) { shields.sites.ssoProtection = v }

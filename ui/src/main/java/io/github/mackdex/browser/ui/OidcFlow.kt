@@ -88,6 +88,16 @@ class OidcFlow(
         } catch (e: Exception) { SignInResult(null, "Could not finish ${p.label} sign-in") }
     }
 
+    /** An ID token that Credential Manager already obtained: same claims, same profile update, no network. */
+    fun applyIdToken(p: Provider, idToken: String, targetProfile: String?): SignInResult = try {
+        val claims = claims(idToken)
+        val name = claims.optString("name").ifBlank { claims.optString("email").substringBefore('@') }.ifBlank { p.label + " user" }
+        val email = claims.optString("email")
+        val id = if (!targetProfile.isNullOrEmpty() && sink.hasProfile(targetProfile)) targetProfile else sink.addProfile(name)
+        sink.setAccount(id, Account(p.label, name, email))
+        SignInResult(id, "Signed in with ${p.label} as ${email.ifBlank { name }}", claims.optString("picture").takeIf { it.startsWith("https://") })
+    } catch (e: Exception) { SignInResult(null, "Could not read the ${p.label} account") }
+
     fun signOut(profileId: String) { vault.remove("rt_$profileId"); sink.setAccount(profileId, null) }
 
     private fun form(m: Map<String, String>) = m.entries.joinToString("&") { "${it.key}=${URLEncoder.encode(it.value, "UTF-8")}" }

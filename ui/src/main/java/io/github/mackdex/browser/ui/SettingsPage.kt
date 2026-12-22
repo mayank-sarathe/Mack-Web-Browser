@@ -20,6 +20,9 @@ interface SettingsHost {
     var shieldsDefault: ShieldsMode
     /** "Allow sign-in & SSO scripts": the Google, Microsoft and Apple sign-in allowlist in the filter. */
     var ssoProtection: Boolean
+    /** Measured WebAuthn (passkey) support of the installed WebView. */
+    val webAuthnStatus: String
+    val autofillStatus: String
     /** "Allow sign-in & SSO cookies": third-party cookies on sign-in and meeting origins even in Strict. */
     var ssoCookies: Boolean
     var themeChoice: ThemeChoice
@@ -262,6 +265,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         Section.PERMISSIONS -> permissionEntries()
         Section.PASSWORDS -> listOf(
             Entry("autofill service password manager") { kit.row(kit.icon("key", kit.mute), "Autofill service", "Choose the app that fills passwords and cards", chevron()) { host.openAutofillSettings() } },
+            Entry("passkeys webauthn credential manager runtime") { kit.row(kit.icon("key", kit.accent), "Passkeys (WebAuthn)", host.webAuthnStatus) },
+            Entry("android autofill service status") { kit.row(kit.icon("key", kit.accent), "Android autofill", host.autofillStatus) },
             Entry("webview support passkeys credential manager autofill honest") { block("What works in this browser", kit.text("• Android autofill: supported. The browser tells the autofill service when a sign-in form is submitted, so it can offer to save.\n• Passkeys and Credential Manager: depend on the installed Android System WebView. Where it exposes the WebAuthn bridge, passkeys work; where it does not, the page falls back to a password. This browser cannot add support the WebView lacks.\n• Web sign-in: your Google, Microsoft and Apple sessions stay inside each profile; connect them from the profile card.", 12.5f, kit.mute)) },
             Entry("passwords stored never") { note("MackDex Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )

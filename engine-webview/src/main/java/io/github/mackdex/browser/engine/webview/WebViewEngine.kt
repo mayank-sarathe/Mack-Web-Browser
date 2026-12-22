@@ -47,6 +47,8 @@ class WebViewEngine(
         } catch (e: IllegalStateException) { /* still in use: emptied above; the next start deletes it */ }
     }
 
+    override val webAuthenticationStatus: String by lazy { Hardening.webAuthenticationStatus(context) }
+
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab =
         WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges).also { liveTabs += it }
 

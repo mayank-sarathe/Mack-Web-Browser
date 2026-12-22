@@ -61,7 +61,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (!third || isMeetingHost(host)) return false
         if (sites.ssoProtection && SsoAllowlist.covers(url, sourceUrl)) return false
         val hit = engine.matches(url, host, pageHost, third, mode == ShieldsMode.STRICT)
-        if (hit) { blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday() }
+        if (hit) { android.util.Log.d("MackDexShields", "blocked $url (page $pageHost)"); blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday() }
         return hit
     }
 

@@ -10,6 +10,8 @@ internal object PrefKeys {
     const val ONBOARDED = "onboarded_v1"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"
+    const val PINNED = "session_pinned"
+    const val MUTED = "session_muted"
     const val MODE = "layout_mode"
     const val STYLE = "layout_style"
     const val VTABS = "vertical_tabs"

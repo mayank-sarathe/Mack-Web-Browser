@@ -193,6 +193,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         // Web accounts: real sign-in pages, kept in this profile only
         if (!book.isGuest && web != null) {
             col.addView(kit.section("Web accounts"))
+            col.addView(kit.text("Android keeps this browser\u2019s sessions apart from Gmail and your other apps, so each profile signs in once here.", 11.5f, kit.mute).apply { setPadding(kit.dp(4), 0, kit.dp(4), kit.dp(8)) })
             val webCard = kit.card()
             WebProvider.entries.forEachIndexed { i, p ->
                 val st = web.state(a.id, p)
@@ -200,7 +201,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
                     background = kit.shape(p.brand, kit.dp(8)); layoutParams = LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)) }
                 val trailing: View? = if (st == WebSessionState.SESSION_ACTIVE) kit.smallButton("Disconnect", danger = true) { dismiss(); act.onDisconnectWeb(p) } else null
                 val title = if (st == WebSessionState.NOT_CONNECTED) "Connect ${p.label} Account" else if (st == WebSessionState.SESSION_ACTIVE) "${p.label} account" else "Reconnect ${p.label} Account"
-                val sub = web.pillText(a.id, p) ?: "Sign in once, stay signed in"
+                val sub = web.pillText(a.id, p) ?: "Opens the real sign-in page; stays in this profile"
                 val r = kit.row(letter, title, sub, trailing) { dismiss(); act.onConnectWeb(p) }
                 if (st == WebSessionState.SESSION_ACTIVE) ((r.getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView)?.setTextColor(kit.ok)
                 if (i > 0) webCard.addView(kit.hairline(52)); webCard.addView(r)
@@ -209,10 +210,11 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         }
 
         // Accounts
-        col.addView(kit.section(if (acct == null) "Sign in" else "Another account"))
+        val anyIdentity = Provider.entries.any { auth?.available(it) == true }
         val accts = kit.card()
+        if (anyIdentity) col.addView(kit.section(if (acct == null) "Sign in" else "Another account"))
         fun providerRow(p: Provider, newProfile: Boolean, last: Boolean) {
-            val ok = auth?.configured(p) == true
+            val ok = auth?.available(p) == true
             val letter = TextView(context).apply { text = p.label.take(1); gravity = Gravity.CENTER; setTextColor(Color.WHITE); setTypeface(typeface, Typeface.BOLD); textSize = 13f
                 background = kit.shape(when (p) { Provider.GOOGLE -> 0xFF4285F4.toInt(); Provider.MICROSOFT -> 0xFF2F2F2F; Provider.APPLE -> 0xFF111111 }.toInt(), kit.dp(8)); layoutParams = LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)) }
             val r = kit.row(letter, "Continue with ${p.label}", if (ok) "Local profile, no cloud sync" else "Add client ID in oauth.properties to enable", null) { if (ok) { dismiss(); act.onSignIn(p, newProfile) } else android.widget.Toast.makeText(context, "${p.label} sign-in needs a client ID in oauth.properties (see oauth.properties.example)", android.widget.Toast.LENGTH_LONG).show() }
@@ -223,7 +225,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         if (acct == null && !book.isGuest) all.forEachIndexed { i, p -> providerRow(p, false, i == all.lastIndex) }
         else if (acct != null) all.forEachIndexed { i, p -> providerRow(p, true, i == all.lastIndex) }
         else all.forEachIndexed { i, p -> providerRow(p, true, i == all.lastIndex) }
-        col.addView(accts)
+        if (anyIdentity) col.addView(accts)
 
         col.addView(kit.card().apply {
             (layoutParams as? LinearLayout.LayoutParams)

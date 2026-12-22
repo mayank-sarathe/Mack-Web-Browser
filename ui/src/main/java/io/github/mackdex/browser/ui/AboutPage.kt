@@ -125,7 +125,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
     }
 
     private fun appIcon(sizePx: Int): View = ImageView(context).apply {
-        try { setImageDrawable(context.packageManager.getApplicationIcon(context.packageName)) } catch (_: Exception) {}
+        setImageResource(R.drawable.brand_logo); setBackgroundColor(Color.WHITE) // always the white tile, in Light and Dark
         outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, v.width * .24f) } }
         clipToOutline = true; layoutParams = LinearLayout.LayoutParams(sizePx, sizePx)
     }

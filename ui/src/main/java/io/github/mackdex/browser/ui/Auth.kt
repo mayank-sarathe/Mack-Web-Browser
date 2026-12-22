@@ -77,7 +77,7 @@ class SecureStore(context: Context) : TokenVault {
  * [handleRedirect]. What we keep: display name, email, avatar and the refresh token (encrypted). There is no cloud sync behind it.
  * The protocol itself is [OidcFlow].
  */
-class AuthManager(private val context: Context, val config: OAuthConfig, secure: TokenVault, private val book: ProfileBook) {
+class AuthManager(private val context: Context, val config: OAuthConfig, secure: TokenVault, private val book: ProfileBook, private val nativeGoogle: NativeCredentialManager? = null) {
     private val main = Handler(Looper.getMainLooper())
     private val flow = OidcFlow({ config[it] }, { it.endpoints }, secure, object : AccountSink {
         override fun hasProfile(id: String) = book.all().any { it.id == id }
@@ -86,6 +86,22 @@ class AuthManager(private val context: Context, val config: OAuthConfig, secure:
     })
 
     fun configured(p: Provider) = config[p].configured
+
+    /** True when tapping the provider's button can do something: a client ID for the browser flow, or (Google) the Android account sheet. */
+    fun available(p: Provider) = configured(p) || (p == Provider.GOOGLE && nativeGoogle?.available == true)
+
+    /** Google through Android's account sheet. Falls back to the browser flow when the sheet is not configured. */
+    fun beginNativeGoogle(targetProfile: String?, done: (String?, String) -> Unit): Boolean {
+        val n = nativeGoogle?.takeIf { it.available } ?: return begin(Provider.GOOGLE, targetProfile).also { if (!it) done(null, "Could not open the Google sign-in page") }
+        n.pickGoogleAccount { token, msg ->
+            if (token == null) { done(null, msg); return@pickGoogleAccount }
+            Thread {
+                val r = flow.applyIdToken(Provider.GOOGLE, token, targetProfile)
+                main.post { r.avatarUrl?.let { u -> r.profileId?.let { fetchAvatar(it, u) } }; done(r.profileId, r.message) }
+            }.start()
+        }
+        return true
+    }
 
     /** [targetProfile] null = create a new profile for the account once sign-in succeeds. */
     fun begin(p: Provider, targetProfile: String?): Boolean {

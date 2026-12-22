@@ -39,4 +39,24 @@ class ShortcutMapTest {
     @Test fun unmappedCtrlKeyDoesNotFallThroughToAlt() {
         assertNull(r(KeyEvent.KEYCODE_HOME, ctrl = true, alt = true))
     }
+
+    @Test fun ctrlShiftTReopensAndCtrlTOpens() {
+        assertEquals(Command.NEW_TAB, r(KeyEvent.KEYCODE_T, ctrl = true))
+        assertEquals(Command.REOPEN_TAB, r(KeyEvent.KEYCODE_T, ctrl = true, shift = true))
+        assertNull(r(KeyEvent.KEYCODE_T, shift = true))
+    }
+
+    @Test fun tabErgonomicsShortcuts() {
+        assertEquals(Command.PIN_TAB, r(KeyEvent.KEYCODE_P, ctrl = true, shift = true))
+        assertEquals(Command.DUPLICATE_TAB, r(KeyEvent.KEYCODE_E, ctrl = true, shift = true))
+        assertEquals(Command.MUTE_TAB, r(KeyEvent.KEYCODE_M, ctrl = true))
+        assertEquals(Command.DEVICE_MODE, r(KeyEvent.KEYCODE_M, ctrl = true, shift = true))
+        assertNull(r(KeyEvent.KEYCODE_P, ctrl = true))
+    }
+
+    @Test fun contextMenuKeys() {
+        assertEquals(Command.CONTEXT_MENU, r(KeyEvent.KEYCODE_F10, shift = true))
+        assertEquals(Command.CONTEXT_MENU, r(KeyEvent.KEYCODE_MENU))
+        assertNull(r(KeyEvent.KEYCODE_F10))
+    }
 }

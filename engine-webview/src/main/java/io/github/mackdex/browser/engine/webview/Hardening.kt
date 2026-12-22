@@ -22,6 +22,10 @@ internal object Hardening {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
             runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(webView.settings, emptySet()) }
         }
+        // Passkeys: where the WebView can hand WebAuthn to Android's Credential Manager, say that this app is a browser.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+            runCatching { WebSettingsCompat.setWebAuthenticationSupport(webView.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER) }
+        }
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -62,4 +66,19 @@ internal object Hardening {
 
     fun desktopUserAgent(defaultUa: String) = io.github.mackdex.browser.engine.UserAgents.desktop(defaultUa)
     fun mobileUserAgent(defaultUa: String) = io.github.mackdex.browser.engine.UserAgents.mobile(defaultUa)
+
+    /** The measured passkey support, for Settings: the feature flag, the mode read back from a live WebView, and the WebView version. */
+    fun webAuthenticationStatus(context: android.content.Context): String {
+        val ver = WebViewCompat.getCurrentWebViewPackage(context)?.versionName ?: "unknown version"
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) return "Not available: WebView $ver does not offer WEB_AUTHENTICATION"
+        return try {
+            val probe = WebView(context)
+            val mode = WebSettingsCompat.getWebAuthenticationSupport(probe.settings)
+            WebSettingsCompat.setWebAuthenticationSupport(probe.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER)
+            val after = WebSettingsCompat.getWebAuthenticationSupport(probe.settings)
+            probe.destroy()
+            val name = { m: Int -> when (m) { WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_NONE -> "NONE"; WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP -> "FOR_APP"; WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER -> "FOR_BROWSER"; else -> "mode $m" } }
+            "Supported on WebView $ver: default ${name(mode)}, this browser sets ${name(after)}"
+        } catch (e: Exception) { "WEB_AUTHENTICATION reported but could not be enabled on WebView $ver" }
+    }
 }

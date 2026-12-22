@@ -294,6 +294,16 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
         waitPick()
     }
 
+    /** Context menu "Inspect element": selects whatever is at that point of the page (as fractions of the view). */
+    fun inspectStashed() {
+        c.ui.postDelayed({
+            c.call("inspectAt()") { r ->
+                if (r == null || r.trim('"') != "ok") return@call
+                c.call("picked_()") { id -> id?.trim('"')?.toIntOrNull()?.let { reveal(it) } }
+            }
+        }, 450) // the page agent is installed as the panel opens
+    }
+
     private fun reveal(id: Int) {
         if (rootN == null) { loadRoot { reveal(id) }; return }
         c.json("chain($id)") { a ->

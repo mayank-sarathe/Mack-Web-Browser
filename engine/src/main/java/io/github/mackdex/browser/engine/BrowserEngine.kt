@@ -17,6 +17,9 @@ interface BrowserEngine {
     /** Chrome DevTools over USB (`chrome://inspect`) for every WebView. Off by default; the user turns it on in Developer tools. */
     var remoteDebugging: Boolean
 
+    /** What this WebView supports for passkeys (WebAuthn), as measured at runtime. Shown in Settings. */
+    val webAuthenticationStatus: String get() = "Unknown"
+
     /** Deletes a named profile's cookies, storage and cache. Refused (returns false) while a tab still uses it. */
     fun deleteProfile(name: String): Boolean
 
@@ -110,6 +113,12 @@ interface TabListener {
     /** A window.open() without a user gesture was refused. */
     fun onPopupBlocked(tab: EngineTab) {}
 
+    /**
+     * The user asked for a context menu (long-press on a link or image, right-click, Menu key). [x]/[y] are view pixels inside the tab;
+     * [fromMouse] is true for a secondary click. Not called when there is nothing for a menu to say and the system should keep the gesture.
+     */
+    fun onContextMenuRequested(tab: EngineTab, probe: ContextProbe, fromMouse: Boolean) {}
+
     fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {}
 }
 
@@ -155,6 +164,20 @@ interface EngineTab {
 
     /** Writes this tab's profile cookies to disk now. */
     fun flushCookies() {}
+
+    /** Silences every audio and video element of the page (and of pages it later loads) while true. */
+    val isMuted: Boolean get() = false
+    fun setMuted(muted: Boolean) {}
+
+    /** True while the page is playing sound that is not muted. Refreshed by [refreshAudio]. */
+    val isAudible: Boolean get() = false
+    fun refreshAudio() {}
+
+    /** Asks for the context menu where the pointer last touched (keyboard: Shift+F10 / Menu). */
+    fun requestContextMenuAtLastPoint() {}
+
+    /** How far the page is scrolled, in view pixels, for reopening a closed tab where it was. */
+    val scrollOffset: Int get() = 0
 
     /** Runs JavaScript in the current page (userscripts). Fire and forget. */
     fun runScript(js: String)
@@ -204,6 +227,12 @@ interface RequestFilter {
         }
     }
 }
+
+/** What the hit test and the selection probe found under the pointer. [viewWidth]/[viewHeight] let the chrome turn x/y into page fractions. */
+data class ContextProbe(
+    val x: Int, val y: Int, val viewWidth: Int, val viewHeight: Int,
+    val linkUrl: String? = null, val linkText: String? = null, val imageUrl: String? = null, val selection: String? = null, val editable: Boolean = false,
+)
 
 /** Summary of a TLS certificate for the Security panel. */
 data class CertInfo(val issuedTo: String, val issuedBy: String, val validFrom: Long, val validUntil: Long)

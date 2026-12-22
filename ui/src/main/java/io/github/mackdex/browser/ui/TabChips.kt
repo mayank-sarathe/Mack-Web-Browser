@@ -39,6 +39,14 @@ interface TabActions {
     fun close(tab: EngineTab)
     fun open(url: String?, select: Boolean = true, private: Boolean = false): EngineTab?
     fun refreshStrip()
+    fun duplicate(tab: EngineTab)
+    fun togglePin(tab: EngineTab)
+    fun toggleMute(tab: EngineTab)
+    fun closeOthers(tab: EngineTab)
+    fun closeToTheRight(tab: EngineTab)
+    fun reopenClosed()
+    fun hasClosed(): Boolean
+    fun showInSplit(tab: EngineTab)
 }
 
 /** Draws the pieces a tab strip is made of (tab chips, group headers, the group picker) and their menus. Shared by the horizontal and vertical strips. */
@@ -106,6 +114,11 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             setPadding(dp(6), dp(6), dp(6), dp(6)); scaleType = ImageView.ScaleType.FIT_CENTER
             setOnClickListener { closeTab(tab) }
         }
+        val pinned = model.isPinned(tab)
+        val audio: View? = if (tab.isMuted || tab.isAudible) kit.icon(if (tab.isMuted) "mute" else "volume", if (tab.isMuted) kit.warn else kit.accent, 15).apply {
+            contentDescription = if (tab.isMuted) "Tab is muted. Tap to unmute" else "Tab is playing sound. Tap to mute"
+            setOnClickListener { actions.toggleMute(tab) }
+        } else null
         val grp = tgroups.get(tgroups.groupOf(tab.id))
         return object : LinearLayout(context) {
             private val bar = Paint().apply { color = grp?.let { tgroups.color(it) } ?: 0 }
@@ -115,14 +128,21 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp((if (vertical && collapsed) 14 else 12) + (if (vertical) 0 else style.tabContentInsetDp())), 0, dp(2 + (if (vertical) 0 else style.tabContentInsetDp())), 0)
             background = style.tab(this, tab === current)
             if (tab === current) elevation = 0f
-            addView(faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
-            if (!(vertical && collapsed)) {
+            addView(faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = if (pinned || vertical && collapsed) 0 else dp(8) })
+            if (pinned || vertical && collapsed) {
+                // Pinned tabs are a favicon-only pill with no close button; a mute badge sits beside the icon when there is one.
+                audio?.let { addView(it, LayoutParams(dp(15), dp(15)).apply { marginStart = dp(3) }) }
+                if (!pinned) addView(dot, LayoutParams(dp(7), dp(7)))
+            } else {
                 addView(label, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                audio?.let { addView(it, LayoutParams(dp(18), dp(18)).apply { marginStart = dp(4) }) }
                 addView(dot, LayoutParams(dp(7), dp(7)).apply { marginStart = dp(6) })
                 addView(close, LayoutParams(dp(28), dp(28)).apply { marginStart = dp(4) })
-            } else addView(dot, LayoutParams(dp(7), dp(7)))
+            }
             setOnClickListener { select(tab) }
             setOnLongClickListener { tabMenu(tab, this); true }
+            setOnContextClickListener { tabMenu(tab, this); true } // mouse right-click
+            if (pinned) { setPadding(dp(11), 0, dp(if (audio != null) 8 else 11), 0); contentDescription = "Pinned tab: ${tabLabel(tab)}" }
             layoutParams = if (vertical) LayoutParams(LayoutParams.MATCH_PARENT, dp(36)).apply { bottomMargin = dp(style.tabGapDp) }
                 else LayoutParams(widthPx, dp(style.tabHeightDp)).apply { marginEnd = dp(style.tabGapDp); bottomMargin = dp(style.tabBottomGapDp) }
         }
@@ -146,15 +166,32 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         }
     }
 
-    private fun tabMenu(tab: EngineTab, anchor: View) {
+    fun tabMenu(tab: EngineTab, anchor: View) {
         PopupMenu(context, anchor).apply {
             val cur = tgroups.groupOf(tab.id)
-            menu.add(0, 1, 1, "Add to new group")
+            val idx = tabs.indexOf(tab)
+            menu.add(0, 10, 0, "Duplicate tab")
+            menu.add(0, 11, 1, if (model.isPinned(tab)) "Unpin tab" else "Pin tab")
+            menu.add(0, 12, 2, if (tab.isMuted) "Unmute tab" else "Mute tab")
+            menu.add(0, 1, 3, "Add to new group")
             tgroups.all().filter { it.id != cur }.forEachIndexed { i, g -> menu.add(0, 100 + g.id, 10 + i, "Add to ${g.name}") }
             if (cur != null) menu.add(0, 2, 5, "Remove from group")
             menu.add(0, 3, 50, "Move to workspace…")
+            menu.add(0, 13, 51, "Move to Split View").isEnabled = tabs.size > 1
+            menu.add(0, 14, 52, "Close other tabs").isEnabled = tabs.any { it !== tab && !model.isPinned(it) }
+            menu.add(0, 15, 53, "Close tabs to the right").isEnabled = tabs.drop(idx + 1).any { !model.isPinned(it) }
+            menu.add(0, 16, 54, "Reopen closed tab").isEnabled = actions.hasClosed()
+            menu.add(0, 17, 55, "Close tab")
             setOnMenuItemClickListener { m ->
                 when {
+                    m.itemId == 10 -> actions.duplicate(tab)
+                    m.itemId == 11 -> actions.togglePin(tab)
+                    m.itemId == 12 -> actions.toggleMute(tab)
+                    m.itemId == 13 -> actions.showInSplit(tab)
+                    m.itemId == 14 -> actions.closeOthers(tab)
+                    m.itemId == 15 -> actions.closeToTheRight(tab)
+                    m.itemId == 16 -> actions.reopenClosed()
+                    m.itemId == 17 -> actions.close(tab)
                     m.itemId == 1 -> { val g = tgroups.create(tab.id); refreshStrip(); renameGroup(g) }
                     m.itemId == 2 -> { tgroups.ungroup(tab.id); refreshStrip() }
                     m.itemId == 3 -> chooseGroup(tab)

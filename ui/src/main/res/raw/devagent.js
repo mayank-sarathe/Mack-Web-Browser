@@ -108,6 +108,7 @@ A.pick = function(on){
   ['click', 'pointerup', 'mouseup', 'touchend'].forEach(function(t){ document.addEventListener(t, sw, true) });
   pk = function(){ ['pointermove', 'touchmove', 'mousemove'].forEach(function(t){ document.removeEventListener(t, mv, true) }); ['pointerdown', 'mousedown', 'touchstart'].forEach(function(t){ document.removeEventListener(t, dn, true) }); setTimeout(function(){ ['click', 'pointerup', 'mouseup', 'touchend'].forEach(function(t){ document.removeEventListener(t, sw, true) }) }, 400) };
   return 'on' };
+A.inspectAt = function(){ var el = window.__mdxInspect; window.__mdxInspect = null; if (!el || el.nodeType !== 1) return 'null'; hl(el); window['$0'] = el; A.picked = nid(el); return 'ok' };
 A.picked_ = function(){ var p = A.picked; A.picked = null; return p == null ? 'null' : String(p) };
 
 // ---- console helper: evaluates user code and formats the result ----

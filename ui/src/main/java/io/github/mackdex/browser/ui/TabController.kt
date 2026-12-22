@@ -4,6 +4,9 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import io.github.mackdex.browser.engine.BrowserEngine
+import io.github.mackdex.browser.engine.ClosedTab
+import io.github.mackdex.browser.engine.ClosedTabs
+import io.github.mackdex.browser.engine.TabOrder
 import io.github.mackdex.browser.engine.EngineTab
 import io.github.mackdex.browser.engine.Profiles
 import io.github.mackdex.browser.engine.TabListener
@@ -34,13 +37,17 @@ class TabController(
     lateinit var listener: TabListener
     var hooks: TabHooks = object : TabHooks {}
 
+    /** The tabs each profile closed most recently, for Ctrl+Shift+T. */
+    val closed = ClosedTabs()
+    private val pendingScroll = HashMap<Int, Int>()
+
     /** Opens a tab (the home page when [url] is null), or returns null with a toast at the tab limit. */
-    fun openTab(url: String?, select: Boolean = true, private: Boolean = false): EngineTab? {
+    fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null): EngineTab? {
         if (model.size >= PrefKeys.MAX_TABS) { signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
         val tab = engine.createTab(TabRequest(profile = if (private || profiles.isGuest) Profiles.PRIVATE else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
-        model.add(tab)
+        if (insertAt != null) model.addAt(tab, insertAt) else model.add(tab)
         hooks.created(tab)
         if (url != null) { model.loadingRequested += tab.id; tab.loadUrl(url) } else tab.loadHomePage(home.html())
         if (select) select(tab) else signals.refreshStrip()
@@ -50,6 +57,7 @@ class TabController(
     fun closeTab(tab: EngineTab) {
         if (tab !in model.tabs) return
         val wasSplit = model.split === tab
+        remember(tab)
         hooks.closing(tab)
         val i = model.remove(tab)
         thumbs.dropThumb(tab, model.tabs)
@@ -60,6 +68,46 @@ class TabController(
         if (model.tabs.isEmpty()) { model.current = null; openTab(null) }
         else if (model.current === tab) select(model.tabs[minOf(i, model.tabs.lastIndex)]) else signals.refreshStrip()
     }
+
+    /** Puts a closing tab on its profile's closed-tab stack. Private tabs and the guest session leave nothing behind. */
+    private fun remember(tab: EngineTab) {
+        if (tab.isPrivate || profiles.isGuest) return
+        closed.of(profiles.activeId).push(ClosedTab(tab.url, tab.title, model.groups.groupOf(tab.id), model.workspaces[tab.id], tab.scrollOffset, model.isPinned(tab)))
+    }
+
+    /** Ctrl+Shift+T: brings back the most recently closed tab of this profile, with its group, workspace, pin and scroll position. */
+    fun reopenClosed(): EngineTab? {
+        val stack = closed.of(profiles.activeId)
+        val c = stack.pop() ?: run { signals.toast("No recently closed tabs"); return null }
+        val t = openTab(c.url) ?: run { stack.push(c); return null }
+        c.groupId?.takeIf { model.groups.get(it) != null }?.let { model.groups.assign(t.id, it) }
+        c.workspace?.takeIf { it in Workspaces.NAMES }?.let { model.workspaces[t.id] = it }
+        if (c.pinned) model.pin(t)
+        if (c.scrollY > 0) pendingScroll[t.id] = c.scrollY
+        signals.refreshStrip()
+        return t
+    }
+
+    /** A page finished loading: restore a reopened tab's scroll position once. */
+    fun pageFinished(tab: EngineTab) {
+        val y = pendingScroll.remove(tab.id) ?: return
+        tab.runScript("setTimeout(function(){window.scrollTo(0,$y/(window.devicePixelRatio||1))},120)")
+    }
+
+    fun duplicate(tab: EngineTab): EngineTab? {
+        if (!UrlPolicy.isNavigable(tab.url) || tab.url == UrlPolicy.BLANK) return openTab(null)
+        val idx = TabOrder.duplicateIndex(model.tabs.map { it.id }, tab.id)
+        val t = openTab(tab.url, private = tab.isPrivate, insertAt = idx) ?: return null
+        model.groups.groupOf(tab.id)?.let { model.groups.assign(t.id, it) }
+        model.workspaces[tab.id]?.let { model.workspaces[t.id] = it }
+        signals.refreshStrip(); return t
+    }
+
+    fun togglePin(tab: EngineTab) { if (model.isPinned(tab)) model.unpin(tab) else model.pin(tab); signals.refreshStrip() }
+    fun toggleMute(tab: EngineTab) { tab.setMuted(!tab.isMuted); signals.refreshStrip() }
+
+    fun closeOthers(tab: EngineTab) { TabOrder.others(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }
+    fun closeToTheRight(tab: EngineTab) { TabOrder.toTheRight(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }
 
     /** Destroys every tab (profile switch). The model is cleared; the caller opens the next profile's tabs. */
     fun closeAll() {

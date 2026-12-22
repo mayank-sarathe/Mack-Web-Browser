@@ -6,6 +6,7 @@ import android.net.http.SslError
 import android.os.Bundle
 import android.os.Message
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.net.Uri
@@ -133,6 +134,7 @@ internal class WebViewTab(
         webView.settings.setGeolocationEnabled(true) // pages still get nothing unless the chrome says yes (onGeolocationRequest)
         webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES // Android Autofill framework hook (password managers)
         setThirdPartyCookies(!request.blockThirdPartyCookies)
+        installContextMenu()
         webView.webViewClient = Client()
         webView.webChromeClient = Chrome()
         webView.setDownloadListener { u, ua, cd, mime, len -> listener.onDownloadRequested(this, u, ua, cd, mime, len) }
@@ -175,6 +177,69 @@ internal class WebViewTab(
     override fun loadUrl(url: String) {
         if (!UrlPolicy.isNavigable(url)) return
         webView.loadUrl(upgrade(filter.rewriteNavigation(url)), mapOf("Sec-GPC" to "1")) // GPC header on the main request
+    }
+
+    // ---- mute and audio ----
+    override var isMuted: Boolean = false
+        private set
+    override var isAudible: Boolean = false
+        private set
+
+    override fun setMuted(muted: Boolean) { isMuted = muted; if (!isSleeping && !destroyed) webView.evaluateJavascript(MuteScript.js(muted), null); isAudible = isAudible && !muted }
+
+    override fun refreshAudio() {
+        if (isSleeping || destroyed) return
+        webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = !isMuted && (r?.trim('"')?.toIntOrNull() ?: 0) > 0 }
+    }
+
+    override val scrollOffset: Int get() = if (isSleeping || destroyed) 0 else webView.scrollY
+
+    // ---- context menu ----
+    private var lastTouchX = 0f
+    private var lastTouchY = 0f
+    private var lastMenuAt = 0L
+
+    private fun installContextMenu() {
+        webView.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                lastTouchX = ev.x; lastTouchY = ev.y
+                // A mouse right-click: let the WebView see the press first so its hit test is current, then ask.
+                if (ev.buttonState and MotionEvent.BUTTON_SECONDARY != 0) { val x = ev.x; val y = ev.y; webView.postDelayed({ requestContext(x, y, mouse = true) }, 40) }
+            }
+            false
+        }
+        // A press-and-hold on a link or image opens the menu; on plain text the system keeps its selection handles.
+        webView.setOnLongClickListener {
+            val t = webView.hitTestResult.type
+            if (t == WebView.HitTestResult.SRC_ANCHOR_TYPE || t == WebView.HitTestResult.IMAGE_TYPE || t == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                requestContext(lastTouchX, lastTouchY, mouse = false); true
+            } else false
+        }
+    }
+
+    /** Called by the chrome for keyboard-triggered menus (Shift+F10, Menu key): the menu opens where the pointer last was. */
+    override fun requestContextMenuAtLastPoint() = requestContext(lastTouchX, lastTouchY, mouse = true)
+
+    private fun requestContext(x: Float, y: Float, mouse: Boolean) {
+        if (isSleeping || destroyed) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastMenuAt < 350) return // a press can report both a right-click and a long-press
+        lastMenuAt = now
+        val hit = webView.hitTestResult
+        val type = hit.type; val extra = hit.extra
+        val msg = android.os.Handler(android.os.Looper.getMainLooper()) { m ->
+            val d = m.data
+            val href = d?.getString("url"); val text = d?.getString("title"); val src = d?.getString("src")
+            webView.evaluateJavascript("(function(){var s=window.getSelection();return s?String(s):''})()") { raw ->
+                val sel = try { org.json.JSONArray("[$raw]").optString(0) } catch (_: Exception) { "" }
+                val image = when (type) { WebView.HitTestResult.IMAGE_TYPE -> extra; WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> extra ?: src; else -> null }
+                val link = when (type) { WebView.HitTestResult.SRC_ANCHOR_TYPE, WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> href ?: extra.takeIf { type == WebView.HitTestResult.SRC_ANCHOR_TYPE }; else -> null }
+                listener.onContextMenuRequested(this@WebViewTab,
+                    io.github.mackdex.browser.engine.ContextProbe(x.toInt(), y.toInt(), webView.width, webView.height, link, text?.takeIf { link != null }, image, sel.takeIf { it.isNotBlank() }, type == WebView.HitTestResult.EDIT_TEXT_TYPE), mouse)
+            }
+            true
+        }.obtainMessage()
+        webView.requestFocusNodeHref(msg)
     }
 
     override fun setPopupsAllowed(allowed: Boolean) { popupsAllowed = allowed }
@@ -385,6 +450,7 @@ internal class WebViewTab(
     private inner class Chrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress = newProgress
+            if (newProgress == 25 || newProgress == 60 || newProgress == 100) view.evaluateJavascript(MuteScript.js(isMuted), null)
             listener.onProgressChanged(this@WebViewTab, newProgress)
         }
 

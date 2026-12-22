@@ -38,7 +38,11 @@ class Onboarding(private val context: Context, private var kit: Kit, private val
             1 -> Triple("shield", "Privacy Shields", "Blocks ads and trackers before they load, upgrades links to HTTPS and strips tracking parameters. Choose how firm it should be.")
             else -> Triple("meet", "Meetings and screen sharing", "Join video calls and share a tab or screen from the sidebar. Nothing is shared until you pick it and confirm.")
         }
-        card.addView(kit.icon(icon, kit.accent, 40), LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = kit.dp(10) })
+        if (step == 0) card.addView(android.widget.ImageView(context).apply {
+            setImageResource(R.drawable.brand_logo); setBackgroundColor(android.graphics.Color.WHITE) // the logo's white tile in Light and Dark
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, v.width * .24f) } }; clipToOutline = true
+        }, LinearLayout.LayoutParams(kit.dp(56), kit.dp(56)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = kit.dp(10) })
+        else card.addView(kit.icon(icon, kit.accent, 40), LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = kit.dp(10) })
         card.addView(kit.text(title, 19f, kit.ink, true).apply { gravity = Gravity.CENTER })
         card.addView(kit.text(body, 13.5f, kit.mute).apply { gravity = Gravity.CENTER; setPadding(0, kit.dp(8), 0, kit.dp(14)) })
         when (step) {

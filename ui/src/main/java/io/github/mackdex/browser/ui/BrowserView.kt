@@ -109,7 +109,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     // ---- public API (used by MainActivity) ----
 
     /** Sign-in settings come from the app (read from oauth.properties at build time). */
-    fun setOAuth(cfg: OAuthConfig) { c.profileSession.auth = AuthManager(context, cfg, c.secure, c.profiles) }
+    fun setOAuth(googleWebClientId: String, cfg: OAuthConfig) { c.profileSession.auth = AuthManager(context, cfg, c.secure, c.profiles, NativeCredentialManager({ context as? android.app.Activity }, googleWebClientId)) }
 
     /** Tells the view how it was started: from MackDex (pins desktop chrome) and the optional MackDex layout name. */
     fun setLaunchContext(fromMackDex: Boolean, layoutKey: String?) {
@@ -158,6 +158,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             Command.TASK_MANAGER -> { overlays.toggleTaskManager(); true }
             Command.RELOAD -> { tab?.reload(); true }
             Command.NEW_TAB -> { tabs.openTab(null); true }
+            Command.REOPEN_TAB -> { tabs.reopenClosed(); true }
+            Command.DUPLICATE_TAB -> { tab?.let { tabs.duplicate(it) }; true }
+            Command.PIN_TAB -> { tab?.let { tabs.togglePin(it) }; true }
+            Command.MUTE_TAB -> { tab?.let { tabs.toggleMute(it) }; true }
+            Command.CONTEXT_MENU -> { tab?.requestContextMenuAtLastPoint(); true }
             Command.NEW_PRIVATE_TAB -> { tabs.openTab(null, private = true); true }
             Command.SHIELDS -> { c.sitePanels.showShields(); true }
             Command.TAB_SWITCHER -> { toggleSwitcher(); true }
@@ -200,8 +205,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     fun onResume() { model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
     /** Keeps the shield badge live while requests (not page loads) are blocked. */
+    private var lastAudioSig = 0
     private val ticker = object : Runnable {
         override fun run() {
+            run { var sig = 0; model.tabs.forEach { t -> t.refreshAudio(); if (t.isAudible) sig = sig * 31 + t.id + 1 }; if (sig != lastAudioSig) { lastAudioSig = sig; refreshStrip() } }
             model.current?.let { t -> val n = c.shields.blockedCount(t.id); if (n.toString() != toolbar.badgeText || toolbar.badgeVisible != (n > 0)) refreshToolbar(false) }
             ui.postDelayed(this, 1500)
         }
@@ -217,6 +224,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     // ---- overlays and back ----
 
     private fun closeOverlays(): Boolean {
+        if (c.contextMenu.isShowing()) { c.contextMenu.dismiss(); return true }
+        if (c.omnibox.dismissIfShowing()) return true
         if (customView != null) { hideCustomView(callEngine = true); return true }
         if (chromeFs) { setChromeFullscreen(false); return true }
         if (overlays.closeTop()) return true

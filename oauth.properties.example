@@ -5,6 +5,9 @@
 #
 # Google: create an OAuth client in Google Cloud Console. Use the redirect form it gives you for Android/native apps,
 #         for example  com.googleusercontent.apps.<CLIENT_NUMBER>:/oauth2redirect
+# Optional: a *Web application* OAuth client ID from the same Google Cloud project. With it, "Continue with Google" opens Android's own
+#         account sheet (Credential Manager) instead of a browser tab. Needs the Android client for this package + signing key registered too.
+GOOGLE_WEB_CLIENT_ID=
 GOOGLE_CLIENT_ID=
 GOOGLE_REDIRECT_URI=
 # Microsoft (personal accounts and Entra ID, tenant "common"): register an app in Entra, platform "Mobile and desktop",

@@ -72,6 +72,9 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
 
     fun close() { isOpen = false; root.visibility = View.GONE; ctx.call("pick(false)"); ctx.call("hl(null)"); host.docked(0, 0); host.close() }
 
+    /** Context menu "Inspect element": the page stashed the element under the pointer before the dock changed the page's size. */
+    fun inspectStashed() { open(Tab.ELEMENTS); elements.inspectStashed() }
+
     fun startPicker() { open(Tab.ELEMENTS); elements.startPick() }
 
     private fun layoutDock() {

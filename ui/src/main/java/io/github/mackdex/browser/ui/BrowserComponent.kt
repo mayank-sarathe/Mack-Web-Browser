@@ -1,5 +1,13 @@
 package io.github.mackdex.browser.ui
 
+import io.github.mackdex.browser.engine.BookmarkSource
+import io.github.mackdex.browser.engine.EngineKeywordSource
+import io.github.mackdex.browser.engine.HistorySource
+import io.github.mackdex.browser.engine.OmniboxSuggestionProvider
+import io.github.mackdex.browser.engine.OpenTab
+import io.github.mackdex.browser.engine.OpenTabsSource
+import io.github.mackdex.browser.engine.PageEntry
+import io.github.mackdex.browser.engine.UrlPolicy
 import android.content.Context
 import android.view.View
 import io.github.mackdex.browser.engine.BrowserEngine
@@ -65,6 +73,14 @@ class BrowserComponent(
         override fun close(tab: EngineTab) = tabs.closeTab(tab)
         override fun open(url: String?, select: Boolean, private: Boolean) = tabs.openTab(url, select, private)
         override fun refreshStrip() = signals.refreshStrip()
+        override fun duplicate(tab: EngineTab) { tabs.duplicate(tab) }
+        override fun togglePin(tab: EngineTab) = tabs.togglePin(tab)
+        override fun toggleMute(tab: EngineTab) = tabs.toggleMute(tab)
+        override fun closeOthers(tab: EngineTab) = tabs.closeOthers(tab)
+        override fun closeToTheRight(tab: EngineTab) = tabs.closeToTheRight(tab)
+        override fun reopenClosed() { tabs.reopenClosed() }
+        override fun hasClosed() = !tabs.closed.of(profiles.activeId).isEmpty()
+        override fun showInSplit(tab: EngineTab) = split.showInSplit(tab)
     }
     val chips = TabChips(context, theme, model, tabActions)
     val strip = TabStripView(context, theme, model, chips, tabActions)
@@ -72,12 +88,21 @@ class BrowserComponent(
     val switcher = TabSwitcher(context, theme, model, chips, thumbs, tabActions) { pages.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels }
 
     // ---- address bar, toolbar, sidebar ----
-    val omnibox = OmniboxController(context, theme, search, listOf(SearchSuggestionSource(search)), signals, object : OmniboxHost {
+    val suggestions = OmniboxSuggestionProvider(
+        local = listOf(
+            OpenTabsSource { model.tabs.map { OpenTab(it.id, it.title, it.url) }.filter { UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK } },
+            BookmarkSource { profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) } },
+            HistorySource({ profileSession.store.history().map { PageEntry(it.title, it.url, it.time) } }),
+        ),
+        search = SearchSuggestionSource(search), engines = EngineKeywordSource { search.all() },
+    )
+    val omnibox = OmniboxController(context, theme, search, suggestions, signals, object : OmniboxHost {
         override val currentTab: EngineTab? get() = model.current
         override fun newTab() = tabs.openTab(null)
         override fun openSearchSettings() { overlays.openSettings(SettingsPage.Section.SEARCH) }
         override fun showSitePanel() { sitePanels.showSitePanel() }
         override fun toggleBookmark() { pageActions.toggleBookmark() }
+        override fun switchToTab(id: Int) { model.byId(id)?.let { tabs.select(it) } }
     })
 
     private lateinit var sidebarRef: Sidebar
@@ -90,12 +115,13 @@ class BrowserComponent(
     )).also { sidebarRef = it }
 
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
+    val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */
     fun build(): BrowserView {
         val view = BrowserView(context, this)
         // The cycles, closed exactly once:
-        tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, pages) { view }
+        tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, pages) { view }
             .also { view.tabListener = it }
         tabs.hooks = view
         profileSession.listener = view

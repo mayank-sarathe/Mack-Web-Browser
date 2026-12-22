@@ -1,6 +1,7 @@
 package io.github.mackdex.browser.ui
 
 import android.content.Context
+import io.github.mackdex.browser.engine.EngineTab
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
@@ -102,6 +103,26 @@ class SplitPanes(
             sp.onResume()
             signals.refreshStrip(); signals.refreshToolbar(true); layout()
         }
+    }
+
+    /** Opens [url] in a new tab shown beside the current one. */
+    fun openInSplit(url: String) {
+        if (!canSplit()) { signals.toast("Not enough room for two pages side by side"); tabs.openTab(url); return }
+        val t = tabs.openTab(url, select = false) ?: return
+        tabs.ensureAwake(t)
+        model.split = t; model.currentOnRight = false
+        t.onResume()
+        layout(); signals.refreshStrip()
+    }
+
+    /** "Move to Split View": shows [tab] beside the current one (or, if it is the current one, beside another tab). */
+    fun showInSplit(tab: EngineTab) {
+        if (!canSplit()) { signals.toast("Not enough room for two pages side by side"); return }
+        val shown = if (tab === model.current) (model.tabs.firstOrNull { it !== tab } ?: return) else tab
+        if (shown !== tab) { model.split = shown; model.currentOnRight = false }
+        else { model.split = tab; model.currentOnRight = false }
+        tabs.ensureAwake(shown); shown.onResume()
+        layout(); signals.refreshStrip()
     }
 
     fun toggle() {

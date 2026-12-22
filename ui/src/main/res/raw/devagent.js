@@ -52,7 +52,7 @@ if (SB) navigator.sendBeacon = function(u, d){ var ok = SB.apply(navigator, argu
 
 A.net_ = function(){ return JSON.stringify(A.net.map(function(r){ return {id:r.id, type:r.type, method:r.method, url:r.url, status:r.status, dur:r.dur, size:r.size, start:r.start, pending:r.pending, mime:r.mime, error:r.error} })) };
 A.detail = function(id){ var r = A.net.filter(function(x){ return x.id === id })[0]; return JSON.stringify(r || null) };
-A.res = function(){ return JSON.stringify(performance.getEntriesByType('resource').map(function(e){ return {u:e.name, i:e.initiatorType, s:Math.round(e.startTime), d:Math.round(e.duration), z:e.transferSize || e.encodedBodySize || 0, c:e.responseStatus || 0} }).slice(-500)) };
+A.res = function(){ var nv = performance.getEntriesByType('navigation')[0]; var main = nv ? [{u:location.href, i:'navigation', s:0, d:Math.round(nv.duration || nv.responseEnd || 0), z:nv.transferSize || nv.encodedBodySize || 0, c:nv.responseStatus || 200}] : []; return JSON.stringify(main.concat(performance.getEntriesByType('resource').map(function(e){ return {u:e.name, i:e.initiatorType, s:Math.round(e.startTime), d:Math.round(e.duration), z:e.transferSize || e.encodedBodySize || 0, c:e.responseStatus || 0} }).slice(-500))) };
 A.clearNet = function(){ A.net.length = 0; try { performance.clearResourceTimings() } catch(e){} };
 
 // ---- element picker, DOM tree, styles ----
@@ -213,7 +213,8 @@ A.play = function(s){ var el = s.s ? document.querySelector(s.s) : null; if (!el
 // ---- sensors / device ----
 A.geo = function(g){ A.cfg.geo = g; if (!g) return 'off';
   function pos(){ return {coords:{latitude:g.lat, longitude:g.lng, accuracy:g.acc || 10, altitude:null, altitudeAccuracy:null, heading:null, speed:null}, timestamp:Date.now()} }
-  try { navigator.geolocation.getCurrentPosition = function(ok){ setTimeout(function(){ ok(pos()) }, 0) }; navigator.geolocation.watchPosition = function(ok){ setTimeout(function(){ ok(pos()) }, 0); return 1 }; navigator.geolocation.clearWatch = function(){} } catch(e){}
+  function def(k, f){ try { Object.defineProperty(navigator.geolocation, k, {value:f, writable:true, configurable:true}) } catch(e){ try { navigator.geolocation[k] = f } catch(e2){} } }
+  def('getCurrentPosition', function(ok){ setTimeout(function(){ ok(pos()) }, 0) }); def('watchPosition', function(ok){ setTimeout(function(){ ok(pos()) }, 0); return 1 }); def('clearWatch', function(){});
   return 'on' };
 A.dpr = function(v){ A.cfg.dpr = v; if (v) try { Object.defineProperty(window, 'devicePixelRatio', {get:function(){ return v }, configurable:true}) } catch(e){} return 'ok' };
 A.thr = function(t){ A.cfg.thr = t; return 'ok' };

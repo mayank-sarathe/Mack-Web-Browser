@@ -2,7 +2,7 @@ package io.github.mackdex.browser.engine
 
 /** Pure developer-tools logic (filtering, cURL, throttling, Lighthouse scoring). Kept in the JVM-only module so it is unit-tested. */
 object DevLogic {
-    enum class Chip(val label: String) { ALL("All"), XHR("Fetch/XHR"), JS("JS"), CSS("CSS"), IMG("Img"), MEDIA("Media"), FONT("Font"), BLOCKED("Blocked") }
+    enum class Chip(val label: String) { ALL("All"), XHR("Fetch/XHR"), JS("JS"), CSS("CSS"), IMG("Img"), MEDIA("Media"), FONT("Font"), DOC("Doc"), BLOCKED("Blocked") }
 
     /** Resource kind from the page's `initiatorType`, the URL extension and the MIME type. */
     fun kindOf(initiator: String, url: String, mime: String = ""): Chip {
@@ -10,6 +10,7 @@ object DevLogic {
         val ext = path.substringAfterLast('.', "")
         val m = mime.lowercase()
         return when {
+            initiator in setOf("navigation", "iframe", "frame") || m.startsWith("text/html") -> Chip.DOC
             initiator in setOf("fetch", "xmlhttprequest", "xhr", "beacon") -> Chip.XHR
             ext in setOf("js", "mjs") || initiator == "script" || m.contains("javascript") -> Chip.JS
             ext in setOf("woff", "woff2", "ttf", "otf", "eot") || m.startsWith("font/") -> Chip.FONT

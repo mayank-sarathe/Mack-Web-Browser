@@ -140,3 +140,27 @@ class ContextPolicyTest {
         assertFalse(ContextPolicy.passesThrough(null))
     }
 }
+
+class NetworkMainDocTest {
+    @Test fun navigationEntryIsADocument() = assertEquals(DevLogic.Chip.DOC, DevLogic.kindOf("navigation", "https://example.com/"))
+    @Test fun htmlMimeIsADocument() = assertEquals(DevLogic.Chip.DOC, DevLogic.kindOf("other", "https://example.com/x", "text/html; charset=utf-8"))
+    @Test fun scriptsStayScripts() = assertEquals(DevLogic.Chip.JS, DevLogic.kindOf("script", "https://example.com/a.js"))
+}
+
+class TypedInternalAddressTest {
+    @Test fun typedInternalAddressIsKept() = assertEquals("mackdex://settings", UrlPolicy.resolveInput("mackdex://settings"))
+    @Test fun fragmentIsKept() = assertEquals("mackdex://settings#profiles", UrlPolicy.resolveInput("  mackdex://settings#profiles "))
+    @Test fun unknownInternalPageSearches() = assertTrue(UrlPolicy.resolveInput("mackdex://nope").startsWith("https://duckduckgo.com/"))
+}
+
+class BookmarkImportNegativeTest {
+    @Test fun binaryGarbageGivesNothing() = assertTrue(BookmarkIO.parse(String(ByteArray(2048) { (it * 31).toByte() }, Charsets.ISO_8859_1)).isEmpty())
+    @Test fun emptyFileGivesNothing() = assertTrue(BookmarkIO.parse("").isEmpty())
+    @Test fun unclosedAnchorGivesNothing() = assertTrue(BookmarkIO.parse("<DL><DT><A HREF=\"https://a.example\">Never closed").isEmpty())
+    @Test fun unsafeSchemesAreDropped() = assertTrue(BookmarkIO.parse("<A HREF=\"javascript:alert(1)\">x</A><A HREF=\"file:///etc/passwd\">y</A><A HREF=\"intent://x\">z</A>").isEmpty())
+    @Test fun goodLinksSurviveAmongGarbage() = assertEquals(listOf("https://ok.example/"), BookmarkIO.parse("\u0000\u0001<<<A HREF=\"https://ok.example/\">Ok</A>>>\u0002").map { it.url })
+    @Test fun roundTripKeepsSpecialCharacters() {
+        val m = listOf(BookmarkIO.Mark("A & B <c> \"q\"", "https://x.example/?a=1&b=2"))
+        assertEquals(m, BookmarkIO.parse(BookmarkIO.export(m)))
+    }
+}

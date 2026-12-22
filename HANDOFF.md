@@ -251,3 +251,19 @@ copied from it keep MPL headers; Brave branding is not used. Details in `NOTICE`
 - The account scraper against a real signed-in account: it needs a real password, which is not entered here. Parser and URL matching are unit-tested; Apple's page selectors are best effort.
 - Favicons for the removed `localhost` bookmarks are moot; real sites show their icons.
 - Deferred as agreed: DevTools closure and Bookmarks file-picker round trip (Step 6), `FrameService` screen share and MackDex layout sync (Step 7).
+
+## Audit pass at 199ac6f (QA, DevTools closure fixes)
+
+Fixed and re-verified on 99c68969:
+- **Typed `mackdex://` addresses searched Google.** `UrlPolicy.resolveInput` now keeps a known internal address and `OmniboxController.submit` opens it through `OmniboxHost.openInternal` (reuses the tab). Unit: `TypedInternalAddressTest`.
+- **DevTools Location Override did nothing since Step 5.** The Step 5 `GEO_JS` wrapper used `Object.defineProperty` without `writable:true`, so the agent's later assignment silently failed and the real geolocation prompt appeared. Both sides now use writable properties. Device check: a test page's `getCurrentPosition` returned `28.61312022864921, 77.2294379076188` untouched. The "Override active" label now refreshes after Apply/Clear.
+- **Box model empty on the first pick** (agent answered before the node was registered): `loadBox` retries up to 6 times at 250 ms.
+- **Network panel lacked the main document:** `A.res` now prepends the `navigation` entry and `DevLogic.Chip.DOC` ("Doc") classifies it (unit: `NetworkMainDocTest`).
+- Bookmark import reads at most 8 MB (`readCapped`); malformed/empty/unsafe-scheme files have unit tests (`BookmarkImportNegativeTest`).
+
+Not reproduced: the one-frame start-page flash on `mackdex://about` (271 and 80 recorded frames, tab switch and cold open, show no start-page frame).
+
+Known limits / open items
+- Requests made by a page before the agent installs (fetches in the first script of a page) do not show in Network unless the browser exposes them through Resource Timing; in testing they did not appear. Live fetch/XHR after load do. Step 7 should consider `addDocumentStartJavaScript` for the agent.
+- Right-click on the Maps canvas, the Android file picker (bookmark import, custom picture), real account sign-in and the Android system dialogs cannot be driven with adb; they are covered by unit tests or flagged in the report.
+- History on the test device still holds old localhost / sign-in test pages from earlier steps.

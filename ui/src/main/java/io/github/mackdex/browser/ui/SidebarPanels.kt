@@ -99,11 +99,18 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
         else k.listCard(body, list) { e -> k.pageRow(e.title, e.url, "Remove bookmark") { store.removeBookmark(e.url); env.sidebar().renderBody(); env.refreshToolbar() } }
     }
 
+    /** At most 8 MB: a bookmarks file is a few hundred kilobytes, and a wrong file must not exhaust memory. */
+    private fun readCapped(input: java.io.InputStream): String {
+        val buf = ByteArray(8_000_000); var n = 0
+        while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
+        return String(buf, 0, n, Charsets.UTF_8)
+    }
+
     private fun importBookmarks() {
         env.host.pickFiles(listOf("text/html", "application/xhtml+xml", "text/plain"), false) { uris ->
             val u = uris?.firstOrNull() ?: return@pickFiles
             Thread {
-                val marks = try { context.contentResolver.openInputStream(Uri.parse(u))?.use { BookmarkIO.parse(it.readBytes().toString(Charsets.UTF_8)) } } catch (_: Exception) { null }
+                val marks = try { context.contentResolver.openInputStream(Uri.parse(u))?.use { BookmarkIO.parse(readCapped(it)) } } catch (_: Exception) { null }
                 env.ui.post {
                     if (marks == null) env.toast("Could not read that file")
                     else if (marks.isEmpty()) env.toast("No bookmarks found in that file")

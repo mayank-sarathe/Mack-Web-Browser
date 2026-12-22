@@ -41,6 +41,7 @@ object UrlPolicy {
         val text = input.trim()
         if (text.isEmpty()) return BLANK
         SearchEngines.parseBang(text, engines)?.let { return if (it.query.isEmpty()) BLANK else it.engine.urlFor(it.query) }
+        if (InternalPage.parse(text) != null) return text   // the browser's own pages: the UI opens them as tabs
         if (DANGEROUS.containsMatchIn(text)) return search(text, engine)
         if (HAS_HTTP_SCHEME.matches(text)) return upgradeToHttps(text)
         if (LOCALHOST.matches(text) || (IPV4.matches(text) && text.startsWith("127."))) return "http://$text"

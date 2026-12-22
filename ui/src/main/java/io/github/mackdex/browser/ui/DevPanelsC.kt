@@ -28,8 +28,8 @@ class SettingsDrawer(private val c: DevCtx, private val host: DevHost) {
         l.addView(c.bar(kit.smallButton("Apply override", primary = true) {
             val la = latF.text.toString().toDoubleOrNull(); val lo = lngF.text.toString().toDoubleOrNull()
             if (la == null || lo == null || kotlin.math.abs(la) > 90 || kotlin.math.abs(lo) > 180) android.widget.Toast.makeText(c.context, "Enter a valid latitude and longitude", android.widget.Toast.LENGTH_SHORT).show()
-            else { c.geo = Triple(la, lo, accF.text.toString().toDoubleOrNull() ?: 10.0); c.tab?.reload() }
-        }, c.gap(8), kit.smallButton("Clear") { c.geo = null; latF.setText(""); lngF.setText(""); c.tab?.reload() }, c.gap(8), kit.text(if (g != null) "Override active: pages see this position" else "Off: pages see the real device location", 12f, if (g != null) c.WARN else kit.mute)))
+            else { c.geo = Triple(la, lo, accF.text.toString().toDoubleOrNull() ?: 10.0); c.tab?.reload(); host.docked(-1, -1) }
+        }, c.gap(8), kit.smallButton("Clear") { c.geo = null; latF.setText(""); lngF.setText(""); c.tab?.reload(); host.docked(-1, -1) }, c.gap(8), kit.text(if (g != null) "Override active: pages see this position" else "Off: pages see the real device location", 12f, if (g != null) c.WARN else kit.mute)))
 
         l.addView(c.h("Network throttling"))
         l.addView(c.chips(DevLogic.THROTTLES.map { it.label }, c.throttle) { c.throttle = it; host.docked(-1, -1) })

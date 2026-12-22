@@ -43,6 +43,8 @@ interface OmniboxHost {
     fun toggleBookmark()
     /** "Switch to tab" in the suggestions. */
     fun switchToTab(id: Int)
+    /** A typed `mackdex://` address: open (or reuse) that internal page's tab. */
+    fun openInternal(page: io.github.mackdex.browser.engine.InternalPage, section: String?)
 }
 
 /** The address bar: text field, security icon, search-engine chip and picker, bookmark star, and the suggestion drop-down. */
@@ -185,7 +187,8 @@ class OmniboxController(
         val raw = omnibox.text.toString()
         val url = chipEngine?.let { e -> raw.trim().takeIf { it.isNotEmpty() }?.let { e.urlFor(it) } } ?: UrlPolicy.resolveInput(raw, search.default, search.all())
         setChip(null); suggestPop?.dismiss()
-        tab.loadUrl(url)
+        val internalPage = io.github.mackdex.browser.engine.InternalPage.parse(url)
+        if (internalPage != null) host.openInternal(internalPage, io.github.mackdex.browser.engine.InternalPage.section(url)) else tab.loadUrl(url)
         userEditing = false
         omnibox.clearFocus()
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(omnibox.windowToken, 0)

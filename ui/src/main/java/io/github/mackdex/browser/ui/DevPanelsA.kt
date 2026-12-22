@@ -373,7 +373,7 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
                 else for (i in 0 until rules.length()) rules.getJSONObject(i).let { r -> body.addView(c.mono(r.getString("s") + " { " + r.getString("c") + " }   ‹${r.optString("f")}›", kit.ink, 11.5f).apply { setTextIsSelectable(true) }); body.addView(c.divider()) } }
             2 -> { val f = kit.searchField("Search computed styles") { computedFilter = it.trim(); renderDetail() }; if (computedFilter.isNotEmpty()) (f.getChildAt(1) as EditText).apply { setText(computedFilter); setSelection(text.length) }; body.addView(f, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(38)).apply { setMargins(kit.dp(8), kit.dp(6), kit.dp(8), kit.dp(6)) })
                 c.json("computed(${n.id})") { j -> val o = j as? JSONObject ?: return@json; o.keys().asSequence().filter { computedFilter.isEmpty() || it.contains(computedFilter, true) || o.getString(it).contains(computedFilter, true) }.sorted().take(250).forEach { k -> body.addView(c.kv(k, o.getString(k))) } } }
-            3 -> c.json("box(${n.id})") { j -> val o = j as? JSONObject ?: return@json; body.addView(boxDiagram(o)) }
+            3 -> loadBox(n.id, body, 0)
         }
     }
 
@@ -384,6 +384,15 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
         kit.sheet(if (name.isEmpty()) "Add attribute" else "Edit attribute", LinearLayout(c.context).apply { orientation = LinearLayout.VERTICAL; addView(nf); addView(vf) }, "Apply") {
             val k = nameF.text.toString().trim(); if (k.isEmpty()) false else { c.call("setAttr(${n.id},${JSONObject.quote(k)},${JSONObject.quote(valF.text.toString())})") { select(n.id); refreshParent(n) }; true }
         }.show()
+    }
+
+    /** The agent can answer before the node is registered right after a pick, so an empty answer is retried a few times. */
+    private fun loadBox(id: Int, body: LinearLayout, attempt: Int) {
+        c.json("box($id)") { j ->
+            val o = j as? JSONObject
+            if (o == null || !o.has("m")) { if (attempt < 6 && body.isAttachedToWindow) c.ui.postDelayed({ if (body.isAttachedToWindow) loadBox(id, body, attempt + 1) }, 250); return@json }
+            body.addView(boxDiagram(o))
+        }
     }
 
     private fun boxDiagram(o: JSONObject): View {

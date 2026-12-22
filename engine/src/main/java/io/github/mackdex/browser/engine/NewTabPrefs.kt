@@ -40,6 +40,9 @@ data class Shortcut(val name: String, val url: String)
 class NewTabPrefs(private val kv: KeyValue) {
     private fun key(profile: String, what: String) = "nt_${what}_$profile"
 
+    /** Removes every appearance and shortcut key of [profile] (used when the profile is deleted). */
+    fun forget(profile: String) { listOf("palette", "bg", "grad", "shortcuts", "shortcut_times", "shortcut_tombs").forEach { kv.put(key(profile, it), null) } }
+
     fun palette(profile: String): Palette = Palettes.byId(kv.get(key(profile, "palette")))
     fun setPalette(profile: String, id: String) = kv.put(key(profile, "palette"), Palettes.byId(id).id)
 

@@ -22,6 +22,10 @@ class ProfileBook(private val context: Context) {
         val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return
         list[i] = list[i].copy(account = a, name = if (a != null && list[i].account == null && list[i].name.startsWith("Profile ")) a.name.take(24) else list[i].name); save()
     }
+    /** The profile (other than [except]) already signed in as [email] with [provider], or null. One account belongs to one profile. */
+    fun profileForAccount(provider: String, email: String, except: String? = null): UserProfile? =
+        if (email.isBlank()) null else list.firstOrNull { it.id != except && it.account?.let { a -> a.provider == provider && a.email.equals(email, true) } == true }
+
     private val prefs = context.getSharedPreferences("profiles", Context.MODE_PRIVATE)
     private val list = ArrayList<UserProfile>()
 

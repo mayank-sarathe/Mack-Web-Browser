@@ -83,6 +83,7 @@ class AuthManager(private val context: Context, val config: OAuthConfig, secure:
         override fun hasProfile(id: String) = book.all().any { it.id == id }
         override fun addProfile(name: String) = book.add(name).id
         override fun setAccount(id: String, account: Account?) { book.setAccount(id, account); if (account == null) book.avatarFile(id).delete() }
+        override fun ownerOf(provider: String, email: String, except: String?) = book.profileForAccount(provider, email, except)?.name
     })
 
     fun configured(p: Provider) = config[p].configured

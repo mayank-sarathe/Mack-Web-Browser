@@ -24,6 +24,8 @@ interface AccountSink {
     fun hasProfile(id: String): Boolean
     fun addProfile(name: String): String
     fun setAccount(id: String, account: Account?)
+    /** Name of another profile already signed in as this account, or null. Default: no check. */
+    fun ownerOf(provider: String, email: String, except: String?): String? = null
 }
 
 /** AES-256-GCM with a random 96-bit IV prepended. The key lives in the Android Keystore in production ([SecureStore]). */
@@ -50,16 +52,16 @@ data class SignInResult(val profileId: String?, val message: String, val avatarU
  */
 class OidcFlow(
     private val configFor: (Provider) -> ProviderConfig, private val endpointsFor: (Provider) -> Endpoints,
-    private val vault: TokenVault, private val sink: AccountSink,
+    private val vault: TokenVault, private val sink: AccountSink, private val now: () -> Long = System::currentTimeMillis,
 ) {
     /** The URL to open, or null when the provider has no client ID. [targetProfile] null = a new profile is created on success. */
     fun begin(p: Provider, targetProfile: String?): String? {
         val c = configFor(p); if (!c.configured) return null
         val e = endpointsFor(p)
-        val verifier = Pkce.verifier(); val state = Pkce.state()
-        vault.put("pending", JSONObject().put("p", p.key).put("v", verifier).put("s", state).put("t", targetProfile ?: "").toString())
+        val verifier = Pkce.verifier(); val state = Pkce.state(); val nonce = Pkce.state()
+        vault.put("pending", JSONObject().put("p", p.key).put("v", verifier).put("s", state).put("t", targetProfile ?: "").put("n", nonce).put("ts", now()).toString())
         val q = linkedMapOf("client_id" to c.clientId, "redirect_uri" to c.redirectUri, "response_type" to "code", "scope" to e.scope,
-            "state" to state, "code_challenge" to Pkce.challenge(verifier), "code_challenge_method" to "S256") + e.extra
+            "state" to state, "nonce" to nonce, "code_challenge" to Pkce.challenge(verifier), "code_challenge_method" to "S256") + e.extra
         return e.authUrl + (if ('?' in e.authUrl) "&" else "?") + form(q)
     }
 
@@ -69,6 +71,7 @@ class OidcFlow(
         if (pending == null) return SignInResult(null, "Sign-in was not started here")
         val p = Provider.entries.first { it.key == pending.getString("p") }
         if (params["state"] != pending.getString("s")) return SignInResult(null, "Sign-in answer did not match (state)")
+        if (now() - pending.optLong("ts", 0L) !in 0..PENDING_MAX_MS) return SignInResult(null, "Sign-in took too long. Start it again")
         params["error"]?.let { return SignInResult(null, "${p.label}: $it") }
         val code = params["code"] ?: return SignInResult(null, "No code returned")
         val c = configFor(p)
@@ -77,10 +80,12 @@ class OidcFlow(
             if (c.clientSecret.isNotBlank()) f["client_secret"] = c.clientSecret
             val tok = JSONObject(post(endpointsFor(p).tokenUrl, f))
             val claims = claims(tok.getString("id_token"))
+            if (claims.optString("nonce") != pending.optString("n", "\u0000")) return SignInResult(null, "Sign-in answer did not match (nonce)")
             val name = claims.optString("name").ifBlank { claims.optString("preferred_username") }.ifBlank { claims.optString("email").substringBefore('@') }.ifBlank { p.label + " user" }
             val email = claims.optString("email").ifBlank { claims.optString("preferred_username") }
             val avatar = claims.optString("picture").takeIf { it.startsWith("https://") }
             val target = pending.getString("t")
+            sink.ownerOf(p.label, email, target.ifEmpty { null })?.let { return SignInResult(null, "That ${p.label} account is already signed in on profile \u201c$it\u201d") }
             val id = if (target.isNotEmpty() && sink.hasProfile(target)) target else sink.addProfile(name)
             sink.setAccount(id, Account(p.label, name, email))
             tok.optString("refresh_token").takeIf { it.isNotEmpty() }?.let { vault.put("rt_$id", it) }
@@ -93,10 +98,13 @@ class OidcFlow(
         val claims = claims(idToken)
         val name = claims.optString("name").ifBlank { claims.optString("email").substringBefore('@') }.ifBlank { p.label + " user" }
         val email = claims.optString("email")
+        sink.ownerOf(p.label, email, targetProfile?.ifEmpty { null })?.let { return SignInResult(null, "That ${p.label} account is already signed in on profile \u201c$it\u201d") }
         val id = if (!targetProfile.isNullOrEmpty() && sink.hasProfile(targetProfile)) targetProfile else sink.addProfile(name)
         sink.setAccount(id, Account(p.label, name, email))
         SignInResult(id, "Signed in with ${p.label} as ${email.ifBlank { name }}", claims.optString("picture").takeIf { it.startsWith("https://") })
     } catch (e: Exception) { SignInResult(null, "Could not read the ${p.label} account") }
+
+    companion object { const val PENDING_MAX_MS = 10 * 60 * 1000L }
 
     fun signOut(profileId: String) { vault.remove("rt_$profileId"); sink.setAccount(profileId, null) }
 

@@ -11,6 +11,9 @@ interface BrowserEngine {
     /** Cookies, site storage, cache and form data of every profile. History and bookmarks are the UI's business. */
     fun clearBrowsingData()
 
+    /** False when the WebView cannot keep separate cookie jars per profile; then extra profiles must not be created. */
+    val supportsProfiles: Boolean get() = true
+
     /** Cookie header to send with a download for [url], or null. */
     fun cookiesFor(url: String, profile: String = Profiles.DEFAULT): String?
 
@@ -34,6 +37,13 @@ interface BrowserEngine {
 
     /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
     fun deletePrivateData()
+}
+
+/** Rules about creating profiles that depend on what the engine can isolate. */
+object ProfilePolicy {
+    /** A user-facing reason why a new profile must not be created, or null when it may be. */
+    fun createBlockedReason(supportsProfiles: Boolean): String? =
+        if (supportsProfiles) null else "This Android WebView cannot keep profiles apart, so extra profiles are off. Update Android System WebView to use them."
 }
 
 object Profiles {

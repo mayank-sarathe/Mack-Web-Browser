@@ -21,6 +21,7 @@ import javax.crypto.SecretKey
 class OidcFlowTest {
     private lateinit var server: ServerSocket
     private val key: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private var nonceOnFile = ""
     private var challengeOnFile = ""      // what /authorize "saw"
     private var tokenRequests = ArrayList<Map<String, String>>()
     private var idTokenClaims = """{"name":"Ada Lovelace","email":"ada@example.test","picture":"https://example.test/a.png"}"""
@@ -38,6 +39,8 @@ class OidcFlowTest {
         override fun hasProfile(id: String) = id in accounts
         override fun addProfile(name: String): String { val id = "p${++created}"; accounts[id] = null; return id }
         override fun setAccount(id: String, account: Account?) { accounts[id] = account }
+        override fun ownerOf(provider: String, email: String, except: String?) =
+            accounts.entries.firstOrNull { (k, a) -> k != except && a != null && a.provider == provider && a.email.equals(email, true) }?.key
     }
 
     private fun parse(q: String?) = (q ?: "").split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
@@ -57,7 +60,7 @@ class OidcFlowTest {
                     val form = parse(String(ByteArray(len).also { b -> var n = 0; while (n < len) n += inp.read(b, n, len - n) }, Charsets.UTF_8)); tokenRequests += form
                     val digest = java.security.MessageDigest.getInstance("SHA-256").digest((form["code_verifier"] ?: "").toByteArray(Charsets.US_ASCII))
                     val ok = form["code"] == "good-code" && Base64.getUrlEncoder().withoutPadding().encodeToString(digest) == challengeOnFile
-                    val body = if (ok) JSONObject().put("id_token", "${b64("{}")}.${b64(idTokenClaims)}.sig").put("refresh_token", "refresh-SECRET-123").put("access_token", "a").toString()
+                    val body = if (ok) JSONObject().put("id_token", "${b64("{}")}.${b64(JSONObject(idTokenClaims).put("nonce", nonceOnFile).toString())}.sig").put("refresh_token", "refresh-SECRET-123").put("access_token", "a").toString()
                         else """{"error":"invalid_grant"}"""
                     val bytes = body.toByteArray()
                     sock.getOutputStream().apply { write("HTTP/1.1 ${if (ok) "200 OK" else "400 Bad Request"}\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(bytes); flush() }
@@ -76,8 +79,8 @@ class OidcFlowTest {
     private fun browserVisits(url: String, code: String = "good-code", stateOverride: String? = null): Map<String, String> {
         val q = parse(URI(url).rawQuery)
         assertEquals("code", q["response_type"]); assertEquals("S256", q["code_challenge_method"]); assertEquals("client-123", q["client_id"])
-        assertEquals("mackdex-test://cb", q["redirect_uri"]); assertEquals("select_account", q["prompt"])
-        challengeOnFile = q["code_challenge"]!!
+        assertEquals("mackdex-test://cb", q["redirect_uri"]); assertEquals("select_account", q["prompt"]); assertTrue(q["nonce"]!!.length >= 16)
+        challengeOnFile = q["code_challenge"]!!; nonceOnFile = q["nonce"]!!
         return mapOf("code" to code, "state" to (stateOverride ?: q["state"]!!))
     }
 
@@ -108,6 +111,45 @@ class OidcFlowTest {
         assertNotNull(profiles.accounts[id])
         f.signOut(id)
         assertNull(profiles.accounts[id]); assertNull(vault.get("rt_$id"))
+    }
+
+    @Test fun sameAccountCannotSignInOnASecondProfile() {
+        val vault = MemVault(key); val profiles = MemProfiles(); val one = profiles.addProfile("One"); val two = profiles.addProfile("Two"); val f = flow(vault, profiles)
+        assertEquals(one, f.complete(browserVisits(f.begin(Provider.GOOGLE, one)!!)).profileId)
+        // second profile, same account: refused, nothing stored for it
+        val r = f.complete(browserVisits(f.begin(Provider.GOOGLE, two)!!))
+        assertNull(r.profileId); assertTrue(r.message, r.message.contains("already signed in"))
+        assertNull(profiles.accounts[two]); assertNull(vault.get("rt_$two")); assertNotNull(profiles.accounts[one])
+        // "new profile" for the same account is refused too, and creates nothing
+        val created = profiles.created
+        assertNull(f.complete(browserVisits(f.begin(Provider.GOOGLE, null)!!)).profileId); assertEquals(created, profiles.created)
+        // the owning profile can sign in again (re-consent), and idToken route obeys the same rule
+        assertEquals(one, f.complete(browserVisits(f.begin(Provider.GOOGLE, one)!!)).profileId)
+        val tok = "${b64("{}")}.${b64(idTokenClaims)}.sig"
+        assertNull(f.applyIdToken(Provider.GOOGLE, tok, two).profileId); assertNull(profiles.accounts[two])
+        assertEquals(one, f.applyIdToken(Provider.GOOGLE, tok, one).profileId)
+    }
+
+    @Test fun nonceMismatchAndStalePendingAreRejected() {
+        // provider answers with a different nonce than the one this sign-in sent
+        val f = flow(MemVault(key), MemProfiles())
+        val answer = browserVisits(f.begin(Provider.GOOGLE, null)!!); nonceOnFile = "someone-elses-nonce"
+        val r = f.complete(answer)
+        assertNull(r.profileId); assertTrue(r.message, r.message.contains("nonce"))
+        // an overlapping second sign-in replaces the first: the first redirect no longer matches
+        val p = MemProfiles(); val g = flow(MemVault(key), p)
+        val first = browserVisits(g.begin(Provider.GOOGLE, null)!!)
+        val second = browserVisits(g.begin(Provider.GOOGLE, null)!!)
+        assertNull(g.complete(first).profileId)
+        assertEquals(0, p.created)
+        // a redirect that arrives after the pending sign-in expired is refused
+        var clock = 1_000L
+        val h = OidcFlow({ ProviderConfig("client-123", "mackdex-test://cb") }, { Endpoints("$base/authorize", "$base/token", "openid email profile", mapOf("prompt" to "select_account")) }, MemVault(key), MemProfiles(), { clock })
+        val late = browserVisits(h.begin(Provider.GOOGLE, null)!!)
+        clock += OidcFlow.PENDING_MAX_MS + 1
+        val lr = h.complete(late)
+        assertNull(lr.profileId); assertTrue(lr.message, lr.message.contains("too long"))
+        assertNotNull(second)
     }
 
     @Test fun mismatchedStateIsRejectedWithoutContactingTheTokenEndpoint() {

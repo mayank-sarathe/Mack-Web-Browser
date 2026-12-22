@@ -288,3 +288,15 @@ Known limits / open items
 - PASS (Device): Sync now -> "Synced 2 bookmarks and 1 shortcuts with Google Drive". Unit: BookmarkSyncTest 14, plus 2 NewTabPrefs stamping tests.
 - NOT RUN: two devices, reorder of tiles (order is not synced), theme/palette/background sync (not included).
 - PRIVACY.md now describes Drive sync.
+
+## Auth/profile isolation cleanup
+- One Google account belongs to one profile: `ProfileBook.profileForAccount` + `AccountSink.ownerOf`, enforced in `OidcFlow.applyIdToken/complete` and `AccountScraper.apply` (a profile that already has an account keeps it).
+- One Google entry on the profile card: unsigned profile = the Android account sheet only (web Google row hidden, also in the "Connect an account" dialog); signed-in profile = optional "Sign in on Google web" only when no web session. `ProfileSession.signIn` is the single sign-in entry.
+- `AccountScraper` never probes Google pages when the account sheet is configured (`ScrapePolicy.skip`); delayed 600/3000/8000 ms reads abort on profile switch, Guest, or navigation (`ScrapePolicy.stillValid`).
+- PKCE: pending sign-in now carries an OIDC `nonce` (checked against the ID token) and expires after 10 minutes.
+- `BrowserEngine.supportsProfiles` / `ProfilePolicy`: extra profiles are refused with a toast when the WebView lacks MULTI_PROFILE.
+- Sign-out (`ProfileSession.signOutProfile`) clears account, photo, `rt_<id>`, web markers and that profile's cookies only. Cookie expiry now adds `Secure` so `__Secure-` cookies are really removed (NOT RUN on device).
+- Profile removal also clears `nt_*_<id>` keys (`NewTabPrefs.forget`).
+- Tests: 251 per variant, 0 failures. PASS (Device) on 99c68969: a fresh profile shows Not signed in with one Google entry and no account in Settings; google.com in it stamped nothing; Guest enter/exit left both profiles unchanged; test profile removed. Logcat: 0 FATAL EXCEPTION, 0 ANR. APK 13,156,704 bytes, zipalign -P 16 OK.
+- Open: once, Personal lost its Google account between two installs with no tap (cause not found; a restart and a reinstall afterwards kept it). The avatar photo was not re-fetched while the tablet was offline. NOT RUN: Sign out on device, Disconnect clearing Google cookies, Microsoft/Apple, a second Google account.
+- Screenshots (cropped, email redacted): docs/screenshots/profile-card-clean-signed-in.png, profile-2-isolated.png

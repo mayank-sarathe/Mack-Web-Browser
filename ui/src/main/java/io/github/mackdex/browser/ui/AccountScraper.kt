@@ -43,11 +43,19 @@ object WebIdentityParser {
     }
 }
 
+/** When the scraper may run, and whether a delayed read is still about the same profile and page. Pure, unit-tested. */
+object ScrapePolicy {
+    /** Google identity comes from the Android account sheet when that is configured, so its pages are never probed. */
+    fun skip(provider: WebProvider, googleNative: Boolean) = provider == WebProvider.GOOGLE && googleNative
+    fun stillValid(profileId: String, activeId: String, isGuest: Boolean, tabProvider: WebProvider?, provider: WebProvider) =
+        !isGuest && profileId == activeId && tabProvider == provider
+}
+
 /**
  * After a web sign-in, reads the signed-in name, email and photo that the provider's own page shows in its header and puts them on the
  * profile, so the toolbar avatar and the profile card show the real account. Read-only, once per page load, only for the active profile.
  */
-class AccountScraper(private val profiles: ProfileBook, private val accounts: AccountSessionManager, private val changed: () -> Unit) {
+class AccountScraper(private val profiles: ProfileBook, private val accounts: AccountSessionManager, private val googleNative: () -> Boolean = { false }, private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
 
     private val probe = """(function(){try{var o={};var h=location.hostname;
@@ -63,13 +71,15 @@ return JSON.stringify(o)}catch(x){return '{}'}})()"""
     fun pageLoaded(tab: EngineTab) {
         if (tab.isPrivate || profiles.isGuest) return
         val provider = WebIdentityParser.providerFor(tab.url) ?: return
+        if (ScrapePolicy.skip(provider, googleNative())) return
         val profileId = profiles.activeId
         if (accounts.state(profileId, provider) != WebSessionState.SESSION_ACTIVE) return
-        listOf(600L, 3000L, 8000L).forEach { delay -> main.postDelayed({ if (tab.url?.let { WebIdentityParser.providerFor(it) } == provider) read(tab, provider, profileId) }, delay) }
+        listOf(600L, 3000L, 8000L).forEach { delay -> main.postDelayed({ if (ScrapePolicy.stillValid(profileId, profiles.activeId, profiles.isGuest, tab.url?.let { WebIdentityParser.providerFor(it) }, provider)) read(tab, provider, profileId) }, delay) }
     }
 
     private fun read(tab: EngineTab, provider: WebProvider, profileId: String) {
         tab.evaluate(probe) { raw ->
+            if (profiles.activeId != profileId || profiles.isGuest) return@evaluate
             val json = try { JSONTokener(raw ?: "").nextValue() as? String } catch (_: Exception) { null }
             val id = WebIdentityParser.parse(provider, json) ?: return@evaluate
             main.post { apply(id, profileId) }
@@ -79,6 +89,9 @@ return JSON.stringify(o)}catch(x){return '{}'}})()"""
     private fun apply(id: WebIdentity, profileId: String) {
         val cur = profiles.all().firstOrNull { it.id == profileId } ?: return
         if (cur.account?.email == id.email && cur.account?.provider == id.provider.label && profiles.avatarFile(profileId).length() > 0) return
+        // An account belongs to one profile, and a profile that already has one keeps it: the page may show a different login.
+        if (cur.account != null && !(cur.account.provider == id.provider.label && cur.account.email.equals(id.email, true))) return
+        if (profiles.profileForAccount(id.provider.label, id.email, profileId) != null) return
         profiles.setAccount(profileId, Account(id.provider.label, id.name, id.email))
         changed()
         val url = id.avatarUrl ?: return

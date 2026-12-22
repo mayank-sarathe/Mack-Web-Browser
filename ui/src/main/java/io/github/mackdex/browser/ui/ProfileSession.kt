@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.view.View
 import androidx.core.content.edit
 import io.github.mackdex.browser.engine.BrowserEngine
+import io.github.mackdex.browser.engine.ProfilePolicy
 import io.github.mackdex.browser.shields.ShieldsRequestFilter
 
 /** What a profile change needs from the chrome. Set once by the composition root. */
@@ -32,7 +33,7 @@ class ProfileSession(
         private set
     var auth: AuthManager? = null
     /** Reads the signed-in name, email and photo from the provider's account page and puts them on the active profile. */
-    val scraper = AccountScraper(profiles, accounts) { listener.profileChanged(); listener.refreshSettings() }
+    val scraper = AccountScraper(profiles, accounts, { auth?.available(Provider.GOOGLE) == true }) { listener.profileChanged(); listener.refreshSettings() }
     private fun toast(t: String) = signals.toast(t)
 
     /** Bookmark sync with the signed-in Google account's private Drive folder. */
@@ -97,6 +98,23 @@ class ProfileSession(
         toast("Guest session. Nothing is saved.")
     }
 
+    /** The one identity sign-in: Google through the Android account sheet when configured, else the provider's browser flow. [newProfile] creates a profile for the account. */
+    fun signIn(prov: Provider, newProfile: Boolean) {
+        val target = if (newProfile || profiles.isGuest) null else profiles.activeId
+        val blocked = if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles) else null
+        if (blocked != null) toast(blocked)
+        else if (prov == Provider.GOOGLE && auth?.available(prov) == true) {
+            auth?.beginNativeGoogle(target) { id, msg -> if (id != null) { listener.profileChanged(); listener.refreshSettings() }; toast(msg.ifBlank { "Signed in" }) }
+        } else if (auth?.begin(prov, target) != true) toast("Could not open the ${prov.label} sign-in page") else toast("Finish signing in in your browser, then come back")
+    }
+
+    /** Signs one profile out: its account, photo, refresh token and web-session markers and cookies. No other profile is touched. */
+    fun signOutProfile(id: String) {
+        auth?.signOut(id)
+        profiles.setAccount(id, null); profiles.avatarFile(id).delete()
+        WebProvider.entries.forEach { accounts.disconnect(id, it) }
+    }
+
     fun removeProfile(id: String) {
         if (id == ProfileBook.DEFAULT) return
         val p = profiles.all().firstOrNull { it.id == id } ?: return
@@ -109,7 +127,7 @@ class ProfileSession(
                 BrowserStore(context, suffix).wipe()
                 prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
-                auth?.signOut(id)
+                auth?.signOut(id); newTabData?.forget(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 accounts.forget(id); profiles.remove(id); listener.refreshSettings(); toast(if (gone) "Profile removed" else "Profile removed (web data is cleared on next start)")
             }.show()
@@ -130,13 +148,15 @@ class ProfileSession(
         val col = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(4), kit.dp(16), 0) }
         col.addView(kit.text("Sign in once and Meet, Teams, Docs and Drive open already signed in for ${profiles.active.name}. Android keeps this browser\u2019s sessions apart from Gmail and other apps, and each profile has its own.", 13f, kit.mute))
         val dialog = kit.sheet("Connect an account", col, ok = "Skip", cancel = null) { true }
-        WebProvider.entries.forEach { p -> col.addView(kit.smallButton("Connect ${p.label} Account", primary = true) { dialog.dismiss(); connectWeb(p) },
+        val googleNative = auth?.available(Provider.GOOGLE) == true
+        WebProvider.entries.forEach { p -> col.addView(kit.smallButton(if (p == WebProvider.GOOGLE && googleNative) "Sign in with Google" else "Connect ${p.label} Account", primary = true) { dialog.dismiss(); if (p == WebProvider.GOOGLE && googleNative) signIn(Provider.GOOGLE, false) else connectWeb(p) },
             android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(40)).apply { topMargin = kit.dp(8) }) }
         dialog.show()
     }
 
     /** Creates a profile, switches to it and offers to connect an account. */
     fun addProfile(name: String) {
+        ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
         val p = profiles.add(name); switchProfile(p.id); offerConnect()
     }
 
@@ -154,13 +174,8 @@ class ProfileSession(
             onNewLocal = { kit.prompt("New local profile", "") { n -> addProfile(n) } },
             onGuest = { browseAsGuest() },
             onManage = { listener.openSettings(SettingsPage.Section.PROFILES) }, // mackdex://settings#profiles
-            onSignIn = { prov, newProfile ->
-                val target = if (newProfile || profiles.isGuest) null else profiles.activeId
-                if (prov == Provider.GOOGLE && auth?.available(prov) == true) {
-                    auth?.beginNativeGoogle(target) { id, msg -> if (id != null) { listener.profileChanged(); listener.refreshSettings() }; toast(msg.ifBlank { "Signed in" }) }
-                } else if (auth?.begin(prov, target) != true) toast("Could not open the ${prov.label} sign-in page") else toast("Finish signing in in your browser, then come back")
-            },
-            onSignOut = { val id = profiles.activeId; auth?.signOut(id); listener.profileChanged(); listener.refreshSettings(); toast("Signed out. This profile is local again") },
+            onSignIn = { prov, newProfile -> signIn(prov, newProfile) },
+            onSignOut = { val id = profiles.activeId; signOutProfile(id); listener.profileChanged(); listener.refreshSettings(); toast("Signed out. This profile is local again") },
             onConnectWeb = { connectWeb(it) },
             onDisconnectWeb = { p -> accounts.disconnect(profiles.activeId, p); listener.profileChanged(); toast("${p.label} signed out of this profile only") },
             onTile = { when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } },

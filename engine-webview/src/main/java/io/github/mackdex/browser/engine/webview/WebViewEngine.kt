@@ -47,6 +47,8 @@ class WebViewEngine(
         } catch (e: IllegalStateException) { /* still in use: emptied above; the next start deletes it */ }
     }
 
+    override val supportsProfiles: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+
     override val webAuthenticationStatus: String by lazy { Hardening.webAuthenticationStatus(context) }
 
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab =
@@ -103,8 +105,9 @@ class WebViewEngine(
             // Domain cookies (.example.com) and host-only cookies are different entries: expire both spellings, on every parent domain.
             val domains = host.split('.').let { p -> (0 until p.size - 1).map { p.drop(it).joinToString(".") } }
             for (n in names) {
-                cm.setCookie(url, "$n=; Max-Age=0; Path=/")
-                for (d in domains) cm.setCookie(url, "$n=; Max-Age=0; Path=/; Domain=$d")
+                // "Secure" is required to overwrite __Secure- cookies (and is valid for every https URL here).
+                cm.setCookie(url, "$n=; Max-Age=0; Path=/; Secure")
+                for (d in domains) cm.setCookie(url, "$n=; Max-Age=0; Path=/; Domain=$d; Secure")
             }
         }
         cm.flush()

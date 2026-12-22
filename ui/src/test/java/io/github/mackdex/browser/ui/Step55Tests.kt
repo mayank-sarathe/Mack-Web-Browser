@@ -39,3 +39,18 @@ class StartPageBackgroundTest {
     @Test fun everyMeetingTileCarriesAnIconPlaceholder() = assertEquals(7, Regex("\\{\\{mark:[a-z]+\\}\\}").findAll(html).count())
     @Test fun addShortcutClosesTheDrawerFirst() = assertTrue(html.contains("function(){drawer(false);openDlg(-1)}"))
 }
+
+class ScrapePolicyTest {
+    @Test fun googleIsNeverProbedWhenTheAccountSheetIsConfigured() {
+        assertTrue(ScrapePolicy.skip(WebProvider.GOOGLE, googleNative = true))
+        assertFalse(ScrapePolicy.skip(WebProvider.GOOGLE, googleNative = false))
+        assertFalse(ScrapePolicy.skip(WebProvider.MICROSOFT, googleNative = true))
+    }
+    @Test fun delayedReadAbortsWhenProfileGuestOrPageChanged() {
+        assertTrue(ScrapePolicy.stillValid("p1", "p1", false, WebProvider.MICROSOFT, WebProvider.MICROSOFT))
+        assertFalse(ScrapePolicy.stillValid("p1", "p2", false, WebProvider.MICROSOFT, WebProvider.MICROSOFT))   // switched profile
+        assertFalse(ScrapePolicy.stillValid("p1", "p1", true, WebProvider.MICROSOFT, WebProvider.MICROSOFT))    // entered guest
+        assertFalse(ScrapePolicy.stillValid("p1", "p1", false, null, WebProvider.MICROSOFT))                     // tab navigated away or closed
+        assertFalse(ScrapePolicy.stillValid("p1", "p1", false, WebProvider.APPLE, WebProvider.MICROSOFT))
+    }
+}

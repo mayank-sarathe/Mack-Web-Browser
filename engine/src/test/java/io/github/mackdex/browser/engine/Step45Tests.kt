@@ -60,6 +60,19 @@ class BookmarksBarBudgetTest {
 class NewTabPrefsTest {
     private class Mem : KeyValue { val m = HashMap<String, String>(); override fun get(key: String) = m[key]; override fun put(key: String, value: String?) { if (value == null) m.remove(key) else m[key] = value } }
 
+    @Test fun extraProfilesAreBlockedWhenTheWebViewCannotIsolateThem() {
+        assertNull(ProfilePolicy.createBlockedReason(true))
+        assertTrue(ProfilePolicy.createBlockedReason(false)!!.contains("cannot keep profiles apart"))
+    }
+
+    @Test fun forgetRemovesEveryKeyOfOneProfileOnly() {
+        val kv = Mem(); val p = NewTabPrefs(kv)
+        p.setPalette("a", Palettes.all.first().id); p.setShortcuts("a", listOf(Shortcut("X", "https://x.test/")), 1L); p.setShortcuts("a", emptyList(), 2L)
+        p.setShortcuts("b", listOf(Shortcut("Y", "https://y.test/")), 1L)
+        p.forget("a")
+        assertTrue(kv.m.keys.none { it.endsWith("_a") }); assertTrue(kv.m.keys.any { it.endsWith("_b") })
+    }
+
     @Test fun shortcutEditsAreStampedForSync() {
         val p = NewTabPrefs(Mem())
         p.setShortcuts("a", listOf(Shortcut("One", "https://one.test"), Shortcut("Two", "https://two.test")), now = 100)

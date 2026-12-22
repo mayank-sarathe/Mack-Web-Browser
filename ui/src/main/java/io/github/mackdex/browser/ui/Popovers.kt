@@ -180,14 +180,17 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         col.addView(head)
 
         // Sign in / connected accounts
-        if (!book.isGuest && web != null) {
+        // One Google entry only: with the Android account sheet configured, an unsigned profile gets that row below and no web Google row.
+        val googleNative = auth?.available(Provider.GOOGLE) == true
+        val webList = WebProvider.entries.filter { !(it == WebProvider.GOOGLE && googleNative && acct == null && web?.state(a.id, it) != WebSessionState.SESSION_ACTIVE) }
+        if (!book.isGuest && web != null && webList.isNotEmpty()) {
             val connected = WebProvider.entries.filter { web.state(a.id, it) == WebSessionState.SESSION_ACTIVE }
             col.addView(kit.section(if (connected.isEmpty()) "Sign in" else "Accounts"))
             val box = kit.card()
-            WebProvider.entries.forEachIndexed { i, p ->
+            webList.forEachIndexed { i, p ->
                 val on = p in connected
                 val trailing: View? = if (on) kit.smallButton("Disconnect", danger = true) { dismiss(); act.onDisconnectWeb(p) } else null
-                val r = kit.row(providerBadge(p, 32), if (on) "${p.label} account" else "Sign in with ${p.label}", if (on) "Signed in · stays in this profile" else "Opens ${p.label}\u2019s sign-in page here", trailing) { dismiss(); act.onConnectWeb(p) }
+                val r = kit.row(providerBadge(p, 32), if (on) "${p.label} account" else if (p == WebProvider.GOOGLE && googleNative) "Sign in on Google web" else "Sign in with ${p.label}", if (on) "Signed in · stays in this profile" else if (p == WebProvider.GOOGLE && googleNative) "Optional: Gmail, Meet and Docs open signed in here" else "Opens ${p.label}\u2019s sign-in page here", trailing) { dismiss(); act.onConnectWeb(p) }
                 if (on) ((r.getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView)?.setTextColor(kit.ok)
                 if (i > 0) box.addView(kit.hairline(56)); box.addView(r)
             }
@@ -228,13 +231,13 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
 
         // Native identity sign-in: only when a client ID is configured
         val anyIdentity = Provider.entries.any { auth?.available(it) == true }
-        if (anyIdentity) {
-            col.addView(kit.section(if (acct == null) "Sign in with Android" else "Another account"))
+        if (anyIdentity && acct == null) {
+            col.addView(kit.section("Sign in with Android"))
             val accts = kit.card()
             val ready = Provider.entries.filter { auth?.available(it) == true }
             ready.forEachIndexed { i, p ->
                 val wp = WebProvider.entries.first { it.label == p.label }
-                accts.addView(kit.row(providerBadge(wp, 32), "Continue with ${p.label}", "Android account sheet", null) { dismiss(); act.onSignIn(p, acct != null || book.isGuest) })
+                accts.addView(kit.row(providerBadge(wp, 32), "Continue with ${p.label}", "Android account sheet", null) { dismiss(); act.onSignIn(p, false) })
                 if (i < ready.lastIndex) accts.addView(kit.hairline(56))
             }
             col.addView(accts)

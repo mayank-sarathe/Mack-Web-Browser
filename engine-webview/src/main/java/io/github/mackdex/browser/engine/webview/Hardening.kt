@@ -16,6 +16,12 @@ internal object Hardening {
             ProfileStore.getInstance().getOrCreateProfile(profile)
             WebViewCompat.setProfile(webView, profile)
         }
+        // Do not tell sites which app embeds the WebView (X-Requested-With: <package>).
+        // Verified on WebView 159 (Redmi Pad Pro): REQUESTED_WITH_HEADER_ALLOW_LIST is reported unsupported, so the header
+        // is still sent there. Where a WebView supports it, this stops the header going to any origin.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+            runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(webView.settings, emptySet()) }
+        }
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

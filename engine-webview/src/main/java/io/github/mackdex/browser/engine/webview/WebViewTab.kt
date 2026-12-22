@@ -59,6 +59,8 @@ internal class WebViewTab(
         private set
     private var currentUrl: String = UrlPolicy.BLANK
     private var currentTitle: String = ""
+    override var favicon: Bitmap? = null
+        private set
     private var destroyed = false
     private var errorUrl: String? = null
     private var downgradeOffer: String? = null
@@ -253,7 +255,7 @@ internal class WebViewTab(
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             progress = 0
             replyProxies.clear() // proxies belong to the previous page
-            filter.onNavigation(id, url.orEmpty())
+            this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
             if (url != null && !url.startsWith(HOME_BASE) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
             url?.let { updateUrl(it) }
             listener.onPageStarted(this@WebViewTab, url.orEmpty())
@@ -305,6 +307,11 @@ internal class WebViewTab(
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress = newProgress
             listener.onProgressChanged(this@WebViewTab, newProgress)
+        }
+
+        override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+            favicon = icon
+            listener.onFaviconChanged(this@WebViewTab)
         }
 
         override fun onReceivedTitle(view: WebView, title: String?) {

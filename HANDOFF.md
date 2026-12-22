@@ -24,9 +24,21 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
   `io.github.mackdex.extra.LAYOUT` (`bar_dock|centered|classic|shelf`) if MackDex ever sends it; otherwise Automatic = Windows 11.
 - Product layer: Meetings hub, bookmarks, history, downloads manager, userscripts, per-site permissions, private tabs, file chooser,
   fullscreen, find, zoom 50-200 %, reader mode, clear data.
+- **UI polish pass (this commit):** favicons (page icon, else coloured letter badge) in the strip, vertical tabs and switcher; tab
+  switcher cards with cached thumbnails (`PixelCopy` of the visible tab on page load, on leaving it and when the switcher opens;
+  360 px wide, 6 MB LRU, halved on `TRIM_MEMORY_UI_HIDDEN`+, emptied with the sleep call on critical/background trim); omnibox with
+  focus ring, progress line along its bottom edge and green/amber lock; per-style surfaces and hairlines (`ChromeStyle`); ripple/hover
+  feedback on toolbar buttons; Shields card (big counter, segmented Standard/Strict/Off, per-site Desktop and Pop-up switches, blocked
+  today); new start page (search, 7 meeting tiles, favorites from bookmarks, trackers blocked today, dark mode aware); vertical tabs
+  collapse to an icon rail with a width animation; split view has a drag grabber (30-70 %) and an accent bar on the active pane.
+  Screenshots: `docs/screenshots/`. `X-Requested-With`: `REQUESTED_WITH_HEADER_ALLOW_LIST` is **unsupported on WebView 159**
+  (checked on device), so the header is still sent; the call is kept behind the feature check for newer WebViews.
+- Recommended filter lists, **not downloaded, awaiting approval**: EasyList `https://easylist.to/easylist/easylist.txt` (about 2.5 MB)
+  and EasyPrivacy `https://easylist.to/easylist/easyprivacy.txt` (about 1.3 MB). Sizes are from memory, not measured. Licence: GPLv3+ or
+  CC BY-SA 3.0. Packed as assets they would add about 1 MB compressed to the APK, plus memory when loaded into adblock-rust.
 - Not done / untested: real portrait rotation and small floating windows (device could not be resized, see matrix), consent-guard
   timing, external-browser fallback, Android Autofill service, page thumbnails in the tab switcher (text cards), full EasyList.
-- APK: 10,531,207 bytes (baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64 stored uncompressed for 16 KB alignment).
+- APK: 10,548,951 bytes (10,531,207 before the polish pass; baseline 1,097,247; native libs 4,765,648 arm64 + 4,652,928 x86_64, stored uncompressed for 16 KB alignment).
 
 ## Decisions (made 2026-12-22)
 - **Engine: system WebView, hardened**, behind a `BrowserEngine` interface so GeckoView can be added later.

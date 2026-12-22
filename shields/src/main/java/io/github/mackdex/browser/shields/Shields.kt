@@ -47,6 +47,23 @@ class SiteShields(context: Context) {
 class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShields(context), private val engine: FilterEngine = AdblockEngine.fromAssets(context) ?: HostListEngine.fromAssets(context)) : RequestFilter {
     private val blocked = ConcurrentHashMap<Int, AtomicInteger>()
     private val stripped = AtomicInteger()
+    private val stats = context.getSharedPreferences("shield_stats", Context.MODE_PRIVATE)
+    private val today = AtomicInteger(if (stats.getString("day", "") == day()) stats.getInt("count", 0) else 0)
+    private var lastSave = 0L
+
+    private fun day() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+
+    /** Requests blocked since local midnight, kept across restarts. */
+    fun blockedToday(): Int {
+        if (stats.getString("day", "") != day()) { today.set(0); stats.edit().putString("day", day()).putInt("count", 0).apply() }
+        return today.get()
+    }
+
+    private fun countToday() {
+        val n = today.incrementAndGet()
+        val now = System.currentTimeMillis()
+        if (now - lastSave > 5000) { lastSave = now; stats.edit().putString("day", day()).putInt("count", n).apply() }
+    }
 
     val engineName: String get() = engine.name
     fun blockedCount(tabId: Int): Int = blocked[tabId]?.get() ?: 0
@@ -76,7 +93,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         val third = registrable(host) != registrable(pageHost)
         if (!third || isMeetingHost(host)) return false
         val hit = engine.matches(url, host, pageHost, third, mode == ShieldsMode.STRICT)
-        if (hit) blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet()
+        if (hit) { blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday() }
         return hit
     }
 

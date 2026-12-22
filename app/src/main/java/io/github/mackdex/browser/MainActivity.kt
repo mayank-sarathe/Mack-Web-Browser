@@ -82,7 +82,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = browser.handleKey(event) || super.dispatchKeyEvent(event)
-    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) browser.sleepBackgroundTabs() }
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); browser.onTrimMemory(level) }
     override fun onPause() { browser.onPause(); super.onPause() }
     override fun onResume() { super.onResume(); browser.onResume() }
     override fun onDestroy() { browser.destroy(); super.onDestroy() }

@@ -52,6 +52,7 @@ enum class LoadError { NETWORK, TLS, CRASHED }
 interface TabListener {
     fun onUrlChanged(tab: EngineTab, url: String)
     fun onTitleChanged(tab: EngineTab, title: String)
+    fun onFaviconChanged(tab: EngineTab) {}
     fun onProgressChanged(tab: EngineTab, progress: Int)
     fun onNavigationStateChanged(tab: EngineTab)
     fun onLoadError(tab: EngineTab, failingUrl: String?, error: LoadError)
@@ -102,6 +103,9 @@ interface EngineTab {
     val desktopMode: Boolean
     val isErrorPage: Boolean
     val isPrivate: Boolean
+
+    /** The page's icon once the page has reported one, else null. */
+    val favicon: android.graphics.Bitmap?
 
     /** A sleeping tab has no WebView running; [view] must be re-added to its parent after [wake]. */
     val isSleeping: Boolean

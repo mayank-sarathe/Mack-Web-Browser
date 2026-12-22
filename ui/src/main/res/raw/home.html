@@ -2,53 +2,92 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Meetings home</title>
 <style>
-  body{font-family:sans-serif;margin:0;background:#f6f7fb;color:#1f2430}
-  main{max-width:720px;margin:0 auto;padding:48px 24px}
-  h1{margin:0 0 4px;font-size:30px} p.sub{margin:0 0 28px;color:#566}
-  .card{background:#fff;border:1px solid #dde1ea;border-radius:12px;padding:18px 20px;margin-bottom:22px}
-  .card h2{margin:0 0 4px;font-size:17px} .card p{margin:0 0 12px;color:#566;font-size:14px}
-  input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #c9cfdb;border-radius:8px;font-size:15px}
-  button{margin:10px 8px 0 0;padding:9px 18px;border:1px solid #2f6bff;border-radius:8px;font-size:14px;background:#2f6bff;color:#fff}
-  button.alt{background:#fff;color:#2f6bff}
-  h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#667;margin:26px 0 8px}
-  a.svc{display:block;background:#fff;border:1px solid #dde1ea;border-radius:10px;padding:13px 16px;margin-bottom:8px;color:inherit;text-decoration:none}
-  a.svc b{display:block} a.svc span{font-size:13px;color:#667}
-  .status{display:flex;gap:10px;flex-wrap:wrap} .pill{background:#fff;border:1px solid #dde1ea;border-radius:99px;padding:6px 14px;font-size:13px}
-  .ok{color:#137333} .no{color:#b3261e}
+  :root{--bg:#f4f5fa;--card:#fff;--line:#e1e4ee;--ink:#1c2030;--mute:#6a7288;--acc:#2f6bff;--shadow:0 1px 2px rgba(20,30,60,.06),0 6px 18px rgba(20,30,60,.05)}
+  @media (prefers-color-scheme:dark){:root{--bg:#14161d;--card:#1d2029;--line:#2c3040;--ink:#eceef6;--mute:#98a0b8;--shadow:none}}
+  *{box-sizing:border-box} html{-webkit-tap-highlight-color:transparent}
+  body{font:15px/1.45 system-ui,-apple-system,Roboto,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+  main{max-width:880px;margin:0 auto;padding:clamp(24px,7vh,72px) 24px 48px}
+  .brand{display:flex;align-items:center;justify-content:center;gap:10px;font-size:28px;font-weight:650;letter-spacing:-.02em;margin-bottom:22px}
+  .brand i{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#2f6bff,#8b5cf6 55%,#ef4444);display:inline-block}
+  form.search{max-width:640px;margin:0 auto 6px;position:relative}
+  form.search input{width:100%;height:52px;border-radius:26px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 22px;font-size:16px;box-shadow:var(--shadow);outline:none;transition:border-color .15s,box-shadow .15s}
+  form.search input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(47,107,255,.22)}
+  .sub{text-align:center;color:var(--mute);margin:10px 0 30px;font-size:13px}
+  h3{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin:30px 4px 10px;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+  a.tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px 12px;background:var(--card);border:1px solid var(--line);border-radius:16px;color:inherit;text-decoration:none;box-shadow:var(--shadow);transition:transform .12s,border-color .12s}
+  a.tile:hover{border-color:var(--acc);transform:translateY(-1px)} a.tile:active{transform:scale(.97)}
+  .ico{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:19px}
+  a.tile b{font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  a.tile span{font-size:11px;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:-6px}
+  .join{display:flex;gap:8px;max-width:640px;margin:0 auto}
+  .join input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font-size:15px;outline:none}
+  .join input:focus{border-color:var(--acc)}
+  button{height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--acc);background:var(--acc);color:#fff;font-size:14px;font-weight:600}
+  button.alt{background:var(--card);color:var(--acc)} button:active{opacity:.85}
+  .stats{display:flex;gap:12px;flex-wrap:wrap}
+  .stat{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}
+  .stat b{display:block;font-size:26px;letter-spacing:-.02em} .stat span{color:var(--mute);font-size:12px}
+  .pill{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 13px;font-size:12px;margin:0 6px 6px 0}
+  .ok{color:#1a8f4c}.no{color:#c43b30}
+  .empty{color:var(--mute);font-size:13px;padding:6px 4px}
 </style></head>
 <body><main>
-  <h1>Meetings home</h1>
-  <p class="sub">Open meeting links in this browser. Links from Meet, Teams, Zoom and the rest arrive here.</p>
-  <div class="card">
-    <h2>Join with a link</h2><p>Opens in this tab.</p>
-    <input id="link" type="text" inputmode="url" placeholder="Paste a meeting link" autocomplete="off">
-    <button id="join">Join</button><button id="paste" class="alt">Paste</button>
+  <div class="brand"><i></i>MackDex Browser</div>
+  <form class="search" id="sf"><input id="q" type="text" inputmode="url" placeholder="Search or enter address" autocomplete="off" autocapitalize="off"></form>
+  <p class="sub">Private by default. Links from Meet, Teams, Zoom and the rest open here.</p>
+
+  <h3>Meetings</h3>
+  <div class="grid">
+    <a class="tile" href="https://meet.google.com/new"><div class="ico" style="background:#1a8f4c">M</div><b>Google Meet</b><span>New meeting</span></a>
+    <a class="tile" href="https://teams.microsoft.com/"><div class="ico" style="background:#5059c9">T</div><b>Teams</b><span>teams.microsoft.com</span></a>
+    <a class="tile" href="https://zoom.us/join"><div class="ico" style="background:#2d8cff">Z</div><b>Zoom</b><span>Join a meeting</span></a>
+    <a class="tile" href="https://discord.com/app"><div class="ico" style="background:#5865f2">D</div><b>Discord</b><span>discord.com</span></a>
+    <a class="tile" href="https://meeting.zoho.in/"><div class="ico" style="background:#e42527">Zo</div><b>Zoho Meeting</b><span>meeting.zoho.in</span></a>
+    <a class="tile" href="https://web.webex.com/"><div class="ico" style="background:#07c160">W</div><b>Webex</b><span>web.webex.com</span></a>
+    <a class="tile" href="https://meet.jit.si/"><div class="ico" style="background:#1d76ba">J</div><b>Jitsi Meet</b><span>meet.jit.si</span></a>
   </div>
-  <h3>Open on the web</h3>
-  <a class="svc" href="https://meet.google.com/new"><b>Google Meet, new meeting</b><span>meet.google.com/new</span></a>
-  <a class="svc" href="https://teams.microsoft.com/"><b>Microsoft Teams</b><span>teams.microsoft.com</span></a>
-  <a class="svc" href="https://zoom.us/join"><b>Zoom, join a meeting</b><span>zoom.us/join</span></a>
-  <a class="svc" href="https://meet.jit.si/"><b>Jitsi Meet</b><span>meet.jit.si</span></a>
-  <a class="svc" href="https://web.webex.com/"><b>Webex</b><span>web.webex.com</span></a>
+  <h3>Join with a link</h3>
+  <div class="join"><input id="link" type="text" inputmode="url" placeholder="Paste a meeting link" autocomplete="off"><button id="join">Join</button><button id="paste" class="alt">Paste</button></div>
+
+  <h3>Favorites</h3>
+  <div class="grid" id="fav"><div class="empty">Star a page and it shows up here.</div></div>
+
+  <h3>Privacy today</h3>
+  <div class="stats"><div class="stat"><b id="blocked">0</b><span>trackers and ads blocked today</span></div><div class="stat"><b>GPC</b><span>Global Privacy Control sent</span></div></div>
   <h3>This device</h3>
-  <div class="status"><span class="pill" id="cam">Camera: checking</span><span class="pill" id="mic">Microphone: checking</span><span class="pill" id="helper">MackDex: checking</span></div>
+  <div><span class="pill" id="cam">Camera: checking</span><span class="pill" id="mic">Microphone: checking</span><span class="pill" id="helper">MackDex: checking</span></div>
 </main>
 <script>
   var b = window.mackdexHome;
   function say(id, text, ok){ var e=document.getElementById(id); e.textContent=text; e.className='pill '+(ok?'ok':'no'); }
+  var COLORS=['#2f6bff','#8b5cf6','#e0561f','#0e9aa7','#c2417a','#5b8a1d'];
+  function fav(list){
+    var g=document.getElementById('fav'); if(!list||!list.length) return; g.innerHTML='';
+    list.forEach(function(e,i){
+      var host=''; try{host=new URL(e.u).hostname.replace(/^www\./,'')}catch(x){}
+      var a=document.createElement('a'); a.className='tile'; a.href=e.u;
+      var ic=document.createElement('div'); ic.className='ico'; ic.style.background=COLORS[i%COLORS.length]; ic.textContent=(host[0]||'?').toUpperCase();
+      var t=document.createElement('b'); t.textContent=e.t||host; var s=document.createElement('span'); s.textContent=host;
+      a.appendChild(ic); a.appendChild(t); a.appendChild(s); g.appendChild(a);
+    });
+  }
   if (b) {
     b.onmessage = function(ev){
       var m = JSON.parse(ev.data);
       if (m.type === 'status') {
-        say('cam', 'Camera: ' + (m.camera ? 'allowed' : 'asks when a site needs it'), m.camera);
-        say('mic', 'Microphone: ' + (m.mic ? 'allowed' : 'asks when a site needs it'), m.mic);
-        var h = {ready:['MackDex: connected (screen sharing needs its switch on)',true], missing:['MackDex: not installed',false], untrusted:['MackDex: signed with a different key',false]}[m.helper] || ['MackDex: unknown',false];
+        say('cam', 'Camera: ' + (m.camera ? 'allowed' : 'asks when needed'), m.camera);
+        say('mic', 'Microphone: ' + (m.mic ? 'allowed' : 'asks when needed'), m.mic);
+        var h = {ready:['MackDex: connected',true], missing:['MackDex: not installed',false], untrusted:['MackDex: different signing key',false]}[m.helper] || ['MackDex: unknown',false];
         say('helper', h[0], h[1]);
+        document.getElementById('blocked').textContent = m.blockedToday || 0;
+        fav(m.bookmarks);
       } else if (m.type === 'paste') { document.getElementById('link').value = m.text; }
     };
     b.postMessage('status');
     document.getElementById('join').onclick = function(){ var v=document.getElementById('link').value.trim(); if (v) b.postMessage('open:' + v); };
     document.getElementById('paste').onclick = function(){ b.postMessage('paste'); };
     document.getElementById('link').addEventListener('keydown', function(e){ if (e.key === 'Enter') document.getElementById('join').click(); });
+    document.getElementById('sf').addEventListener('submit', function(e){ e.preventDefault(); var v=document.getElementById('q').value.trim(); if (v) b.postMessage('open:' + v); });
   }
 </script></body></html>

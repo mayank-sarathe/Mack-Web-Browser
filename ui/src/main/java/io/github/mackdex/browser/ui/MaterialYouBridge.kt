@@ -18,9 +18,16 @@ class MaterialYouBridge(
     private val resolve: (String) -> String,
     private val ui: android.os.Handler,
     private val bookmarksChanged: () -> Unit,
+    private val newTab: NewTabController,
 ) {
     fun handle(tab: EngineTab, message: String): Boolean {
         when {
+            message == "my" -> newTab.pushMy(tab)
+            message.startsWith("engine:set:") -> {
+                val id = message.removePrefix("engine:set:")
+                if (search.all().any { it.id == id }) search.defaultId = id
+                newTab.pushMy(tab)
+            }
             message.startsWith("bm:") -> {
                 val reply = bookmarks.handle(message.removePrefix("bm:"))
                 if (message.contains("\"op\":\"create\"") || message.contains("\"op\":\"remove\"") || message.contains("\"op\":\"update\"")) bookmarksChanged()

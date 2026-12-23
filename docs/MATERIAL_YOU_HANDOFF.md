@@ -104,3 +104,5 @@ Reading: the extension's weather slot (greeting, humidity, location, weather blo
 | 5 | Full end-to-end live matrix (Material You, Classic, Desktop, Mobile, with/without MackDex, Screen Share, Accounts, remaining MACKDEX_CONTRACT.md items) | Every item PASS, FIXED or BLOCKED (exact reason); fresh metrics and SHA-256; clean device state; STOP before tagging |
 
 Status note: the work of the earlier session already covers most of roadmap Parts 1 and 2 (commits fee940f, 5c4d38a, 296dbfa, a8543a3, 4dea8fa, 67b4f30). Each still needs the exit gate re-confirmed when its prompt arrives. Part 3 starts from the vendored-assets approach in section 5.
+
+Part 4 status: COMPLETE. Privacy Stats and Meetings slots, shortcut/engine/theme binding and the lookalike deletion are in; details, metrics and the live matrix are in HANDOFF.md ("Remote-access Part 4 of 5"). Part 5 (full end-to-end matrix, then stop before tagging) is next.

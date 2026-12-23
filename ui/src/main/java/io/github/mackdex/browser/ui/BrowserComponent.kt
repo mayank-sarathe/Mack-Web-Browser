@@ -8,6 +8,7 @@ import io.github.mackdex.browser.engine.OpenTab
 import io.github.mackdex.browser.engine.OpenTabsSource
 import io.github.mackdex.browser.engine.PageEntry
 import io.github.mackdex.browser.engine.HomePageTarget
+import io.github.mackdex.browser.screenshare.FrameClient
 import io.github.mackdex.browser.engine.UrlPolicy
 import android.content.Context
 import android.view.View
@@ -188,7 +189,11 @@ class BrowserComponent(
             .also { view.tabListener = it }
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() })
+            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() }, newTab)
+        newTab.myState = {
+            val helper = if (!FrameClient.isMackDexInstalled(context)) "missing" else if (!FrameClient.isMackDexTrusted(context)) "untrusted" else "ready"
+            MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)
+        }
         layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html()) } } }
         tabs.hooks = view
         profileSession.listener = view

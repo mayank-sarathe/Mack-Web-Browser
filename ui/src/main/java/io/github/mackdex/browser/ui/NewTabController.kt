@@ -76,7 +76,7 @@ class NewTabController(
             message.startsWith("sc:") -> shortcut(profile, message.removePrefix("sc:"))
             else -> return false
         }
-        push(tab); return true
+        push(tab); if (tab.url == UrlPolicy.BLANK) pushMy(tab); return true
     }
 
     /** A new icon for [host] reached the store: every open start page swaps its letter tile for the real icon. */
@@ -87,7 +87,12 @@ class NewTabController(
     }
 
     /** Something outside the drawer (Settings) changed a layout choice: every open start page redraws its controls. */
-    fun pushAll(tabs: List<EngineTab>) = tabs.filter { it.url == UrlPolicy.BLANK }.forEach { push(it) }
+    fun pushAll(tabs: List<EngineTab>) = tabs.filter { it.url == UrlPolicy.BLANK }.forEach { push(it); pushMy(it) }
+
+    /** The Material You page asked for its state, or something changed that it shows. */
+    fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().toString())
+    /** Set by the composition root: builds the full `my` message ([MyState.build]). */
+    var myState: () -> JSONObject = { JSONObject().put("type", "my") }
 
     private fun push(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, json().put("type", "newtab").toString())
 
@@ -95,6 +100,11 @@ class NewTabController(
         val j = try { JSONObject(payload) } catch (_: Exception) { return }
         val list = data.shortcuts(profile).toMutableList()
         val i = j.optInt("i", -1)
+        if (j.optString("op") == "set") { // the Material You page sends its whole list after any add, edit, delete or reorder
+            val arr = j.optJSONArray("list") ?: return
+            val fresh = ShortcutSync.fromPage(arr)
+            data.setShortcuts(profile, fresh); return
+        }
         if (j.optString("op") == "del") { if (i in list.indices) list.removeAt(i); data.setShortcuts(profile, list); return }
         val url = UrlPolicy.resolveInput(j.optString("url").trim())
         if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast("That does not look like a web address"); return }

@@ -142,6 +142,21 @@ class MaterialYouTest {
         assertTrue(text("LICENSE").contains("GNU GENERAL PUBLIC LICENSE")); assertTrue(text("style.css").contains("@font-face"))
     }
 
+    // ---- Part 4: slots bound, lookalike gone ----
+    @Test fun slotsAreFilledByTheMackDexLayerAndLoaded() {
+        val html = text("index.html"); val js = text("scripts/my-mackdex.js")
+        assertTrue(html.contains("scripts/my-mackdex.js")); assertTrue(html.contains("my-mackdex.css"))
+        listOf("mackdexStatsSlot", "mackdexMeetingsSlot", "Join with a link", "Standalone mode", "MackDex IPC ready", "Privacy Stats", "engine:set:", "privacy:", "meetings:", "sc:").forEach { assertTrue(it, js.contains(it)) }
+        assertFalse(js.contains("fetch(") || js.contains("http://") || js.contains("backdrop-filter"))
+        assertFalse(text("my-mackdex.css").contains("backdrop-filter"))                       // flat tonal surfaces, no frosted glass
+    }
+
+    @Test fun oldFromScratchLookalikeIsGoneFromClassic() {
+        val home = File("src/main/res/raw/home.html").readText()
+        listOf(":root.my", "myonly", "myhead", "id=\"gcard\"", "GAPPS", "gstatic.com", "s2/favicons").forEach { assertFalse(it, home.contains(it)) }
+        assertTrue(home.contains("id=\"mys\""))                                              // the Classic / Material You switch stays
+    }
+
     // ---- Classic is untouched ----
     @Test fun classicHomeStillHasItsDrawerAndBridge() {
         val home = File("src/main/res/raw/home.html").readText()

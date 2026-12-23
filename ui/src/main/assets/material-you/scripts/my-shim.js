@@ -22,6 +22,9 @@
     })();
 
     // ---- request/reply plumbing ----
+    var listeners = [];
+    window.mackdexSend = send;
+    window.mackdexOn = function (fn) { listeners.push(fn); };
     var pending = {}, nextId = 1, suggestWait = null, iconCache = {}, iconWaiters = {};
     function lastError(msg, cb, arg) {
         chrome.runtime.lastError = msg ? { message: msg } : null;
@@ -47,12 +50,14 @@
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.type === "bm" && pending[m.id]) { var d = pending[m.id]; delete pending[m.id]; m.ok ? d(null, m.result) : d(m.error || "Failed"); }
         else if (m.type === "suggest" && suggestWait && suggestWait.q === m.q) { var w = suggestWait; suggestWait = null; w.ok(m.items || []); }
+        else if (m.type === "my" || m.type === "newtab") { listeners.forEach(function (fn) { try { fn(m); } catch (e) { console.error(e); } }); }
         else if (m.type === "icons" && m.icons) {
             Object.keys(m.icons).forEach(function (h) {
                 iconCache[h] = m.icons[h];
                 (iconWaiters[h] || []).forEach(function (img) { img.src = m.icons[h]; img.dataset.mdIcon = "default"; });
                 delete iconWaiters[h];
             });
+            listeners.forEach(function (fn) { try { fn({ type: "icons", icons: m.icons }); } catch (e) { console.error(e); } });
         }
     };
 

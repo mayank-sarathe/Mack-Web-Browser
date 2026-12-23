@@ -99,6 +99,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             val w = r - l
             val narrow = w < kit.dp(220) * 3.2f // the rail keeps its labels while the content column can still be 2.2x as wide
             if (isOpen && (narrow != iconOnly || (r - l) != (or2 - ol))) { iconOnly = narrow; renderRail() }
+            if (isOpen) fitContent()
         }
     }
 
@@ -155,7 +156,16 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         c.addView(results, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         renderResults()
-        c.layoutParams = (c.layoutParams as FrameLayout.LayoutParams).apply { width = minOf(kit.dp(720), root.width.takeIf { it > 0 } ?: kit.dp(720)) }
+        fitContent()
+    }
+
+    /** The column is at most 720 dp but never wider than the pane beside the rail, so a narrow window cannot clip it on both sides. */
+    private fun fitContent() {
+        val c = content ?: return
+        val pane = (c.parent as? View)?.width ?: 0
+        val lp = c.layoutParams as? FrameLayout.LayoutParams ?: return
+        val w = if (pane > 0) minOf(kit.dp(720), pane) else ViewGroup.LayoutParams.MATCH_PARENT
+        if (lp.width != w) { lp.width = w; c.layoutParams = lp }
     }
 
     private var results: LinearLayout? = null

@@ -200,7 +200,8 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         col.addView(grid)
 
         // Other profiles
-        val others = book.all().filter { it.id != a.id || book.isGuest }
+        // In a guest session "Leave guest session" already goes back to the default profile, so it is not listed twice.
+        val others = book.all().filter { it.id != a.id && !(book.isGuest && it.id == ProfileRepository.DEFAULT) }
         if (others.isNotEmpty() || book.isGuest) {
             col.addView(kit.section("Other profiles"))
             val list = kit.card()

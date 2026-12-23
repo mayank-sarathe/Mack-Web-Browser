@@ -65,7 +65,7 @@
         card.setAttribute("aria-label", "Meetings");
         card.innerHTML =
             '<form class="mdx-join" novalidate><input type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Join with a link" aria-label="Join with a link"><button type="submit">Join</button></form>' +
-            '<div class="mdx-hint" role="status" aria-live="polite"></div><div class="mdx-tiles"></div>' +
+            '<div class="mdx-hint" role="status" aria-live="polite"></div><div class="mdx-strip"><div class="mdx-tiles"></div></div>' +
             '<div class="mdx-status"><span class="mdx-dot"></span><span class="mdx-status-text"></span></div>';
         var tiles = card.querySelector(".mdx-tiles");
         (list || []).forEach(function (m) {
@@ -73,6 +73,7 @@
             a.href = m.url; a.title = m.name + " \u2013 " + m.sub; a.setAttribute("aria-label", m.name);
             tiles.appendChild(a);
         });
+        wireStrip(card.querySelector(".mdx-strip"), tiles);
         var form = card.querySelector("form"), input = form.querySelector("input"), hint = card.querySelector(".mdx-hint");
         input.addEventListener("input", function () { hint.textContent = ""; input.classList.remove("mdx-bad"); });
         form.addEventListener("submit", function (ev) {
@@ -82,6 +83,30 @@
             else { hint.textContent = r.hint; input.classList.add("mdx-bad"); }
         });
         meetSlot.appendChild(card); meet.card = card;
+    }
+    // The icon strip scrolls inside a bounded box (Join stays pinned above it): wheel -> horizontal, touch/drag native, edge fade only while more items exist.
+    function wireStrip(strip, tiles) {
+        function update() {
+            var max = tiles.scrollWidth - tiles.clientWidth;
+            strip.classList.toggle("mdx-more-r", max > 2 && tiles.scrollLeft < max - 2);
+            strip.classList.toggle("mdx-more-l", tiles.scrollLeft > 2);
+        }
+        tiles.addEventListener("scroll", update, { passive: true });
+        tiles.addEventListener("wheel", function (ev) {
+            var max = tiles.scrollWidth - tiles.clientWidth;
+            if (max <= 2) return;
+            var d = Math.abs(ev.deltaY) > Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX;
+            var next = Math.max(0, Math.min(max, tiles.scrollLeft + d));
+            if (next !== tiles.scrollLeft) { tiles.scrollLeft = next; ev.preventDefault(); }
+        }, { passive: false });
+        window.addEventListener("resize", update);
+        setTimeout(update, 0); setTimeout(update, 400);
+    }
+    // Test hook: localStorage.mdxMockMeetings = "12" pads the list with that many tiles (remove the key to restore the real services).
+    function withMock(list) {
+        var n = parseInt(ls("mdxMockMeetings"), 10); list = (list || []).slice();
+        for (var i = list.length; n > 0 && i < n; i++) list.push({ id: "mock" + i, name: "Mock " + (i + 1), sub: "test", url: "https://example.com/" + i });
+        return list;
     }
     // Mirrors MeetingServices.parseJoinLink in the app (same rules, unit-tested there).
     function joinLink(text) {
@@ -98,8 +123,8 @@
         return (host.indexOf(".") > 0 && host.charAt(host.length - 1) !== "." && /^[\p{L}\p{N}.-]+$/u.test(host)) ? { url: full } : bad;
     }
     function renderMeetings(s) {
-        var sig = JSON.stringify((s.meetings || []).map(function (m) { return m.id + (m.img ? 1 : 0); }));
-        if (meet.sig !== sig || !meet.card) { meet.sig = sig; buildMeetings(s.meetings); }
+        var ml = withMock(s.meetings); var sig = JSON.stringify(ml.map(function (m) { return m.id + (m.img ? 1 : 0); }));
+        if (meet.sig !== sig || !meet.card) { meet.sig = sig; buildMeetings(ml); }
         var ready = s.helper === "ready";
         meet.card.classList.toggle("mdx-ready", ready);
         meet.card.querySelector(".mdx-status-text").textContent = ready ? "MackDex IPC ready" : "Standalone mode";

@@ -163,4 +163,23 @@ class MaterialYouTest {
         listOf("id=\"drawer\"", "id=\"mys\"", "id=\"abars\"", "window.mackdexHome").forEach { assertTrue(it, home.contains(it)) }
         assertTrue(home.indexOf("id=\"mys\"") < home.indexOf("id=\"modes\""))             // Material You switch sits before Theme
     }
+
+    @Test fun meetingsStripScrollsInsideABoundedBoxAndJoinStaysAbove() {
+        val css = text("my-mackdex.css"); val js = text("scripts/my-mackdex.js")
+        val tiles = Regex("""\.mdx-tiles \{[^}]*\}""").find(css)!!.value
+        listOf("flex-wrap: nowrap", "overflow-x: auto", "scrollbar-width: none").forEach { assertTrue(it, tiles.contains(it)) }
+        assertTrue(css.contains(".mdx-strip.mdx-more-r"))                      // edge fade only while more items exist
+        assertTrue(js.indexOf("class=\"mdx-join\"") < js.indexOf("class=\"mdx-strip\""))   // Join is built before (above) the scrolling strip
+        assertTrue(js.contains("wireStrip(") && js.contains("addEventListener(\"wheel\""))  // mouse wheel maps to horizontal scroll
+        assertTrue(js.contains("mdxMockMeetings"))                              // 12+ item test hook
+    }
+
+    @Test fun wideLayoutTrimsOnlyTheRightColumnAndPhonesStayFullWidth() {
+        val css = text("my-mackdex.css")
+        val wide = css.substringAfter("@media screen and (min-width: 1201px) {").substringBefore("\n}")
+        assertTrue(wide.contains(".rightDiv { width: 544px; }"))               // 85% of the old 640px, multi-column grid only
+        val phone = css.substringAfter("@media screen and (max-width: 500px) {").substringBefore("@media screen and (min-width: 501px)")
+        assertTrue(phone.contains("width: 94vw"))                               // phones keep the near-full-width single column
+        assertTrue(!phone.contains("544px"))
+    }
 }

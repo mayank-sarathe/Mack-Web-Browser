@@ -42,8 +42,13 @@ body.mdx-no-meet #mackdexMeetingsSlot { display: none; }
 .mdx-join button { height: 40px; padding: 0 22px; border: 0; border-radius: 20px; background: var(--darkColor-blue); color: var(--whitishColor-blue); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .mdx-hint { min-height: 0; font-size: 12px; color: #d3453d; padding: 0 8px; }
 .mdx-hint:empty { display: none; }
-.mdx-tiles { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.mdx-tile { flex: 1 1 0; min-width: 56px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: inherit; padding: 4px 2px; border-radius: 18px; }
+.mdx-strip { position: relative; min-width: 0; }
+.mdx-tiles { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.mdx-tiles::-webkit-scrollbar { display: none; }
+.mdx-strip.mdx-more-r .mdx-tiles { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+.mdx-strip.mdx-more-l .mdx-tiles { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent); }
+.mdx-strip.mdx-more-l.mdx-more-r .mdx-tiles { -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+.mdx-tile { flex: 1 0 64px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: inherit; padding: 4px 2px; border-radius: 18px; }
 .mdx-tile:hover, .mdx-tile:focus-visible { background: var(--bg-color-blue); outline: none; }
 .mdx-tile img, .mdx-tile i { width: 38px; height: 38px; border-radius: 12px; object-fit: cover; }
 .mdx-tile i { display: grid; place-items: center; font-style: normal; font-weight: 600; background: var(--darkColor-blue); color: var(--whitishColor-blue); }
@@ -76,7 +81,7 @@ body.mdx-no-meet #mackdexMeetingsSlot { display: none; }
     .mdx-big { font-size: 30px; }
     .mdx-card { padding: 12px 14px; border-radius: 24px; }
         .mdx-pair > div { padding: 6px 10px; }
-    .mdx-tiles { flex-wrap: nowrap; gap: 2px; } .mdx-tile { min-width: 0; padding: 4px 0; }
+    .mdx-tiles { gap: 2px; } .mdx-tile { flex: 1 0 34px; min-width: 0; padding: 4px 0; }
     .mdx-tile img, .mdx-tile i { width: 34px; height: 34px; border-radius: 11px; } .mdx-tile span { font-size: 9px; max-width: 100%; overflow-wrap: anywhere; }
     .mdx-stats { min-height: 0; } .mdx-pair b { font-size: 14px; } .mdx-pair span { font-size: 9px; white-space: nowrap; }
     .mdx-big { font-size: 28px; } .mdx-label { font-size: 12px; }
@@ -91,6 +96,11 @@ body.mdx-no-meet #mackdexMeetingsSlot { display: none; }
 /* ---- wide windows: keep the right column clear of the Bookmarks and Google Apps buttons, and compact on short screens ---- */
 @media screen and (min-width: 1201px) {
     .centerDiv { position: relative; top: 44px; }
+    /* multi-column grid only: the right column is ~85% of its old 640px so its outer margin mirrors the clock's; phone and single-column widths are untouched */
+    .rightDiv { width: 544px; }
+    #mackdexStatsSlot { gap: 14px; }
+    .mdx-blob { margin-inline-start: -8px; }  /* the badge's own transparent margin made the visible gap ~22dp: tuck it to ~14dp */
+    .centerDiv { left: -25px; }  /* the clock column's content is ~50dp further from its edge than the right column's: shift the pair so both outer margins match */
 }
 @media screen and (min-width: 1201px) and (max-height: 760px) {
     .centerDiv { top: 40px; }

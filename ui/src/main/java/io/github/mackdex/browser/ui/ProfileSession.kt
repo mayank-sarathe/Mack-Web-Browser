@@ -8,6 +8,7 @@ import android.view.View
 import androidx.core.content.edit
 import io.github.mackdex.browser.engine.BrowserEngine
 import io.github.mackdex.browser.engine.ProfilePolicy
+import io.github.mackdex.browser.engine.UrlPolicy
 import io.github.mackdex.browser.shields.ShieldsRequestFilter
 
 /** What a profile change needs from the chrome. Set once by the composition root. */
@@ -215,13 +216,19 @@ class ProfileSession(
     }
 
     /** The profile card under [anchor]. [touch] and [toolbarTop] come from the chrome's current geometry. */
+    /** A service tile: loads in the current tab when that is the Start Page, otherwise in a new tab. */
+    private fun openService(url: String) {
+        val cur = model.current
+        if (cur != null && cur.url == UrlPolicy.BLANK) cur.loadUrl(url) else tabsCtl.openTab(url)
+    }
+
     fun showCard(host: View, anchor: View, touch: Boolean, toolbarTop: Int) {
         val kit = theme.kit
         val vis = Rect(); host.getWindowVisibleDisplayFrame(vis)
         val loc = IntArray(2); anchor.getLocationOnScreen(loc)
         val anchorOnTop = loc[1] < host.height / 2
-        val room = if (touch && !anchorOnTop) loc[1] - vis.top - kit.dp(12) else vis.bottom - (loc[1] + anchor.height) - kit.dp(56)
-        ProfileCard(context, kit).show(host, anchor, profiles, googleAvailable, canSync(), syncStatus(profiles.activeId), touch && !anchorOnTop, (host.height - toolbarTop).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
+        val room = io.github.mackdex.browser.engine.ProfileCardSizing.maxHeight(vis.top, vis.bottom, loc[1], loc[1] + anchor.height, anchorOnTop, touch, kit.dp(12), kit.dp(56), kit.dp(220))
+        ProfileCard(context, kit).show(host, anchor, profiles, googleAvailable, canSync(), syncStatus(profiles.activeId), touch && !anchorOnTop, (host.height - toolbarTop).coerceAtLeast(0), room, ProfileActions(
             onSwitch = { switchProfile(it) },
             onEdit = { editProfile(profiles.activeId) },
             onAdd = { showAddProfile() },
@@ -230,7 +237,7 @@ class ProfileSession(
             onSignIn = { signInActive() },
             onSignOut = { signOutProfile(profiles.activeId); toast("Signed out. This profile is local again") },
             onSync = { syncBookmarks() },
-            onTile = { when { it.startsWith("url:") -> { tabsCtl.openTab(it.removePrefix("url:")); Unit } else -> when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } } },
+            onTile = { when { it.startsWith("url:") -> { openService(it.removePrefix("url:")); Unit } else -> when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } } },
         ))
     }
 }

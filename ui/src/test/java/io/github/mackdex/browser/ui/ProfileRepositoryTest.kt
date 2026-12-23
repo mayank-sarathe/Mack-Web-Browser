@@ -97,4 +97,25 @@ class ProfileRepositoryTest {
         val r = repo(); r.activate(ProfileRepository.GUEST)
         assertEquals(ProfileRepository.DEFAULT, r.leaveGuestTarget())
     }
+
+    @Test fun switchingBetweenProfilesAndGuestReturnsToTheProfileGuestStartedFrom() {
+        val r = repo(); val p2 = r.add("Profile 2")
+        r.activate(p2.id); assertEquals(p2.id, r.activeId)
+        r.activate(ProfileRepository.DEFAULT); r.activate(p2.id)                        // 1-tap switching both ways
+        r.activate(ProfileRepository.GUEST)
+        assertTrue(r.isGuest); assertEquals(p2.id, r.leaveGuestTarget())                 // Guest returns to Profile 2
+        r.activate(r.leaveGuestTarget()); assertEquals(p2.id, r.activeId); assertFalse(r.isGuest)
+        r.activate(ProfileRepository.DEFAULT); assertTrue(r.remove(p2.id)); assertNull(r.get(p2.id))   // the temporary profile can be deleted again
+    }
+
+    @Test fun guestFallsBackToTheFirstProfileIfItsOriginIsDeleted() {
+        val r = repo(); val p2 = r.add("Profile 2"); r.activate(p2.id); r.activate(ProfileRepository.GUEST)
+        r.remove(p2.id)
+        assertEquals(r.all().first().id, r.leaveGuestTarget())
+    }
+
+    @Test fun everyCatalogServiceHasABundledGlyph() {
+        io.github.mackdex.browser.engine.GoogleServices.all.forEach { assertNotNull(it.id, ServiceGlyphs.paths[it.id]) }
+        assertEquals(io.github.mackdex.browser.engine.GoogleServices.all.size, ServiceGlyphs.paths.size)
+    }
 }

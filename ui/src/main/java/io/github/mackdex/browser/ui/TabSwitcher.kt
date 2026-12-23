@@ -44,10 +44,15 @@ class TabSwitcher(
     private val style get() = theme.style
     private fun dp(v: Int) = context.dpPx(v)
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
-    val root = android.widget.ScrollView(context).apply { isVisible = false; addView(body); elevation = dp(6).toFloat() }
+    private val scroll = android.widget.ScrollView(context).apply { addView(body) }
+    val root = FrameLayout(context).apply { isVisible = false; addView(scroll, FrameLayout.LayoutParams(-1, -1)); elevation = dp(6).toFloat() }
+    /** The phone card grid; used instead of the desktop grid while [touchMode] is true. Set once by the composition root. */
+    var mobile: MobileTabGrid? = null
+        set(v) { field = v; if (v != null) root.addView(v.view, FrameLayout.LayoutParams(-1, -1)) }
+    var touchMode: () -> Boolean = { false }
     val isVisible get() = root.isVisible
 
-    fun restyle() { root.setBackgroundColor(kit.surfaceCanvas); if (root.isVisible) render() }
+    fun restyle() { root.setBackgroundColor(kit.surfaceCanvas); mobile?.restyle(); if (root.isVisible) render() }
     fun hide() { root.isVisible = false }
 
     /** Opens or closes the grid. [onShow] runs first when opening (the shell hides the sidebar). */
@@ -60,6 +65,9 @@ class TabSwitcher(
     }
 
     fun render() {
+        val m = mobile
+        if (m != null && touchMode()) { scroll.isVisible = false; m.view.isVisible = true; m.render(); return }
+        m?.view?.isVisible = false; scroll.isVisible = true
         body.removeAllViews()
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         fun chip(label: String, onClick: () -> Unit) = Button(context).apply {

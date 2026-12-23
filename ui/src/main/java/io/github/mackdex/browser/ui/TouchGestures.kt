@@ -33,7 +33,7 @@ class TouchGestures(
                 downX = ev.rawX; downY = ev.rawY; lastY = ev.rawY
                 dragFromPage = inside(pages) && !pageCovered()
                 swipeOnBar = inside(toolbar) && !inside(omniWrap)
-                pullEligible = inside(pages) && !pageCovered() && model.current?.view?.canScrollVertically(-1) == false
+                pullEligible = inside(pages) && !pageCovered() && model.current?.let { io.github.mackdex.browser.engine.PullToRefreshPolicy.allows(it.url, !it.view.canScrollVertically(-1)) } == true
                 pullReady = false
             }
             MotionEvent.ACTION_MOVE -> { if (dragFromPage) { onPageDrag(ev.rawY - lastY); lastY = ev.rawY }

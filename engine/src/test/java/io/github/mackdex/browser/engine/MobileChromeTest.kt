@@ -71,3 +71,60 @@ class MobileMenuModelTest {
         assertTrue(MobileUtility.entries.all { it.icon.isNotBlank() && it.label.isNotBlank() })
     }
 }
+
+class SheetActionsTest {
+    @Test fun bookmarkAndShareOnlyOnRealPages() {
+        assertTrue(SheetActions.canBookmarkOrShare("https://example.com/a", false))
+        assertFalse(SheetActions.canBookmarkOrShare("mackdex://settings", false))
+        assertFalse(SheetActions.canBookmarkOrShare("mackdex://about", false))
+        assertFalse(SheetActions.canBookmarkOrShare(UrlPolicy.BLANK, false))
+        assertFalse(SheetActions.canBookmarkOrShare("", false))
+        assertFalse(SheetActions.canBookmarkOrShare(null, false))
+        assertFalse(SheetActions.canBookmarkOrShare("https://example.com", true))
+    }
+}
+
+class PullToRefreshPolicyTest {
+    @Test fun normalPageOnlyAtTheTop() {
+        assertTrue(PullToRefreshPolicy.allows("https://example.com/", true))
+        assertFalse(PullToRefreshPolicy.allows("https://example.com/", false))
+    }
+    @Test fun neverOnMapsStartPageOrInternal() {
+        for (u in listOf("https://www.google.com/maps/@12,77,14z", "https://maps.google.com/", "https://www.openstreetmap.org/#map=5/1/2", "https://maps.apple.com/", UrlPolicy.BLANK, "mackdex://settings", "mackdex://history", null))
+            assertFalse(u.toString(), PullToRefreshPolicy.allows(u, true))
+        assertTrue(PullToRefreshPolicy.allows("https://www.google.com/search?q=maps", true))
+    }
+}
+
+class OmniboxSwipeTest {
+    private val slop = 8f
+    private fun c(dx: Float, dy: Float, vx: Float = 0f, vy: Float = 0f, top: Boolean = false) = OmniboxSwipe.classify(dx, dy, vx, vy, slop, top, 1000f)
+    @Test fun smallMovementIsATap() { assertEquals(OmniboxGesture.TAP, c(3f, -4f)) }
+    @Test fun shortSlowDragDoesNothing() { assertEquals(OmniboxGesture.NONE, c(40f, 5f)); assertEquals(OmniboxGesture.NONE, c(0f, -30f)) }
+    @Test fun farHorizontalDragSwitchesTabs() {
+        assertEquals(OmniboxGesture.NEXT_TAB, c(-300f, 10f)); assertEquals(OmniboxGesture.PREVIOUS_TAB, c(300f, -10f))
+    }
+    @Test fun flingSwitchesEvenWhenShort() { assertEquals(OmniboxGesture.NEXT_TAB, c(-60f, 0f, vx = -2000f)) }
+    @Test fun bottomBarOpensGridOnSwipeUpOnly() {
+        assertEquals(OmniboxGesture.OPEN_GRID, c(5f, -120f)); assertEquals(OmniboxGesture.NONE, c(5f, 120f))
+    }
+    @Test fun topBarOpensGridOnSwipeDownOnly() {
+        assertEquals(OmniboxGesture.OPEN_GRID, c(5f, 120f, top = true)); assertEquals(OmniboxGesture.NONE, c(5f, -120f, top = true))
+    }
+    @Test fun dragDetectionNeedsMoreThanSlop() { assertFalse(OmniboxSwipe.isDrag(5f, 5f, slop)); assertTrue(OmniboxSwipe.isDrag(20f, 0f, slop)) }
+}
+
+class CardSwipeTest {
+    @Test fun farSwipeClosesAnUnpinnedCardEitherWay() {
+        assertTrue(CardSwipe.shouldClose(200f, 400f, false)); assertTrue(CardSwipe.shouldClose(-200f, 400f, false))
+    }
+    @Test fun shortSwipeSpringsBack() { assertFalse(CardSwipe.shouldClose(80f, 400f, false)) }
+    @Test fun pinnedTabsNeverCloseBySwipe() { assertFalse(CardSwipe.shouldClose(399f, 400f, true)) }
+    @Test fun undoBringsTheClosedTabBackWithItsPin() {
+        val stack = ClosedTabStack()
+        stack.push(ClosedTab("https://example.com/a", "A", pinned = false, scrollY = 120))
+        val back = stack.pop()!!
+        assertEquals("https://example.com/a", back.url); assertEquals(120, back.scrollY); assertTrue(stack.isEmpty())
+        stack.push(ClosedTab(UrlPolicy.BLANK)); assertTrue(stack.isEmpty()) // Start Page tabs leave nothing to undo
+    }
+}

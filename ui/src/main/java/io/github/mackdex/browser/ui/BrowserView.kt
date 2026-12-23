@@ -63,6 +63,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Phone chrome: the address bar slides away while a page is read, and the bottom-sheet ⋮ menu (both Touch layout only). */
     private val mobile = MobileChrome(model, toolbar.bar, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackdex.browser.engine.DownloadState.RUNNING || it.state == io.github.mackdex.browser.engine.DownloadState.QUEUED } }
+    private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.switcher.toggle { c.sidebar.hide() } })
     private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
 
     // ---- layout state, decided from live window geometry and input devices, never from a fixed width ----
@@ -77,6 +78,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     init {
         orientation = VERTICAL
         c.omnibox.attach(this, c.pages)
+        c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
     }
 
     /** Second half of construction, after the composition root has closed its cycles. */

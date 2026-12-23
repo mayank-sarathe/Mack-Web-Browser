@@ -92,6 +92,8 @@ class BrowserComponent(
     val verticalTabs = VerticalTabsView(context, theme, model, chips, tabActions, layoutPrefs)
     val switcher = TabSwitcher(context, theme, model, chips, thumbs, tabActions) { pages.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels }
 
+    init { switcher.mobile = MobileTabGrid(context, theme, model, chips, thumbs, tabActions, tabs, profileSession, signals) { switcher.hide() } }
+
     // ---- address bar, toolbar, sidebar ----
     val suggestions = OmniboxSuggestionProvider(
         local = listOf(

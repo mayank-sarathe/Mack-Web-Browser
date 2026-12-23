@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.TextView
@@ -123,7 +124,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         slots = listOf(
             Slot("tabs", tabsButton) { touchChrome },
             Slot("reload", reload) { !touchChrome }, Slot("back", back) { !touchChrome },
-            Slot("shield", shieldWrap) { true }, Slot("star", omnibox.star) { true }, Slot("coords", coordButton) { coordsVisible },
+            Slot("shield", shieldWrap) { !touchChrome }, Slot("star", omnibox.star) { !touchChrome }, Slot("coords", coordButton) { coordsVisible && !touchChrome },
             Slot("downloads", downloadsButton) { !touchChrome }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
             Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { !touchChrome }, Slot("desktop", desktopChip) { !touchChrome },
@@ -177,6 +178,30 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         hiddenSlots.clear()
         for (sl in slots) if (!sl.wanted()) sl.view.isVisible = false
         wanted.forEachIndexed { i, sl -> sl.view.isVisible = fit[i]; if (!fit[i]) hiddenSlots += sl.id }
+        dock(touch)
+        if (touch) { shieldWrap.isVisible = true; reload.isVisible = true; coordButton.isVisible = coordsVisible; omnibox.star.isVisible = false }
+    }
+
+    /** Phone chrome puts Shields, the map pin and Reload/Stop inside the address-bar pill; desktop keeps them on the bar. */
+    private var docked = false
+    private fun dock(on: Boolean) {
+        if (on == docked) return
+        docked = on
+        val wrap = omnibox.omniWrap
+        listOf(shieldWrap, coordButton, reload).forEach { (it.parent as? ViewGroup)?.removeView(it) }
+        if (on) {
+            wrap.addView(shieldWrap, 0, LayoutParams(dp(40), dp(40)))
+            wrap.addView(coordButton, LayoutParams(dp(36), dp(40)))
+            wrap.addView(reload, LayoutParams(dp(40), dp(40)))
+        } else {
+            bar.addView(reload, 2)
+            val i = bar.indexOfChild(wrap)
+            bar.addView(coordButton, i + 1); bar.addView(shieldWrap, i + 2)
+            omnibox.star.isVisible = true
+        }
+        (wrap.layoutParams as LayoutParams).height = dp(if (on) 44 else 40)
+        omnibox.pill = on
+        wrap.requestLayout()
     }
 
     fun refresh(tab: EngineTab, state: ToolbarState, bookmarked: Boolean, force: Boolean) {

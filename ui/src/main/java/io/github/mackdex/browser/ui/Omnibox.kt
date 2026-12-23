@@ -86,7 +86,7 @@ class OmniboxController(
     private var omniFocused = false
     private var omniBg: ChromeStyle.OmniBackground? = null
 
-    val omniWrap = LinearLayout(context).apply {
+    val omniWrap = GestureLinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(security, LayoutParams(dp(34), dp(40)))
         addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(6) })
@@ -136,8 +136,12 @@ class OmniboxController(
         applyBackground()
     }
 
+    /** Phone chrome draws a full pill (24 dp corners); desktop keeps its style's own radius. */
+    var pill = false
+        set(v) { if (field != v) { field = v; applyBackground() } }
+
     fun applyBackground() {
-        val b = style.omniBackground(omniWrap, omniFocused)
+        val b = style.omniBackground(omniWrap, omniFocused, if (pill) 24f else null)
         omniBg = b; omniWrap.background = b.drawable
         b.setProgress(host.currentTab?.progress ?: 0)
     }

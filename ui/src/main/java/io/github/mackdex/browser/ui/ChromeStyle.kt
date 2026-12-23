@@ -60,8 +60,8 @@ class ChromeStyle(
         fun setProgress(percent: Int) { clip?.level = if (percent in 1..99) percent * 100 else 0 }
     }
 
-    fun omniBackground(v: View, focused: Boolean): OmniBackground {
-        val r = px(v, omniRadiusDp)
+    fun omniBackground(v: View, focused: Boolean, radiusDp: Float? = null): OmniBackground {
+        val r = px(v, radiusDp ?: omniRadiusDp)
         val base = GradientDrawable().apply {
             cornerRadius = r; setColor(if (focused) omniFocusFill else omniFill)
             if (focused) setStroke(px(v, 2f).toInt(), accent) else setStroke(hair(v), if (omniStrokeDp > 0f) omniStroke else hairline)

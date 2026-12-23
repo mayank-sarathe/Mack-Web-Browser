@@ -18,7 +18,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import io.github.mackdex.browser.engine.MobileTile
 import io.github.mackdex.browser.engine.MobileUtility
-import io.github.mackdex.browser.engine.UrlPolicy
+import io.github.mackdex.browser.engine.SheetActions
 
 /**
  * The phone ⋮ menu: a rounded bottom sheet in thumb reach (Touch chrome only; the desktop layout keeps its dropdown). A top row of
@@ -85,13 +85,13 @@ class MobileMenuSheet(
 
     private class FrameLayoutHandle(context: Context) : android.widget.FrameLayout(context) {
         val bar = View(context)
-        init { addView(bar, LayoutParams(context.dpPx(40), context.dpPx(4), Gravity.CENTER)) }
+        init { addView(bar, LayoutParams(context.dpPx(36), context.dpPx(4), Gravity.CENTER)) }
     }
 
     private fun utilityRow(d: Dialog) = LinearLayout(context).apply {
         val tab = model.current
         val url = tab?.url
-        val real = tab != null && url != null && url != UrlPolicy.BLANK && !tab.isErrorPage
+        val real = tab != null && SheetActions.canBookmarkOrShare(url, tab.isErrorPage)
         val bookmarked = real && session.store.isBookmarked(url!!)
         MobileUtility.entries.forEach { u ->
             val enabled = when (u) {
@@ -101,10 +101,10 @@ class MobileMenuSheet(
                 MobileUtility.BOOKMARK, MobileUtility.SHARE -> real
                 MobileUtility.SUPPORT -> true
             }
-            val tint = when { u == MobileUtility.SUPPORT -> kit.heart; u == MobileUtility.BOOKMARK && bookmarked -> kit.accent; else -> kit.ink }
+            val tint = when { u == MobileUtility.SUPPORT -> SUPPORT_RED; u == MobileUtility.BOOKMARK && bookmarked -> kit.accent; else -> kit.ink }
             val loading = tab != null && tab.progress in 1..99
             val icon = if (u == MobileUtility.RELOAD && loading) "close" else u.icon
-            addView(cell(icon, if (u == MobileUtility.RELOAD && loading) "Stop" else if (u == MobileUtility.BOOKMARK && bookmarked) "Bookmarked" else u.label, tint, enabled, filled = u == MobileUtility.BOOKMARK && bookmarked) {
+            addView(cell(icon, if (u == MobileUtility.RELOAD && loading) "Stop" else if (u == MobileUtility.BOOKMARK && bookmarked) "Bookmarked" else u.label, tint, enabled, filled = u == MobileUtility.BOOKMARK && bookmarked, badge = u == MobileUtility.SUPPORT) {
                 d.dismiss()
                 when (u) {
                     MobileUtility.BACK -> actions.navigate { it.goBack() }
@@ -123,7 +123,7 @@ class MobileMenuSheet(
         val desktop = defaults.desktopMode
         val active = downloadsActive()
         val checked = t == MobileTile.DESKTOP_SITE && desktop
-        val label = if (t == MobileTile.DOWNLOADS && active > 0) "Downloads ($active)" else t.label
+        val label = t.label
         return cell(t.icon, label, if (checked) kit.accent else kit.ink, enabled = true, filled = checked) {
             d.dismiss()
             when (t) {
@@ -140,21 +140,24 @@ class MobileMenuSheet(
                 MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
                 MobileTile.SETTINGS -> overlays.openSettings(null)
             }
-        }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .4f } }
+        }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
     }
 
     /** One icon over a label; [filled] puts a tinted rounded square behind the icon (an active toggle). */
-    private fun cell(icon: String, label: String, tint: Int, enabled: Boolean, filled: Boolean, onClick: () -> Unit) = LinearLayout(context).apply {
+    private fun cell(icon: String, label: String, tint: Int, enabled: Boolean, filled: Boolean, badge: Boolean = false, onClick: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(2), dp(8), dp(2), dp(8))
         isClickable = true; isFocusable = true; contentDescription = label; background = pressFeedback(context)
-        alpha = if (enabled) 1f else .35f; isEnabled = enabled
+        alpha = if (enabled) 1f else .38f; isEnabled = enabled
         val box = LinearLayout(context).apply {
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(if (filled) kit.accentSoft else kit.surfacePill) }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat(); setColor(if (badge) Color.WHITE else if (filled) kit.accentSoft else kit.surfacePill)
+                if (filled) setStroke(dp(2), kit.accent) else if (badge) setStroke(1, 0x1F000000)
+            }
             addView(kit.icon(icon, tint, 24))
         }
         addView(box, LayoutParams(dp(52), dp(52)))
-        addView(kit.text(label, 11.5f, kit.ink, lines = 2).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(kit.text(label, 11f, kit.ink, lines = 1).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         setOnClickListener { if (isEnabled) onClick() }
     }
 
@@ -176,6 +179,8 @@ class MobileMenuSheet(
             addView(themeRow, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
         }
     }
+
+    private companion object { const val SUPPORT_RED = 0xFFE53935.toInt() }
 
     private fun share(url: String, title: String?) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).apply { if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title) }

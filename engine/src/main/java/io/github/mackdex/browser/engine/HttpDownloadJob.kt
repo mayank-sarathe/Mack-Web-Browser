@@ -55,16 +55,16 @@ sealed class RangePlan {
 class HttpDownloadJob(
     private val url: String, private val part: File, private val userAgent: String?,
     private val cookies: (String) -> String?, private val onProgress: (done: Long, total: Long) -> Unit,
-    var validator: String? = null, var total: Long = -1L,
-) {
+    override var validator: String? = null, override var total: Long = -1L,
+) : DownloadJob {
     enum class Outcome { COMPLETED, PAUSED, CANCELED, FAILED }
     class Result(val outcome: Outcome, val message: String = "", val restarted: Boolean = false)
 
     @Volatile private var stop: Outcome? = null
-    fun pause() { stop = Outcome.PAUSED }
-    fun cancel() { stop = Outcome.CANCELED }
+    override fun pause() { stop = Outcome.PAUSED }
+    override fun cancel() { stop = Outcome.CANCELED }
 
-    fun run(): Result {
+    override fun run(): Result {
         stop = null
         var offset = if (part.exists()) part.length() else 0L
         var current = url

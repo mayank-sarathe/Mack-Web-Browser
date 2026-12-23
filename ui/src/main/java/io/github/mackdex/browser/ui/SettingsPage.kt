@@ -48,6 +48,10 @@ interface SettingsHost {
     fun engineName(): String
     fun appVersion(): String
     fun downloadCount(): Int
+    /** 0 = Auto (8 connections), otherwise 1, 4, 8 or 16. */
+    var downloadThreads: Int
+    var downloadMax: Int
+    var downloadWifiOnly: Boolean
     /** True while the phone (Touch) chrome is applied; with a narrow window it makes Settings a single column. */
     val touchChrome: Boolean
     /** Same as the top-right Monitor/Phone button. */
@@ -390,6 +394,16 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
         )
         Section.DOWNLOADS -> listOf(
+            Entry("download connections threads parallel segmented speed") {
+                val opts = listOf("Auto 8\u00D7" to 0, "4\u00D7" to 4, "16\u00D7" to 16, "1\u00D7 Single" to 1)
+                block("Connections per download", kit.segmented(opts.map { it.first }, opts.indexOfFirst { it.second == host.downloadThreads }.coerceAtLeast(0)) { host.downloadThreads = opts[it].second }).also { b ->
+                    b.addView(kit.text("A server that allows byte ranges is downloaded over several connections at once and the idle ones take over the biggest remaining part. Servers that refuse (429/503) lower this by themselves. Single stream is used when a server has no ranges.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("download at the same time concurrent queue") {
+                block("Downloads at the same time", kit.segmented(listOf("1", "2", "3", "4"), host.downloadMax - 1) { host.downloadMax = it + 1 })
+            },
+            Entry("download wi-fi only wifi mobile data") { kit.toggleRow("Wi-Fi only", "Downloads wait until you are on Wi-Fi or Ethernet", host.downloadWifiOnly, { host.downloadWifiOnly = it }, kit.icon("download", kit.mute)) },
             Entry("downloads folder location") { kit.row(kit.icon("download", kit.mute), "Download location", "Saved to the Downloads folder on this device") },
             Entry("downloads list open") { kit.row(kit.icon("download", kit.mute), "Downloads", "${host.downloadCount()} items", chevron()) { host.openDownloads() } },
         )

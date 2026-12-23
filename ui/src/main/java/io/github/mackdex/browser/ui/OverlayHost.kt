@@ -184,6 +184,16 @@ class OverlayHost(
         override fun filterEngineName() = shields.engineName
         override fun engineName() = engine.name
         override fun appVersion() = this@OverlayHost.appVersion()
+        private val dlPrefs = DownloadPrefs(prefs)
+        override var downloadThreads: Int
+            get() = dlPrefs.threads
+            set(v) { dlPrefs.threads = v }
+        override var downloadMax: Int
+            get() = dlPrefs.maxConcurrent
+            set(v) { dlPrefs.maxConcurrent = v }
+        override var downloadWifiOnly: Boolean
+            get() = dlPrefs.wifiOnly
+            set(v) { dlPrefs.wifiOnly = v }
         override fun downloadCount() = session.store.downloads().size
         // Switching closes the old profile's tabs, Settings included: bring Settings back so the page does not vanish under the tap.
         override fun switchProfile(id: String) { session.switchProfile(id); openSettings(SettingsPage.Section.PROFILES) }

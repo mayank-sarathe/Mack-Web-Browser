@@ -9,7 +9,14 @@ import io.github.mackdex.browser.engine.DataUrl
 import io.github.mackdex.browser.engine.DownloadNames
 import io.github.mackdex.browser.engine.DownloadState
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.DownloadJob
+import io.github.mackdex.browser.engine.DownloadNotifier
+import io.github.mackdex.browser.engine.HostBackoff
 import io.github.mackdex.browser.engine.HttpDownloadJob
+import io.github.mackdex.browser.engine.PlanState
+import io.github.mackdex.browser.engine.SegmentDownloader
+import io.github.mackdex.browser.engine.SegmentView
+import io.github.mackdex.browser.engine.ThreadPolicy
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -23,24 +30,33 @@ import java.util.concurrent.Executors
  */
 class DownloadController(
     private val context: Context, private val engine: BrowserEngine, private val store: () -> BrowserStore, private val signals: UiSignals,
-    private val saver: MediaSaver,
+    private val saver: MediaSaver, private val dlPrefs: DownloadPrefs,
 ) {
+    init { DownloadHub.controller = this }
     /** What the list shows for one row: the saved record plus live progress. */
-    class Row(val d: BrowserStore.Download, val state: DownloadState, val done: Long, val total: Long, val bytesPerSecond: Double)
+    class Row(val d: BrowserStore.Download, val state: DownloadState, val done: Long, val total: Long, val bytesPerSecond: Double,
+              val segs: List<SegmentView> = emptyList(), val threads: Int = 0) {
+        /** The saved link has expired (403/410): offer "Refresh link". */
+        val linkExpired get() = state == DownloadState.FAILED && d.kind == "http" && (d.error?.contains("expired", true) == true || d.error?.contains("HTTP 40") == true && d.error?.let { Regex("HTTP (401|403|410)").containsMatchIn(it) } == true)
+    }
 
     private class Live(val store: BrowserStore?) {
         @Volatile var done = 0L; @Volatile var total = -1L; @Volatile var speed = 0.0
-        @Volatile var job: HttpDownloadJob? = null; @Volatile var resumeWanted = false; @Volatile var blob = false
+        @Volatile var job: DownloadJob? = null; @Volatile var resumeWanted = false; @Volatile var blob = false
         var lastT = 0L; var lastDone = 0L
     }
 
     private val live = ConcurrentHashMap<Long, Live>()
     private val privateRows = CopyOnWriteArrayList<BrowserStore.Download>()
-    private val pool = Executors.newFixedThreadPool(3)
+    private val pool = Executors.newCachedThreadPool()
+    private val backoff = HostBackoff()
+    private val waiting = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    private val referers = ConcurrentHashMap<Long, String>()
     private val ui get() = signals.ui
     private fun toast(t: String) = signals.toast(t)
     private val partDir get() = File(context.getExternalFilesDir(null) ?: context.cacheDir, "partial").also { it.mkdirs() }
     private fun partOf(id: Long) = File(partDir, "$id.part")
+    private fun planOf(id: Long) = File(partDir, "$id.seg")
 
     // ---- list ----
 
@@ -50,7 +66,10 @@ class DownloadController(
         val lv = live[d.id]
         var state = runCatching { DownloadState.valueOf(d.state) }.getOrDefault(DownloadState.FAILED)
         if (state.isActive && lv == null) state = if (d.kind == "http") DownloadState.PAUSED else DownloadState.FAILED // the process died under it
-        return Row(d, state, lv?.done ?: d.done, lv?.total ?: d.total, lv?.speed ?: 0.0)
+        if (lv?.job != null) return Row(d, state, lv.done, lv.total.takeIf { it > 0 } ?: d.total, lv.speed, lv.job?.segments().orEmpty(), lv.job?.activeThreads ?: 0)
+        val saved = if (d.kind == "http" && state != DownloadState.COMPLETED) PlanState.load(planOf(d.id)) else null
+        val kept = saved?.segments?.sumOf { it.written - it.start } ?: lv?.done ?: d.done
+        return Row(d, state, kept, lv?.total?.takeIf { it > 0 } ?: saved?.total ?: d.total, lv?.speed ?: 0.0, saved?.segments.orEmpty())
     }
 
     fun find(id: Long): BrowserStore.Download? = privateRows.firstOrNull { it.id == id } ?: store().downloads().firstOrNull { it.id == id }
@@ -106,7 +125,7 @@ class DownloadController(
 
     private fun startHttp(tab: EngineTab, url: String, name: String, mime: String?, ua: String?) {
         val d = base(tab, url, name, mime, "http", ua)
-        live[d.id] = Live(if (tab.isPrivate) null else store()); put(d, live[d.id]?.store); toast("Downloading $name"); run(d.id)
+        live[d.id] = Live(if (tab.isPrivate) null else store()); put(d, live[d.id]?.store); tab.url.takeIf { it.startsWith("http") }?.let { referers[d.id] = it }; toast("Downloading $name"); run(d.id)
     }
 
     private fun saveData(tab: EngineTab, name: String, data: DataUrl) {
@@ -147,26 +166,117 @@ class DownloadController(
     private fun run(id: Long) {
         val d = find(id) ?: return; val lv = live.getOrPut(id) { Live(if (d.priv) null else store()) }
         if (lv.job != null) { lv.resumeWanted = true; return }
+        if (dlPrefs.wifiOnly && !onWifi()) {
+            toast("Waiting for Wi-Fi (Settings > Downloads > Wi-Fi only)")
+            update(id) { it.copy(state = DownloadState.PAUSED.name, error = "Waiting for Wi-Fi") }; signals.renderPanel(); return
+        }
+        if (runningCount() >= dlPrefs.maxConcurrent) {
+            if (!waiting.contains(id)) waiting.add(id)
+            update(id) { it.copy(state = DownloadState.QUEUED.name, error = null) }; signals.renderPanel(); return
+        }
+        start(id, d, lv)
+    }
+
+    private fun runningCount() = live.values.count { it.job != null }
+
+    private fun onWifi(): Boolean {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+
+    private fun askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !dlPrefs.notifAsked && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            dlPrefs.notifAsked = true
+            (context as? android.app.Activity)?.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4107)
+        }
+    }
+
+    private fun start(id: Long, d: BrowserStore.Download, lv: Live) {
+        askNotifications(); DownloadService.ensure(context)
         update(id) { it.copy(state = DownloadState.RUNNING.name, error = null) }
-        val part = partOf(id); lv.done = part.length(); lv.lastT = 0L; lv.speed = 0.0
-        val job = HttpDownloadJob(d.url, part, d.ua, { u -> cookiesOnMain(u, d.profile) }, { done, total -> track(id, done, total) }, d.etag, d.total)
+        val part = partOf(id); val plan = planOf(id)
+        val saved = PlanState.load(plan)
+        val threads = dlPrefs.effectiveThreads
+        val legacyPartial = part.exists() && part.length() > 0 && !plan.exists()   // a single-stream partial from an older build: keep and finish it that way
+        val segmented = plan.exists() || (threads > 1 && !legacyPartial)
+        lv.done = saved?.segments?.sumOf { it.written - it.start } ?: if (segmented) 0L else part.length(); lv.lastT = 0L; lv.speed = 0.0
+        val cookies = { u: String -> cookiesOnMain(u, d.profile) }
+        val progress = { done: Long, total: Long -> track(id, done, total) }
+        val origin = runCatching { val u = java.net.URI(d.url); "${u.scheme}://${u.host}/" }.getOrNull()
+        val job: DownloadJob = if (segmented) SegmentDownloader(d.url, part, plan, d.ua, referers[id] ?: origin, cookies, progress, threads.coerceAtLeast(2).let { if (dlPrefs.threads == 1) 1 else it }, backoff, d.etag, d.total)
+        else HttpDownloadJob(d.url, part, d.ua, cookies, progress, d.etag, d.total)
         lv.job = job
         pool.execute { val r = job.run(); ui.post { onJobEnd(id, job, r) } }
     }
 
-    private fun onJobEnd(id: Long, job: HttpDownloadJob, r: HttpDownloadJob.Result) {
+    /** Starts waiting downloads while there is room. */
+    private fun startNext() {
+        while (runningCount() < dlPrefs.maxConcurrent) {
+            val next = waiting.poll() ?: return
+            val d = find(next) ?: continue
+            if (DownloadState.valueOf(d.state) != DownloadState.QUEUED) continue
+            val lv = live.getOrPut(next) { Live(if (d.priv) null else store()) }
+            if (lv.job == null) start(next, d, lv)
+        }
+    }
+
+    private fun onJobEnd(id: Long, job: DownloadJob, r: HttpDownloadJob.Result) {
         val lv = live[id] ?: return; lv.job = null; lv.speed = 0.0
         val part = partOf(id)
         when (r.outcome) {
             HttpDownloadJob.Outcome.PAUSED -> {
-                update(id) { it.copy(state = DownloadState.PAUSED.name, done = part.length(), total = job.total, etag = job.validator) }
+                update(id) { it.copy(state = DownloadState.PAUSED.name, done = lv.done, total = job.total, etag = job.validator) }
                 if (lv.resumeWanted) { lv.resumeWanted = false; run(id) }
             }
-            HttpDownloadJob.Outcome.CANCELED -> { part.delete(); update(id) { it.copy(state = DownloadState.CANCELED.name, done = 0) }; live.remove(id) }
-            HttpDownloadJob.Outcome.FAILED -> update(id) { it.copy(state = DownloadState.FAILED.name, error = r.message, done = part.length(), total = job.total, etag = job.validator) }
+            HttpDownloadJob.Outcome.CANCELED -> { part.delete(); planOf(id).delete(); update(id) { it.copy(state = DownloadState.CANCELED.name, done = 0) }; live.remove(id) }
+            HttpDownloadJob.Outcome.FAILED -> update(id) { it.copy(state = DownloadState.FAILED.name, error = r.message, done = lv.done, total = job.total, etag = job.validator) }
             HttpDownloadJob.Outcome.COMPLETED -> { update(id) { it.copy(done = part.length(), total = part.length(), etag = job.validator) }; saveFromPart(id) }
         }
+        startNext()
         signals.renderPanel()
+    }
+
+    // ---- service and notification hooks ----
+
+    /** Totals over what is moving right now, for the notification. Safe to call from the main thread. */
+    fun liveSummary(): DownloadNotifier.Summary {
+        val running = live.values.filter { it.job != null }
+        val withSize = running.filter { it.total > 0 }
+        return DownloadNotifier.Summary(running.size, waiting.size, withSize.sumOf { it.done }, withSize.sumOf { it.total }, running.sumOf { it.speed },
+            running.sumOf { it.job?.activeThreads ?: 0 }, running.size)
+    }
+
+    fun pauseAll() {
+        waiting.toList().forEach { w -> waiting.remove(w); update(w) { it.copy(state = DownloadState.PAUSED.name) } }
+        live.values.forEach { it.job?.pause() }
+    }
+
+    fun cancelAll() {
+        waiting.toList().forEach { cancel(it) }
+        live.keys.toList().forEach { cancel(it) }
+    }
+
+    /** Swaps in a fresh link for a failed/expired download when it serves the same file, then continues from the saved bytes. */
+    fun refreshLink(id: Long, newUrl: String, done: (String?) -> Unit) {
+        val d = find(id) ?: return done("Download not found")
+        if (!newUrl.startsWith("http://") && !newUrl.startsWith("https://")) return done("Paste a full http(s) link")
+        pool.execute {
+            val msg: String? = try {
+                val probe = SegmentDownloader(newUrl, partOf(id), planOf(id), d.ua, referers[id], { u -> cookiesOnMain(u, d.profile) }, { _, _ -> }, 1, backoff)
+                val info = probe.check()
+                val saved = PlanState.load(planOf(id))
+                val knownTotal = saved?.total ?: d.total
+                val knownTag = saved?.validator ?: d.etag
+                if (knownTotal > 0 && info.total > 0 && !ThreadPolicy.sameFile(knownTotal, knownTag, info.total, info.validator)) "That link serves a different file (size or version differs)"
+                else {
+                    saved?.let { PlanState.save(planOf(id), PlanState(newUrl, it.total, it.validator ?: info.validator, it.segments)) }
+                    ui.post { update(id) { it.copy(url = newUrl, state = DownloadState.PAUSED.name, error = null, etag = it.etag ?: info.validator) }; run(id); signals.renderPanel() }
+                    null
+                }
+            } catch (e: Exception) { e.message?.takeIf { it.isNotBlank() } ?: "Could not reach that link" }
+            ui.post { done(msg) }
+        }
     }
 
     private fun saveFromPart(id: Long) {
@@ -191,15 +301,16 @@ class DownloadController(
 
     // ---- controls ----
 
-    fun pause(id: Long) { live[id]?.job?.pause(); update(id) { it.copy(state = DownloadState.PAUSED.name) }; live[id]?.speed = 0.0 }
+    fun pause(id: Long) { waiting.remove(id); live[id]?.job?.pause(); update(id) { it.copy(state = DownloadState.PAUSED.name) }; live[id]?.speed = 0.0 }
     fun resume(id: Long) { val d = find(id) ?: return; if (d.kind == "http") run(id) }
     fun cancel(id: Long) {
         val lv = live[id]
-        if (lv?.job != null) lv.job?.cancel() else { partOf(id).delete(); live.remove(id); update(id) { it.copy(state = DownloadState.CANCELED.name, done = 0) } }
+        waiting.remove(id)
+        if (lv?.job != null) lv.job?.cancel() else { partOf(id).delete(); planOf(id).delete(); live.remove(id); update(id) { it.copy(state = DownloadState.CANCELED.name, done = 0) } }
     }
     fun retry(id: Long) {
         val d = find(id) ?: return; if (d.kind != "http") return
-        if (d.state == DownloadState.CANCELED.name) { partOf(id).delete(); update(id) { it.copy(done = 0, total = -1, etag = null) } }
+        if (d.state == DownloadState.CANCELED.name) { partOf(id).delete(); planOf(id).delete(); update(id) { it.copy(done = 0, total = -1, etag = null) } }
         run(id)
     }
     fun open(id: Long) { val d = find(id) ?: return; if (!d.uri.isNullOrBlank() && saver.exists(d.uri)) { if (!saver.open(d.uri, d.mime)) toast("No app can open this file") } else toast("The file is gone") }
@@ -208,7 +319,7 @@ class DownloadController(
     /** Removes the entry. For a finished download this also deletes the saved file; for a running one it stops it first. */
     fun delete(id: Long) {
         val d = find(id) ?: return
-        live[id]?.job?.cancel(); live.remove(id); partOf(id).delete()
+        waiting.remove(id); live[id]?.job?.cancel(); live.remove(id); partOf(id).delete(); planOf(id).delete()
         if (d.state == DownloadState.COMPLETED.name) saver.delete(d.uri)
         if (d.priv) privateRows.removeAll { it.id == id } else store().removeDownload(id)
     }

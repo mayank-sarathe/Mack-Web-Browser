@@ -71,7 +71,7 @@ class BrowserComponent(
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals)
     val mediaSaver = MediaSaver(context)
-    val downloads = DownloadController(context, engine, { profileSession.store }, signals, mediaSaver)
+    val downloads = DownloadController(context, engine, { profileSession.store }, signals, mediaSaver, DownloadPrefs(prefs))
 
     // ---- full-page tools and the site cards ----
     val overlays = OverlayHost(context, theme, prefs, engine, host, shields, sites, search, model, tabs, thumbs, { share.sharingTab }, profileSession, defaults, layoutPrefs, signals, policy)

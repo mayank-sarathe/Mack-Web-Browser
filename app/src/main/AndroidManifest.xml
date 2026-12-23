@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Segmented downloads run as a dataSync foreground service with a progress notification (Android 13+ asks before showing it). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Camera and microphone are only used after the user allows a site in the browser's own dialog. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -54,5 +57,6 @@
                 <data android:scheme="http" />
             </intent-filter>
         </activity>
+        <service android:name="io.github.mackdex.browser.ui.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

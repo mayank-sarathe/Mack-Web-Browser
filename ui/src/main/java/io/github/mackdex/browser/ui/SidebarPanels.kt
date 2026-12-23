@@ -168,7 +168,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         val list = downloads.rows().filter { k.matches(query, it.d.name, it.d.url) }
         if (list.isEmpty()) { k.emptyState(body, "download", if (query.isEmpty()) "No downloads yet" else "No matches", if (query.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches that search."); return }
         var active = false
-        views.clear(); lastSig = signature(downloads.rows())
+        views.clear(); segBars.clear(); chips.clear(); lastSig = signature(downloads.rows())
         val card = kit.card()
         list.forEachIndexed { i, r -> if (i > 0) card.addView(kit.hairline(12)); if (row(card, r)) active = true }
         body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -178,6 +178,9 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
 
     // Progress is updated in place. Rebuilding the rows twice a second would replace the buttons under a finger and lose the press.
     private val views = HashMap<Long, Pair<TextView, ProgressBar?>>()
+    private val segBars = HashMap<Long, SegmentBar>()
+    private val chips = HashMap<Long, TextView>()
+    private val expanded = HashSet<Long>()
     private var lastSig = ""
     private fun signature(rows: List<DownloadController.Row>) = rows.joinToString("|") { "${it.d.id}:${it.state}" }
     private val tick: Runnable = object : Runnable {
@@ -185,7 +188,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
             if (!env.sidebar().isShowing(id)) return
             val rows = downloads.rows()
             if (signature(rows) != lastSig) { env.sidebar().renderBody(); return }
-            rows.forEach { r -> views[r.d.id]?.let { (t, p) -> t.text = statusText(r); p?.progress = if (r.total > 0) (r.done * 1000 / r.total).toInt().coerceIn(0, 1000) else 0 } }
+            rows.forEach { r -> views[r.d.id]?.let { (t, p) -> t.text = statusText(r); p?.progress = if (r.total > 0) (r.done * 1000 / r.total).toInt().coerceIn(0, 1000) else 0 }; segBars[r.d.id]?.set(r.segs, r.total); chips[r.d.id]?.text = chipText(r) }
             if (rows.any { it.state.isActive }) env.ui.postDelayed(this, 500)
         }
     }
@@ -199,9 +202,21 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
             DownloadState.PAUSED -> "Paused \u00B7 " + (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done))
             else -> {
                 val rate = ByteFormat.rate(r.bytesPerSecond)
-                (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done)) + if (rate.isNotEmpty()) " \u00B7 $rate" else ""
+                val eta = if (r.total > r.done) io.github.mackdex.browser.engine.DownloadNotifier.eta(r.total - r.done, r.bytesPerSecond) else ""
+                (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done)) + (if (rate.isNotEmpty()) " \u00B7 $rate" else "") + (if (eta.isNotEmpty()) " \u00B7 $eta" else "")
             }
         }
+    }
+
+    private fun askNewLink(id: Long) {
+        val input = android.widget.EditText(context).apply { hint = "Paste the new download link"; setSingleLine(); inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI }
+        android.app.AlertDialog.Builder(context).setTitle("Refresh link").setMessage("The old link expired. Paste a fresh link to the same file and the download continues from the bytes already saved.").setView(input)
+            .setNegativeButton("Cancel", null).setPositiveButton("Refresh") { _, _ -> downloads.refreshLink(id, input.text.toString().trim()) { msg -> if (msg != null) android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show(); env.sidebar().renderBody() } }.show()
+    }
+
+    private fun chipText(r: DownloadController.Row): String {
+        val t = io.github.mackdex.browser.engine.DownloadNotifier.threadChip(if (r.state.isActive) r.threads else 0)
+        return if (t.isEmpty() || r.segs.size < 2) t else t + if (r.d.id in expanded) " \u25B4" else " \u25BE"
     }
 
     /** One downloads row: name, size and speed in tabular numerals, a progress bar, and the buttons that fit the state. Returns true while it is moving. */
@@ -215,9 +230,16 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         val statusView = kit.tnum(kit.text(statusText(r), 12f, if (st == DownloadState.FAILED) kit.danger else kit.mute, false, 1))
         col.addView(statusView)
         top.addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        val chip = kit.badge(chipText(r)); chips[d.id] = chip; chip.visibility = if (chipText(r).isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        top.addView(chip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         row.addView(top)
+        val canExpand = (st.isActive || st == DownloadState.PAUSED) && r.segs.size > 1 && r.total > 0
+        if (canExpand) { row.isClickable = true; row.setOnClickListener { if (!expanded.add(d.id)) expanded.remove(d.id); env.sidebar().renderBody() } }
         var bar: ProgressBar? = null
-        if ((st.isActive || st == DownloadState.PAUSED) && r.total > 0) {
+        if (canExpand && d.id in expanded) {
+            val sb = SegmentBar(context, kit.line, if (st == DownloadState.PAUSED) kit.mute else kit.accent).also { it.set(r.segs, r.total) }; segBars[d.id] = sb
+            row.addView(sb, LayoutParams(LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(8) })
+        } else if ((st.isActive || st == DownloadState.PAUSED) && r.total > 0) {
             bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 1000; progress = (r.done * 1000 / r.total).toInt().coerceIn(0, 1000); progressTintList = ColorStateList.valueOf(if (st == DownloadState.PAUSED) kit.mute else kit.accent)
             }
@@ -231,7 +253,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
             DownloadState.COMPLETED -> { add("Open", primary = true) { downloads.open(d.id) }; add("Share") { downloads.share(d.id) }; add("Delete", danger = true) { downloads.delete(d.id) } }
             DownloadState.QUEUED, DownloadState.RUNNING -> { if (http) add("Pause", primary = true) { downloads.pause(d.id) }; add("Cancel", danger = true) { downloads.cancel(d.id) } }
             DownloadState.PAUSED -> { add("Resume", primary = true) { downloads.resume(d.id) }; add("Cancel", danger = true) { downloads.cancel(d.id) } }
-            DownloadState.FAILED, DownloadState.CANCELED -> { if (http) add("Retry", primary = true) { downloads.retry(d.id) }; add("Delete", danger = true) { downloads.delete(d.id) } }
+            DownloadState.FAILED, DownloadState.CANCELED -> { if (r.linkExpired) add("Refresh link", primary = true) { askNewLink(d.id) }; if (http) add("Retry", primary = r.linkExpired.not()) { downloads.retry(d.id) }; add("Delete", danger = true) { downloads.delete(d.id) } }
         }
         row.addView(actions, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         into.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))

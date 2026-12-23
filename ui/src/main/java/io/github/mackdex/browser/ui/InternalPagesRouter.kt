@@ -50,9 +50,10 @@ class InternalPagesRouter(
     fun create(page: InternalPage, section: String?): EngineTab {
         val view = FrameLayout(context)
         var shown = false
+        var self: InternalTab? = null
         return InternalTab(ids.decrementAndGet(), page, view, icon(page),
             onShow = {
-                val content = source.show(page, section)
+                val content = source.show(page, self?.fragment ?: section)
                 if (content.parent !== view) { (content.parent as? ViewGroup)?.removeView(content); view.removeAllViews(); view.addView(content, FrameLayout.LayoutParams(-1, -1)) }
                 shown = true
                 // A page that opens in a tab must not pop up the keyboard on its own (Settings focuses its search field when it builds).
@@ -64,7 +65,7 @@ class InternalPagesRouter(
                 val at = model.tabs.indexOf(tab)
                 tabs.openTab(url.takeIf { it != io.github.mackdex.browser.engine.UrlPolicy.BLANK }, insertAt = if (at < 0) null else at + 1)
                 tabs.closeTab(tab)
-            }).also { it.fragment = section }
+            }).also { it.fragment = section; self = it }
     }
 
     /** Closes the tab showing [page], if there is one (the page's own close button). */

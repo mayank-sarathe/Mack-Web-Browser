@@ -151,75 +151,104 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         val a = book.active
         val acct = a.account
 
-        // Identity
-        val head = kit.card(16).apply { background = kit.shape(kit.surfaceCard, kit.radius, kit.line); elevation = kit.dp(1).toFloat() }
+        // Identity: account name and email on top, then the account actions in one line.
+        val head = kit.card(14).apply { background = kit.shape(kit.surfaceCard, kit.radius, kit.line); elevation = kit.dp(1).toFloat() }
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(kit.profileAvatar(a.name, a.color, book.avatarFile(a.id), 64, if (acct != null) kit.accent else 0), LinearLayout.LayoutParams(kit.dp(64), kit.dp(64)).apply { marginEnd = kit.dp(16) })
+        top.addView(kit.profileAvatar(a.name, a.color, book.avatarFile(a.id), 52, if (acct != null) kit.accent else 0), LinearLayout.LayoutParams(kit.dp(52), kit.dp(52)).apply { marginEnd = kit.dp(12) })
         val t = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val nameRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        nameRow.addView(kit.text(if (acct != null && acct.displayName.isNotBlank()) acct.displayName else a.name, 18f, kit.ink, true, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        nameRow.addView(kit.text(if (acct != null && acct.displayName.isNotBlank()) acct.displayName else a.name, 17f, kit.ink, true, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (!book.isGuest) nameRow.addView(kit.icon("pencil", kit.mute, 18).apply {
             contentDescription = "Edit profile"; setPadding(kit.dp(8), kit.dp(8), kit.dp(8), kit.dp(8)); background = kit.ripple(null, kit.dp(20)); isClickable = true; isFocusable = true
             setOnClickListener { dismiss(); act.onEdit() }
         }, LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
         t.addView(nameRow)
-        t.addView(kit.text(when { book.isGuest -> "Guest \u00b7 nothing is saved"; acct != null -> acct.email; else -> "Not signed in" }, 12.5f, kit.mute, false, 1).apply { setPadding(0, kit.dp(2), 0, 0) })
-        if (!book.isGuest && acct == null) t.addView(kit.badge("Local profile", kit.mute, kit.surfacePill), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(6) })
+        t.addView(kit.text(when { book.isGuest -> "Guest \u00b7 nothing is saved"; acct != null -> acct.email; else -> "Not signed in \u00b7 local profile" }, 12.5f, kit.mute, false, 1))
         top.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(top)
+        val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(10), 0, 0) }
         if (acct == null && googleAvailable && !book.isGuest) {
-            head.addView(kit.smallButton("Sign in with Google", primary = true) { dismiss(); act.onSignIn() }, lp(h = kit.dp(40)).apply { topMargin = kit.dp(14) })
+            actions.addView(kit.smallButton("Sign in with Google", primary = true) { dismiss(); act.onSignIn() }, LinearLayout.LayoutParams(0, kit.dp(38), 1f))
         } else if (acct != null) {
-            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(12), 0, 0) }
-            row.addView(kit.text("Google account connected", 12.5f, kit.ok, true, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (canSync) row.addView(kit.smallButton("Sync") { dismiss(); act.onSync() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginEnd = kit.dp(8) })
-            row.addView(kit.smallButton("Sign out", danger = true) { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)))
-            head.addView(row)
-            if (canSync) head.addView(kit.text(syncStatus, 11.5f, kit.faint, false, 1).apply { setPadding(0, kit.dp(6), 0, 0) })
+            if (canSync) actions.addView(kit.smallButton("Sync") { dismiss(); act.onSync() }, LinearLayout.LayoutParams(0, kit.dp(38), 1f).apply { marginEnd = kit.dp(8) })
+            actions.addView(kit.smallButton("Sign out", danger = true) { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(0, kit.dp(38), 1f))
         }
+        if (actions.childCount > 0) head.addView(actions)
+        if (acct != null && canSync) head.addView(kit.text(syncStatus, 11.5f, kit.faint, false, 1).apply { setPadding(0, kit.dp(6), 0, 0) })
         col.addView(head)
 
-        // Quick access: four equal tiles
-        col.addView(kit.section("Quick access"))
-        val grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val items = listOf(Triple("key", "Passwords & Autofill", "autofill"), Triple("history", "History", "history"), Triple("download", "Downloads", "downloads"), Triple("settings", "Settings", "settings"))
-        items.chunked(2).forEachIndexed { ri, pair ->
-            val rowV = LinearLayout(context)
-            pair.forEachIndexed { ci, (ic, label, key) ->
-                val cell = LinearLayout(context).apply {
-                    gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), 0, kit.dp(8), 0)
-                    background = kit.ripple(kit.shape(kit.surfaceCard, kit.radius, kit.line)); isClickable = true; isFocusable = true
-                    setOnClickListener { dismiss(); act.onTile(key) }
-                }
-                cell.addView(kit.icon(ic, kit.accent, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(8) })
-                cell.addView(kit.text(label, 12.5f, kit.ink, false, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                rowV.addView(cell, LinearLayout.LayoutParams(0, kit.dp(52), 1f).apply { if (ci > 0) marginStart = kit.dp(8) })
-            }
-            grid.addView(rowV, lp().apply { if (ri > 0) topMargin = kit.dp(8) })
-        }
-        col.addView(grid)
-
-        // Other profiles
-        // In a guest session "Leave guest session" already goes back to the default profile, so it is not listed twice.
+        // Other profiles: a switcher right under the identity, like Chrome's account list.
         val back = book.leaveGuestTarget()
         val others = book.all().filter { it.id != a.id && !(book.isGuest && it.id == back) }
         if (others.isNotEmpty() || book.isGuest) {
-            col.addView(kit.section("Other profiles"))
             val list = kit.card()
             if (book.isGuest) list.addView(kit.row(kit.icon("user", kit.ink), "Leave guest session", "Back to ${book.get(back)?.name ?: book.all().first().name}", null) { dismiss(); act.onSwitch(back) })
             others.forEachIndexed { i, p ->
                 if (i > 0 || book.isGuest) list.addView(kit.hairline(52))
                 list.addView(kit.row(kit.profileAvatar(p.name, p.color, book.avatarFile(p.id), 36, if (p.account != null) kit.accent else 0), p.name, p.account?.email ?: "Local profile", null) { dismiss(); act.onSwitch(p.id) })
             }
-            col.addView(list)
+            col.addView(list, lp().apply { topMargin = kit.dp(10) })
         }
 
-        // Footer
-        col.addView(kit.card().apply {
-            addView(kit.row(kit.icon("userAdd", kit.ink), "Add profile", null, null) { dismiss(); act.onAdd() })
-            if (!book.isGuest) { addView(kit.hairline(52)); addView(kit.row(kit.icon("guest", kit.ink), "Open Guest", "Cleared when you leave", null) { dismiss(); act.onGuest() }) }
-            addView(kit.hairline(52)); addView(kit.row(kit.icon("user", kit.ink), "Manage profiles", null, kit.icon("chevron", kit.faint, 16)) { dismiss(); act.onManage() })
-        }, lp().apply { topMargin = kit.dp(12) })
+        // Google services: plain links that open in a tab. Letter badges, so nothing is fetched to draw them.
+        col.addView(kit.section("Google").apply { setPadding(kit.dp(4), kit.dp(14), kit.dp(4), kit.dp(6)) })
+        val services = listOf(
+            Triple("Gmail", "https://mail.google.com/", 0xFFEA4335.toInt()), Triple("Maps", "https://maps.google.com/", 0xFF34A853.toInt()),
+            Triple("YouTube", "https://www.youtube.com/", 0xFFFF0000.toInt()), Triple("Play", "https://play.google.com/", 0xFF01875F.toInt()),
+            Triple("Drive", "https://drive.google.com/", 0xFFFBBC04.toInt()), Triple("Meet", "https://meet.google.com/", 0xFF00897B.toInt()),
+            Triple("Calendar", "https://calendar.google.com/", 0xFF4285F4.toInt()), Triple("Photos", "https://photos.google.com/", 0xFFEA4335.toInt()),
+            Triple("Gemini", "https://gemini.google.com/", 0xFF7B61FF.toInt()), Triple("News", "https://news.google.com/", 0xFF1A73E8.toInt()),
+            Triple("Chat", "https://chat.google.com/", 0xFF1EA362.toInt()), Triple("Search", "https://www.google.com/", 0xFF4285F4.toInt()),
+        )
+        val sg = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        services.chunked(4).forEachIndexed { ri, row ->
+            val r = LinearLayout(context)
+            row.forEach { (label, url, c) ->
+                val cell = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, kit.dp(6), 0, kit.dp(6))
+                    background = kit.ripple(null, kit.dp(12)); isClickable = true; isFocusable = true; contentDescription = label
+                    setOnClickListener { dismiss(); act.onTile("url:$url") }
+                }
+                cell.addView(kit.text(label.take(1), 17f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER; background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
+                }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
+                cell.addView(kit.text(label, 11.5f, kit.ink, false, 1).apply { setPadding(0, kit.dp(4), 0, 0) })
+                r.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            sg.addView(r, lp())
+        }
+        col.addView(kit.card(4).apply { addView(sg) })
+
+        // Shortcuts in one row.
+        val quick = LinearLayout(context)
+        listOf(Triple("key", "Passwords", "autofill"), Triple("history", "History", "history"), Triple("download", "Downloads", "downloads"), Triple("settings", "Settings", "settings")).forEachIndexed { ci, (ic, label, key) ->
+            val cell = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, kit.dp(8), 0, kit.dp(8))
+                background = kit.ripple(kit.shape(kit.surfaceCard, kit.radius, kit.line)); isClickable = true; isFocusable = true; contentDescription = label
+                setOnClickListener { dismiss(); act.onTile(key) }
+            }
+            cell.addView(kit.icon(ic, kit.accent, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)))
+            cell.addView(kit.text(label, 11.5f, kit.ink, false, 1).apply { setPadding(0, kit.dp(3), 0, 0) })
+            quick.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (ci > 0) marginStart = kit.dp(8) })
+        }
+        col.addView(quick, lp().apply { topMargin = kit.dp(10) })
+
+        // Footer: three compact actions in one line.
+        val foot = LinearLayout(context)
+        fun chip(label: String, ic: String, i: Int, go: () -> Unit) {
+            val cell = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, kit.dp(8), 0, kit.dp(8))
+                background = kit.ripple(null, kit.dp(12)); isClickable = true; isFocusable = true; contentDescription = label
+                setOnClickListener { dismiss(); go() }
+            }
+            cell.addView(kit.icon(ic, kit.ink, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)))
+            cell.addView(kit.text(label, 11.5f, kit.ink, false, 1).apply { setPadding(0, kit.dp(3), 0, 0) })
+            foot.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        chip("Add profile", "userAdd", 0) { act.onAdd() }
+        if (!book.isGuest) chip("Guest", "guest", 1) { act.onGuest() }
+        chip("Manage", "user", 2) { act.onManage() }
+        col.addView(foot, lp().apply { topMargin = kit.dp(6) })
 
         val scroll = CappedScroll(context).apply { addView(col); maxHeightPx = maxHeight }
         val card = android.widget.FrameLayout(context).apply {

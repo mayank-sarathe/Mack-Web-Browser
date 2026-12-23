@@ -219,8 +219,9 @@ class ProfileSession(
         val kit = theme.kit
         val vis = Rect(); host.getWindowVisibleDisplayFrame(vis)
         val loc = IntArray(2); anchor.getLocationOnScreen(loc)
-        val room = if (touch) loc[1] - vis.top - kit.dp(12) else vis.bottom - (loc[1] + anchor.height) - kit.dp(56)
-        ProfileCard(context, kit).show(host, anchor, profiles, googleAvailable, canSync(), syncStatus(profiles.activeId), touch, (host.height - toolbarTop).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
+        val anchorOnTop = loc[1] < host.height / 2
+        val room = if (touch && !anchorOnTop) loc[1] - vis.top - kit.dp(12) else vis.bottom - (loc[1] + anchor.height) - kit.dp(56)
+        ProfileCard(context, kit).show(host, anchor, profiles, googleAvailable, canSync(), syncStatus(profiles.activeId), touch && !anchorOnTop, (host.height - toolbarTop).coerceAtLeast(0), room.coerceAtLeast(kit.dp(220)), ProfileActions(
             onSwitch = { switchProfile(it) },
             onEdit = { editProfile(profiles.activeId) },
             onAdd = { showAddProfile() },
@@ -229,7 +230,7 @@ class ProfileSession(
             onSignIn = { signInActive() },
             onSignOut = { signOutProfile(profiles.activeId); toast("Signed out. This profile is local again") },
             onSync = { syncBookmarks() },
-            onTile = { when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } },
+            onTile = { when { it.startsWith("url:") -> { tabsCtl.openTab(it.removePrefix("url:")); Unit } else -> when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } } },
         ))
     }
 }

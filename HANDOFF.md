@@ -428,3 +428,7 @@ Known limits / open items
 ## Part 3: phone top bar
 - Split, Top and Bottom now share one order: Home, then the pill (engine logo, lock, address, pin, Reload, Shields), then mode switch, tab count (Top/Bottom), profile, menu. Narrow widths drop, in this order: profile, tab count, then Reload inside the pill (<440 dp); Home, pill, Shields and the mode switch always stay.
 - Verified live at about 337, 389 and 540 dp. Tab count, profile and menu sit in the bottom bar in Split.
+
+## Part 4: profile card
+- Compact Chrome-style card: identity (photo, name, email, edit) with Sync / Sign out or Sign in with Google in one line, other profiles as the account switcher, a 4x3 grid of Google services (Gmail, Maps, YouTube, Play, Drive, Meet, Calendar, Photos, Gemini, News, Chat, Search) as plain links opening in a new tab (letter badges, nothing fetched), one row of shortcuts, one row of Add profile / Guest / Manage. Fits without scrolling in landscape and portrait, Light and Dark. On the phone top bar it opens below the avatar (it was squeezed before).
+- Adding an account still uses the existing sign-in sheet; no credentials are entered by the browser.

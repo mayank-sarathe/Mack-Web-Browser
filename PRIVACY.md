@@ -44,6 +44,9 @@ either from the MackDex app on your device (only if you turned on "Let MackDex B
 signed with the same key), or from Android's own screen-capture prompt, which you must accept. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 
+## Privacy stats on the Start Page
+The Start Page shows how many trackers and ads Shields blocked, with an estimate of the data and time saved. These counters are kept per profile in the browser's private storage on your device. They are never sent anywhere, and clearing the profile's data resets them.
+
 ## Websites you visit
 
 Websites you open can set their own cookies and see your IP address, like in any

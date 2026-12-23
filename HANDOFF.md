@@ -374,3 +374,6 @@ Known limits / open items
 - Touch/Mobile pill shows only the clean host (scheme, `www.`, port, path stripped) while unfocused; focus/edit restores the full URL (selected), cancel restores the host. Logic in `engine/AddressDisplay.kt`, wired through `Omnibox.compactUnfocused` (set by `Toolbar.budget`). Desktop omnibox, Start Page hint and `mackdex://` pages are unchanged.
 - Tests: `AddressDisplayTest` (4) in `OrientationModePolicyTest.kt`; 313/313 debug + release.
 - versionName/versionCode still 1.0.0 / 10000; not tagged or released.
+- Back while editing the pill (touch chrome) now cancels in one press: `Omnibox.omnibox` overrides `onKeyPreIme`, hides the IME, clears focus and restores the host.
+- PRIVACY.md gained a "Privacy stats" section (local per-profile counters). Fresh device run on 0f02ad5+: unfocused domain pill legible in Light and Dark; `mackdex://` pages keep full addresses; portrait internal pages checked in Dark and Light (downloads/history/bookmarks/about).
+- Bundled lists: easylist.lst 84,204 + easyprivacy.lst 57,149 + standard 105 + strict 42 non-comment lines (about 141.5k); 6 built-in search engines.

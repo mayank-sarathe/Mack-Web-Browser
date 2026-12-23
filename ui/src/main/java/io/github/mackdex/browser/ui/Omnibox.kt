@@ -59,7 +59,20 @@ class OmniboxController(
     private var pages: View? = null
 
     val security = ImageView(context).apply { setPadding(dp(10), 0, dp(4), 0) }
-    val omnibox = EditText(context).apply {
+    val omnibox = object : EditText(context) {
+        /** Touch chrome: one Back press cancels the edit (IME + suggestions) and restores the compact host. */
+        override fun onKeyPreIme(keyCode: Int, event: android.view.KeyEvent): Boolean {
+            if (keyCode == android.view.KeyEvent.KEYCODE_BACK && compactUnfocused && hasFocus()) {
+                if (event.action == android.view.KeyEvent.ACTION_UP) {
+                    userEditing = false
+                    (context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(windowToken, 0)
+                    clearFocus()
+                }
+                return true
+            }
+            return super.onKeyPreIme(keyCode, event)
+        }
+    }.apply {
         setSingleLine(); background = null; hint = "Search or enter address"; textSize = 15f
         inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
         imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI

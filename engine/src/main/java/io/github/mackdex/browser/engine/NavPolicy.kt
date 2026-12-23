@@ -7,12 +7,14 @@ import kotlin.math.pow
 /** What the connection-security icon before the address shows. Pure: derived from the tab's URL and whether the page failed. */
 enum class ConnectionSecurity(val title: String) {
     SECURE("Secure connection (HTTPS)"), NOT_SECURE("Not secure (HTTP)"), CERT_ERROR("Certificate error or page failed to load"),
-    INTERNAL("Internal MackDex page"), NEUTRAL("Local or generated page"), NONE("");
+    CERT_BYPASSED("Certificate error ignored for this site (not safe)"), INTERNAL("Internal MackDex page"), NEUTRAL("Local or generated page"), NONE("");
 
     companion object {
-        fun classify(url: String, isErrorPage: Boolean): ConnectionSecurity {
+        fun classify(url: String, isErrorPage: Boolean, issue: SecurityIssue? = null): ConnectionSecurity {
             val u = url.trim().lowercase()
             return when {
+                issue != null && issue.bypassed && !u.startsWith("mackdex://") -> CERT_BYPASSED
+                issue != null && !u.startsWith("mackdex://") -> CERT_ERROR
                 u.isEmpty() || u == UrlPolicy.BLANK -> NONE
                 u.startsWith("mackdex://") -> INTERNAL
                 isErrorPage -> CERT_ERROR

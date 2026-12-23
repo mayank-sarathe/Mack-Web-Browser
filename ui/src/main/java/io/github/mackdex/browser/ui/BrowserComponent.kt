@@ -113,6 +113,7 @@ class BrowserComponent(
         override fun newTab() = tabs.openTab(null)
         override fun openSearchSettings() { overlays.openSettings(SettingsPage.Section.SEARCH) }
         override fun showSitePanel() { sitePanels.showSitePanel() }
+        override fun showSecurityIssue() { model.current?.let { SslWarning(context, theme, tabs, model).show(it) } }
         override fun toggleBookmark() { pageActions.toggleBookmark() }
         override fun switchToTab(id: Int) { model.byId(id)?.let { tabs.select(it) } }
         override fun openInternal(page: io.github.mackdex.browser.engine.InternalPage, section: String?) { internal.open(page, section) }

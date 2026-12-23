@@ -27,6 +27,10 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import io.github.mackdex.browser.engine.SecurityIssue
+import io.github.mackdex.browser.engine.SslExceptionStore
+import io.github.mackdex.browser.engine.SslKind
+import io.github.mackdex.browser.engine.SslPolicy
 import io.github.mackdex.browser.engine.EngineTab
 import io.github.mackdex.browser.engine.LoadError
 import io.github.mackdex.browser.engine.MediaKind
@@ -52,6 +56,7 @@ internal class WebViewTab(
     private val filter: RequestFilter,
     private val bridges: List<PageBridge>,
     private val earlyScripts: List<String> = emptyList(),
+    private val ssl: SslExceptionStore = SslExceptionStore(),
 ) : EngineTab {
     var webView = WebView(ctx)
         private set
@@ -66,6 +71,7 @@ internal class WebViewTab(
         private set
     private var destroyed = false
     private var errorUrl: String? = null
+    private var issue: SecurityIssue? = null
     private var downgradeOffer: String? = null
     private var lastUpgradeFrom = ""
     private var lastUpgradeTo = ""
@@ -76,6 +82,26 @@ internal class WebViewTab(
     override val canGoBack: Boolean get() = if (isSleeping || destroyed) navBack else backSteps() > 0
     override val canGoForward: Boolean get() = if (isSleeping || destroyed) navForward else webView.canGoForward()
     override val isErrorPage: Boolean get() = errorUrl != null
+    override val securityIssue: SecurityIssue? get() = issue
+    override fun proceedAnyway() {
+        val i = issue ?: return
+        if (i.kind != SslKind.CERT) return // a blocked protocol cannot be bypassed over HTTPS
+        ssl.allow(i.host)
+        webView.loadUrl(i.failingUrl)
+    }
+    override fun tryHttp() {
+        val u = issue?.httpUrl ?: return
+        downgradeOffer = null
+        webView.loadUrl(u)
+    }
+    override fun revokeSslException() {
+        val i = issue ?: return
+        ssl.revoke(i.host)
+        issue = null
+        webView.clearCache(true) // a cached copy would be shown without any certificate check
+        webView.clearSslPreferences() // Chromium remembers a "proceed" per WebView; forget it so the certificate is checked again
+        webView.loadUrl(i.failingUrl) // the certificate is checked again, so the error page comes back
+    }
     override val isPrivate: Boolean = request.isPrivate
     override val profile: String get() = request.profile
     override val userAgent: String get() = if (isSleeping) "" else webView.settings.userAgentString.orEmpty()
@@ -365,9 +391,13 @@ internal class WebViewTab(
 
     private fun esc(v: String) = v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    private fun showErrorPage(failingUrl: String?, heading: String, detail: String) {
+    private fun showErrorPage(failingUrl: String?, heading: String, detail: String, offerHttp: String? = null) {
         downgradeOffer = null
         var offer = ""
+        if (offerHttp != null) {
+            downgradeOffer = offerHttp
+            offer = """<p><a href="$DOWNGRADE_SCHEME:${esc(java.net.URLEncoder.encode(offerHttp, "UTF-8"))}">Try HTTP (not secure)</a></p>"""
+        }
         if (failingUrl != null && failingUrl.startsWith("https://", true) && failingUrl == lastUpgradeTo) {
             downgradeOffer = lastUpgradeFrom
             offer = """<p><a href="$DOWNGRADE_SCHEME:${esc(java.net.URLEncoder.encode(lastUpgradeFrom, "UTF-8"))}">Open the http version (not secure)</a></p>"""
@@ -431,14 +461,31 @@ internal class WebViewTab(
         }
 
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-            handler.cancel() // hard fail, no "proceed anyway"
-            showErrorPage(error.url, "Connection is not private", "The site's certificate could not be verified, so MackDex Browser did not load it.")
+            val found = SslPolicy.certIssue(error.url, error.primaryError)
+            if (ssl.isAllowed(found.host)) {
+                // The user already chose to open this exact host in this session. The warning icon stays so it is never forgotten.
+                handler.proceed()
+                issue = found.copy(bypassed = true)
+                view.post { listener.onNavigationStateChanged(this@WebViewTab) }
+                return
+            }
+            handler.cancel() // never automatic: only the user's explicit "Proceed anyway" adds the host
+            issue = found
+            showErrorPage(error.url, "Your connection is not private",
+                "${found.reason} (${found.code}) Attackers on this network could read or change data sent to ${found.host}. Tap the warning icon next to the search-engine icon in the address bar for options.")
             listener.onLoadError(this@WebViewTab, error.url, LoadError.TLS)
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             val failing = request.url.toString()
+            if (SslPolicy.isProtocolError(error.errorCode, error.description?.toString())) {
+                val p = SslPolicy.protocolIssue(failing, error.description?.toString())
+                issue = p
+                showErrorPage(failing, "This site can't provide a secure connection", "${p.reason} (${p.code})", offerHttp = p.httpUrl)
+                listener.onLoadError(this@WebViewTab, failing, LoadError.TLS)
+                return
+            }
             showErrorPage(failing, "Can't reach this page", error.description?.toString().orEmpty())
             listener.onLoadError(this@WebViewTab, failing, LoadError.NETWORK)
         }
@@ -453,6 +500,7 @@ internal class WebViewTab(
             if (url.startsWith(HOME_BASE)) { if (currentUrl != UrlPolicy.BLANK) { currentUrl = UrlPolicy.BLANK; listener.onUrlChanged(this@WebViewTab, currentUrl) }; return }
             if (url == UrlPolicy.BLANK && errorUrl != null) return
             if (url != errorUrl) errorUrl = null
+            issue?.let { if (SslPolicy.hostOf(url) != it.host || (it.failingUrl.startsWith("https", true) && !url.startsWith("https", true))) issue = null }
             if (url == currentUrl) return
             currentUrl = url
             listener.onUrlChanged(this@WebViewTab, url)

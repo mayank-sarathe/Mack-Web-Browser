@@ -498,6 +498,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px
             toolbar.setExtraBottom(if (st.mode == ChromeMode.TOUCH && !barTop) px else 0)
         }
+        (context as? android.app.Activity)?.window?.let { w ->
+            val ctl = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
+            if (layoutPrefs.hideSystemBars) { ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; ctl.hide(WindowInsetsCompat.Type.systemBars()) }
+            else ctl.show(WindowInsetsCompat.Type.systemBars())
+        }
         if (model.split != null && !st.canSplit) model.split = null
         toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH, split)
         applyStyleViews()

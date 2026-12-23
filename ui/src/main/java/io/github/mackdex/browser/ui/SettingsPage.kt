@@ -36,6 +36,7 @@ interface SettingsHost {
     var addressBar: io.github.mackdex.browser.engine.AddressBarPosition
     var verticalTabs: Boolean
     var dockClearance: io.github.mackdex.browser.engine.DockClearance
+    var hideSystemBars: Boolean
     var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
     var desktopByDefault: Boolean
     val canSplit: Boolean
@@ -374,6 +375,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text("A row of your bookmarks under the address bar in the desktop layout. Ctrl+Shift+B shows or hides it.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("full screen hide system navigation buttons status bar immersive") { kit.toggleRow("Full-screen", "Hide Android's navigation buttons and status bar. Swipe from the screen edge to show them for a moment.", host.hideSystemBars, { host.hideSystemBars = it }, kit.icon("fullscreen", kit.mute)) },
             Entry("vertical tabs") { kit.toggleRow("Vertical tabs", "Tabs down the left side in the desktop layout", host.verticalTabs, { host.verticalTabs = it }, kit.icon("tab", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
             Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Automatic layout: portrait uses mobile sites, landscape desktop sites, switched on each rotation. Your toggle holds until the next rotation or restart.", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },

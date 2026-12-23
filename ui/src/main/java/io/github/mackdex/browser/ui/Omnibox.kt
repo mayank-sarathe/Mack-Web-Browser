@@ -40,6 +40,8 @@ interface OmniboxHost {
     fun newTab(): EngineTab?
     fun openSearchSettings()
     fun showSitePanel()
+    /** The warning icon of a page with a TLS problem was tapped. */
+    fun showSecurityIssue() {}
     fun toggleBookmark()
     /** "Switch to tab" in the suggestions. */
     fun switchToTab(id: Int)
@@ -127,7 +129,7 @@ class OmniboxController(
     }
 
     init {
-        security.setOnClickListener { host.showSitePanel() }
+        security.setOnClickListener { if (host.currentTab?.securityIssue != null) host.showSecurityIssue() else host.showSitePanel() }
         omnibox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
@@ -230,7 +232,7 @@ class OmniboxController(
         engineLead.isVisible = true
         engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = "Search engine: ${d.name}. Tap to change."
         engineButton.isVisible = false
-        val kind = io.github.mackdex.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage)
+        val kind = io.github.mackdex.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
         security.setPadding(dp(6), 0, dp(1), 0)
         security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(24) }
         if (searching || kind == io.github.mackdex.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
@@ -238,7 +240,8 @@ class OmniboxController(
         security.clearColorFilter()
         when (kind) {
             io.github.mackdex.browser.engine.ConnectionSecurity.SECURE -> { security.setImageResource(R.drawable.ic_lock); security.setColorFilter(kit.ok) }
-            io.github.mackdex.browser.engine.ConnectionSecurity.NOT_SECURE, io.github.mackdex.browser.engine.ConnectionSecurity.CERT_ERROR -> { security.setImageDrawable(Icons.get("warning", kit.warn)) }
+            io.github.mackdex.browser.engine.ConnectionSecurity.NOT_SECURE -> security.setImageDrawable(Icons.get("warning", kit.warn))
+            io.github.mackdex.browser.engine.ConnectionSecurity.CERT_ERROR, io.github.mackdex.browser.engine.ConnectionSecurity.CERT_BYPASSED -> { security.setImageResource(R.drawable.ic_lock_open); security.setColorFilter(kit.danger) }
             io.github.mackdex.browser.engine.ConnectionSecurity.INTERNAL -> security.setImageDrawable(Icons.get("heart", kit.heart))
             else -> security.setImageDrawable(Icons.get("info", kit.mute))
         }

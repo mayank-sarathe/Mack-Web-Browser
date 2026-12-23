@@ -155,6 +155,9 @@ class OverlayHost(
         override var styleChoice: LayoutStyle
             get() = layoutPrefs.styleChoice
             set(v) { layoutPrefs.styleChoice = v; shell.applyLayout() }
+        override var hideSystemBars: Boolean
+            get() = layoutPrefs.hideSystemBars
+            set(v) { layoutPrefs.hideSystemBars = v; shell.applyLayout() }
         override var dockClearance: io.github.mackdex.browser.engine.DockClearance
             get() = layoutPrefs.dockClearance
             set(v) { layoutPrefs.dockClearance = v; shell.applyLayout() }

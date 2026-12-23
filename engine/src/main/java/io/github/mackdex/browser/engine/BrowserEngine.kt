@@ -145,6 +145,14 @@ interface EngineTab {
     val canGoForward: Boolean
     val desktopMode: Boolean
     val isErrorPage: Boolean
+    /** A TLS problem with the shown page (certificate error, blocked protocol), or null. See [SecurityIssue]. */
+    val securityIssue: SecurityIssue? get() = null
+    /** The user chose "Proceed anyway" for [securityIssue]'s host: remember it for this session and load the page. */
+    fun proceedAnyway() {}
+    /** Loads the plain-HTTP twin of a page whose HTTPS protocol is blocked (explicit user choice; HTTPS-first is skipped for this one load). */
+    fun tryHttp() {}
+    /** Takes the exception for this host back and reloads (the error page returns). */
+    fun revokeSslException() {}
     val isPrivate: Boolean
 
     /** Engine profile this tab lives in. */

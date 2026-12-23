@@ -203,3 +203,43 @@ class DockClearanceTest {
         assertEquals(0, DockClearance.ON.dp(true, false)); assertEquals(DockClearance.AUTO, DockClearance.parse("bogus"))
     }
 }
+
+class SslPolicyTest {
+    @Test fun certificateErrorsGetNamedReasons() {
+        assertEquals("ERR_CERT_AUTHORITY_INVALID", SslPolicy.certIssue(3).first)
+        assertEquals("ERR_CERT_COMMON_NAME_INVALID", SslPolicy.certIssue(2).first)
+        assertEquals("ERR_CERT_DATE_INVALID", SslPolicy.certIssue(1).first); assertTrue(SslPolicy.certIssue(1).second.contains("expired"))
+        val i = SslPolicy.certIssue("https://Expired.BadSSL.com/x", 1)
+        assertEquals(SslKind.CERT, i.kind); assertEquals("expired.badssl.com", i.host); assertFalse(i.bypassed)
+    }
+    @Test fun cipherAndProtocolFailuresAreNotCertificateErrors() {
+        assertTrue(SslPolicy.isProtocolError(-11, null))
+        assertTrue(SslPolicy.isProtocolError(-2, "net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH"))
+        assertTrue(SslPolicy.isProtocolError(-1, "net::ERR_SSL_PROTOCOL_ERROR"))
+        assertFalse(SslPolicy.isProtocolError(-2, "net::ERR_NAME_NOT_RESOLVED"))
+        val p = SslPolicy.protocolIssue("https://apksforfree.com/a?b=1", "net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH")
+        assertEquals(SslKind.PROTOCOL, p.kind); assertEquals("ERR_SSL_VERSION_OR_CIPHER_MISMATCH", p.code); assertTrue(p.reason.contains("cannot be bypassed"))
+        assertEquals("http://apksforfree.com/a?b=1", p.httpUrl)
+    }
+    @Test fun httpFallbackOnlyForHttps() {
+        assertEquals("http://a.com/x", SslPolicy.httpFallback("https://a.com/x"))
+        assertNull(SslPolicy.httpFallback("http://a.com/x")); assertNull(SslPolicy.httpFallback("mackdex://about"))
+    }
+    @Test fun exceptionsAreExactHostAndSessionOnly() {
+        val s = SslExceptionStore()
+        assertFalse(s.isAllowed("self-signed.badssl.com"))
+        s.allow("Self-Signed.BadSSL.com")
+        assertTrue(s.isAllowed("self-signed.badssl.com"))
+        assertFalse(s.isAllowed("badssl.com")); assertFalse(s.isAllowed("sub.self-signed.badssl.com")); assertFalse(s.isAllowed("expired.badssl.com"))
+        s.revoke("self-signed.badssl.com"); assertFalse(s.isAllowed("self-signed.badssl.com"))
+        s.allow("a.com"); s.allow("b.com"); s.clear(); assertEquals(0, s.size)
+        s.allow(""); assertEquals(0, s.size)
+    }
+    @Test fun lockIconStateFollowsTheIssue() {
+        val cert = SslPolicy.certIssue("https://x.com/", 3)
+        assertEquals(ConnectionSecurity.CERT_ERROR, ConnectionSecurity.classify("https://x.com/", true, cert))
+        assertEquals(ConnectionSecurity.CERT_BYPASSED, ConnectionSecurity.classify("https://x.com/", false, cert.copy(bypassed = true)))
+        assertEquals(ConnectionSecurity.SECURE, ConnectionSecurity.classify("https://x.com/", false, null))
+        assertEquals(ConnectionSecurity.INTERNAL, ConnectionSecurity.classify("mackdex://about", false, cert))
+    }
+}

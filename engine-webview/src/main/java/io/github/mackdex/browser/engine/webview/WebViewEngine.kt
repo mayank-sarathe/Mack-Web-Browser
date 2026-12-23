@@ -7,6 +7,7 @@ import android.webkit.WebSettings
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import io.github.mackdex.browser.engine.SslExceptionStore
 import io.github.mackdex.browser.engine.BrowserEngine
 import io.github.mackdex.browser.engine.EngineTab
 import io.github.mackdex.browser.engine.PageBridge
@@ -23,6 +24,8 @@ class WebViewEngine(
     private val bridges: List<PageBridge> = emptyList(),
     /** JavaScript every tab runs at document start, before the page's own scripts. */
     private val earlyScripts: List<String> = emptyList(),
+    /** Hosts the user chose to open despite a certificate error. In memory only: gone on restart. */
+    val sslExceptions: SslExceptionStore = SslExceptionStore(),
 ) : BrowserEngine {
     private val ids = AtomicInteger()
     private val liveTabs = java.util.Collections.newSetFromMap(java.util.WeakHashMap<WebViewTab, Boolean>())
@@ -54,7 +57,7 @@ class WebViewEngine(
     override val webAuthenticationStatus: String by lazy { Hardening.webAuthenticationStatus(context) }
 
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab =
-        WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts).also { liveTabs += it }
+        WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts, sslExceptions).also { liveTabs += it }
 
     override fun clearBrowsingData() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {

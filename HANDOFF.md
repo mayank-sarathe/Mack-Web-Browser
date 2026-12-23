@@ -503,3 +503,12 @@ BLOCKED (needs you at the device or an account; not run): Google Meet and meetin
 - Tests: `MaterialYouTest.deBoxedRedesignHasOneCountInTheSealAndShortLabels`.
 - Not yet done in Part B: 3x reopen stress, orientation/launch contract runs, Material You wallpaper/transparency/backup/language/sync checks, network audit.
 - The "Mayank" greeting is the page's own `userText` localStorage value (user-editable text, not hardcoded in the app); nothing in the code ships a name.
+
+## Final audit Part B2: Material You fixes and full device verification (device 99c68969)
+- **Shortcuts dock root cause:** the profile's shortcut list was empty (`shortcutAmount=0`, `shortcutsCheckboxState=checked`, section `display:flex`), so the dock rendered zero children. Fix (`fa00aeb`): `my-mackdex.js` observes `#shortcutsContainer` and appends a tonal `+` circle (opens Customize, shortcuts editor) when no real shortcut exists; dock is centred (`justify-content: safe center`), 48 px circles, 14 px gap, hidden scrollbar, `bottom:0` on phones so it never overlaps Meetings.
+- Search engine icon centred on both axes (scoped `:has(.search-dropdown)`), Meetings strip fully transparent with hidden scrollbar, short Join pill plus `MDX IPC`/`Local` chip, Shields pill/seal refined (white-on-darkened-accent seal 7.2:1 Light, 9.66:1 Dark), 360 dp compaction block.
+- Verified on device: Dark/Light landscape, 412 dp and 360 dp proxies (`wm size`), 12 mock meetings scroll in the invisible container (restored to 7), eye toggle persists across reload, live Privacy Stats increments (176→222 blocked, data/time saved), EN→HI→EN language, shortcuts sync (added in MY, deleted in Classic, gone in MY), Classic/MY toggle, 4 layouts cold launch, Split/Bottom/Top in portrait, TaskManager/DevTools/menus/tab grid (undo close) 3x stress.
+- **BLOCKED:** real sensor rotation. The MackDex shell reverts `accelerometer_rotation=1` to 0 within seconds and `user_rotation` snaps back to 3, so portrait is verified through `wm size 1650x824`/`1560x720` only.
+- Tests: debug 389 / 0 failures, release 389 / 0 failures. Release APK 13,689,247 bytes, SHA-256 `1180fa682f4c032bbad32ad7d8248828bdf27a2d6eea7011306c1835e6e38ec2`, zipalign `-P 16` OK. `v1.0.0` tag untouched.
+- Logcat across the whole audit: 0 FATAL EXCEPTION, 0 ANR.
+- Restored: `wm size` 1600x2560, `accelerometer_rotation=0`, `user_rotation=3`, Theme System, Address bar Split, Dock lift Automatic, Material You New Tab off (Classic), one Start Page tab.

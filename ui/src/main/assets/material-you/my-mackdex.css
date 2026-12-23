@@ -7,9 +7,12 @@
 body[data-bg="wallpaper"] .mdx-card { background: var(--accentLightTint-blue); }
 
 /* ---- Privacy: one borderless tonal pill + the scalloped Shields seal (the live count lives only in the seal) ---- */
-:root { --mdx-surface: color-mix(in srgb, var(--accentLightTint-blue) 76%, var(--darkColor-blue)); --mdx-seal-fill: color-mix(in srgb, var(--darkColor-blue) 66%, #000); }  /* white ink on this fill is >= 4.5:1 for every bundled palette, in Light and in the inverted Dark render */
+:root { --mdx-surface: var(--accentLightTint-blue); --mdx-edge: color-mix(in srgb, var(--darkColor-blue) 26%, transparent); --mdx-seal-fill: color-mix(in srgb, var(--darkColor-blue) 66%, #000); }  /* the surface is the clock-face / corner-button tint, so every pill is as opaque and as distinct from the page as the clock; white ink on the seal is >= 4.5:1 in Light and in the inverted Dark render */
 .mdx-pill { background: var(--mdx-surface); color: var(--textColorDark-blue); border: 0; border-radius: 30px; box-sizing: border-box; font-family: var(--main-font-family); }
-body[data-bg="wallpaper"] .mdx-pill { background: var(--mdx-surface); }
+/* one crisp elevation shared by the capsule, Search, Join and the status chip */
+.mdx-pill, .mdx-stats, .rightDiv #searchbar, .mdx-join, .mdx-chip { box-shadow: 0 0 0 1.5px var(--mdx-edge), 0 2px 8px rgba(0, 0, 0, .10); }
+/* Widget Transparency (wallpaper mode) modulates the alpha; at the 99-100% default they stay fully opaque */
+body[data-bg="wallpaper"] :is(.mdx-pill, .mdx-stats, .rightDiv #searchbar, .mdx-join, .mdx-chip) { background: color-mix(in srgb, var(--accentLightTint-blue) var(--transparency, 100%), transparent); }
 #mackdexStatsSlot { position: relative; display: flex; align-items: center; gap: 12px; height: 128px; width: 100%; }
 body.mdx-no-stats #mackdexStatsSlot { display: none; }
 /* compact Shields capsule: one horizontal axis [dot Protected | glyph 4.0 MB data | glyph 26 s time | eye], ~60px tall */
@@ -229,3 +232,64 @@ body[data-bg="wallpaper"][sysTheme="systemDark"]:has(.menuBar .themeSegment[data
 .mdx-ico, .mdx-tile { position: relative; z-index: 0; }
 /* the soft keyboard shrinks the viewport: the shortcuts dock steps aside instead of covering the Meetings row */
 @media screen and (max-width: 500px) and (max-height: 520px) { #shortcuts-section { display: none !important; } }
+
+/* ================= fluid scale tokens (phone -> tablet -> laptop -> wide / ultrawide) =================
+   One set of clamp() tokens drives the sizes; breakpoints only re-assign the layout. Outer margins stay symmetric. */
+:root {
+    --my-clock: clamp(260px, 23vw, 380px);
+    --my-right-w: clamp(544px, 38vw, 760px);
+    --my-pill-h: clamp(52px, 3.4vw, 72px);
+    --my-text: clamp(15px, .55vw + 8px, 17px);
+    --my-tile: clamp(48px, 3.1vw, 60px);
+    --my-seal: clamp(128px, 8vw, 168px);
+    --my-gap: clamp(12px, 1vw, 20px);
+    --my-edge: clamp(16px, 3vw, 64px);
+}
+@media screen and (min-width: 1201px) {
+    #analogClock, #digitalClock { width: var(--my-clock); height: var(--my-clock); }
+    .rightDiv { width: var(--my-right-w); }
+    .mdx-stats { height: var(--my-pill-h); }
+    #mackdexStatsSlot { height: var(--my-seal); gap: var(--my-gap); }
+    .mdx-blob { flex-basis: var(--my-seal); width: var(--my-seal); height: var(--my-seal); }
+    .mdx-seal b { font-size: calc(var(--my-seal) * .19); } .mdx-seal em { font-size: calc(var(--my-seal) * .088); } .mdx-seal-ico { width: calc(var(--my-seal) * .17); height: calc(var(--my-seal) * .17); }
+    .rightDiv #searchbar { height: var(--my-pill-h); margin-top: var(--my-gap); }
+    #searchbar #searchQ { font-size: var(--my-text); } #searchbar #enterBtn { font-size: var(--my-text); height: calc(var(--my-pill-h) - 16px); border-radius: calc(var(--my-pill-h) / 2); }
+    #mackdexMeetingsSlot { margin-top: var(--my-gap); }
+    .mdx-meet { gap: var(--my-gap); }
+    .mdx-join { height: calc(var(--my-pill-h) - 4px); border-radius: calc(var(--my-pill-h) / 2); }
+    .mdx-join input { font-size: var(--my-text); } .mdx-join button { font-size: var(--my-text); padding-inline: calc(var(--my-text) * 1.5); }
+    .mdx-chip { height: calc(var(--my-pill-h) * .55); font-size: calc(var(--my-text) - 3px); }
+    .mdx-fig b { font-size: calc(var(--my-text) + 3px); } .mdx-funit, .mdx-state { font-size: calc(var(--my-text) - 2px); }
+    .mdx-ico { width: var(--my-tile); height: var(--my-tile); } .mdx-ico img { width: calc(var(--my-tile) * .62); height: calc(var(--my-tile) * .62); }
+    .mdx-tile { flex-basis: calc(var(--my-tile) + 16px); } .mdx-lab { font-size: calc(var(--my-text) - 3px); }
+    #shortcutsContainer { --shortcut-size: var(--my-tile); }
+    #userText { font-size: calc(var(--my-text) * 1.6) !important; } #date { font-size: calc(var(--my-text) * 1.45) !important; }
+    .todoListCont, .bookmark-button, .googleAppsCont, #menuButton, .aiToolsCont { zoom: calc(1 + (var(--my-tile) - 48px) / 120px); }
+}
+@media screen and (min-width: 1600px) { .centerDiv { left: 0; } }
+
+/* soft keyboard open: the shortcuts dock steps aside (never overlaps Meetings), the active input stays visible */
+.mdx-kb #shortcuts-section { display: none !important; }
+.mdx-top-ico { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; pointer-events: none; color: inherit; }
+.mdx-top-ico img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
+
+/* ================= portrait rhythm (360-599 px): 16 px outer margin, 26 px pill radius, 14 px vertical gaps, small seal, calm dock ================= */
+@media screen and (max-width: 500px) {
+    :root { --my-edge: 16px; }
+    .rightDiv { width: calc(100vw - 2 * var(--my-edge)) !important; }
+    #mackdexStatsSlot { height: 76px; gap: 10px; }
+    .mdx-blob { flex-basis: 76px; width: 76px; height: 76px; margin-inline-start: 0; }
+    .mdx-seal-ico { width: 14px; height: 14px; margin-bottom: 0; } .mdx-seal b { font-size: 16px; } .mdx-seal em { font-size: 8.5px; margin-top: 1px; letter-spacing: .3px; }
+    .mdx-stats, .mdx-stats.mdx-masked, .rightDiv #searchbar, #searchbar, .mdx-join { border-radius: 26px; }
+    #searchbar, .rightDiv #searchbar { margin: 14px 0 0 !important; height: 52px; }
+    #searchbar #enterBtn { height: 38px; padding: 0 16px; border-radius: 19px; }
+    #mackdexMeetingsSlot { margin-top: 14px !important; } .mdx-meet { gap: 14px; }
+    .mdx-join { height: 48px; }
+    #shortcutsContainer { --shortcut-size: 44px; column-gap: 12px; }
+    #mdxUtil { border-top: 1.5px solid var(--mdx-edge); border-radius: 22px 22px 0 0; box-shadow: 0 -4px 14px rgba(0, 0, 0, .16); }
+    body.mdx-panel #shortcuts-section { display: none !important; }
+}
+@media screen and (max-width: 400px) {
+    .mdx-blob { flex-basis: 72px; width: 72px; height: 72px; } #mackdexStatsSlot { height: 72px; }
+    .mdx-seal b { font-size: 15px; } .mdx-seal em { font-size: 8px; }
+}

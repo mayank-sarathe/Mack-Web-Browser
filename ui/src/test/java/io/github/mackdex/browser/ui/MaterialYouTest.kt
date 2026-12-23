@@ -205,7 +205,7 @@ class MaterialYouTest {
         assertTrue(js.contains("aria-label=\"Shields protection status\"") && js.contains("mdx-funit"))
         val stats = Regex("""(?m)^\.mdx-stats \{[^}]*\}""").find(css)!!.value
         assertTrue(stats.contains("height: 60px") && stats.contains("align-items: center"))
-        assertTrue(css.contains("--mdx-surface: color-mix(") && css.contains("#searchbar .dropdown-content .dropdown-item { display: flex; align-items: center; justify-content: flex-start"))
+        assertTrue(css.contains("--mdx-surface: var(--accentLightTint-blue)") && css.contains("#searchbar .dropdown-content .dropdown-item { display: flex; align-items: center; justify-content: flex-start"))
     }
 
     @Test fun darkModeCancelsTheInvertFilterOnBrandIcons() {
@@ -221,5 +221,29 @@ class MaterialYouTest {
         assertTrue(css.contains("#mdxUtil { display: flex; position: fixed") && css.contains("bottom: calc(var(--mdx-util-h) + 8px)"))
         listOf("todo", "bookmarks", "apps", "ai", "custom").forEach { assertTrue(it, js.contains("$it: {")) }
         assertTrue(js.contains("function closeAll(except)") && js.contains("closeAll(k); t.click();"))   // opening one closes the others
+    }
+
+    @Test fun pillsUseTheOpaqueClockTintWithAnEdgeAndTransparencyOnlyModulatesWallpaperMode() {
+        val css = text("my-mackdex.css")
+        // the capsule, Search, Join and the status chip share the clock-face tint (not a blend with the page colour) plus a visible edge
+        assertTrue(css.contains("--mdx-surface: var(--accentLightTint-blue)") && !css.contains("--mdx-surface: color-mix"))
+        assertTrue(css.contains(".mdx-pill, .mdx-stats, .rightDiv #searchbar, .mdx-join, .mdx-chip { box-shadow: 0 0 0 1.5px var(--mdx-edge)"))
+        assertTrue(css.contains("var(--accentLightTint-blue) var(--transparency, 100%), transparent"))
+        for (sel in listOf(".mdx-stats {", ".mdx-join {", ".mdx-chip {", ".rightDiv #searchbar {")) assertTrue(sel, Regex("(?m)^" + Regex.escape(sel) + "[^}]*background: var\\(--mdx-surface\\)").containsMatchIn(css))
+    }
+
+    @Test fun fluidClampTokensDriveWideScreensAndMeetKeepsItsColoursInDark() {
+        val css = text("my-mackdex.css"); val js = text("scripts/my-mackdex.js")
+        for (t in listOf("--my-clock", "--my-right-w", "--my-pill-h", "--my-text", "--my-tile", "--my-gap", "--my-edge")) assertTrue(t, Regex(Regex.escape(t) + ": clamp\\(").containsMatchIn(css))
+        assertTrue(css.contains("--my-clock: clamp(260px, 23vw, 380px)") && css.contains("--my-right-w: clamp(544px, 38vw, 760px)"))
+        assertTrue(css.contains("#analogClock, #digitalClock { width: var(--my-clock)") && css.contains(".rightDiv { width: var(--my-right-w); }"))
+        assertTrue(js.contains("showPopover") && js.contains("Google Meet"))        // top-layer copy of the Meet icon: not inside the inverted root
+    }
+
+    @Test fun keyboardHidesTheShortcutsDockFromTheNativeSignalAndTheVisualViewport() {
+        val css = text("my-mackdex.css"); val js = text("scripts/my-mackdex.js")
+        assertTrue(css.contains(".mdx-kb #shortcuts-section { display: none !important; }"))
+        assertTrue(js.contains("window.mdxIme = function") && js.contains("visualViewport") && js.contains("focusin"))
+        assertTrue(js.contains("toggle(\"mdx-kb\"") || js.contains("toggle('mdx-kb'") || js.contains("mdx-kb"))
     }
 }

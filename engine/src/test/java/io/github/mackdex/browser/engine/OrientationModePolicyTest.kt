@@ -267,3 +267,35 @@ class LaunchModeContractTest {
         assertTrue(OrientationModePolicy.mobileChrome(412f, 915f, state.lock))
     }
 }
+
+class BottomNavStateTest {
+    private fun st(split: Boolean = true, touch: Boolean = true, ime: Boolean = false, grid: Boolean = false, fs: Boolean = false, pinned: Boolean = false) =
+        NavBarPolicy.state(split, touch, ime, grid, fs, pinned)
+    @Test fun shownInSplitTouchWhenNothingOwnsTheScreen() { assertEquals(NavBarPolicy.State(true, false), st()) }
+    @Test fun startPagesAndInternalPagesClearAStaleScrollHide() { assertEquals(NavBarPolicy.State(true, true), st(pinned = true)) }
+    @Test fun keyboardTabGridAndFullscreenHideItWithoutAReset() {
+        assertEquals(NavBarPolicy.State(false, false), st(ime = true, pinned = true))
+        assertEquals(NavBarPolicy.State(false, false), st(grid = true)); assertEquals(NavBarPolicy.State(false, false), st(fs = true))
+    }
+    @Test fun nonSplitAndDesktopLayoutsNeverShowIt() {
+        assertEquals(false, st(split = false).visible); assertEquals(false, st(touch = false).visible)
+    }
+}
+
+class DockLiftAutomaticTest {
+    private val day = DockClearance.RECENT_WINDOW_MS
+    @Test fun standardPhoneWithoutMackDexStaysFlat() {
+        assertEquals(0, DockClearance.AUTO.dp(false, true, mackdexInstalled = false, msSinceMackDexLaunch = 1000))
+        assertEquals(0, DockClearance.AUTO.dp(false, true))
+    }
+    @Test fun installedMackDexLaunchedRecentlyLiftsEvenWithoutTheExtra() {
+        assertEquals(DockClearance.DOCK_DP, DockClearance.AUTO.dp(false, true, true, 5_000))
+        assertEquals(DockClearance.DOCK_DP, DockClearance.AUTO.dp(false, true, true, day))
+    }
+    @Test fun staleOrNeverLaunchedMackDexDoesNotLift() {
+        assertEquals(0, DockClearance.AUTO.dp(false, true, true, day + 1)); assertEquals(0, DockClearance.AUTO.dp(false, true, true, Long.MAX_VALUE))
+    }
+    @Test fun explicitOverridesStillWin() {
+        assertEquals(0, DockClearance.OFF.dp(true, true, true, 10)); assertEquals(DockClearance.DOCK_DP, DockClearance.ON.dp(false, true, false, Long.MAX_VALUE))
+    }
+}

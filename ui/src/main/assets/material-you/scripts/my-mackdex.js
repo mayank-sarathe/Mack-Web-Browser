@@ -327,7 +327,7 @@
             custom: { label: "Customize", ico: "M3 17v2h6v-2H3Zm0-12v2h10V5H3Zm10 16v-2h8v-2h-8v-2h-2v6h2ZM7 9v2H3v2h4v2h2V9H7Zm14 4v-2H11v2h10Zm-6-4h2V7h4V5h-4V3h-2v6Z", btn: "menuButton", open: function () { var e = $("menuBar"); return e && e.style.display === "block"; } }
         };
         var order = ["todo", "bookmarks", "apps", "ai", "custom"], bar = null;
-        function refresh() { if (!bar) return; order.forEach(function (k) { var b = bar.querySelector('[data-k="' + k + '"]'); if (b) { var on = !!P[k].open(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } }); }
+        function refresh() { document.body.classList.toggle('mdx-panel', ['todo','bookmarks','apps','custom'].some(function (k) { return !!P[k].open(); })); if (!bar) return; order.forEach(function (k) { var b = bar.querySelector('[data-k="' + k + '"]'); if (b) { var on = !!P[k].open(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } }); }
         function closeAll(except) { order.forEach(function (k) { if (k !== except && P[k].open()) { var t = $(P[k].btn); if (t) t.click(); } }); }
         function pick(k) { var t = $(P[k].btn); if (!t) return; if (P[k].open()) t.click(); else { closeAll(k); t.click(); } setTimeout(refresh, 80); setTimeout(refresh, 600); }
         function build() {
@@ -349,5 +349,76 @@
             setTimeout(refresh, 80);
         });
         build();
+    })();
+
+    // ------------------------------------------------------------------ Soft keyboard: the browser tells us (window.mdxIme); visualViewport and focus are the fallback
+    (function () {
+        var kb = false, native = false, base = Math.max(window.innerHeight, (window.visualViewport && window.visualViewport.height) || 0), lastW = window.innerWidth;
+        function set(v) {
+            v = !!v; if (v === kb) return; kb = v;
+            document.documentElement.classList.toggle("mdx-kb", v); if (document.body) document.body.classList.toggle("mdx-kb", v);
+            if (v) { var a = document.activeElement; if (a && a.scrollIntoView) setTimeout(function () { try { a.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, 120); }
+        }
+        function editable(e) { return !!e && (e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.isContentEditable); }
+        function guess() {
+            if (native) return;
+            var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+            if (window.innerWidth !== lastW) { lastW = window.innerWidth; base = Math.max(window.innerHeight, vh); }
+            if (!kb) base = Math.max(base, window.innerHeight, vh);
+            set(vh < base * 0.78 || (editable(document.activeElement) && vh < base * 0.9));
+        }
+        window.mdxIme = function (v) { native = true; set(v); };
+        window.addEventListener("resize", guess);
+        if (window.visualViewport) window.visualViewport.addEventListener("resize", guess);
+        document.addEventListener("focusin", function () { setTimeout(guess, 250); });
+        document.addEventListener("focusout", function () { setTimeout(guess, 250); });
+    })();
+
+    // ------------------------------------------------------------------ Meet: keep its true colours in Dark. The page-wide invert filter clips saturated yellow whatever counter-filter is used,
+    // so in Dark the icon is also drawn by a top-layer popover (top-layer content is not part of the filtered root) exactly over the tile.
+    (function () {
+        if (!HTMLElement.prototype.showPopover) return;
+        var root = document.documentElement, ov = null, oi = null, raf = 0, shownFor = null;
+        function dark() { return (getComputedStyle(root).filter || "").indexOf("invert") >= 0; }
+        // a panel that actually covers the tile hides the top-layer copy (it would paint over the panel); other open panels leave it alone
+        function covered(r) {
+            var els = [$("todoContainer"), $("iconContainer"), $("bookmarkSidebar"), $("menuBar"), $("aiToolsCont"), $("resultBox")].concat([].slice.call(document.querySelectorAll("#searchbar .dropdown-content.show")));
+            return els.some(function (e) {
+                if (!e) return false; var cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return false;
+                var q = e.getBoundingClientRect(); if (q.width < 2 || q.height < 2) return false;
+                if (e.id === "bookmarkSidebar" && !e.classList.contains("open")) return false;
+                return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom);
+            });
+        }
+        function ensure() {
+            if (ov) return;
+            ov = document.createElement("div"); ov.setAttribute("popover", "manual"); ov.className = "mdx-top-ico"; ov.setAttribute("aria-hidden", "true");
+            oi = document.createElement("img"); oi.alt = ""; ov.appendChild(oi); document.body.appendChild(ov);
+        }
+        function release() {
+            if (shownFor) { shownFor.style.visibility = ""; shownFor = null; }
+            if (ov) { try { ov.hidePopover(); } catch (e) {} }
+        }
+        function tick() {
+            raf = 0;
+            var tile = document.querySelector('.mdx-tile[aria-label="Google Meet"] .mdx-ico img'), strip = document.querySelector(".mdx-tiles");
+            if (!tile || !strip || !dark() || document.hidden || covered(tile.getBoundingClientRect())) { release(); }
+            else {
+                var r = tile.getBoundingClientRect(), c = strip.getBoundingClientRect();
+                var l = Math.max(r.left, c.left), t = Math.max(r.top, c.top), rr = Math.min(r.right, c.right), bb = Math.min(r.bottom, c.bottom);
+                if (rr - l < 2 || bb - t < 2 || r.width < 2) release();
+                else {
+                    ensure();
+                    if (oi.getAttribute("src") !== tile.getAttribute("src")) oi.setAttribute("src", tile.getAttribute("src"));
+                    ov.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;clip-path:inset(" + (t - r.top) + "px " + (r.right - rr) + "px " + (r.bottom - bb) + "px " + (l - r.left) + "px)";
+                    if (!ov.matches(":popover-open")) { try { ov.showPopover(); } catch (e) {} }
+                    if (shownFor !== tile) { if (shownFor) shownFor.style.visibility = ""; shownFor = tile; }
+                    tile.style.visibility = "hidden";
+                }
+            }
+            if (!document.hidden && dark()) raf = requestAnimationFrame(tick);
+        }
+        function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+        setInterval(kick, 800); document.addEventListener("visibilitychange", kick); window.addEventListener("resize", kick); kick();
     })();
 })();

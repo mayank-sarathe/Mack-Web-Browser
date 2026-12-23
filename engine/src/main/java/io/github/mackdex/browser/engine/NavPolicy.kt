@@ -39,6 +39,19 @@ sealed class EngineIconKey {
 object NavBarPolicy {
     /** Hidden while the keyboard is up (it would float mid-screen) and while the tab grid has its own bottom bar. */
     fun visible(imeVisible: Boolean, tabGridOpen: Boolean) = !imeVisible && !tabGridOpen
+
+    /** What [state] decides: whether the bar is shown at all, and whether a stale scroll-hide offset must be cleared. */
+    data class State(val visible: Boolean, val resetScroll: Boolean)
+
+    /**
+     * The single rule for the phone bottom bar. Shown in the Split touch layout whenever no keyboard, tab grid or full-screen content owns the
+     * screen; hidden otherwise. On a page that must always have its bars (Start Page, `mackdex://`, error page) any scroll-hide left over from the
+     * previous page is cleared, so the bar can never stay stranded off screen.
+     */
+    fun state(split: Boolean, touchChrome: Boolean, imeVisible: Boolean, tabGridOpen: Boolean, fullscreen: Boolean, pinnedPage: Boolean): State {
+        val show = split && touchChrome && !fullscreen && visible(imeVisible, tabGridOpen)
+        return State(show, show && pinnedPage)
+    }
     /** The ribbon is crisp when the page is bookmarked and toned down when it is not. */
     fun ribbonAlpha(bookmarked: Boolean) = if (bookmarked) 1f else 0.55f
 
@@ -66,9 +79,13 @@ object NavBarPolicy {
 enum class DockClearance(val label: String) {
     AUTO("Automatic"), OFF("Off"), ON("Above dock");
     /** Extra bottom space in dp: the dock's height when it is (or is assumed to be) there, 0 otherwise. Only the phone chrome uses it. */
-    fun dp(fromMackDex: Boolean, touchChrome: Boolean): Int = if (touchChrome && (this == ON || (this == AUTO && fromMackDex))) DOCK_DP else 0
+    fun dp(fromMackDex: Boolean, touchChrome: Boolean, mackdexInstalled: Boolean = false, msSinceMackDexLaunch: Long = Long.MAX_VALUE): Int =
+        if (touchChrome && (this == ON || (this == AUTO && (fromMackDex || recentMackDex(mackdexInstalled, msSinceMackDexLaunch))))) DOCK_DP else 0
     companion object {
         const val DOCK_DP = 46
+        /** MackDex's dock may still be on screen after a launch that carried no marker, or when we come back from Recents: installed AND launched from within a day. */
+        const val RECENT_WINDOW_MS = 24L * 60 * 60 * 1000
+        fun recentMackDex(installed: Boolean, msSinceLaunch: Long) = installed && msSinceLaunch in 0..RECENT_WINDOW_MS
         fun parse(s: String?) = entries.firstOrNull { it.name == s } ?: AUTO
     }
 }

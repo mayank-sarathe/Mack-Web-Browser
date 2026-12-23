@@ -30,6 +30,12 @@ class MobileChrome(
     /** The set of bars changed (layout switch): bring everything back so nothing is left hidden. */
     fun resetBars() = show(false)
 
+    /** The current page must always have its bars (Start Page, `mackdex://`, error page, sleeping tab). */
+    fun pageForcesBars(): Boolean {
+        val tab = model.current ?: return true
+        return tab.url == UrlPolicy.BLANK || InternalPage.isInternal(tab.url) || tab.isErrorPage || tab.isSleeping
+    }
+
     private fun pinned(): Boolean {
         val tab = model.current ?: return true
         return typing() || tab.url == UrlPolicy.BLANK || InternalPage.isInternal(tab.url) || tab.isErrorPage || tab.isSleeping

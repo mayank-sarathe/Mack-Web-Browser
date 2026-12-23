@@ -8,6 +8,7 @@ internal object PrefKeys {
     const val INDEX = "session_index"
     const val GROUPS = "session_groups"
     const val ONBOARDED = "onboarded_v1"
+    const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"
     const val PINNED = "session_pinned"

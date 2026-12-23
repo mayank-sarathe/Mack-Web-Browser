@@ -90,7 +90,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     init {
         orientation = VERTICAL
-        viewTreeObserver.addOnGlobalLayoutListener { navBar.setImeVisible(ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true); navBar.setTabGridOpen(c.switcher.isVisible && appliedMode == ChromeMode.TOUCH) }
+        viewTreeObserver.addOnGlobalLayoutListener { syncBottomNavVisibility() }
         c.omnibox.attach(this, c.pages)
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
         c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
@@ -143,6 +143,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Tells the view how it was started: from MackDex (pins desktop chrome) and the optional MackDex layout name. */
     fun setLaunchContext(fromMackDex: Boolean, layoutKey: String?) {
         this.fromMackDex = fromMackDex
+        if (fromMackDex) c.prefs.edit().putLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, System.currentTimeMillis()).apply()
         mackdexStyle = LayoutStyle.parse(layoutKey)
         post { applyLayout() }
     }
@@ -226,7 +227,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Called from Activity.onStop: the process may be killed any time after this. */
     fun onStop() { model.current?.onPause(); c.engine.flushCookies() }
 
-    fun onResume() { model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
+    fun onResume() { post { applyLayout(); syncBottomNavVisibility() }; model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
     /** Keeps the shield badge live while requests (not page loads) are blocked. */
     private var lastAudioSig = 0
@@ -401,6 +402,24 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     // ---- redraw ----
 
+    private var lastImeVisible = false
+    /**
+     * The one place that decides whether the phone bottom bar is shown ([io.github.mackdex.browser.engine.NavBarPolicy.state]); called from layout
+     * changes, tab and page changes, resume and the keyboard. Also tells the Start Page whether the keyboard is up.
+     */
+    fun syncBottomNavVisibility() {
+        val ime = ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val touch = appliedMode == ChromeMode.TOUCH
+        val st = io.github.mackdex.browser.engine.NavBarPolicy.state(splitLayout, touch, ime, c.switcher.isVisible && touch, chromeFs || customView != null, mobile.pageForcesBars())
+        navBar.setSuppressed(!st.visible && splitLayout)
+        if (st.resetScroll && (navBar.bar.visibility != View.VISIBLE || navBar.bar.translationY != 0f || navBar.bar.alpha != 1f)) mobile.resetBars()
+        if (ime != lastImeVisible) {
+            lastImeVisible = ime
+            // Native keyboard signal for the Material You page (it also watches visualViewport and focus as a fallback).
+            model.current?.takeIf { InternalPage.isInternal(it.url) || it.url == io.github.mackdex.browser.engine.UrlPolicy.BLANK }?.runScript("window.mdxIme&&window.mdxIme($ime)")
+        }
+    }
+
     private fun refreshToolbar(force: Boolean) {
         val tab = model.current ?: return
         val h = ShieldsRequestFilter.hostOf(tab.url)
@@ -408,6 +427,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val marked = c.profileSession.store.isBookmarked(tab.url)
         toolbar.refresh(tab, state, marked, force); navBar.setBookmarked(marked)
         mobile.onTabShown(tab.id)
+        syncBottomNavVisibility()
         updateBookmarksBar(force)
         applyStripColour(tab.isPrivate)
     }
@@ -495,7 +515,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             }
         }
         run {
-            val px = context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, st.mode == ChromeMode.TOUCH))
+            val last = c.prefs.getLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, 0L)
+            val installed = runCatching { context.packageManager.getPackageInfo("io.github.mackdex", 0); true }.getOrDefault(false)
+            val px = context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, st.mode == ChromeMode.TOUCH, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE))
             navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px
             toolbar.setExtraBottom(if (st.mode == ChromeMode.TOUCH && !barTop) px else 0)
         }

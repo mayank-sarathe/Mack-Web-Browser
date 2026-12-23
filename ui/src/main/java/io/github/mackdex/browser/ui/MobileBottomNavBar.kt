@@ -42,19 +42,18 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     private fun pad() = bar.setPadding(insetLeft, 0, insetRight, insetBottom + extraBottom)
     /** Space kept free under the buttons (the MackDex dock); the bar's own surface is painted behind it. */
     fun setExtraBottom(px: Int) { if (extraBottom != px) { extraBottom = px; pad() } }
-    private var imeVisible = false
-    private var gridOpen = false
+    private var suppressed = false
     private var bookmarked = false
 
     /** Hidden (zero height, so nothing floats above the keyboard) while the IME or the tab grid is up. */
     private fun applyVisibility() {
-        val show = io.github.mackdex.browser.engine.NavBarPolicy.visible(imeVisible, gridOpen)
+        val show = !suppressed
         val lp = bar.layoutParams ?: return
         val want = if (show) ViewGroup.LayoutParams.WRAP_CONTENT else 0
         if (lp.height != want) { lp.height = want; bar.layoutParams = lp }
     }
-    fun setImeVisible(v: Boolean) { if (imeVisible != v) { imeVisible = v; applyVisibility() } }
-    fun setTabGridOpen(open: Boolean) { if (gridOpen != open) { gridOpen = open; applyVisibility() } }
+    /** The one switch [BrowserView.syncBottomNavVisibility] drives: true while the keyboard, the tab grid or full-screen content owns the screen. */
+    fun setSuppressed(v: Boolean) { if (suppressed != v) { suppressed = v; applyVisibility() } }
     fun setBookmarked(b: Boolean) { if (bookmarked != b) { bookmarked = b; restyle() } }
 
     val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }

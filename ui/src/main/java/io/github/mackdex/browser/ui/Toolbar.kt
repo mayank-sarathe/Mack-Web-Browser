@@ -142,7 +142,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             Slot("shield", shieldWrap) { !touchChrome }, Slot("star", omnibox.star) { !touchChrome }, Slot("coords", coordButton) { coordsVisible && !touchChrome },
             Slot("downloads", downloadsButton) { !touchChrome }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
-            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { !touchChrome || !split }, Slot("desktop", modeSwitch) { true },
+            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { true }, Slot("desktop", modeSwitch) { true },
             Slot("profile", profileSlot) { true },
         )
         bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastWidth) { lastWidth = r - l; bar.post { actions.relayout() } } }
@@ -151,6 +151,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
 
     fun restyle() {
         tinted.forEach { tintToolButton(it, kit) }
+        homeButton.imageTintList = null; homeButton.setImageDrawable(Icons.get("home", kit.ink)) // the outlined house of the bottom bar
         dlIcon?.setImageDrawable(Icons.get("download", kit.ink)); downloadRing.setColor(kit.accent)
         coordIcon.setImageDrawable(Icons.get("pin", kit.ink))
         tabsButton.setTextColor(kit.ink)
@@ -188,7 +189,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         touchChrome = touch
         setSplit(touch && splitLayout)
         fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
-        val avail = totalWidth - bar.paddingLeft - bar.paddingRight - lpw(menu) - omnibox.minWidthPx()
+        val avail = totalWidth - bar.paddingLeft - bar.paddingRight - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
         val wanted = slots.filter { it.wanted() }
         val fit = ToolbarBudget.fit(avail, wanted.map { lpw(it.view) })
         hiddenSlots.clear()
@@ -211,7 +212,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     }
 
     /** Phone chrome puts Shields, the map pin and Reload/Stop inside the address-bar pill; desktop keeps them on the bar. */
-    private var docked = false
+    private var docked: Boolean? = null
     private var dockedSplit = false
     private fun dock(on: Boolean) {
         if (on == docked && (!on || dockedSplit == split)) return
@@ -224,9 +225,10 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             wrap.addView(reload, LayoutParams(dp(40), dp(40)))
             if (split) wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
         } else {
+            // Desktop: the pin, the star and Shields all sit inside the right end of the pill, in that order.
             bar.addView(reload, 2)
-            val i = bar.indexOfChild(wrap)
-            bar.addView(coordButton, i + 1); bar.addView(shieldWrap, i + 2)
+            wrap.addView(coordButton, wrap.indexOfChild(omnibox.star), LayoutParams(dp(36), dp(40)))
+            wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
             omnibox.star.isVisible = true
         }
         (wrap.layoutParams as LayoutParams).height = dp(if (on) 44 else 40)

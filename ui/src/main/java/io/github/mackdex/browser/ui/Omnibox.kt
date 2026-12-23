@@ -185,7 +185,11 @@ class OmniboxController(
     fun blur() { omnibox.clearFocus() }
     val hasFocus get() = omnibox.hasFocus()
     /** Minimum width the address text needs: the budget never squeezes the field below this. */
-    fun minWidthPx(): Int = (omnibox.paint.measureText("https://www.example.com/path") + (security.layoutParams?.width ?: dp(34)) + (if (engineLeading) dp(29) else 0)).toInt() + dp(12)
+    fun minWidthPx(): Int {
+        // The phone pill shows the bare domain and carries Reload and Shields inside it; the desktop bar shows the path and keeps them outside.
+        val sample = if (compactUnfocused) "example.com" else "https://www.example.com/path"
+        return (omnibox.paint.measureText(sample) + (security.layoutParams?.width ?: dp(34)) + (if (engineLeading) dp(29) else 0)).toInt() + dp(12) + (if (pill) dp(80) else 0)
+    }
     fun dismissSuggestions() { suggestPop?.dismiss() }
 
     /** Shows the tab's address, progress, lock and star. [force] replaces text the user is typing. */

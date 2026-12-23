@@ -29,4 +29,15 @@ class ToolbarBudgetTest {
     @Test fun zeroSpaceHidesEverything() {
         assertTrue(ToolbarBudget.fit(0, widths).none { it })
     }
+
+    @Test fun phoneBarKeepsHomeProfileAndModeSwitchAt360dp() {
+        // 360 dp bar: 16 padding, 12 pill margins, the 40 dp menu reserve and a 130 dp pill minimum leave room for Home, profile and the mode switch.
+        val avail = 360 - 16 - 12 - 40 - 130
+        assertEquals(listOf(true, true, true), ToolbarBudget.fit(avail, listOf(40, 40, 40)))
+    }
+
+    @Test fun desktopPillHoldsShieldsInsideSoTheBarOnlyLosesPillWidth() {
+        // Shields (40) now lives in the pill: the same budget that counted it on the bar still decides whether it shows.
+        assertEquals(listOf(true, false), ToolbarBudget.fit(60, listOf(40, 40)))
+    }
 }

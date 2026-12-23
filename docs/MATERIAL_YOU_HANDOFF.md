@@ -79,7 +79,7 @@ Estimate: steps 1-3 get the real page running (one session); 4-6 make it ours (o
 
 To get an exact result, the next prompt should state: (1) the answer to the Meetings/Privacy placement question in section 4; (2) whether weather should exist at all (and if yes: manual city only, own API key); (3) whether the analogue "cookie" clock must be kept as is (recommended yes); (4) whether all 34 locales are wanted or English plus Hindi only; (5) whether to delete the current from-scratch layout once the real one works (recommended: yes, keep Classic as the only other layout).
 
-## 7. Final blueprint from the user (prompt part 1 of 4)
+## 7. Final blueprint from the user
 
 ```
 TOP-LEFT:    [To-Do]                                  TOP-RIGHT:    [Bookmarks (incl. Favorites)]  [Google Apps]
@@ -91,4 +91,16 @@ CENTER-LEFT: ( Wavy Analogue Clock )                  CENTER-RIGHT: [ Privacy St
 BOTTOM-LEFT: [AI Tools]      BOTTOM-CENTER: [Round Shortcuts Dock]      BOTTOM-RIGHT: [Customize]
 ```
 
-Reading of the blueprint (to confirm against parts 2-4): the extension's weather card slot (greeting + humidity + location, and the weather blob) becomes the Privacy Stats card and a Shields blob; the "Search with" engine chips become an engine dropdown on the search pill; Meetings (7 tiles) and "Join with a link" sit under the search pill; Favorites live inside the Bookmarks sidebar; Google Apps stay a top-right popup. Weather is therefore not shown. Parts 2-4 of the prompt are still to come; nothing is implemented from this blueprint yet.
+Reading: the extension's weather slot (greeting, humidity, location, weather blob) becomes the Privacy Stats card and a Shields blob; the "Search with" chips become an engine dropdown on the search pill; Meetings (7 tiles) and "Join with a link" sit under the search pill; Favorites live inside the Bookmarks sidebar; Google Apps stay a top-right popup. No weather, no "Search with" chips, no proxy host, no remote trackers.
+
+## 8. Master execution roadmap (user's)
+
+| Part | Scope | Exit gate before moving on |
+|---|---|---|
+| 1 | Heart icon background removal, remove redundant Interface selector, fix Split/Bottom/Top, exact mobile top-bar order, With-MackDex vs Standalone contract | Split, Bottom, Top visually verified different on 99c68969; exact icon order verified; heart has transparent background; commit pushed |
+| 2 | Expanded Chrome-style Profile card (fit-content, multi-account, Google services grid) | No cramped internal scrolling; accounts and Google services verified live in Light and Dark; commit pushed |
+| 3 | Vendor real MaterialYouNewTab assets, chrome.* shim, strip Weather, "Search with" chips, proxy and remote trackers, opt-in toggle (Classic default) | Real bundled page loads via WebViewAssetLoader; zero Weather / Search With UI; zero unwanted network calls; commit pushed |
+| 4 | Bind right-side Privacy Stats and Shields blob, Meetings and Join with link, real Shortcuts / Bookmarks / Engines / Theme, responsive portrait layout, delete old lookalike | Live tracker increment proven; Meetings and Join work; portrait 360/412 dp clean; old home.html Material You lookalike removed; commit pushed |
+| 5 | Full end-to-end live matrix (Material You, Classic, Desktop, Mobile, with/without MackDex, Screen Share, Accounts, remaining MACKDEX_CONTRACT.md items) | Every item PASS, FIXED or BLOCKED (exact reason); fresh metrics and SHA-256; clean device state; STOP before tagging |
+
+Status note: the work of the earlier session already covers most of roadmap Parts 1 and 2 (commits fee940f, 5c4d38a, 296dbfa, a8543a3, 4dea8fa, 67b4f30). Each still needs the exit gate re-confirmed when its prompt arrives. Part 3 starts from the vendored-assets approach in section 5.

@@ -82,7 +82,7 @@ class BrowserTabListener(
         }
     }
 
-    override fun onCreateTab(opener: EngineTab): EngineTab? = tabs.openTab(null, private = opener.isPrivate)
+    override fun onCreateTab(opener: EngineTab): EngineTab? = tabs.openTab(null, private = opener.isPrivate, popup = true)
     override fun onCloseRequested(tab: EngineTab) = tabs.closeTab(tab)
     override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast("Upgraded to https") }
 

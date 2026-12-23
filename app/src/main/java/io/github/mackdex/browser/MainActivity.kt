@@ -37,6 +37,15 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         permissionLauncher.launch(permissions)
     }
 
+    private var captureDone: ((Int, Intent?) -> Unit)? = null
+    private val capturer = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> captureDone?.invoke(r.resultCode, r.data); captureDone = null }
+
+    override fun requestScreenCapture(intent: Intent, result: (Int, Intent?) -> Unit) {
+        captureDone?.invoke(RESULT_CANCELED, null) // a second request replaces the first
+        captureDone = result
+        capturer.launch(intent)
+    }
+
     private var filesDone: ((List<String>?) -> Unit)? = null
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         filesDone?.invoke(if (uris.isNullOrEmpty()) null else uris.map { it.toString() }); filesDone = null
@@ -82,12 +91,13 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val shields = ShieldsRequestFilter(this)
-        val engine = WebViewEngine(this, shields, BrowserComponent.bridges())
+        val engine = WebViewEngine(this, shields, BrowserComponent.bridges(), io.github.mackdex.browser.ui.earlyPageScripts(this))
         browser = BrowserComponent(this, engine, this, shields, UserscriptStore(this)).build()
         browser.setGoogleWebClientId(BuildConfig.OAUTH_GOOGLE_WEB_CLIENT_ID)
         setContentView(browser)
         ViewCompat.setOnApplyWindowInsetsListener(browser) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            // systemBars + cutout + keyboard, plus tappable elements (a 3-button nav bar or a floating dock that takes taps) so the Touch bottom bar is never under them
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.tappableElement())
             v.updatePadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }

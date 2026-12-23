@@ -44,10 +44,24 @@ class AvatarLoader(
     /** Fetches every signed-in profile's photo that is missing on disk. */
     fun retryMissing() { repo.all().forEach { if (AvatarPolicy.needsDownload(it.account, repo.avatarFile(it.id).length())) download(it.id) } }
 
+    private var watcher: ConnectivityManager.NetworkCallback? = null
+    private var watching: ConnectivityManager? = null
+
+    /** Retries missing photos whenever a network appears. Safe to call twice; pair it with [close]. */
     fun watchNetwork(context: Context) {
+        if (watcher != null) return
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
-        try { cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { onMain { retryMissing() } } }) }
+        val cb = object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { onMain { retryMissing() } } }
+        try { cm.registerDefaultNetworkCallback(cb); watcher = cb; watching = cm }
         catch (e: Exception) { log("network watch unavailable: ${e.javaClass.simpleName}") }
+    }
+
+    /** Unregisters the network callback so nothing outlives the activity. Idempotent. */
+    fun close() {
+        val cb = watcher ?: return
+        watcher = null
+        try { watching?.unregisterNetworkCallback(cb) } catch (_: Exception) { /* already gone */ }
+        watching = null
     }
 
     companion object {

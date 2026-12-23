@@ -73,6 +73,7 @@
   .sw button.on i{border-color:var(--card);box-shadow:0 0 0 3px var(--acc)}
   .bgo{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
   .bgo button{height:64px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:11.5px;font-weight:600;padding:0}
+  #uis button,#styles button,#bars button{height:44px}
   .bgo button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
   .gr{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
   .gr button{height:34px;border-radius:10px;border:1.5px solid var(--line);padding:0} .gr button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
@@ -118,8 +119,14 @@
 <div id="scrim"></div>
 <aside id="drawer" aria-label="Appearance and New Tab">
   <h2>Appearance &amp; New Tab <button type="button" id="dclose" aria-label="Close">&#x2715;</button></h2>
-  <h4>Appearance</h4>
+  <h4>Theme</h4>
   <div class="bgo" id="modes"><button type="button" data-m="system">System</button><button type="button" data-m="light">Light</button><button type="button" data-m="dark">Dark</button></div>
+  <h4>Interface</h4>
+  <div class="bgo" id="uis"><button type="button" data-k="AUTO">Automatic</button><button type="button" data-k="TOUCH">Touch</button><button type="button" data-k="DESKTOP">Desktop</button></div>
+  <h4>Layout style</h4>
+  <div class="bgo" id="styles"><button type="button" data-k="AUTO">Automatic</button><button type="button" data-k="MACOS">macOS</button><button type="button" data-k="WIN11">Windows 11</button><button type="button" data-k="WIN10">Windows 10</button><button type="button" data-k="CHROMEOS">ChromeOS</button></div>
+  <h4>Bookmarks bar</h4>
+  <div class="bgo" id="bars"><button type="button" data-k="ALWAYS">Always show</button><button type="button" data-k="NEW_TAB">Only on New Tab</button><button type="button" data-k="HIDE">Hide</button></div>
   <h4>Color theme</h4><div class="sw" id="sw"></div>
   <h4>New Tab background</h4>
   <div class="bgo"><button type="button" id="bgc">Clean surface</button><button type="button" id="bgg">Soft gradients</button><button type="button" id="bgi">Custom image</button></div>
@@ -171,6 +178,7 @@
       var i=document.createElement('i');i.style.background='linear-gradient(135deg,'+p.a+' 50%,'+p.b+' 50%)';bt.appendChild(i);bt.appendChild(document.createTextNode(p.name.split(' ')[0]));
       bt.onclick=function(){b.postMessage('palette:'+p.id)};sw.appendChild(bt)});
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.className=(x.getAttribute('data-m').toUpperCase()===n.mode)?'on':''});
+    [['uis','ui','ui:'],['styles','style','style:'],['bars','bar','bar:']].forEach(function(g){Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){x.className=(x.getAttribute('data-k')===n[g[1]])?'on':''})});
     var bg=n.bg||{kind:'CLEAN'}, L=document.getElementById('bgl');
     L.className=''; L.style.backgroundImage='';
     if(bg.kind==='GRADIENT') L.className='g'+bg.gradient; else if(bg.kind==='IMAGE'&&bg.image){L.className='img';L.style.backgroundImage='url('+bg.image+')'}
@@ -202,17 +210,19 @@
     document.getElementById('dn').value=esc(e.n);document.getElementById('du').value=esc(e.u);document.getElementById('ddel').style.display=i>=0?'inline-block':'none';
     document.getElementById('dlg').classList.add('on');setTimeout(function(){document.getElementById('dn').focus()},50)}
   function closeDlg(){document.getElementById('dlg').classList.remove('on')}
-  function drawer(on){document.getElementById('drawer').classList.toggle('on',on);document.getElementById('scrim').classList.toggle('on',on)}
+  function drawer(on){try{sessionStorage.setItem('mdxdrawer',on?'1':'0')}catch(x){} document.getElementById('drawer').classList.toggle('on',on);document.getElementById('scrim').classList.toggle('on',on)}
   document.getElementById('cust').onclick=function(){drawer(true)}; document.getElementById('dclose').onclick=function(){drawer(false)}; document.getElementById('scrim').onclick=function(){drawer(false)};
   document.getElementById('bgc').onclick=function(){b&&b.postMessage('bg:clean')}; document.getElementById('bgg').onclick=function(){b&&b.postMessage('bg:grad:'+((NT.bg&&NT.bg.gradient)||0))};
   document.getElementById('bgi').onclick=function(){b&&b.postMessage('bg:image')}; document.getElementById('pick').onclick=function(){b&&b.postMessage('bg:image')}; document.getElementById('reset').onclick=function(){b&&b.postMessage('bg:reset')};
   Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.onclick=function(){b&&b.postMessage('mode:'+x.getAttribute('data-m'))}});
+  [['uis','ui:'],['styles','style:'],['bars','bar:']].forEach(function(g){Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){x.onclick=function(){b&&b.postMessage(g[1]+x.getAttribute('data-k'))}})});
   document.getElementById('addsc').onclick=function(){drawer(false);openDlg(-1)}; document.getElementById('dcancel').onclick=closeDlg;
   document.getElementById('ddel').onclick=function(){b.postMessage('sc:'+JSON.stringify({op:'del',i:editIdx}));closeDlg()};
   document.getElementById('dform').addEventListener('submit',function(e){e.preventDefault();var u=document.getElementById('du').value.trim();if(!u)return;
     b.postMessage('sc:'+JSON.stringify({op:editIdx>=0?'edit':'add',i:editIdx,name:document.getElementById('dn').value,url:u}));closeDlg()});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeDlg();drawer(false)}});
   drawSc();
+  try{ if(sessionStorage.getItem('mdxdrawer')==='1'){ document.getElementById('drawer').style.transition='none'; drawer(true); setTimeout(function(){document.getElementById('drawer').style.transition=''},60) } }catch(x){}
   if (b) {
     document.getElementById('eng').onclick=function(){ b.postMessage('engine'); };
     b.onmessage = function(ev){

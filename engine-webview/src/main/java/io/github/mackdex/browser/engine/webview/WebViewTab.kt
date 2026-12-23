@@ -51,6 +51,7 @@ internal class WebViewTab(
     private val mobileUa: String,
     private val filter: RequestFilter,
     private val bridges: List<PageBridge>,
+    private val earlyScripts: List<String> = emptyList(),
 ) : EngineTab {
     var webView = WebView(ctx)
         private set
@@ -143,6 +144,7 @@ internal class WebViewTab(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
         bridges.forEach { installBridge(it) }
     }
 

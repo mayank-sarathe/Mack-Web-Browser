@@ -217,7 +217,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         }
     }
 
-    fun destroy() { c.share.stop(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
+    fun destroy() { c.share.stop(); c.avatars.close(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
 
     fun onTrimMemory(level: Int) = c.thumbs.onTrim(level) { sleepBackgroundTabs() }
 
@@ -268,6 +268,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         customHost.isVisible = true
         c.media.setFullscreenVideo(true)
         strip.scroll.isVisible = false; toolbar.bar.isVisible = false; c.findBar.view.isVisible = false
+        updateBookmarksBar(false) // full-screen video owns the whole window: no bookmarks bar either
         host.setFullscreen(true)
         fullscreenDone = onHidden
     }

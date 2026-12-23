@@ -15,7 +15,7 @@ import java.net.URI
  * Connects a page's `getDisplayMedia` (the [ScreenShareShim]) to MackDex's frame service ([FrameClient]).
  * One share at a time. The user is asked in the browser's own UI before every request, and a banner stays up while sharing.
  */
-class ScreenShareController(private val context: Context, private val presenter: Presenter) : FrameClient.Listener {
+class ScreenShareController(private val context: Context, private val presenter: Presenter) : FrameSource.Listener {
     interface Presenter {
         /** Ask the user. [decision] must be called exactly once; false means "Not now". */
         fun askConsent(origin: String, decision: (Boolean) -> Unit)
@@ -24,10 +24,13 @@ class ScreenShareController(private val context: Context, private val presenter:
         fun showBanner(origin: String)
         fun hideBanner()
         fun notify(message: String)
+        /** Launch Android's screen-capture consent screen; [result] gets its result code and data (cancel gives RESULT_CANCELED). */
+        fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit)
     }
 
     private class Session(val tab: EngineTab, val origin: String) {
-        var client: FrameClient? = null
+        var source: FrameSource? = null
+        val flow = ShareFlow()
         var pipe: ParcelFileDescriptor? = null
         var reader: Reader? = null
         var asking = true
@@ -58,26 +61,40 @@ class ScreenShareController(private val context: Context, private val presenter:
     private fun request(tab: EngineTab, origin: String) {
         Log.i(TAG, "request from $origin")
         if (session != null) { reply(tab, "denied:${FrameClient.DENY_BUSY}"); return }
-        if (!FrameClient.isMackDexTrusted(context)) {
-            reply(tab, "denied:9")
-            presenter.notify("MackDex is not installed, or is signed with a different key than this browser.")
-            return
-        }
         val s = Session(tab, origin)
+        s.flow.asked()
         session = s
         presenter.askConsent(origin) { ok ->
             Log.i(TAG, "consent=${ok}")
             if (session !== s) { reply(tab, "denied:0"); return@askConsent } // the request was ended meanwhile: always answer the page
             s.asking = false
-            if (!ok) { session = null; reply(tab, "denied:0"); return@askConsent }
-            s.client = FrameClient(context, this).also { it.open() }
+            if (!ok) { s.flow.declined(); session = null; reply(tab, "denied:0"); return@askConsent }
+            startSource(s, s.flow.consented(FrameClient.isMackDexInstalled(context), FrameClient.isMackDexTrusted(context)))
         }
+    }
+
+    /** MackDex when it is installed and trusted; otherwise (or when it refuses) Android's own screen capture. */
+    private fun startSource(s: Session, kind: SourceKind) {
+        Log.i(TAG, "source=$kind")
+        val src: FrameSource = when (kind) {
+            SourceKind.MACKDEX -> FrameClient(context, this)
+            SourceKind.STANDALONE -> MediaProjectionFrameSource(context, presenter::requestProjection, this)
+        }
+        s.source = src
+        src.open()
+    }
+
+    private fun fallBack(s: Session, why: String) {
+        s.source?.close()
+        presenter.notify("$why Using Android's screen capture instead.")
+        startSource(s, SourceKind.STANDALONE)
     }
 
     override fun onOpened(pipe: ParcelFileDescriptor, width: Int, height: Int) {
         val s = session
         if (s == null) { try { pipe.close() } catch (_: Exception) {} ; return }
         s.pipe = pipe
+        s.flow.opened()
         Log.i(TAG, "opened ${width}x$height from ${s.origin}")
         s.reader = Reader(s, ParcelFileDescriptor.AutoCloseInputStream(pipe)).also { it.start() }
         presenter.showBanner(s.origin)
@@ -87,6 +104,7 @@ class ScreenShareController(private val context: Context, private val presenter:
     override fun onDenied(reason: Int) {
         val s = session ?: return
         Log.i(TAG, "denied $reason")
+        if (s.flow.onDenied(reason) == ShareFlow.Next.FALLBACK) { fallBack(s, denyText(reason)); return }
         presenter.notify(denyText(reason))
         reply(s.tab, "denied:$reason")
         cleanup(s)
@@ -103,6 +121,7 @@ class ScreenShareController(private val context: Context, private val presenter:
     override fun onUnavailable(reason: String) {
         val s = session ?: return
         Log.i(TAG, "unavailable: $reason")
+        if (s.flow.onUnavailable() == ShareFlow.Next.FALLBACK) { fallBack(s, "MackDex is not available."); return }
         presenter.notify(reason)
         reply(s.tab, "denied:9")
         cleanup(s)
@@ -111,13 +130,15 @@ class ScreenShareController(private val context: Context, private val presenter:
     private fun end(notifyPage: Boolean) {
         val s = session ?: return
         if (s.asking) presenter.dismissConsent()
-        s.client?.close()                 // MSG_CLOSE; MackDex closes its end of the pipe
+        s.source?.close()                 // MackDex: MSG_CLOSE and it closes its end of the pipe; standalone: stops the projection service
         if (notifyPage) reply(s.tab, if (s.asking) "denied:0" else "stop")
         cleanup(s)
     }
 
     private fun cleanup(s: Session) {
         if (session === s) session = null
+        s.flow.end()
+        s.source?.close()
         s.reader?.stop()
         try { s.pipe?.close() } catch (_: Exception) {}
         s.pipe = null
@@ -131,7 +152,8 @@ class ScreenShareController(private val context: Context, private val presenter:
         FrameClient.DENY_SWITCH_OFF -> "Screen sharing is off. Turn on \"Let MackDex Browser share the screen\" in MackDex, Settings > Work Mode."
         FrameClient.DENY_HELPER -> "MackDex's screen helper is not available. Check it in MackDex."
         FrameClient.DENY_BUSY -> "Another screen share is already running."
-        else -> "MackDex rejected the screen share request."
+        0 -> "Screen sharing was cancelled."
+        else -> "The screen share request was rejected."
     }
 
     /** Reads the pipe on its own thread, cuts it into frames and forwards them to the page in order. */

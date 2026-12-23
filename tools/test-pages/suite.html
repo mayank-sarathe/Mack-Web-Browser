@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MackDex Browser full suite</title>
+<script>
+// Runs before everything else: these load-time requests must show up in DevTools > Network.
+fetch('/api/early-fetch.json?src=head').then(function(r){return r.text()});
+var x = new XMLHttpRequest(); x.open('GET', '/api/early-xhr.json?src=head'); x.send();
+navigator.sendBeacon('/api/early-beacon?src=head', 'ping');
+</script>
+<style>body{font-family:sans-serif;margin:14px;max-width:900px}button,a.b{font-size:15px;margin:4px;padding:6px 12px}section{border:1px solid #ccc;border-radius:10px;padding:8px 12px;margin:10px 0}h3{margin:4px 0}pre{background:#f3f4f8;padding:8px;font-size:12px;height:120px;overflow:auto}.ad-banner,#ad_box{background:#fc0;padding:10px}</style></head>
+<body>
+<h2>MackDex Browser suite</h2>
+<section><h3>1 Links and tabs</h3>
+<a class="b" id="lnk" href="/features.html?from=link">Normal link</a>
+<a class="b" id="lnkb" href="/features.html?from=blank" target="_blank">target=_blank link</a>
+<button id="wo">window.open (user tap)</button>
+<img id="img" src="/logo.png" width="160" alt="test image">
+<a class="b" href="https://example.com/?utm_source=x&fbclid=abc&id=7">Tracking-param link</a></section>
+<section><h3>2 Downloads</h3>
+<button id="dblob">blob: download</button>
+<a class="b" id="ddata" download="data.csv" href="data:text/csv;charset=utf-8,a,b%0A1,2%0A">data: download</a>
+<a class="b" id="drange" href="/big.bin" download>Range download big.bin (6 MB, throttled)</a></section>
+<section><h3>3 Video</h3>
+<video id="v" src="/clip.mp4" controls loop muted playsinline width="360"></video><br>
+<button id="vplay">Play</button><button id="vfs">Fullscreen</button><button id="vpip">Picture-in-picture</button></section>
+<section><h3>4 Location and layout</h3>
+<button id="geo">Read location</button> <span id="geoout"></span></section>
+<section><h3>5 Ads and trackers</h3>
+<button id="trk">Load trackers</button>
+<div class="ad-banner" id="ad_box">Sponsored banner (cosmetic filter target)</div>
+<script src="https://securepubads.g.doubleclick.net/tag/js/gpt.js" async></script>
+<script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" async></script></section>
+<section><h3>6 Late request</h3><button id="late">fetch + XHR now</button></section>
+<pre id="log"></pre>
+<script>
+var L=function(m){var l=document.getElementById('log');l.textContent+=m+'\n';l.scrollTop=l.scrollHeight};
+var $=function(i){return document.getElementById(i)};
+$('wo').onclick=function(){var w=window.open('/features.html?from=open');L('window.open -> '+(w?'opened':'blocked'))};
+$('dblob').onclick=function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['hello from blob\n'],{type:'text/plain'}));a.download='blob.txt';document.body.appendChild(a);a.click();L('blob download requested')};
+$('vplay').onclick=function(){$('v').play()}; $('vfs').onclick=function(){$('v').requestFullscreen().catch(function(e){L('fs '+e)})};
+$('vpip').onclick=function(){$('v').requestPictureInPicture().catch(function(e){L('pip '+e)})};
+document.addEventListener('fullscreenchange',function(){L('fullscreen '+!!document.fullscreenElement)});
+$('geo').onclick=function(){navigator.geolocation.getCurrentPosition(function(p){$('geoout').textContent=p.coords.latitude+', '+p.coords.longitude;L('geo '+p.coords.latitude+','+p.coords.longitude)},function(e){L('geo error '+e.code)},{timeout:8000})};
+$('trk').onclick=function(){['https://stats.g.doubleclick.net/x.gif','https://www.google-analytics.com/collect','https://static.hotjar.com/c.js','https://connect.facebook.net/en_US/fbevents.js','https://www.googletagmanager.com/gtm.js?id=GTM-X'].forEach(function(u){var i=new Image();i.onload=function(){L('loaded '+u)};i.onerror=function(){L('blocked/failed '+u)};i.src=u+(u.indexOf('?')<0?'?':'&')+'t='+Date.now()})};
+$('late').onclick=function(){fetch('/api/late-fetch.json?src=tap');var q=new XMLHttpRequest();q.open('POST','/api/late-xhr.json');q.send('x=1')};
+window.addEventListener('load',function(){L('load; early requests sent from <head>')});
+</script></body></html>

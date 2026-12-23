@@ -4,6 +4,9 @@
     <!-- Signature permission defined by MackDex: only granted because this app is signed with the same key. -->
     <uses-permission android:name="io.github.mackdex.permission.SCREEN_FRAMES" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Standalone screen share (MediaProjection) runs as a foreground service of type mediaProjection. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Camera and microphone are only used after the user allows a site in the browser's own dialog. -->
     <uses-permission android:name="android.permission.CAMERA" />

@@ -26,7 +26,7 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
     enum class Dock { BOTTOM, RIGHT, MAX }
     enum class Tab(val label: String) { ELEMENTS("Elements"), CONSOLE("Console"), SOURCES("Sources"), NETWORK("Network"), PERF("Performance"), MEMORY("Memory"), APP("Application"), SECURITY("Security"), LIGHTHOUSE("Lighthouse"), RECORDER("Recorder") }
 
-    val ctx = DevCtx(context, kit, host, context.resources.openRawResource(R.raw.devagent).bufferedReader().use { it.readText() })
+    val ctx = DevCtx(context, kit, host, devAgentScript(context))
     private var kit: Kit
         get() = ctx.kit
         set(v) { ctx.kit = v }
@@ -158,3 +158,9 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
 
     fun handleKey(code: Int, ctrl: Boolean, shift: Boolean): Boolean = false
 }
+
+/** The in-page DevTools agent: the document-start capture first (a no-op when it already ran), then the agent that reads it. */
+fun devAgentScript(context: Context): String = listOf(R.raw.devcapture, R.raw.devagent).joinToString("\n") { context.resources.openRawResource(it).bufferedReader().use { r -> r.readText() } }
+
+/** The scripts every tab runs before the page's own: the network capture, so requests made while loading reach the Network panel. */
+fun earlyPageScripts(context: Context): List<String> = listOf(context.resources.openRawResource(R.raw.devcapture).bufferedReader().use { it.readText() })

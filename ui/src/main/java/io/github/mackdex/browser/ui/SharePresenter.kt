@@ -18,6 +18,9 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     private fun dp(v: Int) = context.dpPx(v)
     /** Called when the user taps Stop sharing. Wired once by the composition root, because the controller needs this presenter first. */
     var onStop: () -> Unit = {}
+    /** Wired by the composition root to the host activity: launches Android's screen-capture prompt. */
+    var projection: (android.content.Intent, (Int, android.content.Intent?) -> Unit) -> Unit = { _, r -> r(android.app.Activity.RESULT_CANCELED, null) }
+    override fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = projection(intent, result)
 
     private val bannerText = TextView(context).apply { setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) }
     /** Red on purpose in both themes: it has to read as an alert. */
@@ -43,7 +46,7 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
         fun answer(v: Boolean) { if (!answered) { answered = true; decision(v) } }
         val dialog = AlertDialog.Builder(context)
             .setTitle("Share your screen?")
-            .setMessage("$origin wants to show your whole screen to the meeting, through MackDex. Everything visible, including notifications, can be seen until you stop sharing.")
+            .setMessage("$origin wants to show your whole screen to the meeting. Everything visible, including notifications, can be seen until you stop sharing.")
             .setNegativeButton("Not now") { _, _ -> answer(false) }
             .setPositiveButton("Share screen", null) // wired below so early taps can be ignored
             .setOnCancelListener { answer(false) }

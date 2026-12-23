@@ -13,6 +13,9 @@ interface BrowserHost {
     /** Opens the system "save as" picker; [result] gets the content URI to write to, or null if cancelled. */
     fun saveFile(name: String, mime: String, result: (String?) -> Unit)
 
+    /** Launches Android's screen-capture consent screen for the standalone screen share. [result] gets the result code and data. */
+    fun requestScreenCapture(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = result(android.app.Activity.RESULT_CANCELED, null)
+
     /** Hides or shows the system bars for full-screen video. */
     fun setFullscreen(on: Boolean)
 

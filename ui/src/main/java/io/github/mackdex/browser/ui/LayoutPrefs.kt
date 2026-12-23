@@ -5,14 +5,17 @@ import androidx.core.content.edit
 
 /** The layout choices the user makes in Settings (chrome mode, layout style, vertical tabs). Each setter saves at once. */
 class LayoutPrefs(private val prefs: SharedPreferences) {
+    /** Called after any setter, so every view of these choices (Settings, the New Tab Customize drawer) can redraw from the one store. */
+    var onChange: () -> Unit = {}
+
     var modeChoice: ModeChoice = ModeChoice.entries.firstOrNull { it.name == prefs.getString(PrefKeys.MODE, null) } ?: ModeChoice.AUTO
-        set(v) { field = v; prefs.edit { putString(PrefKeys.MODE, v.name) } }
+        set(v) { field = v; prefs.edit { putString(PrefKeys.MODE, v.name) }; onChange() }
     var styleChoice: LayoutStyle = LayoutStyle.parse(prefs.getString(PrefKeys.STYLE, null))
-        set(v) { field = v; prefs.edit { putString(PrefKeys.STYLE, v.name) } }
+        set(v) { field = v; prefs.edit { putString(PrefKeys.STYLE, v.name) }; onChange() }
     var verticalTabs: Boolean = prefs.getBoolean(PrefKeys.VTABS, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTABS, v) } }
     var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode = io.github.mackdex.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == prefs.getString(PrefKeys.BOOKMARKS_BAR, null) } ?: io.github.mackdex.browser.engine.BookmarksBarMode.ALWAYS
-        set(v) { field = v; prefs.edit { putString(PrefKeys.BOOKMARKS_BAR, v.name) } }
+        set(v) { field = v; prefs.edit { putString(PrefKeys.BOOKMARKS_BAR, v.name) }; onChange() }
     var vtabCollapsed: Boolean = prefs.getBoolean(PrefKeys.VTAB_COLLAPSED, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTAB_COLLAPSED, v) } }
 }

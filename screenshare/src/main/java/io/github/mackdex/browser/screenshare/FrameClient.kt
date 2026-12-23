@@ -17,17 +17,10 @@ import androidx.core.os.BundleCompat
 
 /**
  * Client for MackDex's screen-frame service, matching docs/BROWSER_IPC.md (v1).
- * Stub: nothing in the UI calls it yet, and the page-side getDisplayMedia shim does not exist yet.
+ * The preferred [FrameSource]: no extra prompt, used when MackDex is installed, signed with this app's key and Work Mode allows it.
  * The caller must ask the user, in the browser's own UI, before every [open].
  */
-class FrameClient(context: Context, private val listener: Listener) {
-    interface Listener {
-        fun onOpened(pipe: ParcelFileDescriptor, width: Int, height: Int)
-        fun onDenied(reason: Int)
-        fun onEnded(reason: Int)
-        fun onUnavailable(reason: String)
-    }
-
+class FrameClient(context: Context, private val listener: FrameSource.Listener) : FrameSource {
     private val context = context.applicationContext
     private val replies = Messenger(Handler(Looper.getMainLooper()) { handleReply(it); true })
     private var service: Messenger? = null
@@ -53,7 +46,7 @@ class FrameClient(context: Context, private val listener: Listener) {
         }
     }
 
-    fun open(width: Int = 1280, height: Int = 800, bitrate: Int = 3_000_000) {
+    override fun open(width: Int, height: Int, bitrate: Int) {
         if (!isMackDexTrusted(context)) { listener.onUnavailable("MackDex is missing or not signed with the same key"); return }
         val data = Bundle().apply {
             putInt(KEY_WIDTH, width.coerceIn(320, 1920))
@@ -71,7 +64,7 @@ class FrameClient(context: Context, private val listener: Listener) {
         }, BIND_TIMEOUT_MS)
     }
 
-    fun close() {
+    override fun close() {
         if (service != null) send(MSG_CLOSE, null)
         release()
     }

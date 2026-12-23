@@ -217,6 +217,7 @@ class NetworkPanel(private val c: DevCtx) : DevCtx.Panel() {
     private fun listView(): View {
         val col = LinearLayout(c.context).apply { orientation = LinearLayout.VERTICAL }
         val f = kit.searchField("Filter by URL") { filter = it.trim(); renderList() }
+        (f.getChildAt(1) as? android.widget.EditText)?.setText(filter) // the panel redraws on reload: keep the visible text in step with the active filter
             lateinit var thr: TextView
         thr = kit.smallButton("⏱ " + DevLogic.THROTTLES[c.throttle].label + " ▾") { val pm = android.widget.PopupMenu(c.context, thr); DevLogic.THROTTLES.forEachIndexed { i, t -> pm.menu.add(0, i, i, t.label) }; pm.setOnMenuItemClickListener { mi -> c.throttle = mi.itemId; thr.text = "⏱ " + DevLogic.THROTTLES[c.throttle].label + " ▾"; android.widget.Toast.makeText(c.context, "Throttling affects fetch and XHR only", android.widget.Toast.LENGTH_SHORT).show(); true }; pm.show() }
         col.addView(c.bar(f.also { it.layoutParams = LinearLayout.LayoutParams(0, kit.dp(38), 1f) }, c.gap(8),
@@ -348,11 +349,12 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
         val d = detailBox ?: return; d.removeAllViews()
         val n = sel
         val col = LinearLayout(c.context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(c.chips(listOf("Attributes", "Styles", "Computed", "Box model") + if (!wide) listOf("Tree") else emptyList(), sub.coerceAtMost(if (wide) 3 else 4)) { sub = it; if (sub == 4) { renderHostLayout() } else renderDetail() })
+        val subTab = if (wide && sub > 3) 0 else sub // "Tree" (4) only exists in the narrow layout; the first pick in a wide one used to leave an empty pane
+        col.addView(c.chips(listOf("Attributes", "Styles", "Computed", "Box model") + if (!wide) listOf("Tree") else emptyList(), subTab) { sub = it; if (sub == 4) { renderHostLayout() } else renderDetail() })
         val body = c.vlist(); col.addView(c.scroll(body), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)); d.addView(col)
         if (n == null) { body.addView(kit.empty("pick", "Nothing selected", "Pick an element on the page or tap a node in the tree.")); return }
         body.addView(c.mono(if (n.nt == 1) "<${n.tag}>" else "text node", kit.accent, 13f))
-        when (sub) {
+        when (subTab) {
             0 -> {
                 if (n.nt != 1) { val e = c.input("Text", n.text, 6); body.addView(e, c.full()); body.addView(kit.smallButton("Apply", primary = true) { c.call("setText(${n.id},${JSONObject.quote(e.text.toString())})") { select(n.id); refreshParent(n) } }) }
                 else {

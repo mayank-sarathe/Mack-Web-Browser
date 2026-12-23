@@ -21,6 +21,8 @@ class WebViewEngine(
     private val context: Context,
     private val filter: RequestFilter = RequestFilter.ALLOW_ALL,
     private val bridges: List<PageBridge> = emptyList(),
+    /** JavaScript every tab runs at document start, before the page's own scripts. */
+    private val earlyScripts: List<String> = emptyList(),
 ) : BrowserEngine {
     private val ids = AtomicInteger()
     private val liveTabs = java.util.Collections.newSetFromMap(java.util.WeakHashMap<WebViewTab, Boolean>())
@@ -52,7 +54,7 @@ class WebViewEngine(
     override val webAuthenticationStatus: String by lazy { Hardening.webAuthenticationStatus(context) }
 
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab =
-        WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges).also { liveTabs += it }
+        WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts).also { liveTabs += it }
 
     override fun clearBrowsingData() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {

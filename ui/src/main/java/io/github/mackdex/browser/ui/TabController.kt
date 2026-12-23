@@ -45,7 +45,8 @@ class TabController(
     private val pendingScroll = HashMap<Int, Int>()
 
     /** Opens a tab (the home page when [url] is null), or returns null with a toast at the tab limit. */
-    fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null): EngineTab? {
+    /** [popup]: the page the opener asked for arrives through the WebView transport, so a popup tab must stay un-navigated (no start page). */
+    fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null, popup: Boolean = false): EngineTab? {
         if (model.size >= PrefKeys.MAX_TABS) { signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
@@ -55,7 +56,7 @@ class TabController(
         if (insertAt != null) model.addAt(tab, insertAt) else model.add(tab)
         hooks.created(tab)
         if (tab is InternalTab) Unit
-        else if (url != null) { model.loadingRequested += tab.id; tab.loadUrl(url) } else tab.loadHomePage(home.html())
+        else if (url != null) { model.loadingRequested += tab.id; tab.loadUrl(url) } else if (!popup) tab.loadHomePage(home.html())
         if (select) select(tab) else signals.refreshStrip()
         return tab
     }

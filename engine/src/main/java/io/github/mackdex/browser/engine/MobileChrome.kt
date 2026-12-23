@@ -8,8 +8,16 @@ enum class AddressBarPosition(val label: String) {
     companion object {
         /** The saved name, or [SPLIT] for anything missing or unknown. */
         fun parse(name: String?) = entries.firstOrNull { it.name == name } ?: SPLIT
+
+        /** What the chrome looks like for a position: [PhoneBars.split] = pill on top plus the five-button bottom bar, [PhoneBars.barOnTop] = the address bar is at the top. The desktop chrome ignores the position. */
+        fun bars(position: AddressBarPosition, phone: Boolean): PhoneBars =
+            if (!phone) PhoneBars(split = false, barOnTop = false)
+            else PhoneBars(split = position == SPLIT, barOnTop = position != BOTTOM)
     }
 }
+
+/** The result of [AddressBarPosition.bars]. For the desktop chrome the single toolbar is laid out by the desktop code, so both flags are false there. */
+data class PhoneBars(val split: Boolean, val barOnTop: Boolean)
 
 /**
  * Decides when the phone address bar slides away and comes back while a page scrolls. Feed it the finger's vertical movement

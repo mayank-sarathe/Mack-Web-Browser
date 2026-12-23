@@ -480,8 +480,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val st = LayoutResolver.resolve(this, fromMackDex, c.orientation.lock)
         layout = st
         theme.setLayout(if (layoutPrefs.styleChoice != LayoutStyle.AUTO) layoutPrefs.styleChoice else mackdexStyle)
-        val split = st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.SPLIT
-        val barTop = split || (st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.TOP)
+        val phoneBars = io.github.mackdex.browser.engine.AddressBarPosition.bars(layoutPrefs.addressBar, st.mode == ChromeMode.TOUCH)
+        val split = phoneBars.split
+        val barTop = phoneBars.barOnTop
         if (st.mode != appliedMode || barTop != toolbar.barOnTop || split != splitLayout) {
             val first = appliedMode == null
             val flipped = !first && st.mode != appliedMode

@@ -6,6 +6,9 @@ object ToolbarBudget {
     const val SPLIT_RELOAD_MIN_DP = 440
     fun hideIdleReload(phoneBar: Boolean, widthDp: Int) = phoneBar && widthDp < SPLIT_RELOAD_MIN_DP
 
+    /** Priority of a phone-bar slot: the mode switch first, then Home, then everything else in bar order (tab count, profile). */
+    fun phonePriority(id: String) = when (id) { "desktop" -> 0; "home" -> 1; else -> 2 }
+
     /** [widths] are in priority order (most important first). Returns, per button, whether it stays on the bar. */
     fun fit(available: Int, widths: List<Int>): List<Boolean> {
         var left = available

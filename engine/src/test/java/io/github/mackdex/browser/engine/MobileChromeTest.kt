@@ -149,4 +149,24 @@ class SinglePaneNavTest {
         n.back(); assertNull(n.fragment)
     }
     @Test fun resetReturnsToTheList() { val n = SinglePaneNav(); n.open("ABOUT"); n.reset(); assertTrue(n.isList) }
+
+    @Test fun addressBarPositionSplitBottomTopGiveThreeDifferentPhoneBars() {
+        val split = AddressBarPosition.bars(AddressBarPosition.SPLIT, phone = true)
+        val bottom = AddressBarPosition.bars(AddressBarPosition.BOTTOM, phone = true)
+        val top = AddressBarPosition.bars(AddressBarPosition.TOP, phone = true)
+        assertEquals(PhoneBars(split = true, barOnTop = true), split)      // top pill + five-button bottom bar
+        assertEquals(PhoneBars(split = false, barOnTop = false), bottom)   // one bar at the bottom
+        assertEquals(PhoneBars(split = false, barOnTop = true), top)       // one bar at the top
+        assertEquals(3, setOf(split, bottom, top).size)
+    }
+
+    @Test fun desktopChromeIgnoresTheAddressBarPosition() {
+        AddressBarPosition.entries.forEach { assertEquals(PhoneBars(false, false), AddressBarPosition.bars(it, phone = false)) }
+    }
+
+    @Test fun savedPositionParsesAndFallsBackToSplit() {
+        assertEquals(AddressBarPosition.TOP, AddressBarPosition.parse("TOP"))
+        assertEquals(AddressBarPosition.SPLIT, AddressBarPosition.parse(null))
+        assertEquals(AddressBarPosition.SPLIT, AddressBarPosition.parse("legacy"))
+    }
 }

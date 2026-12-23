@@ -59,4 +59,37 @@ class ToolbarBudgetTest {
         }
         assertEquals(listOf(true, true, false), ToolbarBudget.fit(337 - 12 - 8 - 200, listOf(40, 40, 40)))
     }
+
+    // ---- Phone bar slot order at the three reference widths (usable dp: 360 and 412 minus the shell's 23 dp edge, and 540) ----
+    private val phoneIds = listOf("home", "desktop", "tabs", "profile")   // bar order is irrelevant: priority decides
+    private fun phoneVisible(widthDp: Int): List<String> {
+        val ordered = phoneIds.sortedBy { ToolbarBudget.phonePriority(it) }
+        val avail = widthDp - 16 /*bar padding*/ - 40 /*menu*/ - 150 /*pill minimum: logo, lock, short domain, Shields*/
+        val fit = ToolbarBudget.fit(avail, ordered.map { 40 })
+        return ordered.filterIndexed { i, _ -> fit[i] }
+    }
+
+    @Test fun phoneSwitchAndHomeNeverDrop() {
+        for (w in listOf(337, 389, 540)) assertTrue("at $w", phoneVisible(w).containsAll(listOf("desktop", "home")))
+        assertEquals(listOf("desktop", "home"), phoneVisible(337).take(2))
+    }
+
+    @Test fun phoneProfileDropsBeforeTheTabCount() {
+        assertEquals(listOf("desktop", "home"), phoneVisible(300))                 // very narrow: only the two essentials
+        assertEquals(listOf("desktop", "home", "tabs"), phoneVisible(350))         // profile goes first
+        assertEquals(listOf("desktop", "home", "tabs", "profile"), phoneVisible(540))
+        assertEquals(phoneVisible(337).size <= phoneVisible(389).size, true)       // wider never shows fewer
+        assertEquals(phoneVisible(389).size <= phoneVisible(540).size, true)
+    }
+
+    @Test fun phoneIdleReloadGoesFirstBelow440() {
+        assertTrue(ToolbarBudget.hideIdleReload(true, 337)); assertTrue(ToolbarBudget.hideIdleReload(true, 389))
+        assertFalse(ToolbarBudget.hideIdleReload(true, 540)); assertFalse(ToolbarBudget.hideIdleReload(false, 337))
+    }
+
+    @Test fun phonePriorityIsSwitchHomeThenRest() {
+        assertTrue(ToolbarBudget.phonePriority("desktop") < ToolbarBudget.phonePriority("home"))
+        assertTrue(ToolbarBudget.phonePriority("home") < ToolbarBudget.phonePriority("tabs"))
+        assertEquals(ToolbarBudget.phonePriority("tabs"), ToolbarBudget.phonePriority("profile"))
+    }
 }

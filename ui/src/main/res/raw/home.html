@@ -200,6 +200,7 @@
   <h4>Layout style</h4>
   <div class="bgo" id="styles"><button type="button" data-k="AUTO">Automatic</button><button type="button" data-k="MACOS">macOS</button><button type="button" data-k="WIN11">Windows 11</button><button type="button" data-k="WIN10">Windows 10</button><button type="button" data-k="CHROMEOS">ChromeOS</button></div>
   <h4>Address bar position (phone layout)</h4>
+  <div class="note" id="abnote" style="display:none;font-size:12px;opacity:.7;margin:-2px 0 6px">Applies to Portrait / Mobile mode only.</div>
   <div class="bgo" id="abars"><button type="button" data-k="SPLIT">Split</button><button type="button" data-k="BOTTOM">Bottom</button><button type="button" data-k="TOP">Top</button></div>
   <h4>Bookmarks bar</h4>
   <div class="bgo" id="bars"><button type="button" data-k="ALWAYS">Always show</button><button type="button" data-k="NEW_TAB">Only on New Tab</button><button type="button" data-k="HIDE">Hide</button></div>
@@ -287,6 +288,7 @@
       bt.onclick=function(){b.postMessage('palette:'+p.id)};sw.appendChild(bt)});
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.className=(x.getAttribute('data-m').toUpperCase()===n.mode)?'on':''});
     [['styles','style','style:'],['bars','bar','bar:'],['abars','abar','abar:']].forEach(function(g){Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){x.className=(x.getAttribute('data-k')===n[g[1]])?'on':''})});
+    (function(){var ab=document.getElementById('abars'),nt=document.getElementById('abnote'),t=n.touch!==false;ab.style.opacity=t?'':'.4';ab.style.pointerEvents=t?'':'none';nt.style.display=t?'none':'block'})();
     var bg=n.bg||{kind:'CLEAN'}, L=document.getElementById('bgl');
     L.className=''; L.style.backgroundImage='';
     if(bg.kind==='GRADIENT') L.className='g'+bg.gradient; else if(bg.kind==='IMAGE'&&bg.image){L.className='img';L.style.backgroundImage='url('+bg.image+')'}

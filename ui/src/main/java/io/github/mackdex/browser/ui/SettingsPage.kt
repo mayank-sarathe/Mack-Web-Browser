@@ -357,10 +357,12 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 }
             },
             Entry("address bar position bottom top phone touch thumb") {
-                block("Address bar position", kit.segmented(io.github.mackdex.browser.engine.AddressBarPosition.entries.map { it.label }, host.addressBar.ordinal) { host.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.entries[it] }).also { b ->
+                val seg = kit.segmented(io.github.mackdex.browser.engine.AddressBarPosition.entries.map { it.label }, host.addressBar.ordinal) { host.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.entries[it] }
+                if (!host.touchChrome) { seg.alpha = 0.4f; seg.isEnabled = false; disableTree(seg) }   // greyed out and inert in the desktop layout
+                block("Address bar position", seg).also { b ->
                     b.addView(kit.text("Split puts the address bar on top and five navigation buttons at the bottom. Bottom and Top keep one single bar. The desktop layout always keeps it on top.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                     if (!host.touchChrome) {
-                        b.addView(kit.text("The desktop layout is showing now, and it always keeps the address bar on top, so this choice is saved but not visible yet. It applies in the phone layout.", 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) })
+                        b.addView(kit.text("Applies to Portrait / Mobile mode only. The desktop layout always keeps the address bar on top.", 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) })
                         b.addView(kit.smallButton("Switch to the phone layout") { host.toggleLayout(); refresh() })
                     }
                 }
@@ -470,4 +472,10 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         }
         return out
     }
+}
+
+/** Makes a view and all its children ignore touches (used to grey out a setting that does not apply right now). */
+private fun disableTree(v: android.view.View) {
+    v.isEnabled = false; v.isClickable = false
+    (v as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) disableTree(g.getChildAt(i)) }
 }

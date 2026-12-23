@@ -197,7 +197,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
         val avail = totalWidth - bar.paddingLeft - bar.paddingRight - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
         // Phone bars keep Home right after the mode switch; the desktop bar keeps its own order.
-        val wanted = slots.filter { it.wanted() }.let { l -> if (touch) l.sortedBy { if (it.id == "desktop") 0 else if (it.id == "home") 1 else 2 } else l }
+        val wanted = slots.filter { it.wanted() }.let { l -> if (touch) l.sortedBy { ToolbarBudget.phonePriority(it.id) } else l }
         val fit = ToolbarBudget.fit(avail, wanted.map { lpw(it.view) })
         hiddenSlots.clear()
         for (sl in slots) if (!sl.wanted()) sl.view.isVisible = false

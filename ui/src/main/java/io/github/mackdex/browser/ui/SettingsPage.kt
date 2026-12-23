@@ -31,7 +31,6 @@ interface SettingsHost {
     /** "Fetch site icons from an icon service when a site has none": off means only the site itself is contacted. */
     var iconService: Boolean
     var themeChoice: ThemeChoice
-    var modeChoice: ModeChoice
     var styleChoice: LayoutStyle
     var addressBar: io.github.mackdex.browser.engine.AddressBarPosition
     var verticalTabs: Boolean
@@ -350,11 +349,6 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text("System follows your device. Light and Dark override it for the browser and for pages that support a dark theme.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
-            Entry("chrome mode automatic touch desktop") {
-                block("Interface", kit.segmented(ModeChoice.entries.map { it.label.substringBefore(" (") }, host.modeChoice.ordinal) { host.modeChoice = ModeChoice.entries[it]; refresh() }).also { b ->
-                    b.addView(kit.text("Automatic: started from MackDex it opens the desktop layout in any orientation; started on its own, portrait gets the phone layout and landscape the desktop layout. The button at the top right of the toolbar switches between them (long press it to return to automatic).", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
-                }
-            },
             Entry("layout style macos windows chromeos bar_dock centered classic shelf theme") {
                 block("Layout style", kit.segmented(listOf("Auto", "macOS", "Win 11", "Win 10", "ChromeOS"), host.styleChoice.ordinal) { host.styleChoice = LayoutStyle.entries[it]; refresh() }).also { b ->
                     b.addView(kit.text("Matches your MackDex desktop layout: macOS, Windows 11, Windows 10 or ChromeOS. Automatic follows MackDex when it launches the browser.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
@@ -398,7 +392,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         Section.RESET -> listOf(
             Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
             Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
-            Entry("reset appearance layout vertical tabs style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic interface and layout, horizontal tabs", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
+            Entry("reset appearance layout vertical tabs style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, horizontal tabs", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },
         )
         Section.ABOUT -> listOf(

@@ -14,12 +14,6 @@ import android.view.View
 /** Which chrome the window gets. Decided from live geometry and input state, never from a fixed width. */
 enum class ChromeMode { TOUCH, DESKTOP }
 
-/** User override of [ChromeMode]. */
-enum class ModeChoice(val label: String) {
-    AUTO("Automatic"), TOUCH("Touch (portrait style)"), DESKTOP("Desktop");
-    val engine get() = when (this) { AUTO -> io.github.mackdex.browser.engine.InterfaceChoice.AUTO; TOUCH -> io.github.mackdex.browser.engine.InterfaceChoice.TOUCH; DESKTOP -> io.github.mackdex.browser.engine.InterfaceChoice.DESKTOP }
-}
-
 /** The four MackDex desktop layouts (`bar_dock`, `centered`, `classic`, `shelf`). */
 enum class LayoutStyle(val label: String, val key: String) {
     AUTO("Automatic", ""), MACOS("macOS (bar_dock)", "bar_dock"), WIN11("Windows 11 (centered)", "centered"),
@@ -40,7 +34,6 @@ data class LayoutState(
     val hasKeyboard: Boolean,
     val fromMackDex: Boolean,
     val externalDisplay: Boolean,
-    val choice: ModeChoice,
     /** Orientation the top-right switch asked for; [OrientationLock.AUTO] when the system decides. */
     val lock: io.github.mackdex.browser.engine.OrientationLock = io.github.mackdex.browser.engine.OrientationLock.AUTO,
 ) {
@@ -48,14 +41,14 @@ data class LayoutState(
 
     /** Automatic is MackDex-launch then Desktop, otherwise orientation based (see [io.github.mackdex.browser.engine.OrientationModePolicy]); Touch and Desktop are explicit overrides. */
     val mode: ChromeMode
-        get() = if (io.github.mackdex.browser.engine.OrientationModePolicy.mobileChrome(choice.engine, widthDp, heightDp, lock, fromMackDex)) ChromeMode.TOUCH else ChromeMode.DESKTOP
+        get() = if (io.github.mackdex.browser.engine.OrientationModePolicy.mobileChrome(widthDp, heightDp, lock, fromMackDex)) ChromeMode.TOUCH else ChromeMode.DESKTOP
 
     /** Two pages side by side: only in desktop chrome, wider than tall, and each pane keeps at least 3/4 of the window height in width. */
     val canSplit: Boolean get() = mode == ChromeMode.DESKTOP && aspect >= 1.2f && widthDp / 2f >= heightDp * 0.75f
 }
 
 object LayoutResolver {
-    fun resolve(v: View, fromMackDex: Boolean, choice: ModeChoice, lock: io.github.mackdex.browser.engine.OrientationLock = io.github.mackdex.browser.engine.OrientationLock.AUTO): LayoutState {
+    fun resolve(v: View, fromMackDex: Boolean, lock: io.github.mackdex.browser.engine.OrientationLock = io.github.mackdex.browser.engine.OrientationLock.AUTO): LayoutState {
         val d = v.resources.displayMetrics.density
         val w = v.width / d
         val h = v.height / d
@@ -74,8 +67,7 @@ object LayoutResolver {
             multiWindow = act?.isInMultiWindowMode == true,
             hasPointer = pointer, hasKeyboard = keyboard,
             fromMackDex = fromMackDex,
-            externalDisplay = (v.display?.displayId ?: 0) != 0,
-            choice = choice, lock = lock,
+            externalDisplay = (v.display?.displayId ?: 0) != 0, lock = lock,
         )
     }
 

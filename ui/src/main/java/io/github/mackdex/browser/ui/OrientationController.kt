@@ -45,7 +45,6 @@ class OrientationController(
     fun switchMode(mobileNow: Boolean) {
         val plan = OrientationModePolicy.toggle(mobileNow)
         state.apply(plan)
-        if (layout.modeChoice != ModeChoice.AUTO) layout.modeChoice = ModeChoice.AUTO // the switch is an explicit choice of its own
         activity?.requestedOrientation = requested(plan.lock)
         defaults.setDesktopMode(plan.desktopSite)
         signals.applyLayout()

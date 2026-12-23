@@ -8,8 +8,6 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Called after any setter, so every view of these choices (Settings, the New Tab Customize drawer) can redraw from the one store. */
     var onChange: () -> Unit = {}
 
-    var modeChoice: ModeChoice = ModeChoice.entries.firstOrNull { it.name == prefs.getString(PrefKeys.MODE, null) } ?: ModeChoice.AUTO
-        set(v) { field = v; prefs.edit { putString(PrefKeys.MODE, v.name) }; onChange() }
     var styleChoice: LayoutStyle = LayoutStyle.parse(prefs.getString(PrefKeys.STYLE, null))
         set(v) { field = v; prefs.edit { putString(PrefKeys.STYLE, v.name) }; onChange() }
     var verticalTabs: Boolean = prefs.getBoolean(PrefKeys.VTABS, false)

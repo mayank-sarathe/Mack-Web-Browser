@@ -477,7 +477,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     override fun applyLayout() {
         if (width == 0 || height == 0) return
-        val st = LayoutResolver.resolve(this, fromMackDex, layoutPrefs.modeChoice, c.orientation.lock)
+        val st = LayoutResolver.resolve(this, fromMackDex, c.orientation.lock)
         layout = st
         theme.setLayout(if (layoutPrefs.styleChoice != LayoutStyle.AUTO) layoutPrefs.styleChoice else mackdexStyle)
         val split = st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.SPLIT
@@ -488,7 +488,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             appliedMode = st.mode; splitLayout = split; toolbar.barOnTop = barTop
             mobile.resetBars(); arrangeChromeNow(); c.newTab.pushAll(model.tabs)
             // Turning the device (Automatic): the site flavour follows the chrome, without reloading the page you are reading.
-            if ((flipped || first) && layoutPrefs.modeChoice == ModeChoice.AUTO) {
+            if ((flipped || first)) {
                 val want = io.github.mackdex.browser.engine.OrientationModePolicy.desktopSiteFor(st.mode == ChromeMode.TOUCH)
                 if (c.defaults.desktopMode != want) c.defaults.setDesktopMode(want, reload = false)
             }

@@ -6,8 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LayoutStateTest {
-    private fun st(w: Float, h: Float, pointer: Boolean = false, keyboard: Boolean = false, mackdex: Boolean = false, choice: ModeChoice = ModeChoice.AUTO) =
-        LayoutState(w, h, isPortrait = h > w, multiWindow = false, hasPointer = pointer, hasKeyboard = keyboard, fromMackDex = mackdex, externalDisplay = false, choice = choice)
+    private fun st(w: Float, h: Float, pointer: Boolean = false, keyboard: Boolean = false, mackdex: Boolean = false) =
+        LayoutState(w, h, isPortrait = h > w, multiWindow = false, hasPointer = pointer, hasKeyboard = keyboard, fromMackDex = mackdex, externalDisplay = false)
 
     @Test fun phonePortraitIsTouchAndNeverSplits() {
         val s = st(412f, 915f)
@@ -21,10 +21,11 @@ class LayoutStateTest {
         assertEquals(ChromeMode.DESKTOP, st(1280f, 800f).mode)
     }
 
-    @Test fun orientationLockWinsOverGeometryOnlyOnAutomatic() {
+    @Test fun orientationLockWinsOverGeometry() {
         val land = io.github.mackdex.browser.engine.OrientationLock.LANDSCAPE
-        assertEquals(ChromeMode.DESKTOP, LayoutState(412f, 915f, true, false, false, false, false, false, ModeChoice.AUTO, land).mode)
-        assertEquals(ChromeMode.TOUCH, LayoutState(412f, 915f, true, false, false, false, false, false, ModeChoice.TOUCH, land).mode)
+        val port = io.github.mackdex.browser.engine.OrientationLock.PORTRAIT
+        assertEquals(ChromeMode.DESKTOP, LayoutState(412f, 915f, true, false, false, false, false, false, land).mode)
+        assertEquals(ChromeMode.TOUCH, LayoutState(1280f, 800f, false, false, false, false, false, false, port).mode)
     }
 
     @Test fun narrowLandscapeIsDesktop() {
@@ -38,10 +39,5 @@ class LayoutStateTest {
         assertFalse(st(900f, 800f).canSplit)         // 450 < 600
         assertTrue(st(640f, 360f).canSplit)          // 320 >= 270: a wide short window still splits
         assertFalse(st(700f, 700f).canSplit)         // square: aspect below 1.2
-    }
-
-    @Test fun userChoiceOverridesAuto() {
-        assertEquals(ChromeMode.TOUCH, st(1280f, 800f, choice = ModeChoice.TOUCH).mode)
-        assertEquals(ChromeMode.DESKTOP, st(412f, 915f, choice = ModeChoice.DESKTOP).mode)
     }
 }

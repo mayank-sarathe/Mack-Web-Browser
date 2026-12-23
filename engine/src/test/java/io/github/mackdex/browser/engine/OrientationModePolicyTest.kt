@@ -7,25 +7,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OrientationModePolicyTest {
-    private val A = InterfaceChoice.AUTO
 
     @Test fun automaticFollowsOrientationOnly() {
-        assertFalse(OrientationModePolicy.mobileChrome(A, 2560f / 2, 1600f / 2)) // tablet landscape: desktop
-        assertTrue(OrientationModePolicy.mobileChrome(A, 540f, 1170f))            // portrait: mobile
-        assertFalse(OrientationModePolicy.mobileChrome(A, 800f, 800f))            // square counts as landscape (width >= height)
-        assertTrue(OrientationModePolicy.mobileChrome(A, 412f, 915f))
-    }
-
-    @Test fun manualChoicesBeatEverything() {
-        for (lock in OrientationLock.entries) {
-            assertTrue(OrientationModePolicy.mobileChrome(InterfaceChoice.TOUCH, 1280f, 800f, lock))
-            assertFalse(OrientationModePolicy.mobileChrome(InterfaceChoice.DESKTOP, 412f, 915f, lock))
-        }
+        assertFalse(OrientationModePolicy.mobileChrome(2560f / 2, 1600f / 2)) // tablet landscape: desktop
+        assertTrue(OrientationModePolicy.mobileChrome(540f, 1170f))            // portrait: mobile
+        assertFalse(OrientationModePolicy.mobileChrome(800f, 800f))            // square counts as landscape (width >= height)
+        assertTrue(OrientationModePolicy.mobileChrome(412f, 915f))
     }
 
     @Test fun aSwitchLockBeatsGeometryWhileTheWindowCatchesUp() {
-        assertFalse(OrientationModePolicy.mobileChrome(A, 412f, 915f, OrientationLock.LANDSCAPE))
-        assertTrue(OrientationModePolicy.mobileChrome(A, 1280f, 800f, OrientationLock.PORTRAIT))
+        assertFalse(OrientationModePolicy.mobileChrome(412f, 915f, OrientationLock.LANDSCAPE))
+        assertTrue(OrientationModePolicy.mobileChrome(1280f, 800f, OrientationLock.PORTRAIT))
     }
 
     @Test fun portraitToLandscapeSwitchGivesDesktopChromeAndDesktopSite() {
@@ -245,34 +237,33 @@ class SslPolicyTest {
 }
 
 class LaunchModeContractTest {
-    private val A = InterfaceChoice.AUTO
     @Test fun withMackDexDefaultsToDesktopInBothOrientations() {
-        assertFalse(OrientationModePolicy.mobileChrome(A, 540f, 1170f, fromMackDex = true))
-        assertFalse(OrientationModePolicy.mobileChrome(A, 1280f, 800f, fromMackDex = true))
+        assertFalse(OrientationModePolicy.mobileChrome(540f, 1170f, fromMackDex = true))
+        assertFalse(OrientationModePolicy.mobileChrome(1280f, 800f, fromMackDex = true))
     }
     @Test fun standaloneFollowsOrientation() {
-        assertTrue(OrientationModePolicy.mobileChrome(A, 412f, 915f))
-        assertFalse(OrientationModePolicy.mobileChrome(A, 915f, 412f))
+        assertTrue(OrientationModePolicy.mobileChrome(412f, 915f))
+        assertFalse(OrientationModePolicy.mobileChrome(915f, 412f))
     }
     @Test fun phoneIconFromMackDexDesktopGoesMobileAndLongPressRestoresDesktop() {
         val state = OrientationLockState()
         state.apply(OrientationModePolicy.toggle(mobileNow = false))
         assertEquals(OrientationLock.PORTRAIT, state.lock)
-        assertTrue(OrientationModePolicy.mobileChrome(A, 540f, 1170f, state.lock, fromMackDex = true))
+        assertTrue(OrientationModePolicy.mobileChrome(540f, 1170f, state.lock, fromMackDex = true))
         assertTrue(state.reset())
-        assertFalse(OrientationModePolicy.mobileChrome(A, 540f, 1170f, state.lock, fromMackDex = true))
+        assertFalse(OrientationModePolicy.mobileChrome(540f, 1170f, state.lock, fromMackDex = true))
     }
-    @Test fun manualOverridesBeatTheLaunchOrigin() {
+    @Test fun theSwitchLockBeatsTheLaunchOrigin() {
         for (m in listOf(true, false)) {
-            assertTrue(OrientationModePolicy.mobileChrome(InterfaceChoice.TOUCH, 1280f, 800f, fromMackDex = m))
-            assertFalse(OrientationModePolicy.mobileChrome(InterfaceChoice.DESKTOP, 412f, 915f, fromMackDex = m))
+            assertTrue(OrientationModePolicy.mobileChrome(1280f, 800f, OrientationLock.PORTRAIT, fromMackDex = m))
+            assertFalse(OrientationModePolicy.mobileChrome(412f, 915f, OrientationLock.LANDSCAPE, fromMackDex = m))
         }
     }
     @Test fun standaloneToggleAndResetReturnToGeometry() {
         val state = OrientationLockState()
         state.apply(OrientationModePolicy.toggle(mobileNow = true))
-        assertFalse(OrientationModePolicy.mobileChrome(A, 412f, 915f, state.lock))
+        assertFalse(OrientationModePolicy.mobileChrome(412f, 915f, state.lock))
         state.reset()
-        assertTrue(OrientationModePolicy.mobileChrome(A, 412f, 915f, state.lock))
+        assertTrue(OrientationModePolicy.mobileChrome(412f, 915f, state.lock))
     }
 }

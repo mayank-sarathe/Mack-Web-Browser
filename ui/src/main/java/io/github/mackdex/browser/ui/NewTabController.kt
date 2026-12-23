@@ -48,7 +48,7 @@ class NewTabController(
         val img = if (kind == NewTabBackground.IMAGE) imageFile().takeIf { it.exists() }?.let { "data:image/jpeg;base64," + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) } else null
         o.put("mode", theme.choice.name)
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
-        o.put("ui", layout.modeChoice.name).put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("touch", touchChrome())
+        o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("touch", touchChrome())
         stats.flush()
         stats.snapshot(profile).let { n -> o.put("privacy", JSONObject().put("blocked", n.blocked).put("data", n.dataSaved).put("time", n.timeSaved).put("visible", stats.visible(profile)).put("meetings", stats.meetingsShown())) }
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
@@ -62,7 +62,6 @@ class NewTabController(
         val profile = activeProfile()
         when {
             message.startsWith("mode:") -> ThemeChoice.entries.firstOrNull { it.name.equals(message.removePrefix("mode:"), true) }?.let { theme.setChoice(it) }
-            message.startsWith("ui:") -> ModeChoice.entries.firstOrNull { it.name == message.removePrefix("ui:") }?.let { layout.modeChoice = it; signals.applyLayout() }
             message.startsWith("style:") -> LayoutStyle.entries.firstOrNull { it.name == message.removePrefix("style:") }?.let { layout.styleChoice = it; signals.applyLayout() }
             message.startsWith("bar:") -> io.github.mackdex.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == message.removePrefix("bar:") }?.let { layout.bookmarksBar = it; signals.applyLayout() }
             message.startsWith("abar:") -> { layout.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.parse(message.removePrefix("abar:")); signals.applyLayout() }

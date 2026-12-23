@@ -149,9 +149,6 @@ class OverlayHost(
         override var themeChoice: ThemeChoice
             get() = theme.choice
             set(v) { theme.setChoice(v) }
-        override var modeChoice: ModeChoice
-            get() = layoutPrefs.modeChoice
-            set(v) { layoutPrefs.modeChoice = v; shell.applyLayout() }
         override var styleChoice: LayoutStyle
             get() = layoutPrefs.styleChoice
             set(v) { layoutPrefs.styleChoice = v; shell.applyLayout() }
@@ -208,7 +205,7 @@ class OverlayHost(
         override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
-            layoutPrefs.modeChoice = ModeChoice.AUTO; layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.verticalTabs = false
+            layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.verticalTabs = false
             shell.applyLayout(); signals.toast("Appearance reset")
         }
         override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }

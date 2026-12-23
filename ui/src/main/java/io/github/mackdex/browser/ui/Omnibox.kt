@@ -72,6 +72,13 @@ class OmniboxController(
     var engineLeading = false
         set(v) { if (field != v) { field = v; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
     private var leadingSearching = false
+    /** Phone chrome: show only the site while the bar is not focused; the full address returns on focus. */
+    var compactUnfocused = false
+        set(v) { if (field != v) { field = v; host.currentTab?.let { showAddress(it) } } }
+    private fun showAddress(tab: EngineTab) {
+        val blank = tab.url == UrlPolicy.BLANK
+        settingText = true; omnibox.setText(if (blank) "" else io.github.mackdex.browser.engine.AddressDisplay.text(tab.url, compactUnfocused, omniFocused)); settingText = false
+    }
     private fun defaultHint() = if (engineLeading) "Search ${search.default.name} or type URL" else "Search or enter address"
     private var chipEngine: SearchEngine? = null
     private val engineChip = TextView(context).apply {
@@ -127,7 +134,9 @@ class OmniboxController(
         search.onChange = { refreshEngineUi() }
         omnibox.setOnFocusChangeListener { _, focused ->
             if (!focused) { userEditing = false; suggestPop?.dismiss() }
-            omniFocused = focused; refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
+            omniFocused = focused
+            if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it); if (focused) omnibox.post { omnibox.selectAll() } }
+            refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
         }
         restyle()
     }
@@ -168,7 +177,7 @@ class OmniboxController(
         star.setImageResource(if (bookmarked) R.drawable.ic_star else R.drawable.ic_star_outline)
         star.imageTintList = ColorStateList.valueOf(if (bookmarked) kit.accent else kit.ink)
         star.isEnabled = !blank && !internal && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
-        if (force || !userEditing) { if (chipEngine != null) setChip(null); settingText = true; omnibox.setText(if (blank) "" else tab.url); settingText = false; userEditing = false }
+        if (force || !userEditing) { if (chipEngine != null) setChip(null); showAddress(tab); userEditing = false }
     }
 
     /**

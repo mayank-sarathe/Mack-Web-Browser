@@ -369,3 +369,8 @@ Known limits / open items
 - **Start Page:** frosted cards (`:root.m`) for Privacy, Shortcuts (+tip), Meetings and Favorites; shortcut "..." offset fixed; `abar:` handler now applies the layout after saving the value.
 - Menu sheet gained Zoom and Theme tiles. Tablet note: the MackDex dock overlays the bottom of portrait windows, so the bottom bar is partly hidden there (taps work at its top edge, or while the keyboard is up).
 - Interface → Automatic no longer looks at mouse, keyboard, MackDex launch or external displays; use Interface → Desktop for those cases.
+
+## v1.0.1 (unreleased)
+- Touch/Mobile pill shows only the clean host (scheme, `www.`, port, path stripped) while unfocused; focus/edit restores the full URL (selected), cancel restores the host. Logic in `engine/AddressDisplay.kt`, wired through `Omnibox.compactUnfocused` (set by `Toolbar.budget`). Desktop omnibox, Start Page hint and `mackdex://` pages are unchanged.
+- Tests: `AddressDisplayTest` (4) in `OrientationModePolicyTest.kt`; 313/313 debug + release.
+- versionName/versionCode still 1.0.0 / 10000; not tagged or released.

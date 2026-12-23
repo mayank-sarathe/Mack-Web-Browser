@@ -2,6 +2,7 @@ package io.github.mackdex.browser.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,4 +114,31 @@ class MobileNavAndCoordinatedBarsTest {
     }
 
     @Test fun splitIsTheDefaultPosition() { assertEquals(AddressBarPosition.SPLIT, AddressBarPosition.parse(null)) }
+}
+
+class AddressDisplayTest {
+    @Test fun stripsSchemeWwwPathQueryAndPort() {
+        assertEquals("example.com", AddressDisplay.compact("https://www.example.com/a/b?q=1#x"))
+        assertEquals("example.com", AddressDisplay.compact("http://example.com:8080/"))
+        assertEquals("localhost", AddressDisplay.compact("http://localhost:8099/ads.html"))
+    }
+
+    @Test fun keepsSubdomainsOtherThanWww() {
+        assertEquals("maps.google.com", AddressDisplay.compact("https://maps.google.com/maps?q=x"))
+        assertEquals("en.wikipedia.org", AddressDisplay.compact("HTTPS://EN.Wikipedia.org/wiki/A"))
+        assertEquals("example.com", AddressDisplay.compact("https://user:pw@example.com/"))
+    }
+
+    @Test fun nonWebAndInternalAddressesStayAsTheyAre() {
+        for (u in listOf("mackdex://settings", "about:blank", "file:///sdcard/a.html", "data:text/html,hi", "javascript:1", "", "search words", "https://[::1]/")) assertNull(u, AddressDisplay.compact(u))
+        assertEquals("mackdex://about", AddressDisplay.text("mackdex://about", compactOn = true, focused = false))
+    }
+
+    @Test fun focusAndEditingAlwaysShowTheFullAddress() {
+        val u = "https://www.example.com/path?q=1"
+        assertEquals("example.com", AddressDisplay.text(u, compactOn = true, focused = false))
+        assertEquals(u, AddressDisplay.text(u, compactOn = true, focused = true))   // tap to edit
+        assertEquals("example.com", AddressDisplay.text(u, compactOn = true, focused = false)) // cancel restores the domain
+        assertEquals(u, AddressDisplay.text(u, compactOn = false, focused = false)) // desktop omnibox is unchanged
+    }
 }

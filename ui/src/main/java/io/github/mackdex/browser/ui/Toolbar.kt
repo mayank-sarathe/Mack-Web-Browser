@@ -190,6 +190,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         dock(touch)
         menu.isVisible = !split
         omnibox.engineLeading = split
+        omnibox.compactUnfocused = touch
         if (touch) { shieldWrap.isVisible = true; reload.isVisible = true; coordButton.isVisible = coordsVisible; omnibox.star.isVisible = false }
     }
 

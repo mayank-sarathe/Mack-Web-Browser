@@ -68,4 +68,6 @@ class SinglePaneNav {
     fun open(key: String) { current = key }
     fun reset() { current = null }
     fun back(): Boolean { if (current == null) return false; current = null; return true }
+    /** The address fragment for the page shown: `profiles` inside a section, null on the list (`mackdex://settings`). */
+    val fragment: String? get() = current?.lowercase()
 }

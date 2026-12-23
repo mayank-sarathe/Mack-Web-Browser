@@ -126,6 +126,7 @@ class OverlayHost(
 
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
         override val touchChrome get() = touchProbe()
+        override fun sectionShown(fragment: String?) { if (router.setFragment(io.github.mackdex.browser.engine.InternalPage.SETTINGS, fragment)) signals.refreshToolbar(true) }
         override val profiles get() = session.profiles
         override val sites get() = this@OverlayHost.sites
         override val search get() = this@OverlayHost.search

@@ -70,6 +70,13 @@ class InternalPagesRouter(
     /** Closes the tab showing [page], if there is one (the page's own close button). */
     fun close(page: InternalPage) { model.tabs.firstOrNull { InternalPage.parse(it.url) == page }?.let { tabs.closeTab(it) } }
 
+    /** Updates the `#section` of the open [page] tab; true when the address changed. */
+    fun setFragment(page: InternalPage, fragment: String?): Boolean {
+        val t = model.tabs.firstOrNull { InternalPage.parse(it.url) == page } as? InternalTab ?: return false
+        if (t.fragment == fragment) return false
+        t.fragment = fragment; return true
+    }
+
     fun isOpen(page: InternalPage) = model.tabs.any { InternalPage.parse(it.url) == page }
 
     fun renderOpen() = source.renderOpen()

@@ -15,6 +15,8 @@ import io.github.mackdex.browser.shields.ShieldsMode
 
 /** Everything the settings page reads or changes. Implemented by the browser view. */
 interface SettingsHost {
+    /** The single-column page moved to [fragment] (a section) or back to the list (null): the tab address follows. */
+    fun sectionShown(fragment: String?) {}
     val profiles: ProfileRepository
     val sites: SiteStore
     val search: SearchBook
@@ -161,6 +163,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         val h = header ?: return; val c = content ?: return
         val detail = nav.current?.let { n -> Section.entries.firstOrNull { it.name == n } }.takeIf { query.isEmpty() }
         if (detail != null) section = detail
+        if (query.isEmpty()) host.sectionShown(nav.fragment)
         h.removeAllViews()
         val back = kit.icon(if (detail != null) "back" else "close", kit.ink, 22).apply {
             setPadding(kit.dp(13), kit.dp(13), kit.dp(13), kit.dp(13)); background = kit.ripple(null, kit.dp(24))

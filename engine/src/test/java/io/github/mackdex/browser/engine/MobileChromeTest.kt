@@ -143,5 +143,10 @@ class SinglePaneNavTest {
         n.open("PROFILES"); assertEquals("PROFILES", n.current)
         assertTrue(n.back()); assertTrue(n.isList); assertFalse(n.back())
     }
+    @Test fun fragmentFollowsSectionOpenAndBack() {
+        val n = SinglePaneNav(); assertNull(n.fragment)
+        n.open("PROFILES"); assertEquals("profiles", n.fragment)
+        n.back(); assertNull(n.fragment)
+    }
     @Test fun resetReturnsToTheList() { val n = SinglePaneNav(); n.open("ABOUT"); n.reset(); assertTrue(n.isList) }
 }

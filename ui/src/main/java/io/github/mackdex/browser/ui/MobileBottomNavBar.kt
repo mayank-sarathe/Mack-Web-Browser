@@ -35,7 +35,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     private val style get() = theme.style
     private fun dp(v: Int) = context.dpPx(v)
     private val icons = HashMap<MobileNavItem, ImageView>()
-    private val countText = TextView(context).apply { gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD) }
+    private val countText = TextView(context).apply { gravity = Gravity.CENTER; textSize = 12f; setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)) }
     private var count = 0
 
     val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -49,7 +49,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
             }
             if (item == MobileNavItem.TABS) cell.addView(countText, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
             else cell.addView(ImageView(context).also { icons[item] = it }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-            bar.addView(cell, LinearLayout.LayoutParams(0, dp(56), 1f))
+            bar.addView(cell, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
         // Gesture-nav and display-cutout insets lift the buttons off the system bar; without insets this adds nothing.
         ViewCompat.setOnApplyWindowInsetsListener(bar) { v, insets ->
@@ -74,13 +74,38 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
 
     fun setTabCount(n: Int) {
         count = n; countText.text = n.toString()
-        countText.background = InsetDrawable(GradientDrawable().apply { cornerRadius = dp(6).toFloat(); setStroke(dp(2), kit.ink); setColor(Color.TRANSPARENT) }, dp(3))
+        // A 22 dp rounded square (4 dp corners) inside the 30 dp cell.
+        countText.background = InsetDrawable(GradientDrawable().apply { cornerRadius = dp(5).toFloat(); setStroke(dp(2), ink()); setColor(Color.TRANSPARENT) }, dp(4))
+    }
+
+    /** Flat, solid, edge-to-edge: matte graphite in Dark, soft off-white in Light. The bar's bottom padding (system insets) is painted by the same background. */
+    private fun surface() = Color.parseColor(if (kit.dark) "#FF202226" else "#FFF6F7F9")
+    private fun ink() = Color.parseColor(if (kit.dark) "#FFE4E6EB" else "#FF1F2124")
+
+    /** The filled ribbon of the Bookmarks slot, 24 x 24 grid. */
+    private fun ribbon(color: Int): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = android.graphics.Paint.Style.FILL; pathEffect = android.graphics.CornerPathEffect(1.2f) }
+        private val path = androidx.core.graphics.PathParser.createPathFromPathData("M6.5 3.5h11v17l-5.5-4.3-5.5 4.3z")
+        override fun draw(c: android.graphics.Canvas) { val b = bounds; val n = c.save(); c.translate(b.left.toFloat(), b.top.toFloat()); c.scale(b.width() / 24f, b.height() / 24f); c.drawPath(path, p); c.restoreToCount(n) }
+        override fun setAlpha(a: Int) { p.alpha = a }
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) { p.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    /** Three solid dots, bigger than the stroke icon's, as in the reference. */
+    private fun dots(color: Int): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        override fun draw(c: android.graphics.Canvas) { val b = bounds; val u = b.width() / 24f; for (y in intArrayOf(5, 12, 19)) c.drawCircle(b.left + 12 * u, b.top + y * u, 2.1f * u, p) }
+        override fun setAlpha(a: Int) { p.alpha = a }
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) { p.colorFilter = cf }
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     fun restyle() {
-        for ((item, v) in icons) v.setImageDrawable(Icons.get(item.icon, kit.ink)); countText.setTextColor(kit.ink)
-        bar.background = style.toolbar(bar, hairlineOnTop = true)
-        bar.elevation = dp(style.elevationDp.toInt()).toFloat()
+        for ((item, v) in icons) v.setImageDrawable(when (item) { MobileNavItem.BOOKMARKS -> ribbon(if (kit.dark) Color.parseColor("#FF9DB7F9") else Color.parseColor("#FF2F5FD0")); MobileNavItem.MENU -> dots(ink()); else -> Icons.get(item.icon, ink()) })
+        countText.setTextColor(ink()); countText.fontFeatureSettings = "tnum"
+        bar.background = if (kit.dark) android.graphics.drawable.ColorDrawable(surface()) else android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface()), android.graphics.drawable.ColorDrawable(kit.line))).also { it.setLayerGravity(1, Gravity.TOP); it.setLayerHeight(1, dp(1).coerceAtLeast(1) / 2 + 1) }
+        bar.elevation = 0f
         setTabCount(count)
     }
 }

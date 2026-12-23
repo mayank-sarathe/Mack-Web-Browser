@@ -15,6 +15,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import io.github.mackdex.browser.engine.BrowserEngine
 import io.github.mackdex.browser.engine.EngineTab
@@ -74,7 +76,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private var splitLayout = false
     private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackdex.browser.engine.DownloadState.RUNNING || it.state == io.github.mackdex.browser.engine.DownloadState.QUEUED } }
-    private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.switcher.toggle { c.sidebar.hide() } })
+    private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } })
     private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
 
     // ---- layout state, decided from live window geometry and input devices, never from a fixed width ----
@@ -88,6 +90,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     init {
         orientation = VERTICAL
+        viewTreeObserver.addOnGlobalLayoutListener { navBar.setImeVisible(ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true); navBar.setTabGridOpen(c.switcher.isVisible && appliedMode == ChromeMode.TOUCH) }
         c.omnibox.attach(this, c.pages)
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
         c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
@@ -333,12 +336,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         e.requestFocus()
         post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }
     }
-    override fun toggleSwitcher() { c.switcher.toggle { c.sidebar.hide() } }
+    override fun toggleSwitcher() { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } }
     override fun toggleSidebar() { c.switcher.hide(); c.sidebar.toggle() }
     override fun about() { overlays.openAbout() }
     override fun downloads() { showPanel("downloads") }
     override fun profile(anchor: View) { c.profileSession.showCard(this, anchor, appliedMode == ChromeMode.TOUCH, toolbar.bar.top) }
-    override fun menu(anchor: View) { if (appliedMode == ChromeMode.TOUCH) mobileMenu.show() else menu.show(anchor) }
+    override fun menu(anchor: View) { if (appliedMode == ChromeMode.TOUCH) { c.omnibox.dismissEdit(); mobileMenu.show() } else menu.show(anchor) }
     override fun tabsQuickMenu(anchor: View) {
         val pm = android.widget.PopupMenu(context, anchor)
         io.github.mackdex.browser.engine.TabPillAction.entries.forEach { pm.menu.add(0, it.ordinal, it.ordinal, it.label) }
@@ -402,7 +405,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val tab = model.current ?: return
         val h = ShieldsRequestFilter.hostOf(tab.url)
         val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
-        toolbar.refresh(tab, state, c.profileSession.store.isBookmarked(tab.url), force)
+        val marked = c.profileSession.store.isBookmarked(tab.url)
+        toolbar.refresh(tab, state, marked, force); navBar.setBookmarked(marked)
         mobile.onTabShown(tab.id)
         updateBookmarksBar(force)
         applyStripColour(tab.isPrivate)

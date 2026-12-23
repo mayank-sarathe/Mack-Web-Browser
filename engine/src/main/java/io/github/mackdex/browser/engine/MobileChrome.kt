@@ -48,10 +48,10 @@ enum class MobileUtility(val label: String, val icon: String) {
 
 /** The tiles of the phone menu sheet, in reading order (four per row). Every tile has exactly one action in the UI layer. */
 enum class MobileTile(val label: String, val icon: String) {
-    NEW_TAB("New tab", "tab"), GUEST("Guest", "private"), HISTORY("History", "history"), DOWNLOADS("Downloads", "download"),
+    NEW_TAB("New tab", "tab"), GUEST("Guest", "guest"), HISTORY("History", "history"), DOWNLOADS("Downloads", "download"),
     BOOKMARKS("Bookmarks", "star"), FIND("Find in page", "find"), DESKTOP_SITE("Desktop site", "layout"), SCREENSHOT("Screenshot", "camera"),
     PRINT("Print / PDF", "print"), SHIELDS("Shields", "shield"), CUSTOMIZE("Customize", "palette"), SETTINGS("Settings", "settings"),
-    ZOOM("Zoom", "zoomIn"), THEME("Theme", "private");
+    THEME("Theme", "contrast");
 
     companion object {
         const val COLUMNS = 4

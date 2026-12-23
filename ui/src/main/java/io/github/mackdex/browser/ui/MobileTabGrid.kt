@@ -170,6 +170,17 @@ class MobileTabGrid(
         return card
     }
 
+    /** The same emblem the card header shows for the page (its favicon), so the preview and the header never disagree. */
+    private fun internalEmblem(tab: EngineTab): View {
+        tab.favicon?.let { bmp -> return ImageView(context).apply { setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_CENTER } }
+        val name = when (io.github.mackdex.browser.engine.InternalPage.parse(tab.url)) {
+            io.github.mackdex.browser.engine.InternalPage.ABOUT -> "heart"; io.github.mackdex.browser.engine.InternalPage.SETTINGS -> "settings"
+            io.github.mackdex.browser.engine.InternalPage.DOWNLOADS -> "download"; io.github.mackdex.browser.engine.InternalPage.HISTORY -> "history"
+            else -> "star"
+        }
+        return kit.icon(name, kit.accent, 40)
+    }
+
     private fun preview(tab: EngineTab, priv: Boolean): View {
         val thumb = thumbs.thumbFor(tab)
         val holder = FrameLayout(context).apply {
@@ -182,7 +193,8 @@ class MobileTabGrid(
             holder.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf((kit.accent and 0x00FFFFFF) or 0x55000000, if (priv) style.privateStripBg else kit.surfacePill))
             holder.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                addView(TextView(context).apply { text = if (internal) "\u2726" else (ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"); textSize = 34f; setTextColor(kit.accent); gravity = Gravity.CENTER })
+                if (internal) addView(internalEmblem(tab), LayoutParams(dp(52), dp(52)))
+                else addView(TextView(context).apply { text = if (internal) "\u2726" else (ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"); textSize = 34f; setTextColor(kit.accent); gravity = Gravity.CENTER })
                 addView(kit.text(if (tab.isSleeping) "Sleeping" else if (internal) tab.title.ifBlank { "MackDex Browser" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
             }, FrameLayout.LayoutParams(-1, -1))
         }

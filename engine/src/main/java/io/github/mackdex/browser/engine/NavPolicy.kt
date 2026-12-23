@@ -1,0 +1,61 @@
+package io.github.mackdex.browser.engine
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/** What the connection-security icon before the address shows. Pure: derived from the tab's URL and whether the page failed. */
+enum class ConnectionSecurity(val title: String) {
+    SECURE("Secure connection (HTTPS)"), NOT_SECURE("Not secure (HTTP)"), CERT_ERROR("Certificate error or page failed to load"),
+    INTERNAL("Internal MackDex page"), NEUTRAL("Local or generated page"), NONE("");
+
+    companion object {
+        fun classify(url: String, isErrorPage: Boolean): ConnectionSecurity {
+            val u = url.trim().lowercase()
+            return when {
+                u.isEmpty() || u == UrlPolicy.BLANK -> NONE
+                u.startsWith("mackdex://") -> INTERNAL
+                isErrorPage -> CERT_ERROR
+                u.startsWith("https://") -> SECURE
+                u.startsWith("http://") -> NOT_SECURE
+                else -> NEUTRAL // data:, blob:, file:, about:
+            }
+        }
+    }
+}
+
+/** Which logo the engine slot uses: the built-in brand mark by id, or a monogram for a custom engine. */
+sealed class EngineIconKey {
+    data class BuiltIn(val id: String) : EngineIconKey()
+    data class Monogram(val letter: String) : EngineIconKey()
+    companion object {
+        fun of(e: SearchEngine): EngineIconKey = if (e.builtIn) BuiltIn(e.id) else Monogram(e.name.trim().take(1).uppercase().ifEmpty { "?" })
+    }
+}
+
+/** Rules of the phone bottom bar that do not need a view. */
+object NavBarPolicy {
+    /** Hidden while the keyboard is up (it would float mid-screen) and while the tab grid has its own bottom bar. */
+    fun visible(imeVisible: Boolean, tabGridOpen: Boolean) = !imeVisible && !tabGridOpen
+    /** The ribbon is crisp when the page is bookmarked and toned down when it is not. */
+    fun ribbonAlpha(bookmarked: Boolean) = if (bookmarked) 1f else 0.55f
+
+    fun luminance(argb: Int): Double {
+        fun ch(v: Int): Double { val c = v / 255.0; return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4) }
+        return 0.2126 * ch((argb shr 16) and 0xFF) + 0.7152 * ch((argb shr 8) and 0xFF) + 0.0722 * ch(argb and 0xFF)
+    }
+    fun contrast(a: Int, b: Int): Double { val x = luminance(a); val y = luminance(b); return (max(x, y) + 0.05) / (min(x, y) + 0.05) }
+
+    /**
+     * The ribbon colour: the theme accent when it is a readable blue-ish colour on the bar, otherwise a fixed blue (Dark: periwinkle,
+     * Light: a deep blue). A grey or low-contrast palette accent never reaches the bar.
+     */
+    fun ribbonColor(accent: Int, dark: Boolean): Int {
+        val fallback = if (dark) 0xFF9DB7F9.toInt() else 0xFF2F5FD0.toInt()
+        val bg = if (dark) 0xFF202226.toInt() else 0xFFF6F7F9.toInt()
+        val r = (accent shr 16) and 0xFF; val g = (accent shr 8) and 0xFF; val b = accent and 0xFF
+        val sat = (max(r, max(g, b)) - min(r, min(g, b))) / 255.0
+        val bluish = b >= r && b >= g - 20
+        return if (sat >= 0.35 && bluish && contrast(accent or 0xFF000000.toInt(), bg) >= 3.0) accent or 0xFF000000.toInt() else fallback
+    }
+}

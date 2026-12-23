@@ -142,3 +142,53 @@ class AddressDisplayTest {
         assertEquals(u, AddressDisplay.text(u, compactOn = false, focused = false)) // desktop omnibox is unchanged
     }
 }
+
+class ConnectionSecurityTest {
+    @Test fun classifiesEveryKindOfAddress() {
+        assertEquals(ConnectionSecurity.SECURE, ConnectionSecurity.classify("https://example.com/", false))
+        assertEquals(ConnectionSecurity.CERT_ERROR, ConnectionSecurity.classify("https://expired.example.com/", true))
+        assertEquals(ConnectionSecurity.NOT_SECURE, ConnectionSecurity.classify("http://localhost:8099/", false))
+        assertEquals(ConnectionSecurity.INTERNAL, ConnectionSecurity.classify("mackdex://history", false))
+        assertEquals(ConnectionSecurity.INTERNAL, ConnectionSecurity.classify("mackdex://settings#profiles", false))
+        for (u in listOf("about:srcdoc", "blob:https://a.com/x", "data:text/html,hi", "file:///sdcard/a.html")) assertEquals(u, ConnectionSecurity.NEUTRAL, ConnectionSecurity.classify(u, false))
+    }
+    @Test fun startPageShowsNoSecurityIconSoThereIsNoDuplicate() {
+        assertEquals(ConnectionSecurity.NONE, ConnectionSecurity.classify(UrlPolicy.BLANK, false))
+        assertEquals(ConnectionSecurity.NONE, ConnectionSecurity.classify("", false))
+    }
+}
+
+class EngineIconKeyTest {
+    @Test fun everyBuiltInEngineHasItsOwnLogoKey() {
+        val built = SearchEngines.BUILT_IN
+        assertEquals(6, built.size)
+        assertEquals(6, built.map { EngineIconKey.of(it) }.toSet().size)
+        assertTrue(built.all { EngineIconKey.of(it) is EngineIconKey.BuiltIn })
+    }
+    @Test fun customEngineFallsBackToAMonogram() {
+        val custom = SearchEngine("c1", "Kagi", "@k", "https://kagi.com/search?q=%s")
+        assertEquals(EngineIconKey.Monogram("K"), EngineIconKey.of(custom))
+        assertEquals(EngineIconKey.Monogram("?"), EngineIconKey.of(custom.copy(name = " ")))
+    }
+}
+
+class NavBarPolicyTest {
+    @Test fun hiddenWhileTheKeyboardOrTheTabGridIsUp() {
+        assertTrue(NavBarPolicy.visible(false, false))
+        assertFalse(NavBarPolicy.visible(true, false)); assertFalse(NavBarPolicy.visible(false, true)); assertFalse(NavBarPolicy.visible(true, true))
+    }
+    @Test fun bookmarkedRibbonIsCrisperThanTheUnbookmarkedOne() {
+        assertTrue(NavBarPolicy.ribbonAlpha(true) > NavBarPolicy.ribbonAlpha(false)); assertEquals(1f, NavBarPolicy.ribbonAlpha(true))
+    }
+    @Test fun greyOrWeakAccentsFallBackToReadableBlue() {
+        assertEquals(0xFF2F5FD0.toInt(), NavBarPolicy.ribbonColor(0xFF4A5568.toInt(), dark = false))
+        assertEquals(0xFF9DB7F9.toInt(), NavBarPolicy.ribbonColor(0xFF4A5568.toInt(), dark = true))
+        assertEquals(0xFF9DB7F9.toInt(), NavBarPolicy.ribbonColor(0xFFFFE066.toInt(), dark = true))
+    }
+    @Test fun strongBlueAccentIsKeptAndContrastsWithTheBar() {
+        val blue = 0xFF1F5EFF.toInt()
+        assertEquals(blue, NavBarPolicy.ribbonColor(blue, dark = false))
+        assertTrue(NavBarPolicy.contrast(NavBarPolicy.ribbonColor(0xFF4A5568.toInt(), false), 0xFFF6F7F9.toInt()) >= 4.5)
+        assertTrue(NavBarPolicy.contrast(NavBarPolicy.ribbonColor(0xFF4A5568.toInt(), true), 0xFF202226.toInt()) >= 4.5)
+    }
+}

@@ -37,6 +37,20 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     private val icons = HashMap<MobileNavItem, ImageView>()
     private val countText = TextView(context).apply { gravity = Gravity.CENTER; textSize = 12f; setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)) }
     private var count = 0
+    private var imeVisible = false
+    private var gridOpen = false
+    private var bookmarked = false
+
+    /** Hidden (zero height, so nothing floats above the keyboard) while the IME or the tab grid is up. */
+    private fun applyVisibility() {
+        val show = io.github.mackdex.browser.engine.NavBarPolicy.visible(imeVisible, gridOpen)
+        val lp = bar.layoutParams ?: return
+        val want = if (show) ViewGroup.LayoutParams.WRAP_CONTENT else 0
+        if (lp.height != want) { lp.height = want; bar.layoutParams = lp }
+    }
+    fun setImeVisible(v: Boolean) { if (imeVisible != v) { imeVisible = v; applyVisibility() } }
+    fun setTabGridOpen(open: Boolean) { if (gridOpen != open) { gridOpen = open; applyVisibility() } }
+    fun setBookmarked(b: Boolean) { if (bookmarked != b) { bookmarked = b; restyle() } }
 
     val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
 
@@ -102,7 +116,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     }
 
     fun restyle() {
-        for ((item, v) in icons) v.setImageDrawable(when (item) { MobileNavItem.BOOKMARKS -> ribbon(if (kit.dark) Color.parseColor("#FF9DB7F9") else Color.parseColor("#FF2F5FD0")); MobileNavItem.MENU -> dots(ink()); else -> Icons.get(item.icon, ink()) })
+        for ((item, v) in icons) v.setImageDrawable(when (item) { MobileNavItem.BOOKMARKS -> ribbon(io.github.mackdex.browser.engine.NavBarPolicy.ribbonColor(kit.accent, kit.dark)).also { it.alpha = (io.github.mackdex.browser.engine.NavBarPolicy.ribbonAlpha(bookmarked) * 255).toInt() }; MobileNavItem.MENU -> dots(ink()); else -> Icons.get(item.icon, ink()) })
         countText.setTextColor(ink()); countText.fontFeatureSettings = "tnum"
         bar.background = if (kit.dark) android.graphics.drawable.ColorDrawable(surface()) else android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface()), android.graphics.drawable.ColorDrawable(kit.line))).also { it.setLayerGravity(1, Gravity.TOP); it.setLayerHeight(1, dp(1).coerceAtLeast(1) / 2 + 1) }
         bar.elevation = 0f

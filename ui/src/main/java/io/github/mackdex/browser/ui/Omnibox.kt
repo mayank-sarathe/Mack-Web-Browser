@@ -59,6 +59,11 @@ class OmniboxController(
     private var pages: View? = null
 
     val security = ImageView(context).apply { setPadding(dp(10), 0, dp(4), 0) }
+    /** Phone split layout: the active engine's logo at the left edge of the pill, always there; tap for the quick picker. */
+    private val engineLead = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(1), dp(1), dp(1), dp(1)); visibility = View.GONE
+        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }
+    }
     val omnibox = object : EditText(context) {
         /** Touch chrome: one Back press cancels the edit (IME + suggestions) and restores the compact host. */
         override fun onKeyPreIme(keyCode: Int, event: android.view.KeyEvent): Boolean {
@@ -83,7 +88,7 @@ class OmniboxController(
     }
     /** Phone split layout: the engine logo leads the pill while searching (tap to switch engines) and the hint names the engine. */
     var engineLeading = false
-        set(v) { if (field != v) { field = v; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
+        set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(34) }; security.setPadding(dp(10), 0, dp(4), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
     private var leadingSearching = false
     /** Phone chrome: show only the site while the bar is not focused; the full address returns on focus. */
     var compactUnfocused = false
@@ -113,6 +118,7 @@ class OmniboxController(
 
     val omniWrap = GestureLinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
+        addView(engineLead, LayoutParams(dp(22), dp(22)).apply { marginStart = dp(13) })
         addView(security, LayoutParams(dp(34), dp(40)))
         addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(6) })
         addView(omnibox, LayoutParams(0, dp(40), 1f))
@@ -121,7 +127,7 @@ class OmniboxController(
     }
 
     init {
-        security.setOnClickListener { if (engineLeading && leadingSearching) showEnginePicker(it) else host.showSitePanel() }
+        security.setOnClickListener { host.showSitePanel() }
         omnibox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
@@ -146,7 +152,7 @@ class OmniboxController(
         }
         search.onChange = { refreshEngineUi() }
         omnibox.setOnFocusChangeListener { _, focused ->
-            if (!focused) { userEditing = false; suggestPop?.dismiss() }
+            if (!focused) { userEditing = false; suggestPop?.dismiss(); omnibox.setSelection(0) }
             omniFocused = focused
             if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it); if (focused) omnibox.post { omnibox.selectAll() } }
             refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
@@ -202,8 +208,9 @@ class OmniboxController(
         val internal = io.github.mackdex.browser.engine.InternalPage.isInternal(tab.url)
         val searching = blank || (userEditing && omniFocused)
         val secure = UrlPolicy.isSecure(tab.url) && !tab.isErrorPage
-        security.isVisible = searching || !internal
         leadingSearching = searching
+        if (engineLeading) { applyPhoneLeading(tab, searching); return }
+        security.isVisible = searching || !internal
         if (searching && engineLeading) {
             val d = search.default
             security.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search engine: ${d.name}. Tap to change."
@@ -215,6 +222,35 @@ class OmniboxController(
             security.setColorFilter(if (secure) kit.ok else kit.warn)
         }
         engineButton.isVisible = (searching || omniFocused) && !engineLeading
+    }
+
+    /** `[engine logo] [security icon] address`: the logo is live (refreshEngineUi), the icon comes from [ConnectionSecurity]. */
+    private fun applyPhoneLeading(tab: EngineTab, searching: Boolean) {
+        val d = search.default
+        engineLead.isVisible = true
+        engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = "Search engine: ${d.name}. Tap to change."
+        engineButton.isVisible = false
+        val kind = io.github.mackdex.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage)
+        security.setPadding(dp(8), 0, dp(2), 0)
+        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(28) }
+        if (searching || kind == io.github.mackdex.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
+        security.isVisible = true
+        security.clearColorFilter()
+        when (kind) {
+            io.github.mackdex.browser.engine.ConnectionSecurity.SECURE -> { security.setImageResource(R.drawable.ic_lock); security.setColorFilter(kit.ok) }
+            io.github.mackdex.browser.engine.ConnectionSecurity.NOT_SECURE, io.github.mackdex.browser.engine.ConnectionSecurity.CERT_ERROR -> { security.setImageDrawable(Icons.get("warning", kit.warn)) }
+            io.github.mackdex.browser.engine.ConnectionSecurity.INTERNAL -> security.setImageDrawable(Icons.get("heart", kit.heart))
+            else -> security.setImageDrawable(Icons.get("info", kit.mute))
+        }
+        security.contentDescription = kind.title
+    }
+
+    /** Leaves edit mode: no selection block, no keyboard, no suggestions; the unfocused text comes back. */
+    fun dismissEdit() {
+        userEditing = false
+        suggestPop?.dismiss()
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(omnibox.windowToken, 0)
+        omnibox.clearFocus(); omnibox.setSelection(0)
     }
 
     private fun submit() {
@@ -243,6 +279,7 @@ class OmniboxController(
 
     fun refreshEngineUi() {
         val d = search.default
+        engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute))
         engineButton.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineButton.contentDescription = "Search engine: ${d.name}"
         if (chipEngine == null) omnibox.hint = defaultHint()
         host.currentTab?.let { applyLeading(it) }

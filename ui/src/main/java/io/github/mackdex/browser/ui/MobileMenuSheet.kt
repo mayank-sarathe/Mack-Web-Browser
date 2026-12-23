@@ -45,7 +45,7 @@ class MobileMenuSheet(
         sheet.addView(handle(d, sheet), LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
         sheet.addView(utilityRow(d), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         sheet.addView(divider())
-        MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) } }) }
+        MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
         sheet.addView(divider())
         sheet.addView(controls(d))
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }
@@ -139,7 +139,6 @@ class MobileMenuSheet(
                 MobileTile.SHIELDS -> panels.showShields()
                 MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
                 MobileTile.SETTINGS -> overlays.openSettings(null)
-                MobileTile.ZOOM -> if (defaults.zoom >= 150) defaults.setZoom(100) else defaults.stepZoom(+1)
                 MobileTile.THEME -> theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size])
             }
         }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
@@ -165,15 +164,19 @@ class MobileMenuSheet(
 
     /** Zoom (- 100 % +) and Theme (System / Light / Dark) side by side, without closing the sheet. */
     private fun controls(d: Dialog): View {
-        val zoomLabel = kit.text("${defaults.zoom}%", 14f, kit.ink, bold = true).apply { gravity = Gravity.CENTER; minWidth = dp(56); isClickable = true; setOnClickListener { defaults.setZoom(100); text = "${defaults.zoom}%" } }
+        val zoomLabel = kit.text("${defaults.zoom}%", 14f, kit.ink, bold = true).apply { gravity = Gravity.CENTER; minWidth = dp(56); isClickable = true }
+        val steps = ArrayList<Pair<TextView, Int>>()
+        fun sync() { zoomLabel.text = "${defaults.zoom}%"; steps.forEach { (v, dir) -> val ok = if (dir < 0) defaults.zoom > 50 else defaults.zoom < 200; v.isEnabled = ok; v.alpha = if (ok) 1f else .38f } }
         fun step(sym: String, dir: Int) = kit.text(sym, 20f, kit.ink, bold = true).apply {
             gravity = Gravity.CENTER; isClickable = true; contentDescription = if (dir < 0) "Zoom out" else "Zoom in"; background = pressFeedback(context)
-            setOnClickListener { defaults.stepZoom(dir); zoomLabel.text = "${defaults.zoom}%" }
-        }
+            setOnClickListener { if (isEnabled) { defaults.stepZoom(dir); sync() } }
+        }.also { steps += it to dir }
         val zoom = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
             addView(step("−", -1), LayoutParams(dp(44), dp(44))); addView(zoomLabel, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44))); addView(step("+", 1), LayoutParams(dp(44), dp(44)))
         }
+        zoomLabel.setOnClickListener { defaults.setZoom(100); sync() }
+        sync()
         val themeRow = kit.segmented(ThemeChoice.entries.map { it.label }, theme.choice.ordinal) { theme.setChoice(ThemeChoice.entries[it]) }
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL

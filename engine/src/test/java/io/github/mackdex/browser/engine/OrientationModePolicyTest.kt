@@ -314,3 +314,18 @@ class BottomNavLookTest {
         assertTrue(NavBarPolicy.state(true, true, false, false, false, false).visible)
     }
 }
+
+class BottomNavInsetSymmetryTest {
+    @Test fun aSideRailAlreadyPaddedByTheParentAddsNothingAgain() {
+        for (left in listOf(0, 96, 144)) assertEquals(0, NavBarPolicy.horizontalPad(left, parentPads = true))
+        assertEquals(0, NavBarPolicy.horizontalPad(120, parentPads = true))
+    }
+    @Test fun anUnconsumedInsetIsAppliedOnceAndNeverNegative() {
+        assertEquals(96, NavBarPolicy.horizontalPad(96, parentPads = false))
+        assertEquals(0, NavBarPolicy.horizontalPad(-4, parentPads = false))
+    }
+    @Test fun leftAndRightPaddingAreEqualWhenOnlyOneSideHasARail() {
+        val l = NavBarPolicy.horizontalPad(96, true); val r = NavBarPolicy.horizontalPad(0, true)
+        assertEquals(l, r)
+    }
+}

@@ -72,7 +72,8 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
         // Gesture-nav and display-cutout insets lift the buttons off the system bar; without insets this adds nothing.
         ViewCompat.setOnApplyWindowInsetsListener(bar) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
-            insetBottom = b.bottom; insetLeft = b.left; insetRight = b.right; pad()
+            insetBottom = b.bottom
+            insetLeft = io.github.mackdex.browser.engine.NavBarPolicy.horizontalPad(b.left, parentPads = true); insetRight = io.github.mackdex.browser.engine.NavBarPolicy.horizontalPad(b.right, parentPads = true); pad()
             insets
         }
         restyle()

@@ -59,6 +59,8 @@ object NavBarPolicy {
     /** The Bookmarks outline is hollow; it is filled with the ink only while the page is bookmarked. */
     fun bookmarkFilled(bookmarked: Boolean) = bookmarked
     /** The bar is the phone chrome: it belongs to portrait phones and portrait tablets (any width below the desktop layout). */
+    /** Left/right padding the nav bar itself adds. [BrowserView]'s host already pads past a side 3-button rail or cutout, so adding it again shifts the icons away from the rail. */
+    fun horizontalPad(inset: Int, parentPads: Boolean) = if (parentPads) 0 else inset.coerceAtLeast(0)
     fun belongsToWidth(widthDp: Float) = widthDp < 1024f
     /** The ribbon is crisp when the page is bookmarked and toned down when it is not. */
     fun ribbonAlpha(bookmarked: Boolean) = if (bookmarked) 1f else 0.55f

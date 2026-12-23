@@ -53,3 +53,11 @@ object InternalRouting {
         return InternalPlan.Open(if (at < 0) tabs.size else at + 1)
     }
 }
+
+/** The open-tab cap. The browser's own `mackdex://` pages are never blocked by it, so Settings, Downloads and the rest always open. */
+object TabLimit {
+    const val MAX_TABS = 12
+
+    /** Whether a tab for [url] may open when [openCount] tabs are already open. */
+    fun allows(url: String?, openCount: Int, max: Int = MAX_TABS) = openCount < max || InternalPage.isInternal(url)
+}

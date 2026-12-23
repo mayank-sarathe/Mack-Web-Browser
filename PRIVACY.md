@@ -37,6 +37,13 @@ normal Drive view, only this app can read it, and the app cannot see any other f
 any third party. Passwords, history, cookies and downloads are never synced. You can revoke the permission in your Google Account
 (Security → Third-party access), which also lets you delete the app's hidden Drive data.
 
+## Screen sharing (optional, asked every time)
+
+A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Frames then come
+either from the MackDex app on your device (only if you turned on "Let MackDex Browser share the screen" there and both apps are
+signed with the same key), or from Android's own screen-capture prompt, which you must accept. Frames go only to the page you
+allowed, for as long as you share; they are not stored and not sent to the developer.
+
 ## Websites you visit
 
 Websites you open can set their own cookies and see your IP address, like in any

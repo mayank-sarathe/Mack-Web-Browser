@@ -7,7 +7,7 @@ Status column: **done** = implemented and checked on `99c68969`, **todo** = stil
 - Package `io.github.mackdex.browser`, signed with MackDex's release keystore (`checkSignatures(...) == SIGNATURE_MATCH`). **done**
 - MackDex starts the browser with explicit, package-pinned intents (`FLAG_ACTIVITY_NEW_TASK`, no extras):
   - meeting link: `ACTION_VIEW` + https URL, open in a **new tab**. **done**
-  - Work Mode: `ACTION_MAIN`/LAUNCHER, no data, open the **Meetings home** (New Tab dashboard). **todo** (blank tab for now)
+  - Work Mode: `ACTION_MAIN`/LAUNCHER, no data, open the **Meetings home** (New Tab dashboard). **done** (a fresh start and Ctrl+T show the Meetings home Start Page; a bare launch with saved tabs restores them, verified 2026-12-23 Part 5)
 - Incoming URLs are untrusted: http/https only (**done**); upgrade http to https except loopback, with a toast (**done**; LAN IPs are
   upgraded too, the error page offers "Open the http version (not secure)" only for a URL whose https upgrade failed).
 - `BROWSER_DOWNLOAD_URL` is empty on the MackDex side on purpose; do not invent one.
@@ -21,7 +21,7 @@ Transport, messages, clamps, stream format and gates: see `BROWSER_IPC.md`. Addi
   `MSG_OPEN` and show a visible "sharing" banner with Stop.
 - Shim: `navigator.mediaDevices.getDisplayMedia` on WebCodecs `VideoDecoder` -> canvas `captureStream()`. Stop must call the real
   `track.stop()` and fire `ended`/`inactive`. Consent dialog: default focus "Not now", ignore positive taps in the first 700 ms.
-  Known limit: pages that detect `getDisplayMedia` at load may miss a late shim. `FrameClient` stub **done**; shim and UI **todo**.
+  Known limit: pages that detect `getDisplayMedia` at load may miss a late shim. `FrameClient`, shim and consent UI **done** (Part 5: consent shown, "Not now" gives `NotAllowedError`, no `screenrecord` left).
 - Verified by MackDex so far: unauthorised callers are refused. Untested: the stream and gates 2-3 (need this browser).
 
 ## Features to port from the embedded `WorkBrowserActivity`
@@ -33,7 +33,7 @@ Transport, messages, clamps, stream format and gates: see `BROWSER_IPC.md`. Addi
 | Nav: back, forward, reload/stop; home, bookmark star; Desktop-site switch (default on) | done (verified: Desktop toggle swaps UA) |
 | Sidebar: bookmarks, history, downloads, userscripts, quick meetings | bookmarks/history/downloads done; userscripts todo |
 | Find in page, zoom 50-200%, clear browsing data, open in external browser, Safe Browsing | done (find verified 1 of 2; zoom verified; clear data and external open untested) |
-| Camera/mic: in-app dialog first, per-origin session cache | done (dialog untested on device: Android permission dialog is the user's) |
+| Camera/mic: in-app dialog first, per-origin session cache | done (Part 5: in-app Block/Allow dialog shown on device before the Android dialog; Block verified, Android dialog left to the user) |
 | Ad/tracker blocker (built-in list, default off, third-party only, never main frame, 204) | todo (replaced by adblock-rust path; keep the same defaults) |
 | Userscripts: name / pattern with `*` / code <= 20 KB, injected after load; honest note that `.crx` cannot run | todo |
 | Downloads via DownloadManager (ask first); bookmarks <= 300, history <= 200, downloads <= 50 | done (download untested on device) |
@@ -73,7 +73,7 @@ Transport, messages, clamps, stream format and gates: see `BROWSER_IPC.md`. Addi
 | Private tab: cookie visible in the private tab only; gone after the last private tab closes; no history/session entry | Pass |
 | Bookmark star toast, Clear browsing data (cookies gone after reload) | Pass |
 | Site settings panel (Camera, Mic, Location, Popups, Desktop, Shields) | Pass (Location exercised) |
-| Narrow layouts 370-550 dp | **Untested** (`am task resize` had no effect on this device) |
+| Narrow layouts 370-550 dp | Pass (unit) and Pass (device, `wm size` 360/412/540 dp portrait, Part 5) |
 | External-browser fallback, Android Autofill hook | **Untested** |
 | adblock-rust 0.14.0 JNI loads, blocks (Standard 4 of 5, incl. `gtm.js` by path rule), 16 KB aligned `.so` | Pass |
 | Cosmetic hiding (`.ad-banner` hidden in Standard, `.newsletter-popup` also in Strict) | Pass |

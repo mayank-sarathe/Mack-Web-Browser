@@ -25,11 +25,14 @@ class SettingsDrawer(private val c: DevCtx, private val host: DevHost) {
         l.addView(c.chips(cities.map { it.first }, -1) { i -> val p = cities[i].second; latF.setText(p.first.toString()); lngF.setText(p.second.toString()) })
         val fields = LinearLayout(c.context).apply { setPadding(kit.dp(12), 0, kit.dp(12), 0); addView(latF, c.weight()); addView(c.gap(6)); addView(lngF, c.weight()); addView(c.gap(6)); addView(accF, c.weight(.7f)) }
         l.addView(fields, c.full())
+        val geoStatus = kit.text("", 12f)
+        fun showGeoStatus() { val on = c.geo != null; geoStatus.text = if (on) "Override active: pages see this position" else "Off: pages see the real device location"; geoStatus.setTextColor(if (on) c.WARN else kit.mute) }
+        showGeoStatus()
         l.addView(c.bar(kit.smallButton("Apply override", primary = true) {
             val la = latF.text.toString().toDoubleOrNull(); val lo = lngF.text.toString().toDoubleOrNull()
             if (la == null || lo == null || kotlin.math.abs(la) > 90 || kotlin.math.abs(lo) > 180) android.widget.Toast.makeText(c.context, "Enter a valid latitude and longitude", android.widget.Toast.LENGTH_SHORT).show()
-            else { c.geo = Triple(la, lo, accF.text.toString().toDoubleOrNull() ?: 10.0); c.tab?.reload(); host.docked(-1, -1) }
-        }, c.gap(8), kit.smallButton("Clear") { c.geo = null; latF.setText(""); lngF.setText(""); c.tab?.reload(); host.docked(-1, -1) }, c.gap(8), kit.text(if (g != null) "Override active: pages see this position" else "Off: pages see the real device location", 12f, if (g != null) c.WARN else kit.mute)))
+            else { c.geo = Triple(la, lo, accF.text.toString().toDoubleOrNull() ?: 10.0); c.tab?.reload(); showGeoStatus(); host.docked(-1, -1) }
+        }, c.gap(8), kit.smallButton("Clear") { c.geo = null; latF.setText(""); lngF.setText(""); c.tab?.reload(); showGeoStatus(); host.docked(-1, -1) }, c.gap(8), geoStatus))
 
         l.addView(c.h("Network throttling"))
         l.addView(c.chips(DevLogic.THROTTLES.map { it.label }, c.throttle) { c.throttle = it; host.docked(-1, -1) })

@@ -249,12 +249,12 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
      * black. A hairline keeps the white square visible on a light strip.
      */
     fun supportHeart(size: Int = 34): View = android.widget.ImageView(context).apply {
-        setImageDrawable(BrandIcons.heart())   // solid #E53935 heart; 20% padding = the MackDex dock heart (8 dp in a 40 dp button)
+        setImageDrawable(BrandIcons.heart())   // transparent button, solid #E53935 heart; 20% padding = the MackDex dock heart (8 dp in a 40 dp button)
         val p = (dp(size) * 0.2f).toInt(); setPadding(p, p, p, p); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         contentDescription = "About and Support"; isClickable = true; isFocusable = true
         background = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x33E53935),
-            GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat(); setStroke(dp(1), if (theme.dark) 0x00FFFFFF else 0x26000000) }, null)
+            null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat() }) // no fill: only the press ripple, clipped to the rounded mask
         setOnClickListener { actions.about() }
     }
 

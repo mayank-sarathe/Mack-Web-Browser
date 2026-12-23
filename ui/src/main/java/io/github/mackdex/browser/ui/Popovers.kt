@@ -129,6 +129,29 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
     }
 }
 
+/** The real Google product icons for the profile card: each service's own favicon, fetched over HTTPS, cached in memory only. */
+object GoogleIcons {
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+    fun load(serviceUrl: String, done: (android.graphics.Bitmap) -> Unit) {
+        cache[serviceUrl]?.let { done(it); return }
+        Thread {
+            runCatching {
+                val host = android.net.Uri.parse(serviceUrl).host ?: return@runCatching
+                val gs = "https://www.gstatic.com/images/branding/product/2x/"
+                // Google's own product icons where the site favicon is just the generic G; the site favicon for the rest.
+                val icon = when (host) {
+                    "mail.google.com" -> gs + "gmail_2020q4_48dp.png"; "drive.google.com" -> gs + "drive_2020q4_48dp.png"
+                    "calendar.google.com" -> gs + "calendar_2020q4_48dp.png"; "photos.google.com" -> gs + "photos_48dp.png"
+                    "meet.google.com" -> gs + "meet_2020q4_48dp.png"; "chat.google.com" -> gs + "chat_2020q4_48dp.png"
+                    else -> "https://www.google.com/s2/favicons?domain=$host&sz=128"
+                }
+                val c = (java.net.URL(icon).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 6000; readTimeout = 6000; instanceFollowRedirects = true }
+                c.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }?.also { cache[serviceUrl] = it; done(it) }
+            }
+        }.apply { isDaemon = true }.start()
+    }
+}
+
 /** What the profile card needs from the browser. */
 class ProfileActions(
     val onSwitch: (String) -> Unit, val onEdit: () -> Unit, val onAdd: () -> Unit, val onGuest: () -> Unit, val onManage: () -> Unit,
@@ -209,9 +232,13 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
                     background = kit.ripple(null, kit.dp(12)); isClickable = true; isFocusable = true; contentDescription = label
                     setOnClickListener { dismiss(); act.onTile("url:$url") }
                 }
-                cell.addView(kit.text(label.take(1), 17f, Color.WHITE, true).apply {
-                    gravity = Gravity.CENTER; background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) }
-                }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
+                // The real product icon, fetched each time the card opens; the letter badge shows until it arrives (or if offline).
+                val badge = android.widget.FrameLayout(context).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(c) } }
+                badge.addView(kit.text(label.take(1), 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                val logo = android.widget.ImageView(context).apply { scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; visibility = View.GONE }
+                badge.addView(logo, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                GoogleIcons.load(url) { bmp -> logo.post { logo.setImageBitmap(bmp); logo.visibility = View.VISIBLE; badge.background = null; (badge.getChildAt(0) as? View)?.visibility = View.GONE } }
+                cell.addView(badge, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
                 cell.addView(kit.text(label, 11.5f, kit.ink, false, 1).apply { setPadding(0, kit.dp(4), 0, 0) })
                 r.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }

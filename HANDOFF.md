@@ -432,3 +432,7 @@ Known limits / open items
 ## Part 4: profile card
 - Compact Chrome-style card: identity (photo, name, email, edit) with Sync / Sign out or Sign in with Google in one line, other profiles as the account switcher, a 4x3 grid of Google services (Gmail, Maps, YouTube, Play, Drive, Meet, Calendar, Photos, Gemini, News, Chat, Search) as plain links opening in a new tab (letter badges, nothing fetched), one row of shortcuts, one row of Add profile / Guest / Manage. Fits without scrolling in landscape and portrait, Light and Dark. On the phone top bar it opens below the avatar (it was squeezed before).
 - Adding an account still uses the existing sign-in sheet; no credentials are entered by the browser.
+
+## Part 5: heart icon, real Google icons
+- The top-left About/Support heart has no white button behind it any more (press ripple only).
+- The profile card's Google grid now shows the real product icons, fetched over HTTPS each time the card opens (Google's gstatic product icons, or the site favicon via google.com/s2/favicons), memory cache only; a letter badge shows until loaded or when offline. Each tile opens its real service URL in a new tab.

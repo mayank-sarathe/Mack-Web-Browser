@@ -191,12 +191,13 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     fun budget(totalWidth: Int, touch: Boolean, splitLayout: Boolean = false) {
         touchChrome = touch
         setSplit(touch && splitLayout)
-        // Narrow Split bars give up the idle Reload button first (pull-to-refresh and the menu still reload; Stop shows while loading).
-        hideIdleReload = ToolbarBudget.hideIdleReload(touch && splitLayout, (totalWidth / context.resources.displayMetrics.density).toInt())
+        // Narrow phone bars give up the idle Reload button first (pull-to-refresh and the menu still reload; Stop shows while loading).
+        hideIdleReload = ToolbarBudget.hideIdleReload(touch, (totalWidth / context.resources.displayMetrics.density).toInt())
         omnibox.pillButtonsDp = if (hideIdleReload) 40 else 80
         fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
         val avail = totalWidth - bar.paddingLeft - bar.paddingRight - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
-        val wanted = slots.filter { it.wanted() }
+        // Phone bars keep Home right after the mode switch; the desktop bar keeps its own order.
+        val wanted = slots.filter { it.wanted() }.let { l -> if (touch) l.sortedBy { if (it.id == "desktop") 0 else if (it.id == "home") 1 else 2 } else l }
         val fit = ToolbarBudget.fit(avail, wanted.map { lpw(it.view) })
         hiddenSlots.clear()
         for (sl in slots) if (!sl.wanted()) sl.view.isVisible = false
@@ -219,17 +220,16 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
 
     /** Phone chrome puts Shields, the map pin and Reload/Stop inside the address-bar pill; desktop keeps them on the bar. */
     private var docked: Boolean? = null
-    private var dockedSplit = false
     private fun dock(on: Boolean) {
-        if (on == docked && (!on || dockedSplit == split)) return
-        docked = on; dockedSplit = split
+        if (on == docked) return
+        docked = on
         val wrap = omnibox.omniWrap
         listOf(shieldWrap, coordButton, reload).forEach { (it.parent as? ViewGroup)?.removeView(it) }
         if (on) {
-            if (!split) wrap.addView(shieldWrap, 0, LayoutParams(dp(40), dp(40)))
+            // Same order in Split, Top and Bottom: engine logo, lock, address, then pin, Reload and Shields at the right end.
             wrap.addView(coordButton, LayoutParams(dp(36), dp(40)))
             wrap.addView(reload, LayoutParams(dp(40), dp(40)))
-            if (split) wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
+            wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
         } else {
             // Desktop: the pin, the star and Shields all sit inside the right end of the pill, in that order.
             bar.addView(reload, 2)

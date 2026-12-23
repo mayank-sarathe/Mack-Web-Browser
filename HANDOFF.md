@@ -424,3 +424,7 @@ Known limits / open items
 ## Part 2: address bar position
 - The Split/Bottom/Top setting works in the phone layout (verified live: Split = top pill + bottom nav, Bottom = one bottom bar, Top = one top bar). It looked dead because the browser was in the desktop layout (a MackDex launch is desktop in any orientation), where the bar is always on top.
 - Settings now says so when the desktop layout is showing (amber note) and offers "Switch to the phone layout" (`SettingsHost.toggleLayout`, same as the top-right button).
+
+## Part 3: phone top bar
+- Split, Top and Bottom now share one order: Home, then the pill (engine logo, lock, address, pin, Reload, Shields), then mode switch, tab count (Top/Bottom), profile, menu. Narrow widths drop, in this order: profile, tab count, then Reload inside the pill (<440 dp); Home, pill, Shields and the mode switch always stay.
+- Verified live at about 337, 389 and 540 dp. Tab count, profile and menu sit in the bottom bar in Split.

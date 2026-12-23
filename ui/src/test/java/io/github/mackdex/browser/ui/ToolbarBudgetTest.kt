@@ -42,10 +42,11 @@ class ToolbarBudgetTest {
         assertEquals(listOf(true, false), ToolbarBudget.fit(60, listOf(40, 40)))
     }
 
-    @Test fun idleReloadYieldsOnNarrowSplitBarsOnly() {
+    @Test fun idleReloadYieldsOnNarrowPhoneBars() {
         assertTrue(ToolbarBudget.hideIdleReload(true, 337)); assertTrue(ToolbarBudget.hideIdleReload(true, 412)); assertTrue(ToolbarBudget.hideIdleReload(true, 439))
         assertFalse(ToolbarBudget.hideIdleReload(true, 440)); assertFalse(ToolbarBudget.hideIdleReload(true, 540))
-        assertFalse(ToolbarBudget.hideIdleReload(false, 360)) // Top, Bottom and Desktop keep Reload
+        assertTrue(ToolbarBudget.hideIdleReload(true, 360))   // Top and Bottom phone bars too
+        assertFalse(ToolbarBudget.hideIdleReload(false, 360)) // the desktop bar keeps Reload
     }
 
     @Test fun homeDomainShieldsAndModeToggleSurviveAtPhoneWidthsWhileAvatarYieldsFirst() {

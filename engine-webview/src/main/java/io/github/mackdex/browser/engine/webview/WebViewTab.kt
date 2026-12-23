@@ -61,8 +61,11 @@ internal class WebViewTab(
     private val bridges: List<PageBridge>,
     private val earlyScripts: List<String> = emptyList(),
     private val ssl: SslExceptionStore = SslExceptionStore(),
+    /** A pre-built, profile-bound WebView from the warm slot, or null. */
+    warm: WebView? = null,
+    private val dataSaver: () -> Boolean = { false },
 ) : EngineTab {
-    var webView = WebView(ctx)
+    var webView = warm ?: WebView(ctx)
         private set
     override val view: View get() = webView
     override var desktopMode: Boolean = request.desktopMode
@@ -178,6 +181,29 @@ internal class WebViewTab(
             WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
         bridges.forEach { installBridge(it) }
+        applyDataSaver(dataSaver())
+    }
+
+    private var dataSaverScript: androidx.webkit.ScriptHandler? = null
+
+    /** Installs (or removes) the Data Saver document-start script for pages this tab loads next. */
+    fun applyDataSaver(on: Boolean) {
+        if (isSleeping || destroyed) return
+        dataSaverScript?.remove(); dataSaverScript = null
+        if (on && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            dataSaverScript = WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackdex.browser.engine.DataSaver.script(true), setOf("*"))
+    }
+
+    private val gate = io.github.mackdex.browser.engine.Preconnect.Gate()
+
+    /** Warms [origin] by adding a preconnect hint, but only into the bundled Start Page: a page of another site never gets elements added by the browser. */
+    override fun preconnect(origin: String) {
+        if (isSleeping || destroyed) return
+        val o = io.github.mackdex.browser.engine.Preconnect.originOf(origin) ?: return
+        if (!isHomeUrl(currentUrl) && currentUrl != UrlPolicy.BLANK) return
+        if (!gate.allow(o, android.os.SystemClock.uptimeMillis())) return
+        Log.i("MdxPerf", "preconnect $o")
+        webView.evaluateJavascript(io.github.mackdex.browser.engine.Preconnect.script(o), null)
     }
 
     private fun installBridge(b: PageBridge) {
@@ -210,7 +236,24 @@ internal class WebViewTab(
 
     override fun loadUrl(url: String) {
         if (!UrlPolicy.isNavigable(url)) return
-        webView.loadUrl(upgrade(filter.rewriteNavigation(url)), mapOf("Sec-GPC" to "1")) // GPC header on the main request
+        webView.loadUrl(upgrade(filter.rewriteNavigation(url)), mapOf("Sec-GPC" to "1") + io.github.mackdex.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
+    }
+
+    /** A tapped link re-issued with Save-Data. The Referer is kept the way the browser would send it: whole URL within a site, only the origin across sites. */
+    private fun loadLinkTagged(target: String) {
+        if (!UrlPolicy.isNavigable(target)) return
+        val from = currentUrl
+        fun origin(u: String) = Regex("^(https?://[^/?#]+)", RegexOption.IGNORE_CASE).find(u)?.groupValues?.get(1)?.lowercase()
+        val ref = when {
+            !from.startsWith("http", true) -> null
+            from.startsWith("https://", true) && target.startsWith("http://", true) -> null // never downgrade a Referer
+            origin(from) == origin(target) -> from.substringBefore('#')
+            else -> origin(from)?.plus("/")
+        }
+        val h = mutableMapOf("Sec-GPC" to "1")
+        h.putAll(io.github.mackdex.browser.engine.DataSaver.headers(true))
+        if (ref != null) h["Referer"] = ref
+        webView.loadUrl(upgrade(filter.rewriteNavigation(target)), h)
     }
 
     // ---- mute and audio ----
@@ -428,6 +471,10 @@ internal class WebViewTab(
             if (request.isForMainFrame) {
                 val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
                 if (clean != target) { view.post { loadUrl(target) }; return true }
+                // Data Saver: a link the user tapped is re-issued with Save-Data (a WebView cannot add headers to a navigation it started itself).
+                if (request.hasGesture() && io.github.mackdex.browser.engine.DataSaver.shouldTag(dataSaver(), target, request.method, request.isRedirect, request.requestHeaders.orEmpty())) {
+                    view.post { loadLinkTagged(target) }; return true
+                }
             }
             return false
         }

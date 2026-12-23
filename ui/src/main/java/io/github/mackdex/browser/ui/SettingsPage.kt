@@ -30,6 +30,8 @@ interface SettingsHost {
     var ssoCookies: Boolean
     /** "Fetch site icons from an icon service when a site has none": off means only the site itself is contacted. */
     var iconService: Boolean
+    /** Data Saver / Fast Browse: Save-Data header, lazy images, no autoplay. Default off. */
+    var dataSaver: Boolean
     var themeChoice: ThemeChoice
     var styleChoice: LayoutStyle
     var materialYou: Boolean
@@ -343,6 +345,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
             Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks and shortcuts load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
+            Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow("Data Saver / Fast Browse", "Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.", host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("filter lists easylist easyprivacy rules engine") { kit.row(kit.icon("shield", kit.accent), "Filter lists", host.filterEngineName()) },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with every page request") },

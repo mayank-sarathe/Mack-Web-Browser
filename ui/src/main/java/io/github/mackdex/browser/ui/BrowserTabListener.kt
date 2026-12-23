@@ -96,6 +96,7 @@ class BrowserTabListener(
     }
 
     private fun onHomeMessage(tab: EngineTab, message: String) {
+        if (message.startsWith("pre:")) { io.github.mackdex.browser.engine.Preconnect.target(io.github.mackdex.browser.engine.Preconnect.Trigger.TILE_DOWN, message.removePrefix("pre:").take(2048), null)?.let { tab.preconnect(it) }; return }
         if (myBridge?.handle(tab, message) == true) return
         if (newTab.handle(tab, message)) return
         when {

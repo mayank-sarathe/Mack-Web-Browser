@@ -25,6 +25,7 @@ internal object PrefKeys {
     const val MATERIAL_YOU_START = "material_you_start"
     const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = io.github.mackdex.browser.engine.TabLimit.MAX_TABS
+    const val DATA_SAVER = "data_saver"
     const val DL_THREADS = "dl_threads"
     const val DL_MAX_CONCURRENT = "dl_max_concurrent"
     const val DL_WIFI_ONLY = "dl_wifi_only"

@@ -10,11 +10,17 @@ import androidx.webkit.WebViewFeature
 
 /** Every WebView the browser creates goes through here. Nothing else touches security-relevant settings. */
 internal object Hardening {
+    private val profiled = java.util.Collections.synchronizedMap(java.util.WeakHashMap<WebView, String>())
+
+    /** The profile a WebView was bound to by [harden], or null. */
+    fun profileOf(webView: WebView): String? = profiled[webView]
+
     fun harden(webView: WebView, profile: String) {
-        // Profile first: it must be chosen before the WebView loads anything.
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        // Profile first: it must be chosen before the WebView loads anything. A pre-built warm view already has it; never set it twice.
+        if (profiled[webView] != profile && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             ProfileStore.getInstance().getOrCreateProfile(profile)
             WebViewCompat.setProfile(webView, profile)
+            profiled[webView] = profile
         }
         // Do not tell sites which app embeds the WebView (X-Requested-With: <package>).
         // Verified on WebView 159 (Redmi Pad Pro): REQUESTED_WITH_HEADER_ALLOW_LIST is reported unsupported, so the header

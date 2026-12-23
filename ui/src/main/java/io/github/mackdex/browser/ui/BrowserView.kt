@@ -243,7 +243,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun destroy() { c.share.stop(); c.avatars.close(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
 
-    fun onTrimMemory(level: Int) = c.thumbs.onTrim(level) { sleepBackgroundTabs() }
+    fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
 
     /** Frees the WebView of every background tab (called on low memory). They wake when selected. */
     fun sleepBackgroundTabs(): Int = tabs.sleepBackground(c.share.sharingTab).also { if (it > 0) Log.i(TAG, "slept $it background tabs") }

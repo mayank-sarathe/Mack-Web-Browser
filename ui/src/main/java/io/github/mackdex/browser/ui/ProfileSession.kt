@@ -77,6 +77,7 @@ class ProfileSession(
         if (id == profiles.activeId && !profiles.isGuest) return
         if (profiles.all().none { it.id == id }) return
         val wasGuest = profiles.isGuest
+        engine.releaseWarm() // a spare view built for the old profile must never serve the new one
         engine.flushCookies(); session.save(); tabsCtl.closeAll()
         if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
         profiles.activate(id); scopeStores()
@@ -89,6 +90,7 @@ class ProfileSession(
     /** A throwaway session on the private engine profile. Entering and leaving both wipe it. */
     fun browseAsGuest() {
         if (profiles.isGuest) return
+        engine.releaseWarm()
         engine.flushCookies(); session.save(); tabsCtl.closeAll()
         engine.deletePrivateData()
         store = BrowserStore(context, "_guest").also { it.wipe() }
@@ -129,6 +131,7 @@ class ProfileSession(
 
     /** Clears the account, photo and this profile's Google web session. No other profile is touched. */
     fun signOutProfile(id: String) {
+        engine.releaseWarm()
         auth?.signOut(id) ?: profiles.clearAccount(id, "user signed out")
         WebProvider.entries.forEach { accounts.disconnect(id, it) }
         listener.profileChanged(); listener.refreshSettings()
@@ -183,6 +186,7 @@ class ProfileSession(
     }
 
     fun removeProfile(id: String) {
+        engine.releaseWarm()
         val p = profiles.get(id) ?: return
         if (!profiles.canRemove(id)) { toast(if (id == ProfileRepository.DEFAULT) "The Personal profile can\u2019t be deleted. Use Clear data instead." else "You can\u2019t delete the only profile"); return }
         AlertDialog.Builder(context).setTitle("Delete ${p.name}?")

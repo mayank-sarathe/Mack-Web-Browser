@@ -156,6 +156,7 @@ class OmniboxController(
         omnibox.setOnFocusChangeListener { _, focused ->
             if (!focused) { userEditing = false; suggestPop?.dismiss(); omnibox.setSelection(0) }
             omniFocused = focused
+            if (focused) io.github.mackdex.browser.engine.Preconnect.target(io.github.mackdex.browser.engine.Preconnect.Trigger.OMNIBOX_FOCUS, null, search.default.template)?.let { host.currentTab?.preconnect(it) }
             if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it); if (focused) omnibox.post { omnibox.selectAll() } }
             refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
         }

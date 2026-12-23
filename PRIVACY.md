@@ -1,6 +1,6 @@
 # MackDex Browser – Privacy Policy
 
-_Last updated: 2026-12-23_
+_Last updated: 2026-12-24_
 
 MackDex Browser is a free, open-source (GPL-3) Android browser. The developer
 does not operate any server for it and does not collect, receive, sell or share
@@ -11,6 +11,15 @@ your data.
 Browsing history, bookmarks, tabs, downloads, site permissions, settings,
 profiles and cookies are stored only on your device, inside the app's private
 storage. Nothing is uploaded to the developer.
+
+## Speed features that touch the network
+
+- **Early connections (preconnect):** only when you act. Focusing the address bar on the Start Page opens a connection to your
+  default search engine's address; pressing a Start Page shortcut or a bookmark opens one to that site's address, a moment before the
+  page loads. Nothing is contacted at startup, while idle or in the background, and typed text is never used for it.
+- **Data Saver / Fast Browse (off by default):** when you turn it on in Settings, page loads carry a `Save-Data: on` request header
+  and pages are asked to lazy-load images and not autoplay video. No request is blocked and nothing is sent anywhere new.
+- **Shield filter cache:** the compiled ad-blocking engine is stored in the app's private storage so it starts faster.
 
 ## Signing in with Google (optional)
 

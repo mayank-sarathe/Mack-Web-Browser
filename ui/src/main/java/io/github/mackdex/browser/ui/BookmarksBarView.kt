@@ -21,6 +21,8 @@ import io.github.mackdex.browser.shields.ShieldsRequestFilter
 interface BookmarksBarActions {
     fun openHere(url: String)
     fun openInNewTab(url: String)
+    /** The finger or button went down on a bookmark (before the click): a chance to warm its connection. */
+    fun pressed(url: String) {}
     fun allBookmarks()
     fun rename(url: String, title: String)
     fun remove(url: String)
@@ -100,6 +102,7 @@ class BookmarksBarView(
         contentDescription = e.title; tooltipText = e.title.ifBlank { e.url } + "\n" + e.url
         background = kit.ripple(null, dp(8)); isClickable = true; isFocusable = true
         setOnClickListener { actions.openHere(e.url) }
+        setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) actions.pressed(e.url); false }
         setOnLongClickListener { chipMenu(it, e); true }
         setOnContextClickListener { chipMenu(it, e); true }
         // Hover on a mouse or trackpad: a soft accent fill, like the other toolbar buttons.

@@ -56,8 +56,48 @@ class WebViewEngine(
 
     override val webAuthenticationStatus: String by lazy { Hardening.webAuthenticationStatus(context) }
 
-    override fun createTab(request: TabRequest, listener: TabListener): EngineTab =
-        WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts, sslExceptions).also { liveTabs += it }
+    /** One idle, pre-created WebView for the active (non-private) profile. Off on low-RAM devices. */
+    private val warm = io.github.mackdex.browser.engine.WarmSlot<android.webkit.WebView>(
+        create = { profile -> android.webkit.WebView(context).also { Hardening.harden(it, profile) } },
+        destroy = { v -> runCatching { v.destroy() } },
+        allowed = { !context.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice },
+    )
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var refillPending = false
+    @Volatile var lastCreateMillis = 0L
+        private set
+    @Volatile var lastCreateWarm = false
+        private set
+
+    /** Asks for the warm view to be (re)built for [profile] once the UI is idle. Does nothing for the private/guest profile. */
+    override fun warmUp(profile: String) {
+        if (refillPending || profile == Profiles.PRIVATE) return
+        refillPending = true
+        // Not on the tap path: a moment after the tab that just opened has started loading.
+        main.postDelayed({
+            refillPending = false
+            val t = System.nanoTime()
+            try { if (warm.fill(profile)) android.util.Log.i("MdxPerf", "warm WebView ready for $profile in ${(System.nanoTime() - t) / 1_000} us") }
+            catch (e: Exception) { android.util.Log.w("MdxPerf", "warm WebView failed: $e") }
+        }, 1200)
+    }
+
+    override var dataSaver: Boolean = false
+        set(v) { field = v; liveTabs.toList().forEach { it.applyDataSaver(v) } }
+
+    override fun releaseWarm() { warm.clear() }
+
+    override fun onTrimMemory(level: Int) { warm.trim(level) }
+
+    override fun createTab(request: TabRequest, listener: TabListener): EngineTab {
+        val t0 = System.nanoTime()
+        val view = if (request.isPrivate || request.profile == Profiles.PRIVATE) null else warm.take(request.profile)
+        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts, sslExceptions, view, { dataSaver }).also { liveTabs += it }
+        lastCreateMillis = (System.nanoTime() - t0) / 1_000_000; lastCreateWarm = view != null
+        android.util.Log.i("MdxPerf", "createTab ${if (view != null) "warm" else "cold"} ${(System.nanoTime() - t0) / 1_000} us")
+        if (!request.isPrivate) warmUp(request.profile)
+        return tab
+    }
 
     override fun clearBrowsingData() {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {

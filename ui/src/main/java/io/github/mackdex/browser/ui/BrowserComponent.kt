@@ -57,6 +57,7 @@ class BrowserComponent(
 
     // ---- tabs ----
     val thumbs = Thumbnails(context, signals.ui) { model.tabs }
+    init { engine.dataSaver = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackdex.browser.engine.DataSaver.DEFAULT_ON) }
     val pages = PagesLayout(context)
     val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
     val sessionStore = SessionStore(prefs, model, profiles)
@@ -147,6 +148,7 @@ class BrowserComponent(
     val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, object : BookmarksBarActions {
         override fun openHere(url: String) { model.current?.loadUrl(url) ?: tabs.openTab(url) }
         override fun openInNewTab(url: String) { tabs.openTab(url) }
+        override fun pressed(url: String) { io.github.mackdex.browser.engine.Preconnect.target(io.github.mackdex.browser.engine.Preconnect.Trigger.TILE_DOWN, url, null)?.let { model.current?.preconnect(it) } }
         override fun allBookmarks() { internal.open(io.github.mackdex.browser.engine.InternalPage.BOOKMARKS) }
         override fun rename(url: String, title: String) { kit0().prompt("Edit bookmark", title) { n -> profileSession.store.renameBookmark(url, n.trim()); signals.renderPanel(); signals.refreshToolbar() } }
         override fun remove(url: String) { profileSession.store.removeBookmark(url); signals.renderPanel(); signals.refreshToolbar() }
@@ -210,7 +212,7 @@ class BrowserComponent(
         /** The page bridges the engine must be created with: screen sharing and the Meetings home page. */
         fun bridges(): List<PageBridge> = listOf(
             ScreenShareController.pageBridge(),
-            PageBridge(PrefKeys.HOME_BRIDGE, setOf("https://browser.mackdex.invalid", HomePageTarget.ORIGIN)) { it == "https://browser.mackdex.invalid" || it == HomePageTarget.ORIGIN },
+            PageBridge(PrefKeys.HOME_BRIDGE, setOf("https://browser.mackdex.invalid", HomePageTarget.ORIGIN), io.github.mackdex.browser.engine.Preconnect.HOME_TILE_SCRIPT) { it == "https://browser.mackdex.invalid" || it == HomePageTarget.ORIGIN },
         )
     }
 }

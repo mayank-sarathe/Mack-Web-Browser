@@ -38,6 +38,20 @@ interface BrowserEngine {
     /** Expires every cookie that [urls] can see in [profile]'s jar only (other profiles and other sites are untouched). */
     fun clearSiteCookies(profile: String, urls: List<String>) {}
 
+    /** Builds one idle spare view for [profile] (never the private profile) so the next new tab opens faster. Optional. */
+    fun warmUp(profile: String) {}
+
+    /** Drops the spare view (profile switch, sign-out, guest). */
+    fun releaseWarm() {}
+
+    /** Android `onTrimMemory`: free what can be rebuilt. */
+    fun onTrimMemory(level: Int) {}
+
+    /** Data Saver (Save-Data header, lazy images, no autoplay). Applies to pages loaded afterwards. */
+    var dataSaver: Boolean
+        get() = false
+        set(_) {}
+
     /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
     fun deletePrivateData()
 }
@@ -137,6 +151,8 @@ interface TabListener {
 
 interface EngineTab {
     val id: Int
+    /** Opens a connection to [origin] early (user-initiated only; see [Preconnect]). Default: nothing. */
+    fun preconnect(origin: String) {}
     val view: View
     val url: String
     val title: String

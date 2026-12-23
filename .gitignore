@@ -23,3 +23,6 @@ shields/src/main/rustlibs/
 
 # OAuth client settings (use oauth.properties.example)
 oauth.properties
+
+# Upstream archive used to vendor the Material You page (never commit)
+MaterialYouNewTab-main.zip

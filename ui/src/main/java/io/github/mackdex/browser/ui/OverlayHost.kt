@@ -164,6 +164,9 @@ class OverlayHost(
         override var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
             get() = layoutPrefs.bookmarksBar
             set(v) { layoutPrefs.bookmarksBar = v; shell.applyLayout() }
+        override var materialYou: Boolean
+            get() = layoutPrefs.materialYou
+            set(v) { layoutPrefs.materialYou = v }
         override var addressBar: io.github.mackdex.browser.engine.AddressBarPosition
             get() = layoutPrefs.addressBar
             set(v) { layoutPrefs.addressBar = v; shell.applyLayout() }

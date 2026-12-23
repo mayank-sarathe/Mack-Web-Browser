@@ -20,6 +20,8 @@ internal object PrefKeys {
     const val ADDRESS_BAR = "address_bar_position"
     const val DOCK_CLEARANCE = "dock_clearance"
     const val FULLSCREEN = "system_bars_hidden"
+    /** The optional Material You Start Page. Off (Classic) unless the user turns it on. */
+    const val MATERIAL_YOU_START = "material_you_start"
     const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = io.github.mackdex.browser.engine.TabLimit.MAX_TABS
     /** Name of the page bridge the Meetings home page talks through. */

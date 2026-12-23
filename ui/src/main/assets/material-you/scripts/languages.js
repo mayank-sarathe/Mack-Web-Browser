@@ -1,0 +1,482 @@
+/*
+ * Material You New Tab
+ * Copyright (c) 2024-2026 Prem, 2023-2025 XengShi
+ * Licensed under the GNU General Public License v3.0 (GPL-3.0)
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+// Translation data
+const translations = {
+    en: en, // English
+    pt: pt, // Portuguese-BR (Brazil)
+    zh: zh, // Chinese (Simplified)
+    zh_TW: zh_TW, // Chinese (Traditional)
+    hi: hi, // Hindi
+    hu: hu, // Hungarian
+    cs: cs, // Czech
+    it: it, // Italian
+    tr: tr, // Turkish
+    bn: bn, // Bengali
+    vi: vi, // Vietnamese
+    ru: ru, // Russian
+    uz: uz, // Uzbek
+    es: es, // Spanish
+    ja: ja, // Japanese
+    ko: ko, // Korean
+    idn: idn, // Indonesian
+    mr: mr, // Marathi
+    fr: fr, // French
+    az: az, // Azerbaijani
+    sl: sl, // Slovenian
+    ne: ne, // Nepali
+    ur: ur, // Urdu
+    de: de, // German
+    fa: fa, // Farsi (Persian)
+    ar_SA: ar_SA, // Arabic (Saudi Arabia)
+    el: el, // Greek
+    ta: ta, // தமிழ்
+    th: th, // Thai
+    pl: pl, // Polish
+    uk: uk, // Ukrainian
+    sv: sv, // Swedish
+    hy: hy, // Armenian
+};
+
+// Define the width of the menu container for each language
+const menuWidths = {
+    en: "444px",
+    ta: "523px",
+    pt: "513px",
+    sv: "473px",
+    bn: "459px",
+    uz: "498px",
+    vi: "488px",
+    cs: "495px",
+    es: "489px",
+    hi: "451px",
+    mr: "461px",
+    hu: "488px",
+    ja: "487px",
+    ru: "443px",
+    it: "480px",
+    idn: "478px",
+    tr: "473px",
+    fr: "518px",
+    az: "461px",
+    sl: "513px",
+    ne: "473px",
+    de: "503px",
+    fa: "503px",
+    ar_SA: "483px",
+    el: "498px",
+    th: "498px",
+    pl: "498px",
+    uk: "498px",
+    hy: "513px",
+    // Add more languages and widths as needed
+};
+
+const numberMappings = {
+    "bn": { "0": "০", "1": "১", "2": "২", "3": "৩", "4": "৪", "5": "৫", "6": "৬", "7": "৭", "8": "৮", "9": "৯" },
+    "ta": { "0": "௦", "1": "௧", "2": "௨", "3": "௩", "4": "௪", "5": "௫", "6": "௬", "7": "௭", "8": "௮", "9": "௯" },
+    "mr": { "0": "०", "1": "१", "2": "२", "3": "३", "4": "४", "5": "५", "6": "६", "7": "७", "8": "८", "9": "९" },
+    "ne": { "0": "०", "1": "१", "2": "२", "3": "३", "4": "४", "5": "५", "6": "६", "7": "७", "8": "८", "9": "९" },
+    "fa": { 0: "۰", 1: "۱", 2: "۲", 3: "۳", 4: "۴", 5: "۵", 6: "۶", 7: "۷", 8: "۸", 9: "۹" },
+    "ar_SA": { 0: "۰", 1: "۱", 2: "۲", 3: "۳", 4: "٤", 5: "٥", 6: "٦", 7: "۷", 8: "۸", 9: "۹" }
+    // Add more languages as needed, Ensure it is supported in the fonts
+};
+
+const LRM = "\u200E"; // Left-to-Right Mark
+
+/**
+ * Localizes numbers in a string for the given language.
+ * Replaces the decimal point with a comma for languages that use a decimal comma,
+ * maps Western digits to native numerals when a mapping exists, and wraps the
+ * result in Left-to-Right Marks for RTL languages that need it.
+ *
+ * @param {string} text - Text containing the number(s) to localize.
+ * @param {string} language - Language code (e.g. "en", "hy", "ar_SA").
+ * @returns {string} The localized text.
+ */
+function localizeNumbers(text, language) {
+    const map = numberMappings[language]; // Get the numeral map for the current language
+
+    // Define languages that use a comma as the decimal separator instead of a dot
+    const specialDecimalLanguages = ["cs", "it", "pt", "ru", "tr", "vi", "uz", "es", "ko", "idn", "fr", "az", "sl", "hu", "de", "fa", "el", "uk", "sv", "hy"]; // Add more languages here as needed
+
+    if (specialDecimalLanguages.includes(language)) {
+        // Replace decimal point with a comma for specific languages
+        text = text.replace(".", ",");
+    }
+    // Apply digit localization if the numeral map exists
+    if (map) {
+        text = text.replace(/\d/g, (digit) => map[digit] || digit);
+    }
+
+    // LRM marks, for RTL languages to ensure correct display
+    const rtlFlipLanguages = ["ar_SA"];
+    if (rtlFlipLanguages.includes(language)) {
+        text = `${LRM}${text}${LRM}`;
+    }
+
+    return text; // Return the localized text
+}
+
+// Right-to-left languages
+const rtlLanguages = ["ur", "fa", "ar_SA"];
+
+/**
+ * Applies the selected language to the page.
+ * Translates all text, placeholders and hover titles, loads a language-specific
+ * font when needed, sets the text direction for RTL languages, and saves the
+ * choice to localStorage.
+ *
+ * @param {string} lang - Language code to apply (a key of `translations`).
+ * @returns {void}
+ */
+function applyLanguage(lang) {
+    document.title = translations[lang]?.newTabTitle || translations["en"].newTabTitle;
+
+    // Mapping of text elements and their translation keys
+    const translationMap = [
+        "feedback",
+        "resetsettings",
+        "shortcutsText",
+        "enableShortcutsText",
+        "editShortcutsText",
+        "shortcutsInfoText",
+        "editShortcutsList",
+        "editShortcutsListInfo",
+        "adaptiveIconText",
+        "adaptiveIconInfoText",
+        "mostVisitedText",
+        "mostVisitedInfo",
+        "mostVisitedCountText",
+        "mostVisitedCountInfo",
+        "ai_tools_button",
+        "enable_ai_tools",
+        "aiToolsSettingsText",
+        "aiToolsSettingsInfo",
+        "googleAppsMenuText",
+        "googleAppsMenuInfo",
+        "todoListText",
+        "todoListInfo",
+        "fahrenheitCelsiusCheckbox",
+        "fahrenheitCelsiusText",
+        "minMaxTempText",
+        "minMaxTempSubText",
+        "hideWeatherTitle",
+        "hideWeatherInfo",
+        "hideWeatherBox",
+        "hideWeatherBoxInfo",
+        "micIconTitle",
+        "micIconInfo",
+        "aiModeIconTitle",
+        "aiModeIconInfo",
+        "hideSearchWith",
+        "hideSearchWithInfo",
+        "motivationalQuotesText",
+        "motivationalQuotesInfo",
+        "newQuoteOnRefreshText",
+        "newQuoteOnRefreshInfo",
+        "search_suggestions_button",
+        "search_suggestions_text",
+        "hideClockBox",
+        "hideClockBoxInfo",
+        "digitalclocktitle",
+        "digitalclockinfo",
+        "timeformattitle",
+        "timeformatinfo",
+        "greetingtitle",
+        "greetinginfo",
+        "userTextTitle",
+        "userTextInfo",
+        "useproxytitletext",
+        "useproxyText",
+        "ProxyText",
+        "ProxySubtext",
+        "HostproxyButton",
+        "UserLocText",
+        "UserLocSubtext",
+        "useGPS",
+        "useGPSInfo",
+        "PrivacyPolicy",
+        "WeatherApiText",
+        "WeatherApiSubtext",
+        "LearnMoreButton",
+        "saveAPI",
+        "enterBtn",
+        "ai_tools",
+        "defaultEngine",
+        "googleEngine",
+        "duckEngine",
+        "bingEngine",
+        "braveEngine",
+        "youtubeEngine",
+        "gImagesEngine",
+        "redditEngine",
+        "wikipediaEngine",
+        "quoraEngine",
+        "chatGPT",
+        "gemini",
+        "copilot",
+        "claude",
+        "grok",
+        "perplexity",
+        "deepseek",
+        "metaAI",
+        "github",
+        "googleAppsHover",
+        "todoListHover",
+        "uploadWallpaperText",
+        "backupText",
+        "restoreText",
+        "rangColor",
+        "bookmarksText",
+        "bookmarksInfo",
+        "bookmarksHeading",
+        "bookmarkSortBy",
+        "sortAlphabetical",
+        "sortTimeAdded",
+        "sortDefault",
+        "sortAlphabeticalDesc",
+        "sortTimeAddedDesc",
+        "bookmarkViewAs",
+        "bookmarkViewGrid",
+        "bookmarkViewList",
+        "editBookmarkHeading",
+        "bookmarkDisplay",
+        "showRecent",
+        "showFavorites",
+        "showReadingList",
+        "showFolderCount",
+        "hideFavorites",
+        "hideRecent",
+        "hideReadingList",
+        "moveFavoriteUp",
+        "moveFavoriteDown",
+        "addToShortcuts",
+        "addToReadingList",
+        "addToBookmarks",
+        "editBookmarkLabel",
+        "deleteBookmarkLabel",
+        "deleteBookmarkFolderLabel",
+        "removeFromReadingListLabel",
+        "markAllAsRead",
+        "clearAllRead",
+        "bookmarkFolder",
+        "newFolderName",
+        "newFolderButton",
+        "createFolderButton",
+        "addBookmark",
+        "recentCount",
+        "lightThemed",
+        "darkThemed",
+        "systemThemed",
+        "switchSearchModes",
+        "switchSearchModesInfo",
+        "adjustZoom",
+        "changeBrowserTheme",
+        "updateFirefoxHomepage",
+        "dontShowTips",
+        "aiSettingsIntro",
+        "resetAISettingsBtn",
+        "opacityTitle",
+        "adjustOpacityDesc",
+        "footerToastTitle",
+        "footerToastMessage",
+        "personalizationSectionTitle",
+        "clockSectionTitle",
+        "searchSectionTitle",
+        "weatherSectionTitle",
+        "appearanceSectionTitle",
+        "settingsSectionTitle",
+        "iconFileTooLargeMessage",
+        "iconStorageQuotaMessage"
+    ];
+
+    // Specific mapping for placeholders
+    const placeholderMap = [
+        { id: "userLoc", key: "userLoc" },
+        { id: "userAPI", key: "userAPI" },
+        { id: "searchQ", key: "searchPlaceholder" },
+        { id: "todoInput", key: "todoPlaceholder" },
+        { id: "bookmarkSearch", key: "bookmarkSearch" },
+        { id: "editBookmarkName", key: "editBookmarkName" },
+        { id: "editBookmarkURL", key: "editBookmarkURL" }
+    ];
+
+    // Mapping of elements and their different translation keys
+    const elementsMap = [
+        { id: "todoListHeading", key: "todoListText" },
+        { id: "defaultEngineDD", key: "defaultEngine" },
+        { id: "googleEngineDD", key: "googleEngine" },
+        { id: "duckEngineDD", key: "duckEngine" },
+        { id: "bingEngineDD", key: "bingEngine" },
+        { id: "braveEngineDD", key: "braveEngine" },
+        { id: "youtubeEngineDD", key: "youtubeEngine" },
+        { id: "gImagesEngineDD", key: "gImagesEngine" },
+        { id: "redditEngineDD", key: "redditEngine" },
+        { id: "wikipediaEngineDD", key: "wikipediaEngine" },
+        { id: "quoraEngineDD", key: "quoraEngine" },
+        { id: "bookmarksHover", key: "bookmarksHeading" },
+        { id: "saveproxy", key: "saveAPI" },
+        { id: "saveLoc", key: "saveAPI" },
+        { id: "saveBookmarkChanges", key: "saveAPI" },
+        { id: "cancelBookmarkEdit", key: "cancelText" },
+        { id: "aiSettingsHeader", key: "aiToolsSettingsText" },
+        { id: "saveAISettingsBtn", key: "saveAPI" },
+        { id: "aiToolAddBtnText", key: "aiToolAddButton" },
+        { id: "aiToolNameLabel", key: "aiToolName" },
+        { id: "aiToolUrlLabel", key: "aiToolUrl" },
+        { id: "aiToolIconLabel", key: "aiToolIcon" },
+        { id: "aiToolEditorCancelBtn", key: "cancelText" },
+        { id: "editBookmarkNameLabel", key: "editBookmarkName" },
+        { id: "editBookmarkURLLabel", key: "editBookmarkURL" },
+        { id: "shortcutsSectionTitle", key: "shortcutsText" },
+        { id: "cancelBookmarkFolderLabel", key: "cancelText" },
+        { id: "bookmarkAddHereLabel", key: "addBookmark" },
+        { id: "bookmarkRecentMenuCountLabel", key: "recentCount" },
+    ];
+
+    // Tooltips of icon-only buttons (also used as their accessible name)
+    const tooltipMap = [
+        { id: "newShortcutButton", key: "addShortcut" },
+        { id: "resetButton", key: "resetShortcuts" },
+        { id: "aiToolIconUploadBtn", key: "uploadIcon" }
+    ];
+
+    // Accessible names (aria-label)
+    const ariaLabelMap = [
+        { id: "mostVisitedMinus", key: "decrease" },
+        { id: "mostVisitedPlus", key: "increase" }
+    ];
+
+    // Function to apply translations
+    function applyTranslations(items, isPlaceholder, isTooltip, isAriaLabel) {
+        items.forEach(item => {
+            // Get the element by its ID
+            const element = document.getElementById(item.id || item);
+            if (element) {
+                // Use "key" if defined, otherwise use "id" as the translation key
+                const key = item.key || item;
+                // Get the translation, fallback to English if not found in the current language
+                const translation = translations[lang]?.[key] || translations["en"]?.[key];
+
+                // Apply the translation to either placeholder, tooltip, aria-label, or innerText
+                if (isPlaceholder) {
+                    element.placeholder = translation;
+                } else if (isTooltip) {
+                    element.dataset.tooltip = translation;
+                    element.setAttribute("aria-label", translation);
+                } else if (isAriaLabel) {
+                    element.setAttribute("aria-label", translation);
+                } else {
+                    element.innerText = translation;
+                }
+            }
+        });
+    }
+
+    // Apply the translations
+    applyTranslations(placeholderMap, true);        // For placeholders
+    applyTranslations(tooltipMap, false, true);     // For tooltips
+    applyTranslations(ariaLabelMap, false, false, true); // For aria-labels
+    applyTranslations(elementsMap, false);          // For innerTexts with different IDs and keys
+    applyTranslations(translationMap, false);       // For innerTexts with same ID and keys
+
+    // For userText
+    const userTextDiv = document.getElementById("userText");
+    if (translations[lang]) {
+        const placeholder = translations[lang]?.userText || translations["en"].userText;
+        userTextDiv.dataset.placeholder = placeholder; // Update the placeholder in data attribute
+        // Only set the text content if there's nothing in localStorage
+        if (!localStorage.getItem("userText")) {
+            userTextDiv.innerText = placeholder;
+        }
+    }
+
+    // Update placeholders on already-rendered shortcut inputs
+    document.querySelectorAll(".shortcutSettingsEntry .shortcutName")
+        .forEach(el => el.placeholder = translations[lang]?.shortcutInputName || translations["en"].shortcutInputName);
+    document.querySelectorAll(".shortcutSettingsEntry .URL")
+        .forEach(el => el.placeholder = translations[lang]?.shortcutInputUrl || translations["en"].shortcutInputUrl);
+    document.querySelectorAll(".shortcutSettingsEntry .iconURL")
+        .forEach(el => el.placeholder = translations[lang]?.shortcutInputIcon || translations["en"].shortcutInputIcon);
+
+    // Update hover text for #menuCloseButton
+    const menuCloseButton = document.getElementById("menuCloseButton");
+    if (menuCloseButton) {
+        const hoverText = translations[lang]?.menuCloseText || translations["en"].menuCloseText;
+        menuCloseButton.setAttribute("data-lang", hoverText);
+    }
+
+    // Update the width of the menu container based on the language
+    const menuCont = document.querySelector(".menuBar .menuCont");
+    if (menuCont) {
+        menuCont.style.width = menuWidths[lang] || menuWidths["en"];
+        let widthh = window.innerWidth / parseInt(menuWidths[lang] || menuWidths["en"]);
+        if (window.innerWidth < 523) {
+            let menuStyle = document.getElementById("menuStyle") || document.createElement("style");
+            menuStyle.id = "menuStyle";
+            menuStyle.innerHTML = `
+                .menuCont {
+                    scale: ${widthh} !important;
+                    height: ${(100 / widthh).toString()}dvh !important;
+                    transform-origin: top right !important;
+                }
+            `;
+            document.head.append(menuStyle);
+        }
+    }
+
+    // Fonts: the bundled Poppins plus the system's own fonts for every script (nothing is downloaded).
+    const root = document.documentElement;
+    const commonFontStack = "'poppins', 'Poppins', sans-serif";
+    root.style.setProperty("--main-font-family", commonFontStack);
+
+    // Apply the direction attribute to specific selectors for RTL languages
+    const isRTL = rtlLanguages.includes(lang);
+    const rtlSelectors = [".topDiv", ".searchbar", ".resultBox",
+        ".leftDiv", ".shortcutsContainer", ".page", "#prompt-modal-box", ".todo-container",
+        ".bookmark-search-container", ".bookmark-controls-container", "#editBookmarkModal", ".liquidGlass-toast"];
+
+    rtlSelectors.forEach(selector => {
+        document.querySelectorAll(selector).forEach(el => {
+            el.setAttribute("dir", isRTL ? "rtl" : "ltr");
+        });
+    });
+
+    // Save the selected language in localStorage
+    document.documentElement.lang = lang;
+    saveLanguageStatus("selectedLanguage", lang);
+}
+
+// Detect language from navigator.language
+document.getElementById("languageSelector").addEventListener("change", (event) => {
+    applyLanguage(event.target.value);
+    location.reload();
+});
+
+// Function to apply the language when the page loads
+window.onload = function () {
+    const savedLanguage = getLanguageStatus("selectedLanguage") || "en"; // Default language is English
+    document.getElementById("languageSelector").value = savedLanguage;
+    applyLanguage(savedLanguage);
+};
+
+// Function to save the language status in localStorage
+function saveLanguageStatus(key, languageStatus) {
+    localStorage.setItem(key, languageStatus);
+}
+
+// Function to get the language status from localStorage
+function getLanguageStatus(key) {
+    return localStorage.getItem(key);
+}
+
+// Function to get the translation for a given key
+function getTranslation(key, fallback = "") {
+    return translations?.[currentLanguage]?.[key] || translations?.["en"]?.[key] || fallback;
+}

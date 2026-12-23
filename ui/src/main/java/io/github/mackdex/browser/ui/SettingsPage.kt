@@ -32,6 +32,7 @@ interface SettingsHost {
     var iconService: Boolean
     var themeChoice: ThemeChoice
     var styleChoice: LayoutStyle
+    var materialYou: Boolean
     var addressBar: io.github.mackdex.browser.engine.AddressBarPosition
     var verticalTabs: Boolean
     var dockClearance: io.github.mackdex.browser.engine.DockClearance
@@ -346,6 +347,9 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
         )
         Section.APPEARANCE -> listOf(
+            Entry("material you new tab start page classic layout clock to-do bookmarks") {
+                kit.toggleRow("Material You New Tab", "Off: the Classic Start Page. On: the Material You page (wavy clock, To-Do, bookmarks, Google apps, AI tools). Nothing is loaded from the internet to draw it.", host.materialYou, { host.materialYou = it }, kit.icon("palette", kit.accent))
+            },
             Entry("theme light dark system night mode appearance") {
                 block("Theme", kit.segmented(ThemeChoice.entries.map { it.label }, host.themeChoice.ordinal) { host.themeChoice = ThemeChoice.entries[it] }).also { b ->
                     b.addView(kit.text("System follows your device. Light and Dark override it for the browser and for pages that support a dark theme.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })

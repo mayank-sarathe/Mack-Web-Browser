@@ -7,6 +7,7 @@ import io.github.mackdex.browser.engine.OmniboxSuggestionProvider
 import io.github.mackdex.browser.engine.OpenTab
 import io.github.mackdex.browser.engine.OpenTabsSource
 import io.github.mackdex.browser.engine.PageEntry
+import io.github.mackdex.browser.engine.HomePageTarget
 import io.github.mackdex.browser.engine.UrlPolicy
 import android.content.Context
 import android.view.View
@@ -51,7 +52,7 @@ class BrowserComponent(
     val orientation = OrientationController(context, layoutPrefs, defaults, signals)
     /** Real, per-profile counts of what Shields blocked, for the Start Page Privacy card. */
     val privacyStats = PrivacyStatsStore(PrefsStatsStorage(context.getSharedPreferences("privacy_stats", Context.MODE_PRIVATE)))
-    val home = HomePage(context, theme)
+    val home = HomePage(context, theme) { layoutPrefs.materialYou }
 
     // ---- tabs ----
     val thumbs = Thumbnails(context, signals.ui) { model.tabs }
@@ -185,6 +186,10 @@ class BrowserComponent(
         // The cycles, closed exactly once:
         tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, newTab, favicons, pages) { view }
             .also { view.tabListener = it }
+        (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
+            ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
+            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() })
+        layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html()) } } }
         tabs.hooks = view
         profileSession.listener = view
         overlays.shell = view
@@ -199,7 +204,7 @@ class BrowserComponent(
         /** The page bridges the engine must be created with: screen sharing and the Meetings home page. */
         fun bridges(): List<PageBridge> = listOf(
             ScreenShareController.pageBridge(),
-            PageBridge(PrefKeys.HOME_BRIDGE, setOf("https://browser.mackdex.invalid")) { it == "https://browser.mackdex.invalid" },
+            PageBridge(PrefKeys.HOME_BRIDGE, setOf("https://browser.mackdex.invalid", HomePageTarget.ORIGIN)) { it == "https://browser.mackdex.invalid" || it == HomePageTarget.ORIGIN },
         )
     }
 }

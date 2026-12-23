@@ -26,6 +26,8 @@ class BrowserTabListener(
     private val host: BrowserHost, private val omnibox: OmniboxController, private val search: SearchBook, private val findBar: FindBar, private val contextMenu: ContextMenuController, private val newTab: NewTabController, private val favicons: FaviconStore,
     private val pages: View, private val shell: () -> ShellOps,
 ) : TabListener {
+    /** The Material You Start Page's `chrome.*` backend; set by the composition root. */
+    var myBridge: MaterialYouBridge? = null
     private val ui get() = signals.ui
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
@@ -94,6 +96,7 @@ class BrowserTabListener(
     }
 
     private fun onHomeMessage(tab: EngineTab, message: String) {
+        if (myBridge?.handle(tab, message) == true) return
         if (newTab.handle(tab, message)) return
         when {
             message.startsWith("open:") -> tab.loadUrl(UrlPolicy.resolveInput(message.removePrefix("open:"), search.default, search.all()))

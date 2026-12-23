@@ -26,6 +26,7 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewFeature
 import io.github.mackdex.browser.engine.SecurityIssue
 import io.github.mackdex.browser.engine.SslExceptionStore
@@ -45,6 +46,9 @@ import java.net.URI
 private const val TAG = "MackDexTab"
 private const val DOWNGRADE_SCHEME = "mdxhttp"
 private const val HOME_BASE = "https://browser.mackdex.invalid/home"
+/** The bundled Material You start page is served by [WebViewAssetLoader] from the app's assets, never from `file://`. */
+private const val MY_HOME_PREFIX = "https://appassets.androidplatform.net/assets/material-you/"
+private fun isHomeUrl(url: String) = url.startsWith(HOME_BASE) || url.startsWith(MY_HOME_PREFIX)
 
 internal class WebViewTab(
     override val id: Int,
@@ -299,9 +303,12 @@ internal class WebViewTab(
 
     override fun evaluate(js: String, result: (String?) -> Unit) { if (destroyed || isSleeping) result(null) else webView.evaluateJavascript(js) { result(it) } }
 
+    private val assetLoader by lazy { WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(webView.context)).build() }
+
     override fun loadHomePage(html: String) {
         errorUrl = null
-        webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
+        if (html == io.github.mackdex.browser.engine.HomePageTarget.MATERIAL_YOU) webView.loadUrl(io.github.mackdex.browser.engine.HomePageTarget.MATERIAL_YOU_URL)
+        else webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
         currentUrl = UrlPolicy.BLANK
         currentTitle = "Meetings home"
         listener.onUrlChanged(this, currentUrl)
@@ -424,6 +431,7 @@ internal class WebViewTab(
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (request.url.host == "appassets.androidplatform.net") return assetLoader.shouldInterceptRequest(request.url) // the bundled start page and nothing else
             val target = request.url.toString()
             val block = filter.shouldBlock(id, target, currentUrl, request.isForMainFrame)
             if (logRequests) listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), target, kindOf(request), block, if (block) 204 else 0)
@@ -438,7 +446,7 @@ internal class WebViewTab(
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
-            if (url != null && !url.startsWith(HOME_BASE) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
+            if (url != null && !isHomeUrl(url) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
             url?.let { updateUrl(it) }
             listener.onPageStarted(this@WebViewTab, url.orEmpty())
             listener.onProgressChanged(this@WebViewTab, 0)
@@ -497,7 +505,7 @@ internal class WebViewTab(
 
         private fun updateUrl(url: String) {
             if (url.startsWith("data:")) return // error pages are data loads; keep showing the failing address
-            if (url.startsWith(HOME_BASE)) { if (currentUrl != UrlPolicy.BLANK) { currentUrl = UrlPolicy.BLANK; listener.onUrlChanged(this@WebViewTab, currentUrl) }; return }
+            if (isHomeUrl(url)) { if (currentUrl != UrlPolicy.BLANK) { currentUrl = UrlPolicy.BLANK; listener.onUrlChanged(this@WebViewTab, currentUrl) }; return }
             if (url == UrlPolicy.BLANK && errorUrl != null) return
             if (url != errorUrl) errorUrl = null
             issue?.let { if (SslPolicy.hostOf(url) != it.host || (it.failingUrl.startsWith("https", true) && !url.startsWith("https", true))) issue = null }

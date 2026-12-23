@@ -26,8 +26,10 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     var hideSystemBars: Boolean = prefs.getBoolean(PrefKeys.FULLSCREEN, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.FULLSCREEN, v) }; onChange() }
     /** Optional "Material You" Start Page layout (clock, greeting, shortcuts, Google apps). The classic layout is the default. */
-    var materialYou: Boolean = prefs.getBoolean("my_start", false)
-        set(v) { field = v; prefs.edit { putBoolean("my_start", v) } }
+    var materialYou: Boolean = prefs.getBoolean(PrefKeys.MATERIAL_YOU_START, false)
+        set(v) { if (field == v) return; field = v; prefs.edit { putBoolean(PrefKeys.MATERIAL_YOU_START, v) }; onStartPageChange() }
+    /** Called when [materialYou] really changed, so every open Start Page can load the other layout. */
+    var onStartPageChange: () -> Unit = {}
     var vtabCollapsed: Boolean = prefs.getBoolean(PrefKeys.VTAB_COLLAPSED, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTAB_COLLAPSED, v) } }
 }

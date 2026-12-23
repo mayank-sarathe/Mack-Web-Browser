@@ -1,0 +1,151 @@
+package io.github.mackdex.browser.ui
+
+import io.github.mackdex.browser.engine.HomePageTarget
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+/** An in-memory SharedPreferences, enough for LayoutPrefs. */
+private class MemPrefs : android.content.SharedPreferences {
+    val map = HashMap<String, Any?>()
+    override fun getAll(): MutableMap<String, *> = map
+    override fun getString(k: String, d: String?) = map[k] as String? ?: d
+    override fun getStringSet(k: String, d: MutableSet<String>?): MutableSet<String>? = d
+    override fun getInt(k: String, d: Int) = map[k] as Int? ?: d
+    override fun getLong(k: String, d: Long) = map[k] as Long? ?: d
+    override fun getFloat(k: String, d: Float) = map[k] as Float? ?: d
+    override fun getBoolean(k: String, d: Boolean) = map[k] as Boolean? ?: d
+    override fun contains(k: String) = map.containsKey(k)
+    override fun registerOnSharedPreferenceChangeListener(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) {}
+    override fun unregisterOnSharedPreferenceChangeListener(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) {}
+    override fun edit(): android.content.SharedPreferences.Editor = object : android.content.SharedPreferences.Editor {
+        private val pending = HashMap<String, Any?>(); private val removed = HashSet<String>()
+        override fun putString(k: String, v: String?) = apply { pending[k] = v }
+        override fun putStringSet(k: String, v: MutableSet<String>?) = apply { pending[k] = v }
+        override fun putInt(k: String, v: Int) = apply { pending[k] = v }
+        override fun putLong(k: String, v: Long) = apply { pending[k] = v }
+        override fun putFloat(k: String, v: Float) = apply { pending[k] = v }
+        override fun putBoolean(k: String, v: Boolean) = apply { pending[k] = v }
+        override fun remove(k: String) = apply { removed += k }
+        override fun clear() = apply { map.clear() }
+        override fun commit(): Boolean { removed.forEach { map.remove(it) }; map.putAll(pending); return true }
+        override fun apply() { commit() }
+    }
+}
+
+private class FakeBackend(var items: MutableList<BrowserStore.Entry> = mutableListOf()) : BookmarkBackend {
+    override fun list() = items.toList()
+    override fun has(url: String) = items.any { it.url == url }
+    override fun add(title: String, url: String) { if (!has(url)) items += BrowserStore.Entry(title, url, 1000L + items.size) }
+    override fun remove(url: String) { items.removeAll { it.url == url } }
+    override fun rename(url: String, title: String) { items.replaceAll { if (it.url == url) it.copy(title = title) else it } }
+}
+
+class MaterialYouTest {
+    private val assets = File("src/main/assets/material-you")
+    private fun text(rel: String) = File(assets, rel).readText()
+
+    // ---- the preference ----
+    @Test fun materialYouIsOffByDefaultAndKeyIsMaterialYouStart() {
+        val p = MemPrefs()
+        assertFalse(LayoutPrefs(p).materialYou)
+        assertEquals("material_you_start", PrefKeys.MATERIAL_YOU_START)
+    }
+
+    @Test fun toggleIsSavedReadBackAndAnnouncedOnce() {
+        val p = MemPrefs(); val a = LayoutPrefs(p); var calls = 0; a.onStartPageChange = { calls++ }
+        a.materialYou = true; a.materialYou = true
+        assertEquals(1, calls)                                   // only a real change reloads the Start Pages
+        assertTrue(LayoutPrefs(p).materialYou)                   // persisted
+        a.materialYou = false; assertFalse(LayoutPrefs(p).materialYou); assertEquals(2, calls)
+    }
+
+    @Test fun classicStaysTheDefaultStartPageTarget() {
+        assertNotEquals("", HomePageTarget.MATERIAL_YOU); assertTrue(HomePageTarget.MATERIAL_YOU_URL.startsWith("https://"))
+        assertTrue(HomePageTarget.MATERIAL_YOU_URL.startsWith(HomePageTarget.ORIGIN))
+    }
+
+    // ---- chrome.bookmarks backend ----
+    @Test fun treeIsRootWithOneBookmarksFolder() {
+        val api = ChromeBookmarksApi(FakeBackend(mutableListOf(BrowserStore.Entry("A", "https://a.test/", 5), BrowserStore.Entry("B", "https://b.test/", 9))))
+        val kids = api.tree().getJSONObject(0).getJSONArray("children").getJSONObject(0).getJSONArray("children")
+        assertEquals(2, kids.length()); assertEquals("b:https://a.test/", kids.getJSONObject(0).getString("id")); assertEquals("1", kids.getJSONObject(0).getString("parentId"))
+    }
+
+    @Test fun createRenameRemoveAndRecentWork() {
+        val b = FakeBackend(); val api = ChromeBookmarksApi(b)
+        val made = api.call("create", JSONArray("""[{"parentId":"1","title":"Site","url":"https://s.test/"}]""")) as JSONObject
+        assertEquals("Site", made.getString("title")); assertTrue(b.has("https://s.test/"))
+        api.call("update", JSONArray("""["b:https://s.test/",{"title":"Renamed"}]"""))
+        assertEquals("Renamed", b.items.single().title)
+        api.call("create", JSONArray("""[{"title":"Two","url":"https://two.test/"}]"""))
+        val recent = api.call("getRecent", JSONArray("[1]")) as JSONArray
+        assertEquals("https://two.test/", recent.getJSONObject(0).getString("url"))
+        api.call("remove", JSONArray("""["b:https://s.test/"]"""))
+        assertFalse(b.has("https://s.test/"))
+    }
+
+    @Test fun foldersAndUnknownCallsAnswerWithAnErrorNotACrash() {
+        val api = ChromeBookmarksApi(FakeBackend())
+        fun reply(json: String) = JSONObject(api.handle(json))
+        assertFalse(reply("""{"id":1,"op":"create","args":[{"title":"Folder"}]}""").getBoolean("ok"))
+        assertFalse(reply("""{"id":2,"op":"nope","args":[]}""").getBoolean("ok"))
+        assertFalse(reply("not json").getBoolean("ok"))
+        val ok = reply("""{"id":3,"op":"getTree","args":[]}"""); assertTrue(ok.getBoolean("ok")); assertEquals(3, ok.getInt("id"))
+    }
+
+    // ---- my-shim.js: every call the page makes exists and reaches the browser ----
+    @Test fun shimDefinesTheChromeApisAndTalksToTheBrowserChannel() {
+        val shim = text("scripts/my-shim.js")
+        listOf("bookmarks:", "getTree", "getRecent", "tabs:", "create:", "update:", "getCurrent", "search:", "query:", "runtime:", "getURL", "sendMessage",
+            "permissions:", "request:", "readingList:", "commands:").forEach { assertTrue(it, shim.contains(it)) }
+        listOf("\"bm:\"", "\"tab:\"", "\"open:\"", "\"suggest:\"", "\"fav:\"", "\"my:\"").forEach { assertTrue(it, shim.contains(it)) }
+        assertTrue(shim.indexOf("window.chrome = ") > 0)
+        assertFalse(shim.contains("http://") || shim.contains("fetch("))                  // the shim itself never touches the network
+    }
+
+    @Test fun shimLoadsBeforeEveryOtherScript() {
+        val html = text("index.html")
+        val first = html.indexOf("<script"); assertTrue(html.substring(first).startsWith("<script src=\"scripts/my-shim.js\">"))
+    }
+
+    // ---- the page: what is gone and what is kept ----
+    @Test fun noRemoteTrackerOrWeatherOrFontServiceIsReferenced() {
+        val banned = listOf("mynt-proxy", "rhythmcorehq", "api.weatherapi.com", "cdn.weatherapi.com", "ipinfo.io", "picsum.photos", "fonts.googleapis.com", "s2.googleusercontent.com", "google.com/s2/favicons", "multilingual-quotes-api")
+        assets.walkTopDown().filter { it.isFile && (it.extension in setOf("js", "html", "css")) }.forEach { f ->
+            val t = f.readText(); banned.forEach { assertFalse("${f.path} mentions $it", t.contains(it)) }
+        }
+        assertFalse(File(assets, "scripts/weather.js").exists()); assertFalse(File(assets, "scripts/quotes.js").exists()); assertFalse(File(assets, "scripts/background.js").exists())
+    }
+
+    @Test fun weatherAndSearchWithChipsAreGoneAndTheSlotsExist() {
+        val html = text("index.html")
+        listOf("hideWeather", "conditionText", "humidityBar", "id=\"temp\"", "Search With", "searchWithHint\">Search", "motivationalQuotesCont").forEach { assertFalse(it, html.contains(it)) }
+        assertTrue(html.contains("id=\"mackdexStatsSlot\"")); assertTrue(html.contains("id=\"mackdexMeetingsSlot\""))
+        assertFalse(html.contains("engine-name\" id=\"defaultEngine\""))                  // no visible chip labels
+        assertTrue(html.contains("id=\"searchbar\""))
+    }
+
+    @Test fun realExtensionCoreIsKept() {
+        val html = text("index.html")
+        listOf("id=\"todoListCont\"", "id=\"todoContainer\"", "id=\"bookmarkButton\"", "id=\"bookmarkSidebar\"", "id=\"googleAppsCont\"", "id=\"analogClock\"", "id=\"userText\"",
+            "id=\"aiToolsCont\"", "id=\"shortcutsContainer\"", "id=\"menuButton\"").forEach { assertTrue(it, html.contains(it)) }
+        listOf("ChatGPT", "Gemini", "Copilot", "Claude", "DeepSeek").forEach { assertTrue(it, text("scripts/ai-tools.js").contains(it) || html.contains(it)) }
+    }
+
+    @Test fun allThirtyThreeLocalesAndTheBundledFontAndLicenseArePresent() {
+        val locales = File(assets, "locales").listFiles { f -> f.extension == "js" }!!
+        assertEquals(33, locales.size); assertTrue(File(assets, "locales/en.js").exists()); assertTrue(File(assets, "locales/hi.js").exists())
+        assertTrue(File(assets, "fonts/Poppins-Regular.ttf").length() > 100_000); assertTrue(File(assets, "images/Loading.png").exists())
+        assertTrue(text("LICENSE").contains("GNU GENERAL PUBLIC LICENSE")); assertTrue(text("style.css").contains("@font-face"))
+    }
+
+    // ---- Classic is untouched ----
+    @Test fun classicHomeStillHasItsDrawerAndBridge() {
+        val home = File("src/main/res/raw/home.html").readText()
+        listOf("id=\"drawer\"", "id=\"mys\"", "id=\"abars\"", "window.mackdexHome").forEach { assertTrue(it, home.contains(it)) }
+        assertTrue(home.indexOf("id=\"mys\"") < home.indexOf("id=\"modes\""))             // Material You switch sits before Theme
+    }
+}

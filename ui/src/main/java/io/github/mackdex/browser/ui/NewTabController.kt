@@ -65,7 +65,7 @@ class NewTabController(
             message.startsWith("style:") -> LayoutStyle.entries.firstOrNull { it.name == message.removePrefix("style:") }?.let { layout.styleChoice = it; signals.applyLayout() }
             message.startsWith("bar:") -> io.github.mackdex.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == message.removePrefix("bar:") }?.let { layout.bookmarksBar = it; signals.applyLayout() }
             message.startsWith("abar:") -> { layout.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.parse(message.removePrefix("abar:")); signals.applyLayout() }
-            message.startsWith("my:") -> layout.materialYou = message.removePrefix("my:") == "on"
+            message.startsWith("my:") -> { layout.materialYou = message.removePrefix("my:") == "on"; return true } // the page reloads itself through onStartPageChange
             message.startsWith("privacy:") -> stats.setVisible(profile, message.removePrefix("privacy:") == "show")
             message.startsWith("meetings:") -> stats.setMeetingsShown(message.removePrefix("meetings:") == "show")
             message.startsWith("palette:") -> { palettes.choose(message.removePrefix("palette:")); signals.applyLayout() }

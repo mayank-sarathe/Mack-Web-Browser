@@ -31,4 +31,18 @@ each app's public App Store listing artwork and rounded to a 192 px tile. They a
 only to identify those services inside this browser (nominative use); they are NOT covered by this project's GPL-3 licence. No affiliation or
 endorsement is implied. To remove or replace an icon, delete or overwrite the matching file; the code falls back to a coloured letter.
 
-Material You Start Page layout (optional, Customize on the New Tab page): the idea and look (clock blob, greeting, rounded search, shortcut and Google apps cards) are inspired by MaterialYouNewTab by prem-k-r (GPL-3.0, https://github.com/prem-k-r/MaterialYouNewTab). The page here is written from scratch for this browser; no code from that project is copied. Weather and its network calls are not included.
+Material You New Tab (optional Start Page, Part 3)
+--------------------------------------------------
+ui/src/main/assets/material-you/ is a vendored copy of MaterialYouNewTab by prem-k-r
+  Upstream : https://github.com/prem-k-r/MaterialYouNewTab
+  Version  : 3.3.1209 (the MaterialYouNewTab-main archive)
+  Licence  : GPL-3.0 (ui/src/main/assets/material-you/LICENSE is upstream's licence text, unchanged)
+Included: index.html, style.css, scripts/ (upstream scripts, patched as listed below), locales/ (all 33 language files), fonts/Poppins-Regular.ttf,
+images/Loading.png and the svgs/ it uses. The page is served from the app's own assets (WebViewAssetLoader) and is off by default.
+Added by MackDex: scripts/my-shim.js (a small chrome.* bridge to this browser).
+Modified for this browser: Weather (weather.js, the card, greeting, settings, ipinfo.io and weatherapi.com), the quotes widget (quotes.js),
+background.js, the "Search With" chip row, the search-suggestion proxy (mynt-proxy.rhythmcorehq.com and its settings, locale ProxyDisclaimer texts),
+random wallpapers (picsum.photos), Google Fonts and the Google/Chrome favicon services were removed or replaced by local code; search suggestions and
+icons now come from the browser. The upstream README, manifests, docs and build tools are not included.
+Layout slots #mackdexStatsSlot and #mackdexMeetingsSlot are left empty for later parts.
+Because this code is GPL-3.0 and so is MackDex Browser, the combined work stays GPL-3.0.

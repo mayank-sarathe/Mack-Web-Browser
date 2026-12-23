@@ -420,3 +420,7 @@ Known limits / open items
 - Settings and the New Tab Customize drawer no longer have an Interface (Automatic/Touch/Desktop) control. `ModeChoice` and `InterfaceChoice` are deleted; `OrientationModePolicy.mobileChrome(widthDp, heightDp, lock, fromMackDex)` is the whole rule: the top-right switch lock wins, else started from MackDex = desktop, else portrait = phone and landscape = desktop. Stored `mode` pref is ignored.
 - Verified on the tablet: standalone portrait gives the phone layout, landscape the desktop layout, a MackDex launch (LAYOUT intent extra) gives desktop in portrait. The Settings page shows no Interface block.
 - Seen, not yet fixed (Part 2/3): the Address bar position setting does not visibly change the phone bar, and the phone Top bar order is Home, Shields, pill instead of Home, pill (engine, lock, address, Shields).
+
+## Part 2: address bar position
+- The Split/Bottom/Top setting works in the phone layout (verified live: Split = top pill + bottom nav, Bottom = one bottom bar, Top = one top bar). It looked dead because the browser was in the desktop layout (a MackDex launch is desktop in any orientation), where the bar is always on top.
+- Settings now says so when the desktop layout is showing (amber note) and offers "Switch to the phone layout" (`SettingsHost.toggleLayout`, same as the top-right button).

@@ -21,6 +21,8 @@ interface ShellOps {
     fun toggleSplit()
     fun layoutReadout(): String
     fun applyLayout()
+    /** The top-right switch: phone layout <-> desktop layout. */
+    fun toggleOrientation()
     fun showPanel(id: String)
     /** Hides the sidebar and the tab grid (a full page is about to cover them). */
     fun hideTransients()
@@ -126,6 +128,7 @@ class OverlayHost(
 
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
         override val touchChrome get() = touchProbe()
+        override fun toggleLayout() { shell.toggleOrientation() }
         override fun sectionShown(fragment: String?) { if (router.setFragment(io.github.mackdex.browser.engine.InternalPage.SETTINGS, fragment)) signals.refreshToolbar(true) }
         override val profiles get() = session.profiles
         override val sites get() = this@OverlayHost.sites

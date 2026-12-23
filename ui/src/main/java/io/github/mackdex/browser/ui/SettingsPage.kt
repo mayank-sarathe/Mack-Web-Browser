@@ -49,6 +49,8 @@ interface SettingsHost {
     fun downloadCount(): Int
     /** True while the phone (Touch) chrome is applied; with a narrow window it makes Settings a single column. */
     val touchChrome: Boolean
+    /** Same as the top-right Monitor/Phone button. */
+    fun toggleLayout()
 
     fun switchProfile(id: String)
     fun showAddProfile()
@@ -357,6 +359,10 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("address bar position bottom top phone touch thumb") {
                 block("Address bar position", kit.segmented(io.github.mackdex.browser.engine.AddressBarPosition.entries.map { it.label }, host.addressBar.ordinal) { host.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.entries[it] }).also { b ->
                     b.addView(kit.text("Split puts the address bar on top and five navigation buttons at the bottom. Bottom and Top keep one single bar. The desktop layout always keeps it on top.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    if (!host.touchChrome) {
+                        b.addView(kit.text("The desktop layout is showing now, and it always keeps the address bar on top, so this choice is saved but not visible yet. It applies in the phone layout.", 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) })
+                        b.addView(kit.smallButton("Switch to the phone layout") { host.toggleLayout(); refresh() })
+                    }
                 }
             },
             Entry("dock clearance mackdex bottom bar above dock phone navigation") {

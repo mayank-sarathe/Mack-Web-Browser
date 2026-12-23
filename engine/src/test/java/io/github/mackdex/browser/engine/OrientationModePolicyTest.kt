@@ -299,3 +299,18 @@ class DockLiftAutomaticTest {
         assertEquals(0, DockClearance.OFF.dp(true, true, true, 10)); assertEquals(DockClearance.DOCK_DP, DockClearance.ON.dp(false, true, false, Long.MAX_VALUE))
     }
 }
+
+class BottomNavLookTest {
+    @Test fun matteSurfacesAndOneInkPerTheme() {
+        assertEquals(0xFF121316.toInt(), NavBarPolicy.surface(true)); assertEquals(0xFFECEEF2.toInt(), NavBarPolicy.ink(true)); assertEquals(0xFF2C2E33.toInt(), NavBarPolicy.hairline(true))
+        assertEquals(0xFFF6F7F9.toInt(), NavBarPolicy.surface(false)); assertEquals(0xFF1F2124.toInt(), NavBarPolicy.ink(false))
+        assertTrue(NavBarPolicy.contrast(NavBarPolicy.ink(true), NavBarPolicy.surface(true)) > 7.0); assertTrue(NavBarPolicy.contrast(NavBarPolicy.ink(false), NavBarPolicy.surface(false)) > 7.0)
+    }
+    @Test fun bookmarkIsHollowUntilThePageIsBookmarked() { assertFalse(NavBarPolicy.bookmarkFilled(false)); assertTrue(NavBarPolicy.bookmarkFilled(true)) }
+    @Test fun phoneAndTabletPortraitWidthsGetTheBarDesktopDoesNot() {
+        for (w in listOf(360f, 412f, 600f, 768f, 900f, 1023f)) assertTrue("$w", NavBarPolicy.belongsToWidth(w))
+        assertFalse(NavBarPolicy.belongsToWidth(1280f))
+        // and in Split touch layout it is shown at every one of those widths when nothing else owns the screen
+        assertTrue(NavBarPolicy.state(true, true, false, false, false, false).visible)
+    }
+}

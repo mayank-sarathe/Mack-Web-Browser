@@ -246,4 +246,21 @@ class MaterialYouTest {
         assertTrue(js.contains("window.mdxIme = function") && js.contains("visualViewport") && js.contains("focusin"))
         assertTrue(js.contains("toggle(\"mdx-kb\"") || js.contains("toggle('mdx-kb'") || js.contains("mdx-kb"))
     }
+
+    @Test fun portraitStackIsCentredAndTabletPortraitGetsACompactClockAndGapBeforeTheDock() {
+        val css = text("my-mackdex.css")
+        val narrow = css.substringAfter("@media screen and (max-width: 1023px) {").substringBefore("\n}")
+        assertTrue(narrow.contains("justify-content: center") && narrow.contains("gap: clamp(14px, 2.2vh, 22px)") && narrow.contains("#shortcuts-section { position: static !important"))
+        val tablet = css.substringAfter("@media screen and (min-width: 501px) and (max-width: 1023px) {").substringBefore("\n}")
+        assertTrue(tablet.contains("--my-clock-t: clamp(170px, 24vw, 240px)") && tablet.contains("#shortcuts-section { margin-top: clamp(14px, 3vh, 24px); }"))
+        val phone = css.substringAfter("/* phone portrait: the whole stack").substringBefore("\n}")
+        assertTrue(phone.contains("--mdx-bottom: calc(var(--mdx-util-h) + 4px)"))
+    }
+
+    @Test fun bottomNavIsFlatMonochromeWithAHollowBookmarkRibbon() {
+        val src = java.io.File("src/main/java/io/github/mackdex/browser/ui/MobileBottomNavBar.kt").readText()
+        assertTrue(src.contains("private fun bookmark(color: Int, filled: Boolean)") && src.contains("NavBarPolicy.bookmarkFilled(bookmarked)"))
+        assertTrue(src.contains("NavBarPolicy.surface(kit.dark)") && src.contains("NavBarPolicy.ink(kit.dark)") && src.contains("NavBarPolicy.hairline(kit.dark)"))
+        assertTrue(!src.contains("ribbonColor(") && src.contains("bar.elevation = 0f"))
+    }
 }

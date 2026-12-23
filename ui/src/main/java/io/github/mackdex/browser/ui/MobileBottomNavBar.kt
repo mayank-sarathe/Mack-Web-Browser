@@ -96,33 +96,45 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
         countText.background = InsetDrawable(GradientDrawable().apply { cornerRadius = dp(5).toFloat(); setStroke(dp(2), ink()); setColor(Color.TRANSPARENT) }, dp(4))
     }
 
-    /** Flat, solid, edge-to-edge: matte graphite in Dark, soft off-white in Light. The bar's bottom padding (system insets) is painted by the same background. */
-    private fun surface() = Color.parseColor(if (kit.dark) "#FF202226" else "#FFF6F7F9")
-    private fun ink() = Color.parseColor(if (kit.dark) "#FFE4E6EB" else "#FF1F2124")
+    /** Flat, solid, edge-to-edge matte surface; one ink for every icon (see [io.github.mackdex.browser.engine.NavBarPolicy]). */
+    private fun surface() = io.github.mackdex.browser.engine.NavBarPolicy.surface(kit.dark)
+    private fun ink() = io.github.mackdex.browser.engine.NavBarPolicy.ink(kit.dark)
 
-    /** The filled ribbon of the Bookmarks slot, 24 x 24 grid. */
-    private fun ribbon(color: Int): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
-        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = android.graphics.Paint.Style.FILL; pathEffect = android.graphics.CornerPathEffect(1.2f) }
-        private val path = androidx.core.graphics.PathParser.createPathFromPathData("M6.5 3.5h11v17l-5.5-4.3-5.5 4.3z")
-        override fun draw(c: android.graphics.Canvas) { val b = bounds; val n = c.save(); c.translate(b.left.toFloat(), b.top.toFloat()); c.scale(b.width() / 24f, b.height() / 24f); c.drawPath(path, p); c.restoreToCount(n) }
+    /** A 24 x 24 outlined glyph drawn with one stroke weight; [fill] fills the first path (the bookmarked state). */
+    private fun outline(color: Int, fill: Boolean, draw: (android.graphics.Canvas, android.graphics.Paint) -> Unit): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.9f; strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND }
+        override fun draw(c: android.graphics.Canvas) { val b = bounds; val n = c.save(); c.translate(b.left.toFloat(), b.top.toFloat()); c.scale(b.width() / 24f, b.height() / 24f); if (fill) { p.style = android.graphics.Paint.Style.FILL_AND_STROKE; draw(c, p); p.style = android.graphics.Paint.Style.STROKE } else draw(c, p); c.restoreToCount(n) }
         override fun setAlpha(a: Int) { p.alpha = a }
         override fun setColorFilter(cf: android.graphics.ColorFilter?) { p.colorFilter = cf }
         @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
+    private fun path(d: String) = androidx.core.graphics.PathParser.createPathFromPathData(d)
+    private fun home(color: Int) = outline(color, false) { c, p -> c.drawPath(path("M4 11 12 4l8 7v9H4z"), p); c.drawPath(path("M10 20v-5.5h4V20"), p) }
+    /** Hollow ribbon with the inverted-V notch; filled with the ink while the page is bookmarked. */
+    private fun bookmark(color: Int, filled: Boolean) = outline(color, filled) { c, p -> c.drawPath(path("M7 4h10v16l-5-3.8L7 20z"), p) }
+    private fun search(color: Int) = outline(color, false) { c, p -> c.drawCircle(10.5f, 10.5f, 6f, p); c.drawLine(15f, 15f, 20f, 20f, p) }
 
-    /** Three solid dots, bigger than the stroke icon's, as in the reference. */
+    /** Three solid vertical dots. */
     private fun dots(color: Int): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
         private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        override fun draw(c: android.graphics.Canvas) { val b = bounds; val u = b.width() / 24f; for (y in intArrayOf(5, 12, 19)) c.drawCircle(b.left + 12 * u, b.top + y * u, 2.1f * u, p) }
+        override fun draw(c: android.graphics.Canvas) { val b = bounds; val u = b.width() / 24f; for (y in intArrayOf(5, 12, 19)) c.drawCircle(b.left + 12 * u, b.top + y * u, 2.0f * u, p) }
         override fun setAlpha(a: Int) { p.alpha = a }
         override fun setColorFilter(cf: android.graphics.ColorFilter?) { p.colorFilter = cf }
         @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
     }
 
     fun restyle() {
-        for ((item, v) in icons) v.setImageDrawable(when (item) { MobileNavItem.BOOKMARKS -> ribbon(io.github.mackdex.browser.engine.NavBarPolicy.ribbonColor(kit.accent, kit.dark)).also { it.alpha = (io.github.mackdex.browser.engine.NavBarPolicy.ribbonAlpha(bookmarked) * 255).toInt() }; MobileNavItem.MENU -> dots(ink()); else -> Icons.get(item.icon, ink()) })
-        countText.setTextColor(ink()); countText.fontFeatureSettings = "tnum"
-        bar.background = if (kit.dark) android.graphics.drawable.ColorDrawable(surface()) else android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface()), android.graphics.drawable.ColorDrawable(kit.line))).also { it.setLayerGravity(1, Gravity.TOP); it.setLayerHeight(1, dp(1).coerceAtLeast(1) / 2 + 1) }
+        val ink = ink()
+        for ((item, v) in icons) v.setImageDrawable(when (item) {
+            MobileNavItem.HOME -> home(ink)
+            MobileNavItem.BOOKMARKS -> bookmark(ink, io.github.mackdex.browser.engine.NavBarPolicy.bookmarkFilled(bookmarked))
+            MobileNavItem.SEARCH -> search(ink)
+            MobileNavItem.MENU -> dots(ink)
+            else -> Icons.get(item.icon, ink)
+        })
+        countText.setTextColor(ink); countText.fontFeatureSettings = "tnum"
+        val line = io.github.mackdex.browser.engine.NavBarPolicy.hairline(kit.dark)
+        bar.background = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface()), android.graphics.drawable.ColorDrawable(line))).also { it.setLayerGravity(1, Gravity.TOP); it.setLayerHeight(1, dp(1).coerceAtLeast(1)) }
         bar.elevation = 0f
         setTabCount(count)
     }

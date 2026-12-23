@@ -63,10 +63,15 @@ class MobileTabGrid(
         addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (isVisible && (r - l) != (or - ol)) post { render() } }
         // keep the bottom bar clear of the navigation bar / gesture area
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).bottom
-            actionBar.setPadding(dp(8), dp(8), dp(8), dp(8) + b); insets
+            sysBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).bottom
+            padActionBar(); insets
         }
     }
+    private var sysBottom = 0
+    /** Space kept free under the Close all / Group / New tab bar for the MackDex dock (same value as the bottom navigation bar). */
+    var extraBottomPx = 0
+        set(v) { if (field != v) { field = v; padActionBar() } }
+    private fun padActionBar() = actionBar.setPadding(dp(8), dp(8), dp(8), dp(8) + sysBottom + extraBottomPx)
 
     fun restyle() { view.setBackgroundColor(kit.surfaceCanvas); if (view.isVisible) render() }
 
@@ -270,7 +275,7 @@ class MobileTabGrid(
     private fun confirmCloseAll() {
         val n = model.visible().size
         AlertDialog.Builder(context).setTitle("Close all $n tabs?").setMessage("Pinned tabs close too. You can reopen recent ones from the tab menu.")
-            .setPositiveButton("Close all") { _, _ -> tabs.closeAll(); done() }.setNegativeButton("Cancel", null).show()
+            .setPositiveButton("Close all") { _, _ -> tabs.closeAll(); actions.open(null, private = session.profiles.isGuest); done() }.setNegativeButton("Cancel", null).show()
     }
 
     private fun groupCurrent() {

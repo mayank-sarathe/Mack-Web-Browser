@@ -518,7 +518,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             val last = c.prefs.getLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, 0L)
             val installed = runCatching { context.packageManager.getPackageInfo("io.github.mackdex", 0); true }.getOrDefault(false)
             val px = context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, st.mode == ChromeMode.TOUCH, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE))
-            navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px
+            navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px; c.switcher.mobile?.extraBottomPx = if (st.mode == ChromeMode.TOUCH) px else 0
             toolbar.setExtraBottom(if (st.mode == ChromeMode.TOUCH && !barTop) px else 0)
         }
         (context as? android.app.Activity)?.window?.let { w ->

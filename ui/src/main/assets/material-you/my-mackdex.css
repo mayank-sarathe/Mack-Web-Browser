@@ -293,3 +293,37 @@ body[data-bg="wallpaper"][sysTheme="systemDark"]:has(.menuBar .themeSegment[data
     .mdx-blob { flex-basis: 72px; width: 72px; height: 72px; } #mackdexStatsSlot { height: 72px; }
     .mdx-seal b { font-size: 15px; } .mdx-seal em { font-size: 8px; }
 }
+
+/* ================= Part D2: one centred column below 1024 px; the dock follows the stack instead of floating at the bottom ================= */
+@media screen and (max-width: 1023px) {
+    html, body { min-height: 100dvh; }
+    body { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: clamp(14px, 2.2vh, 22px); box-sizing: border-box; padding: 64px 0 calc(var(--mdx-bottom, 0px) + 16px); }
+    .centerDiv { margin: 0 auto !important; padding: 0 !important; width: 100% !important; flex: 0 0 auto; }
+    #shortcuts-section { position: static !important; inset: auto !important; height: auto; max-height: none; width: 100%; flex: 0 0 auto; pointer-events: auto; margin: 0; padding: 0 !important; }
+    #shortcutsContainer { margin-block: 0 !important; padding-block: 4px !important; }
+}
+/* tablet portrait / compact split: a smaller clock and greeting, the stack lifted, >= 28 px before the dock */
+@media screen and (min-width: 501px) and (max-width: 1023px) {
+    :root { --my-clock-t: clamp(170px, 24vw, 240px); --mdx-bottom: 72px; }
+    #analogClock, #digitalClock { width: 300px !important; height: 300px !important; margin: 0 !important; zoom: calc(var(--my-clock-t) / 300px); }
+    .leftDiv { scale: 1 !important; width: fit-content !important; max-width: 100%; margin: 0 auto clamp(14px, 2vh, 18px) !important; top: 0 !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 1.4vh, 14px); padding: 0 16px; box-sizing: border-box; }
+    .rightDiv { margin-inline: auto !important; }
+    .ttteexxtt { position: relative !important; inset: auto !important; top: 0 !important; text-align: center; white-space: nowrap; flex: 0 0 auto; margin: 0 !important; } #userText { max-width: none !important; }
+    #userText { font-size: 1.15rem !important; min-height: 0; } #date { font-size: 1rem !important; }
+    .centerDiv { padding-top: 0 !important; } body { padding-top: 84px !important; }
+    #mackdexStatsSlot { height: 92px; } .mdx-blob { flex-basis: 92px; width: 92px; height: 92px; }
+    .mdx-seal b { font-size: 18px; } .mdx-seal em { font-size: 9.5px; } .mdx-seal-ico { width: 16px; height: 16px; }
+    .rightDiv #searchbar { margin-top: 16px !important; } #mackdexMeetingsSlot { margin-top: 16px !important; } .mdx-meet { gap: 16px; }
+    #shortcuts-section { margin-top: clamp(14px, 3vh, 24px); }  /* with the 16-22 px column gap: >= 28-36 px below the Meetings labels */
+}
+/* phone portrait: the whole stack (capsule ... Meetings, dock) is centred between the top bar and the utility bar */
+@media screen and (max-width: 500px) {
+    :root { --mdx-bottom: calc(var(--mdx-util-h) + 4px); }
+    body { padding-top: 12px; }
+    .centerDiv { width: 100% !important; margin-bottom: 0 !important; }
+    #shortcuts-section { margin-top: 8px; }
+}
+@media screen and (max-width: 500px) {
+    #shortcuts-section { margin-top: 0; } #shortcutsContainer { padding-block: 0 !important; }
+    .mdx-add-sc a { width: var(--shortcut-size, 44px) !important; height: var(--shortcut-size, 44px) !important; }
+}

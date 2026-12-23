@@ -52,6 +52,14 @@ object NavBarPolicy {
         val show = split && touchChrome && !fullscreen && visible(imeVisible, tabGridOpen)
         return State(show, show && pinnedPage)
     }
+    /** Flat matte palette of the phone bottom bar: one ink for all five icons, a hairline on top, no accent colour. */
+    fun surface(dark: Boolean) = if (dark) 0xFF121316.toInt() else 0xFFF6F7F9.toInt()
+    fun ink(dark: Boolean) = if (dark) 0xFFECEEF2.toInt() else 0xFF1F2124.toInt()
+    fun hairline(dark: Boolean) = if (dark) 0xFF2C2E33.toInt() else 0xFFDADCE0.toInt()
+    /** The Bookmarks outline is hollow; it is filled with the ink only while the page is bookmarked. */
+    fun bookmarkFilled(bookmarked: Boolean) = bookmarked
+    /** The bar is the phone chrome: it belongs to portrait phones and portrait tablets (any width below the desktop layout). */
+    fun belongsToWidth(widthDp: Float) = widthDp < 1024f
     /** The ribbon is crisp when the page is bookmarked and toned down when it is not. */
     fun ribbonAlpha(bookmarked: Boolean) = if (bookmarked) 1f else 0.55f
 

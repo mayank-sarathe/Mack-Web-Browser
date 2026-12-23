@@ -104,7 +104,9 @@ internal class WebViewTab(
         issue = null
         webView.clearCache(true) // a cached copy would be shown without any certificate check
         webView.clearSslPreferences() // Chromium remembers a "proceed" per WebView; forget it so the certificate is checked again
-        webView.loadUrl(i.failingUrl) // the certificate is checked again, so the error page comes back
+        // Leave the bypassed page first, then clear again and load: a reload of the page that was opened with the exception can reuse its accepted certificate.
+        webView.loadUrl("about:blank")
+        webView.postDelayed({ if (!destroyed) { webView.clearSslPreferences(); webView.loadUrl(i.failingUrl) } }, 200) // the certificate is checked again, so the error page comes back
     }
     override val isPrivate: Boolean = request.isPrivate
     override val profile: String get() = request.profile

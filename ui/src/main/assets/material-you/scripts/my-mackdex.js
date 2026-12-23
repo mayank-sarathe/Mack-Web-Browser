@@ -22,54 +22,95 @@
         }
         return p + "Z";
     }
+    var ICON_DATA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var ICON_TIME = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     function buildStats() {
         if (!statsSlot || stats.card) return;
-        var card = h("section", "mdx-card mdx-stats", "");
-        card.setAttribute("aria-label", "Privacy Stats");
+        var card = h("section", "mdx-pill mdx-stats", "");
+        card.setAttribute("aria-label", "Privacy");
         card.innerHTML =
-            '<div class="mdx-row"><span class="mdx-title">Privacy Stats</span>' +
-            '<button type="button" class="mdx-eye" aria-label="Hide or show privacy stats"><svg viewBox="0 0 24 24" width="22" height="22"><path class="mdx-eye-open" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9zm0-7.2a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z"/><path class="mdx-eye-shut" d="M2.8 2 1.4 3.4l3.2 3.2C3.2 7.7 2 9.2 1 11c1.7 3.9 6 7 11 7 1.6 0 3.1-.3 4.4-.9l3.2 3.2 1.4-1.4L2.8 2zM12 16.5a4.5 4.5 0 0 1-3.7-7l1.4 1.4a2.7 2.7 0 0 0 3.4 3.4l1.4 1.4c-.8.5-1.600.8-2.500.8zM12 5c-1 0-2 .2-2.900.5l2 2a4.500 4.500 0 0 1 4.400 4.400l3 3C20 13.900 21.200 12.600 23 11c-1.700-3.900-6-7-11-7z"/></svg></button></div>' +
-            '<div class="mdx-big" data-k="blocked">0</div><div class="mdx-label">Trackers &amp; ads blocked</div>' +
-            '<div class="mdx-pair"><div><b data-k="data">0 KB</b><span>Est. data saved</span></div><div><b data-k="time">0 s</b><span>Est. time saved</span></div></div>';
+            '<div class="mdx-full">' +
+            '<div class="mdx-row"><span class="mdx-eyebrow">Privacy</span><span class="mdx-state" data-k="state"><i class="mdx-dot"></i><span data-k="stateText">Protected</span></span>' +
+            '<button type="button" class="mdx-eye" aria-label="Hide or show privacy stats"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="mdx-eye-open" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z"/>' +
+            '<path class="mdx-eye-shut" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3-3A11.7 11.7 0 0 1 12 19C7 19 2.7 15.9 1 12c.9-2 2.4-3.7 4.3-5L2.3 3.7ZM12 5c5 0 9.3 3.1 11 7-.7 1.6-1.8 3-3.1 4.2l-2.9-2.9A5 5 0 0 0 9.7 7.1L8 5.4C9.2 5.1 10.6 5 12 5Z"/></svg></button></div>' +
+            '<div class="mdx-figures"><div class="mdx-fig"><span class="mdx-fico">' + ICON_DATA + '</span><span class="mdx-ftxt"><b data-k="data">0 KB</b><span>Data saved</span></span></div>' +
+            '<i class="mdx-vsep" aria-hidden="true"></i>' +
+            '<div class="mdx-fig"><span class="mdx-fico">' + ICON_TIME + '</span><span class="mdx-ftxt"><b data-k="time">0 s</b><span>Time saved</span></span></div></div></div>' +
+            '<button type="button" class="mdx-hiddenchip" aria-label="Show privacy stats">Stats hidden \u00b7 <u>Show</u></button>';
         var blob = h("button", "mdx-blob", "");
-        blob.type = "button"; blob.setAttribute("aria-label", "Shields status and settings");
-        blob.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true"><path class="mdx-blob-shape" d="' + blobPath(100, 100, 84, 8, 10) + '"/>' +
-            '<path class="mdx-shield" d="M100 52 64 66v28c0 25 15 42 36 52 21-10 36-27 36-52V66z"/><path class="mdx-tick" d="m83 100 12 12 24-26"/></svg>' +
-            '<b data-k="blobCount">0</b>';
+        blob.type = "button"; blob.setAttribute("aria-label", "Shields status and settings"); blob.setAttribute("aria-haspopup", "dialog");
+        blob.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true"><path class="mdx-blob-shape" d="' + blobPath(100, 100, 84, 8, 10) + '"/></svg>' +
+            '<span class="mdx-seal"><svg class="mdx-seal-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6L12 2.5Zm-1.3 13.4-3.2-3.2 1.4-1.4 1.8 1.8 4.4-4.4 1.4 1.4-5.8 5.8Z"/></svg>' +
+            '<b data-k="blobCount">0</b><em>blocked</em></span>';
         statsSlot.appendChild(card); statsSlot.appendChild(blob);
         stats.card = card; stats.blob = blob;
-        card.querySelector(".mdx-eye").onclick = function () { send("privacy:" + (state && state.privacy && state.privacy.visible === false ? "show" : "hide")); };
-        blob.onclick = function () { send("open:mackdex://settings#privacy"); };
+        var toggle = function () { send("privacy:" + (state && state.privacy && state.privacy.visible === false ? "show" : "hide")); };
+        card.querySelector(".mdx-eye").onclick = toggle;
+        card.querySelector(".mdx-hiddenchip").onclick = toggle;
+        blob.onclick = function (ev) { ev.stopPropagation(); toggleSealPopover(); };
     }
+    // Quick Shields status next to the seal (no navigation): state, the live count, savings and a link to the full settings.
+    function closeSealPopover() { var o = document.querySelector(".mdx-pop"); if (o) o.remove(); if (stats.blob) stats.blob.setAttribute("aria-expanded", "false"); }
+    function toggleSealPopover() {
+        if (document.querySelector(".mdx-pop")) { closeSealPopover(); return; }
+        var p = (state && state.privacy) || {}, on = p.protected !== false, shown = p.visible !== false;
+        var pop = h("div", "mdx-pop mdx-pill", "");
+        pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Shields");
+        pop.innerHTML = '<div class="mdx-pop-title"><i class="mdx-dot ' + (on ? "on" : "off") + '"></i><b>Shields ' + (on ? "protecting" : "paused") + '</b></div>' +
+            '<div class="mdx-pop-line">' + (shown ? esc(fmt(p.blocked || 0)) : "\u2022\u2022\u2022") + ' trackers &amp; ads blocked</div>' +
+            '<div class="mdx-pop-line mdx-pop-sub">' + (shown ? esc((p.data || "0 KB") + " \u00b7 " + (p.time || "0 s") + " saved") : "Stats are hidden") + '</div>' +
+            '<button type="button" class="mdx-pop-btn">Shields settings</button>';
+        pop.querySelector("button").onclick = function () { closeSealPopover(); send("open:mackdex://settings#privacy"); };
+        stats.blob.parentNode.appendChild(pop); stats.blob.setAttribute("aria-expanded", "true");
+    }
+    document.addEventListener("click", function (ev) { var o = document.querySelector(".mdx-pop"); if (o && !o.contains(ev.target)) closeSealPopover(); });
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSealPopover(); });
     function setText(root, key, text) { var e = root.querySelector('[data-k="' + key + '"]'); if (e) e.textContent = text; }
     function fmt(n) { try { return Number(n).toLocaleString(document.documentElement.lang || "en"); } catch (e) { return String(n); } }
     function renderStats(p) {
         buildStats(); if (!stats.card) return;
         p = p || {};
-        var shown = p.visible !== false;
+        var shown = p.visible !== false, on = p.protected !== false;
         stats.card.classList.toggle("mdx-masked", !shown);
-        setText(stats.card, "blocked", shown ? fmt(p.blocked || 0) : "\u2022\u2022\u2022");
         setText(stats.card, "data", shown ? (p.data || "0 KB") : "\u2022\u2022\u2022");
         setText(stats.card, "time", shown ? (p.time || "0 s") : "\u2022\u2022\u2022");
         setText(stats.blob, "blobCount", shown ? fmt(p.blocked || 0) : "\u2022\u2022\u2022");
+        setText(stats.card, "stateText", on ? "Protected" : "Paused");
+        stats.card.querySelector('[data-k="state"]').classList.toggle("mdx-paused", !on);
         stats.card.querySelector(".mdx-eye").setAttribute("aria-pressed", String(!shown));
+        stats.blob.classList.toggle("mdx-paused", !on);
         document.body.classList.toggle("mdx-no-stats", ls("mdxStatsHidden") === "1");
+        sealInk();
+    }
+    // The seal's ink is whichever of white and near-black reads better on the active palette's accent (WCAG contrast >= 4.5 for every bundled palette).
+    function lum(rgb) { var c = rgb.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+    function sealInk() {
+        if (!stats.blob) return;
+        var tmp = h("i"); tmp.style.color = "var(--darkColor-blue)"; document.body.appendChild(tmp);
+        var mm = /(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(tmp).color); tmp.remove();
+        var fill = mm ? [+mm[1], +mm[2], +mm[3]] : null;
+        if (!fill) return;
+        var l = lum(fill), white = 1.05 / (l + 0.05), black = (l + 0.05) / 0.0546;
+        stats.blob.style.setProperty("--mdx-seal-ink", white >= black ? "#ffffff" : "#0b1620");
     }
 
     // ------------------------------------------------------------------ Meetings card
     var meetSlot = $("mackdexMeetingsSlot"), meet = {};
+    // One-line labels on a single baseline; the official names stay in title / aria-label.
+    var SHORT = { meet: "Meet", zoho: "Zoho", jitsi: "Jitsi" };
+    function shortLabel(m) { return SHORT[m.id] || m.name; }
     function buildMeetings(list) {
         if (!meetSlot) return;
         meetSlot.innerHTML = "";
-        var card = h("section", "mdx-card mdx-meet", "");
+        var card = h("section", "mdx-meet", "");
         card.setAttribute("aria-label", "Meetings");
         card.innerHTML =
-            '<form class="mdx-join" novalidate><input type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Join with a link" aria-label="Join with a link"><button type="submit">Join</button></form>' +
-            '<div class="mdx-hint" role="status" aria-live="polite"></div><div class="mdx-strip"><div class="mdx-tiles"></div></div>' +
-            '<div class="mdx-status"><span class="mdx-dot"></span><span class="mdx-status-text"></span></div>';
+            '<div class="mdx-joinrow"><form class="mdx-join" novalidate><input type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Join a meeting link\u2026" aria-label="Join with a link"><button type="submit" aria-label="Join">Join</button></form>' +
+            '<span class="mdx-chip" role="status"><i class="mdx-dot"></i><span class="mdx-status-text">Local</span></span></div>' +
+            '<div class="mdx-hint" role="status" aria-live="polite"></div><div class="mdx-strip"><div class="mdx-tiles"></div></div>';
         var tiles = card.querySelector(".mdx-tiles");
         (list || []).forEach(function (m) {
-            var a = h("a", "mdx-tile", (m.img ? '<img alt="" src="' + esc(m.img) + '">' : '<i>' + esc(m.name.charAt(0)) + '</i>') + '<span>' + esc(m.name) + '</span>');
+            var a = h("a", "mdx-tile", '<span class="mdx-ico">' + (m.img ? '<img alt="" src="' + esc(m.img) + '">' : '<i>' + esc(m.name.charAt(0)) + '</i>') + '</span><span class="mdx-lab">' + esc(shortLabel(m)) + '</span>');
             a.href = m.url; a.title = m.name + " \u2013 " + m.sub; a.setAttribute("aria-label", m.name);
             tiles.appendChild(a);
         });
@@ -108,6 +149,9 @@
         for (var i = list.length; n > 0 && i < n; i++) list.push({ id: "mock" + i, name: "Mock " + (i + 1), sub: "test", url: "https://example.com/" + i });
         return list;
     }
+    // Adaptive Icons (Customize > Shortcuts) also tints the meeting circles, matching the Shortcuts dock.
+    function syncAdaptive() { var c = $("shortcutsContainer"); document.body.classList.toggle("mdx-adaptive", !!(c && c.classList.contains("adaptive-icons"))); }
+    (function () { var c = $("shortcutsContainer"); if (c && window.MutationObserver) new MutationObserver(syncAdaptive).observe(c, { attributes: true, attributeFilter: ["class"] }); setTimeout(syncAdaptive, 300); })();
     // Mirrors MeetingServices.parseJoinLink in the app (same rules, unit-tested there).
     function joinLink(text) {
         var t = String(text || "").trim();
@@ -127,7 +171,8 @@
         if (meet.sig !== sig || !meet.card) { meet.sig = sig; buildMeetings(ml); }
         var ready = s.helper === "ready";
         meet.card.classList.toggle("mdx-ready", ready);
-        meet.card.querySelector(".mdx-status-text").textContent = ready ? "MackDex IPC ready" : "Standalone mode";
+        meet.card.querySelector(".mdx-status-text").textContent = ready ? "IPC" : "Local";
+        meet.card.querySelector(".mdx-chip").title = ready ? "MackDex Work Mode IPC is ready" : "Standalone mode: meetings open in this browser only";
         document.body.classList.toggle("mdx-no-meet", s.privacy && s.privacy.meetings === false);
     }
 

@@ -146,7 +146,7 @@ class MaterialYouTest {
     @Test fun slotsAreFilledByTheMackDexLayerAndLoaded() {
         val html = text("index.html"); val js = text("scripts/my-mackdex.js")
         assertTrue(html.contains("scripts/my-mackdex.js")); assertTrue(html.contains("my-mackdex.css"))
-        listOf("mackdexStatsSlot", "mackdexMeetingsSlot", "Join with a link", "Standalone mode", "MackDex IPC ready", "Privacy Stats", "engine:set:", "privacy:", "meetings:", "sc:").forEach { assertTrue(it, js.contains(it)) }
+        listOf("mackdexStatsSlot", "mackdexMeetingsSlot", "Join with a link", "Local", "IPC", "Privacy", "engine:set:", "privacy:", "meetings:", "sc:").forEach { assertTrue(it, js.contains(it)) }
         assertFalse(js.contains("fetch(") || js.contains("http://") || js.contains("backdrop-filter"))
         assertFalse(text("my-mackdex.css").contains("backdrop-filter"))                       // flat tonal surfaces, no frosted glass
     }
@@ -169,7 +169,7 @@ class MaterialYouTest {
         val tiles = Regex("""\.mdx-tiles \{[^}]*\}""").find(css)!!.value
         listOf("flex-wrap: nowrap", "overflow-x: auto", "scrollbar-width: none").forEach { assertTrue(it, tiles.contains(it)) }
         assertTrue(css.contains(".mdx-strip.mdx-more-r"))                      // edge fade only while more items exist
-        assertTrue(js.indexOf("class=\"mdx-join\"") < js.indexOf("class=\"mdx-strip\""))   // Join is built before (above) the scrolling strip
+        assertTrue(js.indexOf("class=\"mdx-joinrow\"") < js.indexOf("class=\"mdx-strip\""))   // Join is built before (above) the scrolling strip
         assertTrue(js.contains("wireStrip(") && js.contains("addEventListener(\"wheel\""))  // mouse wheel maps to horizontal scroll
         assertTrue(js.contains("mdxMockMeetings"))                              // 12+ item test hook
     }
@@ -181,5 +181,19 @@ class MaterialYouTest {
         val phone = css.substringAfter("@media screen and (max-width: 500px) {").substringBefore("@media screen and (min-width: 501px)")
         assertTrue(phone.contains("width: 94vw"))                               // phones keep the near-full-width single column
         assertTrue(!phone.contains("544px"))
+    }
+
+    @Test fun deBoxedRedesignHasOneCountInTheSealAndShortLabels() {
+        val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
+        assertEquals(1, Regex("""data-k="blobCount"""").findAll(js).count())            // the live blocked count exists once, inside the seal
+        assertFalse(js.contains("data-k=\"blocked\"") || js.contains("mdx-pair"))      // no duplicate hero count, no nested bordered sub-boxes
+        listOf("Meet", "Zoho", "Jitsi").forEach { assertTrue(it, js.contains("\"$it\"")) }
+        assertTrue(js.contains("a.title = m.name") && js.contains("aria-label\", m.name"))   // full official names stay in title / aria-label
+        assertTrue(js.contains("Stats hidden") && js.contains("mdx-adaptive"))
+        assertTrue(css.contains("body.mdx-adaptive .mdx-ico") && css.contains(".mdx-tiles { display: flex; flex-wrap: nowrap"))
+        // no hard-coded greys for text/surfaces: everything reads the palette variables
+        val pill = Regex("""\.mdx-pill \{[^}]*\}""").find(css)!!.value
+        assertTrue(pill.contains("var(--accentLightTint-blue)") && pill.contains("var(--textColorDark-blue)") && pill.contains("border: 0"))
+        assertTrue(js.contains("sealInk"))                                              // seal ink picked for >= 4.5:1 on the accent
     }
 }

@@ -28,6 +28,8 @@ class NewTabController(
 ) {
     /** True while the phone (Touch) chrome is applied: the page then lays itself out for a phone and shows Customize as a bottom sheet. */
     var touchChrome: () -> Boolean = { false }
+    /** False while the global Shields mode is Off, so the start page can say Paused instead of Protected. */
+    var protectionOn: () -> Boolean = { true }
     private val data: NewTabPrefs get() = palettes.data
     private val dir get() = File(context.filesDir, "newtab").also { it.mkdirs() }
     private fun imageFile() = File(dir, "bg_${activeProfile().filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.jpg")
@@ -50,7 +52,7 @@ class NewTabController(
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
         o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("my", layout.materialYou).put("touch", touchChrome())
         stats.flush()
-        stats.snapshot(profile).let { n -> o.put("privacy", JSONObject().put("blocked", n.blocked).put("data", n.dataSaved).put("time", n.timeSaved).put("visible", stats.visible(profile)).put("meetings", stats.meetingsShown())) }
+        stats.snapshot(profile).let { n -> o.put("privacy", JSONObject().put("blocked", n.blocked).put("data", n.dataSaved).put("time", n.timeSaved).put("visible", stats.visible(profile)).put("meetings", stats.meetingsShown()).put("protected", protectionOn())) }
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
         o.put("icons", favicons.iconsJson(data.shortcuts(profile).mapNotNull { favicons.hostOf(it.url) }))

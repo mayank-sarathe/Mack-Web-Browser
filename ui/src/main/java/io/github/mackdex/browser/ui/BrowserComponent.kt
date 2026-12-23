@@ -155,6 +155,7 @@ class BrowserComponent(
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
     init { profileSession.newTabData = palettes.data }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats)
+    init { newTab.protectionOn = { shields.sites.defaultMode != io.github.mackdex.browser.shields.ShieldsMode.OFF } }
     init { layoutPrefs.onChange = { newTab.pushAll(model.tabs) } }
     init {
         var queued = false

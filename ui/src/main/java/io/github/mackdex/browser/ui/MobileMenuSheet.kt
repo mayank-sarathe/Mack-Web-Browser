@@ -33,13 +33,15 @@ class MobileMenuSheet(
     private val kit get() = theme.kit
     private fun dp(v: Int) = context.dpPx(v)
     private var dialog: Dialog? = null
+    /** Space kept free under the sheet (the MackDex dock). */
+    var extraBottomPx = 0
 
     fun show() {
         dismiss()
         val d = Dialog(context)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val sheet = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(12))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(12) + extraBottomPx)
             background = GradientDrawable().apply { setColor(kit.surfacePopover); cornerRadii = floatArrayOf(dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), 0f, 0f, 0f, 0f) }
         }
         sheet.addView(handle(d, sheet), LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))

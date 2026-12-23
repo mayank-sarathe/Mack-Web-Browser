@@ -19,6 +19,9 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Where the phone (Touch) layout puts the address bar. Desktop chrome ignores it. */
     var addressBar: io.github.mackdex.browser.engine.AddressBarPosition = io.github.mackdex.browser.engine.AddressBarPosition.parse(prefs.getString(PrefKeys.ADDRESS_BAR, null))
         set(v) { field = v; prefs.edit { putString(PrefKeys.ADDRESS_BAR, v.name) }; onChange() }
+    /** Phone chrome: lift the bottom bar above the MackDex dock. */
+    var dockClearance: io.github.mackdex.browser.engine.DockClearance = io.github.mackdex.browser.engine.DockClearance.parse(prefs.getString(PrefKeys.DOCK_CLEARANCE, null))
+        set(v) { field = v; prefs.edit { putString(PrefKeys.DOCK_CLEARANCE, v.name) }; onChange() }
     var vtabCollapsed: Boolean = prefs.getBoolean(PrefKeys.VTAB_COLLAPSED, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTAB_COLLAPSED, v) } }
 }

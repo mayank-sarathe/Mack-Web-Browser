@@ -59,3 +59,14 @@ object NavBarPolicy {
         return if (sat >= 0.35 && bluish && contrast(accent or 0xFF000000.toInt(), bg) >= 3.0) accent or 0xFF000000.toInt() else fallback
     }
 }
+
+/** Keeps the phone bottom bar clear of the MackDex desktop dock, which floats over the bottom edge and is not reported as a window inset. */
+enum class DockClearance(val label: String) {
+    AUTO("Automatic"), OFF("Off"), ON("Above dock");
+    /** Extra bottom space in dp: the dock's height when it is (or is assumed to be) there, 0 otherwise. Only the phone chrome uses it. */
+    fun dp(fromMackDex: Boolean, touchChrome: Boolean): Int = if (touchChrome && (this == ON || (this == AUTO && fromMackDex))) DOCK_DP else 0
+    companion object {
+        const val DOCK_DP = 46
+        fun parse(s: String?) = entries.firstOrNull { it.name == s } ?: AUTO
+    }
+}

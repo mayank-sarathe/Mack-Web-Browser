@@ -192,3 +192,14 @@ class NavBarPolicyTest {
         assertTrue(NavBarPolicy.contrast(NavBarPolicy.ribbonColor(0xFF4A5568.toInt(), true), 0xFF202226.toInt()) >= 4.5)
     }
 }
+
+class DockClearanceTest {
+    @Test fun automaticFollowsHowTheBrowserWasLaunched() {
+        assertEquals(DockClearance.DOCK_DP, DockClearance.AUTO.dp(fromMackDex = true, touchChrome = true))
+        assertEquals(0, DockClearance.AUTO.dp(fromMackDex = false, touchChrome = true))
+    }
+    @Test fun offAndOnOverrideAndDesktopChromeNeverShifts() {
+        assertEquals(0, DockClearance.OFF.dp(true, true)); assertEquals(DockClearance.DOCK_DP, DockClearance.ON.dp(false, true))
+        assertEquals(0, DockClearance.ON.dp(true, false)); assertEquals(DockClearance.AUTO, DockClearance.parse("bogus"))
+    }
+}

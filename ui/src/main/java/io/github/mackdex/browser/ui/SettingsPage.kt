@@ -35,6 +35,7 @@ interface SettingsHost {
     var styleChoice: LayoutStyle
     var addressBar: io.github.mackdex.browser.engine.AddressBarPosition
     var verticalTabs: Boolean
+    var dockClearance: io.github.mackdex.browser.engine.DockClearance
     var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
     var desktopByDefault: Boolean
     val canSplit: Boolean
@@ -361,6 +362,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("address bar position bottom top phone touch thumb") {
                 block("Address bar position", kit.segmented(io.github.mackdex.browser.engine.AddressBarPosition.entries.map { it.label }, host.addressBar.ordinal) { host.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.entries[it] }).also { b ->
                     b.addView(kit.text("Split puts the address bar on top and five navigation buttons at the bottom. Bottom and Top keep one single bar. The desktop layout always keeps it on top.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("dock clearance mackdex bottom bar above dock phone navigation") {
+                block("Bottom bar above the MackDex dock", kit.segmented(io.github.mackdex.browser.engine.DockClearance.entries.map { it.label }, host.dockClearance.ordinal) { host.dockClearance = io.github.mackdex.browser.engine.DockClearance.entries[it] }).also { b ->
+                    b.addView(kit.text("The MackDex dock floats over the bottom edge of the screen. Automatic lifts the phone layout's bottom bar above it when the browser was started from MackDex; Above dock always does, Off never.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("bookmarks bar favorites toolbar show hide new tab ctrl shift b") {

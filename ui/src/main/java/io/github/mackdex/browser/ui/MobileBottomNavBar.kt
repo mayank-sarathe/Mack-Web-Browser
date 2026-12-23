@@ -37,6 +37,11 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     private val icons = HashMap<MobileNavItem, ImageView>()
     private val countText = TextView(context).apply { gravity = Gravity.CENTER; textSize = 12f; setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)) }
     private var count = 0
+    private var insetBottom = 0; private var insetLeft = 0; private var insetRight = 0
+    private var extraBottom = 0
+    private fun pad() = bar.setPadding(insetLeft, 0, insetRight, insetBottom + extraBottom)
+    /** Space kept free under the buttons (the MackDex dock); the bar's own surface is painted behind it. */
+    fun setExtraBottom(px: Int) { if (extraBottom != px) { extraBottom = px; pad() } }
     private var imeVisible = false
     private var gridOpen = false
     private var bookmarked = false
@@ -68,7 +73,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
         // Gesture-nav and display-cutout insets lift the buttons off the system bar; without insets this adds nothing.
         ViewCompat.setOnApplyWindowInsetsListener(bar) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
-            v.setPadding(b.left, 0, b.right, b.bottom)
+            insetBottom = b.bottom; insetLeft = b.left; insetRight = b.right; pad()
             insets
         }
         restyle()

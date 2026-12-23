@@ -493,6 +493,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
                 if (c.defaults.desktopMode != want) c.defaults.setDesktopMode(want, reload = false)
             }
         }
+        run {
+            val px = context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, st.mode == ChromeMode.TOUCH))
+            navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px
+            toolbar.setExtraBottom(if (st.mode == ChromeMode.TOUCH && !barTop) px else 0)
+        }
         if (model.split != null && !st.canSplit) model.split = null
         toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH, split)
         applyStyleViews()

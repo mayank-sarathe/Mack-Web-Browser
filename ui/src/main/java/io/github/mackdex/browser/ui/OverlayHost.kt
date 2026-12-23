@@ -155,6 +155,9 @@ class OverlayHost(
         override var styleChoice: LayoutStyle
             get() = layoutPrefs.styleChoice
             set(v) { layoutPrefs.styleChoice = v; shell.applyLayout() }
+        override var dockClearance: io.github.mackdex.browser.engine.DockClearance
+            get() = layoutPrefs.dockClearance
+            set(v) { layoutPrefs.dockClearance = v; shell.applyLayout() }
         override var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
             get() = layoutPrefs.bookmarksBar
             set(v) { layoutPrefs.bookmarksBar = v; shell.applyLayout() }

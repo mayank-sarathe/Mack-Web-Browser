@@ -119,6 +119,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     /** The location pin belongs to map pages only; when this flips the toolbar budget is recomputed. */
     private var coordsVisible = false
 
+    /** Space kept free under the bar when it sits at the bottom (the MackDex dock). */
+    fun setExtraBottom(px: Int) { bar.setPadding(dp(8), dp(4), dp(8), dp(4) + px) }
+
     val bar = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4))
         addView(back); addView(forward); addView(reload); addView(homeButton)

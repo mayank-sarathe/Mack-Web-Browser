@@ -47,6 +47,8 @@ class TaskManager(private val context: Context, private var kit: Kit, private va
 
     fun open() {
         root.removeAllViews()
+        // list and summary live on across opens: detach them from the previous card before re-adding.
+        (list.parent as? ViewGroup)?.removeView(list); (summary.parent as? ViewGroup)?.removeView(summary)
         val card = kit.card().apply { elevation = kit.dp(8).toFloat(); isClickable = true }
         val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), kit.dp(12), kit.dp(8), kit.dp(6)) }
         head.addView(kit.icon("tasks", kit.accent, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(10) })

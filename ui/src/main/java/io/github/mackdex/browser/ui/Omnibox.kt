@@ -185,10 +185,12 @@ class OmniboxController(
     fun blur() { omnibox.clearFocus() }
     val hasFocus get() = omnibox.hasFocus()
     /** Minimum width the address text needs: the budget never squeezes the field below this. */
+    /** Width of the buttons inside the phone pill: Shields plus Reload, or Shields alone while idle Reload is hidden. */
+    var pillButtonsDp = 80
     fun minWidthPx(): Int {
         // The phone pill shows the bare domain and carries Reload and Shields inside it; the desktop bar shows the path and keeps them outside.
-        val sample = if (compactUnfocused) "example.com" else "https://www.example.com/path"
-        return (omnibox.paint.measureText(sample) + (security.layoutParams?.width ?: dp(34)) + (if (engineLeading) dp(29) else 0)).toInt() + dp(12) + (if (pill) dp(80) else 0)
+        val sample = if (compactUnfocused) "en.wikipedia.org" else "https://www.example.com/path"
+        return (omnibox.paint.measureText(sample) + (security.layoutParams?.width ?: dp(34)) + (if (engineLeading) dp(29) else 0)).toInt() + dp(12) + (if (pill) dp(pillButtonsDp) else 0)
     }
     fun dismissSuggestions() { suggestPop?.dismiss() }
 

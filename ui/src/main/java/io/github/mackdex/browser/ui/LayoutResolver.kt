@@ -46,9 +46,9 @@ data class LayoutState(
 ) {
     val aspect: Float get() = if (heightDp <= 0f) 1f else widthDp / heightDp
 
-    /** Automatic is strictly orientation based (see [io.github.mackdex.browser.engine.OrientationModePolicy]); Touch and Desktop are explicit overrides. */
+    /** Automatic is MackDex-launch then Desktop, otherwise orientation based (see [io.github.mackdex.browser.engine.OrientationModePolicy]); Touch and Desktop are explicit overrides. */
     val mode: ChromeMode
-        get() = if (io.github.mackdex.browser.engine.OrientationModePolicy.mobileChrome(choice.engine, widthDp, heightDp, lock)) ChromeMode.TOUCH else ChromeMode.DESKTOP
+        get() = if (io.github.mackdex.browser.engine.OrientationModePolicy.mobileChrome(choice.engine, widthDp, heightDp, lock, fromMackDex)) ChromeMode.TOUCH else ChromeMode.DESKTOP
 
     /** Two pages side by side: only in desktop chrome, wider than tall, and each pane keeps at least 3/4 of the window height in width. */
     val canSplit: Boolean get() = mode == ChromeMode.DESKTOP && aspect >= 1.2f && widthDp / 2f >= heightDp * 0.75f

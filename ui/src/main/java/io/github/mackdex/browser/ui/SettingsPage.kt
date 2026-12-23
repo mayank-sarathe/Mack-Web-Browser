@@ -352,7 +352,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("chrome mode automatic touch desktop") {
                 block("Interface", kit.segmented(ModeChoice.entries.map { it.label.substringBefore(" (") }, host.modeChoice.ordinal) { host.modeChoice = ModeChoice.entries[it]; refresh() }).also { b ->
-                    b.addView(kit.text("Automatic follows the orientation: portrait gets the phone layout, landscape gets the desktop layout. The button at the top right of the toolbar switches between them (long press it to return to automatic).", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    b.addView(kit.text("Automatic: started from MackDex it opens the desktop layout in any orientation; started on its own, portrait gets the phone layout and landscape the desktop layout. The button at the top right of the toolbar switches between them (long press it to return to automatic).", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("layout style macos windows chromeos bar_dock centered classic shelf theme") {

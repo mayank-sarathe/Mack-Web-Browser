@@ -2,6 +2,10 @@ package io.github.mackdex.browser.ui
 
 /** Decides which toolbar buttons fit. Pure, so it can be tested at any width. */
 object ToolbarBudget {
+    /** Split phone bars narrower than this give up the idle Reload button inside the pill first. */
+    const val SPLIT_RELOAD_MIN_DP = 440
+    fun hideIdleReload(splitPhone: Boolean, widthDp: Int) = splitPhone && widthDp < SPLIT_RELOAD_MIN_DP
+
     /** [widths] are in priority order (most important first). Returns, per button, whether it stays on the bar. */
     fun fit(available: Int, widths: List<Int>): List<Boolean> {
         var left = available

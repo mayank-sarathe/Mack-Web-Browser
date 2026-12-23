@@ -16,7 +16,8 @@ class LayoutStateTest {
 
     @Test fun automaticIgnoresInputDevicesAndFollowsOrientation() {
         assertEquals(ChromeMode.TOUCH, st(412f, 915f, pointer = true).mode)
-        assertEquals(ChromeMode.TOUCH, st(412f, 915f, keyboard = true, mackdex = true).mode)
+        assertEquals(ChromeMode.TOUCH, st(412f, 915f, keyboard = true).mode)
+        assertEquals(ChromeMode.DESKTOP, st(412f, 915f, mackdex = true).mode) // started from MackDex: Desktop Application Mode
         assertEquals(ChromeMode.DESKTOP, st(1280f, 800f).mode)
     }
 

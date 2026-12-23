@@ -1,6 +1,7 @@
 package io.github.mackdex.browser.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,5 +40,22 @@ class ToolbarBudgetTest {
     @Test fun desktopPillHoldsShieldsInsideSoTheBarOnlyLosesPillWidth() {
         // Shields (40) now lives in the pill: the same budget that counted it on the bar still decides whether it shows.
         assertEquals(listOf(true, false), ToolbarBudget.fit(60, listOf(40, 40)))
+    }
+
+    @Test fun idleReloadYieldsOnNarrowSplitBarsOnly() {
+        assertTrue(ToolbarBudget.hideIdleReload(true, 337)); assertTrue(ToolbarBudget.hideIdleReload(true, 412)); assertTrue(ToolbarBudget.hideIdleReload(true, 439))
+        assertFalse(ToolbarBudget.hideIdleReload(true, 440)); assertFalse(ToolbarBudget.hideIdleReload(true, 540))
+        assertFalse(ToolbarBudget.hideIdleReload(false, 360)) // Top, Bottom and Desktop keep Reload
+    }
+
+    @Test fun homeDomainShieldsAndModeToggleSurviveAtPhoneWidthsWhileAvatarYieldsFirst() {
+        // 337 dp and 360 dp: bar padding 12, pill margins 8, pill minimum (domain ~85 + lock 34 + logo 29 + 12 + Shields 40) = 200. Left: Home 40, mode toggle 40, avatar 40.
+        for (w in listOf(337, 360, 412)) {
+            val avail = w - 12 - 8 - 200
+            val fit = ToolbarBudget.fit(avail, listOf(40, 40, 40)) // priority: Home, mode toggle, avatar
+            assertTrue("Home at $w", fit[0]); assertTrue("mode toggle at $w", fit[1])
+            if (!fit[2]) assertTrue("avatar yields last-in-order only", fit[0] && fit[1])
+        }
+        assertEquals(listOf(true, true, false), ToolbarBudget.fit(337 - 12 - 8 - 200, listOf(40, 40, 40)))
     }
 }

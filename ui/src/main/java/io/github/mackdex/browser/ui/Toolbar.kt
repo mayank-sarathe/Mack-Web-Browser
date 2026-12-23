@@ -137,12 +137,13 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
 
     init {
         slots = listOf(
+            Slot("desktop", modeSwitch) { true }, // first: the top-right switch must stay reachable at any width
             Slot("tabs", tabsButton) { touchChrome && !split },
             Slot("reload", reload) { !touchChrome }, Slot("back", back) { !touchChrome },
             Slot("shield", shieldWrap) { !touchChrome }, Slot("star", omnibox.star) { !touchChrome }, Slot("coords", coordButton) { coordsVisible && !touchChrome },
             Slot("downloads", downloadsButton) { !touchChrome }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
-            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { true }, Slot("desktop", modeSwitch) { true },
+            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { true },
             Slot("profile", profileSlot) { true },
         )
         bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastWidth) { lastWidth = r - l; bar.post { actions.relayout() } } }
@@ -165,6 +166,8 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     }
 
     private var lastCount = 0
+    private var hideIdleReload = false
+    private var loading = false
     fun setTabCount(n: Int) {
         lastCount = n
         tabsButton.text = n.toString()
@@ -188,6 +191,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     fun budget(totalWidth: Int, touch: Boolean, splitLayout: Boolean = false) {
         touchChrome = touch
         setSplit(touch && splitLayout)
+        // Narrow Split bars give up the idle Reload button first (pull-to-refresh and the menu still reload; Stop shows while loading).
+        hideIdleReload = ToolbarBudget.hideIdleReload(touch && splitLayout, (totalWidth / context.resources.displayMetrics.density).toInt())
+        omnibox.pillButtonsDp = if (hideIdleReload) 40 else 80
         fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
         val avail = totalWidth - bar.paddingLeft - bar.paddingRight - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
         val wanted = slots.filter { it.wanted() }
@@ -199,7 +205,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         menu.isVisible = !split
         omnibox.engineLeading = true
         omnibox.compactUnfocused = touch
-        if (touch) { shieldWrap.isVisible = true; reload.isVisible = true; coordButton.isVisible = coordsVisible; omnibox.star.isVisible = false }
+        if (touch) { shieldWrap.isVisible = true; reload.isVisible = !hideIdleReload || loading; coordButton.isVisible = coordsVisible; omnibox.star.isVisible = false }
     }
 
     /** Split layout order: pill, profile, then the mode switch in the top-right corner; the classic order otherwise. */
@@ -233,13 +239,16 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         }
         (wrap.layoutParams as LayoutParams).height = dp(if (on) 44 else 40)
         omnibox.pill = on
+        (wrap.layoutParams as LayoutParams).let { it.marginStart = dp(if (on) 4 else 6); it.marginEnd = dp(if (on) 4 else 6) }
         wrap.requestLayout()
     }
 
     fun refresh(tab: EngineTab, state: ToolbarState, bookmarked: Boolean, force: Boolean) {
         back.isEnabled = tab.canGoBack; back.alpha = if (tab.canGoBack) 1f else .35f
         forward.isEnabled = tab.canGoForward; forward.alpha = if (tab.canGoForward) 1f else .35f
-        reload.setImageResource(if (tab.progress in 1..99) R.drawable.ic_close else R.drawable.ic_refresh)
+        loading = tab.progress in 1..99
+        reload.setImageResource(if (loading) R.drawable.ic_close else R.drawable.ic_refresh)
+        if (touchChrome) { val show = !hideIdleReload || loading; if (reload.isVisible != show) reload.isVisible = show }
         coordDot.isVisible = state.coordsVisible && state.coordsExact
         if (state.coordsVisible != coordsVisible) {
             coordsVisible = state.coordsVisible

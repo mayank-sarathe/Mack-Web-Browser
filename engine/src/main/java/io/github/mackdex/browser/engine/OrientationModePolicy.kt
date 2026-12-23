@@ -11,17 +11,18 @@ data class OrientationPlan(val lock: OrientationLock, val mobileChrome: Boolean,
 
 /**
  * Decides, from facts only, whether the window gets phone (mobile) or desktop chrome, and what the top-right orientation switch does.
- * Automatic is strictly orientation based: a window taller than wide is mobile, anything else is desktop. A lock requested by the
+ * Automatic depends on how the browser was started. From MackDex it is Desktop Application Mode (desktop chrome and site, any orientation).
+ * Standalone it follows the orientation: a window taller than wide is mobile, anything else is desktop. A lock requested by the
  * orientation switch wins over geometry (the window may not have rotated yet), and an explicit Interface choice wins over both.
  */
 object OrientationModePolicy {
-    fun mobileChrome(choice: InterfaceChoice, widthDp: Float, heightDp: Float, lock: OrientationLock = OrientationLock.AUTO): Boolean = when (choice) {
+    fun mobileChrome(choice: InterfaceChoice, widthDp: Float, heightDp: Float, lock: OrientationLock = OrientationLock.AUTO, fromMackDex: Boolean = false): Boolean = when (choice) {
         InterfaceChoice.TOUCH -> true
         InterfaceChoice.DESKTOP -> false
         InterfaceChoice.AUTO -> when (lock) {
             OrientationLock.PORTRAIT -> true
             OrientationLock.LANDSCAPE -> false
-            OrientationLock.AUTO -> heightDp > widthDp
+            OrientationLock.AUTO -> if (fromMackDex) false else heightDp > widthDp // started from MackDex: Desktop Application Mode until the switch is tapped
         }
     }
 

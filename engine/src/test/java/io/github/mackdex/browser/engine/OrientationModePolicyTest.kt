@@ -243,3 +243,36 @@ class SslPolicyTest {
         assertEquals(ConnectionSecurity.INTERNAL, ConnectionSecurity.classify("mackdex://about", false, cert))
     }
 }
+
+class LaunchModeContractTest {
+    private val A = InterfaceChoice.AUTO
+    @Test fun withMackDexDefaultsToDesktopInBothOrientations() {
+        assertFalse(OrientationModePolicy.mobileChrome(A, 540f, 1170f, fromMackDex = true))
+        assertFalse(OrientationModePolicy.mobileChrome(A, 1280f, 800f, fromMackDex = true))
+    }
+    @Test fun standaloneFollowsOrientation() {
+        assertTrue(OrientationModePolicy.mobileChrome(A, 412f, 915f))
+        assertFalse(OrientationModePolicy.mobileChrome(A, 915f, 412f))
+    }
+    @Test fun phoneIconFromMackDexDesktopGoesMobileAndLongPressRestoresDesktop() {
+        val state = OrientationLockState()
+        state.apply(OrientationModePolicy.toggle(mobileNow = false))
+        assertEquals(OrientationLock.PORTRAIT, state.lock)
+        assertTrue(OrientationModePolicy.mobileChrome(A, 540f, 1170f, state.lock, fromMackDex = true))
+        assertTrue(state.reset())
+        assertFalse(OrientationModePolicy.mobileChrome(A, 540f, 1170f, state.lock, fromMackDex = true))
+    }
+    @Test fun manualOverridesBeatTheLaunchOrigin() {
+        for (m in listOf(true, false)) {
+            assertTrue(OrientationModePolicy.mobileChrome(InterfaceChoice.TOUCH, 1280f, 800f, fromMackDex = m))
+            assertFalse(OrientationModePolicy.mobileChrome(InterfaceChoice.DESKTOP, 412f, 915f, fromMackDex = m))
+        }
+    }
+    @Test fun standaloneToggleAndResetReturnToGeometry() {
+        val state = OrientationLockState()
+        state.apply(OrientationModePolicy.toggle(mobileNow = true))
+        assertFalse(OrientationModePolicy.mobileChrome(A, 412f, 915f, state.lock))
+        state.reset()
+        assertTrue(OrientationModePolicy.mobileChrome(A, 412f, 915f, state.lock))
+    }
+}

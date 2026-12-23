@@ -27,10 +27,10 @@
     function buildStats() {
         if (!statsSlot || stats.card) return;
         var card = h("section", "mdx-pill mdx-stats", "");
-        card.setAttribute("aria-label", "Privacy");
+        card.setAttribute("aria-label", "Shields");
         card.innerHTML =
             '<div class="mdx-full">' +
-            '<div class="mdx-row"><span class="mdx-eyebrow">Privacy</span><span class="mdx-state" data-k="state"><i class="mdx-dot"></i><span data-k="stateText">Protected</span></span>' +
+            '<div class="mdx-row"><span class="mdx-eyebrow">Shields</span><span class="mdx-state" data-k="state"><i class="mdx-dot"></i><span data-k="stateText">Protected</span></span>' +
             '<button type="button" class="mdx-eye" aria-label="Hide or show privacy stats"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="mdx-eye-open" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z"/>' +
             '<path class="mdx-eye-shut" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3-3A11.7 11.7 0 0 1 12 19C7 19 2.7 15.9 1 12c.9-2 2.4-3.7 4.3-5L2.3 3.7ZM12 5c5 0 9.3 3.1 11 7-.7 1.6-1.8 3-3.1 4.2l-2.9-2.9A5 5 0 0 0 9.7 7.1L8 5.4C9.2 5.1 10.6 5 12 5Z"/></svg></button></div>' +
             '<div class="mdx-figures"><div class="mdx-fig"><span class="mdx-fico">' + ICON_DATA + '</span><span class="mdx-ftxt"><b data-k="data">0 KB</b><span>Data saved</span></span></div>' +
@@ -80,18 +80,6 @@
         stats.card.querySelector(".mdx-eye").setAttribute("aria-pressed", String(!shown));
         stats.blob.classList.toggle("mdx-paused", !on);
         document.body.classList.toggle("mdx-no-stats", ls("mdxStatsHidden") === "1");
-        sealInk();
-    }
-    // The seal's ink is whichever of white and near-black reads better on the active palette's accent (WCAG contrast >= 4.5 for every bundled palette).
-    function lum(rgb) { var c = rgb.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
-    function sealInk() {
-        if (!stats.blob) return;
-        var tmp = h("i"); tmp.style.color = "var(--darkColor-blue)"; document.body.appendChild(tmp);
-        var mm = /(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(tmp).color); tmp.remove();
-        var fill = mm ? [+mm[1], +mm[2], +mm[3]] : null;
-        if (!fill) return;
-        var l = lum(fill), white = 1.05 / (l + 0.05), black = (l + 0.05) / 0.0546;
-        stats.blob.style.setProperty("--mdx-seal-ink", white >= black ? "#ffffff" : "#0b1620");
     }
 
     // ------------------------------------------------------------------ Meetings card
@@ -171,7 +159,7 @@
         if (meet.sig !== sig || !meet.card) { meet.sig = sig; buildMeetings(ml); }
         var ready = s.helper === "ready";
         meet.card.classList.toggle("mdx-ready", ready);
-        meet.card.querySelector(".mdx-status-text").textContent = ready ? "IPC" : "Local";
+        meet.card.querySelector(".mdx-status-text").textContent = ready ? "MDX IPC" : "Local";
         meet.card.querySelector(".mdx-chip").title = ready ? "MackDex Work Mode IPC is ready" : "Standalone mode: meetings open in this browser only";
         document.body.classList.toggle("mdx-no-meet", s.privacy && s.privacy.meetings === false);
     }
@@ -311,4 +299,20 @@
     window.addEventListener("focus", function () { send("my"); });
     setInterval(function () { if (!document.hidden) send("my"); }, 5000);
     if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) document.documentElement.classList.add("mdx-no-voice");
+
+    // ------------------------------------------------------------------ Shortcuts dock: never vanish silently when the profile list is empty
+    (function () {
+        var box = $("shortcutsContainer"); if (!box) return;
+        function fix() {
+            var real = box.querySelector(".shortcuts:not(.mdx-add-sc)"), add = box.querySelector(".mdx-add-sc");
+            var on = ls("shortcutsCheckboxState") !== "unchecked";
+            if (real || !on) { if (add) add.remove(); return; }
+            if (add) return;
+            var d = h("div", "shortcuts mdx-add-sc", '<a href="#" role="button" aria-label="Add a shortcut" title="Add a shortcut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg></a>');
+            d.querySelector("a").onclick = function (ev) { ev.preventDefault(); var m = $("menuButton"); if (m) m.click(); setTimeout(function () { var e = $("shortcutEditButton"); if (e) e.click(); }, 350); };
+            box.appendChild(d);
+        }
+        if (window.MutationObserver) new MutationObserver(fix).observe(box, { childList: true });
+        setTimeout(fix, 400); setTimeout(fix, 1500);
+    })();
 })();

@@ -166,7 +166,7 @@ class MaterialYouTest {
 
     @Test fun meetingsStripScrollsInsideABoundedBoxAndJoinStaysAbove() {
         val css = text("my-mackdex.css"); val js = text("scripts/my-mackdex.js")
-        val tiles = Regex("""\.mdx-tiles \{[^}]*\}""").find(css)!!.value
+        val tiles = Regex("""(?m)^\.mdx-tiles \{[^}]*\}""").find(css)!!.value
         listOf("flex-wrap: nowrap", "overflow-x: auto", "scrollbar-width: none").forEach { assertTrue(it, tiles.contains(it)) }
         assertTrue(css.contains(".mdx-strip.mdx-more-r"))                      // edge fade only while more items exist
         assertTrue(js.indexOf("class=\"mdx-joinrow\"") < js.indexOf("class=\"mdx-strip\""))   // Join is built before (above) the scrolling strip
@@ -194,6 +194,7 @@ class MaterialYouTest {
         // no hard-coded greys for text/surfaces: everything reads the palette variables
         val pill = Regex("""\.mdx-pill \{[^}]*\}""").find(css)!!.value
         assertTrue(pill.contains("var(--accentLightTint-blue)") && pill.contains("var(--textColorDark-blue)") && pill.contains("border: 0"))
-        assertTrue(js.contains("sealInk"))                                              // seal ink picked for >= 4.5:1 on the accent
+        assertTrue(css.contains("--mdx-seal-fill: color-mix(in srgb, var(--darkColor-blue) 66%, #000)") && !css.contains("mdx-seal-ink"))   // white ink on a darkened accent: >= 4.5:1 in Light and Dark
+        assertTrue(js.contains("MDX IPC") && js.contains("mdx-add-sc") && css.contains("#searchbar .searchIcon:has(.search-dropdown) { margin: 0; top: 50%"))
     }
 }

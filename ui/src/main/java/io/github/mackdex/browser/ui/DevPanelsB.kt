@@ -259,7 +259,7 @@ class SecurityPanel(private val c: DevCtx, private val host: DevHost) : DevCtx.P
         b.addView(c.kv("Mixed content", if (!https) "n/a (page is not HTTPS)" else if (mixed == 0) "None found" else "$mixed insecure sub-resources", if (mixed == 0) c.OK else c.ERR))
         j?.optJSONArray("mixed")?.let { a -> for (i in 0 until minOf(a.length(), 5)) b.addView(c.mono(a.getString(i), c.ERR, 11f)) }
         val csp = j?.optString("csp").orEmpty()
-        b.addView(c.kv("Content-Security-Policy", if (csp == "loading") "Checking…" else if (csp.isEmpty()) "Not set" else csp.take(400), if (csp.isEmpty()) c.WARN else kit.ink))
+        b.addView(c.kv("Content-Security-Policy", if (csp == "loading") "Checking…" else if (csp.isEmpty()) "None (not set)" else csp.take(400), if (csp.isEmpty()) c.WARN else kit.ink))
         j?.optJSONObject("hdrs")?.let { o -> o.keys().asSequence().sorted().forEach { k -> b.addView(c.kv(k, o.getString(k).take(160))) } }
         b.addView(c.h("This site on your device"))
         b.addView(c.kv("Shields", host.shieldsLabel(h))); b.addView(c.kv("Permissions", host.permissionsLabel(h)))

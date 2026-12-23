@@ -95,7 +95,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     private val coordIcon = ImageView(context)
     private val coordDot = View(context).apply { visibility = View.GONE }
     val coordButton = FrameLayout(context).apply {
-        layoutParams = LayoutParams(dp(40), dp(40)); contentDescription = "Copy coordinates"; isFocusable = true; background = pressFeedback(context)
+        layoutParams = LayoutParams(dp(40), dp(40)); contentDescription = "Copy map coordinates. Long-press for formats"; tooltipText = "Copy map coordinates (long-press for formats)"; isFocusable = true; background = pressFeedback(context)
         addView(coordIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         addView(coordDot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply { topMargin = dp(7); rightMargin = dp(8) })
         setOnClickListener { actions.copyCoordinates() }

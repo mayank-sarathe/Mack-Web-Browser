@@ -105,14 +105,18 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
 
     /** [anchor] is the menu button. In the touch layout the toolbar sits at the bottom, so the card opens upward. */
     fun show(host: View, anchor: View, touchLayout: Boolean, maxHeight: Int, bottomOffset: Int) {
-        val w = minOf(kit.dp(320), (host.width * 0.94f).toInt())
+        val w = minOf(kit.dp(320), ((host.width - host.paddingLeft - host.paddingRight) * 0.94f).toInt())
         val card = FrameCard(context, kit).also { it.addView(ScrollView(context).apply { addView(column); isVerticalScrollBarEnabled = false }); it.addView(footer) }
         val pw = PopupWindow(card, w, ViewGroup.LayoutParams.WRAP_CONTENT, true)
         pw.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); pw.elevation = kit.dp(12).toFloat(); pw.isOutsideTouchable = true
         pw.height = ViewGroup.LayoutParams.WRAP_CONTENT
         card.maxHeightPx = maxHeight
         window = pw
-        if (touchLayout) pw.showAtLocation(host, Gravity.BOTTOM or Gravity.END, kit.dp(8), bottomOffset + kit.dp(4))
+        if (touchLayout) {
+            // Anchor from the browser view's own left edge, not the window's right edge: a side navigation rail (3-button nav in a rotated phone) would otherwise push the card off-screen.
+            val at = IntArray(2); host.getLocationOnScreen(at)
+            pw.showAtLocation(host, Gravity.BOTTOM or Gravity.START, (at[0] + host.width - host.paddingRight - w - kit.dp(8)).coerceAtLeast(at[0] + host.paddingLeft), bottomOffset + kit.dp(4))
+        }
         else pw.showAsDropDown(anchor, 0, kit.dp(4), Gravity.END)
     }
 
@@ -201,7 +205,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
                     background = kit.ripple(null, kit.dp(12)); isClickable = true; isFocusable = true; contentDescription = svc.label
                     setOnClickListener { dismiss(); act.onTile("url:${svc.url}") }
                 }
-                cell.addView(android.widget.ImageView(context).apply { setImageDrawable(ServiceGlyphs.icon(svc.id, svc.color)) }, LinearLayout.LayoutParams(kit.dp(34), kit.dp(34)))
+                cell.addView(android.widget.ImageView(context).apply { setImageDrawable(ServiceGlyphs.brand(context, svc.id, svc.color)) }, LinearLayout.LayoutParams(kit.dp(34), kit.dp(34)))
                 cell.addView(kit.text(svc.label, 11f, kit.ink, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, kit.dp(3), 0, 0) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 r.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
@@ -237,10 +241,15 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
             background = kit.shape(kit.surfaceCanvas, kit.popRadius, kit.line); clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             addView(scroll)
         }
-        val pw = PopupWindow(card, io.github.mackdex.browser.engine.ProfileCardSizing.width(host.width, kit.dp(400)), ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        val cardWidth = io.github.mackdex.browser.engine.ProfileCardSizing.width(host.width - host.paddingLeft - host.paddingRight, kit.dp(400))
+        val pw = PopupWindow(card, cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true)
         pw.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); pw.elevation = kit.dp(16).toFloat(); pw.isOutsideTouchable = true
         window = pw
-        if (touchLayout) pw.showAtLocation(host, Gravity.BOTTOM or Gravity.END, kit.dp(8), bottomOffset + kit.dp(4))
+        if (touchLayout) {
+            // Anchor from the browser view's own left edge, not the window's right edge: a side navigation rail (3-button nav in a rotated phone) would otherwise push the card off-screen.
+            val at = IntArray(2); host.getLocationOnScreen(at)
+            pw.showAtLocation(host, Gravity.BOTTOM or Gravity.START, (at[0] + host.width - host.paddingRight - cardWidth - kit.dp(8)).coerceAtLeast(at[0] + host.paddingLeft), bottomOffset + kit.dp(4))
+        }
         else pw.showAsDropDown(anchor, 0, kit.dp(4), Gravity.END)
         kit.animateIn(card, !touchLayout)
     }

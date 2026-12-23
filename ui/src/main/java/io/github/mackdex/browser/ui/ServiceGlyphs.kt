@@ -8,7 +8,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.PathParser
 
-/** Vector glyphs (24 x 24 path data, Material icon geometry) for the profile card's Google grid, bundled so nothing is fetched to draw them. */
+/** The profile card's Google grid: full-colour bundled brand marks (nothing is fetched); [paths] keeps a plain vector fallback per service. */
 object ServiceGlyphs {
     val paths: Map<String, String> = mapOf(
         "account" to "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
@@ -26,6 +26,12 @@ object ServiceGlyphs {
         "photos" to "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
         "translate" to "M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z",
     )
+
+    /** The service's full-colour brand mark (bundled `gsvc_<id>.png`, 192 px, same optical padding for every tile); the plain disc below is only a fallback. */
+    fun brand(context: android.content.Context, id: String, color: Int): Drawable {
+        val res = context.resources.getIdentifier("gsvc_$id", "drawable", context.packageName)
+        return if (res != 0) androidx.core.content.res.ResourcesCompat.getDrawable(context.resources, res, null)?.also { (it as? android.graphics.drawable.BitmapDrawable)?.paint?.isFilterBitmap = true } ?: icon(id, color) else icon(id, color)
+    }
 
     /** A brand-coloured disc with the service's white glyph, drawn at any size. */
     fun icon(id: String, color: Int): Drawable = object : Drawable() {

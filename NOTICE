@@ -46,3 +46,8 @@ random wallpapers (picsum.photos), Google Fonts and the Google/Chrome favicon se
 icons now come from the browser. The upstream README, manifests, docs and build tools are not included.
 Layout slots #mackdexStatsSlot and #mackdexMeetingsSlot are left empty for later parts.
 Because this code is GPL-3.0 and so is MackDex Browser, the combined work stays GPL-3.0.
+
+Google service marks (profile card)
+The 14 icons in the profile card's "Google services" grid (ui/src/main/res/drawable-nodpi/gsvc_*.png) are the services' brand marks, rendered from the
+publicly distributed SVG logos (Wikimedia Commons). They are trademarks of Google LLC, used only to identify the services they open (nominative use);
+they are NOT covered by this project's GPL-3 licence and imply no affiliation or endorsement.

@@ -53,6 +53,16 @@ class ShareFlowTest {
         assertEquals(ShareFlow.Phase.IDLE, f.phase); assertEquals(null, f.source); assertFalse(f.fellBack)
     }
 
+    @Test fun fallbackShareTearsDownCleanlyAndTheNextShareStartsOverOnMackdex() {
+        val f = flow(); f.consented(true, true)
+        assertEquals(ShareFlow.Next.FALLBACK, f.onUnavailable()); assertEquals(SourceKind.STANDALONE, f.source); assertTrue(f.fellBack)
+        f.opened(); assertEquals(ShareFlow.Phase.SHARING, f.phase)
+        assertFalse("no second share while one runs", f.asked())
+        f.end()
+        assertEquals(ShareFlow.Phase.IDLE, f.phase); assertEquals(null, f.source); assertFalse(f.fellBack)
+        assertTrue(f.asked()); assertEquals(SourceKind.MACKDEX, f.consented(true, true))
+    }
+
     @Test fun fitKeepsAspectAndEvenSize() {
         assertEquals(Pair(1280, 800), ProjectionService.fit(2560, 1600, 1280, 800))
         assertEquals(Pair(368, 800), ProjectionService.fit(1080, 2340, 1280, 800))

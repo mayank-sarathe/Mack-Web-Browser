@@ -117,5 +117,14 @@ class ProfileRepositoryTest {
     @Test fun everyCatalogServiceHasABundledGlyph() {
         io.github.mackdex.browser.engine.GoogleServices.all.forEach { assertNotNull(it.id, ServiceGlyphs.paths[it.id]) }
         assertEquals(io.github.mackdex.browser.engine.GoogleServices.all.size, ServiceGlyphs.paths.size)
+        val dir = java.io.File("src/main/res/drawable-nodpi")
+        io.github.mackdex.browser.engine.GoogleServices.all.forEach { assertTrue("brand mark for " + it.id, java.io.File(dir, "gsvc_" + it.id + ".png").length() > 1000) }
     }
+}
+
+class DevAgentRecorderTest {
+    private val js = java.io.File("src/main/res/raw/devagent.js").readText()
+    @Test fun typedTextIsCapturedLiveNotOnlyOnBlur() { assertTrue(js.contains("['click', 'change', 'input']")); assertTrue(js.contains("e.type === 'input'")) }
+    @Test fun passwordValuesAreNeverRecordedOrReplayed() { assertTrue(js.contains("isSecret(el) ? ''")); assertTrue(js.contains("password (not recorded)")); assertTrue(js.contains("return 'skip'")) }
+    @Test fun cspCheckRunsOnceSoAnEmptyPolicyResolves() { assertTrue(js.contains("A.st.csp === undefined")) }
 }

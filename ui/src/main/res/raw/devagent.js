@@ -121,7 +121,7 @@ A.prettyOf = function(u){ var e = A.src[u]; if (!e || e.s !== 'ok') return 'null
 
 // ---- security ----
 A.sec = function(){ var mixed = []; if (location.protocol === 'https:') performance.getEntriesByType('resource').forEach(function(e){ if (e.name.indexOf('http://') === 0) mixed.push(e.name) });
-  if (!A.st.csp) { A.st.csp = 'loading'; fetch(location.href, {method:'HEAD', cache:'no-store'}).then(function(r){ A.st.csp = r.headers.get('content-security-policy') || ''; A.st.hdrs = {}; r.headers.forEach(function(v, k){ if (/strict-transport|x-frame|x-content-type|referrer-policy|permissions-policy|cross-origin/.test(k)) A.st.hdrs[k] = v }) }).catch(function(){ A.st.csp = '(unavailable)' }) }
+  if (A.st.csp === undefined) { A.st.csp = 'loading'; fetch(location.href, {method:'HEAD', cache:'no-store'}).then(function(r){ A.st.csp = r.headers.get('content-security-policy') || ''; A.st.hdrs = {}; r.headers.forEach(function(v, k){ if (/strict-transport|x-frame|x-content-type|referrer-policy|permissions-policy|cross-origin/.test(k)) A.st.hdrs[k] = v }) }).catch(function(){ A.st.csp = '(unavailable)' }) }
   return JSON.stringify({proto:location.protocol, mixed:mixed.slice(0, 20), csp:A.st.csp || '', hdrs:A.st.hdrs || {}}) };
 
 // ---- lighthouse facts ----
@@ -153,14 +153,22 @@ function selOf(el){ if (!el || el.nodeType !== 1) return ''; if (el.id && docume
   var nm = el.getAttribute('name'); if (nm) { var s1 = el.tagName.toLowerCase() + '[name="' + nm + '"]'; if (document.querySelectorAll(s1).length === 1) return s1 }
   var p = [], n = el; while (n && n.nodeType === 1 && n !== document.body && p.length < 5) { var tag = n.tagName.toLowerCase(), sib = n.parentElement ? Array.prototype.filter.call(n.parentElement.children, function(c){ return c.tagName === n.tagName }) : [n]; p.unshift(sib.length > 1 ? tag + ':nth-of-type(' + (sib.indexOf(n) + 1) + ')' : tag); n = n.parentElement } return p.join(' > ') }
 A.sel = selOf;
+function isSecret(el){ return !!el && el.tagName === 'INPUT' && /^(password)$/i.test(el.type || '') }
+A.isSecret = isSecret;
 function rl(e){ if (!A.rec.on) return; var el = e.target; if (!el || (el.getAttribute && el.getAttribute('data-mdx'))) return;
-  if (e.type === 'click') A.rec.steps.push({k:'click', s:selOf(el), t:trunc((el.innerText || el.value || '').trim(), 40)});
-  else if (e.type === 'change') { if (el.tagName === 'SELECT') A.rec.steps.push({k:'select', s:selOf(el), v:el.value}); else if (el.type === 'checkbox' || el.type === 'radio') A.rec.steps.push({k:'click', s:selOf(el), t:''}); else A.rec.steps.push({k:'type', s:selOf(el), v:el.value}) } }
-['click', 'change'].forEach(function(t){ document.addEventListener(t, rl, true) });
+  var st = A.rec.steps, last = st[st.length - 1];
+  if (e.type === 'click') st.push({k:'click', s:selOf(el), t:trunc((el.innerText || el.value || '').trim(), 40)});
+  else if (e.type === 'input') { if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio' || el.type === 'file') return;
+    var sel = selOf(el), v = isSecret(el) ? '' : String(el.value == null ? (el.isContentEditable ? el.textContent : '') : el.value);
+    var step = {k:'type', s:sel, v:v, t:isSecret(el) ? 'password (not recorded)' : ''};
+    if (last && last.k === 'type' && last.s === sel) st[st.length - 1] = step; else st.push(step) }
+  else if (e.type === 'change') { if (el.tagName === 'SELECT') st.push({k:'select', s:selOf(el), v:el.value}); else if (el.type === 'checkbox' || el.type === 'radio') st.push({k:'click', s:selOf(el), t:''});
+    else { var sel2 = selOf(el), step2 = {k:'type', s:sel2, v:isSecret(el) ? '' : el.value, t:isSecret(el) ? 'password (not recorded)' : ''}; if (last && last.k === 'type' && last.s === sel2) st[st.length - 1] = step2; else st.push(step2) } } }
+['click', 'change', 'input'].forEach(function(t){ document.addEventListener(t, rl, true) });
 A.recStart = function(){ A.rec.on = true; A.rec.steps = []; return 'on' }; A.recStop = function(){ A.rec.on = false; return 'off' };
 A.recGet = function(){ return JSON.stringify({on:A.rec.on, steps:A.rec.steps}) }; A.recPush = function(s){ A.rec.steps.push(s); return 'ok' };
 A.play = function(s){ var el = s.s ? document.querySelector(s.s) : null; if (!el) return 'missing'; el.scrollIntoView({block:'center'}); hl(el); setTimeout(function(){ hl(null) }, 500);
-  if (s.k === 'click') { el.click(); return 'ok' } if (s.k === 'type' || s.k === 'select') { el.focus(); el.value = s.v; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true})); return 'ok' } return 'skip' };
+  if (s.k === 'click') { el.click(); return 'ok' } if (s.k === 'type' && el.tagName === 'INPUT' && /^password$/i.test(el.type || '') && !s.v) return 'skip'; if (s.k === 'type' || s.k === 'select') { el.focus(); el.value = s.v; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true})); return 'ok' } return 'skip' };
 
 // ---- sensors / device ----
 A.geo = function(g){ A.cfg.geo = g; if (!g) return 'off';

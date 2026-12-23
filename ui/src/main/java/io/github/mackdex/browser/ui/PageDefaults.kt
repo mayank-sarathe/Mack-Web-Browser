@@ -10,11 +10,12 @@ class PageDefaults(private val prefs: SharedPreferences, private val model: Tabs
     var zoom = prefs.getInt(PrefKeys.ZOOM, 100)
         private set
 
-    fun setDesktopMode(enabled: Boolean) {
+    /** [reload] false is for an automatic orientation change: the page keeps its scroll position and the new flavour applies to the next load. */
+    fun setDesktopMode(enabled: Boolean, reload: Boolean = true) {
         desktopMode = enabled
         prefs.edit { putBoolean(PrefKeys.DESKTOP, enabled) }
         model.tabs.forEach { it.setDesktopMode(enabled) }
-        model.current?.reload()
+        if (reload) model.current?.reload()
         signals.refreshToolbar()
     }
 

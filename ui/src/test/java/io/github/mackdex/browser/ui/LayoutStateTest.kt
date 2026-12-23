@@ -14,10 +14,16 @@ class LayoutStateTest {
         assertEquals(ChromeMode.TOUCH, s.mode); assertFalse(s.canSplit)
     }
 
-    @Test fun portraitWithMouseOrKeyboardOrMackDexIsDesktop() {
-        assertEquals(ChromeMode.DESKTOP, st(412f, 915f, pointer = true).mode)
-        assertEquals(ChromeMode.DESKTOP, st(412f, 915f, keyboard = true).mode)
-        assertEquals(ChromeMode.DESKTOP, st(412f, 915f, mackdex = true).mode)
+    @Test fun automaticIgnoresInputDevicesAndFollowsOrientation() {
+        assertEquals(ChromeMode.TOUCH, st(412f, 915f, pointer = true).mode)
+        assertEquals(ChromeMode.TOUCH, st(412f, 915f, keyboard = true, mackdex = true).mode)
+        assertEquals(ChromeMode.DESKTOP, st(1280f, 800f).mode)
+    }
+
+    @Test fun orientationLockWinsOverGeometryOnlyOnAutomatic() {
+        val land = io.github.mackdex.browser.engine.OrientationLock.LANDSCAPE
+        assertEquals(ChromeMode.DESKTOP, LayoutState(412f, 915f, true, false, false, false, false, false, ModeChoice.AUTO, land).mode)
+        assertEquals(ChromeMode.TOUCH, LayoutState(412f, 915f, true, false, false, false, false, false, ModeChoice.TOUCH, land).mode)
     }
 
     @Test fun narrowLandscapeIsDesktop() {

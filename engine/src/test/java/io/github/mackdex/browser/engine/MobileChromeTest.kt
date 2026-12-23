@@ -5,8 +5,8 @@ import org.junit.Test
 
 class AddressBarPositionTest {
     @Test fun defaultsToBottomAndParsesSavedNames() {
-        assertEquals(AddressBarPosition.BOTTOM, AddressBarPosition.parse(null))
-        assertEquals(AddressBarPosition.BOTTOM, AddressBarPosition.parse("nonsense"))
+        assertEquals(AddressBarPosition.SPLIT, AddressBarPosition.parse(null))
+        assertEquals(AddressBarPosition.SPLIT, AddressBarPosition.parse("nonsense")); assertEquals(AddressBarPosition.BOTTOM, AddressBarPosition.parse("BOTTOM"))
         assertEquals(AddressBarPosition.TOP, AddressBarPosition.parse("TOP"))
         for (p in AddressBarPosition.entries) assertEquals(p, AddressBarPosition.parse(p.name)) // what LayoutPrefs saves reads back
     }
@@ -59,8 +59,8 @@ class MobileMenuModelTest {
         val ids = MobileTile.entries.map { it.name }
         assertEquals(ids.size, ids.toSet().size)
         for (t in listOf("NEW_TAB", "GUEST", "HISTORY", "DOWNLOADS", "BOOKMARKS", "FIND", "DESKTOP_SITE", "SCREENSHOT", "PRINT", "SHIELDS", "CUSTOMIZE", "SETTINGS")) assertTrue(t, t in ids)
-        assertTrue(MobileTile.rows.all { it.size == MobileTile.COLUMNS })
-        assertEquals(3, MobileTile.rows.size)
+        assertTrue(MobileTile.rows.dropLast(1).all { it.size == MobileTile.COLUMNS }); assertTrue(MobileTile.rows.last().size <= MobileTile.COLUMNS)
+        assertEquals(4, MobileTile.rows.size)
     }
     @Test fun utilityRowAndTabPillCoverTheSpec() {
         assertEquals(listOf("BACK", "FORWARD", "RELOAD", "BOOKMARK", "SHARE", "SUPPORT"), MobileUtility.entries.map { it.name })

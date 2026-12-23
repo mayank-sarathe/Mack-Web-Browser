@@ -2,11 +2,12 @@ package io.github.mackdex.browser.engine
 
 /** Where the phone layout puts its address bar. Bottom is the thumb zone and the default; Top is the classic place. */
 enum class AddressBarPosition(val label: String) {
-    BOTTOM("Bottom"), TOP("Top");
+    /** Top pill address bar plus a five-button bottom navigation bar (the phone default). */
+    SPLIT("Split"), BOTTOM("Bottom"), TOP("Top");
 
     companion object {
-        /** The saved name, or [BOTTOM] for anything missing or unknown. */
-        fun parse(name: String?) = entries.firstOrNull { it.name == name } ?: BOTTOM
+        /** The saved name, or [SPLIT] for anything missing or unknown. */
+        fun parse(name: String?) = entries.firstOrNull { it.name == name } ?: SPLIT
     }
 }
 
@@ -49,7 +50,8 @@ enum class MobileUtility(val label: String, val icon: String) {
 enum class MobileTile(val label: String, val icon: String) {
     NEW_TAB("New tab", "tab"), GUEST("Guest", "private"), HISTORY("History", "history"), DOWNLOADS("Downloads", "download"),
     BOOKMARKS("Bookmarks", "star"), FIND("Find in page", "find"), DESKTOP_SITE("Desktop site", "layout"), SCREENSHOT("Screenshot", "camera"),
-    PRINT("Print / PDF", "print"), SHIELDS("Shields", "shield"), CUSTOMIZE("Customize", "palette"), SETTINGS("Settings", "settings");
+    PRINT("Print / PDF", "print"), SHIELDS("Shields", "shield"), CUSTOMIZE("Customize", "palette"), SETTINGS("Settings", "settings"),
+    ZOOM("Zoom", "zoomIn"), THEME("Theme", "private");
 
     companion object {
         const val COLUMNS = 4

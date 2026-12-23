@@ -139,6 +139,8 @@ class MobileMenuSheet(
                 MobileTile.SHIELDS -> panels.showShields()
                 MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
                 MobileTile.SETTINGS -> overlays.openSettings(null)
+                MobileTile.ZOOM -> if (defaults.zoom >= 150) defaults.setZoom(100) else defaults.stepZoom(+1)
+                MobileTile.THEME -> theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size])
             }
         }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
     }

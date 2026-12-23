@@ -347,7 +347,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("chrome mode automatic touch desktop") {
                 block("Interface", kit.segmented(ModeChoice.entries.map { it.label.substringBefore(" (") }, host.modeChoice.ordinal) { host.modeChoice = ModeChoice.entries[it]; refresh() }).also { b ->
-                    b.addView(kit.text("Automatic follows the window: portrait with only a touchscreen gets the phone layout, anything else gets the desktop layout.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    b.addView(kit.text("Automatic follows the orientation: portrait gets the phone layout, landscape gets the desktop layout. The button at the top right of the toolbar switches between them (long press it to return to automatic).", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("layout style macos windows chromeos bar_dock centered classic shelf theme") {
@@ -357,7 +357,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("address bar position bottom top phone touch thumb") {
                 block("Address bar position", kit.segmented(io.github.mackdex.browser.engine.AddressBarPosition.entries.map { it.label }, host.addressBar.ordinal) { host.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.entries[it] }).also { b ->
-                    b.addView(kit.text("Where the phone (Touch) layout puts the address bar. Bottom is in thumb reach. The desktop layout always keeps it on top.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    b.addView(kit.text("Split puts the address bar on top and five navigation buttons at the bottom. Bottom and Top keep one single bar. The desktop layout always keeps it on top.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("bookmarks bar favorites toolbar show hide new tab ctrl shift b") {

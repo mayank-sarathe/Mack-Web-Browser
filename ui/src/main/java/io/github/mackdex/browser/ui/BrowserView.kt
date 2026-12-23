@@ -61,7 +61,18 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         setOnClickListener { setChromeFullscreen(false) }
     }
     /** Phone chrome: the address bar slides away while a page is read, and the bottom-sheet ⋮ menu (both Touch layout only). */
-    private val mobile = MobileChrome(model, toolbar.bar, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
+    private val navBar = MobileBottomNavBar(context, theme, object : MobileNavActions {
+        override fun home() { c.pageActions.goHome() }
+        override fun bookmarks() { c.internal.open(io.github.mackdex.browser.engine.InternalPage.BOOKMARKS) }
+        override fun bookmarkPage() { c.pageActions.toggleBookmark() }
+        override fun search() { focusOmnibox() }
+        override fun tabs() { toggleSwitcher() }
+        override fun tabsQuickMenu(anchor: View) { this@BrowserView.tabsQuickMenu(anchor) }
+        override fun menu(anchor: View) { this@BrowserView.menu(anchor) }
+    })
+    /** Split phone layout: top pill bar plus the bottom navigation bar. */
+    private var splitLayout = false
+    private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackdex.browser.engine.DownloadState.RUNNING || it.state == io.github.mackdex.browser.engine.DownloadState.QUEUED } }
     private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.switcher.toggle { c.sidebar.hide() } })
     private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
@@ -81,6 +92,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
         c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
         overlays.touchProbe = { appliedMode == ChromeMode.TOUCH }
+        c.orientation.start()
     }
 
     /** Second half of construction, after the composition root has closed its cycles. */
@@ -297,7 +309,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Hides the tab strip and toolbar and the system bars. Esc or the pill brings them back. */
     override fun setChromeFullscreen(on: Boolean) {
         chromeFs = on
-        toolbar.bar.isVisible = !on; exitFullscreen.isVisible = on
+        toolbar.bar.isVisible = !on; navBar.bar.isVisible = !on && splitLayout; exitFullscreen.isVisible = on
         host.setFullscreen(on)
         applyLayout()
     }
@@ -310,7 +322,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun reloadOrStop() { model.current?.let { if (it.progress in 1..99) it.stop() else it.reload() } }
     override fun home() { c.pageActions.goHome() }
     override fun shields() { c.sitePanels.showShields() }
-    override fun toggleDesktop() { c.defaults.setDesktopMode(!c.defaults.desktopMode); signals.toast(if (c.defaults.desktopMode) "Desktop site on" else "Desktop site off") }
+    override fun toggleOrientation() { c.orientation.switchMode(mobileNow = appliedMode == ChromeMode.TOUCH) }
+    override fun restoreAutomaticOrientation() { c.orientation.restoreAutomatic() }
+
+    /** Bottom bar Search button: the address bar takes focus and the keyboard opens. */
+    private fun focusOmnibox() {
+        val e = c.omnibox.omnibox
+        mobile.resetBars()
+        if (c.switcher.isVisible) c.switcher.hide()
+        e.requestFocus()
+        post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }
+    }
     override fun toggleSwitcher() { c.switcher.toggle { c.sidebar.hide() } }
     override fun toggleSidebar() { c.switcher.hide(); c.sidebar.toggle() }
     override fun about() { overlays.openAbout() }
@@ -403,7 +425,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private fun refreshStrip() {
-        toolbar.setTabCount(model.size)
+        toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
         c.strip.clear(); c.verticalTabs.clear()
         if (layoutPrefs.verticalTabs && appliedMode == ChromeMode.DESKTOP) c.verticalTabs.render() else c.strip.render(width)
     }
@@ -412,7 +434,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun restyleAll() {
         val k = kit
         c.pages.setBackgroundColor(style.pageBg); body.setBackgroundColor(style.pageBg)
-        toolbar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle()
+        toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle()
         model.tabs.forEach { it.setDarkTheme(theme.dark) }
         // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
         if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html()) }
@@ -447,17 +469,28 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         override fun onInputDeviceChanged(deviceId: Int) { post { applyLayout() } }
     }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); (context.getSystemService(Context.INPUT_SERVICE) as InputManager).registerInputDeviceListener(inputListener, ui) }
-    override fun onDetachedFromWindow() { (context.getSystemService(Context.INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(inputListener); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { c.orientation.stop(); (context.getSystemService(Context.INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(inputListener); super.onDetachedFromWindow() }
 
     override fun applyLayout() {
         if (width == 0 || height == 0) return
-        val st = LayoutResolver.resolve(this, fromMackDex, layoutPrefs.modeChoice)
+        val st = LayoutResolver.resolve(this, fromMackDex, layoutPrefs.modeChoice, c.orientation.lock)
         layout = st
         theme.setLayout(if (layoutPrefs.styleChoice != LayoutStyle.AUTO) layoutPrefs.styleChoice else mackdexStyle)
-        val barTop = st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.TOP
-        if (st.mode != appliedMode || barTop != toolbar.barOnTop) { appliedMode = st.mode; toolbar.barOnTop = barTop; mobile.barOnTop = barTop; arrangeChromeNow(); c.newTab.pushAll(model.tabs) }
+        val split = st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.SPLIT
+        val barTop = split || (st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.TOP)
+        if (st.mode != appliedMode || barTop != toolbar.barOnTop || split != splitLayout) {
+            val first = appliedMode == null
+            val flipped = !first && st.mode != appliedMode
+            appliedMode = st.mode; splitLayout = split; toolbar.barOnTop = barTop
+            mobile.resetBars(); arrangeChromeNow(); c.newTab.pushAll(model.tabs)
+            // Turning the device (Automatic): the site flavour follows the chrome, without reloading the page you are reading.
+            if (flipped && layoutPrefs.modeChoice == ModeChoice.AUTO) {
+                val want = io.github.mackdex.browser.engine.OrientationModePolicy.desktopSiteFor(st.mode == ChromeMode.TOUCH)
+                if (c.defaults.desktopMode != want) c.defaults.setDesktopMode(want, reload = false)
+            }
+        }
         if (model.split != null && !st.canSplit) model.split = null
-        toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH)
+        toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH, split)
         applyStyleViews()
         c.verticalTabs.lastState = st
         val vw = c.verticalTabs.widthPx(st)
@@ -469,12 +502,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         refreshStrip(); c.split.layout(); refreshToolbar(false)
         if (c.media.state.inPip) hidePipChrome()
         updateBookmarksBar(false)
-        if (customView != null) { strip.scroll.isVisible = false; toolbar.bar.isVisible = false; c.findBar.view.isVisible = false } // full-screen video owns the window
+        if (customView != null) { strip.scroll.isVisible = false; toolbar.bar.isVisible = false; navBar.bar.isVisible = false; c.findBar.view.isVisible = false } // full-screen video owns the window
     }
 
     // ---- Picture-in-Picture: only the video is left, then the chrome comes back ----
     private val pipSaved = HashMap<View, Int>()
-    private val pipChromeViews get() = listOf(c.strip.scroll, toolbar.bar, c.verticalTabs.scroll, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, c.bookmarksBar.view, pipButton) + overlays.views.map { it.first }
+    private val pipChromeViews get() = listOf(c.strip.scroll, toolbar.bar, c.verticalTabs.scroll, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton) + overlays.views.map { it.first }
 
     private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
 
@@ -514,7 +547,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             addView(c.findBar.view, LayoutParams(mp, dp(44)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
             addView(bodyRow, LayoutParams(mp, 0, 1f))
-            if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
+            if (splitLayout) addView(navBar.bar, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
+            else if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
         }
         mobile.setEnabled(mode == ChromeMode.TOUCH)
     }

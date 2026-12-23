@@ -68,6 +68,11 @@ class OmniboxController(
             if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { if (!activateSelected()) submit(); true } else false
         }
     }
+    /** Phone split layout: the engine logo leads the pill while searching (tap to switch engines) and the hint names the engine. */
+    var engineLeading = false
+        set(v) { if (field != v) { field = v; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
+    private var leadingSearching = false
+    private fun defaultHint() = if (engineLeading) "Search ${search.default.name} or type URL" else "Search or enter address"
     private var chipEngine: SearchEngine? = null
     private val engineChip = TextView(context).apply {
         visibility = View.GONE; textSize = 12f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER
@@ -96,7 +101,7 @@ class OmniboxController(
     }
 
     init {
-        security.setOnClickListener { host.showSitePanel() }
+        security.setOnClickListener { if (engineLeading && leadingSearching) showEnginePicker(it) else host.showSitePanel() }
         omnibox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
@@ -176,14 +181,18 @@ class OmniboxController(
         val searching = blank || (userEditing && omniFocused)
         val secure = UrlPolicy.isSecure(tab.url) && !tab.isErrorPage
         security.isVisible = searching || !internal
-        if (searching) {
+        leadingSearching = searching
+        if (searching && engineLeading) {
+            val d = search.default
+            security.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search engine: ${d.name}. Tap to change."
+        } else if (searching) {
             security.setImageDrawable(Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search"
         } else {
             security.setImageResource(if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open)
             security.contentDescription = if (secure) "Secure connection (HTTPS)" else "Not secure or unavailable"
             security.setColorFilter(if (secure) kit.ok else kit.warn)
         }
-        engineButton.isVisible = searching || omniFocused
+        engineButton.isVisible = (searching || omniFocused) && !engineLeading
     }
 
     private fun submit() {
@@ -206,13 +215,15 @@ class OmniboxController(
             engineChip.text = "${e.name} \u00B7 ${e.keyword}"; engineChip.setTextColor(kit.ink); engineChip.background = kit.shape(kit.surfacePill, dp(13)); omnibox.hint = "Search ${e.name}"
             engineChip.compoundDrawablePadding = dp(6)
             kit.engineDrawable(e)?.let { d -> d.setBounds(0, 0, dp(18), dp(18)); engineChip.setCompoundDrawablesRelative(d, null, null, null) } ?: engineChip.setCompoundDrawablesRelative(null, null, null, null)
-        } else omnibox.hint = "Search or enter address"
+        } else omnibox.hint = defaultHint()
         engineChip.setOnClickListener { setChip(null) }
     }
 
     fun refreshEngineUi() {
         val d = search.default
         engineButton.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineButton.contentDescription = "Search engine: ${d.name}"
+        if (chipEngine == null) omnibox.hint = defaultHint()
+        host.currentTab?.let { applyLeading(it) }
         host.currentTab?.takeIf { it.url == UrlPolicy.BLANK }?.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "engine").put("engine", engineJson()).toString())
     }
 

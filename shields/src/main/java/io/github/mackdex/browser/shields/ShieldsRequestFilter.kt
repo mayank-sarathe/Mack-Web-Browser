@@ -17,6 +17,8 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     private val stats = context.getSharedPreferences("shield_stats", Context.MODE_PRIVATE)
     private val today = AtomicInteger(if (stats.getString("day", "") == day()) stats.getInt("count", 0) else 0)
     private var lastSave = 0L
+    /** Called for every request adblock-rust really blocked (any thread), with the tab that made it. */
+    @Volatile var onBlocked: ((tabId: Int) -> Unit)? = null
 
     private fun day() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
 
@@ -61,7 +63,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (!third || isMeetingHost(host)) return false
         if (sites.ssoProtection && SsoAllowlist.covers(url, sourceUrl)) return false
         val hit = engine.matches(url, host, pageHost, third, mode == ShieldsMode.STRICT)
-        if (hit) { android.util.Log.d("MackDexShields", "blocked $url (page $pageHost)"); blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday() }
+        if (hit) { android.util.Log.d("MackDexShields", "blocked $url (page $pageHost)"); blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday(); onBlocked?.invoke(tabId) }
         return hit
     }
 

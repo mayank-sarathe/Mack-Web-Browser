@@ -102,6 +102,33 @@
   :root.m .bgo{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
   :root.m #styles{grid-template-columns:repeat(3,1fr)}
   :root.m #uis button,:root.m #styles button,:root.m #bars button,:root.m #abars button,:root.m #modes button{height:48px}
+
+  /* ---- phone Start Page: frosted glass cards over the full-bleed backdrop (desktop never sees these rules) ---- */
+  :root{--glass:rgba(255,255,255,.58);--gline:rgba(255,255,255,.7);--gshadow:0 4px 18px rgba(20,30,60,.10);--coral:#d8402f;--blue:#1f5fe0}
+  :root.dk{--glass:rgba(24,30,46,.52);--gline:rgba(255,255,255,.14);--gshadow:0 4px 18px rgba(0,0,0,.35);--coral:#ff7a6b;--blue:#7aa7ff}
+  .card{display:contents} .pcard{display:none} :root:not(.m) .dsk-only{display:none}
+  :root.m main{display:flex;flex-direction:column;max-width:560px} :root.m form.search{width:100%;max-width:none}
+  :root.m .card{display:block;order:3;margin:12px 0 0;padding:12px 10px 10px;border-radius:16px;border:1px solid var(--gline);background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--gshadow)}
+  :root.m .card h3{margin:2px 6px 8px}
+  :root.m .brand,:root.m form.search,:root.m .sub{order:0}
+  :root.m .pcard{display:block;order:1} :root.m .scard{order:2} :root.m .mcard{order:3} :root.m .fcard{order:4}
+  :root.m .dsk{display:none}
+  :root.m a.tile{background:transparent;border-color:transparent;box-shadow:none}
+  :root.m .sct .ico{border-radius:50%} :root.m .sct.add .ico{background:transparent}
+  :root.m .sct{width:100%;max-width:92px;margin:0 auto;justify-self:center;position:relative}
+  :root.m .sct .more{right:2px;top:0}
+  .ph{display:flex;align-items:center;gap:8px;margin:0 4px 10px;font-size:13px;font-weight:650}
+  .ph svg{width:20px;height:20px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ph .eye{margin-left:auto;width:36px;height:36px;padding:0;border:0;border-radius:18px;background:transparent;display:flex;align-items:center;justify-content:center}
+  .ph .eye svg{stroke:var(--mute);width:21px;height:21px}
+  .pcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+  .pcols b{display:block;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pcols span{display:block;font-size:11px;color:var(--mute);line-height:1.25;margin-top:2px}
+  #p1{color:var(--coral)} #p2{color:var(--blue)} #p3{color:var(--ink)}
+  .phid{color:var(--mute);font-size:12.5px;padding:2px 6px 6px}
+  .tip{display:flex;align-items:center;gap:6px;margin:8px 4px 0;padding:4px 4px 4px 12px;border-radius:99px;background:rgba(128,128,128,.14);font-size:12px;color:var(--mute)}
+  .tip button{margin-left:auto;width:32px;height:32px;padding:0;border:0;border-radius:16px;background:transparent;color:var(--mute);font-size:14px}
+  :root.m #cust{bottom:calc(14px + env(safe-area-inset-bottom))}
 </style></head>
 <body>
 <div id="bgl" aria-hidden="true"></div><main>
@@ -109,10 +136,14 @@
   <form class="search" id="sf"><button type="button" class="eng" id="eng" title="Search engine" style="display:none"></button><input id="q" type="text" inputmode="url" placeholder="Search or enter address" autocomplete="off" autocapitalize="off"><svg class="mg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13 M15.5 15.5L20 20"/></svg></form>
   <p class="sub">Private by default. Links from Meet, Teams, Zoom and the rest open here.</p>
 
-  <h3>Shortcuts</h3>
+  <section class="card pcard" id="pcard"><div class="ph"><svg viewBox="0 0 24 24"><path d="M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span>Privacy stats</span><button type="button" class="eye" id="eye" aria-label="Hide privacy stats"></button></div>
+    <div class="pcols" id="pcols"><div><b id="p1">0</b><span>Trackers &amp; ads blocked</span></div><div><b id="p2">0 KB</b><span>Est. data saved</span></div><div><b id="p3">0 s</b><span>Est. time saved</span></div></div>
+    <div class="phid" id="phid" style="display:none">Privacy stats are hidden. Tap the eye to show them.</div></section>
+  <section class="card scard"><h3>Shortcuts</h3>
   <div class="sc" id="sc"></div>
+  <div class="tip dsk-only" id="tip"><span>Long-press an icon to edit or remove</span><button type="button" id="tipx" aria-label="Dismiss tip">&#x2715;</button></div></section>
 
-  <h3>Meetings</h3>
+  <section class="card mcard" id="mcard"><h3>Meetings</h3>
   <div class="grid">
     <a class="tile" href="https://meet.google.com/new"><div class="ico br">{{mark:meet}}</div><b>Google Meet</b><span>New meeting</span></a>
     <a class="tile" href="https://teams.microsoft.com/"><div class="ico br">{{mark:teams}}</div><b>Teams</b><span>teams.microsoft.com</span></a>
@@ -121,17 +152,17 @@
     <a class="tile" href="https://meeting.zoho.in/"><div class="ico br">{{mark:zoho}}</div><b>Zoho Meeting</b><span>meeting.zoho.in</span></a>
     <a class="tile" href="https://web.webex.com/"><div class="ico br">{{mark:webex}}</div><b>Webex</b><span>web.webex.com</span></a>
     <a class="tile" href="https://meet.jit.si/"><div class="ico br">{{mark:jitsi}}</div><b>Jitsi Meet</b><span>meet.jit.si</span></a>
-  </div>
-  <h3>Join with a link</h3>
-  <div class="join"><input id="link" type="text" inputmode="url" placeholder="Paste a meeting link" autocomplete="off"><button id="join">Join</button><button id="paste" class="alt">Paste</button></div>
+  </div></section>
+  <h3 class="dsk">Join with a link</h3>
+  <div class="join dsk"><input id="link" type="text" inputmode="url" placeholder="Paste a meeting link" autocomplete="off"><button id="join">Join</button><button id="paste" class="alt">Paste</button></div>
 
-  <h3>Favorites</h3>
-  <div class="grid" id="fav"><div class="empty">Star a page and it shows up here.</div></div>
+  <section class="card fcard"><h3>Favorites</h3>
+  <div class="grid" id="fav"><div class="empty">Star a page and it shows up here.</div></div></section>
 
-  <h3>Privacy today</h3>
-  <div class="stats"><div class="stat"><b id="blocked">0</b><span>trackers and ads blocked today</span></div><div class="stat"><b>GPC</b><span>Global Privacy Control sent</span></div></div>
-  <h3>This device</h3>
-  <div><span class="pill" id="cam">Camera: checking</span><span class="pill" id="mic">Microphone: checking</span><span class="pill" id="helper">MackDex: checking</span></div>
+  <h3 class="dsk">Privacy today</h3>
+  <div class="stats dsk"><div class="stat"><b id="blocked">0</b><span>trackers and ads blocked today</span></div><div class="stat"><b>GPC</b><span>Global Privacy Control sent</span></div></div>
+  <h3 class="dsk">This device</h3>
+  <div class="dsk"><span class="pill" id="cam">Camera: checking</span><span class="pill" id="mic">Microphone: checking</span><span class="pill" id="helper">MackDex: checking</span></div>
 </main>
 
 <button id="cust" type="button"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>Customize</button>
@@ -145,7 +176,7 @@
   <h4>Layout style</h4>
   <div class="bgo" id="styles"><button type="button" data-k="AUTO">Automatic</button><button type="button" data-k="MACOS">macOS</button><button type="button" data-k="WIN11">Windows 11</button><button type="button" data-k="WIN10">Windows 10</button><button type="button" data-k="CHROMEOS">ChromeOS</button></div>
   <h4>Address bar position (phone layout)</h4>
-  <div class="bgo" id="abars"><button type="button" data-k="BOTTOM">Bottom</button><button type="button" data-k="TOP">Top</button></div>
+  <div class="bgo" id="abars"><button type="button" data-k="SPLIT">Split</button><button type="button" data-k="BOTTOM">Bottom</button><button type="button" data-k="TOP">Top</button></div>
   <h4>Bookmarks bar</h4>
   <div class="bgo" id="bars"><button type="button" data-k="ALWAYS">Always show</button><button type="button" data-k="NEW_TAB">Only on New Tab</button><button type="button" data-k="HIDE">Hide</button></div>
   <h4>Color theme</h4><div class="sw" id="sw"></div>
@@ -153,6 +184,8 @@
   <div class="bgo"><button type="button" id="bgc">Clean surface</button><button type="button" id="bgg">Soft gradients</button><button type="button" id="bgi">Custom image</button></div>
   <div class="gr" id="gr" style="display:none"></div>
   <div class="row2" id="imgrow" style="display:none"><button type="button" id="pick">Choose picture</button><button type="button" class="alt" id="reset">Reset</button></div>
+  <h4>Phone Start Page</h4>
+  <div class="bgo"><button type="button" id="ptog">Privacy stats</button><button type="button" id="mtog">Meetings card</button></div>
   <h4>Shortcuts</h4>
   <div class="row2"><button type="button" id="addsc">+ Add shortcut</button></div>
 </aside>
@@ -194,8 +227,19 @@
   function tint(p){var r=document.documentElement; if(p&&p.accent){r.style.setProperty('--acc',p.accent);r.style.setProperty('--bg','color-mix(in srgb, '+(p.dark?'#14161d':'#f4f5fa')+' 88%, '+p.tint+')')}else{r.style.removeProperty('--acc');r.style.removeProperty('--bg')}}
   function phone(){document.documentElement.classList.toggle('m',!!(NT&&NT.touch)||window.innerWidth<600)}
   window.addEventListener('resize',phone);
+  var EYE='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>', EYEOFF='<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6c.45-.1.9-.15 1.4-.15 6 0 9.5 6.15 9.5 6.15a16 16 0 0 1-2.6 3.3"/><path d="M6.4 7.6C3.9 9.4 2.5 12 2.5 12S6 18.15 12 18.15c1.2 0 2.3-.25 3.3-.65"/></svg>';
+  function fmtN(v){return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+  function privacy(p){ if(!p) return; var vis=p.visible!==false;
+    document.getElementById('p1').textContent=fmtN(p.blocked||0); document.getElementById('p2').textContent=p.data||'0 KB'; document.getElementById('p3').textContent=p.time||'0 s';
+    document.getElementById('pcols').style.display=vis?'grid':'none'; document.getElementById('phid').style.display=vis?'none':'block';
+    var e=document.getElementById('eye'); e.innerHTML=vis?EYE:EYEOFF; e.setAttribute('aria-label',vis?'Hide privacy stats':'Show privacy stats'); e.onclick=function(){b&&b.postMessage('privacy:'+(vis?'hide':'show'))};
+    document.getElementById('pcard').style.display=''; 
+    var mv=p.meetings!==false; document.getElementById('mcard').style.display=mv?'':'none';
+    var pt=document.getElementById('ptog'),mt=document.getElementById('mtog'); pt.className=vis?'on':''; mt.className=mv?'on':'';
+    pt.onclick=function(){b&&b.postMessage('privacy:'+(vis?'hide':'show'))}; mt.onclick=function(){b&&b.postMessage('meetings:'+(mv?'hide':'show'))}; }
+  (function(){var t=document.getElementById('tip'),k='mdxtip';try{if(localStorage.getItem(k)==='1')t.style.display='none'}catch(x){} document.getElementById('tipx').onclick=function(){t.style.display='none';try{localStorage.setItem(k,'1')}catch(x){}}})();
   function applyNT(n){
-    if(!n) return; NT=n; phone(); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
+    if(!n) return; NT=n; phone(); privacy(n.privacy); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
     var sw=document.getElementById('sw'); sw.innerHTML='';
     (n.palettes||[]).forEach(function(p){var bt=document.createElement('button');bt.type='button';bt.className=(n.palette&&n.palette.id===p.id)?'on':'';
       var i=document.createElement('i');i.style.background='linear-gradient(135deg,'+p.a+' 50%,'+p.b+' 50%)';bt.appendChild(i);bt.appendChild(document.createTextNode(p.name.split(' ')[0]));

@@ -25,7 +25,10 @@ interface ToolbarActions {
     fun reloadOrStop()
     fun home()
     fun shields()
-    fun toggleDesktop()
+    /** The top-right switch: Portrait Mobile <-> Landscape Desktop. */
+    fun toggleOrientation()
+    /** Long press on that switch: back to the system's automatic orientation. */
+    fun restoreAutomaticOrientation()
     fun toggleSwitcher()
     fun toggleSidebar()
     fun about()
@@ -65,7 +68,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(2) })
         layoutParams = LayoutParams(dp(40), dp(40))
     }
-    val desktopChip = button(R.drawable.ic_desktop, "Desktop site") { actions.toggleDesktop() }
+    /** The top-right Portrait Mobile / Landscape Desktop switch (a phone icon while the desktop chrome shows, a monitor icon on the phone chrome). */
+    val modeSwitch = button(R.drawable.ic_desktop, "Switch to Landscape Desktop mode") { actions.toggleOrientation() }.also { it.setOnLongClickListener { actions.restoreAutomaticOrientation(); true } }
+    private val desktopChip get() = modeSwitch
     /** Downloads (Ctrl+J). A thin accent ring fills while something downloads; it pulses once when a download finishes. */
     val downloadRing = DownloadRingView(context)
     val downloadsButton = FrameLayout(context).apply {
@@ -104,6 +109,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     /** Ids of the buttons that did not fit and live in the overflow menu now. */
     val hiddenSlots = HashSet<String>()
     private var touchChrome = false
+    /** Phone chrome with the split layout: only the pill, profile and the mode switch live on this bar; tabs and menu are in the bottom bar. */
+    var split = false
+        private set
     /** Phone layout with the address bar on top: the hairline then goes under the bar, not over it. */
     var barOnTop = false
         set(v) { field = v; bar.background = style.toolbar(bar, hairlineOnTop = touchChrome && !v) }
@@ -122,12 +130,12 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
 
     init {
         slots = listOf(
-            Slot("tabs", tabsButton) { touchChrome },
+            Slot("tabs", tabsButton) { touchChrome && !split },
             Slot("reload", reload) { !touchChrome }, Slot("back", back) { !touchChrome },
             Slot("shield", shieldWrap) { !touchChrome }, Slot("star", omnibox.star) { !touchChrome }, Slot("coords", coordButton) { coordsVisible && !touchChrome },
             Slot("downloads", downloadsButton) { !touchChrome }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
-            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { !touchChrome }, Slot("desktop", desktopChip) { !touchChrome },
+            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { !touchChrome }, Slot("desktop", modeSwitch) { true },
             Slot("profile", profileSlot) { true },
         )
         bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastWidth) { lastWidth = r - l; bar.post { actions.relayout() } } }
@@ -169,8 +177,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     }
 
     /** Fits the buttons into [totalWidth], most important first; what does not fit goes to [hiddenSlots]. */
-    fun budget(totalWidth: Int, touch: Boolean) {
+    fun budget(totalWidth: Int, touch: Boolean, splitLayout: Boolean = false) {
         touchChrome = touch
+        setSplit(touch && splitLayout)
         fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
         val avail = totalWidth - bar.paddingLeft - bar.paddingRight - lpw(menu) - omnibox.minWidthPx()
         val wanted = slots.filter { it.wanted() }
@@ -179,20 +188,33 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         for (sl in slots) if (!sl.wanted()) sl.view.isVisible = false
         wanted.forEachIndexed { i, sl -> sl.view.isVisible = fit[i]; if (!fit[i]) hiddenSlots += sl.id }
         dock(touch)
+        menu.isVisible = !split
+        omnibox.engineLeading = split
         if (touch) { shieldWrap.isVisible = true; reload.isVisible = true; coordButton.isVisible = coordsVisible; omnibox.star.isVisible = false }
+    }
+
+    /** Split layout order: pill, profile, then the mode switch in the top-right corner; the classic order otherwise. */
+    private fun setSplit(on: Boolean) {
+        if (on == split) return
+        split = on
+        bar.removeView(profileSlot)
+        if (on) bar.addView(profileSlot, bar.indexOfChild(modeSwitch)) else bar.addView(profileSlot, bar.indexOfChild(menu))
+        bar.background = style.toolbar(bar, hairlineOnTop = touchChrome && !barOnTop)
     }
 
     /** Phone chrome puts Shields, the map pin and Reload/Stop inside the address-bar pill; desktop keeps them on the bar. */
     private var docked = false
+    private var dockedSplit = false
     private fun dock(on: Boolean) {
-        if (on == docked) return
-        docked = on
+        if (on == docked && (!on || dockedSplit == split)) return
+        docked = on; dockedSplit = split
         val wrap = omnibox.omniWrap
         listOf(shieldWrap, coordButton, reload).forEach { (it.parent as? ViewGroup)?.removeView(it) }
         if (on) {
-            wrap.addView(shieldWrap, 0, LayoutParams(dp(40), dp(40)))
+            if (!split) wrap.addView(shieldWrap, 0, LayoutParams(dp(40), dp(40)))
             wrap.addView(coordButton, LayoutParams(dp(36), dp(40)))
             wrap.addView(reload, LayoutParams(dp(40), dp(40)))
+            if (split) wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
         } else {
             bar.addView(reload, 2)
             val i = bar.indexOfChild(wrap)
@@ -216,8 +238,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             if (coordsVisible) coordButton.animate().alpha(1f).setDuration(180).start()
         }
         omnibox.render(tab, bookmarked, force)
-        desktopChip.alpha = if (state.desktopMode) 1f else .45f
-        desktopChip.background = if (state.desktopMode) LayerDrawable(arrayOf(GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor((style.accent and 0x00FFFFFF) or 0x22000000) }, pressFeedback(context))) else pressFeedback(context)
+        modeSwitch.alpha = 1f; modeSwitch.background = pressFeedback(context)
+        modeSwitch.setImageDrawable(Icons.get(if (touchChrome) "monitor" else "phone", kit.ink))
+        modeSwitch.contentDescription = if (touchChrome) "Switch to Landscape Desktop mode" else "Switch to Portrait Mobile mode"
         shieldBadge.isVisible = state.blocked > 0 && !tab.isErrorPage
         shieldBadge.text = if (state.blocked > 99) "99+" else state.blocked.toString()
         shieldButton.alpha = if (state.shieldsOff) .35f else 1f

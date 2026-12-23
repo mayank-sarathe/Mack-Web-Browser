@@ -14,6 +14,7 @@ import io.github.mackdex.browser.engine.BrowserEngine
 import io.github.mackdex.browser.engine.EngineTab
 import io.github.mackdex.browser.engine.PageBridge
 import io.github.mackdex.browser.screenshare.ScreenShareController
+import io.github.mackdex.browser.engine.PrivacyStatsStore
 import io.github.mackdex.browser.shields.ShieldsRequestFilter
 import io.github.mackdex.browser.userscripts.UserscriptStore
 
@@ -46,6 +47,10 @@ class BrowserComponent(
     /** Photos of Google-signed-in profiles; a failed download is retried on the next launch and when the network returns. */
     val avatars = AvatarLoader(profiles, log = { android.util.Log.i("Avatar", it) }).also { context.deleteSharedPreferences("secure_tokens"); it.watchNetwork(context) }
     val defaults = PageDefaults(prefs, model, signals)
+    /** The top-right Portrait Mobile / Landscape Desktop switch and the system Auto-rotate setting. */
+    val orientation = OrientationController(context, layoutPrefs, defaults, signals)
+    /** Real, per-profile counts of what Shields blocked, for the Start Page Privacy card. */
+    val privacyStats = PrivacyStatsStore(PrefsStatsStorage(context.getSharedPreferences("privacy_stats", Context.MODE_PRIVATE)))
     val home = HomePage(context, theme)
 
     // ---- tabs ----
@@ -146,8 +151,18 @@ class BrowserComponent(
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
     init { profileSession.newTabData = palettes.data }
-    val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs)
+    val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats)
     init { layoutPrefs.onChange = { newTab.pushAll(model.tabs) } }
+    init {
+        var queued = false
+        shields.onBlocked = { tabId ->
+            val tab = model.byId(tabId)
+            if (tab != null && !tab.isPrivate && !profiles.isGuest) {
+                privacyStats.recordBlocked(profiles.activeId)
+                if (!queued) { queued = true; signals.ui.postDelayed({ queued = false; privacyStats.flush(); newTab.pushAll(model.tabs) }, 1500) }
+            }
+        }
+    }
     val downloadBadge = DownloadBadge(downloads, signals) { f, fin, n -> badgeSink(f, fin, n) }
     /** Filled in by the chrome: the toolbar's Downloads button. */
     var badgeSink: (Float?, Boolean, Int) -> Unit = { _, _, _ -> }

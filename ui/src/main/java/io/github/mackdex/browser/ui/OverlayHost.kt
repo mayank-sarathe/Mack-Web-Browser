@@ -153,6 +153,9 @@ class OverlayHost(
         override var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
             get() = layoutPrefs.bookmarksBar
             set(v) { layoutPrefs.bookmarksBar = v; shell.applyLayout() }
+        override var addressBar: io.github.mackdex.browser.engine.AddressBarPosition
+            get() = layoutPrefs.addressBar
+            set(v) { layoutPrefs.addressBar = v; shell.applyLayout() }
         override var verticalTabs: Boolean
             get() = layoutPrefs.verticalTabs
             set(v) { layoutPrefs.verticalTabs = v; shell.applyLayout() }
@@ -194,7 +197,7 @@ class OverlayHost(
         override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
-            layoutPrefs.modeChoice = ModeChoice.AUTO; layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.verticalTabs = false
+            layoutPrefs.modeChoice = ModeChoice.AUTO; layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.verticalTabs = false
             shell.applyLayout(); signals.toast("Appearance reset")
         }
         override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }

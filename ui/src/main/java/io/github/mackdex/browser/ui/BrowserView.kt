@@ -60,7 +60,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xCC1F2430.toInt()) }; isVisible = false
         setOnClickListener { setChromeFullscreen(false) }
     }
-    private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint) { c.sidebar.isVisible || c.switcher.isVisible || customView != null }
+    /** Phone chrome: the address bar slides away while a page is read, and the bottom-sheet ⋮ menu (both Touch layout only). */
+    private val mobile = MobileChrome(model, toolbar.bar, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
+    private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackdex.browser.engine.DownloadState.RUNNING || it.state == io.github.mackdex.browser.engine.DownloadState.QUEUED } }
+    private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
 
     // ---- layout state, decided from live window geometry and input devices, never from a fixed width ----
     private var layout: LayoutState? = null
@@ -308,7 +311,20 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun about() { overlays.openAbout() }
     override fun downloads() { showPanel("downloads") }
     override fun profile(anchor: View) { c.profileSession.showCard(this, anchor, appliedMode == ChromeMode.TOUCH, toolbar.bar.top) }
-    override fun menu(anchor: View) { menu.show(anchor) }
+    override fun menu(anchor: View) { if (appliedMode == ChromeMode.TOUCH) mobileMenu.show() else menu.show(anchor) }
+    override fun tabsQuickMenu(anchor: View) {
+        val pm = android.widget.PopupMenu(context, anchor)
+        io.github.mackdex.browser.engine.TabPillAction.entries.forEach { pm.menu.add(0, it.ordinal, it.ordinal, it.label) }
+        pm.setOnMenuItemClickListener { item ->
+            when (io.github.mackdex.browser.engine.TabPillAction.entries[item.itemId]) {
+                io.github.mackdex.browser.engine.TabPillAction.NEW_TAB -> tabs.openTab(null)
+                io.github.mackdex.browser.engine.TabPillAction.NEW_GUEST_TAB -> c.profileSession.browseAsGuest()
+                io.github.mackdex.browser.engine.TabPillAction.CLOSE_TAB -> model.current?.let { tabs.closeTab(it) }
+            }
+            true
+        }
+        pm.show()
+    }
     override fun copyCoordinates() { overlays.coordTool.quickCopy() }
     override fun coordinatePopover(anchor: View) { overlays.coordTool.showPopover(this, anchor) }
     override fun relayout() { applyLayout() }
@@ -360,6 +376,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val h = ShieldsRequestFilter.hostOf(tab.url)
         val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
         toolbar.refresh(tab, state, c.profileSession.store.isBookmarked(tab.url), force)
+        mobile.onTabShown(tab.id)
         updateBookmarksBar(force)
         applyStripColour(tab.isPrivate)
     }
@@ -404,7 +421,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private fun applyStyleViews() {
         c.omnibox.applyBackground()
-        toolbar.bar.background = style.toolbar(toolbar.bar, hairlineOnTop = appliedMode == ChromeMode.TOUCH)
+        toolbar.bar.background = style.toolbar(toolbar.bar, hairlineOnTop = appliedMode == ChromeMode.TOUCH && !toolbar.barOnTop)
         toolbar.bar.elevation = dp(style.elevationDp.toInt()).toFloat()
         applyStripColour(model.current?.isPrivate == true)
     }
@@ -432,7 +449,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val st = LayoutResolver.resolve(this, fromMackDex, layoutPrefs.modeChoice)
         layout = st
         theme.setLayout(if (layoutPrefs.styleChoice != LayoutStyle.AUTO) layoutPrefs.styleChoice else mackdexStyle)
-        if (st.mode != appliedMode) { appliedMode = st.mode; arrangeChromeNow() }
+        val barTop = st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.TOP
+        if (st.mode != appliedMode || barTop != toolbar.barOnTop) { appliedMode = st.mode; toolbar.barOnTop = barTop; mobile.barOnTop = barTop; arrangeChromeNow() }
         if (model.split != null && !st.canSplit) model.split = null
         toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH)
         applyStyleViews()
@@ -487,11 +505,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
             addView(bodyRow, LayoutParams(mp, 0, 1f))
         } else {
+            if (toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
             addView(c.findBar.view, LayoutParams(mp, dp(44)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
             addView(bodyRow, LayoutParams(mp, 0, 1f))
-            addView(toolbar.bar, LayoutParams(mp, dp(52)))
+            if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
         }
+        mobile.setEnabled(mode == ChromeMode.TOUCH)
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {

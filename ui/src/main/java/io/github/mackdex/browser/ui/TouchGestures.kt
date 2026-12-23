@@ -14,7 +14,11 @@ class TouchGestures(
     private val pages: View, private val toolbar: View, private val omniWrap: View, private val pullHint: TextView,
     /** True while something covers the page (sidebar, tab grid, full-screen video). */
     private val pageCovered: () -> Boolean,
+    /** Vertical finger movement that started on the page, in px (the phone address bar hides and shows from it). */
+    private val onPageDrag: (Float) -> Unit = {},
 ) {
+    private var dragFromPage = false
+    private var lastY = 0f
     private var downX = 0f
     private var downY = 0f
     private var pullEligible = false
@@ -26,19 +30,23 @@ class TouchGestures(
         fun inside(v: View): Boolean { val l = IntArray(2); v.getLocationOnScreen(l); return ev.rawX >= l[0] && ev.rawX <= l[0] + v.width && ev.rawY >= l[1] && ev.rawY <= l[1] + v.height }
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = ev.rawX; downY = ev.rawY
+                downX = ev.rawX; downY = ev.rawY; lastY = ev.rawY
+                dragFromPage = inside(pages) && !pageCovered()
                 swipeOnBar = inside(toolbar) && !inside(omniWrap)
                 pullEligible = inside(pages) && !pageCovered() && model.current?.view?.canScrollVertically(-1) == false
                 pullReady = false
             }
-            MotionEvent.ACTION_MOVE -> if (pullEligible) {
+            MotionEvent.ACTION_MOVE -> { if (dragFromPage) { onPageDrag(ev.rawY - lastY); lastY = ev.rawY }
+              if (pullEligible) {
                 val dy = ev.rawY - downY; val dx = abs(ev.rawX - downX)
                 if (dy > slop * 3 && dy > dx * 2) {
                     pullReady = dy > pages.height / 6f
                     pullHint.text = if (pullReady) "Release to refresh" else "Pull to refresh"; pullHint.isVisible = true
                 } else if (dy <= 0) { pullHint.isVisible = false; pullReady = false }
+              }
             }
             MotionEvent.ACTION_UP -> {
+                dragFromPage = false
                 pullHint.isVisible = false
                 if (pullEligible && pullReady) model.current?.reload()
                 if (swipeOnBar) { val dx = ev.rawX - downX; val dy = ev.rawY - downY; if (abs(dx) > slop * 8 && abs(dx) > abs(dy) * 2) tabs.cycle(if (dx < 0) 1 else -1) }

@@ -31,6 +31,7 @@ interface SettingsHost {
     var themeChoice: ThemeChoice
     var modeChoice: ModeChoice
     var styleChoice: LayoutStyle
+    var addressBar: io.github.mackdex.browser.engine.AddressBarPosition
     var verticalTabs: Boolean
     var bookmarksBar: io.github.mackdex.browser.engine.BookmarksBarMode
     var desktopByDefault: Boolean
@@ -273,6 +274,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("layout style macos windows chromeos bar_dock centered classic shelf theme") {
                 block("Layout style", kit.segmented(listOf("Auto", "macOS", "Win 11", "Win 10", "ChromeOS"), host.styleChoice.ordinal) { host.styleChoice = LayoutStyle.entries[it]; refresh() }).also { b ->
                     b.addView(kit.text("Matches your MackDex desktop layout: macOS, Windows 11, Windows 10 or ChromeOS. Automatic follows MackDex when it launches the browser.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("address bar position bottom top phone touch thumb") {
+                block("Address bar position", kit.segmented(io.github.mackdex.browser.engine.AddressBarPosition.entries.map { it.label }, host.addressBar.ordinal) { host.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.entries[it] }).also { b ->
+                    b.addView(kit.text("Where the phone (Touch) layout puts the address bar. Bottom is in thumb reach. The desktop layout always keeps it on top.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("bookmarks bar favorites toolbar show hide new tab ctrl shift b") {

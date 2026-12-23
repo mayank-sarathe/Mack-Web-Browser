@@ -31,6 +31,8 @@ interface ToolbarActions {
     fun downloads()
     fun profile(anchor: View)
     fun menu(anchor: View)
+    /** Long press on the tab-count pill (phone layout): New tab, New Guest tab, Close current tab. */
+    fun tabsQuickMenu(anchor: View)
     fun copyCoordinates()
     fun coordinatePopover(anchor: View)
     fun relayout()
@@ -74,6 +76,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     val tabsButton = TextView(context).apply {
         gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); contentDescription = "Tabs"
         layoutParams = LayoutParams(dp(40), dp(40)); setOnClickListener { actions.toggleSwitcher() }
+        setOnLongClickListener { actions.tabsQuickMenu(it); true }
     }
     val sidebarButton = button(R.drawable.ic_sidebar, "Sidebar") { actions.toggleSidebar() }
     private val profileAvatar = TextView(context).apply { gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.WHITE) }
@@ -100,6 +103,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     /** Ids of the buttons that did not fit and live in the overflow menu now. */
     val hiddenSlots = HashSet<String>()
     private var touchChrome = false
+    /** Phone layout with the address bar on top: the hairline then goes under the bar, not over it. */
+    var barOnTop = false
+        set(v) { field = v; bar.background = style.toolbar(bar, hairlineOnTop = touchChrome && !v) }
     private var lastWidth = -1
     /** The location pin belongs to map pages only; when this flips the toolbar budget is recomputed. */
     private var coordsVisible = false
@@ -116,11 +122,11 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     init {
         slots = listOf(
             Slot("tabs", tabsButton) { touchChrome },
-            Slot("reload", reload) { true }, Slot("back", back) { true },
+            Slot("reload", reload) { !touchChrome }, Slot("back", back) { !touchChrome },
             Slot("shield", shieldWrap) { true }, Slot("star", omnibox.star) { true }, Slot("coords", coordButton) { coordsVisible },
-            Slot("downloads", downloadsButton) { true }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
+            Slot("downloads", downloadsButton) { !touchChrome }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
-            Slot("forward", forward) { true }, Slot("home", homeButton) { true }, Slot("desktop", desktopChip) { true },
+            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { !touchChrome }, Slot("desktop", desktopChip) { !touchChrome },
             Slot("profile", profileSlot) { true },
         )
         bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastWidth) { lastWidth = r - l; bar.post { actions.relayout() } } }
@@ -135,7 +141,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         coordDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) }
         shieldBadge.background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(style.accent) }
         shieldBadge.setTextColor(style.onAccent); shieldBadge.setPadding(dp(4), dp(1), dp(4), dp(1))
-        bar.background = style.toolbar(bar, hairlineOnTop = touchChrome)
+        bar.background = style.toolbar(bar, hairlineOnTop = touchChrome && !barOnTop)
         bar.elevation = dp(style.elevationDp.toInt()).toFloat()
         omnibox.restyle()
         setTabCount(lastCount)
@@ -148,7 +154,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         tabsButton.background = GradientDrawable().apply { cornerRadius = dp(6).toFloat(); setStroke(dp(2), kit.ink); setColor(Color.TRANSPARENT) }.let { g -> InsetDrawable(g, dp(9)) }
     }
 
-    fun setTouchChrome(on: Boolean) { touchChrome = on; bar.background = style.toolbar(bar, hairlineOnTop = on) }
+    fun setTouchChrome(on: Boolean) { touchChrome = on; bar.background = style.toolbar(bar, hairlineOnTop = on && !barOnTop) }
 
     fun setProfile(name: String, color: Int, photo: android.graphics.Bitmap?, resources: android.content.res.Resources) {
         if (photo != null) {

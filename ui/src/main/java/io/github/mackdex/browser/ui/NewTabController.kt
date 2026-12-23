@@ -45,7 +45,7 @@ class NewTabController(
         val img = if (kind == NewTabBackground.IMAGE) imageFile().takeIf { it.exists() }?.let { "data:image/jpeg;base64," + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) } else null
         o.put("mode", theme.choice.name)
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
-        o.put("ui", layout.modeChoice.name).put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name)
+        o.put("ui", layout.modeChoice.name).put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name)
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
         o.put("icons", favicons.iconsJson(data.shortcuts(profile).mapNotNull { favicons.hostOf(it.url) }))
@@ -60,6 +60,7 @@ class NewTabController(
             message.startsWith("ui:") -> ModeChoice.entries.firstOrNull { it.name == message.removePrefix("ui:") }?.let { layout.modeChoice = it; signals.applyLayout() }
             message.startsWith("style:") -> LayoutStyle.entries.firstOrNull { it.name == message.removePrefix("style:") }?.let { layout.styleChoice = it; signals.applyLayout() }
             message.startsWith("bar:") -> io.github.mackdex.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == message.removePrefix("bar:") }?.let { layout.bookmarksBar = it; signals.applyLayout() }
+            message.startsWith("abar:") -> layout.addressBar = io.github.mackdex.browser.engine.AddressBarPosition.parse(message.removePrefix("abar:")).also { signals.applyLayout() }
             message.startsWith("palette:") -> { palettes.choose(message.removePrefix("palette:")); signals.applyLayout() }
             message == "bg:clean" -> data.setBackground(profile, NewTabBackground.CLEAN)
             message.startsWith("bg:grad:") -> { data.setGradient(profile, message.removePrefix("bg:grad:").toIntOrNull() ?: 0); data.setBackground(profile, NewTabBackground.GRADIENT) }

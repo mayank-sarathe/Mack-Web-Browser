@@ -78,3 +78,17 @@ Estimate: steps 1-3 get the real page running (one session); 4-6 make it ours (o
 ## 6. What to tell the next prompt
 
 To get an exact result, the next prompt should state: (1) the answer to the Meetings/Privacy placement question in section 4; (2) whether weather should exist at all (and if yes: manual city only, own API key); (3) whether the analogue "cookie" clock must be kept as is (recommended yes); (4) whether all 34 locales are wanted or English plus Hindi only; (5) whether to delete the current from-scratch layout once the real one works (recommended: yes, keep Classic as the only other layout).
+
+## 7. Final blueprint from the user (prompt part 1 of 4)
+
+```
+TOP-LEFT:    [To-Do]                                  TOP-RIGHT:    [Bookmarks (incl. Favorites)]  [Google Apps]
+
+CENTER-LEFT: ( Wavy Analogue Clock )                  CENTER-RIGHT: [ Privacy Stats Card ]  ( Shields Blob )
+               [ Hi, <Name> (editable) ]                            [ Search pill + engine dropdown ]
+               [ Date ]                                             [ Join with a link ] + [ 7 Meetings Icons ]
+
+BOTTOM-LEFT: [AI Tools]      BOTTOM-CENTER: [Round Shortcuts Dock]      BOTTOM-RIGHT: [Customize]
+```
+
+Reading of the blueprint (to confirm against parts 2-4): the extension's weather card slot (greeting + humidity + location, and the weather blob) becomes the Privacy Stats card and a Shields blob; the "Search with" engine chips become an engine dropdown on the search pill; Meetings (7 tiles) and "Join with a link" sit under the search pill; Favorites live inside the Bookmarks sidebar; Google Apps stay a top-right popup. Weather is therefore not shown. Parts 2-4 of the prompt are still to come; nothing is implemented from this blueprint yet.

@@ -120,7 +120,11 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     private var coordsVisible = false
 
     /** Space kept free under the bar when it sits at the bottom (the MackDex dock). */
-    fun setExtraBottom(px: Int) { bar.setPadding(dp(8), dp(4), dp(8), dp(4) + px) }
+    var extraBottom = 0; private set
+    fun setExtraBottom(px: Int) {
+        extraBottom = px; bar.setPadding(dp(8), dp(4), dp(8), dp(4) + px)
+        bar.layoutParams?.let { if (it.height > 0) { it.height = dp(52) + px; bar.layoutParams = it } }
+    }
 
     val bar = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -192,7 +196,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         wanted.forEachIndexed { i, sl -> sl.view.isVisible = fit[i]; if (!fit[i]) hiddenSlots += sl.id }
         dock(touch)
         menu.isVisible = !split
-        omnibox.engineLeading = split
+        omnibox.engineLeading = true
         omnibox.compactUnfocused = touch
         if (touch) { shieldWrap.isVisible = true; reload.isVisible = true; coordButton.isVisible = coordsVisible; omnibox.star.isVisible = false }
     }

@@ -58,9 +58,9 @@ class MobileMenuModelTest {
     @Test fun everyRequiredTileIsThereOnceInFourColumns() {
         val ids = MobileTile.entries.map { it.name }
         assertEquals(ids.size, ids.toSet().size)
-        for (t in listOf("NEW_TAB", "GUEST", "THEME", "HISTORY", "DOWNLOADS", "BOOKMARKS", "FIND", "DESKTOP_SITE", "SCREENSHOT", "PRINT", "SHIELDS", "CUSTOMIZE", "SETTINGS")) assertTrue(t, t in ids)
+        for (t in listOf("NEW_TAB", "GUEST", "HISTORY", "DOWNLOADS", "BOOKMARKS", "FIND", "DESKTOP_SITE", "SCREENSHOT", "PRINT", "SHIELDS", "CUSTOMIZE", "SETTINGS")) assertTrue(t, t in ids)
         assertTrue(MobileTile.rows.dropLast(1).all { it.size == MobileTile.COLUMNS }); assertTrue(MobileTile.rows.last().size <= MobileTile.COLUMNS)
-        assertEquals(4, MobileTile.rows.size)
+        assertEquals(3, MobileTile.rows.size); assertEquals(12, MobileTile.entries.size); assertTrue(MobileTile.rows.all { it.size == MobileTile.COLUMNS })
     }
     @Test fun utilityRowAndTabPillCoverTheSpec() {
         assertEquals(listOf("BACK", "FORWARD", "RELOAD", "BOOKMARK", "SHARE", "SUPPORT"), MobileUtility.entries.map { it.name })

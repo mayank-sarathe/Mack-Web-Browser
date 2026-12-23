@@ -118,7 +118,7 @@ class OmniboxController(
 
     val omniWrap = GestureLinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(engineLead, LayoutParams(dp(22), dp(22)).apply { marginStart = dp(13) })
+        addView(engineLead, LayoutParams(dp(20), dp(20)).apply { marginStart = dp(9) })
         addView(security, LayoutParams(dp(34), dp(40)))
         addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(6) })
         addView(omnibox, LayoutParams(0, dp(40), 1f))
@@ -183,7 +183,7 @@ class OmniboxController(
     fun blur() { omnibox.clearFocus() }
     val hasFocus get() = omnibox.hasFocus()
     /** Minimum width the address text needs: the budget never squeezes the field below this. */
-    fun minWidthPx(): Int = (omnibox.paint.measureText("https://www.example.com/path") + (security.layoutParams?.width ?: dp(34))).toInt() + dp(12)
+    fun minWidthPx(): Int = (omnibox.paint.measureText("https://www.example.com/path") + (security.layoutParams?.width ?: dp(34)) + (if (engineLeading) dp(29) else 0)).toInt() + dp(12)
     fun dismissSuggestions() { suggestPop?.dismiss() }
 
     /** Shows the tab's address, progress, lock and star. [force] replaces text the user is typing. */
@@ -231,8 +231,8 @@ class OmniboxController(
         engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = "Search engine: ${d.name}. Tap to change."
         engineButton.isVisible = false
         val kind = io.github.mackdex.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage)
-        security.setPadding(dp(8), 0, dp(2), 0)
-        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(28) }
+        security.setPadding(dp(6), 0, dp(1), 0)
+        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(24) }
         if (searching || kind == io.github.mackdex.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
         security.isVisible = true
         security.clearColorFilter()

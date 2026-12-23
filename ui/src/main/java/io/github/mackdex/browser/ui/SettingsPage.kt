@@ -376,7 +376,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("vertical tabs") { kit.toggleRow("Vertical tabs", "Tabs down the left side in the desktop layout", host.verticalTabs, { host.verticalTabs = it }, kit.icon("tab", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
-            Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Sites get their desktop layout by default", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },
+            Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Automatic layout: portrait uses mobile sites, landscape desktop sites, switched on each rotation. Your toggle holds until the next rotation or restart.", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },
             Entry("layout readout window size aspect pointer keyboard") {
                 block("Layout readout", kit.text(host.layoutReadout(), 11.5f, kit.ink).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) })
             },

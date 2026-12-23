@@ -50,8 +50,7 @@ enum class MobileUtility(val label: String, val icon: String) {
 enum class MobileTile(val label: String, val icon: String) {
     NEW_TAB("New tab", "tab"), GUEST("Guest", "guest"), HISTORY("History", "history"), DOWNLOADS("Downloads", "download"),
     BOOKMARKS("Bookmarks", "star"), FIND("Find in page", "find"), DESKTOP_SITE("Desktop site", "layout"), SCREENSHOT("Screenshot", "camera"),
-    PRINT("Print / PDF", "print"), SHIELDS("Shields", "shield"), CUSTOMIZE("Customize", "palette"), SETTINGS("Settings", "settings"),
-    THEME("Theme", "contrast");
+    PRINT("Print / PDF", "print"), SHIELDS("Shields", "shield"), CUSTOMIZE("Customize", "palette"), SETTINGS("Settings", "settings");
 
     companion object {
         const val COLUMNS = 4

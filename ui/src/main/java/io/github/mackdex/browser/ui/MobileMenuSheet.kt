@@ -141,7 +141,6 @@ class MobileMenuSheet(
                 MobileTile.SHIELDS -> panels.showShields()
                 MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
                 MobileTile.SETTINGS -> overlays.openSettings(null)
-                MobileTile.THEME -> theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size])
             }
         }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
     }
@@ -179,11 +178,17 @@ class MobileMenuSheet(
         }
         zoomLabel.setOnClickListener { defaults.setZoom(100); sync() }
         sync()
-        val themeRow = kit.segmented(ThemeChoice.entries.map { it.label }, theme.choice.ordinal) { theme.setChoice(ThemeChoice.entries[it]) }
+        // One button that cycles System, Light, Dark; the sheet redraws itself in the new theme, so reopen it to keep it on screen.
+        val themeRow = LinearLayout(context).apply {
+            gravity = Gravity.CENTER; isClickable = true; contentDescription = "Theme: ${theme.choice.label}. Tap to change."; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
+            addView(kit.icon("contrast", kit.ink, 22), LayoutParams(dp(22), dp(22)))
+            addView(kit.text("Theme · ${theme.choice.label}", 14f, kit.ink, bold = true).apply { setPadding(dp(10), 0, 0, 0) })
+            setOnClickListener { d.dismiss(); theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size]); show() }
+        }
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(zoom, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-            addView(themeRow, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
+            addView(themeRow, LayoutParams(0, dp(44), 1f).apply { marginStart = dp(12) })
         }
     }
 

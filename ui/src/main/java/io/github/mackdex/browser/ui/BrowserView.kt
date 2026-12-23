@@ -488,7 +488,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             appliedMode = st.mode; splitLayout = split; toolbar.barOnTop = barTop
             mobile.resetBars(); arrangeChromeNow(); c.newTab.pushAll(model.tabs)
             // Turning the device (Automatic): the site flavour follows the chrome, without reloading the page you are reading.
-            if (flipped && layoutPrefs.modeChoice == ModeChoice.AUTO) {
+            if ((flipped || first) && layoutPrefs.modeChoice == ModeChoice.AUTO) {
                 val want = io.github.mackdex.browser.engine.OrientationModePolicy.desktopSiteFor(st.mode == ChromeMode.TOUCH)
                 if (c.defaults.desktopMode != want) c.defaults.setDesktopMode(want, reload = false)
             }
@@ -557,7 +557,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
             addView(bodyRow, LayoutParams(mp, 0, 1f))
             if (splitLayout) addView(navBar.bar, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
-            else if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
+            else if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52) + toolbar.extraBottom))
         }
         mobile.setEnabled(mode == ChromeMode.TOUCH)
     }

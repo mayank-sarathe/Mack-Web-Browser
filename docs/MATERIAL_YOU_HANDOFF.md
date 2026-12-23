@@ -1,3 +1,9 @@
+> **Current state (Final audit Part C):** this file is the historical gap analysis. The Material You page is now the vendored upstream
+> (prem-k-r/MaterialYouNewTab, GPL-3.0) in `ui/src/main/assets/material-you/`, with a thin MackDex layer in `my-mackdex.css` / `scripts/my-mackdex.js`
+> (compact Shields capsule + scalloped seal, Join pill and MDX IPC chip, circular Meetings row, centred shortcuts dock, search-engine picker, portrait
+> 5-slot utility bar with upward panels) and `scripts/my-shim.js` (the `chrome.*` bridge). Classic stays in `ui/src/main/res/raw/home.html`.
+> The "Status ... commit 95eb5e3" paragraph below no longer applies.
+
 # Material You Start Page: gap analysis, handoff and plan
 
 Scope: only the optional "Material You" Start Page layout (Customize drawer, "Start page layout"). Nothing else in the browser changes.

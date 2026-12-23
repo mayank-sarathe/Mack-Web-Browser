@@ -15,6 +15,7 @@ and single-column Settings, About, Downloads, History and Bookmarks. Both share 
 - **Shields:** [adblock-rust](https://github.com/brave/adblock-rust) 0.14.0 (MPL-2.0) with EasyList and EasyPrivacy, Standard and Strict modes.
 - **Screen sharing:** through MackDex when it is installed, signed with the same key and enabled, otherwise through Android's own capture prompt.
 - **Privacy:** nothing is sent to the developer. See [PRIVACY.md](PRIVACY.md).
+- **Material You Start Page (optional):** a vendored, modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0), with its weather, location, proxy, stock-photo and web-font requests removed so it runs fully offline. Credit and licence text are in [NOTICE](NOTICE).
 - **Licences and credits:** [LICENSE](LICENSE) (GPL-3) and [NOTICE](NOTICE).
 
 Build: `tools/build-rust.sh` once for the shields library, then `./gradlew assembleRelease` (a `keystore.properties` of your own is

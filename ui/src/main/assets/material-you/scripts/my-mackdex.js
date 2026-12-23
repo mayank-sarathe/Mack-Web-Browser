@@ -30,12 +30,12 @@
         card.setAttribute("aria-label", "Shields");
         card.innerHTML =
             '<div class="mdx-full">' +
-            '<div class="mdx-row"><span class="mdx-eyebrow">Shields</span><span class="mdx-state" data-k="state"><i class="mdx-dot"></i><span data-k="stateText">Protected</span></span>' +
+            '<span class="mdx-state" data-k="state" role="status" title="Shields protection status" aria-label="Shields protection status"><i class="mdx-dot"></i><span data-k="stateText">Protected</span></span>' +
+            '<div class="mdx-figures"><div class="mdx-fig" title="Data saved"><span class="mdx-fico">' + ICON_DATA + '</span><b data-k="data">0 KB</b><span class="mdx-funit">data</span></div>' +
+            '<i class="mdx-vsep" aria-hidden="true"></i>' +
+            '<div class="mdx-fig" title="Time saved"><span class="mdx-fico">' + ICON_TIME + '</span><b data-k="time">0 s</b><span class="mdx-funit">time</span></div></div>' +
             '<button type="button" class="mdx-eye" aria-label="Hide or show privacy stats"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="mdx-eye-open" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z"/>' +
             '<path class="mdx-eye-shut" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3-3A11.7 11.7 0 0 1 12 19C7 19 2.7 15.9 1 12c.9-2 2.4-3.7 4.3-5L2.3 3.7ZM12 5c5 0 9.3 3.1 11 7-.7 1.6-1.8 3-3.1 4.2l-2.9-2.9A5 5 0 0 0 9.7 7.1L8 5.4C9.2 5.1 10.6 5 12 5Z"/></svg></button></div>' +
-            '<div class="mdx-figures"><div class="mdx-fig"><span class="mdx-fico">' + ICON_DATA + '</span><span class="mdx-ftxt"><b data-k="data">0 KB</b><span>Data saved</span></span></div>' +
-            '<i class="mdx-vsep" aria-hidden="true"></i>' +
-            '<div class="mdx-fig"><span class="mdx-fico">' + ICON_TIME + '</span><span class="mdx-ftxt"><b data-k="time">0 s</b><span>Time saved</span></span></div></div></div>' +
             '<button type="button" class="mdx-hiddenchip" aria-label="Show privacy stats">Stats hidden \u00b7 <u>Show</u></button>';
         var blob = h("button", "mdx-blob", "");
         blob.type = "button"; blob.setAttribute("aria-label", "Shields status and settings"); blob.setAttribute("aria-haspopup", "dialog");
@@ -314,5 +314,40 @@
         }
         if (window.MutationObserver) new MutationObserver(fix).observe(box, { childList: true });
         setTimeout(fix, 400); setTimeout(fix, 1500);
+    })();
+
+    // ------------------------------------------------------------------ Portrait utility bar: To-Do | Bookmarks | Apps | AI | Customize (one panel at a time)
+    (function () {
+        var mq = window.matchMedia("(max-width: 500px)");
+        var P = {
+            todo: { label: "To-Do", ico: "M7 4C5.3 4 4 5.3 4 7v6c0 1.7 1.3 3 3 3h6c1.7 0 3-1.3 3-3V7c0-1.7-1.3-3-3-3Zm12 2a1 1 0 1 0 0 2h2a1 1 0 1 0 0-2Zm-3 6a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2ZM4 19a1 1 0 1 0 0 2h17a1 1 0 1 0 0-2Z", btn: "todoListCont", open: function () { var e = $("todoContainer"); return e && e.style.display === "grid"; } },
+            bookmarks: { label: "Bookmarks", ico: "M7 2a3 3 0 0 0-3 3v15.1a1.5 1.5 0 0 0 2.2 1.3l5.3-3a1 1 0 0 1 1 0l5.3 3A1.5 1.5 0 0 0 20 20.1V5a3 3 0 0 0-3-3z", btn: "bookmarkButton", open: function () { var e = $("bookmarkSidebar"); return e && e.classList.contains("open"); } },
+            apps: { label: "Apps", ico: "M6 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 22a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z", btn: "googleAppsCont", open: function () { var e = $("iconContainer"); return e && e.style.display === "grid"; } },
+            ai: { label: "AI", ico: "M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2Zm7 12l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9L19 14Z", btn: "aiToolsIcon", open: function () { var e = $("aiToolsCont"); return e && e.dataset.open === "true"; } },
+            custom: { label: "Customize", ico: "M3 17v2h6v-2H3Zm0-12v2h10V5H3Zm10 16v-2h8v-2h-8v-2h-2v6h2ZM7 9v2H3v2h4v2h2V9H7Zm14 4v-2H11v2h10Zm-6-4h2V7h4V5h-4V3h-2v6Z", btn: "menuButton", open: function () { var e = $("menuBar"); return e && e.style.display === "block"; } }
+        };
+        var order = ["todo", "bookmarks", "apps", "ai", "custom"], bar = null;
+        function refresh() { if (!bar) return; order.forEach(function (k) { var b = bar.querySelector('[data-k="' + k + '"]'); if (b) { var on = !!P[k].open(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } }); }
+        function closeAll(except) { order.forEach(function (k) { if (k !== except && P[k].open()) { var t = $(P[k].btn); if (t) t.click(); } }); }
+        function pick(k) { var t = $(P[k].btn); if (!t) return; if (P[k].open()) t.click(); else { closeAll(k); t.click(); } setTimeout(refresh, 80); setTimeout(refresh, 600); }
+        function build() {
+            if (bar) return;
+            bar = h("nav", "", ""); bar.id = "mdxUtil"; bar.setAttribute("aria-label", "Tools");
+            order.forEach(function (k) {
+                var b = h("button", "", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[k].ico + '"/></svg><span>' + P[k].label + '</span>');
+                b.type = "button"; b.dataset.k = k; b.setAttribute("aria-label", P[k].label);
+                b.addEventListener("click", function (ev) { ev.stopPropagation(); pick(k); });
+                bar.appendChild(b);
+            });
+            document.body.appendChild(bar);
+        }
+        // upstream closes To-Do, Apps and Bookmarks on an outside tap; the AI strip needs the same
+        document.addEventListener("click", function (ev) {
+            if (!mq.matches) return;
+            var ai = $("aiToolsCont");
+            if (ai && ai.dataset.open === "true" && !ai.contains(ev.target) && !(bar && bar.contains(ev.target))) { var t = $("aiToolsIcon"); if (t) t.click(); }
+            setTimeout(refresh, 80);
+        });
+        build();
     })();
 })();

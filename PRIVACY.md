@@ -47,6 +47,13 @@ allowed, for as long as you share; they are not stored and not sent to the devel
 ## Privacy stats on the Start Page
 The Start Page shows how many trackers and ads Shields blocked, with an estimate of the data and time saved. These counters are kept per profile in the browser's private storage on your device. They are never sent anywhere, and clearing the profile's data resets them.
 
+## Material You Start Page (optional)
+The optional Material You Start Page runs entirely from files bundled in the app. Its original weather, location lookup, proxy, stock
+wallpaper and Google Fonts requests were removed, so it contacts no server of its own (`api.weatherapi.com`, `ipinfo.io`,
+`mynt-proxy.rhythmcorehq.com`, `picsum.photos` and `fonts.googleapis.com` are never called). Its Shields counters, the To-Do list,
+wallpaper and settings stay in the page's local storage on your device. The **MDX IPC** / **Local** chip is a local check of whether the
+MackDex app on the same device answers; it sends nothing over the network.
+
 ## Websites you visit
 
 Websites you open can set their own cookies and see your IP address, like in any

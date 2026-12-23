@@ -193,8 +193,33 @@ class MaterialYouTest {
         assertTrue(css.contains("body.mdx-adaptive .mdx-ico") && css.contains(".mdx-tiles { display: flex; flex-wrap: nowrap"))
         // no hard-coded greys for text/surfaces: everything reads the palette variables
         val pill = Regex("""\.mdx-pill \{[^}]*\}""").find(css)!!.value
-        assertTrue(pill.contains("var(--accentLightTint-blue)") && pill.contains("var(--textColorDark-blue)") && pill.contains("border: 0"))
+        assertTrue(pill.contains("var(--mdx-surface)") && pill.contains("var(--textColorDark-blue)") && pill.contains("border: 0"))
         assertTrue(css.contains("--mdx-seal-fill: color-mix(in srgb, var(--darkColor-blue) 66%, #000)") && !css.contains("mdx-seal-ink"))   // white ink on a darkened accent: >= 4.5:1 in Light and Dark
         assertTrue(js.contains("MDX IPC") && js.contains("mdx-add-sc") && css.contains("#searchbar .searchIcon:has(.search-dropdown) { margin: 0; top: 50%"))
+    }
+
+    @Test fun shieldsCapsuleIsSingleAxisWithTheCountOnlyInTheSeal() {
+        val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
+        assertFalse(js.contains("mdx-eyebrow") || js.contains("mdx-ftxt"))                         // no stacked eyebrow row, no two-line figures
+        assertEquals(1, Regex("""data-k="blobCount"""").findAll(js).count())
+        assertTrue(js.contains("aria-label=\"Shields protection status\"") && js.contains("mdx-funit"))
+        val stats = Regex("""(?m)^\.mdx-stats \{[^}]*\}""").find(css)!!.value
+        assertTrue(stats.contains("height: 60px") && stats.contains("align-items: center"))
+        assertTrue(css.contains("--mdx-surface: color-mix(") && css.contains("#searchbar .dropdown-content .dropdown-item { display: flex; align-items: center; justify-content: flex-start"))
+    }
+
+    @Test fun darkModeCancelsTheInvertFilterOnBrandIcons() {
+        val css = text("my-mackdex.css")
+        assertTrue(css.contains(":is(.mdx-ico img, .mdx-eng img)") && css.contains("filter: invert(1) hue-rotate(180deg)"))
+        assertTrue(css.contains("body:not(.mdx-adaptive)"))                                       // adaptive tiles keep their own monochrome treatment
+    }
+
+    @Test fun portraitHidesClockGreetingAndUsesAFiveSlotUtilityBarWithOneOpenPanel() {
+        val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
+        assertTrue(css.contains("#leftDiv, .leftDiv, #analogClock, #digitalClock, .ttteexxtt { display: none !important; }"))
+        assertTrue(css.contains(".todoListCont, .bookmark-button, .googleAppsCont, #menuButton { display: none !important; }"))
+        assertTrue(css.contains("#mdxUtil { display: flex; position: fixed") && css.contains("bottom: calc(var(--mdx-util-h) + 8px)"))
+        listOf("todo", "bookmarks", "apps", "ai", "custom").forEach { assertTrue(it, js.contains("$it: {")) }
+        assertTrue(js.contains("function closeAll(except)") && js.contains("closeAll(k); t.click();"))   // opening one closes the others
     }
 }

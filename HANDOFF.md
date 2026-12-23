@@ -436,3 +436,7 @@ Known limits / open items
 ## Part 5: heart icon, real Google icons
 - The top-left About/Support heart has no white button behind it any more (press ripple only).
 - The profile card's Google grid now shows the real product icons, fetched over HTTPS each time the card opens (Google's gstatic product icons, or the site favicon via google.com/s2/favicons), memory cache only; a letter badge shows until loaded or when offline. Each tile opens its real service URL in a new tab.
+
+## Part 6: Material You Start Page (optional)
+- Customize drawer, first group "Start page layout": Classic (default) / Material You (`LayoutPrefs.materialYou`, pref `my_start`, bridge `my:on|off`). Material You adds a clock blob, greeting, date, glass search, shortcuts, Google apps (real icons, loaded only while this layout is on), and keeps Privacy stats, Meetings and Favorites working.
+- Not included: weather, AI tools, to-do, wallpapers of the extension. Written from scratch (inspired by MaterialYouNewTab, GPL-3, see NOTICE), so the extension zip is not shipped or committed.

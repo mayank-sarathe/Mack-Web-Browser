@@ -239,7 +239,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
                 badge.addView(logo, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 GoogleIcons.load(url) { bmp -> logo.post { logo.setImageBitmap(bmp); logo.visibility = View.VISIBLE; badge.background = null; (badge.getChildAt(0) as? View)?.visibility = View.GONE } }
                 cell.addView(badge, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
-                cell.addView(kit.text(label, 11.5f, kit.ink, false, 1).apply { setPadding(0, kit.dp(4), 0, 0) })
+                cell.addView(kit.text(label, 11.5f, kit.ink, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, kit.dp(4), 0, 0) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 r.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
             sg.addView(r, lp())

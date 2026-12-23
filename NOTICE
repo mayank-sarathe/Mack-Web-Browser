@@ -30,3 +30,5 @@ Microsoft Bing, Microsoft Teams, Zoom, Discord, Zoho Meeting, Cisco Webex, Jitsi
 each app's public App Store listing artwork and rounded to a 192 px tile. They are trademarks and artwork of their respective owners and are used
 only to identify those services inside this browser (nominative use); they are NOT covered by this project's GPL-3 licence. No affiliation or
 endorsement is implied. To remove or replace an icon, delete or overwrite the matching file; the code falls back to a coloured letter.
+
+Material You Start Page layout (optional, Customize on the New Tab page): the idea and look (clock blob, greeting, rounded search, shortcut and Google apps cards) are inspired by MaterialYouNewTab by prem-k-r (GPL-3.0, https://github.com/prem-k-r/MaterialYouNewTab). The page here is written from scratch for this browser; no code from that project is copied. Weather and its network calls are not included.

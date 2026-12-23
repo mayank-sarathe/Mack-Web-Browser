@@ -23,6 +23,9 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Hide Android's own navigation and status bars (swipe from the edge to bring them back for a moment). Off by default. */
     var hideSystemBars: Boolean = prefs.getBoolean(PrefKeys.FULLSCREEN, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.FULLSCREEN, v) }; onChange() }
+    /** Optional "Material You" Start Page layout (clock, greeting, shortcuts, Google apps). The classic layout is the default. */
+    var materialYou: Boolean = prefs.getBoolean("my_start", false)
+        set(v) { field = v; prefs.edit { putBoolean("my_start", v) } }
     var vtabCollapsed: Boolean = prefs.getBoolean(PrefKeys.VTAB_COLLAPSED, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTAB_COLLAPSED, v) } }
 }

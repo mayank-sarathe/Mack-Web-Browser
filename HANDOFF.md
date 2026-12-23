@@ -563,3 +563,7 @@ BLOCKED (needs you at the device or an account; not run): Google Meet and meetin
 - **Screen-share fallback:** verified by `ShareFlowTest` only (state machine, including the new fallback-then-end test). Not run on device: forcing the standalone MediaProjection path needs MackDex's Work Mode switch turned off, and its Android capture dialog needs a physical tap.
 - **Known:** after `wm size` changes mid-session a Start Page can keep its old layout until reloaded (test-harness only).
 - Numbers: Debug 415, Release 415, 0 failures; APK 13,787,841 bytes (icons +92 KB), `zipalign -c -P 16` OK, sha256 `cbbee96d6a162d356f5dfd0d14afd8c2faeed081d25e9eafbf2347774fab1925`; 0 FATAL, 0 ANR. No version bump, no tag.
+
+## v1.1.0 release cut
+- Version 1.1.0 / 11000 (`app/build.gradle`); README version line and the three stale `todo` rows in `docs/MACKDEX_CONTRACT.md` (userscripts, ad blocker, layout looks) corrected.
+- Debug 415, Release 415, 0 failures. APK 13,787,841 bytes, `zipalign -c -P 16` OK, sha256 `17b6a9da1b6e588bf0190fef9daea0b0b756a5f414669a070c25f68b03652127` (this exact file: `build/release/MackDex-Browser-1.1.0.apk`, ignored by git). Builds are not byte-reproducible, so upload that file, not a rebuild.

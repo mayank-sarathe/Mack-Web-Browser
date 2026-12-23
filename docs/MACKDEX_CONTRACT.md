@@ -31,15 +31,15 @@ Transport, messages, clamps, stream format and gates: see `BROWSER_IPC.md`. Addi
 | Omnibox: URL + DuckDuckGo search, lock/warning, refuses javascript:/data:/file:/intent:/content:, bare host -> https, localhost -> http | done (error indicator todo) |
 | Error page for cleartext/SSL/network, reload retries failing URL | partly (no cleartext variant) |
 | Nav: back, forward, reload/stop; home, bookmark star; Desktop-site switch (default on) | done (verified: Desktop toggle swaps UA) |
-| Sidebar: bookmarks, history, downloads, userscripts, quick meetings | bookmarks/history/downloads done; userscripts todo |
+| Sidebar: bookmarks, history, downloads, userscripts, quick meetings | bookmarks, history, downloads and userscripts done |
 | Find in page, zoom 50-200%, clear browsing data, open in external browser, Safe Browsing | done (find verified 1 of 2; zoom verified; clear data and external open untested) |
 | Camera/mic: in-app dialog first, per-origin session cache | done (Part 5: in-app Block/Allow dialog shown on device before the Android dialog; Block verified, Android dialog left to the user) |
-| Ad/tracker blocker (built-in list, default off, third-party only, never main frame, 204) | todo (replaced by adblock-rust path; keep the same defaults) |
-| Userscripts: name / pattern with `*` / code <= 20 KB, injected after load; honest note that `.crx` cannot run | todo |
+| Ad/tracker blocker (built-in list, default off, third-party only, never main frame, 204) | done (adblock-rust 0.14.0 with EasyList and EasyPrivacy, Standard / Strict / Off; default is Standard) |
+| Userscripts: name / pattern with `*` / code <= 20 KB, injected after load; honest note that `.crx` cannot run | done (sidebar panel, run once per load) |
 | Downloads via DownloadManager (ask first); bookmarks <= 300, history <= 200, downloads <= 50 | done (download untested on device) |
 | Meetings home as New Tab: join-with-link, services, camera/mic status, helper status | done (renders as New Tab) |
 | Responsive collapse (<640 dp, <760 dp, <480 dp) | done (untested: tablet only) |
-| Layout looks: macOS, Windows 11, Windows 10, ChromeOS | todo |
+| Layout looks: macOS, Windows 11, Windows 10, ChromeOS | done (four styles, Dark and Light) |
 | Icon: white background, gradient M in four-colour ring, within radius 33 of 108 dp | done (art from the supplied WebP, within 33 dp) |
 
 ## Test matrix (device `99c68969`, release build 1,132,199 bytes, MackDex `9e1062c`)

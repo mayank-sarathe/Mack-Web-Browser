@@ -121,7 +121,11 @@ class OverlayHost(
         override fun close() { router.close(io.github.mackdex.browser.engine.InternalPage.ABOUT) }
     })
 
+    /** Set by the shell: true while the phone (Touch) chrome is applied. */
+    var touchProbe: () -> Boolean = { false }
+
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
+        override val touchChrome get() = touchProbe()
         override val profiles get() = session.profiles
         override val sites get() = this@OverlayHost.sites
         override val search get() = this@OverlayHost.search

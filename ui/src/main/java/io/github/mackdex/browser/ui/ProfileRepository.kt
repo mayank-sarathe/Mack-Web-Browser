@@ -97,7 +97,17 @@ class ProfileRepository(
     /** SharedPreferences name for per-profile data (bookmarks, history, session). Default keeps its original names. */
     fun suffix(id: String = activeId) = if (id == DEFAULT) "" else "_$id"
 
-    fun activate(id: String) { activeId = id; if (id != GUEST) save() }
+    /** The profile that was active when the Guest session began, so leaving Guest returns to it. Not saved: a restart ends Guest anyway. */
+    var previousProfileId: String? = null
+        private set
+
+    fun activate(id: String) {
+        if (id == GUEST && activeId != GUEST) previousProfileId = activeId
+        activeId = id; if (id != GUEST) save()
+    }
+
+    /** Where leaving Guest goes: the profile Guest started from, or the first profile if that one was deleted meanwhile. */
+    fun leaveGuestTarget(): String = previousProfileId?.takeIf { get(it) != null } ?: list.first().id
 
     fun add(name: String): UserProfile {
         val bytes = ByteArray(4).also { SecureRandom().nextBytes(it) }

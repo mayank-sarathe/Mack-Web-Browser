@@ -44,6 +44,8 @@ interface SettingsHost {
     fun engineName(): String
     fun appVersion(): String
     fun downloadCount(): Int
+    /** True while the phone (Touch) chrome is applied; with a narrow window it makes Settings a single column. */
+    val touchChrome: Boolean
 
     fun switchProfile(id: String)
     fun showAddProfile()
@@ -93,11 +95,21 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
     private var rail: LinearLayout? = null
     private var content: LinearLayout? = null
     private var iconOnly = false
+    private val nav = io.github.mackdex.browser.engine.SinglePaneNav()
+    private var single = false
+    private var header: LinearLayout? = null
+    private fun wantsSingle() = io.github.mackdex.browser.engine.PhoneLayout.singleColumn(
+        (if (root.width > 0) root.width else context.resources.displayMetrics.widthPixels) / context.resources.displayMetrics.density, host.touchChrome)
+
+    /** Back inside the single-column flow goes from a category to the list; false when there is nothing to step back to. */
+    fun onBack(): Boolean = isOpen && single && query.isEmpty() && nav.back().also { if (it) renderSingle() }
     val isOpen get() = root.visibility == View.VISIBLE
 
     init {
         root.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or2, _ ->
             val w = r - l
+            if (isOpen && wantsSingle() != single) { build(); return@addOnLayoutChangeListener }
+            if (single) return@addOnLayoutChangeListener
             val narrow = w < kit.dp(220) * 3.2f // the rail keeps its labels while the content column can still be 2.2x as wide
             if (isOpen && (narrow != iconOnly || (r - l) != (or2 - ol))) { iconOnly = narrow; renderRail() }
             if (isOpen) fitContent()
@@ -106,12 +118,17 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
 
     fun restyle(k: Kit) { kit = k; root.setBackgroundColor(k.surfaceCanvas); if (isOpen) build() }
 
-    fun open(s: Section? = null) { if (s != null) section = s; query = ""; root.visibility = View.VISIBLE; build() }
+    fun open(s: Section? = null) {
+        if (s != null) { section = s; nav.open(s.name) } else nav.reset()
+        query = ""; root.visibility = View.VISIBLE; build()
+    }
     fun close() { root.visibility = View.GONE; host.close() }
     fun refresh() { if (isOpen) renderContent() }
 
     private fun build() {
         root.removeAllViews()
+        single = wantsSingle()
+        if (single) { buildSingle(); return }
         val row = LinearLayout(context)
         rail = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(10), kit.dp(14), kit.dp(10), kit.dp(10)); setBackgroundColor(kit.surfaceChrome) }
         content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -124,6 +141,67 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         root.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         iconOnly = root.width in 1 until (kit.dp(220) * 3.2f).toInt()
         renderRail(); renderContent()
+    }
+
+    // ---- single column (phone): a category list, then one category full width under a "back to Settings" header ----
+
+    private fun buildSingle() {
+        rail = null
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(kit.surfaceChrome); setPadding(kit.dp(6), 0, kit.dp(12), 0) }
+        content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(56)))
+        col.addView(View(context).apply { setBackgroundColor(kit.line) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+        col.addView(ScrollView(context).apply { isFillViewport = true; addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        renderSingle()
+    }
+
+    private fun renderSingle() {
+        val h = header ?: return; val c = content ?: return
+        val detail = nav.current?.let { n -> Section.entries.firstOrNull { it.name == n } }.takeIf { query.isEmpty() }
+        if (detail != null) section = detail
+        h.removeAllViews()
+        val back = kit.icon(if (detail != null) "back" else "close", kit.ink, 22).apply {
+            setPadding(kit.dp(13), kit.dp(13), kit.dp(13), kit.dp(13)); background = kit.ripple(null, kit.dp(24))
+            contentDescription = if (detail != null) "Back to Settings" else "Close settings"
+            setOnClickListener { if (detail != null) { nav.back(); renderSingle() } else close() }
+        }
+        h.addView(back, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
+        h.addView(kit.text(if (detail != null) "Settings  \u203A  ${detail.label}" else "Settings", if (detail != null) 17f else 20f, kit.ink, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(kit.dp(4), 0, 0, 0) })
+        c.removeAllViews()
+        c.setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(28))
+        results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        if (detail == null) {
+            c.addView(kit.searchField("Search settings") { q -> query = q.trim(); renderSingleResults() }.also { sf -> (sf.getChildAt(1) as? android.widget.EditText)?.setText(query) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(48)).apply { bottomMargin = kit.dp(8) })
+        }
+        c.addView(results, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        renderSingleResults()
+    }
+
+    private fun renderSingleResults() {
+        val box = results ?: return
+        box.removeAllViews()
+        val detail = nav.current != null && query.isEmpty()
+        when {
+            detail -> addCards(box, entries(section))
+            query.isNotEmpty() -> renderResults()
+            else -> {
+                val card = kit.card()
+                Section.entries.forEachIndexed { i, s ->
+                    if (i > 0) card.addView(kit.hairline(56))
+                    card.addView(LinearLayout(context).apply {
+                        gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), 0, kit.dp(12), 0); contentDescription = s.label; isClickable = true; background = kit.ripple(null)
+                        addView(kit.icon(s.icon, kit.accent, 22), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)))
+                        addView(kit.text(s.label, 16f, kit.ink).apply { setPadding(kit.dp(16), 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                        addView(kit.icon("forward", kit.faint, 18), LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)))
+                        setOnClickListener { nav.open(s.name); renderSingle() }
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(56)))
+                }
+                box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
     }
 
     private fun renderRail() {
@@ -148,6 +226,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
     }
 
     private fun renderContent() {
+        if (single) { renderSingle(); return }
         val c = content ?: return
         c.removeAllViews()
         c.setPadding(kit.dp(20), kit.dp(16), kit.dp(20), kit.dp(32))

@@ -81,7 +81,7 @@ class PanelKit(val env: PanelEnv) {
     }
 
     fun iconButton(icon: String, desc: String, size: Int = 36, tint: Int = kit.mute, onClick: () -> Unit) = kit.icon(icon, tint, 16).apply {
-        contentDescription = desc; setPadding(dp(10), dp(10), dp(10), dp(10)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true
+        contentDescription = desc; (if (size >= 44) (size - 16) / 2 else 10).let { setPadding(dp(it), dp(it), dp(it), dp(it)) }; background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true
         layoutParams = LayoutParams(dp(size), dp(size)); setOnClickListener { onClick() }
     }
 
@@ -92,7 +92,7 @@ class PanelKit(val env: PanelEnv) {
     }
 
     fun pageRow(title: String, url: String, removeLabel: String?, onRemove: (() -> Unit)?): View {
-        val trailing = if (removeLabel != null) iconButton("close", removeLabel, 32) { onRemove?.invoke() } else null
+        val trailing = if (removeLabel != null) iconButton("close", removeLabel, 48) { onRemove?.invoke() } else null
         return kit.row(siteBadge(url), title.ifBlank { url }, ShieldsRequestFilter.hostOf(url) ?: url, trailing) { env.loadInCurrent(url); env.sidebar().hide() }
     }
 }

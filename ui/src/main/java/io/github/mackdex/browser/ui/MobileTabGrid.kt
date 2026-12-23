@@ -100,7 +100,7 @@ class MobileTabGrid(
                 .setMessage("Your tabs are saved and come back when you leave Guest. Nothing browsed in Guest is kept.")
                 .setPositiveButton("Start Guest") { _, _ -> session.browseAsGuest(); mode = GridMode.GUEST; render() }.setNegativeButton("Cancel", null).show()
             else -> {
-                if (session.profiles.isGuest) session.profiles.all().firstOrNull()?.let { session.switchProfile(it.id) }
+                if (session.profiles.isGuest) session.switchProfile(session.profiles.leaveGuestTarget())
                 mode = m; render()
             }
         }

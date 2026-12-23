@@ -79,6 +79,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         orientation = VERTICAL
         c.omnibox.attach(this, c.pages)
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
+        c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
+        overlays.touchProbe = { appliedMode == ChromeMode.TOUCH }
     }
 
     /** Second half of construction, after the composition root has closed its cycles. */
@@ -237,6 +239,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (customView != null) { hideCustomView(callEngine = true); return true }
         if (chromeFs) { setChromeFullscreen(false); return true }
         if (overlays.closeTop()) return true
+        if (overlays.settings.onBack()) return true
         if (c.switcher.isVisible) { c.switcher.hide(); return true }
         if (c.sidebar.isVisible) { c.sidebar.hide(); return true }
         if (c.findBar.isVisible) { c.findBar.close(); return true }
@@ -452,7 +455,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         layout = st
         theme.setLayout(if (layoutPrefs.styleChoice != LayoutStyle.AUTO) layoutPrefs.styleChoice else mackdexStyle)
         val barTop = st.mode == ChromeMode.TOUCH && layoutPrefs.addressBar == io.github.mackdex.browser.engine.AddressBarPosition.TOP
-        if (st.mode != appliedMode || barTop != toolbar.barOnTop) { appliedMode = st.mode; toolbar.barOnTop = barTop; mobile.barOnTop = barTop; arrangeChromeNow() }
+        if (st.mode != appliedMode || barTop != toolbar.barOnTop) { appliedMode = st.mode; toolbar.barOnTop = barTop; mobile.barOnTop = barTop; arrangeChromeNow(); c.newTab.pushAll(model.tabs) }
         if (model.split != null && !st.canSplit) model.split = null
         toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH)
         applyStyleViews()

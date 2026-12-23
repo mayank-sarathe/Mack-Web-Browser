@@ -83,6 +83,25 @@
   #dlg h2{margin:0 0 12px;font-size:17px} #dlg input{width:100%;height:42px;margin-bottom:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-size:15px;outline:none} #dlg input:focus{border-color:var(--acc)}
   #dlg .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px} #dlg .btns button{height:38px;padding:0 16px}
   button.danger{background:transparent;color:#c43b30;border-color:#c43b30}
+
+  /* Phone layout (Touch chrome, or a narrow window): 4-column grids, a Customize sheet that rises from the bottom, nothing wider than the screen. */
+  :root.m main{padding:20px 14px calc(76px + env(safe-area-inset-bottom))}
+  :root.m .brand{font-size:24px;margin-bottom:16px} :root.m .brand img{width:34px;height:34px}
+  :root.m form.search input{height:50px;font-size:16px}
+  :root.m .sub{margin:8px 0 18px}
+  :root.m .grid,:root.m .sc{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  :root.m a.tile{padding:12px 2px 9px;border-radius:14px;gap:7px;min-height:84px} :root.m a.tile span{display:none}
+  :root.m a.tile b,:root.m .sct b{font-size:11.5px;width:100%;text-align:center}
+  :root.m .sct{padding:8px 2px 6px} :root.m .sct .more{opacity:1;width:28px;height:28px;top:0;right:0;line-height:28px}
+  :root.m .join input{min-width:0} :root.m .stat{min-width:0}
+  :root.m #cust{right:14px;bottom:calc(14px + env(safe-area-inset-bottom))}
+  :root.m #drawer{top:auto;left:0;right:0;bottom:0;width:100%;max-height:88vh;border-left:0;border-radius:24px 24px 0 0;transform:translateY(105%);box-shadow:0 -10px 30px rgba(0,0,0,.25);padding:28px 16px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  :root.m #drawer.on{transform:none}
+  :root.m #drawer::before{content:"";position:absolute;top:10px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--mute);opacity:.5}
+  :root.m #drawer h2{position:sticky;top:-28px;margin:-6px 0 4px;padding:6px 0;background:var(--solid);z-index:1}
+  :root.m .bgo{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
+  :root.m #styles{grid-template-columns:repeat(3,1fr)}
+  :root.m #uis button,:root.m #styles button,:root.m #bars button,:root.m #abars button,:root.m #modes button{height:48px}
 </style></head>
 <body>
 <div id="bgl" aria-hidden="true"></div><main>
@@ -173,8 +192,10 @@
   var NT={shortcuts:[]}, editIdx=-1;
   function esc(x){return String(x==null?'':x)}
   function tint(p){var r=document.documentElement; if(p&&p.accent){r.style.setProperty('--acc',p.accent);r.style.setProperty('--bg','color-mix(in srgb, '+(p.dark?'#14161d':'#f4f5fa')+' 88%, '+p.tint+')')}else{r.style.removeProperty('--acc');r.style.removeProperty('--bg')}}
+  function phone(){document.documentElement.classList.toggle('m',!!(NT&&NT.touch)||window.innerWidth<600)}
+  window.addEventListener('resize',phone);
   function applyNT(n){
-    if(!n) return; NT=n; tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
+    if(!n) return; NT=n; phone(); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
     var sw=document.getElementById('sw'); sw.innerHTML='';
     (n.palettes||[]).forEach(function(p){var bt=document.createElement('button');bt.type='button';bt.className=(n.palette&&n.palette.id===p.id)?'on':'';
       var i=document.createElement('i');i.style.background='linear-gradient(135deg,'+p.a+' 50%,'+p.b+' 50%)';bt.appendChild(i);bt.appendChild(document.createTextNode(p.name.split(' ')[0]));
@@ -213,6 +234,9 @@
     document.getElementById('dlg').classList.add('on');setTimeout(function(){document.getElementById('dn').focus()},50)}
   function closeDlg(){document.getElementById('dlg').classList.remove('on')}
   function drawer(on){try{sessionStorage.setItem('mdxdrawer',on?'1':'0')}catch(x){} document.getElementById('drawer').classList.toggle('on',on);document.getElementById('scrim').classList.toggle('on',on)}
+  (function(){var d=document.getElementById('drawer'),y0=null;d.addEventListener('touchstart',function(e){if(document.documentElement.classList.contains('m')&&d.scrollTop===0&&e.touches[0].clientY>d.getBoundingClientRect().top&&e.touches[0].clientY<d.getBoundingClientRect().top+44)y0=e.touches[0].clientY;else y0=null},{passive:true});
+    d.addEventListener('touchmove',function(e){if(y0===null)return;var dy=e.touches[0].clientY-y0;if(dy>0){d.style.transition='none';d.style.transform='translateY('+dy+'px)'}},{passive:true});
+    d.addEventListener('touchend',function(e){if(y0===null)return;var dy=e.changedTouches[0].clientY-y0;d.style.transition='';d.style.transform='';y0=null;if(dy>90)drawer(false)})})();
   document.getElementById('cust').onclick=function(){drawer(true)}; document.getElementById('dclose').onclick=function(){drawer(false)}; document.getElementById('scrim').onclick=function(){drawer(false)};
   document.getElementById('bgc').onclick=function(){b&&b.postMessage('bg:clean')}; document.getElementById('bgg').onclick=function(){b&&b.postMessage('bg:grad:'+((NT.bg&&NT.bg.gradient)||0))};
   document.getElementById('bgi').onclick=function(){b&&b.postMessage('bg:image')}; document.getElementById('pick').onclick=function(){b&&b.postMessage('bg:image')}; document.getElementById('reset').onclick=function(){b&&b.postMessage('bg:reset')};

@@ -201,11 +201,12 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
 
         // Other profiles
         // In a guest session "Leave guest session" already goes back to the default profile, so it is not listed twice.
-        val others = book.all().filter { it.id != a.id && !(book.isGuest && it.id == ProfileRepository.DEFAULT) }
+        val back = book.leaveGuestTarget()
+        val others = book.all().filter { it.id != a.id && !(book.isGuest && it.id == back) }
         if (others.isNotEmpty() || book.isGuest) {
             col.addView(kit.section("Other profiles"))
             val list = kit.card()
-            if (book.isGuest) list.addView(kit.row(kit.icon("user", kit.ink), "Leave guest session", "Back to ${book.all().first().name}", null) { dismiss(); act.onSwitch(ProfileRepository.DEFAULT) })
+            if (book.isGuest) list.addView(kit.row(kit.icon("user", kit.ink), "Leave guest session", "Back to ${book.get(back)?.name ?: book.all().first().name}", null) { dismiss(); act.onSwitch(back) })
             others.forEachIndexed { i, p ->
                 if (i > 0 || book.isGuest) list.addView(kit.hairline(52))
                 list.addView(kit.row(kit.profileAvatar(p.name, p.color, book.avatarFile(p.id), 36, if (p.account != null) kit.accent else 0), p.name, p.account?.email ?: "Local profile", null) { dismiss(); act.onSwitch(p.id) })

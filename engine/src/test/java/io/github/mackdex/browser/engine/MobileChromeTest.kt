@@ -128,3 +128,20 @@ class CardSwipeTest {
         stack.push(ClosedTab(UrlPolicy.BLANK)); assertTrue(stack.isEmpty()) // Start Page tabs leave nothing to undo
     }
 }
+
+class PhoneLayoutTest {
+    @Test fun touchChromeOrNarrowWindowIsSingleColumn() {
+        assertTrue(PhoneLayout.singleColumn(1280f, true)); assertTrue(PhoneLayout.singleColumn(412f, false)); assertTrue(PhoneLayout.singleColumn(599.9f, false))
+        assertFalse(PhoneLayout.singleColumn(600f, false)); assertFalse(PhoneLayout.singleColumn(1280f, false))
+    }
+}
+
+class SinglePaneNavTest {
+    @Test fun listThenDetailThenBack() {
+        val n = SinglePaneNav(); assertTrue(n.isList); assertFalse(n.back())
+        n.open("APPEARANCE"); assertEquals("APPEARANCE", n.current); assertFalse(n.isList)
+        n.open("PROFILES"); assertEquals("PROFILES", n.current)
+        assertTrue(n.back()); assertTrue(n.isList); assertFalse(n.back())
+    }
+    @Test fun resetReturnsToTheList() { val n = SinglePaneNav(); n.open("ABOUT"); n.reset(); assertTrue(n.isList) }
+}

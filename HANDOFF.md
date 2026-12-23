@@ -334,7 +334,7 @@ Known limits / open items
 ## Pre-1.0 polish (on 24424cc)
 - `mackdex://` pages (Settings, About, Downloads, History, Bookmarks) are exempt from the 12-tab cap: `engine/TabLimit.allows(url, openCount)`, used by `TabController.openTab`. An open internal page is still reused (`InternalRouting.plan`). `TabLimitTest` (3 tests); device: with 12 tabs, a 13th web tab shows "Tab limit reached (12)" while Ctrl+, opened Settings and the menu opened About.
 - Screen share, both paths on 99c68969: with MackDex's "Let MackDex Browser share the screen" ON, `FrameService connected` and a 1280x800 stream (about 8 fps) that stops cleanly; with it OFF, Android's own "Start recording or casting with MackDex Browser?" prompt appears (`docs/screenshots/screenshare-fallback-prompt.png`), Back ends it with "Screen sharing was cancelled." and 0 FATAL, 0 ANR. The toggle was restored to ON.
-- README rewritten (it still said "pre-scaffold"); PRIVACY.md has a Screen sharing section. `versionName 0.1.0` / `versionCode 1` (the About page shows 0.1.0); bump both before a public v1.0.0 tag.
+- README rewritten (it still said "pre-scaffold"); PRIVACY.md has a Screen sharing section. (superseded: bumped in M3).
 - MackDex side: tapping its dock icon for the browser after a force-stop restored a stale task instead of cold-starting (not a browser bug).
 
 ## Mobile chrome, step M1 (phone / Touch layout only)
@@ -352,3 +352,11 @@ Known limits / open items
 - **`OmniboxSwipeController`** + `GestureLinearLayout`: drag the bar sideways for previous/next tab; swipe it toward the page (up for a bottom bar, down for a top bar) to open the grid. Classification is `OmniboxSwipe` (engine). Disabled while typing.
 - **Pull-to-refresh** now goes through `PullToRefreshPolicy`: only at the top of ordinary pages, never on maps, the Start Page or `mackdex://`.
 - Dock caveat: the MackDex desktop dock overlays the bottom ~40 dp, so in portrait the grid's bottom bar and the sheet's last row sit under it on this tablet.
+
+## Mobile chrome, step M3 and v1.0.0
+- **Version:** `versionName '1.0.0'`, `versionCode 10000` (`app/build.gradle`). About shows the installed version from `PackageInfo`; no `0.1.0` is left in code or docs.
+- **Guest return:** `ProfileRepository.previousProfileId` is set when Guest starts; `leaveGuestTarget()` returns it (first profile if it was deleted). Used by the profile card ("Leave guest session") and the tab grid's Tabs/Groups pills.
+- **Start Page (`home.html`):** `:root.m` is set when the shell is in Touch chrome (`touch` in the new-tab JSON, pushed again when the mode changes) or the viewport is under 600 px. It gives 4-column Meetings, Shortcuts and Favorites grids and turns the Customize drawer into a bottom sheet (24 dp top corners, handle, drag down to close). Desktop CSS is unchanged.
+- **Settings:** single column when `PhoneLayout.singleColumn(widthDp, touchChrome)` (Touch chrome or under 600 dp): category list with a search field, then a category under a "Settings › Name" header; Back steps from category to list (`SinglePaneNav`, `SettingsPage.onBack`). The two-pane rail is unchanged on wide windows.
+- **About:** content width follows the page area; under 440 dp the author card stacks. Downloads, History and Bookmarks were already single-column cards; the per-row remove button is now a 48 dp target.
+- Tag and release are made by hand: `git tag v1.0.0`, then publish the APK.

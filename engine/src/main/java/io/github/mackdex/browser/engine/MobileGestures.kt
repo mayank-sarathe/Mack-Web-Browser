@@ -50,3 +50,22 @@ object CardSwipe {
 
 /** The three pills at the top of the phone tab grid. */
 enum class GridMode(val label: String) { TABS("Tabs"), GROUPS("Groups"), GUEST("Guest") }
+
+/** One rule for "does this page lay out as a single phone column": the Touch chrome, or a window narrower than 600 dp (measured, never assumed). */
+object PhoneLayout {
+    const val NARROW_DP = 600f
+    fun singleColumn(widthDp: Float, touchChrome: Boolean) = touchChrome || widthDp < NARROW_DP
+}
+
+/**
+ * Navigation state of a single-column list/detail page (phone Settings): the category list first, a category full width after a tap,
+ * and Back returns to the list. [back] says whether it consumed the Back press.
+ */
+class SinglePaneNav {
+    var current: String? = null
+        private set
+    val isList get() = current == null
+    fun open(key: String) { current = key }
+    fun reset() { current = null }
+    fun back(): Boolean { if (current == null) return false; current = null; return true }
+}

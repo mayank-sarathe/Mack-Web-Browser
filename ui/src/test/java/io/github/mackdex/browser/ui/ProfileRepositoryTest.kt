@@ -78,4 +78,23 @@ class ProfileRepositoryTest {
         val a = repo(); a.add("X"); a.add("Y")
         assertEquals(3, repo().all().size)
     }
+
+    @Test fun leavingGuestReturnsToTheProfileItStartedFrom() {
+        val r = repo(); val second = r.add("Second"); r.add("Third")
+        r.activate(second.id); r.activate(ProfileRepository.GUEST)
+        assertTrue(r.isGuest); assertEquals(second.id, r.leaveGuestTarget())
+        r.activate(r.leaveGuestTarget()); assertEquals(second.id, r.activeId)
+    }
+
+    @Test fun leavingGuestFallsBackToTheFirstProfileWhenItWasDeleted() {
+        val r = repo(); val second = r.add("Second")
+        r.activate(second.id); r.activate(ProfileRepository.GUEST)
+        assertTrue(r.remove(second.id))
+        assertEquals(r.all().first().id, r.leaveGuestTarget())
+    }
+
+    @Test fun enteringGuestFromDefaultReturnsToDefault() {
+        val r = repo(); r.activate(ProfileRepository.GUEST)
+        assertEquals(ProfileRepository.DEFAULT, r.leaveGuestTarget())
+    }
 }

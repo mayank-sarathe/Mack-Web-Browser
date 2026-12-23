@@ -6,6 +6,11 @@ tab groups, split view, vertical tabs, separate profiles, built-in ad and tracke
 opt-in screen sharing. It follows MackDex's desktop layout (macOS, Windows 11, Windows 10, ChromeOS) when launched from it, and
 has its own phone layout in portrait.
 
+**Version 1.0.0: two layouts, one engine.** *Desktop* (landscape, mouse or keyboard, or launched from MackDex) is the tab strip, toolbar, bookmarks bar,
+sidebar, split view and developer tools. *Mobile* (portrait touch, or Settings → Interface → Touch) is a pill address bar at the bottom or top, scroll-to-hide,
+a bottom-sheet menu, a two-column card tab switcher with swipe-to-close and Undo, address-bar swipe gestures, a phone Start Page with a bottom-sheet Customize,
+and single-column Settings, About, Downloads, History and Bookmarks. Both share the same tabs, profiles, Shields and settings.
+
 - **Engine:** the system Android WebView (no engine fork), so it is limited by what the installed WebView supports.
 - **Shields:** [adblock-rust](https://github.com/brave/adblock-rust) 0.14.0 (MPL-2.0) with EasyList and EasyPrivacy, Standard and Strict modes.
 - **Screen sharing:** through MackDex when it is installed, signed with the same key and enabled, otherwise through Android's own capture prompt.

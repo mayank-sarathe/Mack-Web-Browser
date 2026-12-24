@@ -24,6 +24,13 @@ Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into M
 - **Colour.** Meeting tiles are no longer greyed by Adaptive icons; Google Apps services draw in brand colours (counter-filtered in Dark through `html.mdx-inv`) and the launcher grid is a Google-colour gradient.
 - Tests: Debug 596, Release 596, cargo 10, 0 failures. Portrait (393 dp) evidence is a mocked-bridge render, because this tablet will not rotate.
 
+## Post-v2.0.1 candidates (on main, not tagged; a1af746)
+- Classic Start Page: the hero logo + "Mack" wordmark is replaced by a compact **Privacy Today** strip (`#ptoday`): live blocked-today count (0 / 1 / plural, "Blocked count hidden" when Show numbers is off), `GPC on`, `Camera` / `Microphone` (OS permission ready vs asks first), `MackDex connected` vs `Local` (same `helper == "ready"` test as the Material You "MDX IPC" chip). Material You keeps its own status card.
+- GPC is real but partial: `Sec-GPC: 1` is added to main-frame loads (`loadUrl`, tagged link loads; confirmed live on httpbin) and `navigator.globalPrivacyControl` is defined by a document-start script. It is NOT added to sub-resource requests, redirects the WebView follows itself, form posts or back/forward loads. There is no setting to turn it off. Settings wording now says so.
+- Tab strip: 1 dp hairline dividers (16 dp tall) between neighbouring inactive tabs, never next to the active, hovered or pressed tab, a group pill or the + button (`TabDividers`, `TabStripView`). The Win10 style's own per-tab stripe line was removed so it does not double up.
+- The "smeared" Classic Meet icon was the screenshot helper's blur box, not the app. The icon PNG is clean.
+- Tests: Debug 605, Release 605, cargo 10.
+
 ## Status
 - Verified on `99c68969` (release-signed, MackDex key, MackDex `9e1062c`): see the matrix in `docs/MACKDEX_CONTRACT.md`.
 - **Shields = brave/adblock-rust 0.14.0** (MPL-2.0) through `shields/rust` (Rust staticlib, C ABI) + `shields.c` (JNI) + `AdblockEngine`

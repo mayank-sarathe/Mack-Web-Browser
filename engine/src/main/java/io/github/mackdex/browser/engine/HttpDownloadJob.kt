@@ -128,3 +128,8 @@ class PipChrome {
     val canEnter get() = (videoPlaying || fullscreenVideo) && !inPip
     fun onPipChanged(on: Boolean) { inPip = on }
 }
+
+/** Which download rows "Clear finished" / "Clear all" remove. Finished = completed, failed or canceled; running, queued and paused rows stay unless everything is cleared. */
+object DownloadClear {
+    fun removes(state: DownloadState, all: Boolean) = all || state == DownloadState.COMPLETED || state == DownloadState.FAILED || state == DownloadState.CANCELED
+}

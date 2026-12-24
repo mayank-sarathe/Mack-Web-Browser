@@ -35,7 +35,7 @@ class SegmentDownloader(
     private val threads: Int, private val backoff: HostBackoff = HostBackoff(),
     override var validator: String? = null, override var total: Long = -1L,
     private val minChunk: Long = SegmentPlan.DEFAULT_MIN_CHUNK, private val saveEveryMs: Long = 1000,
-    private val stallMs: Long = 5_000, private val rampMs: Long = 1_200, private val log: (String) -> Unit = {},
+    private val stallMs: Long = 5_000, private val rampMs: Long = 700, private val log: (String) -> Unit = {},
 ) : DownloadJob {
     @Volatile private var stop: HttpDownloadJob.Outcome? = null
     @Volatile private var plan: SegmentPlan? = null
@@ -154,9 +154,9 @@ class SegmentDownloader(
                 if (ramping && now - rampAt >= rampMs) {
                     val rate = (bytes - rampBytes) * 1000.0 / (now - rampAt)
                     if (rate > 0) {
-                        if ((pool.size == 1 || rate >= rampRate * 1.25) && pool.size < want.get() && stop == null) {
-                            val next = minOf(pool.size * 2, want.get()); startWorkers(next); log("ramp: ${"%.1f".format(rate / 1048576)} MiB/s on ${pool.size - (next - pool.size)} -> ${next} connections")
-                        } else { ramping = false; log("ramp: settled at ${pool.size} connections, ${"%.1f".format(rate / 1048576)} MiB/s") }
+                        if ((pool.size == 1 || rate >= rampRate * 1.15) && pool.size < want.get() && stop == null) {
+                            val prev = pool.size; val next = minOf(prev * 2, want.get()); startWorkers(next); log("ramp: ${"%.1f".format(rate / 1e6)} MB/s on $prev -> $next connections")
+                        } else { ramping = false; log("ramp: settled at ${pool.size} connections, ${"%.1f".format(rate / 1e6)} MB/s") }
                         rampRate = rate
                     }
                     rampAt = now; rampBytes = bytes

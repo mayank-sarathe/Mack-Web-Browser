@@ -42,7 +42,7 @@ class DownloadController(
 
     private class Live(val store: BrowserStore?) {
         @Volatile var done = 0L; @Volatile var total = -1L; @Volatile var speed = 0.0
-        @Volatile var job: DownloadJob? = null; @Volatile var resumeWanted = false; @Volatile var blob = false
+        val meter = io.github.mackdex.browser.engine.SpeedMeter(); @Volatile var job: DownloadJob? = null; @Volatile var resumeWanted = false; @Volatile var blob = false
         var lastT = 0L; var lastDone = 0L
     }
 
@@ -159,8 +159,7 @@ class DownloadController(
     private fun track(id: Long, done: Long, total: Long) {
         val lv = live[id] ?: return; val now = System.currentTimeMillis()
         lv.done = done; lv.total = total
-        if (lv.lastT == 0L) { lv.lastT = now; lv.lastDone = done }
-        else if (now - lv.lastT >= 700) { val inst = (done - lv.lastDone) * 1000.0 / (now - lv.lastT); lv.speed = if (lv.speed == 0.0) inst else lv.speed * .6 + inst * .4; lv.lastT = now; lv.lastDone = done }
+        lv.speed = lv.meter.add(now, done).let { if (it > 0.0) it else lv.speed }
     }
 
     private fun run(id: Long) {
@@ -200,7 +199,7 @@ class DownloadController(
         val threads = dlPrefs.effectiveThreads
         val legacyPartial = part.exists() && part.length() > 0 && !plan.exists()   // a single-stream partial from an older build: keep and finish it that way
         val segmented = plan.exists() || (threads > 1 && !legacyPartial)
-        lv.done = saved?.segments?.sumOf { it.written - it.start } ?: if (segmented) 0L else part.length(); lv.lastT = 0L; lv.speed = 0.0
+        lv.done = saved?.segments?.sumOf { it.written - it.start } ?: if (segmented) 0L else part.length(); lv.meter.reset(); lv.speed = 0.0
         val cookies = { u: String -> cookiesOnMain(u, d.profile) }
         val progress = { done: Long, total: Long -> track(id, done, total) }
         val origin = runCatching { val u = java.net.URI(d.url); "${u.scheme}://${u.host}/" }.getOrNull()
@@ -324,6 +323,22 @@ class DownloadController(
         waiting.remove(id); live[id]?.job?.cancel(); live.remove(id); partOf(id).delete(); planOf(id).delete()
         if (d.state == DownloadState.COMPLETED.name) saver.delete(d.uri)
         if (d.priv) privateRows.removeAll { it.id == id } else store().removeDownload(id)
+    }
+
+    /**
+     * "Clear finished" (all = false) drops completed, failed and canceled rows and leaves running and paused ones alone; "Clear all" also cancels those.
+     * Files already saved are kept unless [deleteFiles]. Returns how many rows went.
+     */
+    fun clear(all: Boolean, deleteFiles: Boolean): Int {
+        var n = 0
+        rows().filter { io.github.mackdex.browser.engine.DownloadClear.removes(it.state, all) }.forEach { r ->
+            val d = r.d; val id = d.id
+            waiting.remove(id); live[id]?.job?.cancel(); live.remove(id); partOf(id).delete(); planOf(id).delete()
+            if (deleteFiles && d.state == DownloadState.COMPLETED.name) saver.delete(d.uri)
+            if (d.priv) privateRows.removeAll { it.id == id } else store().removeDownload(id)
+            n++
+        }
+        return n
     }
 
     /** Pre-Step-4 ContextMenu hook kept for callers that only know a URL. */

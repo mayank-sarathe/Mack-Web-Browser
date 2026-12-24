@@ -74,11 +74,29 @@ object DownloadNames {
 
 /** Human-readable sizes and rates for the downloads list. */
 object ByteFormat {
+    /** Decimal units (1 MB = 1,000,000 bytes): the same as Chrome, Android Settings and an ISP's advertised speed. */
     fun size(bytes: Long): String {
-        if (bytes < 1024) return "$bytes B"
-        val units = arrayOf("KB", "MB", "GB", "TB"); var v = bytes / 1024.0; var i = 0
-        while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
+        if (bytes < 1000) return "$bytes B"
+        val units = arrayOf("kB", "MB", "GB", "TB"); var v = bytes / 1000.0; var i = 0
+        while (v >= 1000 && i < units.lastIndex) { v /= 1000; i++ }
         return (if (v >= 100) "%.0f" else if (v >= 10) "%.1f" else "%.2f").format(java.util.Locale.US, v) + " " + units[i]
     }
     fun rate(bytesPerSecond: Double) = if (bytesPerSecond < 1) "" else size(bytesPerSecond.toLong()) + "/s"
+}
+
+/**
+ * Transfer speed over a sliding window (default 3 s) of (time, bytes) samples: total bytes in the window divided by the window's real length.
+ * Unlike a smoothed average of 0.7 s slices it has no start-up lag and no systematic bias on a steady transfer, and it still follows a real slow-down within a few seconds.
+ */
+class SpeedMeter(private val windowMs: Long = 3_000) {
+    private val t = ArrayDeque<Long>(); private val b = ArrayDeque<Long>()
+    fun reset() { t.clear(); b.clear() }
+    /** Records [bytes] (total done so far) at [nowMs]; returns bytes per second, 0.0 until two samples span at least 250 ms. */
+    fun add(nowMs: Long, bytes: Long): Double {
+        if (t.isNotEmpty() && bytes < b.last()) reset()
+        t.addLast(nowMs); b.addLast(bytes)
+        while (t.size > 2 && nowMs - t.first() > windowMs) { t.removeFirst(); b.removeFirst() }
+        val dt = nowMs - t.first()
+        return if (dt < 250) 0.0 else (bytes - b.first()) * 1000.0 / dt
+    }
 }

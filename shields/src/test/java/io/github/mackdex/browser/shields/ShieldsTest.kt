@@ -46,3 +46,26 @@ class CosmeticCssTest {
         org.junit.Assert.assertEquals(5, CosmeticCss.build((1..50).map { ".c$it" }, max = 5).lines().size)
     }
 }
+
+class FirstPartyBlockingTest {
+    @org.junit.Test fun firstPartyAdPathsMayBeBlockedExceptOnSignInPaymentAndMeetingPages() {
+        org.junit.Assert.assertTrue(ShieldsRequestFilter.firstPartyBlockable("adblock-tester.com"))
+        org.junit.Assert.assertTrue(ShieldsRequestFilter.firstPartyBlockable("timesofindia.indiatimes.com"))
+        listOf("accounts.google.com", "login.microsoftonline.com", "razorpay.com", "checkout.razorpay.com", "meet.google.com", "zoom.us").forEach {
+            org.junit.Assert.assertFalse(it, ShieldsRequestFilter.firstPartyBlockable(it))
+        }
+    }
+}
+
+class CosmeticTextRuleTest {
+    @org.junit.Test fun hasTextRulesBecomeAScopedScriptAndNothingElseProceduralDoes() {
+        val rules = CosmeticCss.textRules(listOf(".card:has-text(Sponsored)", "div:has-text(/promoted|ad/i)", "a:xpath(//b)", ".x:upward(2)", ":has-text(x)", ".dup:has-text(Sponsored)", ".dup:has-text(Sponsored)"))
+        org.junit.Assert.assertEquals(listOf(".card" to "Sponsored", "div" to "/promoted|ad/i", ".dup" to "Sponsored"), rules.map { it.base to it.needle })
+        val js = CosmeticCss.textScript(rules)!!
+        org.junit.Assert.assertTrue(js.contains("MutationObserver") && js.contains("300") && js.contains("\"Sponsored\""))
+        org.junit.Assert.assertNull(CosmeticCss.textScript(emptyList()))
+    }
+    @org.junit.Test fun theRuleCapHolds() {
+        org.junit.Assert.assertEquals(5, CosmeticCss.textRules((1..30).map { ".c$it:has-text(x$it)" }, max = 5).size)
+    }
+}

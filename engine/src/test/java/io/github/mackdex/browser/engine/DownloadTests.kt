@@ -124,6 +124,26 @@ class HttpDownloadJobTest {
 }
 
 class ByteFormatTest {
-    @Test fun sizes() { assertEquals("512 B", ByteFormat.size(512)); assertEquals("1.00 KB", ByteFormat.size(1024)); assertEquals("1.50 MB", ByteFormat.size(1_572_864)); assertEquals("12.4 MB", ByteFormat.size(13_000_000)) }
-    @Test fun rates() { assertEquals("", ByteFormat.rate(0.0)); assertEquals("100 KB/s", ByteFormat.rate(102_400.0)) }
+    @Test fun sizes() { assertEquals("512 B", ByteFormat.size(512)); assertEquals("1.02 kB", ByteFormat.size(1024)); assertEquals("1.57 MB", ByteFormat.size(1_572_864)); assertEquals("13.0 MB", ByteFormat.size(13_000_000)); assertEquals("100 MB", ByteFormat.size(100_000_000)); assertEquals("383.6 MB".replace("383.6","384"), ByteFormat.size(383_613_057)); assertEquals("1.50 GB", ByteFormat.size(1_500_000_000)); assertEquals("999 B", ByteFormat.size(999)) }
+    @Test fun rates() { assertEquals("", ByteFormat.rate(0.0)); assertEquals("102 kB/s", ByteFormat.rate(102_400.0)); assertEquals("4.20 MB/s", ByteFormat.rate(4_200_000.0)) }
+
+    @Test fun speedMeterTracksASteadyTransferWithinFivePercent() {
+        val m = SpeedMeter(); var v = 0.0; var bytes = 0L
+        for (i in 0..60) { val t = i * 150L; bytes = (4_000_000L * t / 1000); v = m.add(t, bytes) }
+        assertEquals(4_000_000.0, v, 4_000_000.0 * 0.05)
+    }
+    @Test fun speedMeterFollowsASlowdownAndResets() {
+        val m = SpeedMeter(); var bytes = 0L; var t = 0L
+        repeat(40) { t += 150; bytes += 600_000; m.add(t, bytes) }       // 4 MB/s
+        var v = 0.0; repeat(40) { t += 150; bytes += 150_000; v = m.add(t, bytes) }   // 1 MB/s for 6 s
+        assertEquals(1_000_000.0, v, 100_000.0)
+        assertEquals(0.0, m.add(t + 10, 0L), 0.0)   // counter went backwards (restart): no negative speed
+    }
+
+    @Test fun clearFinishedKeepsActiveAndPausedRowsAndClearAllTakesEverything() {
+        val finished = listOf(DownloadState.COMPLETED, DownloadState.FAILED, DownloadState.CANCELED)
+        val live = listOf(DownloadState.QUEUED, DownloadState.RUNNING, DownloadState.PAUSED)
+        finished.forEach { assertTrue(DownloadClear.removes(it, false)) }
+        live.forEach { assertFalse(DownloadClear.removes(it, false)); assertTrue(DownloadClear.removes(it, true)) }
+    }
 }

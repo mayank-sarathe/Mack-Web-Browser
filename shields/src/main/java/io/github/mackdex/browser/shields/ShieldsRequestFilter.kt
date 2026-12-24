@@ -50,10 +50,12 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         val host = hostOf(url) ?: return null
         val mode = sites.modeFor(host)
         if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return null
-        val css = CosmeticCss.build(eng.cosmeticSelectors(url, mode))
-        if (css.isEmpty()) return null
+        val all = eng.cosmeticSelectors(url, mode)
+        val css = CosmeticCss.build(all)
+        val text = CosmeticCss.textScript(CosmeticCss.textRules(all)) ?: ""
+        if (css.isEmpty() && text.isEmpty()) return null
         val lit = JSONObject.quote(css)
-        return "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('mdx-cosmetic'))return;var s=document.createElement('style');s.id='mdx-cosmetic';s.textContent=$lit;d.appendChild(s)}a()})()"
+        return "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('mdx-cosmetic'))return;var s=document.createElement('style');s.id='mdx-cosmetic';s.textContent=$lit;d.appendChild(s)}a()})();" + text
     }
 
     override fun onNavigation(tabId: Int, url: String) { blocked.remove(tabId) }
@@ -82,7 +84,10 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         val mode = sites.modeFor(pageHost)
         if (mode == ShieldsMode.OFF) return false
         val third = registrable(host) != registrable(pageHost)
-        if (!third || isMeetingHost(host)) return false
+        if (isMeetingHost(host)) return false
+        // A page's own ad paths (a site's /banners/ads-*.gif, a first-party ad server) are blocked as the lists say, as Brave and uBlock do, but only by the full
+        // engine and never on sign-in, payment or meeting pages, where a first-party path match could break the flow.
+        if (!third && (engine !is AdblockEngine || !firstPartyBlockable(pageHost))) return false
         if (sites.ssoProtection && SsoAllowlist.covers(url, sourceUrl)) return false
         val hit = (engine as? AdblockEngine)?.let { e ->
             val v = e.verdict(url, pageHost, mode, null)
@@ -117,6 +122,9 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         /** Hosts the meeting products depend on: never blocked, whatever the list says. */
         private val MEETING = listOf("meet.google.com", "meet.googleapis.com", "teams.microsoft.com", "teams.live.com", "zoom.us", "zoomgov.com",
             "webex.com", "wbx2.com", "jitsi.org", "meet.jit.si", "8x8.vc", "gotomeeting.com", "bluejeans.com", "whereby.com", "zoho.in", "zoho.com")
+
+        /** Whether first-party requests on [pageHost] may be blocked: not on sign-in, payment or meeting hosts. */
+        fun firstPartyBlockable(pageHost: String) = !isMeetingHost(pageHost) && !SafeHosts.noPageEdits(pageHost)
 
         fun isMeetingHost(host: String) = MEETING.any { host == it || host.endsWith(".$it") }
     }

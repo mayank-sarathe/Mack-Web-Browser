@@ -169,6 +169,11 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         if (list.isEmpty()) { k.emptyState(body, "download", if (query.isEmpty()) "No downloads yet" else "No matches", if (query.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches that search."); return }
         var active = false
         views.clear(); segBars.clear(); chips.clear(); lastSig = signature(downloads.rows())
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
+        bar.addView(kit.text("${list.size} ${if (list.size == 1) "download" else "downloads"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(kit.smallButton("Clear finished") { confirmClear(all = false) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
+        bar.addView(kit.smallButton("Clear all", danger = true) { confirmClear(all = true) })
+        body.addView(bar)
         val card = kit.card()
         list.forEachIndexed { i, r -> if (i > 0) card.addView(kit.hairline(12)); if (row(card, r)) active = true }
         body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -206,6 +211,17 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
                 (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done)) + (if (rate.isNotEmpty()) " \u00B7 $rate" else "") + (if (eta.isNotEmpty()) " \u00B7 $eta" else "")
             }
         }
+    }
+
+    /** Asks first. Saved files stay on the device unless the box is ticked; "Clear all" also stops running and paused downloads. */
+    private fun confirmClear(all: Boolean) {
+        val n = downloads.rows().count { io.github.mackdex.browser.engine.DownloadClear.removes(it.state, all) }
+        if (n == 0) { env.toast("Nothing to clear"); return }
+        val box = android.widget.CheckBox(context).apply { text = "Also delete the saved files"; setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        val msg = if (all) "Remove all $n downloads from this list? Running and paused ones are stopped." else "Remove $n finished, failed or canceled downloads from this list? Running and paused ones keep going."
+        android.app.AlertDialog.Builder(context).setTitle(if (all) "Clear all downloads" else "Clear finished").setMessage(msg).setView(box)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (all) "Clear all" else "Clear") { _, _ -> val c = downloads.clear(all, box.isChecked); env.toast("Cleared $c ${if (c == 1) "download" else "downloads"}"); env.sidebar().renderBody() }.show()
     }
 
     private fun askNewLink(id: Long) {

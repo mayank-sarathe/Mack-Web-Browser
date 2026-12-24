@@ -218,7 +218,7 @@ class SegmentDownloaderTest {
 
 class DownloadNotifierTest {
     @Test fun lineShowsThreadsSpeedPercentAndEta() {
-        val s = DownloadNotifier.Summary(1, 0, 5L * 1024 * 1024, 20L * 1024 * 1024, 2.0 * 1024 * 1024, 8, 1)
+        val s = DownloadNotifier.Summary(1, 0, 5_000_000L, 20_000_000L, 2_000_000.0, 8, 1)
         val l = DownloadNotifier.line(s)
         assertTrue(l, l.startsWith("8\u00D7 \u00B7 2.00 MB/s \u00B7 25% \u00B7 7s left"))
     }

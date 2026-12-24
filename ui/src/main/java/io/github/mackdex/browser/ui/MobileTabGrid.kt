@@ -101,9 +101,8 @@ class MobileTabGrid(
     private fun pick(m: GridMode) {
         if (m == mode) return
         when (m) {
-            GridMode.GUEST -> AlertDialog.Builder(context).setTitle("Start a Guest session?")
-                .setMessage("Your tabs are saved and come back when you leave Guest. Nothing browsed in Guest is kept.")
-                .setPositiveButton("Start Guest") { _, _ -> session.browseAsGuest(); mode = GridMode.GUEST; render() }.setNegativeButton("Cancel", null).show()
+            GridMode.GUEST -> StyledDialog.show(context, theme.kit, "Start a Guest session?",
+                "Your tabs are saved and come back when you leave Guest. Nothing browsed in Guest is kept.", positive = "Start Guest") { session.browseAsGuest(); mode = GridMode.GUEST; render() }
             else -> {
                 if (session.profiles.isGuest) session.switchProfile(session.profiles.leaveGuestTarget())
                 mode = m; render()
@@ -274,8 +273,9 @@ class MobileTabGrid(
 
     private fun confirmCloseAll() {
         val n = model.visible().size
-        AlertDialog.Builder(context).setTitle("Close all $n tabs?").setMessage("Pinned tabs close too. You can reopen recent ones from the tab menu.")
-            .setPositiveButton("Close all") { _, _ -> tabs.closeAll(); actions.open(null, private = session.profiles.isGuest); done() }.setNegativeButton("Cancel", null).show()
+        StyledDialog.show(context, theme.kit, "Close all $n tabs?", "Pinned tabs close too. You can reopen recent ones from the tab menu.", positive = "Close all", danger = true) {
+            tabs.closeAll(); actions.open(null, private = session.profiles.isGuest); done()
+        }
     }
 
     private fun groupCurrent() {

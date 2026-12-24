@@ -51,6 +51,9 @@ class MediaSaver(private val context: Context) {
         held && resolver.query(DocumentsContract.buildDocumentUriUsingTree(u, DocumentsContract.getTreeDocumentId(u)), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { it.moveToFirst() } == true
     } catch (_: Exception) { false }
 
+    /** Lets go of the persisted grant for a folder that no longer exists, so it stops counting against the system's limit. */
+    fun forgetTree(tree: String) { runCatching { resolver.releasePersistableUriPermission(Uri.parse(tree), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
+
     fun treeName(tree: String): String? = try {
         val u = Uri.parse(tree)
         resolver.query(DocumentsContract.buildDocumentUriUsingTree(u, DocumentsContract.getTreeDocumentId(u)), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }

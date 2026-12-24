@@ -37,16 +37,17 @@ class DownloadController(
     init { DownloadHub.controller = this }
     /** The "Choose where to download" dialog and the floating "Downloading file..." pill; set by the composition root. */
     var prompt: DownloadPrompt? = null
-    var banners: TopBanners? = null
+    var flyout: DownloadsFlyout? = null
     /** What the list shows for one row: the saved record plus live progress. */
     class Row(val d: BrowserStore.Download, val state: DownloadState, val done: Long, val total: Long, val bytesPerSecond: Double,
-              val segs: List<SegmentView> = emptyList(), val threads: Int = 0) {
+              val segs: List<SegmentView> = emptyList(), val threads: Int = 0, val saving: Boolean = false) {
+        val stage get() = io.github.mackdex.browser.engine.DownloadStages.of(state, done, total, bytesPerSecond, saving)
         /** The saved link has expired (403/410): offer "Refresh link". */
         val linkExpired get() = state == DownloadState.FAILED && d.kind == "http" && (d.error?.contains("expired", true) == true || d.error?.contains("HTTP 40") == true && d.error?.let { Regex("HTTP (401|403|410)").containsMatchIn(it) } == true)
     }
 
     private class Live(val store: BrowserStore?) {
-        @Volatile var done = 0L; @Volatile var total = -1L; @Volatile var speed = 0.0
+        @Volatile var done = 0L; @Volatile var total = -1L; @Volatile var speed = 0.0; @Volatile var saving = false
         val meter = io.github.mackdex.browser.engine.SpeedMeter(); @Volatile var job: DownloadJob? = null; @Volatile var resumeWanted = false; @Volatile var blob = false
         var lastT = 0L; var lastDone = 0L
     }
@@ -71,10 +72,10 @@ class DownloadController(
         val lv = live[d.id]
         var state = runCatching { DownloadState.valueOf(d.state) }.getOrDefault(DownloadState.FAILED)
         if (state.isActive && lv == null) state = if (d.kind == "http") DownloadState.PAUSED else DownloadState.FAILED // the process died under it
-        if (lv?.job != null) return Row(d, state, lv.done, lv.total.takeIf { it > 0 } ?: d.total, lv.speed, lv.job?.segments().orEmpty(), lv.job?.activeThreads ?: 0)
+        if (lv?.job != null) return Row(d, state, lv.done, lv.total.takeIf { it > 0 } ?: d.total, lv.speed, lv.job?.segments().orEmpty(), lv.job?.activeThreads ?: 0, lv.saving)
         val saved = if (d.kind == "http" && state != DownloadState.COMPLETED) PlanState.load(planOf(d.id)) else null
         val kept = saved?.segments?.sumOf { it.written - it.start } ?: lv?.done ?: d.done
-        return Row(d, state, kept, lv?.total?.takeIf { it > 0 } ?: saved?.total ?: d.total, lv?.speed ?: 0.0, saved?.segments.orEmpty())
+        return Row(d, state, kept, lv?.total?.takeIf { it > 0 } ?: saved?.total ?: d.total, lv?.speed ?: 0.0, saved?.segments.orEmpty(), 0, lv?.saving ?: false)
     }
 
     fun find(id: Long): BrowserStore.Download? = privateRows.firstOrNull { it.id == id } ?: store().downloads().firstOrNull { it.id == id }
@@ -153,13 +154,13 @@ class DownloadController(
     private fun startHttp(tab: EngineTab, url: String, name: String, mime: String?, ua: String?, to: SaveTarget) {
         val d = base(tab, url, name, mime, "http", ua)
         dlPrefs.setTargetOf(d.id, to)
-        live[d.id] = Live(if (tab.isPrivate) null else store()); put(d, live[d.id]?.store); tab.url.takeIf { it.startsWith("http") }?.let { referers[d.id] = it }; banners?.showDownload(name); run(d.id)
+        live[d.id] = Live(if (tab.isPrivate) null else store()); put(d, live[d.id]?.store); tab.url.takeIf { it.startsWith("http") }?.let { referers[d.id] = it }; flyout?.onDownloadStarted(); run(d.id)
     }
 
     private fun saveData(tab: EngineTab, name: String, data: DataUrl, to: SaveTarget) {
         val d = base(tab, "", name, data.mime, "data", null).copy(done = data.bytes.size.toLong(), total = data.bytes.size.toLong())
-        dlPrefs.setTargetOf(d.id, to); banners?.showDownload(name)
-        val lv = Live(if (tab.isPrivate) null else store()); live[d.id] = lv; put(d, lv.store)
+        dlPrefs.setTargetOf(d.id, to); flyout?.onDownloadStarted()
+        val lv = Live(if (tab.isPrivate) null else store()); lv.saving = true; live[d.id] = lv; put(d, lv.store)
         pool.execute {
             val p = saver.saveDownload(data.bytes, name, data.mime, dlPrefs.targetOf(d.id))
             ui.post { finishSaved(d.id, p.uri?.toString(), if (p.uri == null) "Android would not save the file" else null, p.fellBack) }
@@ -169,7 +170,7 @@ class DownloadController(
     private fun startBlob(tab: EngineTab, url: String, name: String, mime: String?, to: SaveTarget) {
         val d = base(tab, url, name, mime, "blob", null)
         dlPrefs.setTargetOf(d.id, to)
-        val lv = Live(if (tab.isPrivate) null else store()); lv.blob = true; live[d.id] = lv; put(d.copy(state = DownloadState.RUNNING.name), lv.store); banners?.showDownload(name)
+        val lv = Live(if (tab.isPrivate) null else store()); lv.blob = true; live[d.id] = lv; put(d.copy(state = DownloadState.RUNNING.name), lv.store); flyout?.onDownloadStarted()
         BlobFetcher(tab, url, partOf(d.id), ui,
             onProgress = { done, total -> track(d.id, done, total) },
             onDone = { m -> update(d.id) { it.copy(mime = m ?: it.mime) }; saveFromPart(d.id) },
@@ -311,6 +312,7 @@ class DownloadController(
 
     private fun saveFromPart(id: Long) {
         val d = find(id) ?: return; val part = partOf(id)
+        live[id]?.saving = true; signals.renderPanel()
         pool.execute {
             val t0 = System.currentTimeMillis(); val len = part.length()
             val p = saver.saveDownload(part, d.name, d.mime, dlPrefs.targetOf(id))
@@ -327,8 +329,11 @@ class DownloadController(
             it.copy(state = (if (uri != null) DownloadState.COMPLETED else DownloadState.FAILED).name, uri = uri, error = error, done = size, total = size)
         }
         val d = find(id)
-        if (fellBack) toast("The folder you chose is not available any more: saved to Downloads instead")
-        if (uri != null && d != null) signals.showPill("Saved ${d.name}", listOf("Open" to { saver.open(uri, d.mime) }, "Share" to { saver.share(uri, d.mime) }))
+        if (fellBack) {
+            toast("That folder is gone, so it was saved to Downloads")
+            (dlPrefs.target as? SaveTarget.Tree)?.let { saver.forgetTree(it.uri); dlPrefs.target = SaveTarget.Downloads("") }   // the next download starts on Downloads, not on a dead folder
+        }
+        if (uri != null && d != null && flyout?.isShowing != true) signals.showPill("Saved ${d.name}", listOf("Open" to { saver.open(uri, d.mime) }, "Share" to { saver.share(uri, d.mime) }))
         signals.renderPanel()
     }
 

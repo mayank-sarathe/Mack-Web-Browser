@@ -110,15 +110,11 @@ class MainMenu(
     }
 
     fun confirmClearData() {
-        AlertDialog.Builder(context)
-            .setTitle("Clear browsing data?")
-            .setMessage("Cookies, site data, cache and history will be deleted. Bookmarks are kept. You will be signed out of sites.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear") { _, _ ->
+        StyledDialog.show(context, theme.kit, "Clear browsing data?", "Cookies, site data, cache and history will be deleted. Bookmarks are kept. You will be signed out of sites.", positive = "Clear", danger = true) {
                 engine.clearBrowsingData(); session.store.clearHistory()
                 signals.renderPanel()
                 signals.toast("Browsing data cleared")
-            }.show()
+            }
     }
 
     private fun openExternally() {

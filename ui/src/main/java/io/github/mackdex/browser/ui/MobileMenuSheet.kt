@@ -33,6 +33,9 @@ class MobileMenuSheet(
     private val kit get() = theme.kit
     private fun dp(v: Int) = context.dpPx(v)
     private var dialog: Dialog? = null
+    /** The Downloads tile: the Edge-style flyout on the phone layout (set by the chrome); the full list when nothing is set. */
+    var openDownloads: (() -> Unit)? = null
+    private fun openDownloadsFlyout() { openDownloads?.invoke() ?: shell().showPanel("downloads") }
     /** Space kept free under the sheet (the MackDex dock). */
     var extraBottomPx = 0
 
@@ -132,7 +135,7 @@ class MobileMenuSheet(
                 MobileTile.NEW_TAB -> tabs.openTab(null)
                 MobileTile.GUEST -> session.browseAsGuest()
                 MobileTile.HISTORY -> shell().showPanel("history")
-                MobileTile.DOWNLOADS -> shell().showPanel("downloads")
+                MobileTile.DOWNLOADS -> openDownloadsFlyout()
                 MobileTile.BOOKMARKS -> shell().showPanel("bookmarks")
                 MobileTile.FIND -> find.open()
                 MobileTile.DESKTOP_SITE -> defaults.setDesktopMode(!defaults.desktopMode)

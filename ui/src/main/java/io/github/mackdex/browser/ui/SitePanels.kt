@@ -98,7 +98,7 @@ class SitePanels(
         val h = hostOf(tab.url)
         if (h == null) { toast("Site settings apply to websites"); return }
         val priv = tab.isPrivate
-        val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        val form = LinearLayout(context).apply { orientation = VERTICAL }
         val insecure = tab.url.startsWith("http://", true) && !UrlPolicy.isLoopback(h)
         form.addView(TextView(context).apply {
             text = (if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)\n" else if (insecure) "Your connection to this site is not secure\n" else "Not secure\n") + h + (if (insecure) "\nWhat you send or read here can be seen or changed on the network. Do not enter passwords or card details." else "") + if (priv) "\nPrivate tab: choices here are forgotten when it closes." else ""
@@ -106,9 +106,9 @@ class SitePanels(
         })
         fun row(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
             val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-            line.addView(TextView(context).apply { text = label; textSize = 14f }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            line.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(kit.ink) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             line.addView(Spinner(context).apply {
-                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options); setSelection(selected, false)
+                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options); setSelection(selected, false); backgroundTintList = android.content.res.ColorStateList.valueOf(kit.mute)
                 onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                     override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) { if (pos != selected) onPick(pos) }
                     override fun onNothingSelected(p: AdapterView<*>?) {}
@@ -133,9 +133,10 @@ class SitePanels(
         row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h).ordinal) {
             shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); tab.reload(); refreshToolbar()
         }
-        val b = AlertDialog.Builder(context).setTitle(if (insecure) "Not secure" else "Site settings").setView(form)
-        if (insecure) b.setPositiveButton("Continue on HTTP", null).setNegativeButton("Try HTTPS") { _, _ -> tab.loadUrl("https://" + tab.url.substring(7)) }
-        else b.setPositiveButton("Done", null)
-        b.show()
+        val k = kit
+        val title = if (insecure) "Not secure" else "Site settings"
+        if (insecure) StyledDialog.choices(context, k, title, content = form, buttons = listOf(
+            StyledDialog.Btn("Try HTTPS") { tab.loadUrl("https://" + tab.url.substring(7)) }, StyledDialog.Btn("Continue on HTTP", StyledDialog.Btn.Kind.DANGER)))
+        else StyledDialog.choices(context, k, title, content = form, buttons = listOf(StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
     }
 }

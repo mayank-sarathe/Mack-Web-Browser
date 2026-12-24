@@ -76,6 +76,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private var splitLayout = false
     private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackdex.browser.engine.DownloadState.RUNNING || it.state == io.github.mackdex.browser.engine.DownloadState.QUEUED } }
+    init { mobileMenu.openDownloads = { c.dlFlyout.toggle() } }
     private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } })
     private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
 
@@ -103,7 +104,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         signals.refreshStrip = { refreshStrip() }
         signals.sessionChanged = { sessionSaver.touch() }
         signals.refreshToolbar = { force -> refreshToolbar(force) }
-        c.badgeSink = { f, fin, n -> toolbar.setDownloads(f, fin, n) }
+        c.badgeSink = { info, fin -> toolbar.setDownloads(info, fin); navBar.setDownloads(info, fin) }
         signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick() }
         signals.showPill = { t, a -> c.pill.show(t, a) }
         signals.desktopHint = { sharing ->
@@ -237,7 +238,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private val sessionSaver by lazy { SaveCoalescer(400, { r, d -> ui.postDelayed(r, d) }, { r -> ui.removeCallbacks(r) }) { c.sessionStore.save() } }
 
-    fun onResume() { post { applyLayout(); syncBottomNavVisibility() }; model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
+    private fun hasHardwareKeyboard() = context.resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS
+
+    fun onResume() {
+        post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
+        model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
     /** Keeps the shield badge live while requests (not page loads) are blocked. */
     private var lastAudioSig = 0
@@ -350,7 +355,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun toggleSwitcher() { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } }
     override fun toggleSidebar() { c.switcher.hide(); c.sidebar.toggle() }
     override fun about() { overlays.openAbout() }
-    override fun downloads() { showPanel("downloads") }
+    override fun downloads() { c.dlFlyout.toggle() }
+    fun downloadsAnchor(): View? = toolbar.downloadsButton
     override fun profile(anchor: View) { c.profileSession.showCard(this, anchor, appliedMode == ChromeMode.TOUCH, toolbar.bar.top) }
     override fun menu(anchor: View) { if (appliedMode == ChromeMode.TOUCH) { c.omnibox.dismissEdit(); mobileMenu.show() } else menu.show(anchor) }
     override fun tabsQuickMenu(anchor: View) {
@@ -396,7 +402,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.switcher.hide()
         refreshStrip(); refreshToolbar(true)
         // An empty tab that is not loading anything gets the address bar; otherwise the page gets the keyboard.
-        if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id)) c.omnibox.focus()
+        // Without a physical keyboard focusing the bar would raise the soft keyboard (notably when the app comes back to the front): it opens only when the user taps the bar.
+        if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id) && hasHardwareKeyboard()) c.omnibox.focus()
         else { c.omnibox.blur(); tab.view.requestFocus() }
     }
 

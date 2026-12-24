@@ -265,10 +265,18 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         shieldButton.alpha = if (state.shieldsOff) .35f else 1f
     }
 
-    /** [fraction] 0..1 while downloading (negative: size unknown), null when idle; [finished] fires the completion pulse. */
-    fun setDownloads(fraction: Float?, finished: Boolean, count: Int) {
-        downloadRing.set(fraction); if (finished) downloadRing.pulse()
-        downloadsButton.contentDescription = if (count > 0) "Downloads: $count in progress" else "Downloads"
+    /** The Download icon for [info]'s stage; [finished] fires the completion pulse. */
+    fun setDownloads(info: DownloadIconInfo, finished: Boolean) {
+        downloadRing.set(info.state, info.fraction, info.count); if (finished) downloadRing.pulse()
+        downloadsButton.contentDescription = when (info.state) {
+            io.github.mackdex.browser.engine.DownloadIconState.IDLE -> "Downloads"
+            io.github.mackdex.browser.engine.DownloadIconState.DOWNLOADING -> "Downloads: downloading" + (info.fraction?.takeIf { it >= 0f }?.let { " ${(it * 100).toInt()}%" } ?: "")
+            io.github.mackdex.browser.engine.DownloadIconState.PROBING -> "Downloads: connecting"
+            io.github.mackdex.browser.engine.DownloadIconState.SAVING -> "Downloads: saving"
+            io.github.mackdex.browser.engine.DownloadIconState.PAUSED -> "Downloads: paused"
+            io.github.mackdex.browser.engine.DownloadIconState.COMPLETED -> "Downloads: finished"
+            io.github.mackdex.browser.engine.DownloadIconState.FAILED -> "Downloads: a download failed"
+        }
     }
 
     val badgeText: String get() = shieldBadge.text.toString()

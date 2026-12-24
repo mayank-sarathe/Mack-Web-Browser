@@ -214,21 +214,9 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
     }
 
     /** Asks first. Saved files stay on the device unless the box is ticked; "Clear all" also stops running and paused downloads. */
-    private fun confirmClear(all: Boolean) {
-        val n = downloads.rows().count { io.github.mackdex.browser.engine.DownloadClear.removes(it.state, all) }
-        if (n == 0) { env.toast("Nothing to clear"); return }
-        val box = android.widget.CheckBox(context).apply { text = "Also delete the saved files"; setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        val msg = if (all) "Remove all $n ${if (n == 1) "download" else "downloads"} from this list? Running and paused ones are stopped." else "Remove $n finished, failed or canceled ${if (n == 1) "download" else "downloads"} from this list? Running and paused ones keep going."
-        android.app.AlertDialog.Builder(context).setTitle(if (all) "Clear all downloads" else "Clear finished").setMessage(msg).setView(box)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton(if (all) "Clear all" else "Clear") { _, _ -> val c = downloads.clear(all, box.isChecked); env.toast("Cleared $c ${if (c == 1) "download" else "downloads"}"); env.sidebar().renderBody() }.show()
-    }
+    private fun confirmClear(all: Boolean) = DownloadDialogs.confirmClear(context, kit, downloads, all, { env.toast(it) }) { env.sidebar().renderBody() }
 
-    private fun askNewLink(id: Long) {
-        val input = android.widget.EditText(context).apply { hint = "Paste the new download link"; setSingleLine(); inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI }
-        android.app.AlertDialog.Builder(context).setTitle("Refresh link").setMessage("The old link expired. Paste a fresh link to the same file and the download continues from the bytes already saved.").setView(input)
-            .setNegativeButton("Cancel", null).setPositiveButton("Refresh") { _, _ -> downloads.refreshLink(id, input.text.toString().trim()) { msg -> if (msg != null) android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show(); env.sidebar().renderBody() } }.show()
-    }
+    private fun askNewLink(id: Long) = DownloadDialogs.askNewLink(context, kit, downloads, id, { env.toast(it) }) { env.sidebar().renderBody() }
 
     private fun chipText(r: DownloadController.Row): String {
         val t = io.github.mackdex.browser.engine.DownloadNotifier.threadChip(if (r.state.isActive) r.threads else 0)

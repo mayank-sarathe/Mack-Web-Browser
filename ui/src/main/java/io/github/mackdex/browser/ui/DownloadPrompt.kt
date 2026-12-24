@@ -1,6 +1,5 @@
 package io.github.mackdex.browser.ui
 
-import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
@@ -36,19 +35,30 @@ class DownloadPrompt(
     fun show(name: String, size: Long, probe: (((Long) -> Unit) -> Unit)?, go: (String, SaveTarget) -> Unit) {
         var target = prefs.target
         if (target is SaveTarget.Tree && !saver.treeUsable(target.uri)) target = SaveTarget.DEFAULT
-        val dp = kit.dp(1).coerceAtLeast(1)
-        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(24), kit.dp(22), kit.dp(24), kit.dp(16)); background = kit.popover() }
-        box.addView(kit.text("Choose where to download", 20f, kit.ink, true))
-        val sizeText = kit.text(AskWhere.sizeLabel(size), 14f, kit.mute).apply { setPadding(0, kit.dp(4), 0, kit.dp(14)) }
-        box.addView(sizeText)
+        val narrow = context.resources.displayMetrics.widthPixels < kit.dp(420)
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(22), kit.dp(22), kit.dp(22), kit.dp(16)); background = kit.popover() }
+        // Header: download tile, title, size pill.
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        val tile = android.widget.FrameLayout(context).apply { background = kit.shape(kit.accentSoft, kit.dp(12)) }
+        tile.addView(kit.icon("download", kit.accent, 22), android.widget.FrameLayout.LayoutParams(kit.dp(24), kit.dp(24), Gravity.CENTER))
+        head.addView(tile, LinearLayout.LayoutParams(kit.dp(44), kit.dp(44)).apply { marginEnd = kit.dp(14) })
+        val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(kit.text("Choose where to download", 19f, kit.ink, true))
+        val sizePill = kit.badge(AskWhere.sizeLabel(size), kit.mute, kit.surfacePill)
+        titles.addView(sizePill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(6) })
+        head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(head)
+        // File name: outlined, accent ring while focused.
+        box.addView(kit.text("File name", 12f, kit.mute, true).apply { setPadding(kit.dp(2), kit.dp(18), 0, kit.dp(6)) })
         val edit = EditText(context).apply {
             setText(name); setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setTextColor(kit.ink); textSize = 16f; contentDescription = "File name"
-            background = kit.shape(Color.TRANSPARENT, kit.radius, kit.line); setPadding(kit.dp(14), kit.dp(10), kit.dp(14), kit.dp(10))
+            background = kit.shape(Color.TRANSPARENT, kit.radius, kit.line); setPadding(kit.dp(14), kit.dp(11), kit.dp(14), kit.dp(11))
+            setOnFocusChangeListener { v, f -> v.background = if (f) kit.shape(Color.TRANSPARENT, kit.radius, kit.accent, kit.dp(2)) else kit.shape(Color.TRANSPARENT, kit.radius, kit.line) }
             val dot = name.lastIndexOf('.'); setSelection(0, if (dot > 0) dot else name.length)
         }
         box.addView(edit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val warn = kit.text("", 12.5f, kit.warn).apply { setPadding(0, kit.dp(6), 0, 0); visibility = android.view.View.GONE }
+        val warn = kit.text("", 12.5f, kit.warn).apply { setPadding(kit.dp(2), kit.dp(6), 0, 0); visibility = android.view.View.GONE }
         box.addView(warn)
         fun checkName() {
             val n = edit.text.toString()
@@ -65,24 +75,35 @@ class DownloadPrompt(
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
         checkName()
-        val chevron = kit.icon("chevron", kit.faint, 16)
-        val folderRow = kit.row(kit.icon("download", kit.mute), "Folder", label(target), chevron)
-        val folderSub = (folderRow.getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView
-        folderRow.setPadding(0, kit.dp(10), 0, kit.dp(2))
-        box.addView(folderRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(6) })
-        val dont = CheckBox(context).apply { text = "Don't show again"; setTextColor(kit.ink); textSize = 14f; buttonTintList = android.content.res.ColorStateList.valueOf(kit.accent) }
-        box.addView(dont, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(6) })
+        // Save folder: tapping it opens Android's folder picker directly.
+        box.addView(kit.text("Save to", 12f, kit.mute, true).apply { setPadding(kit.dp(2), kit.dp(16), 0, kit.dp(6)) })
+        val folderValue = kit.text(label(target), 15f, kit.ink, false, 1).apply { ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }
+        val folderRow = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; contentDescription = "Save folder"
+            background = kit.ripple(kit.shape(Color.TRANSPARENT, kit.radius, kit.line), kit.radius); setPadding(kit.dp(14), kit.dp(11), kit.dp(10), kit.dp(11))
+        }
+        folderRow.addView(kit.icon("folder", kit.mute, 20), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)).apply { marginEnd = kit.dp(12) })
+        folderRow.addView(folderValue, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        folderRow.addView(kit.icon("chevron", kit.faint, 16), LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)))
+        box.addView(folderRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // Footer.
+        val dont = StyledDialog.check(context, kit, "Don't show again").apply { textSize = 13.5f }
         val dialog = Dialog(context).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
-        val buttons = LinearLayout(context).apply { gravity = Gravity.END }
-        buttons.addView(kit.smallButton("Cancel") { dialog.dismiss() })
-        buttons.addView(kit.smallButton("Download", primary = true) {
+        val cancel = kit.smallButton("Cancel") { dialog.dismiss() }
+        val ok = kit.smallButton("Download", primary = true) {
             val clean = FileNames.sanitize(edit.text.toString(), FileNames.sanitize(name))
             prefs.askWhere = AskWhere.afterDialog(prefs.askWhere, dont.isChecked)
             prefs.target = target
             dialog.dismiss(); go(clean, target)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginStart = kit.dp(10) })
-        box.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12) })
-        folderRow.setOnClickListener { chooseFolder(target) { t -> target = t; folderSub?.text = label(t) } }
+        }
+        val footer = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        if (narrow) box.addView(dont, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(8); marginStart = -kit.dp(2) })
+        else footer.addView(dont, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (narrow) footer.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        footer.addView(cancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(38)))
+        footer.addView(ok, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(38)).apply { marginStart = kit.dp(10) })
+        box.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(16) })
+        folderRow.setOnClickListener { pickTree { t -> target = t; folderValue.text = label(t) } }
         box.isFocusableInTouchMode = true; box.requestFocus()   // the name field is not focused on open, so the keyboard stays down until it is tapped
         dialog.setContentView(box)
         dialog.window?.apply {
@@ -91,25 +112,10 @@ class DownloadPrompt(
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         }
         dialog.show()
-        probe?.invoke { total -> if (total > 0 && dialog.isShowing) sizeText.text = AskWhere.sizeLabel(total) }
+        probe?.invoke { total -> if (total > 0 && dialog.isShowing) sizePill.text = AskWhere.sizeLabel(total) }
     }
 
-    private fun chooseFolder(current: SaveTarget, picked: (SaveTarget) -> Unit) {
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        items += "Downloads" to { picked(SaveTarget.Downloads("")) }
-        items += "Downloads/Mack" to { picked(SaveTarget.Downloads("Mack")) }
-        if (current is SaveTarget.Tree) items += "${label(current)} (last chosen)" to { picked(current) }
-        items += "New folder in Downloads\u2026" to { newSubfolder(picked) }
-        items += "Choose another folder\u2026" to { pickTree(picked) }
-        AlertDialog.Builder(context).setTitle("Save to").setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun newSubfolder(picked: (SaveTarget) -> Unit) {
-        val et = EditText(context).apply { setSingleLine(true); hint = "Folder name"; setPadding(kit.dp(24), kit.dp(12), kit.dp(24), kit.dp(12)) }
-        AlertDialog.Builder(context).setTitle("New folder in Downloads").setView(et).setNegativeButton("Cancel", null)
-            .setPositiveButton("Use") { _, _ -> picked(SaveTarget.Downloads(SavePaths.cleanSubfolder(et.text.toString()))) }.show()
-    }
-
+    /** Straight to Android's folder picker: no menu of our own in between. A cancelled picker leaves the folder as it was. */
     private fun pickTree(picked: (SaveTarget) -> Unit) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)

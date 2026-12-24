@@ -60,7 +60,7 @@ import io.github.mackdex.browser.shields.ShieldsRequestFilter
 /** Per-site decisions applied to tabs: popups, third-party cookies, desktop site, and the camera, microphone and location questions. */
 class SitePolicy(
     private val context: Context, private val host: BrowserHost, private val sites: SiteStore, private val shields: ShieldsRequestFilter,
-    private val defaults: PageDefaults, private val signals: UiSignals,
+    private val defaults: PageDefaults, private val signals: UiSignals, private val theme: ChromeTheme,
 ) {
     private val ui get() = signals.ui
     private val desktopMode get() = defaults.desktopMode
@@ -100,13 +100,9 @@ class SitePolicy(
             undecided.forEach { cache[it] = allow }
             finishMedia(kinds.filter { cache[it] == true }.toSet(), decision)
         }
-        AlertDialog.Builder(context)
-            .setTitle("Use your $what?")
-            .setMessage("$origin wants to use your $what. Your choice is remembered for this site until you close the browser.")
-            .setNegativeButton("Block") { _, _ -> answer(false) }
-            .setPositiveButton("Allow") { _, _ -> answer(true) }
-            .setOnCancelListener { answer(false) }
-            .show()
+        StyledDialog.show(context, theme.kit, "Use your $what?",
+            "$origin wants to use your $what. Your choice is remembered for this site until you close the browser.",
+            positive = "Allow", negative = "Block", consent = true, onDecline = { answer(false) }, onPositive = { answer(true) })
     }
 
     /** Keeps only the kinds Android itself lets us use, asking the system once if needed (the user answers that dialog). */
@@ -136,11 +132,9 @@ class SitePolicy(
             Perm.ALLOW -> grant()
             Perm.ASK -> {
                 var answered = false
-                AlertDialog.Builder(context).setTitle("Share your location?")
-                    .setMessage("$origin wants to know where you are.")
-                    .setNegativeButton("Block") { _, _ -> if (!answered) { answered = true; decision(false) } }
-                    .setPositiveButton("Allow once") { _, _ -> if (!answered) { answered = true; grant() } }
-                    .setOnCancelListener { if (!answered) { answered = true; decision(false) } }.show()
+                StyledDialog.show(context, theme.kit, "Share your location?", "$origin wants to know where you are.",
+                    positive = "Allow once", negative = "Block", consent = true,
+                    onDecline = { if (!answered) { answered = true; decision(false) } }, onPositive = { if (!answered) { answered = true; grant() } })
             }
         }
     }

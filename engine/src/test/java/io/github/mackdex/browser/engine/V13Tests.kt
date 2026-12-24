@@ -56,17 +56,7 @@ class DesktopBannerPolicyTest {
     }
 }
 
-class DownloadBannerTest {
-    @Test fun subtitleFollowsNotificationPermission() {
-        assertEquals("See notification for download status", DownloadBannerText.subtitle(true))
-        assertEquals("See Downloads for status", DownloadBannerText.subtitle(false))
-    }
-    @Test fun titleShowsTheNameOnceKnownAndDetailsGoToDownloads() {
-        assertEquals("Downloading file\u2026", DownloadBannerText.title(null))
-        assertEquals("Downloading a.zip", DownloadBannerText.title("a.zip"))
-        assertEquals("mack://downloads", DownloadBannerText.detailsUrl)
-        assertEquals(InternalPage.DOWNLOADS, InternalPage.parse(DownloadBannerText.detailsUrl))
-    }
+class BannerStackTest {
     @Test fun bannersStackWithoutOverlap() {
         assertTrue(BannerStack.offsetDp(1) >= BannerStack.offsetDp(0) + 56)
     }

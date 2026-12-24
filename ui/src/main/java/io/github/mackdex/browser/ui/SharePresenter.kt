@@ -36,7 +36,7 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
         (banner.getChildAt(1) as Button).apply { setTextColor(k.danger); setBackgroundColor(Color.WHITE) }
     }
 
-    private var consentDialog: AlertDialog? = null
+    private var consentDialog: android.app.Dialog? = null
 
     override fun dismissConsent() { consentDialog?.let { consentDialog = null; if (it.isShowing) it.dismiss() } }
 
@@ -44,25 +44,10 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
         dismissConsent()
         var answered = false
         fun answer(v: Boolean) { if (!answered) { answered = true; decision(v) } }
-        val dialog = AlertDialog.Builder(context)
-            .setTitle("Share your screen?")
-            .setMessage("$origin wants to show your whole screen to the meeting. Everything visible, including notifications, can be seen until you stop sharing.")
-            .setNegativeButton("Not now") { _, _ -> answer(false) }
-            .setPositiveButton("Share screen", null) // wired below so early taps can be ignored
-            .setOnCancelListener { answer(false) }
-            .setOnDismissListener { consentDialog = null; answer(false) }
-            .create()
-        dialog.setCanceledOnTouchOutside(false) // a stray tap must not decide for the user
-        dialog.setOnShowListener {
-            val shownAt = android.os.SystemClock.uptimeMillis()
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()   // default focus on "Not now"
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val age = android.os.SystemClock.uptimeMillis() - shownAt
-                if (age < CONSENT_GUARD_MS) { android.util.Log.i("MackDexShare", "consent tap ignored by guard at ${age} ms"); return@setOnClickListener } // ignore taps that were meant for the page
-                android.util.Log.i("MackDexShare", "consent tap accepted at ${age} ms")
-                answer(true); dialog.dismiss()
-            }
-        }
+        val dialog = StyledDialog.show(context, theme.kit, "Share your screen?",
+            "$origin wants to show your whole screen to the meeting. Everything visible, including notifications, can be seen until you stop sharing.",
+            positive = "Share screen", negative = "Not now", guardMs = CONSENT_GUARD_MS, consent = true,
+            onDecline = { consentDialog = null; answer(false) }, onPositive = { answer(true) })
         consentDialog = dialog
         dialog.show()
     }

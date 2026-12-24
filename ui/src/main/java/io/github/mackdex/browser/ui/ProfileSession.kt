@@ -189,10 +189,7 @@ class ProfileSession(
         engine.releaseWarm()
         val p = profiles.get(id) ?: return
         if (!profiles.canRemove(id)) { toast(if (id == ProfileRepository.DEFAULT) "The Personal profile can\u2019t be deleted. Use Clear data instead." else "You can\u2019t delete the only profile"); return }
-        AlertDialog.Builder(context).setTitle("Delete ${p.name}?")
-            .setMessage("Its bookmarks, history, cookies, logins and photo on this device are deleted. This cannot be undone.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Delete") { _, _ ->
+        StyledDialog.show(context, theme.kit, "Delete ${p.name}?", "Its bookmarks, history, cookies, logins and photo on this device are deleted. This cannot be undone.", positive = "Delete", danger = true) {
                 if (profiles.activeId == id) switchProfile(ProfileRepository.DEFAULT)
                 val suffix = profiles.suffix(id)
                 BrowserStore(context, suffix).wipe()
@@ -201,22 +198,19 @@ class ProfileSession(
                 newTabData?.forget(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 accounts.forget(id); profiles.remove(id); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
-            }.show()
+            }
     }
 
     /** Bookmarks, history and cookies of one profile; the profile, its name and its Google account stay. */
     fun clearProfileData(id: String) {
         val p = profiles.get(id) ?: return
-        AlertDialog.Builder(context).setTitle("Clear data for ${p.name}?")
-            .setMessage("Bookmarks, history, cookies and site data of this profile are deleted. The profile and its Google account stay.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear") { _, _ ->
+        StyledDialog.show(context, theme.kit, "Clear data for ${p.name}?", "Bookmarks, history, cookies and site data of this profile are deleted. The profile and its Google account stay.", positive = "Clear", danger = true) {
                 BrowserStore(context, profiles.suffix(id)).wipe()
                 engine.clearProfileData(profiles.engineProfile(id))
                 accounts.forget(id)
                 if (id == profiles.activeId) store = BrowserStore(context, profiles.suffix())
                 listener.profileChanged(); listener.refreshSettings(); toast("Data cleared for ${p.name}")
-            }.show()
+            }
     }
 
     /** The profile card under [anchor]. [touch] and [toolbarTop] come from the chrome's current geometry. */

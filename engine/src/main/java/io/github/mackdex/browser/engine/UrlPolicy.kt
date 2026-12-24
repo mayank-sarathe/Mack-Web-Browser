@@ -5,7 +5,10 @@ import java.net.URI
 /** Which URLs the browser will navigate to, and how typed text becomes a URL. Pure JVM so it is unit-tested. */
 object UrlPolicy {
     const val SEARCH_TEMPLATE = "https://duckduckgo.com/?q="
+    /** The Start Page tab (a new tab or Home): the browser draws its own page over this address. */
     const val BLANK = "about:blank"
+    /** What typing `about:blank` opens: a truly empty page. The fragment keeps it apart from [BLANK], which shows the Start Page. */
+    const val BLANK_PAGE = "about:blank#blank"
 
     private val DANGEROUS = Regex("^\\s*(javascript|data|file|content|intent|blob|view-source|vbscript|filesystem):", RegexOption.IGNORE_CASE)
     private val HAS_HTTP_SCHEME = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
@@ -15,7 +18,7 @@ object UrlPolicy {
 
     /** Only web pages (and about:blank) may be loaded. Everything else (intent:, file:, javascript: ...) is refused. */
     fun isNavigable(url: String): Boolean {
-        if (url == BLANK) return true
+        if (url == BLANK || url == BLANK_PAGE) return true
         val scheme = try { URI(url).scheme?.lowercase() } catch (_: Exception) { return false }
         return scheme == "https" || scheme == "http"
     }
@@ -40,6 +43,7 @@ object UrlPolicy {
     fun resolveInput(input: String, engine: SearchEngine?, engines: List<SearchEngine>): String {
         val text = input.trim()
         if (text.isEmpty()) return BLANK
+        if (text.equals(BLANK, true) || text.equals(BLANK_PAGE, true)) return BLANK_PAGE   // never a web search for "about:blank"
         SearchEngines.parseBang(text, engines)?.let { return if (it.query.isEmpty()) BLANK else it.engine.urlFor(it.query) }
         if (InternalPage.parse(text) != null) return text   // the browser's own pages: the UI opens them as tabs
         if (DANGEROUS.containsMatchIn(text)) return search(text, engine)

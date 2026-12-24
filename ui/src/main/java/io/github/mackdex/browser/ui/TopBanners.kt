@@ -1,6 +1,5 @@
 package io.github.mackdex.browser.ui
 
-import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -13,24 +12,19 @@ import android.widget.Switch
 import android.widget.TextView
 import io.github.mackdex.browser.engine.BannerStack
 import io.github.mackdex.browser.engine.DesktopBannerPolicy
-import io.github.mackdex.browser.engine.DownloadBannerText
 
 /**
- * Floating pills under the address bar: "Desktop sites requested by default" with its own switch, and "Downloading file..." with Details.
- * They are popup windows that are not focusable and only touchable inside the pill, so page clicks around them still work. They stack
- * (the desktop pill above the download pill) and never overlap.
+ * The floating "Desktop sites requested by default" pill under the address bar, with its own switch. A popup window that is not
+ * focusable and only touchable inside the pill, so page clicks around it still work. (Downloads have their own flyout, [DownloadsFlyout].)
  */
 class TopBanners(
     private val context: Context, private val theme: ChromeTheme, private val ui: Handler, private val root: () -> View?,
-    private val topInset: () -> Int, private val defaults: () -> PageDefaults, private val openDownloads: () -> Unit,
+    private val topInset: () -> Int, private val defaults: () -> PageDefaults,
 ) {
     private val kit get() = theme.kit
     private class Pill(val popup: PopupWindow, val key: String, val hide: Runnable, var title: TextView? = null)
     private val pills = ArrayList<Pill>()
     private val dismissed = HashSet<DesktopBannerPolicy.Reason>()
-
-    /** True when the system lets this app post notifications (so the download pill can point at the notification). */
-    fun notificationsAllowed(): Boolean = runCatching { context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: true }.getOrDefault(true)
 
     private fun relayout() {
         val anchor = root() ?: return
@@ -95,22 +89,6 @@ class TopBanners(
     }
 
     fun hideDesktop() = remove("desktop")
-
-    // ---- download started ----
-
-    /** The "Downloading file..." pill. Returns an updater that swaps in the file name once it is known. */
-    fun showDownload(name: String?): (String) -> Unit {
-        val row = card()
-        row.addView(kit.icon("download", kit.ink, 22), LinearLayout.LayoutParams(kit.dp(24), kit.dp(24)).apply { marginEnd = kit.dp(12) })
-        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val title = kit.text(DownloadBannerText.title(name), 14f, kit.ink, true, 1).apply { maxWidth = kit.dp(280); ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }
-        col.addView(title)
-        col.addView(kit.text(DownloadBannerText.subtitle(notificationsAllowed()), 12f, kit.mute, false, 1))
-        row.addView(col, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        row.addView(kit.smallButton("Details", primary = false) { remove("download"); openDownloads() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginStart = kit.dp(14) })
-        add("download", row, DownloadBannerText.AUTO_DISMISS_MS)
-        return { n -> title.text = DownloadBannerText.title(n) }
-    }
 
     fun dismissAll() { pills.toList().forEach { remove(it.key) } }
 }

@@ -12,5 +12,5 @@ object AddressDisplay {
     }
 
     /** What the bar shows: the compact site while unfocused and compact display is on, the full address otherwise. */
-    fun text(url: String, compactOn: Boolean, focused: Boolean): String = if (compactOn && !focused) compact(url) ?: url else url
+    fun text(url: String, compactOn: Boolean, focused: Boolean): String = if (url == UrlPolicy.BLANK_PAGE) UrlPolicy.BLANK else if (compactOn && !focused) compact(url) ?: url else url
 }

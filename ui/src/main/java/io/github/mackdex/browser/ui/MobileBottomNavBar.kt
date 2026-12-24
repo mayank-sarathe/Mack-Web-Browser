@@ -57,6 +57,8 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     fun setBookmarked(b: Boolean) { if (bookmarked != b) { bookmarked = b; restyle() } }
 
     val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    /** The live download ring around the menu dots (the phone layout has no toolbar Download button). */
+    private val menuRing = DownloadRingView(context)
 
     init {
         for (item in MobileNavItem.entries) {
@@ -67,6 +69,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
             }
             if (item == MobileNavItem.TABS) cell.addView(countText, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
             else cell.addView(ImageView(context).also { icons[item] = it }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            if (item == MobileNavItem.MENU) cell.addView(menuRing, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
             bar.addView(cell, LinearLayout.LayoutParams(0, dp(54), 1f))
         }
         // Gesture-nav and display-cutout insets lift the buttons off the system bar; without insets this adds nothing.
@@ -133,10 +136,13 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
             MobileNavItem.MENU -> dots(ink)
             else -> Icons.get(item.icon, ink)
         })
+        menuRing.setColor(kit.accent)
         countText.setTextColor(ink); countText.fontFeatureSettings = "tnum"
         val line = io.github.mackdex.browser.engine.NavBarPolicy.hairline(kit.dark)
         bar.background = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface()), android.graphics.drawable.ColorDrawable(line))).also { it.setLayerGravity(1, Gravity.TOP); it.setLayerHeight(1, dp(1).coerceAtLeast(1)) }
         bar.elevation = 0f
         setTabCount(count)
     }
+
+    fun setDownloads(info: DownloadIconInfo, finished: Boolean) { menuRing.set(info.state, info.fraction, info.count); if (finished) menuRing.pulse() }
 }

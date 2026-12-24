@@ -76,7 +76,7 @@ class BrowserComponent(
     val share = ScreenShareController(context, sharePresenter)
 
     // ---- site decisions and downloads ----
-    val policy = SitePolicy(context, host, sites, shields, defaults, signals)
+    val policy = SitePolicy(context, host, sites, shields, defaults, signals, theme)
     val mediaSaver = MediaSaver(context)
     val downloadPrefs = DownloadPrefs(prefs)
     val downloads = DownloadController(context, engine, { profileSession.store }, signals, mediaSaver, downloadPrefs)
@@ -176,9 +176,9 @@ class BrowserComponent(
             }
         }
     }
-    val downloadBadge = DownloadBadge(downloads, signals) { f, fin, n -> badgeSink(f, fin, n) }
+    val downloadBadge = DownloadBadge(downloads, signals) { info, fin -> badgeSink(info, fin) }
     /** Filled in by the chrome: the toolbar's Downloads button. */
-    var badgeSink: (Float?, Boolean, Int) -> Unit = { _, _, _ -> }
+    var badgeSink: (DownloadIconInfo, Boolean) -> Unit = { _, _ -> }
 
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
     /** The chrome's root view, set by [build]; floating bits (the action pill) anchor to it. */
@@ -187,7 +187,9 @@ class BrowserComponent(
     val media = MediaController(model, host, signals)
     val pill = ActionPill(context, theme, signals.ui) { rootView }
     val dlPrompt = DownloadPrompt(context, theme, host, downloadPrefs, mediaSaver)
-    val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults }, { overlays.router.open(io.github.mackdex.browser.engine.InternalPage.DOWNLOADS) })
+    val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults })
+    val dlFlyout = DownloadsFlyout(context, theme, signals.ui, downloads, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { (rootView as? BrowserView)?.downloadsAnchor() },
+        { overlays.router.open(io.github.mackdex.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */
@@ -212,7 +214,7 @@ class BrowserComponent(
         overlays.shell = view
         sharePresenter.onStop = { share.stop() }
         share.onRequested = { signals.desktopHint(true) }
-        downloads.prompt = dlPrompt; downloads.banners = banners
+        downloads.prompt = dlPrompt; downloads.flyout = dlFlyout
         sharePresenter.projection = host::requestScreenCapture
         favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi(); signals.renderPanel() }
         view.wire()

@@ -109,8 +109,9 @@ class SegmentDownloaderTest {
     private val tmp = File.createTempFile("segdl", "").let { it.delete(); it.mkdirs(); it }
     @After fun stop() { servers.forEach { runCatching { it.close() } }; tmp.deleteRecursively() }
 
-    private class Cfg(var ranges: Boolean = true, var etag: String = "\"v1\"", var head: Boolean = true, var delayMs: Long = 0, var throttleFirst: Int = 0, var expired: Boolean = false)
+    private class Cfg(var ranges: Boolean = true, var etag: String = "\"v1\"", var head: Boolean = true, var delayMs: Long = 0, var throttleFirst: Int = 0, var expired: Boolean = false, var stallFirst: Int = 0)
     private val rangeHits = AtomicInteger(0)
+    private val stalled = AtomicInteger(0)
 
     /** A tiny HTTP/1.1 server on a plain socket (the Android unit-test classpath has no com.sun.net.httpserver). One request per connection. */
     private fun serve(cfg: Cfg): String {
@@ -136,14 +137,15 @@ class SegmentDownloaderTest {
         val range = h["range"]
         if (range != null && cfg.ranges) {
             if (cfg.throttleFirst > 0 && !range.startsWith("bytes=0-0") && rangeHits.incrementAndGet() <= cfg.throttleFirst) { head(429, "Slow", mapOf("Retry-After" to "1"), 0); return }
+            if (cfg.stallFirst > 0 && !range.startsWith("bytes=0-0") && stalled.incrementAndGet() <= cfg.stallFirst) { Thread.sleep(30_000); return } // accepts, then goes silent
             val ifr = h["if-range"]; if (ifr != null && ifr != cfg.etag) { all(); return }
             val m = Regex("bytes=(\\d+)-(\\d*)").find(range)!!; val a = m.groupValues[1].toInt(); val b = m.groupValues[2].ifEmpty { null }?.toInt() ?: (data.size - 1)
             head(206, "Partial", base().also { it["Content-Range"] = "bytes $a-$b/${data.size}" }, (b - a + 1).toLong()); pump(a, b + 1)
         } else all()
     }
 
-    private fun dl(url: String, threads: Int = 8, backoff: HostBackoff = HostBackoff(), id: String = "a", minChunk: Long = 128 * 1024) =
-        SegmentDownloader(url, File(tmp, "$id.part"), File(tmp, "$id.seg"), "ua", null, { null }, { _, _ -> }, threads, backoff, minChunk = minChunk, saveEveryMs = 100)
+    private fun dl(url: String, threads: Int = 8, backoff: HostBackoff = HostBackoff(), id: String = "a", minChunk: Long = 128 * 1024, stallMs: Long = 5_000, rampMs: Long = 1_200) =
+        SegmentDownloader(url, File(tmp, "$id.part"), File(tmp, "$id.seg"), "ua", null, { null }, { _, _ -> }, threads, backoff, minChunk = minChunk, saveEveryMs = 100, stallMs = stallMs, rampMs = rampMs)
     private fun out(id: String = "a") = File(tmp, "$id.part").readBytes()
 
     @Test fun rangeServerDownloadsAcrossThreadsBitForBit() {
@@ -194,6 +196,20 @@ class SegmentDownloaderTest {
         assertTrue(ThreadPolicy.sameFile(st.total, st.validator, data.size.toLong(), "\"v1\""))
         PlanState.save(File(tmp, "a.seg"), PlanState(url2, st.total, st.validator, st.segments))
         val d2 = dl(url2); assertEquals(HttpDownloadJob.Outcome.COMPLETED, d2.run().outcome); assertEquals(sha(data), sha(out()))
+    }
+    @Test fun silentConnectionsAreDroppedAndRetriedInsteadOfWaitingForTheReadTimeout() {
+        // the first 3 ranged requests are accepted and then never answered; without the watchdog each would hold its range for the whole read timeout
+        val t0 = System.currentTimeMillis()
+        val d = dl(serve(Cfg(stallFirst = 3)), threads = 4, stallMs = 400); val r = d.run()
+        assertEquals(HttpDownloadJob.Outcome.COMPLETED, r.outcome); assertEquals(sha(data), sha(out()))
+        assertTrue("finished well inside the 12 s read timeout, took ${System.currentTimeMillis() - t0} ms", System.currentTimeMillis() - t0 < 8_000)
+    }
+    @Test fun connectionsRampUpWhenEachOneIsSlowAndNeverPassTheCap() {
+        val d = dl(serve(Cfg(delayMs = 25)), threads = 4, rampMs = 200)
+        var peak = 0; val t = Thread { while (!Thread.currentThread().isInterrupted) { peak = maxOf(peak, d.activeThreads); try { Thread.sleep(20) } catch (_: InterruptedException) { return@Thread } } }; t.start()
+        val r = d.run(); t.interrupt(); t.join()
+        assertEquals(HttpDownloadJob.Outcome.COMPLETED, r.outcome); assertEquals(sha(data), sha(out()))
+        assertTrue("climbed past one connection, peak $peak", peak >= 2); assertTrue("never above the cap, peak $peak", peak <= 4)
     }
     @Test fun oneThreadStillWorks() {
         val d = dl(serve(Cfg()), threads = 1); assertEquals(HttpDownloadJob.Outcome.COMPLETED, d.run().outcome); assertEquals(sha(data), sha(out()))

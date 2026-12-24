@@ -35,11 +35,16 @@ class SegmentDownloader(
     private val threads: Int, private val backoff: HostBackoff = HostBackoff(),
     override var validator: String? = null, override var total: Long = -1L,
     private val minChunk: Long = SegmentPlan.DEFAULT_MIN_CHUNK, private val saveEveryMs: Long = 1000,
+    private val stallMs: Long = 5_000, private val rampMs: Long = 1_200, private val log: (String) -> Unit = {},
 ) : DownloadJob {
     @Volatile private var stop: HttpDownloadJob.Outcome? = null
     @Volatile private var plan: SegmentPlan? = null
     @Volatile private var single: HttpDownloadJob? = null
     private val active = AtomicInteger(0)
+    /** Every connection that is open right now, so a stalled download can drop them all at once (see the watchdog in [work]). */
+    private val openConns = java.util.concurrent.ConcurrentHashMap.newKeySet<HttpURLConnection>()
+    @Volatile private var kickedAt = 0L
+    @Volatile private var lastThrottleAt = 0L
     override val activeThreads get() = if (single != null) 1 else active.get()
     override fun segments(): List<SegmentView> = plan?.view().orEmpty()
     override fun pause() { stop = HttpDownloadJob.Outcome.PAUSED; single?.pause() }
@@ -84,7 +89,8 @@ class SegmentDownloader(
             total = info.total; validator = info.validator ?: validator
             part.parentFile?.mkdirs()
             RandomAccessFile(part, "rw").use { it.setLength(total) }
-            p = SegmentPlan.create(total, effectiveThreads(), minChunk)
+            effectiveThreads()
+            p = SegmentPlan.create(total, 1, minChunk)   // one range; extra workers join by bisecting it (see the ramp in [work])
         }
         plan = p
         saveState()
@@ -119,9 +125,11 @@ class SegmentDownloader(
                         }
                         catch (e: IOException) {
                             p.release(seg)
-                            val a = attempts(seg)
+                            val kicked = System.currentTimeMillis() - kickedAt < 2_000   // dropped on purpose by the stall watchdog: not the segment's fault
+                            val a = if (kicked) 1 else attempts(seg)
+                            log("worker $index seg ${seg.id} ${e.javaClass.simpleName}: ${e.message} (attempt $a${if (kicked) ", watchdog" else ""})")
                             if (a > 4) { failure.compareAndSet(null, Abort(HttpDownloadJob.Outcome.FAILED, e.message ?: "Network error")); return }
-                            Thread.sleep(600L * a)
+                            Thread.sleep(if (kicked) 100L else 600L * a)
                             continue
                         }
                         if (stop != null || needRestart.get()) { p.release(seg); return }
@@ -129,17 +137,46 @@ class SegmentDownloader(
                     }
                 } finally { running.decrementAndGet(); active.decrementAndGet() }
             }
-            val n = want.get()
-            for (i in 0 until n) pool.add(Thread({ worker(i) }, "mdx-seg-$i").also { it.start() })
+            fun startWorkers(upTo: Int) { while (pool.size < upTo) { val i = pool.size; pool.add(Thread({ worker(i) }, "mdx-seg-$i").also { it.start() }) } }
+            startWorkers(1)
+            // Ramp: begin with one connection and double only while the extra connections really add speed. A link that is the bottleneck stays on
+            // one or two connections (no pointless requests that servers answer with 429 or silence); a server that throttles each connection
+            // climbs to the limit within a few seconds.
+            var ramping = want.get() > 1; var rampAt = System.currentTimeMillis(); var rampBytes = progress.get(); var rampRate = 0.0
             var lastSave = System.currentTimeMillis()
+            var lastBytes = progress.get(); var movedAt = lastSave; var kicks = 0
             while (pool.any { it.isAlive }) {
                 Thread.sleep(150)
-                onProgress(progress.get().coerceAtMost(total), total)
+                val bytes = progress.get()
+                onProgress(bytes.coerceAtMost(total), total)
                 val now = System.currentTimeMillis()
                 if (now - lastSave >= saveEveryMs) { saveState(); lastSave = now }
+                if (ramping && now - rampAt >= rampMs) {
+                    val rate = (bytes - rampBytes) * 1000.0 / (now - rampAt)
+                    if (rate > 0) {
+                        if ((pool.size == 1 || rate >= rampRate * 1.25) && pool.size < want.get() && stop == null) {
+                            val next = minOf(pool.size * 2, want.get()); startWorkers(next); log("ramp: ${"%.1f".format(rate / 1048576)} MiB/s on ${pool.size - (next - pool.size)} -> ${next} connections")
+                        } else { ramping = false; log("ramp: settled at ${pool.size} connections, ${"%.1f".format(rate / 1048576)} MiB/s") }
+                        rampRate = rate
+                    }
+                    rampAt = now; rampBytes = bytes
+                }
+                // Watchdog: some servers and Wi-Fi paths leave a connection open but silent. A read timeout would take 10+ s per socket; instead,
+                // when no byte has landed for stallMs, drop every open connection so the workers reconnect at once.
+                if (bytes != lastBytes) { lastBytes = bytes; movedAt = now; kicks = 0 }
+                else if (now - lastThrottleAt < stallMs) movedAt = now   // waiting out a 429/503 is not a stall
+                else if (stop == null && now - movedAt >= stallMs) {
+                    if (++kicks > 8) { failure.compareAndSet(null, Abort(HttpDownloadJob.Outcome.FAILED, "Connection stalled")); break }
+                    kickedAt = now; movedAt = now; ramping = false
+                    // Several connections and nothing arriving: the server dislikes parallel requests (silence is how some rate limiters say no), so go down a step too.
+                    if (running.get() >= 2) { want.set(backoff.slowDown(host, want.get())); effectiveThreads = want.get() }
+                    log("stall: no bytes for ${stallMs}ms, reconnecting ${openConns.size} connection(s) (kick $kicks)")
+                    openConns.forEach { runCatching { it.disconnect() } }
+                }
             }
             pool.forEach { it.join() }
-            channel.force(false)
+            // A finished download is copied out straight away from the page cache; only a partial file needs to be forced to disk.
+            if (failure.get() != null || stop != null || needRestart.get()) channel.force(false)
         }
         saveState()
         if (needRestart.get()) throw Restart()
@@ -184,18 +221,21 @@ class SegmentDownloader(
         var current = target
         repeat(6) {
             val c = URL(current).openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false; c.connectTimeout = 15_000; c.readTimeout = 20_000
+            openConns.add(c)
+            c.instanceFollowRedirects = false; c.connectTimeout = 8_000; c.readTimeout = 12_000
             userAgent?.let { c.setRequestProperty("User-Agent", it) }
             referer?.let { c.setRequestProperty("Referer", it) }
             cookies(current)?.let { c.setRequestProperty("Cookie", it) }
             c.setRequestProperty("Accept-Encoding", "identity")
             setup(c)
-            val code = c.responseCode
-            if (code in 300..399 && c.getHeaderField("Location") != null) { current = URL(URL(current), c.getHeaderField("Location")).toString(); c.disconnect(); return@repeat }
+            val code = try { c.responseCode } catch (e: IOException) { release(c); throw e }
+            if (code in 300..399 && c.getHeaderField("Location") != null) { current = URL(URL(current), c.getHeaderField("Location")).toString(); release(c); return@repeat }
             return c
         }
         throw IOException("Too many redirects")
     }
+
+    private fun release(c: HttpURLConnection) { openConns.remove(c); runCatching { c.disconnect() } }
 
     /** One probe, for "Refresh link": the size and validator the new URL serves (throws on HTTP errors). */
     fun check(): ProbeInfo = probe() ?: ProbeInfo(false, -1L, null)
@@ -209,7 +249,7 @@ class SegmentDownloader(
                 lastHttpCode = c.responseCode
                 info = RangeProbe.fromHead(c.responseCode, c.getHeaderField("Accept-Ranges"), c.getHeaderFieldLong("Content-Length", -1L), c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"))
                 if (info == null && c.responseCode in 400..499 && c.responseCode !in listOf(403, 405, 501)) throw Abort(HttpDownloadJob.Outcome.FAILED, "Server answered HTTP ${c.responseCode}", c.responseCode)
-            } finally { c.disconnect() }
+            } finally { release(c) }
         } catch (e: IOException) { if (stop != null) throw Abort(stop!!, "") }
         if (info != null && info.rangeOk) return info
         val c = open(url) { it.setRequestProperty("Range", "bytes=0-0") }
@@ -217,17 +257,19 @@ class SegmentDownloader(
             lastHttpCode = c.responseCode
             if (c.responseCode >= 400) throw Abort(HttpDownloadJob.Outcome.FAILED, "Server answered HTTP ${c.responseCode}", c.responseCode)
             return RangeProbe.fromRangeZero(c.responseCode, c.getHeaderField("Content-Range"), c.getHeaderFieldLong("Content-Length", -1L), c.getHeaderField("ETag"), c.getHeaderField("Last-Modified"))
-        } finally { c.disconnect() }
+        } finally { release(c) }
     }
 
     private fun runSegment(p: SegmentPlan, seg: Segment, channel: java.nio.channels.FileChannel, progress: java.util.concurrent.atomic.AtomicLong,
                            want: AtomicInteger, index: Int, needRestart: AtomicBoolean) {
         val first = seg.written
         if (first >= seg.end) return
+        val t0 = System.currentTimeMillis()
         val c = open(url) { conn ->
             conn.setRequestProperty("Range", "bytes=$first-${seg.end - 1}")
             validator?.let { conn.setRequestProperty("If-Range", it) }
         }
+        log("worker $index seg ${seg.id} ${first}-${seg.end} answered ${c.responseCode} in ${System.currentTimeMillis() - t0}ms")
         try {
             val code = c.responseCode; lastHttpCode = code
             when {
@@ -237,7 +279,7 @@ class SegmentDownloader(
                 }
                 code == 200 -> { needRestart.set(true); return } // asked for a range, got the whole (maybe changed) file
                 ThreadPolicy.isThrottle(code) -> {
-                    val now = System.currentTimeMillis()
+                    val now = System.currentTimeMillis(); lastThrottleAt = now
                     val prev = lastStep.get()
                     if (now - prev > 3000 && lastStep.compareAndSet(prev, now)) { want.set(backoff.slowDown(host, want.get())); effectiveThreads = want.get() }
                     val wait = (c.getHeaderField("Retry-After")?.toLongOrNull() ?: 1L).coerceIn(1L, 5L)
@@ -261,6 +303,6 @@ class SegmentDownloader(
                 }
             }
             if (stop == null && !needRestart.get() && seg.written < seg.end) throw IOException("Connection closed early")
-        } finally { c.disconnect() }
+        } finally { release(c) }
     }
 }

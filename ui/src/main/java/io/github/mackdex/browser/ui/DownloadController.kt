@@ -204,7 +204,7 @@ class DownloadController(
         val cookies = { u: String -> cookiesOnMain(u, d.profile) }
         val progress = { done: Long, total: Long -> track(id, done, total) }
         val origin = runCatching { val u = java.net.URI(d.url); "${u.scheme}://${u.host}/" }.getOrNull()
-        val job: DownloadJob = if (segmented) SegmentDownloader(d.url, part, plan, d.ua, referers[id] ?: origin, cookies, progress, threads.coerceAtLeast(2).let { if (dlPrefs.threads == 1) 1 else it }, backoff, d.etag, d.total)
+        val job: DownloadJob = if (segmented) SegmentDownloader(d.url, part, plan, d.ua, referers[id] ?: origin, cookies, progress, threads.coerceAtLeast(2).let { if (dlPrefs.threads == 1) 1 else it }, backoff, d.etag, d.total, log = { android.util.Log.i("MdxDl", it) })
         else HttpDownloadJob(d.url, part, d.ua, cookies, progress, d.etag, d.total)
         lv.job = job
         pool.execute { val r = job.run(); ui.post { onJobEnd(id, job, r) } }
@@ -282,7 +282,9 @@ class DownloadController(
     private fun saveFromPart(id: Long) {
         val d = find(id) ?: return; val part = partOf(id)
         pool.execute {
+            val t0 = System.currentTimeMillis(); val len = part.length()
             val uri = saver.saveDownload(part, d.name, d.mime)
+            android.util.Log.i("MdxDl", "published ${len} bytes in ${System.currentTimeMillis() - t0} ms")
             if (uri != null) part.delete()
             ui.post { finishSaved(id, uri?.toString(), if (uri == null) "Android would not save the file" else null) }
         }

@@ -34,10 +34,21 @@ class MediaSaver(private val context: Context) {
         }
         val uri = resolver.insert(collection, values) ?: return null
         return try {
-            resolver.openOutputStream(uri)?.use { out -> input.copyTo(out, 64 * 1024) } ?: throw java.io.IOException("no stream")
+            resolver.openOutputStream(uri)?.use { out -> copy(input, out) } ?: throw java.io.IOException("no stream")
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             uri
         } catch (e: Exception) { runCatching { resolver.delete(uri, null, null) }; null }
+    }
+
+    /** File to file goes through the kernel (sendfile) instead of a 64 KiB user-space loop, which matters for multi-GB downloads. */
+    private fun copy(input: java.io.InputStream, out: java.io.OutputStream) {
+        if (input is java.io.FileInputStream && out is java.io.FileOutputStream) {
+            val src = input.channel; val dst = out.channel; val size = src.size(); var pos = 0L
+            while (pos < size) { val n = src.transferTo(pos, size - pos, dst); if (n <= 0) break; pos += n }
+            if (pos >= size) return
+            src.position(pos)
+        }
+        input.copyTo(out, 256 * 1024)
     }
 
     fun exists(uri: String?): Boolean = uri != null && try { resolver.openFileDescriptor(Uri.parse(uri), "r")?.use { true } ?: false } catch (_: Exception) { false }

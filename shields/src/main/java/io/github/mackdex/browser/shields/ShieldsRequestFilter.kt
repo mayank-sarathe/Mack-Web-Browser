@@ -50,9 +50,8 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         val host = hostOf(url) ?: return null
         val mode = sites.modeFor(host)
         if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return null
-        val sel = eng.cosmeticSelectors(url, mode).filter { !it.contains('\\') && !it.contains('`') }.take(2000)
-        if (sel.isEmpty()) return null
-        val css = sel.joinToString(",") + "{display:none!important}"
+        val css = CosmeticCss.build(eng.cosmeticSelectors(url, mode))
+        if (css.isEmpty()) return null
         val lit = JSONObject.quote(css)
         return "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('mdx-cosmetic'))return;var s=document.createElement('style');s.id='mdx-cosmetic';s.textContent=$lit;d.appendChild(s)}a()})()"
     }

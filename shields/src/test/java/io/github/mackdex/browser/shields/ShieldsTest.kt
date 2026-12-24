@@ -30,3 +30,19 @@ class ShieldsTest {
         assertTrue(ShieldsRequestFilter.isMeetingHost("x.zoom.us"))
     }
 }
+
+class CosmeticCssTest {
+    @org.junit.Test fun oneRulePerSelectorSoOneBadOperatorCannotKillTheRest() {
+        val css = CosmeticCss.build(listOf("ytd-ad-slot-renderer", "#contents > ytd-rich-item-renderer:has(> ytd-ad-slot-renderer)", ".x:has-text(Sponsored)", "div:xpath(//a)"))
+        val rules = css.lines()
+        org.junit.Assert.assertEquals(listOf("ytd-ad-slot-renderer{display:none!important}", "#contents > ytd-rich-item-renderer:has(> ytd-ad-slot-renderer){display:none!important}"), rules)
+        org.junit.Assert.assertFalse("no comma list that one bad selector could invalidate", css.contains("},") || css.lines().any { it.substringBefore('{').contains("ytd-ad-slot-renderer,") })
+    }
+    @org.junit.Test fun selectorsThatCouldBreakOutOfTheRuleAreDropped() {
+        org.junit.Assert.assertTrue(CosmeticCss.build(listOf("a{color:red}b", "c\\d", "e<f", "")).isEmpty())
+    }
+    @org.junit.Test fun duplicatesAreKeptOnceAndTheCapHolds() {
+        org.junit.Assert.assertEquals(1, CosmeticCss.build(listOf(".a", ".a")).lines().size)
+        org.junit.Assert.assertEquals(5, CosmeticCss.build((1..50).map { ".c$it" }, max = 5).lines().size)
+    }
+}

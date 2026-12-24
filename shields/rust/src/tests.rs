@@ -127,3 +127,14 @@ fn path_rules_work_for_dev_hosts_without_a_public_suffix() {
     assert!(!scriptlets(h, "http://127.0.0.1:8767/p3.html").is_empty());
     unsafe { mdx_engine_free(h) };
 }
+
+#[test]
+fn has_and_plain_rules_come_back_as_hide_selectors_and_has_text_is_left_for_kotlin_to_drop() {
+    let mut set = FilterSet::new(false);
+    set.add_filter_list("youtube.com###contents > ytd-rich-item-renderer:has(> ytd-ad-slot-renderer)\nyoutube.com##ytd-ad-slot-renderer\nyoutube.com##.foo:has-text(Sponsored)\n".to_owned(), ParseOptions::default());
+    let e = Engine::new_with_filter_set(set);
+    let r = e.url_cosmetic_resources("https://www.youtube.com/");
+    assert!(r.hide_selectors.contains("ytd-ad-slot-renderer"));
+    assert!(r.hide_selectors.contains("#contents > ytd-rich-item-renderer:has(> ytd-ad-slot-renderer)"));
+    assert!(r.hide_selectors.contains(".foo:has-text(Sponsored)"), "the engine passes this through; CosmeticCss must filter it");
+}

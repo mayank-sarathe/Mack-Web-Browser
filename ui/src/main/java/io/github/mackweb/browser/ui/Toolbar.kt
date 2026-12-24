@@ -62,10 +62,10 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     val reload = button(R.drawable.ic_refresh, "Reload") { actions.reloadOrStop() }
     val homeButton = button(R.drawable.ic_home, "Home") { actions.home() }
     val shieldButton = button(R.drawable.ic_shield, "Shields") { actions.shields() }
-    private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); isVisible = false }
+    private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(4), 0, dp(4), 0); minWidth = dp(16); gravity = Gravity.CENTER; isVisible = false }
     private val shieldWrap = FrameLayout(context).apply {
         addView(shieldButton, FrameLayout.LayoutParams(dp(40), dp(40)))
-        addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(2) })
+        addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(1); marginEnd = dp(1) })
         layoutParams = LayoutParams(dp(40), dp(40))
     }
     /** The top-right Portrait Mobile / Landscape Desktop switch (a phone icon while the desktop chrome shows, a monitor icon on the phone chrome). */
@@ -260,8 +260,9 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         modeSwitch.alpha = 1f; modeSwitch.background = pressFeedback(context)
         modeSwitch.setImageDrawable(Icons.get(if (touchChrome) "monitor" else "phone", kit.ink))
         modeSwitch.contentDescription = if (touchChrome) "Switch to Landscape Desktop mode" else "Switch to Portrait Mobile mode"
-        shieldBadge.isVisible = state.blocked > 0 && !tab.isErrorPage
-        shieldBadge.text = if (state.blocked > 99) "99+" else state.blocked.toString()
+        val badge = if (tab.isErrorPage) null else io.github.mackweb.browser.engine.ShieldsPopupText.badge(state.blocked, state.shieldsOff)
+        shieldBadge.isVisible = badge != null
+        shieldBadge.text = badge ?: ""
         shieldButton.alpha = if (state.shieldsOff) .35f else 1f
     }
 

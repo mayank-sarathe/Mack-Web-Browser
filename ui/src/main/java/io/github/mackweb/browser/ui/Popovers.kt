@@ -6,6 +6,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.text.TextUtils
+import android.text.SpannableString
+import android.text.style.ClickableSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
+import io.github.mackweb.browser.engine.ShieldsPopupText
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -259,62 +266,141 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
 class ShieldsState(
     val host: String, val blockedHere: Int, val blockedToday: Int, val stripped: Int, val mode: ShieldsMode,
     val desktop: Boolean, val popups: Boolean,
+    val globalMode: ShieldsMode = ShieldsMode.STANDARD, val favicon: android.graphics.Bitmap? = null,
+    val sponsorOn: Boolean = false, val filterEngine: String = "",
 )
 
-/** The per-site Shields card: counter, a master switch, Standard / Strict / Off, and two site toggles. No engine jargon here. */
+/** The per-site Shields switch: Shields down = Off for this site; Shields up again returns to the global default (Standard if that is Off). Pure. */
+object ShieldsSwitch {
+    fun isUp(mode: ShieldsMode) = mode != ShieldsMode.OFF
+    fun modeAfterToggle(up: Boolean, globalDefault: ShieldsMode): ShieldsMode =
+        if (!up) ShieldsMode.OFF else globalDefault.takeIf { it != ShieldsMode.OFF } ?: ShieldsMode.STANDARD
+    /** Only a real change reloads the page. */
+    fun needsReload(before: ShieldsMode, after: ShieldsMode) = before != after
+}
+
+/**
+ * The per-site Shields card: header (icon, host, "Shields up/down for this site", Switch), the blocked-count pill, a collapsed
+ * "Advanced options" block (mode, extras, all settings) and a muted footer. Anchored top-right on wide windows, a bottom sheet on phones.
+ */
 object ShieldsCard {
-    fun show(context: Context, kit: Kit, st: ShieldsState, onMode: (ShieldsMode) -> Unit, onDesktop: (Boolean) -> Unit, onPopups: (Boolean) -> Unit, onSettings: () -> Unit, onSiteSettings: () -> Unit) {
+    fun show(context: Context, kit: Kit, st: ShieldsState, onMode: (ShieldsMode) -> Unit, onDesktop: (Boolean) -> Unit, onPopups: (Boolean) -> Unit, onSettings: () -> Unit, onSiteSettings: () -> Unit, onLearnMore: () -> Unit = onSettings) {
         var mode = st.mode
         val dialog = Dialog(context)
-        val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(20), kit.dp(18), kit.dp(20), kit.dp(10)) }
-        root.addView(kit.text(st.host, 12.5f, kit.mute, false, 1))
-        val big = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(4), 0, kit.dp(2)) }
-        val count = kit.text(st.blockedHere.toString(), 44f, kit.accent, true)
-        big.addView(count)
-        big.addView(kit.text("trackers & ads\nblocked on this page", 13f, kit.ink).apply { setPadding(kit.dp(12), 0, 0, 0) })
-        root.addView(big)
-        root.addView(kit.text("${st.blockedToday} blocked today  ·  ${st.stripped} tracking links cleaned", 12f, kit.mute).apply { setPadding(0, 0, 0, kit.dp(12)) })
-        val note = kit.text("", 12f, kit.mute).apply { setPadding(kit.dp(2), kit.dp(8), kit.dp(2), kit.dp(6)) }
-        fun describe() {
-            note.text = when (mode) {
-                ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
-                ShieldsMode.STRICT -> "Also blocks social widgets, session replay and third-party cookies. Some sites may not work."
-                ShieldsMode.MAXIMUM -> "Strict plus an aggressive tracker list. Can break rare trackers and link shorteners."
-                ShieldsMode.OFF -> "Nothing is blocked on this site."
-            }
-            count.setTextColor(if (mode == ShieldsMode.OFF) kit.mute else kit.accent)
+        val dm = context.resources.displayMetrics
+        val wide = dm.widthPixels / dm.density >= 600f && dm.widthPixels > dm.heightPixels
+        val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(16), kit.dp(16), kit.dp(14)) }
+        val matchW = ViewGroup.LayoutParams.MATCH_PARENT; val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+
+        // header
+        val icon: View = st.favicon?.let { b -> android.widget.ImageView(context).apply { setImageBitmap(b); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; background = kit.shape(kit.surfacePill, kit.dp(10)); setPadding(kit.dp(6), kit.dp(6), kit.dp(6), kit.dp(6)) } }
+            ?: kit.text(st.host.removePrefix("www.").firstOrNull()?.uppercase() ?: "\uD83C\uDF10", 17f, kit.accent, true).apply { gravity = Gravity.CENTER; background = kit.shape(kit.surfacePill, kit.dp(10)) }
+        val hostText = kit.text(st.host, 17f, kit.ink, true, 1).apply { ellipsize = TextUtils.TruncateAt.MIDDLE }
+        val status = kit.text("", 13f, kit.mute, false, 1)
+        val sw = android.widget.Switch(context).apply {
+            val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList = android.content.res.ColorStateList(states, intArrayOf(kit.accent, kit.faint))
+            trackTintList = android.content.res.ColorStateList(states, intArrayOf((kit.accent and 0x00FFFFFF) or 0x66000000, kit.surfacePill))
+            contentDescription = "Shields for ${st.host}"
         }
-        val sumSub = kit.text("", 12f, kit.mute, false, 1)
-        val summary = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), kit.dp(10), kit.dp(12), kit.dp(10))
-            addView(kit.icon("shield", kit.accent), LinearLayout.LayoutParams(kit.dp(24), kit.dp(24)).apply { marginEnd = kit.dp(12) })
-            addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(kit.text("Block trackers & ads", 14f, kit.ink, true)); addView(sumSub) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(icon, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)).apply { marginEnd = kit.dp(12) })
+        header.addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(hostText); addView(status) }, LinearLayout.LayoutParams(0, wrap, 1f))
+        header.addView(sw, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = kit.dp(8) })
+        root.addView(header, LinearLayout.LayoutParams(matchW, wrap).apply { bottomMargin = kit.dp(14) })
+
+        // blocked-count pill
+        val pill = kit.text("", 14f, kit.ink).apply { background = kit.shape(kit.surfacePill, kit.radius); setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
+        root.addView(pill, LinearLayout.LayoutParams(matchW, wrap).apply { bottomMargin = kit.dp(12) })
+        root.addView(kit.hairline())
+
+        // advanced options (collapsed)
+        var expanded = ShieldsPopupText.ADVANCED_DEFAULT_EXPANDED
+        val chevron = kit.icon("chevron", kit.mute, 18)
+        val advHead = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(48); isClickable = true; isFocusable = true; background = kit.ripple(null)
+            contentDescription = "Advanced options"
+            addView(kit.icon("gear", kit.mute, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(12) })
+            addView(kit.text("Advanced options", 14f, kit.ink, true), LinearLayout.LayoutParams(0, wrap, 1f))
+            addView(chevron, LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)))
         }
-        val refresh = { sumSub.text = if (mode == ShieldsMode.OFF) "Off for ${st.host}" else "On for ${st.host} · ${mode.label}" }
-        root.addView(kit.card().apply { addView(summary) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = kit.dp(10) })
-        val seg = segmented(kit, mode) { m -> mode = m; describe(); refresh(); onMode(m) }
-        root.addView(seg); root.addView(note)
-        val sites = kit.card().apply {
+        val adv = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(0, 0, 0, kit.dp(6)) }
+        val note = kit.text("", 12f, kit.mute).apply { setPadding(kit.dp(2), kit.dp(8), kit.dp(2), kit.dp(8)) }
+        fun describe() { note.text = when (mode) {
+            ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
+            ShieldsMode.STRICT -> "Also blocks social widgets, session replay and third-party cookies. Some sites may not work."
+            ShieldsMode.MAXIMUM -> "Strict plus an aggressive tracker list. Can break rare trackers and link shorteners."
+            ShieldsMode.OFF -> "Shields are down for this site. Pick a mode to put them back up."
+        } }
+        val modes = ShieldsMode.entries.filter { it != ShieldsMode.OFF }
+        val segHolder = android.widget.FrameLayout(context)
+        var refreshRef: () -> Unit = {}
+        fun buildSeg() {
+            segHolder.removeAllViews()
+            segHolder.addView(kit.segmented(modes.map { it.label }, modes.indexOf(mode)) { i -> val m = modes[i]; mode = m; refreshRef(); onMode(m) })
+        }
+        adv.addView(kit.text("Mode for this site", 12f, kit.mute).apply { setPadding(kit.dp(2), kit.dp(10), 0, kit.dp(6)) })
+        adv.addView(segHolder); adv.addView(note)
+        val extras = kit.card().apply {
+            addView(kit.row(kit.icon("play", kit.mute), "SponsorBlock", if (st.sponsorOn) "On \u00b7 skips YouTube sponsor segments" else "Off \u00b7 turn on in Shields settings", null) { dialog.dismiss(); onSettings() })
+            addView(kit.hairline(12))
+            addView(kit.row(kit.icon("shield", kit.mute), "Filter lists", st.filterEngine.ifEmpty { "Built-in lists" }, null) { dialog.dismiss(); onSettings() })
+            addView(kit.hairline(12))
             addView(kit.toggleRow("Desktop site", "Ask this site for its desktop layout", st.desktop, onDesktop, kit.icon("layout", kit.mute)))
             addView(kit.hairline(12))
             addView(kit.toggleRow("Allow pop-ups", "Let this site open new windows", st.popups, onPopups, kit.icon("popup", kit.mute)))
+            addView(kit.hairline(12))
+            addView(kit.row(kit.icon("lock", kit.mute), "All site permissions", "Camera, microphone, location and more", null) { dialog.dismiss(); onSiteSettings() })
         }
-        root.addView(sites)
-        val foot = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(10), 0, 0) }
-        foot.addView(kit.smallButton("All site permissions") { dialog.dismiss(); onSiteSettings() })
-        foot.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        foot.addView(kit.smallButton("Shields settings") { dialog.dismiss(); onSettings() })
-        root.addView(foot)
-        describe(); refresh()
+        adv.addView(extras, LinearLayout.LayoutParams(matchW, wrap).apply { topMargin = kit.dp(10) })
+        adv.addView(kit.row(kit.icon("settings", kit.accent), "Open all Shields settings", null, null) { dialog.dismiss(); onSettings() }, LinearLayout.LayoutParams(matchW, wrap).apply { topMargin = kit.dp(6) })
+        root.addView(advHead); root.addView(adv)
+        root.addView(kit.hairline())
+
+        // footer
+        val footer = TextView(context).apply { textSize = 12f; gravity = Gravity.CENTER; setTextColor(kit.mute); setPadding(kit.dp(4), kit.dp(12), kit.dp(4), kit.dp(2)); movementMethod = android.text.method.LinkMovementMethod.getInstance(); highlightColor = Color.TRANSPARENT }
+        root.addView(footer, LinearLayout.LayoutParams(matchW, wrap))
+
+        fun refresh() {
+            val up = ShieldsSwitch.isUp(mode)
+            sw.setOnCheckedChangeListener(null); sw.isChecked = up
+            sw.setOnCheckedChangeListener { _, v -> mode = ShieldsSwitch.modeAfterToggle(v, st.globalMode); onMode(mode); refresh() }
+            val (a, w, b) = ShieldsPopupText.statusParts(up)
+            status.text = SpannableString(a + w + b).apply { setSpan(StyleSpan(Typeface.BOLD), a.length, a.length + w.length, 0); setSpan(ForegroundColorSpan(kit.ink), a.length, a.length + w.length, 0) }
+            if (up) {
+                val (n, rest) = ShieldsPopupText.blockedParts(st.blockedHere)
+                pill.text = SpannableString("$n $rest").apply { setSpan(StyleSpan(Typeface.BOLD), 0, n.length, 0); setSpan(ForegroundColorSpan(kit.accent), 0, n.length, 0); setSpan(RelativeSizeSpan(1.25f), 0, n.length, 0) }
+                pill.setTextColor(kit.ink)
+            } else { pill.text = ShieldsPopupText.OFF_NOTE; pill.setTextColor(kit.mute) }
+            buildSeg(); segHolder.alpha = if (up) 1f else .45f
+            describe()
+            val msg = ShieldsPopupText.footer(up) + " "
+            footer.text = SpannableString(msg + "Learn more").apply {
+                val s = msg.length; val e = length
+                setSpan(UnderlineSpan(), s, e, 0); setSpan(ForegroundColorSpan(kit.ink), s, e, 0)
+                setSpan(object : ClickableSpan() { override fun onClick(v: View) { dialog.dismiss(); onLearnMore() }; override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = true; ds.color = kit.ink } }, s, e, 0)
+            }
+        }
+        fun applyExpanded() { adv.visibility = if (expanded) View.VISIBLE else View.GONE; chevron.rotation = if (expanded) -90f else 90f; advHead.contentDescription = if (expanded) "Advanced options, expanded" else "Advanced options, collapsed" }
+        advHead.setOnClickListener { expanded = !expanded; applyExpanded() }
+        refreshRef = { refresh() }; refresh(); applyExpanded()
+
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        dialog.setContentView(ScrollView(context).apply { addView(root) })
+        val scroll = CappedScroll(context).apply { maxHeightPx = (dm.heightPixels * (if (wide) 0.86f else 0.86f)).toInt(); addView(root) }
+        dialog.setContentView(scroll)
         dialog.window?.apply {
-            setBackgroundDrawable(kit.popover())
-            setLayout(minOf(kit.dp(380), (context.resources.displayMetrics.widthPixels * 0.92f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setBackgroundDrawable(kit.popover().also { it.cornerRadius = kit.dp(20).toFloat() })
+            setDimAmount(if (wide) 0.12f else 0.35f)
+            if (wide) {
+                setGravity(Gravity.TOP or Gravity.END)
+                attributes = attributes.apply { x = kit.dp(72); y = kit.dp(104) }
+                setLayout(kit.dp(380), wrap)
+            } else {
+                setGravity(Gravity.BOTTOM)
+                attributes = attributes.apply { y = kit.dp(8) }
+                setLayout(minOf(kit.dp(412), (dm.widthPixels * 0.94f).toInt()), wrap)
+            }
         }
         dialog.show()
     }
-
-    private fun segmented(kit: Kit, mode: ShieldsMode, onPick: (ShieldsMode) -> Unit) =
-        kit.segmented(ShieldsMode.entries.map { it.label }, mode.ordinal) { onPick(ShieldsMode.entries[it]) }
 }

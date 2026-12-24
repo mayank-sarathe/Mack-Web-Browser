@@ -7,6 +7,20 @@
 Repo: `mayank-sarathe/MackDex-Browser`, branch `main`. Package `io.github.mackdex.browser`, GPL-3.
 Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into MackDex or the reverse.**
 
+## v2.0.1 candidate (UI upgrade pass on top of v2.0.0, versionCode still 20000)
+- **Shields popup + badge.** `ShieldsCard` (`ui/Popovers.kt`) is now a card: favicon, host, "Shields **up**/**down** for this site", pill Switch
+  (down = Off for the site, up = global default; one debounced reload), blocked-count pill, **Advanced options collapsed by default**
+  (Standard/Strict/Maximum, SponsorBlock, filter engine, Desktop site, pop-ups, site permissions, "Open all Shields settings") and a
+  footer with an underlined "Learn more" (opens Settings > About, never remote). Anchored top-right on wide windows, bottom sheet on phones.
+  Wording and badge rules are pure and tested: `engine/ShieldsPopupText.kt` (0 hidden, 1..99, `99+`, hidden when Off) and `ui/ShieldsSwitch`.
+- **Material You.** GitHub and Feedback pills removed from the Customize sidebar (upstream credit stays in `NOTICE` and `mack://about`).
+  `scripts/my-mackdex.js` now mirrors the Classic Customize settings in three collapsible cards (Appearance & Theme, Start Page & Layout,
+  Content & Widgets) next to the Mack card, through the same bridge messages the Classic page uses (`mode: style: bar: abar: my: palette: bg:`),
+  so Classic, Material You and `mack://settings` share one store. `MyState.classic()` carries the state. Theme: the browser's resolved
+  Light/Dark always wins (also releases the page's black-theme colour plate under Light), and the Mack palette accent is re-applied on every load.
+- Tests: Debug 591, Release 591, cargo 10, 0 failures. Portrait (393 dp) evidence is a mocked-bridge render, because this tablet will not rotate.
+- Test-only side effect to remember: tapping through the Material You sidebar once created six placeholder "New Shortcut" GitHub shortcuts in the profile; deleted again.
+
 ## Status
 - Verified on `99c68969` (release-signed, MackDex key, MackDex `9e1062c`): see the matrix in `docs/MACKDEX_CONTRACT.md`.
 - **Shields = brave/adblock-rust 0.14.0** (MPL-2.0) through `shields/rust` (Rust staticlib, C ABI) + `shields.c` (JNI) + `AdblockEngine`

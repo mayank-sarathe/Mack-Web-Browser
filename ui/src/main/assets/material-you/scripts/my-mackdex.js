@@ -240,17 +240,27 @@
     // ------------------------------------------------------------------ Theme: browser Light/Dark/System and its colour palette
     function syncTheme(t) {
         if (!t) return;
-        if (t.mode && t.mode !== ls("mdxModeSeen")) {
+        var segEl = $("themeSegment");
+        // the browser's resolved Light/Dark is the source of truth: whenever the page disagrees (first load, a Settings change, the system flipping) follow it
+        if (t.mode && (t.mode !== ls("mdxModeSeen") || (segEl && segEl.dataset.active !== t.mode))) {
             lset("mdxModeSeen", t.mode);
             var b = document.querySelector('#themeSegment .themeSegBtn[data-theme="' + t.mode + '"]'); if (b) b.click();
         }
         var pal = t.palette || "default";
-        if (pal !== ls("mdxPaletteSeen")) {
-            var first = ls("mdxPaletteSeen") === null;
+        // the page's own pure-black "Dark" colour plate is a dark-only look: under a Light browser theme it would leave a black page, so release it
+        var forced = false;
+        if (t.mode === "light" && document.documentElement.classList.contains("black-theme") && typeof resetDarkTheme === "function") {
+            try { resetDarkTheme(); var dr = $("darkTheme"); if (dr) dr.checked = false; localStorage.removeItem("selectedTheme"); forced = true; } catch (e) { console.error(e); }
+        }
+        // the accent is not persisted by the page, so it is applied once per page load and again whenever the palette or its accent changes
+        var palKey = pal + "|" + (t.accent || "");
+        if (forced || palKey !== syncTheme.applied) {
+            var first = syncTheme.applied === undefined && ls("mdxPaletteSeen") === null;
+            syncTheme.applied = palKey;
             lset("mdxPaletteSeen", pal);
             try {
-                if (t.accent) applyCustomTheme(t.accent);
-                else if (!first && typeof applySelectedTheme === "function") applySelectedTheme("blue");
+                if (t.accent) { applyCustomTheme(t.accent); syncTheme.hadAccent = true; }
+                else if ((!first || forced) && (syncTheme.hadAccent || forced) && typeof applySelectedTheme === "function") applySelectedTheme("blue");
             } catch (e) { console.error(e); }
         }
     }
@@ -267,12 +277,84 @@
         sec.innerHTML = '<div class="sectionOuter"><div class="sectionHeader" role="button"><span class="sectionTitle">Mack</span><span class="sectionChevron"></span></div><div class="sectionInner">' +
             row("mdxStatsToggle", "Privacy Stats", "Show the card and Shields blob") + row("mdxEyeToggle", "Show numbers", "Off hides the counts behind dots") + row("mdxMeetToggle", "Meetings", "Show Join with a link and meeting services") + "</div></div>";
         host.insertBefore(sec, host.firstChild);
+        buildMirror(host);
         sec.querySelector(".sectionHeader").onclick = function () { sec.classList.toggle("expanded"); };
         $("mdxStatsToggle").onchange = function () { lset("mdxStatsHidden", this.checked ? "0" : "1"); document.body.classList.toggle("mdx-no-stats", !this.checked); };
         $("mdxEyeToggle").onchange = function () { send("privacy:" + (this.checked ? "show" : "hide")); };
         $("mdxMeetToggle").onchange = function () { send("meetings:" + (this.checked ? "show" : "hide")); };
         function row(id, title, info) {
             return '<div class="ttcont"><div class="texts"><div class="bigText">' + title + '</div><div class="infoText">' + info + '</div></div><label class="switch"><input id="' + id + '" type="checkbox"><span class="toggle"></span></label></div>';
+        }
+    }
+
+
+    // ------------------------------------------------------------------ Customize: the Classic Customize settings, mirrored (same stores, written through the same bridge messages)
+    var mirror = { built: false };
+    function card(id, title, inner, open) {
+        var sec = h("div", "section mdx-mirror" + (open ? " expanded" : ""), "");
+        sec.id = id;
+        sec.innerHTML = '<div class="sectionOuter"><div class="sectionHeader" role="button" tabindex="0" aria-expanded="' + (open ? "true" : "false") + '"><span class="sectionTitle">' + title + '</span><span class="sectionChevron"></span></div><div class="sectionInner"><div class="innerSurface">' + inner + '</div></div></div>';
+        var head = sec.querySelector(".sectionHeader");
+        var tog = function () { sec.classList.toggle("expanded"); head.setAttribute("aria-expanded", String(sec.classList.contains("expanded"))); };
+        head.onclick = tog; head.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); tog(); } };
+        return sec;
+    }
+    function seg(key, label, opts) {
+        return '<div class="mdx-mrow"><div class="bigText">' + label + '</div><div class="mdx-seg" role="group" data-key="' + key + '" aria-label="' + esc(label) + '">' +
+            opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
+    }
+    function buildMirror(host) {
+        if (mirror.built || $("mdxLayoutSection")) return;
+        mirror.built = true;
+        var appearance = card("mdxThemeSection", "Appearance &amp; Theme",
+            seg("mode", "Mack theme", [["SYSTEM", "System"], ["LIGHT", "Light"], ["DARK", "Dark"]]) +
+            '<div class="mdx-mrow"><div class="bigText">Color theme</div><div class="mdx-seg mdx-pal" role="group" data-key="palette" aria-label="Color theme"></div></div>' +
+            seg("bgKind", "Classic New Tab background", [["CLEAN", "Clean"], ["GRADIENT", "Gradients"], ["IMAGE", "Image"]]), false);
+        var layout = card("mdxLayoutSection", "Start Page &amp; Layout",
+            seg("my", "Start Page", [["off", "Classic"], ["on", "Material You"]]) +
+            seg("style", "Layout style", [["AUTO", "Auto"], ["MACOS", "macOS"], ["WIN11", "Win 11"], ["WIN10", "Win 10"], ["CHROMEOS", "ChromeOS"]]) +
+            seg("abar", "Address bar (phone layout)", [["SPLIT", "Split"], ["BOTTOM", "Bottom"], ["TOP", "Top"]]) +
+            seg("bar", "Bookmarks bar", [["ALWAYS", "Always"], ["NEW_TAB", "New Tab"], ["HIDE", "Hide"]]), false);
+        var content = card("mdxContentSection", "Content &amp; Widgets",
+            '<div class="mdx-mrow"><div class="bigText">Shortcuts</div><div class="infoText">Shared with the Classic Start Page</div><button type="button" class="mdx-mbtn" id="mdxEditShortcuts">Edit shortcuts</button></div>', false);
+        // order: Appearance & Theme, Start Page & Layout, Mack, Content & Widgets, then the upstream sections
+        var mack = $("mdxSection");
+        host.insertBefore(appearance, host.firstChild); host.insertBefore(layout, appearance.nextSibling);
+        if (mack) host.insertBefore(mack, layout.nextSibling);
+        host.insertBefore(content, (mack || layout).nextSibling);
+        [appearance, layout].forEach(function (c) {
+            c.querySelectorAll(".mdx-seg:not(.mdx-pal) button").forEach(function (b) {
+                b.onclick = function () {
+                    var k = b.parentNode.getAttribute("data-key"), v = b.getAttribute("data-v");
+                    if (k === "mode") { send("mode:" + v); }
+                    else if (k === "bgKind") { send(v === "CLEAN" ? "bg:clean" : v === "IMAGE" ? "bg:image" : "bg:grad:0"); }
+                    else send({ my: "my:", style: "style:", abar: "abar:", bar: "bar:" }[k] + v);
+                    var sib = b.parentNode.querySelectorAll("button"); for (var i = 0; i < sib.length; i++) sib[i].classList.toggle("on", sib[i] === b);
+                };
+            });
+        });
+        $("mdxEditShortcuts").onclick = function () { var e = $("shortcutEditButton"); if (e) e.click(); };
+    }
+    function renderMirror(c) {
+        if (!c || !mirror.built) return;
+        var vals = { mode: c.mode, style: c.style, bar: c.bar, abar: c.abar, bgKind: c.bgKind, my: c.my ? "on" : "off" };
+        document.querySelectorAll(".mdx-mirror .mdx-seg:not(.mdx-pal)").forEach(function (g) {
+            var v = vals[g.getAttribute("data-key")];
+            g.querySelectorAll("button").forEach(function (b) { var on = b.getAttribute("data-v") === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+        });
+        var ab = document.querySelector('.mdx-seg[data-key="abar"]'); if (ab) ab.classList.toggle("mdx-dim", c.touch === false);
+        var pal = document.querySelector(".mdx-pal");
+        if (pal) {
+            var sig = JSON.stringify([c.paletteId, (c.palettes || []).map(function (p) { return p.id + p.a + p.b; })]);
+            if (pal.getAttribute("data-sig") !== sig) {
+                pal.setAttribute("data-sig", sig); pal.innerHTML = "";
+                (c.palettes || []).forEach(function (p) {
+                    var b = h("button", p.id === c.paletteId ? "on" : "", '<i style="background:linear-gradient(135deg,' + esc(p.a) + " 50%," + esc(p.b) + ' 50%)"></i>' + esc(String(p.name).split(" ")[0]));
+                    b.type = "button"; b.setAttribute("aria-pressed", String(p.id === c.paletteId));
+                    b.onclick = function () { send("palette:" + p.id); };
+                    pal.appendChild(b);
+                });
+            }
         }
     }
 
@@ -287,6 +369,7 @@
         if (b) b.checked = !(s.privacy && s.privacy.meetings === false);
         if (c) c.checked = !(s.privacy && s.privacy.visible === false);
         renderEngines(s.engines, s.engine);
+        renderMirror(s.classic);
         syncShortcuts(s.shortcuts); syncTheme(s.theme);
     }
     if (window.mackdexOn) window.mackdexOn(function (m) {

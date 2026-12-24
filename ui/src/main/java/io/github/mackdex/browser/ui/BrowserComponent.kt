@@ -80,6 +80,7 @@ class BrowserComponent(
     val mediaSaver = MediaSaver(context)
     val downloadPrefs = DownloadPrefs(prefs)
     val downloads = DownloadController(context, engine, { profileSession.store }, signals, mediaSaver, downloadPrefs)
+    init { Thread { mediaSaver.pruneDeadPrimaryTrees((downloadPrefs.target as? io.github.mackdex.browser.engine.SaveTarget.Tree)?.uri) }.apply { isDaemon = true }.start() }
 
     // ---- full-page tools and the site cards ----
     val overlays = OverlayHost(context, theme, prefs, engine, host, shields, sites, search, model, tabs, thumbs, { share.sharingTab }, profileSession, defaults, layoutPrefs, signals, policy)
@@ -183,7 +184,7 @@ class BrowserComponent(
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
     /** The chrome's root view, set by [build]; floating bits (the action pill) anchor to it. */
     var rootView: android.view.View? = null
-    val capture = CaptureController(context, model, mediaSaver, signals)
+    val capture = CaptureController(context, model, mediaSaver, signals, theme)
     val media = MediaController(model, host, signals)
     val pill = ActionPill(context, theme, signals.ui) { rootView }
     val dlPrompt = DownloadPrompt(context, theme, host, downloadPrefs, mediaSaver)

@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 /** Print / Save as PDF through Android's own print dialog, and page screenshots saved under Pictures/MackDex-Browser. */
 class CaptureController(
     private val context: Context, private val model: TabsModel, private val saver: MediaSaver, private val signals: UiSignals,
+    private val theme: ChromeTheme,
 ) {
     private val pool = Executors.newSingleThreadExecutor()
     private var busy = false
@@ -37,9 +38,10 @@ class CaptureController(
         if (busy) return
         val full = fullPageHeight(tab)
         if (full == null) { captureVisible(tab); return }
-        AlertDialog.Builder(context).setTitle("Screenshot")
-            .setItems(arrayOf("Visible area", "Full page")) { _, i -> if (i == 0) captureVisible(tab) else captureFull(tab, full) }
-            .setNegativeButton("Cancel", null).show()
+        StyledDialog.choices(context, theme.kit, "Screenshot", buttons = listOf(
+            StyledDialog.Btn("Visible area", StyledDialog.Btn.Kind.PRIMARY) { captureVisible(tab) },
+            StyledDialog.Btn("Full page") { captureFull(tab, full) },
+            StyledDialog.Btn("Cancel")))
     }
 
     /** The page height when the whole page is taller than the window and small enough to hold in memory; otherwise null. */

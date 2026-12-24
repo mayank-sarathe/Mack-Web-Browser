@@ -293,12 +293,16 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
         val pats = EditText(context).apply { hint = "URL patterns, e.g. https://example.com/*"; setSingleLine() }
         val code = EditText(context).apply { hint = "JavaScript (max 20 KB)"; minLines = 5; gravity = Gravity.TOP; textSize = 12f; typeface = android.graphics.Typeface.MONOSPACE }
         form.addView(name); form.addView(pats); form.addView(code)
-        val dialog = AlertDialog.Builder(context).setTitle("Add userscript").setView(form)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
-        dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        lateinit var dialog: android.app.Dialog
+        listOf(name, pats, code).forEach { it.setTextColor(kit.ink); it.setHintTextColor(kit.faint); it.background = kit.shape(android.graphics.Color.TRANSPARENT, kit.radius, kit.line); it.setPadding(dp(12), dp(10), dp(12), dp(10)) }
+        form.removeAllViews()
+        form.addView(name, LinearLayout.LayoutParams(-1, -2))
+        form.addView(pats, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        form.addView(code, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        form.setPadding(0, 0, 0, 0)
+        dialog = StyledDialog.show(context, kit, "Add userscript", content = form, positive = "Save", autoClose = false) {
             val err = scripts.add(name.text.toString(), pats.text.toString(), code.text.toString())
             if (err != null) env.toast(err) else { dialog.dismiss(); env.sidebar().renderBody() }
-        } }
-        dialog.show()
+        }
     }
 }

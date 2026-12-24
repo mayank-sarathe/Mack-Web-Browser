@@ -238,10 +238,9 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
 
     fun chooseGroup(tab: EngineTab) {
         val names = listOf("None") + GROUPS
-        AlertDialog.Builder(context).setTitle("Move tab to workspace").setItems(names.toTypedArray()) { _, i ->
-            if (i == 0) tabGroup.remove(tab.id) else tabGroup[tab.id] = names[i]
-            refreshStrip()
-        }.show()
+        StyledDialog.choices(context, kit, "Move tab to workspace", buttons = names.mapIndexed { i, n ->
+            StyledDialog.Btn(n) { if (i == 0) tabGroup.remove(tab.id) else tabGroup[tab.id] = n; refreshStrip() }
+        } + StyledDialog.Btn("Cancel", StyledDialog.Btn.Kind.PLAIN))
     }
 
     /**

@@ -54,6 +54,24 @@ class MediaSaver(private val context: Context) {
     /** Lets go of the persisted grant for a folder that no longer exists, so it stops counting against the system's limit. */
     fun forgetTree(tree: String) { runCatching { resolver.releasePersistableUriPermission(Uri.parse(tree), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
 
+    /**
+     * Releases grants this app holds for folders on the device's own storage that no longer exist (deleted in a file manager), so they stop
+     * counting against the system's limit of persisted grants. Only `primary:` trees are touched: an SD card or USB drive that is merely
+     * unplugged looks the same as a deleted folder, and its grant must survive. Never releases the current default folder.
+     */
+    fun pruneDeadPrimaryTrees(keep: String?) {
+        runCatching {
+            resolver.persistedUriPermissions.map { it.uri }.filter { it.toString() != keep }.forEach { u ->
+                val id = runCatching { DocumentsContract.getTreeDocumentId(u) }.getOrNull() ?: return@forEach
+                if (!id.startsWith("primary:") || u.authority != "com.android.externalstorage.documents") return@forEach
+                val alive = try {
+                    resolver.query(DocumentsContract.buildDocumentUriUsingTree(u, id), arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { it.moveToFirst() } == true
+                } catch (_: Exception) { false }
+                if (!alive) forgetTree(u.toString())
+            }
+        }
+    }
+
     fun treeName(tree: String): String? = try {
         val u = Uri.parse(tree)
         resolver.query(DocumentsContract.buildDocumentUriUsingTree(u, DocumentsContract.getTreeDocumentId(u)), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }

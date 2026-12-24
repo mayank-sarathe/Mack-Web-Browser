@@ -106,7 +106,8 @@ class MainMenu(
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
         rows.forEach { (k, v) -> col.addView(LinearLayout(context).apply { setPadding(0, dp(5), 0, dp(5))
             addView(kit.text(v, 13.5f, kit.ink), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)); addView(kit.text(k, 12.5f, kit.mute).apply { typeface = android.graphics.Typeface.MONOSPACE }) }) }
-        AlertDialog.Builder(context).setTitle("Keyboard shortcuts").setView(ScrollView(context).apply { addView(col) }).setPositiveButton("Done", null).show()
+        col.setPadding(0, 0, 0, 0)
+        StyledDialog.choices(context, kit, "Keyboard shortcuts", content = col, buttons = listOf(StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
     }
 
     fun confirmClearData() {

@@ -126,7 +126,11 @@ class DownloadsFlyout(
         }.apply { orientation = LinearLayout.VERTICAL; background = kit.popover(); setPadding(0, 0, 0, kit.dp(4)) }
         card.addView(header(card))
         card.addView(kit.hairline(0))
-        scroll = CappedScroll(context).apply { maxHeightPx = minOf(kit.dp(400), (context.resources.displayMetrics.heightPixels * .55f).toInt()) }
+        val shownA = anchor()?.takeIf { it.isShown && it.width > 0 }
+        val topY = shownA?.let { val l = IntArray(2); it.getLocationOnScreen(l); l[1] + it.height + kit.dp(6) } ?: (topInset() + kit.dp(8))
+        // Keep the whole card, footer included, above the bottom bar and the floating MackDex dock (about 56 dp) on short windows.
+        val room = context.resources.displayMetrics.heightPixels - topY - kit.dp(56 + 124)
+        scroll = CappedScroll(context).apply { maxHeightPx = minOf(kit.dp(400), (context.resources.displayMetrics.heightPixels * .55f).toInt(), room).coerceAtLeast(kit.dp(96)) }
         list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         (list.parent as? ViewGroup)?.removeView(list)
         scroll.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

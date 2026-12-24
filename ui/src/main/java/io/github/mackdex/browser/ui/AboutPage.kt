@@ -133,7 +133,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
 
     private fun share() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "I am using MackDex Browser, a free open-source desktop-style browser for Android: ${AboutLinks.BROWSER_REPO}")
+            .putExtra(Intent.EXTRA_TEXT, "I am using Mack Web Browser, a free open-source desktop-style browser for Android: ${AboutLinks.BROWSER_REPO}")
         try { context.startActivity(Intent.createChooser(send, "Tell a friend").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
@@ -148,7 +148,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
     private fun about(c: LinearLayout) {
         val hero = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(12), 0, dp(6)) }
         hero.addView(appIcon(dp(76)))
-        hero.addView(kit.text("MackDex Browser", 22f, kit.ink, true).apply { setPadding(0, dp(12), 0, 0); gravity = Gravity.CENTER_HORIZONTAL }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        hero.addView(kit.text("Mack Web Browser", 22f, kit.ink, true).apply { setPadding(0, dp(12), 0, 0); gravity = Gravity.CENTER_HORIZONTAL }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         hero.addView(kit.text("Version ${host.appVersion()} · GPL-3", 13f, kit.mute).apply { setPadding(0, dp(2), 0, 0); gravity = Gravity.CENTER_HORIZONTAL }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         c.addView(hero)
 
@@ -162,7 +162,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         who.addView(kit.text("Created and developed by".uppercase(), 11f, kit.faint, true).apply { letterSpacing = .06f })
         who.addView(kit.text("Mayank Sarathe", 22f, kit.ink, true))
         who.addView(kit.text("also known as Dynamic_Mack", 12.5f, kit.mute))
-        who.addView(kit.text("MackDex Browser is the standalone companion to MackDex: a desktop-class Android browser with built-in ad blocking, separate profiles and real developer tools, designed and built by one developer. If it makes your tablet better, say hello.", 13f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
+        who.addView(kit.text("Mack Web Browser is the standalone companion to MackDex: a desktop-class Android browser with built-in ad blocking, separate profiles and real developer tools, designed and built by one developer. If it makes your tablet better, say hello.", 13f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
         me.addView(who, if (narrow) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         c.addView(me, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
@@ -181,15 +181,15 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             addView(ImageView(context).apply { setImageResource(R.drawable.ic_heart_small); imageTintList = ColorStateList.valueOf(kit.heart) }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
             layoutParams = LinearLayout.LayoutParams(dp(76), dp(76))
         })
-        hero.addView(kit.text("Support MackDex Browser", 22f, kit.ink, true).apply { setPadding(0, dp(12), 0, 0); gravity = Gravity.CENTER })
-        hero.addView(kit.text("MackDex Browser is free, open source and built by one person. If it makes your tablet or phone better, here are a few ways to help it grow.", 13.5f, kit.mute).apply { setPadding(0, dp(6), 0, 0); gravity = Gravity.CENTER })
+        hero.addView(kit.text("Support Mack Web Browser", 22f, kit.ink, true).apply { setPadding(0, dp(12), 0, 0); gravity = Gravity.CENTER })
+        hero.addView(kit.text("Mack Web Browser is free, open source and built by one person. If it makes your tablet or phone better, here are a few ways to help it grow.", 13.5f, kit.mute).apply { setPadding(0, dp(6), 0, 0); gravity = Gravity.CENTER })
         c.addView(hero)
 
         c.addView(label("Help in a minute, for free"))
         c.addView(group(
             linkRow(R.drawable.ic_star_small, Brand.STAR, "Star on GitHub", "The simplest way to help other people find it") { open(AboutLinks.BROWSER_REPO) },
             linkRow(R.drawable.ic_discord, Brand.DISCORD, "Join the Discord community", "Chat with other MackDex users and the developer") { open(AboutLinks.DISCORD) },
-            linkRow(R.drawable.ic_heart_small, Brand.HEART, "Tell a friend", "Share MackDex Browser with someone who would like it") { share() },
+            linkRow(R.drawable.ic_heart_small, Brand.HEART, "Tell a friend", "Share Mack Web Browser with someone who would like it") { share() },
             kit.row(badge(R.drawable.ic_github, Brand.GITHUB), "Send feedback", "Report a bug or suggest an idea", kit.icon("chevron", kit.faint, 16)) { tab = Tab.CONTACT; build() }.apply { minimumHeight = dp(60) },
         ))
         if (AboutLinks.DONATE_URL.isNotBlank()) {
@@ -201,11 +201,11 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             linkRow(R.drawable.ic_instagram, Brand.INSTAGRAM, "Instagram", "@dynamic_mack") { open(AboutLinks.INSTAGRAM) },
             linkRow(R.drawable.ic_linkedin, Brand.LINKEDIN, "LinkedIn", "Mayank Sarathe") { open(AboutLinks.LINKEDIN) },
         ))
-        c.addView(kit.text("Thank you for using MackDex Browser.", 13f, kit.mute).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) })
+        c.addView(kit.text("Thank you for using Mack Web Browser.", 13f, kit.mute).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) })
     }
 
     private fun contact(c: LinearLayout) {
-        c.addView(kit.text("Found a bug or have an idea? Write it here and it opens as a new issue on the MackDex Browser GitHub page, where the developer reads it. You need a free GitHub account, and no email address is involved.", 13f, kit.mute).apply { setPadding(dp(4), dp(10), dp(4), dp(10)) })
+        c.addView(kit.text("Found a bug or have an idea? Write it here and it opens as a new issue on the Mack Web Browser GitHub page, where the developer reads it. You need a free GitHub account, and no email address is involved.", 13f, kit.mute).apply { setPadding(dp(4), dp(10), dp(4), dp(10)) })
         val form = kit.card(14)
         form.addView(kit.segmented(listOf("Bug", "Idea", "Question"), kind) { kind = it })
         form.addView(View(context), LinearLayout.LayoutParams(1, dp(12)))
@@ -228,7 +228,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             val name = listOf("Bug", "Idea", "Question")[kind]
             val body = buildString {
                 append(message.trim())
-                if (includeInfo) append("\n\n---\nMackDex Browser ${host.appVersion()} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL} · ${host.engineName()}")
+                if (includeInfo) append("\n\n---\nMack Web Browser ${host.appVersion()} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL} · ${host.engineName()}")
             }
             val labelName = listOf("bug", "enhancement", "question")[kind]
             open("${AboutLinks.BROWSER_REPO}/issues/new?labels=${Uri.encode(labelName)}&title=${Uri.encode("[$name] ${subject.trim()}")}&body=${Uri.encode(body)}")
@@ -247,7 +247,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             linkRow(R.drawable.ic_github, Brand.GITHUB, "Smart Dock 1.15.0", "By axel358 and contributors · GPL-3. MackDex is based on it.") { open(AboutLinks.SMART_DOCK) },
             kit.row(infoBadge("shield"), "Brave adblock-rust", "Ad and tracker blocking engine · MPL-2.0", null, null).apply { minimumHeight = dp(60) },
             kit.row(infoBadge("code"), "EasyList and EasyPrivacy", "Filter lists bundled with the app · CC BY-SA 3.0", null, null).apply { minimumHeight = dp(60) },
-            linkRow(R.drawable.ic_github, Brand.GITHUB, "MackDex Browser", "GPL-3 · free software, no warranty") { open(AboutLinks.GPL3) },
+            linkRow(R.drawable.ic_github, Brand.GITHUB, "Mack Web Browser", "GPL-3 · free software, no warranty") { open(AboutLinks.GPL3) },
         ))
         c.addView(label("Engine and limits"))
         c.addView(group(

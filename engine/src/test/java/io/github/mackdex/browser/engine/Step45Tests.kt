@@ -10,7 +10,7 @@ class InternalPagesTest {
         assertEquals(InternalPage.DOWNLOADS, InternalPage.parse("mackdex://downloads?x=1"))
         assertEquals(InternalPage.HISTORY, InternalPage.parse("mackdex://history#top"))
         assertEquals(InternalPage.BOOKMARKS, InternalPage.parse(" mackdex://bookmarks "))
-        assertEquals("mackdex://settings", InternalPage.SETTINGS.url)
+        assertEquals("mack://settings", InternalPage.SETTINGS.url)
     }
     @Test fun refusesEverythingElse() {
         assertNull(InternalPage.parse("https://settings"))

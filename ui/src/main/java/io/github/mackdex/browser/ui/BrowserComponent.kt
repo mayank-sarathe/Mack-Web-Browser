@@ -78,7 +78,8 @@ class BrowserComponent(
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals)
     val mediaSaver = MediaSaver(context)
-    val downloads = DownloadController(context, engine, { profileSession.store }, signals, mediaSaver, DownloadPrefs(prefs))
+    val downloadPrefs = DownloadPrefs(prefs)
+    val downloads = DownloadController(context, engine, { profileSession.store }, signals, mediaSaver, downloadPrefs)
 
     // ---- full-page tools and the site cards ----
     val overlays = OverlayHost(context, theme, prefs, engine, host, shields, sites, search, model, tabs, thumbs, { share.sharingTab }, profileSession, defaults, layoutPrefs, signals, policy)
@@ -185,6 +186,8 @@ class BrowserComponent(
     val capture = CaptureController(context, model, mediaSaver, signals)
     val media = MediaController(model, host, signals)
     val pill = ActionPill(context, theme, signals.ui) { rootView }
+    val dlPrompt = DownloadPrompt(context, theme, host, downloadPrefs, mediaSaver)
+    val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults }, { overlays.router.open(io.github.mackdex.browser.engine.InternalPage.DOWNLOADS) })
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */
@@ -208,6 +211,8 @@ class BrowserComponent(
         profileSession.listener = view
         overlays.shell = view
         sharePresenter.onStop = { share.stop() }
+        share.onRequested = { signals.desktopHint(true) }
+        downloads.prompt = dlPrompt; downloads.banners = banners
         sharePresenter.projection = host::requestScreenCapture
         favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi(); signals.renderPanel() }
         view.wire()

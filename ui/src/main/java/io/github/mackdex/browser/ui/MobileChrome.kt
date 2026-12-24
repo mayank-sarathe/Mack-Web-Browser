@@ -7,7 +7,7 @@ import io.github.mackdex.browser.engine.UrlPolicy
 
 /**
  * Phone (Touch) chrome only: slides the address bar off the screen while a page is read downward and brings it back on the way up,
- * at the top or bottom of the page, and whenever it must be usable (Start Page, `mackdex://` pages, typing, find). The thresholds live in
+ * at the top or bottom of the page, and whenever it must be usable (Start Page, `mack://` pages, typing, find). The thresholds live in
  * [ScrollChromeBehavior]; this class only measures the page and moves the bars. One behaviour drives every bar (the split layout's top
  * bar and bottom navigation bar hide and return together); each [Bar] leaves through its own edge.
  */
@@ -30,7 +30,7 @@ class MobileChrome(
     /** The set of bars changed (layout switch): bring everything back so nothing is left hidden. */
     fun resetBars() = show(false)
 
-    /** The current page must always have its bars (Start Page, `mackdex://`, error page, sleeping tab). */
+    /** The current page must always have its bars (Start Page, `mack://`, error page, sleeping tab). */
     fun pageForcesBars(): Boolean {
         val tab = model.current ?: return true
         return tab.url == UrlPolicy.BLANK || InternalPage.isInternal(tab.url) || tab.isErrorPage || tab.isSleeping

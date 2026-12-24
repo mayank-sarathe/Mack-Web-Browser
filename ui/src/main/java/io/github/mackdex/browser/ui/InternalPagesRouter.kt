@@ -25,7 +25,7 @@ interface InternalPageSource {
 }
 
 /**
- * Opens Settings, About & Support, Downloads, History and Bookmarks as real tabs under `mackdex://` addresses. An internal tab that is
+ * Opens Settings, About & Support, Downloads, History and Bookmarks as real tabs under `mack://` addresses. An internal tab that is
  * already open is brought to the front instead of being duplicated; otherwise a new tab opens right after the active one.
  */
 class InternalPagesRouter(
@@ -46,7 +46,7 @@ class InternalPagesRouter(
         }
     }
 
-    /** Called by [TabController] for a `mackdex://` address. */
+    /** Called by [TabController] for a `mack://` address. */
     fun create(page: InternalPage, section: String?): EngineTab {
         val view = FrameLayout(context)
         var shown = false

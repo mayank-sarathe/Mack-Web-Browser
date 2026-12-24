@@ -16,6 +16,9 @@ interface BrowserHost {
     /** Launches Android's screen-capture consent screen for the standalone screen share. [result] gets the result code and data. */
     fun requestScreenCapture(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = result(android.app.Activity.RESULT_CANCELED, null)
 
+    /** Starts any Android screen and returns its result (used for the folder picker). Same plumbing as [requestScreenCapture]. */
+    fun startForResult(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = requestScreenCapture(intent, result)
+
     /** Hides or shows the system bars for full-screen video. */
     fun setFullscreen(on: Boolean)
 

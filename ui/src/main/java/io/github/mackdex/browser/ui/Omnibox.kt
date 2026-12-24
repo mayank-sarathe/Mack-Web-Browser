@@ -45,7 +45,7 @@ interface OmniboxHost {
     fun toggleBookmark()
     /** "Switch to tab" in the suggestions. */
     fun switchToTab(id: Int)
-    /** A typed `mackdex://` address: open (or reuse) that internal page's tab. */
+    /** A typed `mack://` address: open (or reuse) that internal page's tab. */
     fun openInternal(page: io.github.mackdex.browser.engine.InternalPage, section: String?)
 }
 
@@ -219,16 +219,15 @@ class OmniboxController(
         val secure = UrlPolicy.isSecure(tab.url) && !tab.isErrorPage
         leadingSearching = searching
         if (engineLeading) { applyPhoneLeading(tab, searching); return }
-        security.isVisible = searching || !internal
+        val kind = io.github.mackdex.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
+        security.isVisible = searching || kind != io.github.mackdex.browser.engine.ConnectionSecurity.NONE
         if (searching && engineLeading) {
             val d = search.default
             security.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search engine: ${d.name}. Tap to change."
         } else if (searching) {
             security.setImageDrawable(Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search"
         } else {
-            security.setImageResource(if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open)
-            security.contentDescription = if (secure) "Secure connection (HTTPS)" else "Not secure or unavailable"
-            security.setColorFilter(if (secure) kit.ok else kit.warn)
+            drawSecurity(kind)
         }
         engineButton.isVisible = (searching || omniFocused) && !engineLeading
     }
@@ -244,13 +243,17 @@ class OmniboxController(
         security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(24) }
         if (searching || kind == io.github.mackdex.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
         security.isVisible = true
+        drawSecurity(kind)
+    }
+
+    /** The icon for [kind]: a lock for valid https, a red open lock for a certificate problem, a circled (i) for http and for neutral or Mack pages (never a lock there). */
+    private fun drawSecurity(kind: io.github.mackdex.browser.engine.ConnectionSecurity) {
         security.clearColorFilter()
-        when (kind) {
-            io.github.mackdex.browser.engine.ConnectionSecurity.SECURE -> { security.setImageResource(R.drawable.ic_lock); security.setColorFilter(kit.ok) }
-            io.github.mackdex.browser.engine.ConnectionSecurity.NOT_SECURE -> security.setImageDrawable(Icons.get("warning", kit.warn))
-            io.github.mackdex.browser.engine.ConnectionSecurity.CERT_ERROR, io.github.mackdex.browser.engine.ConnectionSecurity.CERT_BYPASSED -> { security.setImageResource(R.drawable.ic_lock_open); security.setColorFilter(kit.danger) }
-            io.github.mackdex.browser.engine.ConnectionSecurity.INTERNAL -> security.setImageDrawable(Icons.get("heart", kit.heart))
-            else -> security.setImageDrawable(Icons.get("info", kit.mute))
+        when (kind.glyph) {
+            io.github.mackdex.browser.engine.SecurityGlyph.LOCK -> { security.setImageResource(R.drawable.ic_lock); security.setColorFilter(kit.ok) }
+            io.github.mackdex.browser.engine.SecurityGlyph.LOCK_OPEN -> { security.setImageResource(R.drawable.ic_lock_open); security.setColorFilter(kit.danger) }
+            io.github.mackdex.browser.engine.SecurityGlyph.INFO -> security.setImageDrawable(Icons.get("info", if (kind == io.github.mackdex.browser.engine.ConnectionSecurity.NOT_SECURE) kit.warn else kit.mute))
+            io.github.mackdex.browser.engine.SecurityGlyph.NONE -> security.isVisible = false
         }
         security.contentDescription = kind.title
     }

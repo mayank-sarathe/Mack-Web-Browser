@@ -1,4 +1,4 @@
-MackDex Browser
+Mack Web Browser
 Copyright (C) 2026 the MackDex contributors
 
 This program is free software: you can redistribute it and/or modify it under
@@ -45,7 +45,7 @@ background.js, the "Search With" chip row, the search-suggestion proxy (mynt-pro
 random wallpapers (picsum.photos), Google Fonts and the Google/Chrome favicon services were removed or replaced by local code; search suggestions and
 icons now come from the browser. The upstream README, manifests, docs and build tools are not included.
 Layout slots #mackdexStatsSlot and #mackdexMeetingsSlot are left empty for later parts.
-Because this code is GPL-3.0 and so is MackDex Browser, the combined work stays GPL-3.0.
+Because this code is GPL-3.0 and so is Mack Web Browser, the combined work stays GPL-3.0.
 
 Google service marks (profile card)
 The 14 icons in the profile card's "Google services" grid (ui/src/main/res/drawable-nodpi/gsvc_*.png) are the services' brand marks, rendered from the

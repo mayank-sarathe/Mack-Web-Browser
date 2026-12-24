@@ -24,6 +24,9 @@ class UiSignals(private val context: Context) {
     /** Floating message with actions (Open, Share). Filled in by the chrome. */
     var showPill: (text: String, actions: List<Pair<String, () -> Unit>>) -> Unit = { t, _ -> toast(t) }
 
+    /** A page started loading or a screen share was requested: the chrome decides whether to offer the desktop-site switch. */
+    var desktopHint: (sharing: Boolean) -> Unit = {}
+
     fun refreshToolbar() = refreshToolbar(false)
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }

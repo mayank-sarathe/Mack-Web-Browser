@@ -139,13 +139,15 @@ class ConnectionSecurityTest {
     @Test fun classifiesEveryKindOfAddress() {
         assertEquals(ConnectionSecurity.SECURE, ConnectionSecurity.classify("https://example.com/", false))
         assertEquals(ConnectionSecurity.CERT_ERROR, ConnectionSecurity.classify("https://expired.example.com/", true))
-        assertEquals(ConnectionSecurity.NOT_SECURE, ConnectionSecurity.classify("http://localhost:8099/", false))
+        assertEquals(ConnectionSecurity.NEUTRAL, ConnectionSecurity.classify("http://localhost:8099/", false))
+        assertEquals(ConnectionSecurity.NOT_SECURE, ConnectionSecurity.classify("http://neverssl.com/", false))
         assertEquals(ConnectionSecurity.INTERNAL, ConnectionSecurity.classify("mackdex://history", false))
         assertEquals(ConnectionSecurity.INTERNAL, ConnectionSecurity.classify("mackdex://settings#profiles", false))
         for (u in listOf("about:srcdoc", "blob:https://a.com/x", "data:text/html,hi", "file:///sdcard/a.html")) assertEquals(u, ConnectionSecurity.NEUTRAL, ConnectionSecurity.classify(u, false))
     }
     @Test fun startPageShowsNoSecurityIconSoThereIsNoDuplicate() {
-        assertEquals(ConnectionSecurity.NONE, ConnectionSecurity.classify(UrlPolicy.BLANK, false))
+        // about:blank is neutral; the address bar itself draws the search icon on the Start Page, so there is no second icon
+        assertEquals(ConnectionSecurity.NEUTRAL, ConnectionSecurity.classify(UrlPolicy.BLANK, false))
         assertEquals(ConnectionSecurity.NONE, ConnectionSecurity.classify("", false))
     }
 }

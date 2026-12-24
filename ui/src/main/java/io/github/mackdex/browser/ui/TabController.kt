@@ -36,7 +36,7 @@ class TabController(
 ) {
     /** Set once by the composition root before the first tab opens (the listener itself needs this controller). */
     lateinit var listener: TabListener
-    /** Creates the tab of a `mackdex://` page. Set once by the composition root. */
+    /** Creates the tab of a `mack://` page. Set once by the composition root. */
     var internal: ((InternalPage, String?) -> EngineTab)? = null
     var hooks: TabHooks = object : TabHooks {}
 
@@ -48,7 +48,7 @@ class TabController(
     /** True once, within 3 s of the "Tab limit reached" toast: Back then just dismisses that notice instead of closing a tab or leaving the app. */
     fun consumeCapToast(): Boolean { val hit = capToastAt != 0L && android.os.SystemClock.uptimeMillis() - capToastAt < 3000; capToastAt = 0L; return hit }
 
-    /** Opens a tab (the home page when [url] is null), or returns null with a toast at the tab limit (`mackdex://` pages are exempt). */
+    /** Opens a tab (the home page when [url] is null), or returns null with a toast at the tab limit (`mack://` pages are exempt). */
     /** [popup]: the page the opener asked for arrives through the WebView transport, so a popup tab must stay un-navigated (no start page). */
     fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null, popup: Boolean = false): EngineTab? {
         if (!io.github.mackdex.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }

@@ -74,6 +74,7 @@ class BrowserTabListener(
         overlays.devTools.onNavigation(tab)
         policy.apply(tab, url)
         share.onTabNavigated(tab) // a new page load ends a share: the shim lived in the old page
+        if (tab === current) signals.ui.post { signals.desktopHint(false) }
     }
 
     override fun onNavigationStateChanged(tab: EngineTab) { if (tab === current) signals.refreshToolbar() }

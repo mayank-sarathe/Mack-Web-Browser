@@ -1,6 +1,6 @@
 package io.github.mackdex.browser.engine
 
-/** The browser's own pages. Each one lives in a real tab under a `mackdex://` address. */
+/** The browser's own pages. Each one lives in a real tab under a `mack://` address (`mack://` is kept as an alias so old bookmarks and links still work). */
 enum class InternalPage(val host: String, val title: String) {
     SETTINGS("settings", "Settings"),
     ABOUT("about", "About & Support"),
@@ -11,23 +11,38 @@ enum class InternalPage(val host: String, val title: String) {
     val url: String get() = "$SCHEME://$host"
 
     companion object {
-        const val SCHEME = "mackdex"
+        const val SCHEME = "mack"
+        /** The older scheme, still understood everywhere and rewritten to [SCHEME] when a page is shown. */
+        const val LEGACY_SCHEME = "mackdex"
 
-        /** The page behind [url] (`mackdex://settings`, a trailing path or query is ignored), or null for anything else. */
+        /** True for any address in the browser's own scheme, old or new (also pages that do not exist, which show nothing). */
+        fun hasInternalScheme(url: String?): Boolean {
+            val u = url?.trimStart() ?: return false
+            return u.startsWith("$SCHEME://", true) || u.startsWith("$LEGACY_SCHEME://", true)
+        }
+
+        /** [url] with the old scheme replaced by the new one, anything else unchanged. */
+        fun canonical(url: String): String = if (url.startsWith("$LEGACY_SCHEME://", true)) "$SCHEME://" + url.substring(LEGACY_SCHEME.length + 3) else url
+
+        private fun body(u: String): String? = when {
+            u.startsWith("$SCHEME://") -> u.removePrefix("$SCHEME://")
+            u.startsWith("$LEGACY_SCHEME://") -> u.removePrefix("$LEGACY_SCHEME://")
+            else -> null
+        }
+
+        /** The page behind [url] (`mack://settings`, a trailing path or query is ignored), or null for anything else. */
         fun parse(url: String?): InternalPage? {
             val u = url?.trim()?.lowercase() ?: return null
-            if (!u.startsWith("$SCHEME://")) return null
-            val host = u.removePrefix("$SCHEME://").substringBefore('/').substringBefore('?').substringBefore('#')
+            val host = (body(u) ?: return null).substringBefore('/').substringBefore('?').substringBefore('#')
             return entries.firstOrNull { it.host == host }
         }
 
-        /** First path segment of an internal address (`mackdex://settings/appearance` gives "appearance"), or null. */
+        /** First path segment of an internal address (`mack://settings/appearance` gives "appearance"), or null. */
         fun section(url: String?): String? {
             val u = url?.trim()?.lowercase() ?: return null
-            if (!u.startsWith("$SCHEME://")) return null
-            val rest = u.removePrefix("$SCHEME://")
+            val rest = body(u) ?: return null
             val path = rest.substringBefore('?').substringBefore('#').substringAfter('/', "").substringBefore('/')
-            // `mackdex://settings#profiles` and `mackdex://settings/profiles` name the same section.
+            // `mack://settings#profiles` and `mack://settings/profiles` name the same section.
             return path.ifEmpty { rest.substringAfter('#', "").substringBefore('?').substringBefore('/').ifEmpty { null } }
         }
 
@@ -54,7 +69,7 @@ object InternalRouting {
     }
 }
 
-/** The open-tab cap. The browser's own `mackdex://` pages are never blocked by it, so Settings, Downloads and the rest always open. */
+/** The open-tab cap. The browser's own `mack://` pages are never blocked by it, so Settings, Downloads and the rest always open. */
 object TabLimit {
     const val MAX_TABS = 12
 

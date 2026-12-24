@@ -89,7 +89,7 @@ internal object SyncCodec {
         .put("shortcuts", JSONArray().items(s.shortcuts.items)).put("shortcutTombs", JSONArray().tombs(s.shortcuts.tombs)).toString()
 
     private fun readItems(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { i -> a!!.optJSONObject(i)?.let { x ->
-        x.optString("u").takeIf { it.startsWith("http") || it.startsWith("mackdex:") }?.let { u -> SyncBookmark(x.optString("t", u), u, x.optLong("w")) } } }
+        x.optString("u").takeIf { it.startsWith("http") || it.startsWith("mackdex:") || it.startsWith("mack:") }?.let { u -> SyncBookmark(x.optString("t", u), u, x.optLong("w")) } } }
     private fun readTombs(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { i -> a!!.optJSONObject(i)?.let { x ->
         x.optString("u").takeIf { it.isNotBlank() }?.let { u -> SyncTomb(u, x.optLong("w")) } } }
 

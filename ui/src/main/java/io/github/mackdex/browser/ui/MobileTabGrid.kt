@@ -30,7 +30,7 @@ import kotlin.math.abs
 
 /**
  * Phone tab switcher: two-column cards with a favicon, title, pin/mute badge and a 44 dp close button over a live thumbnail
- * (a branded placeholder for the Start Page and `mackdex://` tabs), a Tabs / Groups / Guest pill strip, swipe a card away to close it
+ * (a branded placeholder for the Start Page and `mack://` tabs), a Tabs / Groups / Guest pill strip, swipe a card away to close it
  * with an Undo snackbar, and a thumb-reach bottom bar (Close all, Group, + New tab, Done). Touch chrome only; [TabSwitcher] hosts it.
  */
 class MobileTabGrid(
@@ -200,7 +200,7 @@ class MobileTabGrid(
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 if (internal) addView(internalEmblem(tab), LayoutParams(dp(52), dp(52)))
                 else addView(TextView(context).apply { text = if (internal) "\u2726" else (ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"); textSize = 34f; setTextColor(kit.accent); gravity = Gravity.CENTER })
-                addView(kit.text(if (tab.isSleeping) "Sleeping" else if (internal) tab.title.ifBlank { "MackDex Browser" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
+                addView(kit.text(if (tab.isSleeping) "Sleeping" else if (internal) tab.title.ifBlank { "Mack" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
             }, FrameLayout.LayoutParams(-1, -1))
         }
         return holder

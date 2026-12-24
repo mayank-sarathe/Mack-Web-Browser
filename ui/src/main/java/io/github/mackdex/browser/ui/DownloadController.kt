@@ -9,6 +9,8 @@ import io.github.mackdex.browser.engine.DataUrl
 import io.github.mackdex.browser.engine.DownloadNames
 import io.github.mackdex.browser.engine.DownloadState
 import io.github.mackdex.browser.engine.EngineTab
+import io.github.mackdex.browser.engine.FileNames
+import io.github.mackdex.browser.engine.SaveTarget
 import io.github.mackdex.browser.engine.DownloadJob
 import io.github.mackdex.browser.engine.DownloadNotifier
 import io.github.mackdex.browser.engine.HostBackoff
@@ -33,6 +35,9 @@ class DownloadController(
     private val saver: MediaSaver, private val dlPrefs: DownloadPrefs,
 ) {
     init { DownloadHub.controller = this }
+    /** The "Choose where to download" dialog and the floating "Downloading file..." pill; set by the composition root. */
+    var prompt: DownloadPrompt? = null
+    var banners: TopBanners? = null
     /** What the list shows for one row: the saved record plus live progress. */
     class Row(val d: BrowserStore.Download, val state: DownloadState, val done: Long, val total: Long, val bytesPerSecond: Double,
               val segs: List<SegmentView> = emptyList(), val threads: Int = 0) {
@@ -102,44 +107,69 @@ class DownloadController(
     private fun dispatch(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {
         val scheme = url.substringBefore(':').lowercase()
         when (scheme) {
-            "http", "https" -> confirm(DownloadNames.resolve(url, contentDisposition, mimeType), contentLength, Uri.parse(url).host.orEmpty()) { name -> startHttp(tab, url, name, mimeType, userAgent) }
+            "http", "https" -> ask(DownloadNames.resolve(url, contentDisposition, mimeType), contentLength, url, tab) { name, to -> startHttp(tab, url, name, mimeType, userAgent, to) }
             "data" -> {
                 val data = DataUrl.decode(url) ?: return toast("This download could not be read")
                 val name = DownloadNames.resolve(url, contentDisposition, mimeType ?: data.mime)
-                confirm(name, data.bytes.size.toLong(), "this page") { n -> saveData(tab, n, data) }
+                ask(name, data.bytes.size.toLong(), null, tab) { n, to -> saveData(tab, n, data, to) }
             }
-            "blob" -> confirm(DownloadNames.resolve(url, contentDisposition, mimeType), contentLength, Uri.parse(url.removePrefix("blob:")).host.orEmpty().ifBlank { "this page" }) { name -> startBlob(tab, url, name, mimeType) }
+            "blob" -> ask(DownloadNames.resolve(url, contentDisposition, mimeType), contentLength, null, tab) { name, to -> startBlob(tab, url, name, mimeType, to) }
             else -> toast("This download type is not supported")
         }
     }
 
-    private fun confirm(name: String, size: Long, from: String, go: (String) -> Unit) {
-        val sz = if (size > 0) " (${ByteFormat.size(size)})" else ""
-        AlertDialog.Builder(context).setTitle("Download file?").setMessage("$name$sz\nfrom $from")
-            .setNegativeButton("Cancel", null).setPositiveButton("Download") { _, _ -> go(name) }.show()
+    /**
+     * "Choose where to download" (when Settings > Downloads > Ask where to save files is on), otherwise straight to the last chosen folder.
+     * The dialog opens at once; for http the real size is asked with a quick HEAD request while it is open.
+     */
+    private fun ask(name: String, size: Long, probeUrl: String?, tab: EngineTab, go: (String, SaveTarget) -> Unit) {
+        val p = prompt
+        val start = { n: String, t: SaveTarget -> go(finalName(n, t), t) }
+        if (!dlPrefs.askWhere || p == null) { start(FileNames.sanitize(name), dlPrefs.target); return }
+        p.show(name, size, probeUrl?.let { u -> { cb: (Long) -> Unit -> probeSize(u, tab, cb) } }, start)
     }
+
+    private fun probeSize(url: String, tab: EngineTab, cb: (Long) -> Unit) = pool.execute {
+        val total = try {
+            SegmentDownloader(url, File(context.cacheDir, "probe.part"), File(context.cacheDir, "probe.seg"), tab.userAgent, tab.url.takeIf { it.startsWith("http") },
+                { u -> cookiesOnMain(u, tab.profile) }, { _, _ -> }, 1, backoff).check().total
+        } catch (_: Exception) { -1L }
+        ui.post { cb(total) }
+    }
+
+    /** [name] made unique in the target folder (and among downloads still running into it): `file (1).dat`. */
+    private fun finalName(name: String, target: SaveTarget): String {
+        val busy = rows().filter { !it.state.isFinished() && dlPrefs.targetOf(it.d.id) == target }.map { it.d.name }
+        val unique = FileNames.unique(name, saver.existingNames(target) + busy)
+        if (unique != name) toast("A file named $name is already there: using $unique")
+        return unique
+    }
+    private fun DownloadState.isFinished() = this == DownloadState.COMPLETED || this == DownloadState.FAILED || this == DownloadState.CANCELED
 
     private fun base(tab: EngineTab, url: String, name: String, mime: String?, kind: String, ua: String?) =
         BrowserStore.Download(newId(), name, if (kind == "http") url else tab.url, kind, mime, DownloadState.QUEUED.name, 0, -1, null, null,
             tab.profile, ua ?: tab.userAgent, null, tab.isPrivate)
 
-    private fun startHttp(tab: EngineTab, url: String, name: String, mime: String?, ua: String?) {
+    private fun startHttp(tab: EngineTab, url: String, name: String, mime: String?, ua: String?, to: SaveTarget) {
         val d = base(tab, url, name, mime, "http", ua)
-        live[d.id] = Live(if (tab.isPrivate) null else store()); put(d, live[d.id]?.store); tab.url.takeIf { it.startsWith("http") }?.let { referers[d.id] = it }; toast("Downloading $name"); run(d.id)
+        dlPrefs.setTargetOf(d.id, to)
+        live[d.id] = Live(if (tab.isPrivate) null else store()); put(d, live[d.id]?.store); tab.url.takeIf { it.startsWith("http") }?.let { referers[d.id] = it }; banners?.showDownload(name); run(d.id)
     }
 
-    private fun saveData(tab: EngineTab, name: String, data: DataUrl) {
+    private fun saveData(tab: EngineTab, name: String, data: DataUrl, to: SaveTarget) {
         val d = base(tab, "", name, data.mime, "data", null).copy(done = data.bytes.size.toLong(), total = data.bytes.size.toLong())
+        dlPrefs.setTargetOf(d.id, to); banners?.showDownload(name)
         val lv = Live(if (tab.isPrivate) null else store()); live[d.id] = lv; put(d, lv.store)
         pool.execute {
-            val uri = saver.saveDownload(data.bytes, name, data.mime)
-            ui.post { finishSaved(d.id, uri?.toString(), if (uri == null) "Android would not save the file" else null) }
+            val p = saver.saveDownload(data.bytes, name, data.mime, dlPrefs.targetOf(d.id))
+            ui.post { finishSaved(d.id, p.uri?.toString(), if (p.uri == null) "Android would not save the file" else null, p.fellBack) }
         }
     }
 
-    private fun startBlob(tab: EngineTab, url: String, name: String, mime: String?) {
+    private fun startBlob(tab: EngineTab, url: String, name: String, mime: String?, to: SaveTarget) {
         val d = base(tab, url, name, mime, "blob", null)
-        val lv = Live(if (tab.isPrivate) null else store()); lv.blob = true; live[d.id] = lv; put(d.copy(state = DownloadState.RUNNING.name), lv.store); toast("Downloading $name")
+        dlPrefs.setTargetOf(d.id, to)
+        val lv = Live(if (tab.isPrivate) null else store()); lv.blob = true; live[d.id] = lv; put(d.copy(state = DownloadState.RUNNING.name), lv.store); banners?.showDownload(name)
         BlobFetcher(tab, url, partOf(d.id), ui,
             onProgress = { done, total -> track(d.id, done, total) },
             onDone = { m -> update(d.id) { it.copy(mime = m ?: it.mime) }; saveFromPart(d.id) },
@@ -283,20 +313,21 @@ class DownloadController(
         val d = find(id) ?: return; val part = partOf(id)
         pool.execute {
             val t0 = System.currentTimeMillis(); val len = part.length()
-            val uri = saver.saveDownload(part, d.name, d.mime)
+            val p = saver.saveDownload(part, d.name, d.mime, dlPrefs.targetOf(id))
             android.util.Log.i("MdxDl", "published ${len} bytes in ${System.currentTimeMillis() - t0} ms")
-            if (uri != null) part.delete()
-            ui.post { finishSaved(id, uri?.toString(), if (uri == null) "Android would not save the file" else null) }
+            if (p.uri != null) part.delete()
+            ui.post { finishSaved(id, p.uri?.toString(), if (p.uri == null) "Android would not save the file" else null, p.fellBack) }
         }
     }
 
-    private fun finishSaved(id: Long, uri: String?, error: String?) {
+    private fun finishSaved(id: Long, uri: String?, error: String?, fellBack: Boolean = false) {
         val lv = live.remove(id)
         update(id) {
             val size = maxOf(it.total, it.done, lv?.done ?: 0, lv?.total ?: 0)
             it.copy(state = (if (uri != null) DownloadState.COMPLETED else DownloadState.FAILED).name, uri = uri, error = error, done = size, total = size)
         }
         val d = find(id)
+        if (fellBack) toast("The folder you chose is not available any more: saved to Downloads instead")
         if (uri != null && d != null) signals.showPill("Saved ${d.name}", listOf("Open" to { saver.open(uri, d.mime) }, "Share" to { saver.share(uri, d.mime) }))
         signals.renderPanel()
     }
@@ -323,6 +354,7 @@ class DownloadController(
         val d = find(id) ?: return
         waiting.remove(id); live[id]?.job?.cancel(); live.remove(id); partOf(id).delete(); planOf(id).delete()
         if (d.state == DownloadState.COMPLETED.name) saver.delete(d.uri)
+        dlPrefs.forgetTarget(id)
         if (d.priv) privateRows.removeAll { it.id == id } else store().removeDownload(id)
     }
 
@@ -336,6 +368,7 @@ class DownloadController(
             val d = r.d; val id = d.id
             waiting.remove(id); live[id]?.job?.cancel(); live.remove(id); partOf(id).delete(); planOf(id).delete()
             if (deleteFiles && d.state == DownloadState.COMPLETED.name) saver.delete(d.uri)
+            dlPrefs.forgetTarget(id)
             if (d.priv) privateRows.removeAll { it.id == id } else store().removeDownload(id)
             n++
         }

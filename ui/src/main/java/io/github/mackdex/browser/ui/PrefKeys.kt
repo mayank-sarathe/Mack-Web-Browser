@@ -30,6 +30,9 @@ internal object PrefKeys {
     const val DL_MAX_CONCURRENT = "dl_max_concurrent"
     const val DL_WIFI_ONLY = "dl_wifi_only"
     const val DL_NOTIF_ASKED = "dl_notif_asked"
+    const val DL_ASK_WHERE = "dl_ask_where"
+    const val DL_TARGET = "dl_target"
+    const val DL_TARGET_PREFIX = "dl_target_"
     /** Name of the page bridge the Meetings home page talks through. */
     const val HOME_BRIDGE = "mackdexHome"
 }

@@ -39,8 +39,16 @@ class TabStripView(
         val pinnedW = dp(44)
         val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(44) - pinnedCount * pinnedW
         val tabW = (avail / (vis.size - pinnedCount).coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
-        for (it in chips.arrangeTabs(vis)) strip.addView(if (it.isHeader) chips.groupHeader(it, vertical = false) else model.byId(it.tabId!!)!!.let { t -> chips.tabChip(t, false, if (model.isPinned(t)) pinnedW else tabW) })
+        val headers = HashMap<Int, View>()
+        for (it in chips.arrangeTabs(vis)) strip.addView(if (it.isHeader) chips.groupHeader(it, vertical = false).also { h -> it.groupId?.let { gid -> headers[gid] = h } } else model.byId(it.tabId!!)!!.let { t -> chips.tabChip(t, false, if (model.isPinned(t)) pinnedW else tabW) })
         strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, "New tab") { actions.open(null) }, LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_VERTICAL })
-        model.current?.let { c -> tabsScroll.post { (0 until strip.childCount).map { strip.getChildAt(it) }.firstOrNull { v -> v.tag === c }?.let { v -> tabsScroll.smoothScrollTo(maxOf(0, v.left - dp(40)), 0) } } }
+        model.current?.let { c ->
+            tabsScroll.post {
+                val tabView = (0 until strip.childCount).map { strip.getChildAt(it) }.firstOrNull { v -> v.tag === c } ?: return@post
+                // A tab in a group: bring the group's name pill into view with it (a new group would otherwise sit hidden off the left edge), as long as both fit.
+                val header = model.groups.groupOf(c.id)?.let { headers[it] }?.takeIf { h -> tabView.right - h.left <= tabsScroll.width - dp(8) }
+                tabsScroll.smoothScrollTo(maxOf(0, (header ?: tabView).left - dp(40)), 0)
+            }
+        }
     }
 }

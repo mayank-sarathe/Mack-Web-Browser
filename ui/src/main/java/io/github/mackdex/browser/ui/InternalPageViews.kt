@@ -6,7 +6,7 @@ import android.widget.FrameLayout
 import io.github.mackdex.browser.engine.InternalPage
 
 /**
- * The content behind each `mackdex://` address. Settings and About & Support are the existing full-page views, now hosted by a tab;
+ * The content behind each `mack://` address. Settings and About & Support are the existing full-page views, now hosted by a tab;
  * Downloads, History and Bookmarks are the sidebar panels drawn as full pages (the sidebar stays as a quick drawer).
  */
 class InternalPageViews(

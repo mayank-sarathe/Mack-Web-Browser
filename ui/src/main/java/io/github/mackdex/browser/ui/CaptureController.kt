@@ -26,7 +26,7 @@ class CaptureController(
     fun print() {
         val tab = model.current ?: return signals.toast("Nothing to print")
         val act = activity() ?: return signals.toast("Printing needs a window")
-        val name = "MackDex-" + (tab.title.ifBlank { hostOf(tab.url) }).take(48)
+        val name = "Mack-" + (tab.title.ifBlank { hostOf(tab.url) }).take(48)
         val adapter = tab.printAdapter(name) ?: return signals.toast("This page cannot be printed")
         (act.getSystemService(Context.PRINT_SERVICE) as PrintManager).print(name, adapter, PrintAttributes.Builder().build())
     }
@@ -89,7 +89,7 @@ class CaptureController(
 
     private fun save(tab: EngineTab, bmp: Bitmap) {
         busy = true
-        val name = "MackDex-" + hostOf(tab.url) + "-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".png"
+        val name = "Mack-" + hostOf(tab.url) + "-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".png"
         pool.execute {
             val uri = saver.savePicture(bmp, name); bmp.recycle()
             signals.ui.post {

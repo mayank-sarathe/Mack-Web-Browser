@@ -23,7 +23,7 @@ data class PhoneBars(val split: Boolean, val barOnTop: Boolean)
  * Decides when the phone address bar slides away and comes back while a page scrolls. Feed it the finger's vertical movement
  * ([onScroll], negative = the page moves up, i.e. the user scrolls down). A direction must run for [hideAfterPx] / [showAfterPx]
  * before the bar changes, and a reversal starts the count again, so tiny scrolls and jitter never flip it.
- * [pinned] (Start Page, `mackdex://` pages, typing) keeps the bar visible whatever the scroll does.
+ * [pinned] (Start Page, `mack://` pages, typing) keeps the bar visible whatever the scroll does.
  */
 class ScrollChromeBehavior(private val hideAfterPx: Float = 48f, private val showAfterPx: Float = 24f) {
     var hidden = false

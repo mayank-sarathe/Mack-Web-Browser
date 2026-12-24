@@ -1,5 +1,5 @@
 /*
- * MackDex Browser layer for the bundled Material You New Tab (GPL-3.0, see NOTICE). Loaded after every extension script.
+ * Mack Web Browser layer for the bundled Material You New Tab (GPL-3.0, see NOTICE). Loaded after every extension script.
  * Everything shown here comes from the browser through the `my` message: Privacy Stats, Meetings, search engines, shortcuts, theme.
  */
 (function () {
@@ -60,7 +60,7 @@
             '<div class="mdx-pop-line">' + (shown ? esc(fmt(p.blocked || 0)) : "\u2022\u2022\u2022") + ' trackers &amp; ads blocked</div>' +
             '<div class="mdx-pop-line mdx-pop-sub">' + (shown ? esc((p.data || "0 KB") + " \u00b7 " + (p.time || "0 s") + " saved") : "Stats are hidden") + '</div>' +
             '<button type="button" class="mdx-pop-btn">Shields settings</button>';
-        pop.querySelector("button").onclick = function () { closeSealPopover(); send("open:mackdex://settings#privacy"); };
+        pop.querySelector("button").onclick = function () { closeSealPopover(); send("open:mack://settings#privacy"); };
         stats.blob.parentNode.appendChild(pop); stats.blob.setAttribute("aria-expanded", "true");
     }
     document.addEventListener("click", function (ev) { var o = document.querySelector(".mdx-pop"); if (o && !o.contains(ev.target)) closeSealPopover(); });
@@ -264,7 +264,7 @@
         var host = document.querySelector(".toggleTextsCont"); if (!host || $("mdxSection")) return;
         var sec = h("div", "section expanded", "");
         sec.id = "mdxSection";
-        sec.innerHTML = '<div class="sectionOuter"><div class="sectionHeader" role="button"><span class="sectionTitle">MackDex</span><span class="sectionChevron"></span></div><div class="sectionInner">' +
+        sec.innerHTML = '<div class="sectionOuter"><div class="sectionHeader" role="button"><span class="sectionTitle">Mack</span><span class="sectionChevron"></span></div><div class="sectionInner">' +
             row("mdxStatsToggle", "Privacy Stats", "Show the card and Shields blob") + row("mdxEyeToggle", "Show numbers", "Off hides the counts behind dots") + row("mdxMeetToggle", "Meetings", "Show Join with a link and meeting services") + "</div></div>";
         host.insertBefore(sec, host.firstChild);
         sec.querySelector(".sectionHeader").onclick = function () { sec.classList.toggle("expanded"); };

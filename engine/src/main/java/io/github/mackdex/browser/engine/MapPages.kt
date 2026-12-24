@@ -27,9 +27,9 @@ object MapPages {
     }
 
     /** True for pages that belong to the browser itself and never show the pin. */
-    fun isInternal(url: String?): Boolean = url.isNullOrBlank() || url == UrlPolicy.BLANK || url.startsWith("mackdex://") || url.startsWith("about:")
+    fun isInternal(url: String?): Boolean = url.isNullOrBlank() || url == UrlPolicy.BLANK || InternalPage.hasInternalScheme(url) || url.startsWith("about:")
 
-    /** The pin shows on a map service, or when the web address carries a coordinate pair. Never on Home or `mackdex://` pages. */
+    /** The pin shows on a map service, or when the web address carries a coordinate pair. Never on Home or `mack://` pages. */
     fun showsPin(url: String?): Boolean = !isInternal(url) && (isMapUrl(url) || MapCoords.parse(url) != null)
 
     /** Google's own map, where the page shows the exact pin coordinates in its menus and place card. */

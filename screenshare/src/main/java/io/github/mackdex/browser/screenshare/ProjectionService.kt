@@ -126,7 +126,7 @@ class ProjectionService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Screen sharing", NotificationManager.IMPORTANCE_LOW))
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle("MackDex Browser is sharing your screen").setOngoing(true).build()
+            .setContentTitle("Mack is sharing your screen").setOngoing(true).build()
     }
 
     companion object {

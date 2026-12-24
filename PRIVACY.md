@@ -1,8 +1,8 @@
-# MackDex Browser – Privacy Policy
+# Mack Web Browser – Privacy Policy
 
 _Last updated: 2026-12-24_
 
-MackDex Browser is a free, open-source (GPL-3) Android browser. The developer
+Mack Web Browser is a free, open-source (GPL-3) Android browser. The developer
 does not operate any server for it and does not collect, receive, sell or share
 your data.
 

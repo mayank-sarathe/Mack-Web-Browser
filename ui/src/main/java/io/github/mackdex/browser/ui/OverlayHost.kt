@@ -222,6 +222,10 @@ class OverlayHost(
         override var downloadWifiOnly: Boolean
             get() = dlPrefs.wifiOnly
             set(v) { dlPrefs.wifiOnly = v }
+        override var downloadAskWhere: Boolean
+            get() = dlPrefs.askWhere
+            set(v) { dlPrefs.askWhere = v }
+        override fun downloadFolderLabel() = io.github.mackdex.browser.engine.SavePaths.label(dlPrefs.target)
         override fun downloadCount() = session.store.downloads().size
         // Switching closes the old profile's tabs, Settings included: bring Settings back so the page does not vanish under the tap.
         override fun switchProfile(id: String) { session.switchProfile(id); openSettings(SettingsPage.Section.PROFILES) }

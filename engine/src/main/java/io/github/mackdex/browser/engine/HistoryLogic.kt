@@ -38,7 +38,7 @@ object HistoryLogic {
 object BookmarkIO {
     data class Mark(val title: String, val url: String)
 
-    fun export(marks: List<Mark>, folder: String = "MackDex Browser"): String = buildString {
+    fun export(marks: List<Mark>, folder: String = "Mack Web Browser"): String = buildString {
         append("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n")
         append("    <DT><H3>").append(esc(folder)).append("</H3>\n    <DL><p>\n")
         marks.forEach { append("        <DT><A HREF=\"").append(esc(it.url)).append("\">").append(esc(it.title.ifBlank { it.url })).append("</A>\n") }

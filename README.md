@@ -1,4 +1,4 @@
-# MackDex Browser
+# Mack Web Browser
 
 Standalone Android browser (`io.github.mackdex.browser`, GPL-3), the companion of
 [MackDex](https://github.com/mayank-sarathe/MackDex) and the home of its **Work Mode**: a desktop-class browser with a tab strip,

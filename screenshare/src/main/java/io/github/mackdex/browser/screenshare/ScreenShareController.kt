@@ -58,8 +58,12 @@ class ScreenShareController(private val context: Context, private val presenter:
     /** The banner's Stop button. */
     fun stop() = end(notifyPage = true)
 
+    /** Called when a page asks to share its screen, before the consent dialog (the chrome can offer the desktop site). */
+    var onRequested: () -> Unit = {}
+
     private fun request(tab: EngineTab, origin: String) {
         Log.i(TAG, "request from $origin")
+        onRequested()
         if (session != null) { reply(tab, "denied:${FrameClient.DENY_BUSY}"); return }
         val s = Session(tab, origin)
         s.flow.asked()

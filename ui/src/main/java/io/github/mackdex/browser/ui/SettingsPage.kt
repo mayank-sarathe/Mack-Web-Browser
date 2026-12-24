@@ -67,6 +67,10 @@ interface SettingsHost {
     var downloadThreads: Int
     var downloadMax: Int
     var downloadWifiOnly: Boolean
+    /** Settings > Downloads > Ask where to save files (the "Choose where to download" dialog). */
+    var downloadAskWhere: Boolean
+    /** Where downloads go when the dialog is off: "Downloads", "Downloads/Mack" or the name of a chosen folder. */
+    fun downloadFolderLabel(): String
     /** True while the phone (Touch) chrome is applied; with a narrow window it makes Settings a single column. */
     val touchChrome: Boolean
     /** Same as the top-right Monitor/Phone button. */
@@ -408,8 +412,10 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
         )
         Section.APPEARANCE -> listOf(
-            Entry("material you new tab start page classic layout clock to-do bookmarks") {
-                kit.toggleRow("Material You New Tab", "Off: the Classic Start Page. On: the Material You page (wavy clock, To-Do, bookmarks, Google apps, AI tools). Nothing is loaded from the internet to draw it.", host.materialYou, { host.materialYou = it }, kit.icon("palette", kit.accent))
+            Entry("start page classic material you new tab clock to-do bookmarks home") {
+                block("Start page", kit.segmented(listOf("Classic", "Material You"), if (host.materialYou) 1 else 0) { host.materialYou = it == 1 }).also { b ->
+                    b.addView(kit.text("Classic: the Mack start page with shortcuts and meetings. Material You: Material You New Tab \u00B7 local, offline (wavy clock, To-Do, bookmarks, Google apps, AI tools). It applies to every new tab and to the Start Pages that are open now. The same switch is in each Start Page's Customize menu.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
             },
             Entry("theme light dark system night mode appearance") {
                 block("Theme", kit.segmented(ThemeChoice.entries.map { it.label }, host.themeChoice.ordinal) { host.themeChoice = ThemeChoice.entries[it] }).also { b ->
@@ -461,7 +467,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 block("Downloads at the same time", kit.segmented(listOf("1", "2", "3", "4"), host.downloadMax - 1) { host.downloadMax = it + 1 })
             },
             Entry("download wi-fi only wifi mobile data") { kit.toggleRow("Wi-Fi only", "Downloads wait until you are on Wi-Fi or Ethernet", host.downloadWifiOnly, { host.downloadWifiOnly = it }, kit.icon("download", kit.mute)) },
-            Entry("downloads folder location") { kit.row(kit.icon("download", kit.mute), "Download location", "Saved to the Downloads folder on this device") },
+            Entry("ask where to save files choose download folder dialog") { kit.toggleRow("Ask where to save files", "Show \"Choose where to download\" before each download, to rename the file or pick another folder", host.downloadAskWhere, { host.downloadAskWhere = it }, kit.icon("download", kit.mute)) },
+            Entry("downloads folder location") { kit.row(kit.icon("download", kit.mute), "Download location", host.downloadFolderLabel() + " on this device") },
             Entry("downloads list open") { kit.row(kit.icon("download", kit.mute), "Downloads", "${host.downloadCount()} items", chevron()) { host.openDownloads() } },
         )
         Section.PERMISSIONS -> permissionEntries()
@@ -470,7 +477,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("passkeys webauthn credential manager runtime") { kit.row(kit.icon("key", kit.accent), "Passkeys (WebAuthn)", host.webAuthnStatus) },
             Entry("android autofill service status") { kit.row(kit.icon("key", kit.accent), "Android autofill", host.autofillStatus) },
             Entry("webview support passkeys credential manager autofill honest") { block("What works in this browser", kit.text("• Android autofill: supported. The browser tells the autofill service when a sign-in form is submitted, so it can offer to save.\n• Passkeys and Credential Manager: depend on the installed Android System WebView. Where it exposes the WebAuthn bridge, passkeys work; where it does not, the page falls back to a password. This browser cannot add support the WebView lacks.\n• Web sign-in: your Google, Microsoft and Apple sessions stay inside each profile; connect them from the profile card.", 12.5f, kit.mute)) },
-            Entry("passwords stored never") { note("MackDex Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
+            Entry("passwords stored never") { note("Mack Web Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )
         Section.RESET -> listOf(
             Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
@@ -479,7 +486,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },
         )
         Section.ABOUT -> listOf(
-            Entry("version") { kit.row(kit.icon("info", kit.accent), "MackDex Browser", "Version ${host.appVersion()} · GPL-3") },
+            Entry("version") { kit.row(kit.icon("info", kit.accent), "Mack Web Browser", "Version ${host.appVersion()} · GPL-3") },
             Entry("about support heart donate star discord feedback contact credits developer") { kit.row(kit.icon("heart", kit.heart), "About & Support", "The developer, ways to help, contact and credits", chevron()) { host.openAbout() } },
             Entry("engine webview chromium") { kit.row(kit.icon("tools", kit.mute), "Engine", host.engineName()) },
             Entry("filter lists adblock rust easylist") { kit.row(kit.icon("shield", kit.mute), "Filter engine", host.filterEngineName()) },

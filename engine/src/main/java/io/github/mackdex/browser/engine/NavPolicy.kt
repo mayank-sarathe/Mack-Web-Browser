@@ -4,25 +4,38 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
+/** What the address bar's icon draws for a page. */
+enum class SecurityGlyph { LOCK, INFO, LOCK_OPEN, NONE }
+
 /** What the connection-security icon before the address shows. Pure: derived from the tab's URL and whether the page failed. */
-enum class ConnectionSecurity(val title: String) {
-    SECURE("Secure connection (HTTPS)"), NOT_SECURE("Not secure (HTTP)"), CERT_ERROR("Certificate error or page failed to load"),
-    CERT_BYPASSED("Certificate error ignored for this site (not safe)"), INTERNAL("Internal MackDex page"), NEUTRAL("Local or generated page"), NONE("");
+enum class ConnectionSecurity(val title: String, val glyph: SecurityGlyph) {
+    SECURE("Secure connection (HTTPS)", SecurityGlyph.LOCK),
+    /** Plain http (not localhost): a circled (i), never a lock; the popover explains and offers to go on. */
+    NOT_SECURE("Not secure (HTTP): your connection to this site is not secure", SecurityGlyph.INFO),
+    CERT_ERROR("Certificate error or page failed to load", SecurityGlyph.LOCK_OPEN),
+    CERT_BYPASSED("Certificate error ignored for this site (not safe)", SecurityGlyph.LOCK_OPEN),
+    INTERNAL("Mack page", SecurityGlyph.INFO),
+    NEUTRAL("Local or generated page", SecurityGlyph.INFO),
+    NONE("", SecurityGlyph.NONE);
 
     companion object {
         fun classify(url: String, isErrorPage: Boolean, issue: SecurityIssue? = null): ConnectionSecurity {
             val u = url.trim().lowercase()
+            val internal = InternalPage.hasInternalScheme(u)
             return when {
-                issue != null && issue.bypassed && !u.startsWith("mackdex://") -> CERT_BYPASSED
-                issue != null && !u.startsWith("mackdex://") -> CERT_ERROR
-                u.isEmpty() || u == UrlPolicy.BLANK -> NONE
-                u.startsWith("mackdex://") -> INTERNAL
+                issue != null && issue.bypassed && !internal -> CERT_BYPASSED
+                issue != null && !internal -> CERT_ERROR
+                u.isEmpty() -> NONE
+                u == UrlPolicy.BLANK -> NEUTRAL
+                internal -> INTERNAL
                 isErrorPage -> CERT_ERROR
                 u.startsWith("https://") -> SECURE
-                u.startsWith("http://") -> NOT_SECURE
+                u.startsWith("http://") -> if (UrlPolicy.isLoopback(hostOf(u))) NEUTRAL else NOT_SECURE
                 else -> NEUTRAL // data:, blob:, file:, about:
             }
         }
+
+        private fun hostOf(u: String) = SslPolicy.hostOf(u)
     }
 }
 
@@ -45,7 +58,7 @@ object NavBarPolicy {
 
     /**
      * The single rule for the phone bottom bar. Shown in the Split touch layout whenever no keyboard, tab grid or full-screen content owns the
-     * screen; hidden otherwise. On a page that must always have its bars (Start Page, `mackdex://`, error page) any scroll-hide left over from the
+     * screen; hidden otherwise. On a page that must always have its bars (Start Page, `mack://`, error page) any scroll-hide left over from the
      * previous page is cleared, so the bar can never stay stranded off screen.
      */
     fun state(split: Boolean, touchChrome: Boolean, imeVisible: Boolean, tabGridOpen: Boolean, fullscreen: Boolean, pinnedPage: Boolean): State {

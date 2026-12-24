@@ -1,11 +1,11 @@
 package io.github.mackdex.browser.engine
 
-/** Which pages may be bookmarked or shared from the phone menu: real web pages only, never Start Page, `mackdex://`, `about:` or an error page. */
+/** Which pages may be bookmarked or shared from the phone menu: real web pages only, never Start Page, `mack://`, `about:` or an error page. */
 object SheetActions {
     fun canBookmarkOrShare(url: String?, isErrorPage: Boolean) = !isErrorPage && !MapPages.isInternal(url) && UrlPolicy.isNavigable(url.orEmpty())
 }
 
-/** Pull-to-refresh belongs to ordinary pages at the very top. Never on maps (a downward pan must not reload), the Start Page or `mackdex://` pages. */
+/** Pull-to-refresh belongs to ordinary pages at the very top. Never on maps (a downward pan must not reload), the Start Page or `mack://` pages. */
 object PullToRefreshPolicy {
     fun allows(url: String?, atTop: Boolean) = atTop && !MapPages.isInternal(url) && !MapPages.isMapUrl(url)
 }
@@ -68,6 +68,6 @@ class SinglePaneNav {
     fun open(key: String) { current = key }
     fun reset() { current = null }
     fun back(): Boolean { if (current == null) return false; current = null; return true }
-    /** The address fragment for the page shown: `profiles` inside a section, null on the list (`mackdex://settings`). */
+    /** The address fragment for the page shown: `profiles` inside a section, null on the list (`mack://settings`). */
     val fragment: String? get() = current?.lowercase()
 }

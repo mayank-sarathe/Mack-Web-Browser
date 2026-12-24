@@ -99,8 +99,9 @@ class SitePanels(
         if (h == null) { toast("Site settings apply to websites"); return }
         val priv = tab.isPrivate
         val form = LinearLayout(context).apply { orientation = VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        val insecure = tab.url.startsWith("http://", true) && !UrlPolicy.isLoopback(h)
         form.addView(TextView(context).apply {
-            text = (if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)\n" else "Not secure\n") + h + if (priv) "\nPrivate tab: choices here are forgotten when it closes." else ""
+            text = (if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)\n" else if (insecure) "Your connection to this site is not secure\n" else "Not secure\n") + h + (if (insecure) "\nWhat you send or read here can be seen or changed on the network. Do not enter passwords or card details." else "") + if (priv) "\nPrivate tab: choices here are forgotten when it closes." else ""
             textSize = 13f; setPadding(0, 0, 0, dp(8)); setTextColor(kit.ink)
         })
         fun row(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
@@ -132,6 +133,9 @@ class SitePanels(
         row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h).ordinal) {
             shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); tab.reload(); refreshToolbar()
         }
-        AlertDialog.Builder(context).setTitle("Site settings").setView(form).setPositiveButton("Done", null).show()
+        val b = AlertDialog.Builder(context).setTitle(if (insecure) "Not secure" else "Site settings").setView(form)
+        if (insecure) b.setPositiveButton("Continue on HTTP", null).setNegativeButton("Try HTTPS") { _, _ -> tab.loadUrl("https://" + tab.url.substring(7)) }
+        else b.setPositiveButton("Done", null)
+        b.show()
     }
 }

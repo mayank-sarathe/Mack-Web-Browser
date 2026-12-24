@@ -106,6 +106,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.badgeSink = { f, fin, n -> toolbar.setDownloads(f, fin, n) }
         signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick() }
         signals.showPill = { t, a -> c.pill.show(t, a) }
+        signals.desktopHint = { sharing ->
+            val tab = model.current
+            val real = tab != null && !io.github.mackdex.browser.engine.InternalPage.isInternal(tab.url)
+            val reason = if (sharing || real) io.github.mackdex.browser.engine.DesktopBannerPolicy.reasonFor(sharing, fromMackDex, appliedMode == ChromeMode.DESKTOP) else null
+            c.banners.maybeShowDesktop(reason, c.defaults.desktopMode)
+        }
         signals.applyLayout = { applyLayout() }
         signals.applyPagesFrame = { overlays.applyPagesFrame(c.pages) }
         signals.layoutPanes = { c.split.layout() }
@@ -558,6 +564,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         pipChromeViews.forEach { v -> pipSaved.remove(v)?.let { v.visibility = it } }
         pipSaved.clear(); applyLayout(); refreshToolbar(true)
     }
+
+    /** Where the page area starts, measured from the top of this view: the floating pills sit just below it. */
+    fun pageTopPx(): Int = bodyRow.top
 
     /** Activity.onUserLeaveHint. */
     fun onUserLeaveHint() = c.media.onUserLeaveHint()

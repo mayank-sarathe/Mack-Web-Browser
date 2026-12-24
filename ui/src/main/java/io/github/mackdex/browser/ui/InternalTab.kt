@@ -10,14 +10,14 @@ import io.github.mackdex.browser.engine.Profiles
 
 /**
  * A tab whose page is one of the browser's own screens (Settings, History, ...) instead of a WebView. It sits in the tab strip like
- * any other tab: it has a title, an icon, a close button and a `mackdex://` address. [onShow] runs when the tab comes to the front so the
+ * any other tab: it has a title, an icon, a close button and a `mack://` address. [onShow] runs when the tab comes to the front so the
  * page can rebuild itself in the current theme; [onDispose] runs when the tab closes.
  */
 class InternalTab(
     override val id: Int, val page: InternalPage, override val view: View, override val favicon: Bitmap?,
     private val onShow: () -> Unit, private val onDispose: () -> Unit, private val onNavigateAway: (InternalTab, String) -> Unit,
 ) : EngineTab {
-    /** The section shown, as the address fragment: `mackdex://settings#profiles`. */
+    /** The section shown, as the address fragment: `mack://settings#profiles`. */
     var fragment: String? = null
     override val url: String get() = fragment?.let { "${page.url}#$it" } ?: page.url
     override val title: String get() = page.title

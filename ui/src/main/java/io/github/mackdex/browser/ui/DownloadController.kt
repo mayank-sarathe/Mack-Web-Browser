@@ -160,6 +160,7 @@ class DownloadController(
         val lv = live[id] ?: return; val now = System.currentTimeMillis()
         lv.done = done; lv.total = total
         lv.speed = lv.meter.add(now, done).let { if (it > 0.0) it else lv.speed }
+        if (now - lv.lastT >= 5_000) { lv.lastT = now; android.util.Log.i("MdxDl", "speed: done=$done shown=${lv.speed.toLong()} B/s") }
     }
 
     private fun run(id: Long) {

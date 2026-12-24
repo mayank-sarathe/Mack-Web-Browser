@@ -105,13 +105,26 @@ internal class WebViewTab(
     }
     override fun revokeSslException() {
         val i = issue ?: return
-        ssl.revoke(i.host)
+        ssl.revoke(i.host, i.copy(bypassed = false))
         issue = null
         webView.clearCache(true) // a cached copy would be shown without any certificate check
         webView.clearSslPreferences() // Chromium remembers a "proceed" per WebView; forget it so the certificate is checked again
         // Leave the bypassed page first, then clear again and load: a reload of the page that was opened with the exception can reuse its accepted certificate.
         webView.loadUrl("about:blank")
-        webView.postDelayed({ if (!destroyed) { webView.clearSslPreferences(); webView.loadUrl(i.failingUrl) } }, 200) // the certificate is checked again, so the error page comes back
+        // A connection that was opened with the exception stays in Chromium's pool and is reused without checking the certificate again, so the warning would never come
+        // back. Changing the proxy config (to the same "direct" and back) makes the network stack drop its pooled connections.
+        flushPooledConnections {
+            webView.postDelayed({ if (!destroyed) { webView.clearSslPreferences(); webView.loadUrl(i.failingUrl) } }, 200) // the certificate is checked again, so the error page comes back
+        }
+    }
+    private fun flushPooledConnections(then: () -> Unit) {
+        val ok = try { androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.PROXY_OVERRIDE) } catch (_: Throwable) { false }
+        if (!ok) { then(); return }
+        try {
+            val pc = androidx.webkit.ProxyController.getInstance()
+            val direct = androidx.webkit.ProxyConfig.Builder().addDirect().build()
+            pc.setProxyOverride(direct, { it.run() }) { pc.clearProxyOverride({ it.run() }) { then() } }
+        } catch (_: Throwable) { then() }
     }
     override val isPrivate: Boolean = request.isPrivate
     override val profile: String get() = request.profile
@@ -519,6 +532,12 @@ internal class WebViewTab(
             // The page a sub-resource belongs to is the main-frame request that began this load: currentUrl only moves once the page commits,
             // so the first requests of a new tab (about:blank) or of a navigation would otherwise be judged against the wrong page and let through.
             if (request.isForMainFrame && request.method == "GET") loadingUrl = target
+            if (request.isForMainFrame && request.method == "GET" && target.startsWith("https://", true)) {
+                ssl.revokedIssue(SslPolicy.hostOf(target))?.let { found ->
+                    view.post { if (!destroyed) { issue = found; showErrorPage(target, "Your connection is not private", "${found.reason} (${found.code}) Attackers on this network could read or change data sent to ${found.host}. Tap the warning icon next to the search-engine icon in the address bar for options."); listener.onLoadError(this@WebViewTab, target, LoadError.TLS) } }
+                    return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                }
+            }
             val block = filter.shouldBlock(id, target, if (request.isForMainFrame) currentUrl else (loadingUrl ?: currentUrl), request.isForMainFrame)
             if (logRequests) listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), target, kindOf(request), block, if (block) 204 else 0)
             if (!block) return null

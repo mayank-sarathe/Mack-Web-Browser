@@ -329,3 +329,21 @@ class BottomNavInsetSymmetryTest {
         assertEquals(l, r)
     }
 }
+
+class SslRevokeGuardTest {
+    private val issue = SslPolicy.certIssue("https://expired.badssl.com/", 4)
+    @Test fun aRevokedHostKeepsItsWarningForTenMinutesThenForgetsIt() {
+        val s = SslExceptionStore(); s.allow("expired.badssl.com")
+        assertNull(s.revokedIssue("expired.badssl.com"))
+        s.revoke("expired.badssl.com", issue, now = 1_000)
+        assertFalse(s.isAllowed("expired.badssl.com"))
+        assertEquals(issue, s.revokedIssue("EXPIRED.badssl.com", now = 1_000 + 60_000))
+        assertNull(s.revokedIssue("other.badssl.com", now = 2_000))
+        assertNull(s.revokedIssue("expired.badssl.com", now = 1_000 + SslExceptionStore.REVOKED_TTL_MS + 1))
+    }
+    @Test fun proceedingAgainClearsTheGuardAndTheDateMessageDoesNotBlameTheDevice() {
+        val s = SslExceptionStore(); s.revoke("a.example", issue, now = 0); s.allow("a.example")
+        assertNull(s.revokedIssue("a.example", now = 1))
+        assertFalse(issue.reason, issue.reason.startsWith("The device date makes"))
+    }
+}

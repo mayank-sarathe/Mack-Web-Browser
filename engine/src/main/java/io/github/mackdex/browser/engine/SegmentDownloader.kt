@@ -35,7 +35,7 @@ class SegmentDownloader(
     private val threads: Int, private val backoff: HostBackoff = HostBackoff(),
     override var validator: String? = null, override var total: Long = -1L,
     private val minChunk: Long = SegmentPlan.DEFAULT_MIN_CHUNK, private val saveEveryMs: Long = 1000,
-    private val stallMs: Long = 5_000, private val rampMs: Long = 700, private val log: (String) -> Unit = {},
+    private val stallMs: Long = 5_000, private val rampMs: Long = 700, private val requestChunk: Long = 4L * 1024 * 1024, private val log: (String) -> Unit = {},
 ) : DownloadJob {
     @Volatile private var stop: HttpDownloadJob.Outcome? = null
     @Volatile private var plan: SegmentPlan? = null
@@ -260,16 +260,27 @@ class SegmentDownloader(
         } finally { release(c) }
     }
 
+    /**
+     * A range is fetched in requests of at most [requestChunk] bytes on the same keep-alive connection. One request for the whole range would let the
+     * server keep sending past the point where another worker takes over the far half (a split), and those bytes are thrown away: 5-6% of a 383 MB
+     * download on a fast CDN. With bounded requests a split only wastes bytes when less than a chunk remained.
+     */
     private fun runSegment(p: SegmentPlan, seg: Segment, channel: java.nio.channels.FileChannel, progress: java.util.concurrent.atomic.AtomicLong,
+                           want: AtomicInteger, index: Int, needRestart: AtomicBoolean) {
+        while (stop == null && !needRestart.get() && seg.written < seg.end) runRequest(p, seg, channel, progress, want, index, needRestart)
+    }
+
+    private fun runRequest(p: SegmentPlan, seg: Segment, channel: java.nio.channels.FileChannel, progress: java.util.concurrent.atomic.AtomicLong,
                            want: AtomicInteger, index: Int, needRestart: AtomicBoolean) {
         val first = seg.written
         if (first >= seg.end) return
+        val reqEnd = minOf(seg.end, first + requestChunk)
         val t0 = System.currentTimeMillis()
         val c = open(url) { conn ->
-            conn.setRequestProperty("Range", "bytes=$first-${seg.end - 1}")
+            conn.setRequestProperty("Range", "bytes=$first-${reqEnd - 1}")
             validator?.let { conn.setRequestProperty("If-Range", it) }
         }
-        log("worker $index seg ${seg.id} ${first}-${seg.end} answered ${c.responseCode} in ${System.currentTimeMillis() - t0}ms")
+        log("worker $index seg ${seg.id} ${first}-${reqEnd} answered ${c.responseCode} in ${System.currentTimeMillis() - t0}ms")
         try {
             val code = c.responseCode; lastHttpCode = code
             when {
@@ -299,10 +310,10 @@ class SegmentDownloader(
                         while (bb.hasRemaining()) off += channel.write(bb, off)
                         p.wrote(seg, grant); progress.addAndGet(grant.toLong())
                     }
-                    if (grant < n || seg.reserved >= seg.end) break // the rest of this range now belongs to another worker, or it is done
+                    if (grant < n || seg.reserved >= seg.end || seg.reserved >= reqEnd) break // the rest of this range now belongs to another worker, or this request is read
                 }
             }
-            if (stop == null && !needRestart.get() && seg.written < seg.end) throw IOException("Connection closed early")
+            if (stop == null && !needRestart.get() && seg.written < minOf(seg.end, reqEnd)) throw IOException("Connection closed early")
         } finally { release(c) }
     }
 }

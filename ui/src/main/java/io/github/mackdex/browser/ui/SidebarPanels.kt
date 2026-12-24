@@ -218,7 +218,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         val n = downloads.rows().count { io.github.mackdex.browser.engine.DownloadClear.removes(it.state, all) }
         if (n == 0) { env.toast("Nothing to clear"); return }
         val box = android.widget.CheckBox(context).apply { text = "Also delete the saved files"; setPadding(dp(8), dp(8), dp(8), dp(8)) }
-        val msg = if (all) "Remove all $n downloads from this list? Running and paused ones are stopped." else "Remove $n finished, failed or canceled downloads from this list? Running and paused ones keep going."
+        val msg = if (all) "Remove all $n ${if (n == 1) "download" else "downloads"} from this list? Running and paused ones are stopped." else "Remove $n finished, failed or canceled ${if (n == 1) "download" else "downloads"} from this list? Running and paused ones keep going."
         android.app.AlertDialog.Builder(context).setTitle(if (all) "Clear all downloads" else "Clear finished").setMessage(msg).setView(box)
             .setNegativeButton("Cancel", null)
             .setPositiveButton(if (all) "Clear all" else "Clear") { _, _ -> val c = downloads.clear(all, box.isChecked); env.toast("Cleared $c ${if (c == 1) "download" else "downloads"}"); env.sidebar().renderBody() }.show()

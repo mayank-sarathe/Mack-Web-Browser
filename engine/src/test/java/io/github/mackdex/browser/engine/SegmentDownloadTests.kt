@@ -111,6 +111,7 @@ class SegmentDownloaderTest {
 
     private class Cfg(var ranges: Boolean = true, var etag: String = "\"v1\"", var head: Boolean = true, var delayMs: Long = 0, var throttleFirst: Int = 0, var expired: Boolean = false, var stallFirst: Int = 0)
     private val rangeHits = AtomicInteger(0)
+    private val requestedBytes = java.util.concurrent.atomic.AtomicLong(0)
     private val stalled = AtomicInteger(0)
 
     /** A tiny HTTP/1.1 server on a plain socket (the Android unit-test classpath has no com.sun.net.httpserver). One request per connection. */
@@ -140,12 +141,12 @@ class SegmentDownloaderTest {
             if (cfg.stallFirst > 0 && !range.startsWith("bytes=0-0") && stalled.incrementAndGet() <= cfg.stallFirst) { Thread.sleep(30_000); return } // accepts, then goes silent
             val ifr = h["if-range"]; if (ifr != null && ifr != cfg.etag) { all(); return }
             val m = Regex("bytes=(\\d+)-(\\d*)").find(range)!!; val a = m.groupValues[1].toInt(); val b = m.groupValues[2].ifEmpty { null }?.toInt() ?: (data.size - 1)
-            head(206, "Partial", base().also { it["Content-Range"] = "bytes $a-$b/${data.size}" }, (b - a + 1).toLong()); pump(a, b + 1)
+            requestedBytes.addAndGet((b - a + 1).toLong()); head(206, "Partial", base().also { it["Content-Range"] = "bytes $a-$b/${data.size}" }, (b - a + 1).toLong()); pump(a, b + 1)
         } else all()
     }
 
-    private fun dl(url: String, threads: Int = 8, backoff: HostBackoff = HostBackoff(), id: String = "a", minChunk: Long = 128 * 1024, stallMs: Long = 5_000, rampMs: Long = 1_200) =
-        SegmentDownloader(url, File(tmp, "$id.part"), File(tmp, "$id.seg"), "ua", null, { null }, { _, _ -> }, threads, backoff, minChunk = minChunk, saveEveryMs = 100, stallMs = stallMs, rampMs = rampMs)
+    private fun dl(url: String, threads: Int = 8, backoff: HostBackoff = HostBackoff(), id: String = "a", minChunk: Long = 128 * 1024, stallMs: Long = 5_000, rampMs: Long = 1_200, chunk: Long = 4L * 1024 * 1024) =
+        SegmentDownloader(url, File(tmp, "$id.part"), File(tmp, "$id.seg"), "ua", null, { null }, { _, _ -> }, threads, backoff, minChunk = minChunk, saveEveryMs = 100, stallMs = stallMs, rampMs = rampMs, requestChunk = chunk)
     private fun out(id: String = "a") = File(tmp, "$id.part").readBytes()
 
     @Test fun rangeServerDownloadsAcrossThreadsBitForBit() {
@@ -203,6 +204,14 @@ class SegmentDownloaderTest {
         val d = dl(serve(Cfg(stallFirst = 3)), threads = 4, stallMs = 400); val r = d.run()
         assertEquals(HttpDownloadJob.Outcome.COMPLETED, r.outcome); assertEquals(sha(data), sha(out()))
         assertTrue("finished well inside the 12 s read timeout, took ${System.currentTimeMillis() - t0} ms", System.currentTimeMillis() - t0 < 8_000)
+    }
+    @Test fun boundedRequestsMeanSplitsDoNotMakeTheServerSendBytesThatAreThrownAway() {
+        requestedBytes.set(0)
+        val d = dl(serve(Cfg(delayMs = 3)), threads = 8, rampMs = 100, minChunk = 128 * 1024, chunk = 256 * 1024)
+        val r = d.run()
+        assertEquals(HttpDownloadJob.Outcome.COMPLETED, r.outcome); assertEquals(sha(data), sha(out()))
+        val asked = requestedBytes.get()
+        assertTrue("asked the server for $asked bytes for a ${data.size} byte file", asked <= data.size * 1.05)
     }
     @Test fun connectionsRampUpWhenEachOneIsSlowAndNeverPassTheCap() {
         val d = dl(serve(Cfg(delayMs = 25)), threads = 4, rampMs = 200)

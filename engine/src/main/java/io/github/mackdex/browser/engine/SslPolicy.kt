@@ -20,7 +20,7 @@ object SslPolicy {
         1 -> "ERR_CERT_DATE_INVALID" to "The certificate has expired."
         2 -> "ERR_CERT_COMMON_NAME_INVALID" to "The certificate is for a different website name."
         3 -> "ERR_CERT_AUTHORITY_INVALID" to "The certificate was not issued by a trusted authority (it may be self-signed)."
-        4 -> "ERR_CERT_DATE_INVALID" to "The device date makes the certificate look invalid."
+        4 -> "ERR_CERT_DATE_INVALID" to "The certificate has expired or is not valid yet (if every site says this, check the date on this device)."
         else -> "ERR_CERT_INVALID" to "The certificate is not valid."
     }
 
@@ -54,9 +54,26 @@ object SslPolicy {
  */
 class SslExceptionStore {
     private val hosts: MutableSet<String> = Collections.synchronizedSet(HashSet())
-    fun allow(host: String) { if (host.isNotBlank()) hosts += host.lowercase() }
-    fun revoke(host: String) { hosts -= host.lowercase() }
+    fun allow(host: String) { if (host.isNotBlank()) { hosts += host.lowercase(); revoked.remove(host.lowercase()) } }
+    /** Removes the exception. The remembered [issue] makes the next visit to this host (for [REVOKED_TTL_MS]) show the warning again without touching the network, see [revokedIssue]. */
+    fun revoke(host: String, issue: SecurityIssue? = null, now: Long = System.currentTimeMillis()) {
+        hosts -= host.lowercase()
+        if (issue != null) revoked[host.lowercase()] = issue to now
+    }
+
+    /**
+     * Android WebView keeps the pooled connection that was opened with the exception and reuses it without checking the certificate, so after "Remove exception" the
+     * bad site would load again silently and be labelled secure. For a while after the user removes an exception the host is therefore treated as still having its
+     * certificate error. Pooled connections are closed after a few minutes idle; a restart clears everything.
+     */
+    fun revokedIssue(host: String, now: Long = System.currentTimeMillis()): SecurityIssue? {
+        val h = host.lowercase(); val e = revoked[h] ?: return null
+        if (now - e.second > REVOKED_TTL_MS) { revoked.remove(h); return null }
+        return e.first
+    }
+    private val revoked = java.util.concurrent.ConcurrentHashMap<String, Pair<SecurityIssue, Long>>()
+    companion object { const val REVOKED_TTL_MS = 10 * 60 * 1000L }
     fun isAllowed(host: String) = host.lowercase() in hosts
-    fun clear() = hosts.clear()
+    fun clear() { hosts.clear(); revoked.clear() }
     val size get() = hosts.size
 }

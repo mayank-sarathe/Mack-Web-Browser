@@ -625,4 +625,5 @@ BLOCKED (needs you at the device or an account; not run): Google Meet and meetin
 
 - `versionName` 1.2.0, `versionCode` 12000 (from 1.1.0 / 11000). Contains v1.2.0 Parts 1-3 above; tag `v1.2.0` on the bump commit. `v1.0.0` (`8cbae8a`) and `v1.1.0` (`d313a6e`) are untouched.
 - Pre-tag smoke (device 99c68969): accounts.google.com and login.microsoftonline.com load in Strict and Maximum (web tab confirmed); with a strict CSP (`default-src 'self'; script-src 'self'`) page eval is refused, the scriptlet fallback then runs through `evaluateJavascript` a moment after document start (`set-constant` applied by 1.5 s, 0 page errors, 0 crashes) but NOT before the page's first external script; `mackdex://downloads` clean, Settings → Downloads intact, Data Saver ON → OFF works.
+- **Published:** https://github.com/mayank-sarathe/MackDex-Browser/releases/tag/v1.2.0 (Latest). Asset `MackDex-Browser-v1.2.0.apk`, 14,340,189 bytes, SHA-256 `2f2d7855b55e6361f7e23aabaedd8646154ba95461a8c4860fb48950c78b3104`.
 

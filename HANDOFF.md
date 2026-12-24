@@ -683,9 +683,9 @@ Live public sites only, Redmi Pad Pro 5G, release build, CDP over the built-in D
 - **Share-switch note (MackDex, not edited):** NOT reproduced in this pass. Reported steps: start a share from MackDex, `am force-stop io.github.mackdex.browser`, relaunch, open MackDex's "Let MackDex Browser share the screen" switch and see if it flipped OFF. The browser's logcat showed nothing about it; the switch lives in MackDex, so check how MackDex handles the IPC peer dying.
 - Tests: Debug 521, Release 521, cargo 10, 0 failures. Release APK 14,356,573 B, sha256 aa60583e2f1146f4781de114c7cefcbf5ae82b185338400cf97d873bfe7766f8, `zipalign -c -P 16` OK.
 
-## v1.3.0 candidate pass (not bumped, not tagged)
+## v1.3.0 (versionCode 13000)
 
-Checkpoint: `v1.2.1` is tagged at `2efac1a6c1db511afe86405595dd90d94c18aaf2` (versionName 1.2.1, versionCode 12100, no GitHub release). Everything below sits on `main` after it. Version stays 1.2.1 until reviewed.
+Checkpoint: `v1.2.1` is tagged at `2efac1a6c1db511afe86405595dd90d94c18aaf2` (versionName 1.2.1, versionCode 12100, no GitHub release). Everything below sits on `main` after it and ships as 1.3.0 (versionCode 13000). `applicationId` `io.github.mackdex.browser` and the `io.github.mackdex.*` IPC are unchanged on purpose, so `adb install -r` upgrades in place and MackDex integration keeps working.
 
 - **Rebrand:** launcher/Recents/top bar label `Mack` (`app_name`), `Mack Web Browser` in About, Settings, share text, README, PRIVACY, NOTICE; notification "Mack is sharing your screen". Unchanged on purpose: `applicationId`, Kotlin packages, repo name, `io.github.mackdex.*` IPC/FrameService, and the quoted text of MackDex's own switch ("Let MackDex Browser share the screen"). `adb install -r` kept the open tab, 3 bookmarks, settings and profile.
 - **`mack://` scheme** (`InternalPage.SCHEME`), `mackdex://` still parsed everywhere (`hasInternalScheme`, `canonical`); pages are shown as `mack://...`. Sessions and bookmarks saved with the old scheme open fine.
@@ -697,4 +697,5 @@ Checkpoint: `v1.2.1` is tagged at `2efac1a6c1db511afe86405595dd90d94c18aaf2` (ve
 - **Tab groups:** the strip scrolls to the new group's name pill (`TabStripView`).
 - Tests: Debug 542, Release 542, cargo 10, 0 failures. Release APK 14,408,764 B, sha256 514d3e73624c3f091f6f5a159bfdf328cf08f99416bd4e2c5c57a16f67aeb874, `zipalign -c -P 16` OK.
 - Found while restoring: "Connections per download" was still 16x from the last race; set back to Auto 8x. The new "last chosen folder" persists after a download, so the test left it on Downloads/Mack until a download to Downloads reset it.
+- **Closing live checks on fd80bad:** SAF "Choose another folder..." drove the system picker to `Documents/MackTest`, the grant was persisted (`persisted=0x3`), the 1,048,576 B test file's SHA-256 matched, and after the folder was deleted the dialog fell back to Downloads by itself (the revoked/deleted tree fallback, also covered by `SavePathsTest`). Work Mode pill: a launch with `io.github.mackdex.extra.LAYOUT` (delivered via `onNewIntent`; `referrer` cannot be faked from adb) with desktop sites OFF showed "Desktop sites requested by default"; the switch reloaded the tab, desktop sites went ON, the pill left (`docs/screenshots/v13-work-mode-pill.png`). That launch also stamps `LAST_MACKDEX_LAUNCH_MS`, which only affects Automatic dock lift for a while. Launcher label is `Mack` (`aapt2 dump badging`). A navigation cycle (settings, Start page switch, downloads, example.com, background/resume) logged 0 FATAL and 0 ANR.
 

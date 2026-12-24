@@ -13,6 +13,8 @@ import android.widget.Toast
 class UiSignals(private val context: Context) {
     val ui = Handler(Looper.getMainLooper())
     var refreshStrip: () -> Unit = {}
+    /** The open tabs, their order or their addresses changed: the session should be saved soon. */
+    var sessionChanged: () -> Unit = {}
     var refreshToolbar: (force: Boolean) -> Unit = {}
     var renderPanel: () -> Unit = {}
     var applyLayout: () -> Unit = {}

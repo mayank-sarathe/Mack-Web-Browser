@@ -158,9 +158,21 @@ object ThreadPolicy {
         oldTotal == newTotal && (oldValidator == null || newValidator == null || oldValidator == newValidator)
 }
 
-class HostBackoff {
-    private val map = java.util.concurrent.ConcurrentHashMap<String, Int>()
-    fun limit(host: String, wanted: Int): Int = minOf(wanted, map[host] ?: Int.MAX_VALUE)
-    fun slowDown(host: String, current: Int): Int { val n = ThreadPolicy.backoff(current); map.merge(host, n) { a, b -> minOf(a, b) }; return n }
+/**
+ * Remembers which hosts told us to slow down (429/503) and the connection count they tolerated. The limit expires after [ttlMs]: a server that
+ * throttled once (or a link that was briefly shared with another download) must not hold every later download of that host to one connection until
+ * the app is restarted, which is what an endless limit did.
+ */
+class HostBackoff(private val clock: () -> Long = System::currentTimeMillis, private val ttlMs: Long = TTL_MS) {
+    private class Entry(val limit: Int, val at: Long)
+    private val map = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+    private fun live(host: String): Entry? = map[host]?.takeIf { clock() - it.at < ttlMs }
+    fun limit(host: String, wanted: Int): Int = minOf(wanted, live(host)?.limit ?: Int.MAX_VALUE)
+    fun slowDown(host: String, current: Int): Int {
+        val n = ThreadPolicy.backoff(current)
+        map.compute(host) { _, old -> Entry(minOf(n, old?.takeIf { clock() - it.at < ttlMs }?.limit ?: Int.MAX_VALUE), clock()) }
+        return n
+    }
     fun clear() = map.clear()
+    companion object { const val TTL_MS = 5L * 60 * 1000 }
 }

@@ -101,6 +101,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Second half of construction, after the composition root has closed its cycles. */
     internal fun wire() {
         signals.refreshStrip = { refreshStrip() }
+        signals.sessionChanged = { sessionSaver.touch() }
         signals.refreshToolbar = { force -> refreshToolbar(force) }
         c.badgeSink = { f, fin, n -> toolbar.setDownloads(f, fin, n) }
         signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick() }
@@ -226,7 +227,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     /** Called from Activity.onStop: the process may be killed any time after this. */
-    fun onStop() { model.current?.onPause(); c.engine.flushCookies() }
+    fun onStop() { model.current?.onPause(); c.engine.flushCookies(); sessionSaver.flush() }
+
+    private val sessionSaver by lazy { SaveCoalescer(400, { r, d -> ui.postDelayed(r, d) }, { r -> ui.removeCallbacks(r) }) { c.sessionStore.save() } }
 
     fun onResume() { post { applyLayout(); syncBottomNavVisibility() }; model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
@@ -450,6 +453,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private fun refreshStrip() {
+        sessionSaver.touch()
         toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
         c.strip.clear(); c.verticalTabs.clear()
         if (layoutPrefs.verticalTabs && appliedMode == ChromeMode.DESKTOP) c.verticalTabs.render() else c.strip.render(width)

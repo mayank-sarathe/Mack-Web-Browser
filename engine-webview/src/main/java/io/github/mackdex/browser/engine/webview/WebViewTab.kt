@@ -203,6 +203,7 @@ internal class WebViewTab(
         /** The page's CSP refused eval: run the same script through the embedder instead (a little later, but still ahead of deferred scripts). */
         @android.webkit.JavascriptInterface fun f() {
             val c = lastScriptlets
+            if (c.isNotEmpty()) Log.i("MdxShields", "scriptlet eval refused by the page's CSP; running through the embedder (${c.length} chars)")
             if (c.isNotEmpty() && !destroyed) webView.post { if (!destroyed) webView.evaluateJavascript(c, null) }
         }
     }

@@ -47,3 +47,13 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
         }
     }
 }
+
+/**
+ * Coalesces bursts of "the tabs changed" into one save [delayMs] later, so a tab opened, closed or navigated is on disk within a fraction of a second
+ * (the session used to be written only when the activity paused, so a process killed while in front lost the newest tab). [flush] saves immediately.
+ */
+class SaveCoalescer(private val delayMs: Long, private val post: (Runnable, Long) -> Unit, private val cancel: (Runnable) -> Unit, private val save: () -> Unit) {
+    private val job = Runnable { save() }
+    fun touch() { cancel(job); post(job, delayMs) }
+    fun flush() { cancel(job); save() }
+}

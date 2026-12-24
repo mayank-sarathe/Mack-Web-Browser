@@ -35,7 +35,7 @@ class BrowserTabListener(
     /** SponsorBlock (off by default; the controller does nothing until the user turns it on). */
     val sponsorBlock = SponsorBlockController.of(context)
 
-    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url) }
+    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackdex.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
     override fun onFaviconChanged(tab: EngineTab) { favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }

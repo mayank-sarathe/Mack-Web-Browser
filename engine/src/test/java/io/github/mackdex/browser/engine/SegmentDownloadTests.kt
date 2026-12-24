@@ -84,6 +84,17 @@ class SegmentPlanTest {
         assertEquals(listOf(8, 4, 2, 1, 1), listOf(16, 8, 4, 2, 1).map { ThreadPolicy.backoff(it) })
         val h = HostBackoff(); assertEquals(16, h.limit("a", 16)); h.slowDown("a", 8); assertEquals(4, h.limit("a", 16)); assertEquals(16, h.limit("b", 16))
     }
+
+    @Test fun hostLimitExpiresSoLaterDownloadsGetTheirConnectionsBack() {
+        var now = 0L
+        val h = HostBackoff({ now }, 60_000)
+        h.slowDown("a", 16); h.slowDown("a", 8)
+        assertEquals(4, h.limit("a", 16))
+        now = 59_999; assertEquals(4, h.limit("a", 16))
+        now = 60_000; assertEquals(16, h.limit("a", 16))
+        // a fresh throttle after expiry starts from the connection count in use then, not from the stale limit
+        assertEquals(8, h.slowDown("a", 16)); assertEquals(8, h.limit("a", 16))
+    }
     @Test fun refreshAcceptsOnlyTheSameFile() {
         assertTrue(ThreadPolicy.sameFile(100, "\"a\"", 100, "\"a\"")); assertTrue(ThreadPolicy.sameFile(100, null, 100, "\"z\""))
         assertFalse(ThreadPolicy.sameFile(100, "\"a\"", 100, "\"b\"")); assertFalse(ThreadPolicy.sameFile(100, null, 101, null))

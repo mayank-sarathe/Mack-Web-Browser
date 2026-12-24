@@ -213,6 +213,9 @@
 
             <div class="bookmark-sidebar-header">
                 <h2 id="bookmarksHeading">Bookmarks</h2>
+                <span id="mdxBmCount" class="mdx-bm-count" aria-label="Bookmarks saved">0</span>
+                <button type="button" id="mdxBmAdd" class="mdx-bm-ib" aria-label="Add bookmark" title="Add bookmark"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg></button>
+                <button type="button" id="mdxBmClose" class="mdx-bm-ib" aria-label="Close bookmarks" title="Close"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7 2.9 18.3 9.2 12 2.9 5.7 4.3 4.3l6.3 6.3 6.3-6.3z"/></svg></button>
             </div>
             <div class="bookmark-search-container">
                 <div class="bookmark-search-field">
@@ -340,6 +343,12 @@
                 </div>
             </div>
             <ul id="bookmarkList"></ul>
+            <div id="mdxBmEmpty" class="mdx-bm-empty" hidden>
+                <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2m0 15-5-2.2L7 18V5h10z"/></svg>
+                <b>No bookmarks yet</b><span>Save pages you want to come back to.</span>
+                <button type="button" id="mdxBmEmptyAdd">Add bookmark</button>
+            </div>
+            <div class="mdx-bm-foot"><button type="button" id="mdxBmManage">Manage all bookmarks <span aria-hidden="true">→</span></button></div>
 
             <!-- Per-bookmark / per-folder options menu -->
             <div id="bookmarkItemMenu" class="bookmark-menu bookmark-item-menu" role="menu">
@@ -409,6 +418,14 @@
                         <use href="#bmi-delete"></use>
                     </svg>
                     <span id="clearAllRead">Clear all read</span>
+                </button>
+                <button class="bookmark-menu-item bm-action-bookmark" type="button" role="menuitem" data-action="openTab">
+                    <svg class="bm-icon" viewBox="0 0 52 52" aria-hidden="true"><use href="#bmi-search"></use></svg>
+                    <span>Open in new tab</span>
+                </button>
+                <button class="bookmark-menu-item bm-action-bookmark" type="button" role="menuitem" data-action="copyUrl">
+                    <svg class="bm-icon" viewBox="0 0 52 52" aria-hidden="true"><use href="#bmi-edit"></use></svg>
+                    <span>Copy URL</span>
                 </button>
                 <button class="bookmark-menu-item bm-action-bookmark" type="button" role="menuitem" data-action="edit">
                     <svg class="bm-icon" viewBox="0 0 52 52" aria-hidden="true">
@@ -551,6 +568,7 @@
 
     <!----------------------- Google App Menu Setup Starting ----------------------->
     <!-- 9 Dot Icon -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="mdxGoogleGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset=".38" stop-color="#EA4335"/><stop offset=".7" stop-color="#FBBC04"/><stop offset="1" stop-color="#34A853"/></linearGradient></defs></svg>
     <div class="googleAppsCont" id="googleAppsCont">
         <svg class="dot-icon" xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24">
             <path
@@ -1436,9 +1454,6 @@
                 </svg>
             </div>
             <!-- ---end of rounder--- -->
-            <div class="topDiv">
-                <h1>Material You New Tab</h1>
-            </div>
             <div class="optCont" id="optCont">
                 <div class="page" id="overviewPage">
                     <div class="toggleTextsCont">

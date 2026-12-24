@@ -545,6 +545,18 @@ bookmarkItemMenu.addEventListener("click", async function (event) {
                 }
             }
             break;
+        case "openTab":
+            if (node.url) chrome.tabs.create({ url: node.url });
+            break;
+        case "copyUrl":
+            if (node.url) {
+                try { await navigator.clipboard.writeText(node.url); }
+                catch (e) {
+                    const t = document.createElement("textarea"); t.value = node.url; t.style.cssText = "position:fixed;opacity:0";
+                    document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e2) { /* clipboard blocked */ } t.remove();
+                }
+            }
+            break;
         case "edit":
             openBookmarkModal("edit", node);
             break;
@@ -1025,7 +1037,8 @@ editBookmarkURL.addEventListener("change", function () {
 bookmarkButton.addEventListener("click", function () {
     toggleBookmarkSidebar();
     bookmarkSearchClearButton.click();
-    bookmarkSearch.focus();
+    // a touch screen keeps its keyboard down until the search field is tapped
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) bookmarkSearch.focus();
 });
 
 bookmarkViewGrid.addEventListener("click", function () {

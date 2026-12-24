@@ -19,10 +19,12 @@ class MaterialYouBridge(
     private val ui: android.os.Handler,
     private val bookmarksChanged: () -> Unit,
     private val newTab: NewTabController,
+    private val openBookmarksPage: () -> Unit = {},
 ) {
     fun handle(tab: EngineTab, message: String): Boolean {
         when {
             message == "my" -> newTab.pushMy(tab)
+            message == "page:bookmarks" -> openBookmarksPage() // the sidebar's "Manage all bookmarks" link (mack://bookmarks)
             message.startsWith("engine:set:") -> {
                 val id = message.removePrefix("engine:set:")
                 if (search.all().any { it.id == id }) search.defaultId = id

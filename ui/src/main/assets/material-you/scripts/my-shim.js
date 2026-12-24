@@ -9,6 +9,7 @@
     function send(m) { try { if (H) H.postMessage(m); } catch (e) { /* page keeps working without the browser */ } }
 
     // The Search With chips are gone: the dropdown inside the search bar is the only engine switch.
+    try { if (localStorage.getItem("shortcutAmount") === null) localStorage.setItem("shortcutAmount", "0"); /* no stock presets: the browser list decides */ } catch (e) { /* storage blocked */ }
     try { localStorage.setItem("showShortcutSwitch", "true"); localStorage.setItem("chrome-footer-toast-shown", "true"); } // no Chrome-only banner
     catch (e) { /* storage blocked */ }
 
@@ -20,6 +21,15 @@
         try { if (localStorage.getItem("mackdexMyInit") === null) { Object.keys(d).forEach(function (k) { if (localStorage.getItem(k) === null) localStorage.setItem(k, d[k]); }); localStorage.setItem("mackdexMyInit", "1"); } }
         catch (e) { /* storage blocked */ }
     })();
+
+    // v2.0.1: the Bookmarks sidebar starts as a clean folder tree (list view, folder counts, no Recent / Favorites blocks); changes made later are kept.
+    try {
+        if (localStorage.getItem("mackdexBmInit2") === null) {
+            localStorage.setItem("bookmarkGridCheckboxState", "unchecked"); localStorage.setItem("bookmarkShowFolderCountCheckboxState", "checked");
+            localStorage.setItem("bookmarkShowRecentCheckboxState", "unchecked"); localStorage.setItem("bookmarkShowFavoritesCheckboxState", "unchecked");
+            localStorage.setItem("mackdexBmInit2", "1");
+        }
+    } catch (e) { /* storage blocked */ }
 
     // ---- request/reply plumbing ----
     var listeners = [];
@@ -115,20 +125,18 @@
         return "";
     };
 
-    // ---- Classic / Material You switch at the top of the page's Customize menu ----
+    // ---- Classic / Material You switch: the compact sticky header of the page's Customize menu ----
     document.addEventListener("DOMContentLoaded", function () {
         var cont = document.querySelector(".menuBar .menuCont");
         if (!cont) return;
         var bar = document.createElement("div");
-        bar.id = "mackdexLayoutSwitch";
-        bar.innerHTML = '<button type="button" data-k="off">Classic</button><button type="button" data-k="on" class="on">Material You</button>';
-        bar.style.cssText = "display:flex;gap:8px;margin:12px 16px 4px";
-        Array.prototype.forEach.call(bar.querySelectorAll("button"), function (b) {
-            var on = b.className === "on";
-            b.style.cssText = "flex:1;padding:10px 12px;border-radius:14px;border:0;font:inherit;cursor:pointer;" +
-                (on ? "background:var(--darkColor-blue,#3b6fd8);color:#fff;" : "background:transparent;color:inherit;outline:1px solid rgba(128,128,128,.4);");
+        bar.id = "mackdexLayoutSwitch"; bar.className = "mdx-head";
+        bar.innerHTML = '<div class="mdx-seg mdx-seg2" role="radiogroup" aria-label="Start page"><button type="button" role="radio" aria-checked="false" data-k="off">Classic</button>' +
+            '<button type="button" role="radio" aria-checked="true" data-k="on" class="on">Material You</button></div><button type="button" class="mdx-x" aria-label="Close customize">\u00d7</button>';
+        Array.prototype.forEach.call(bar.querySelectorAll(".mdx-seg button"), function (b) {
             b.onclick = function () { send("my:" + b.getAttribute("data-k")); };
         });
+        bar.querySelector(".mdx-x").onclick = function () { var m = document.getElementById("menuButton"); if (m) m.click(); };
         cont.insertBefore(bar, cont.firstChild);
     });
 })();

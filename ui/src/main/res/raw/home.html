@@ -72,7 +72,7 @@
   .sw i{display:block;width:46px;height:46px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px var(--line)}
   .sw button.on i{border-color:var(--card);box-shadow:0 0 0 3px var(--acc)}
   .bgo{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .bgo button{height:64px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:11.5px;font-weight:600;padding:0}
+  .bgo button{box-sizing:border-box;min-width:0;overflow-wrap:anywhere;line-height:1.2;min-height:48px;height:56px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:11.5px;font-weight:600;padding:0}
   #styles button,#bars button{height:44px}
   .bgo button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
   .gr{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:10px}
@@ -173,7 +173,7 @@
   <h2>Appearance &amp; New Tab <button type="button" id="dclose" aria-label="Close">&#x2715;</button></h2>
   <h4>Start Page layout</h4>
   <div class="bgo" id="mys"><button type="button" data-k="off">Classic</button><button type="button" data-k="on">Material You</button></div>
-  <h4>Theme</h4>
+  <h4>Mack theme</h4>
   <div class="bgo" id="modes"><button type="button" data-m="system">System</button><button type="button" data-m="light">Light</button><button type="button" data-m="dark">Dark</button></div>
   <h4>Layout style</h4>
   <div class="bgo" id="styles"><button type="button" data-k="AUTO">Automatic</button><button type="button" data-k="MACOS">macOS</button><button type="button" data-k="WIN11">Windows 11</button><button type="button" data-k="WIN10">Windows 10</button><button type="button" data-k="CHROMEOS">ChromeOS</button></div>
@@ -182,8 +182,8 @@
   <div class="bgo" id="abars"><button type="button" data-k="SPLIT">Split</button><button type="button" data-k="BOTTOM">Bottom</button><button type="button" data-k="TOP">Top</button></div>
   <h4>Bookmarks bar</h4>
   <div class="bgo" id="bars"><button type="button" data-k="ALWAYS">Always show</button><button type="button" data-k="NEW_TAB">Only on New Tab</button><button type="button" data-k="HIDE">Hide</button></div>
-  <h4>Color theme</h4><div class="sw" id="sw"></div>
   <h4>New Tab background</h4>
+  <div class="note" style="font-size:12px;opacity:.7;margin:-4px 2px 8px">Classic start page only</div>
   <div class="bgo"><button type="button" id="bgc">Clean surface</button><button type="button" id="bgg">Soft gradients</button><button type="button" id="bgi">Custom image</button></div>
   <div class="gr" id="gr" style="display:none"></div>
   <div class="row2" id="imgrow" style="display:none"><button type="button" id="pick">Choose picture</button><button type="button" class="alt" id="reset">Reset</button></div>
@@ -249,10 +249,6 @@
   (function(){var t=document.getElementById('tip'),k='mdxtip';try{if(localStorage.getItem(k)==='1')t.style.display='none'}catch(x){} document.getElementById('tipx').onclick=function(){t.style.display='none';try{localStorage.setItem(k,'1')}catch(x){}}})();
   function applyNT(n){
     if(!n) return; NT=n; phone(); myApply(n.my); privacy(n.privacy); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
-    var sw=document.getElementById('sw'); sw.innerHTML='';
-    (n.palettes||[]).forEach(function(p){var bt=document.createElement('button');bt.type='button';bt.className=(n.palette&&n.palette.id===p.id)?'on':'';
-      var i=document.createElement('i');i.style.background='linear-gradient(135deg,'+p.a+' 50%,'+p.b+' 50%)';bt.appendChild(i);bt.appendChild(document.createTextNode(p.name.split(' ')[0]));
-      bt.onclick=function(){b.postMessage('palette:'+p.id)};sw.appendChild(bt)});
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.className=(x.getAttribute('data-m').toUpperCase()===n.mode)?'on':''});
     [['styles','style','style:'],['bars','bar','bar:'],['abars','abar','abar:']].forEach(function(g){Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){x.className=(x.getAttribute('data-k')===n[g[1]])?'on':''})});
     (function(){var ab=document.getElementById('abars'),nt=document.getElementById('abnote'),t=n.touch!==false;ab.style.opacity=t?'':'.4';ab.style.pointerEvents=t?'':'none';nt.style.display=t?'none':'block'})();

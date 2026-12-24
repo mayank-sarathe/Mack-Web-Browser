@@ -203,6 +203,8 @@
         var out = []; for (var i = 0; i < n; i++) out.push([ls("shortcutName" + i) || "", ls("shortcutURL" + i) || ""]);
         return out;
     }
+    // the stock placeholder entry of the upstream page (its GitHub address) never reaches the profile
+    function isPlaceholder(p) { return /prem-k-r\/MaterialYouNewTab/i.test(String(p[1] || "")); }
     function hashOf(list) { return list ? JSON.stringify(list) : "null"; }
     function writeShortcuts(list) {
         sc.muted = true;
@@ -220,7 +222,7 @@
     function pushShortcuts() {
         var list = readShortcuts(); if (!list) return;
         sc.rendered = hashOf(list);
-        send("sc:" + JSON.stringify({ op: "set", list: list.map(function (p) { return { name: p[0], url: p[1] }; }) }));
+        send("sc:" + JSON.stringify({ op: "set", list: list.filter(function (p) { return !isPlaceholder(p); }).map(function (p) { return { name: p[0], url: p[1] }; }) }));
     }
     try {
         var origSet = Storage.prototype.setItem, origDel = Storage.prototype.removeItem;
@@ -269,94 +271,128 @@
         if (b && ev.isTrusted) { lset("mdxModeSeen", b.dataset.theme); send("mode:" + ({ light: "LIGHT", dark: "DARK" }[b.dataset.theme] || "SYSTEM")); }
     }, true);
 
-    // ------------------------------------------------------------------ Customize: show or hide the two cards
+    // ------------------------------------------------------------------ Customize sidebar: cards of uniform rows; the Classic settings mirrored through the same bridge messages
+    var mirror = { built: false };
+    function seg(key, opts) {
+        return '<div class="mdx-seg' + (opts.length > 3 ? " mdx-wrap" : "") + '" role="radiogroup" data-key="' + key + '">' + opts.map(function (o) {
+            return '<button type="button" role="radio" aria-checked="false" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>';
+        }).join("") + '</div>';
+    }
+    function srow(key, title, sub, opts) {
+        return '<div class="mdx-row"><div class="mdx-rl"><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : "") + '</div>' + seg(key, opts) + '</div>';
+    }
+    function trow(id, title, info) {
+        return '<div class="mdx-trow"><div class="mdx-rl"><b>' + title + '</b><span>' + info + '</span></div><label class="switch"><input id="' + id + '" type="checkbox" aria-label="' + esc(title) + '"><span class="toggle"></span></label></div>';
+    }
     function buildCustomize() {
-        var host = document.querySelector(".toggleTextsCont"); if (!host || $("mdxSection")) return;
-        var sec = h("div", "section expanded", "");
-        sec.id = "mdxSection";
-        sec.innerHTML = '<div class="sectionOuter"><div class="sectionHeader" role="button"><span class="sectionTitle">Mack</span><span class="sectionChevron"></span></div><div class="sectionInner">' +
-            row("mdxStatsToggle", "Privacy Stats", "Show the card and Shields blob") + row("mdxEyeToggle", "Show numbers", "Off hides the counts behind dots") + row("mdxMeetToggle", "Meetings", "Show Join with a link and meeting services") + "</div></div>";
-        host.insertBefore(sec, host.firstChild);
-        buildMirror(host);
-        sec.querySelector(".sectionHeader").onclick = function () { sec.classList.toggle("expanded"); };
+        var host = document.querySelector(".toggleTextsCont"); if (!host || $("mdxCards")) return;
+        var wrap = h("div", "mdx-cards", "");
+        wrap.id = "mdxCards";
+        wrap.innerHTML =
+            '<section class="mdx-card" id="mdxThemeSection" aria-label="Appearance"><h3 class="mdx-ct">Appearance</h3>' +
+            srow("mode", "Mack theme", null, [["SYSTEM", "System"], ["LIGHT", "Light"], ["DARK", "Dark"]]) +
+            srow("bgKind", "New Tab background", "Classic start page only", [["CLEAN", "Clean"], ["GRADIENT", "Gradients"], ["IMAGE", "Image"]]) + '</section>' +
+            '<section class="mdx-card" id="mdxLayoutSection" aria-label="Layout"><h3 class="mdx-ct">Layout</h3>' +
+            srow("style", "Layout style", null, [["AUTO", "Auto"], ["MACOS", "macOS"], ["WIN11", "Win 11"], ["WIN10", "Win 10"], ["CHROMEOS", "ChromeOS"]]) +
+            srow("abar", "Address bar position", null, [["SPLIT", "Split"], ["BOTTOM", "Bottom"], ["TOP", "Top"]]) +
+            srow("bar", "Bookmarks bar", null, [["ALWAYS", "Always"], ["NEW_TAB", "New Tab"], ["HIDE", "Hide"]]) + '</section>' +
+            '<section class="mdx-card" id="mdxSection" aria-label="Mack"><h3 class="mdx-ct">Mack</h3>' +
+            trow("mdxStatsToggle", "Privacy Stats", "Show the card and Shields blob") + trow("mdxEyeToggle", "Show numbers", "Off hides the counts behind dots") +
+            trow("mdxMeetToggle", "Meetings", "Show Join with a link and meeting services") + '</section>';
+        host.insertBefore(wrap, host.firstChild);
+        wrap.querySelectorAll(".mdx-seg button").forEach(function (b) {
+            b.onclick = function () {
+                var k = b.parentNode.getAttribute("data-key"), v = b.getAttribute("data-v");
+                if (k === "mode") send("mode:" + v);
+                else if (k === "bgKind") send(v === "CLEAN" ? "bg:clean" : v === "IMAGE" ? "bg:image" : "bg:grad:0");
+                else send({ style: "style:", abar: "abar:", bar: "bar:" }[k] + v);
+                paintSeg(b.parentNode, v);
+            };
+        });
+        wrap.querySelectorAll(".mdx-trow").forEach(function (r) { // the whole row (56 px tall) is the touch target, not only the 34 px switch
+            r.addEventListener("click", function (ev) { if (ev.target.closest(".switch")) return; var i = r.querySelector("input"); if (i) i.click(); });
+        });
         $("mdxStatsToggle").onchange = function () { lset("mdxStatsHidden", this.checked ? "0" : "1"); document.body.classList.toggle("mdx-no-stats", !this.checked); };
         $("mdxEyeToggle").onchange = function () { send("privacy:" + (this.checked ? "show" : "hide")); };
         $("mdxMeetToggle").onchange = function () { send("meetings:" + (this.checked ? "show" : "hide")); };
-        function row(id, title, info) {
-            return '<div class="ttcont"><div class="texts"><div class="bigText">' + title + '</div><div class="infoText">' + info + '</div></div><label class="switch"><input id="' + id + '" type="checkbox"><span class="toggle"></span></label></div>';
-        }
-    }
-
-
-    // ------------------------------------------------------------------ Customize: the Classic Customize settings, mirrored (same stores, written through the same bridge messages)
-    var mirror = { built: false };
-    function card(id, title, inner, open) {
-        var sec = h("div", "section mdx-mirror" + (open ? " expanded" : ""), "");
-        sec.id = id;
-        sec.innerHTML = '<div class="sectionOuter"><div class="sectionHeader" role="button" tabindex="0" aria-expanded="' + (open ? "true" : "false") + '"><span class="sectionTitle">' + title + '</span><span class="sectionChevron"></span></div><div class="sectionInner"><div class="innerSurface">' + inner + '</div></div></div>';
-        var head = sec.querySelector(".sectionHeader");
-        var tog = function () { sec.classList.toggle("expanded"); head.setAttribute("aria-expanded", String(sec.classList.contains("expanded"))); };
-        head.onclick = tog; head.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); tog(); } };
-        return sec;
-    }
-    function seg(key, label, opts) {
-        return '<div class="mdx-mrow"><div class="bigText">' + label + '</div><div class="mdx-seg" role="group" data-key="' + key + '" aria-label="' + esc(label) + '">' +
-            opts.map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join("") + '</div></div>';
-    }
-    function buildMirror(host) {
-        if (mirror.built || $("mdxLayoutSection")) return;
         mirror.built = true;
-        var appearance = card("mdxThemeSection", "Appearance &amp; Theme",
-            seg("mode", "Mack theme", [["SYSTEM", "System"], ["LIGHT", "Light"], ["DARK", "Dark"]]) +
-            '<div class="mdx-mrow"><div class="bigText">Color theme</div><div class="mdx-seg mdx-pal" role="group" data-key="palette" aria-label="Color theme"></div></div>' +
-            seg("bgKind", "Classic New Tab background", [["CLEAN", "Clean"], ["GRADIENT", "Gradients"], ["IMAGE", "Image"]]), false);
-        var layout = card("mdxLayoutSection", "Start Page &amp; Layout",
-            seg("my", "Start Page", [["off", "Classic"], ["on", "Material You"]]) +
-            seg("style", "Layout style", [["AUTO", "Auto"], ["MACOS", "macOS"], ["WIN11", "Win 11"], ["WIN10", "Win 10"], ["CHROMEOS", "ChromeOS"]]) +
-            seg("abar", "Address bar (phone layout)", [["SPLIT", "Split"], ["BOTTOM", "Bottom"], ["TOP", "Top"]]) +
-            seg("bar", "Bookmarks bar", [["ALWAYS", "Always"], ["NEW_TAB", "New Tab"], ["HIDE", "Hide"]]), false);
-        var content = card("mdxContentSection", "Content &amp; Widgets",
-            '<div class="mdx-mrow"><div class="bigText">Shortcuts</div><div class="infoText">Shared with the Classic Start Page</div><button type="button" class="mdx-mbtn" id="mdxEditShortcuts">Edit shortcuts</button></div>', false);
-        // order: Appearance & Theme, Start Page & Layout, Mack, Content & Widgets, then the upstream sections
-        var mack = $("mdxSection");
-        host.insertBefore(appearance, host.firstChild); host.insertBefore(layout, appearance.nextSibling);
-        if (mack) host.insertBefore(mack, layout.nextSibling);
-        host.insertBefore(content, (mack || layout).nextSibling);
-        [appearance, layout].forEach(function (c) {
-            c.querySelectorAll(".mdx-seg:not(.mdx-pal) button").forEach(function (b) {
-                b.onclick = function () {
-                    var k = b.parentNode.getAttribute("data-key"), v = b.getAttribute("data-v");
-                    if (k === "mode") { send("mode:" + v); }
-                    else if (k === "bgKind") { send(v === "CLEAN" ? "bg:clean" : v === "IMAGE" ? "bg:image" : "bg:grad:0"); }
-                    else send({ my: "my:", style: "style:", abar: "abar:", bar: "bar:" }[k] + v);
-                    var sib = b.parentNode.querySelectorAll("button"); for (var i = 0; i < sib.length; i++) sib[i].classList.toggle("on", sib[i] === b);
-                };
-            });
-        });
-        $("mdxEditShortcuts").onclick = function () { var e = $("shortcutEditButton"); if (e) e.click(); };
+    }
+    function paintSeg(g, v) {
+        g.querySelectorAll("button").forEach(function (b) { var on = b.getAttribute("data-v") === v; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
     }
     function renderMirror(c) {
         if (!c || !mirror.built) return;
-        var vals = { mode: c.mode, style: c.style, bar: c.bar, abar: c.abar, bgKind: c.bgKind, my: c.my ? "on" : "off" };
-        document.querySelectorAll(".mdx-mirror .mdx-seg:not(.mdx-pal)").forEach(function (g) {
-            var v = vals[g.getAttribute("data-key")];
-            g.querySelectorAll("button").forEach(function (b) { var on = b.getAttribute("data-v") === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
-        });
-        var ab = document.querySelector('.mdx-seg[data-key="abar"]'); if (ab) ab.classList.toggle("mdx-dim", c.touch === false);
-        var pal = document.querySelector(".mdx-pal");
-        if (pal) {
-            var sig = JSON.stringify([c.paletteId, (c.palettes || []).map(function (p) { return p.id + p.a + p.b; })]);
-            if (pal.getAttribute("data-sig") !== sig) {
-                pal.setAttribute("data-sig", sig); pal.innerHTML = "";
-                (c.palettes || []).forEach(function (p) {
-                    var b = h("button", p.id === c.paletteId ? "on" : "", '<i style="background:linear-gradient(135deg,' + esc(p.a) + " 50%," + esc(p.b) + ' 50%)"></i>' + esc(String(p.name).split(" ")[0]));
-                    b.type = "button"; b.setAttribute("aria-pressed", String(p.id === c.paletteId));
-                    b.onclick = function () { send("palette:" + p.id); };
-                    pal.appendChild(b);
-                });
-            }
-        }
+        var vals = { mode: c.mode, style: c.style, bar: c.bar, abar: c.abar, bgKind: c.bgKind };
+        document.querySelectorAll("#mdxCards .mdx-seg").forEach(function (g) { paintSeg(g, vals[g.getAttribute("data-key")]); });
+        var ab = document.querySelector('#mdxCards .mdx-seg[data-key="abar"]'); if (ab) ab.classList.toggle("mdx-dim", c.touch === false);
     }
+
+    // The page darkens by inverting the whole document: mark when that filter is on, so images can cancel it and keep their true colours.
+    (function () {
+        var root = document.documentElement;
+        function mark() { var on = /invert/.test(getComputedStyle(root).filter || ""); if (root.classList.contains("mdx-inv") !== on) root.classList.toggle("mdx-inv", on); }
+        setInterval(mark, 400); mark();
+    })();
+
+    // ------------------------------------------------------------------ Bookmarks sidebar: count, add / close, folder counts, letter tiles, empty state, footer link
+    function bookmarksSidebar() {
+        var list = $("bookmarkList"); if (!list || bookmarksSidebar.done) return; bookmarksSidebar.done = true;
+        var on = function (id, fn) { var e = $(id); if (e) e.addEventListener("click", fn); };
+        on("mdxBmAdd", function () { var a = $("bookmarkMenuAdd"); if (a) a.click(); });
+        on("mdxBmEmptyAdd", function () { var a = $("bookmarkMenuAdd"); if (a) a.click(); });
+        on("mdxBmClose", function () { var b = $("bookmarkButton"); if (b) b.click(); });
+        on("mdxBmManage", function () { send("page:bookmarks"); });
+        var queued = false;
+        function refresh() {
+            queued = false;
+            var items = list.querySelectorAll("li[data-url]"), seen = {}, n = 0;
+            items.forEach(function (li) { var u = li.getAttribute("data-url"); if (!seen[u]) { seen[u] = 1; n++; } });
+            var c = $("mdxBmCount"); if (c) c.textContent = String(n);
+            var empty = $("mdxBmEmpty"); if (empty) empty.hidden = n > 0;
+            document.getElementById("bookmarkSidebar").classList.toggle("mdx-bm-none", n === 0);
+            list.querySelectorAll("li[data-url] > a").forEach(function (a) {
+                var img = a.querySelector("img.favicon"); if (!img) return;
+                var fallback = /offline\.svg/.test(img.getAttribute("src") || "");
+                var tile = a.querySelector(".mdx-letter");
+                if (fallback && !tile) {
+                    var t = a.parentNode.getAttribute("data-title") || a.parentNode.getAttribute("data-url") || "?", u = a.parentNode.getAttribute("data-url") || "", hue = 0;
+                    for (var i = 0; i < u.length; i++) hue = (hue * 31 + u.charCodeAt(i)) % 360;
+                    tile = h("span", "mdx-letter", ""); tile.textContent = (t.replace(/^[^A-Za-z0-9]+/, "").charAt(0) || "\u25cf").toUpperCase(); tile.style.setProperty("--h", String(hue));
+                    a.insertBefore(tile, img);
+                }
+                if (tile) tile.hidden = !fallback;
+                img.classList.toggle("mdx-fb", fallback);
+            });
+        }
+        new MutationObserver(function () { if (!queued) { queued = true; requestAnimationFrame(refresh); } }).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+        refresh();
+    }
+
+    // ------------------------------------------------------------------ Shortcuts are only ever created by Save in this form (taps, scrolls, Cancel and outside taps create nothing)
+    function addShortcutDialog() {
+        if ($("mdxShortcutDlg")) return;
+        var d = h("div", "mdx-dlg", '<form class="mdx-dlgbox" novalidate role="dialog" aria-modal="true" aria-label="Add shortcut"><h3>Add shortcut</h3>' +
+            '<input type="text" name="n" placeholder="Name" maxlength="40" autocomplete="off"><input type="text" name="u" inputmode="url" placeholder="Address, for example example.com" autocomplete="off" autocapitalize="off">' +
+            '<div class="mdx-dlgerr" role="alert"></div><div class="mdx-dlgbtns"><button type="button" class="mdx-cancel">Cancel</button><button type="submit" class="mdx-save">Save</button></div></form>');
+        d.id = "mdxShortcutDlg";
+        var f = d.firstChild, close = function () { d.remove(); };
+        d.addEventListener("click", function (ev) { if (ev.target === d) close(); });
+        f.querySelector(".mdx-cancel").onclick = close;
+        f.onsubmit = function (ev) {
+            ev.preventDefault();
+            var u = f.u.value.trim(), n = f.n.value.trim();
+            if (!u || /\s/.test(u) || (u.indexOf(".") < 1 && !/^https?:\/\//i.test(u))) { f.querySelector(".mdx-dlgerr").textContent = "Enter a web address, for example example.com"; return; }
+            if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
+            if (!/^https?:/i.test(u)) { f.querySelector(".mdx-dlgerr").textContent = "Only http and https addresses"; return; }
+            close();
+            if (typeof globalThis.addNewShortcut === "function") globalThis.addNewShortcut(n || u.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0], u);
+        };
+        document.body.appendChild(d); f.n.focus();
+    }
+    document.addEventListener("click", function (ev) {
+        var b = ev.target.closest && ev.target.closest("#newShortcutButton");
+        if (b) { ev.preventDefault(); ev.stopImmediatePropagation(); addShortcutDialog(); }
+    }, true);
 
     // ------------------------------------------------------------------ apply a state
     function apply(s) {
@@ -376,7 +412,7 @@
         if (m.type === "my") apply(m);
         else if (m.type === "newtab") send("my"); // Classic-state change (palette, mode, privacy): ask for the full state
     });
-    buildStats(); buildCustomize();
+    buildStats(); buildCustomize(); bookmarksSidebar();
     send("my");
     document.addEventListener("visibilitychange", function () { if (!document.hidden) send("my"); });
     window.addEventListener("focus", function () { send("my"); });
@@ -485,7 +521,8 @@
         function tick() {
             raf = 0;
             var tile = document.querySelector('.mdx-tile[aria-label="Google Meet"] .mdx-ico img'), strip = document.querySelector(".mdx-tiles");
-            if (!tile || !strip || !dark() || document.hidden || covered(tile.getBoundingClientRect())) { release(); }
+            var bs = $("bookmarkSidebar");
+            if (!tile || !strip || !dark() || document.hidden || (bs && bs.classList.contains("open")) || covered(tile.getBoundingClientRect())) { release(); }
             else {
                 var r = tile.getBoundingClientRect(), c = strip.getBoundingClientRect();
                 var l = Math.max(r.left, c.left), t = Math.max(r.top, c.top), rr = Math.min(r.right, c.right), bb = Math.min(r.bottom, c.bottom);

@@ -84,8 +84,6 @@ body.mdx-no-meet #mackdexMeetingsSlot { display: none; }
 .mdx-tile:hover .mdx-ico, .mdx-tile:focus-visible .mdx-ico { transform: scale(1.08); } .mdx-tile:focus-visible { outline: none; }
 .mdx-ico img { width: 30px; height: 30px; object-fit: contain; border-radius: 8px; }
 .mdx-ico i { width: 100%; height: 100%; display: grid; place-items: center; font-style: normal; font-weight: 600; background: var(--mdx-seal-fill); color: #fff; }
-body.mdx-adaptive .mdx-ico { background: var(--mdx-seal-fill); box-shadow: none; }
-body.mdx-adaptive .mdx-ico img { width: 70.71%; height: 70.71%; filter: grayscale(1); mix-blend-mode: screen; }
 .mdx-lab { font-size: 12px; line-height: 1.2; text-align: center; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- search engine dropdown fed by the browser ---- */
@@ -328,16 +326,125 @@ body[data-bg="wallpaper"][sysTheme="systemDark"]:has(.menuBar .themeSegment[data
     .mdx-add-sc a { width: var(--shortcut-size, 44px) !important; height: var(--shortcut-size, 44px) !important; }
 }
 
-/* Customize: mirrored Classic settings (use the page's own colour variables, so Light and the Dark invert filter both stay readable) */
-.mdx-mirror .innerSurface { padding: 6px 12px 10px; }
-.mdx-mrow { padding: 12px 2px 8px; }
-.mdx-mrow + .mdx-mrow { border-top: 1px solid color-mix(in srgb, var(--textColorDark-blue) 12%, transparent); }
-.mdx-mrow .bigText { margin-bottom: 8px; }
-.mdx-mrow .infoText { margin: -4px 0 8px; }
-.mdx-seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 22px; background: color-mix(in srgb, var(--accentLightTint-blue) 60%, var(--bg-color-blue)); }
-.mdx-seg button { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 18px; background: transparent; color: var(--textColorDark-blue); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; }
-.mdx-seg button.on { background: #ffffffe6; color: #1b1b1f; font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
+/* ---------------------------------------------------------------- Customize sidebar: one calm card system ---------------------------------------------------------------- */
+#menuBar .menuCont { display: flex; flex-direction: column; box-sizing: border-box; border-start-start-radius: 20px; border-end-start-radius: 20px; width: min(400px, 100vw); box-shadow: -8px 0 32px rgba(0,0,0,.18); border-inline-start: 1px solid color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); overflow: hidden; }
+#menuBar .menuCont .topRounder { display: none; }
+#menuBar .menuCont .optCont { flex: 1 1 0; min-height: 0; height: auto !important; box-sizing: border-box; position: relative; overflow-x: hidden; overscroll-behavior: contain; }
+#menuBar .menuCont .optCont .page { box-sizing: border-box; padding: 4px 16px 24px; position: static; width: 100%; }
+.mdx-head { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 12px 16px 10px; box-sizing: border-box; background: var(--accentLightTint-blue); border-bottom: 1px solid color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); position: relative; z-index: 2; }
+.mdx-head .mdx-seg { flex: 1 1 auto; }
+.mdx-x { flex: 0 0 44px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--textColorDark-blue); font-size: 26px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.mdx-x:hover, .mdx-x:focus-visible { background: color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); outline: none; }
+.mdx-cards { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 12px; }
+.mdx-card { box-sizing: border-box; border-radius: 18px; background: var(--bg-color-blue); border: 1px solid color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); padding: 6px 16px 4px; min-width: 0; }
+.mdx-ct { margin: 0; padding: 12px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--textColorDark-blue) 62%, transparent); }
+.mdx-row, .mdx-trow { box-sizing: border-box; padding: 12px 0; min-width: 0; }
+.mdx-row + .mdx-row, .mdx-row + .mdx-trow, .mdx-trow + .mdx-trow, .mdx-ct + .mdx-row + .mdx-row { border-top: 1px solid color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); }
+.mdx-row { display: flex; flex-direction: column; gap: 10px; }
+.mdx-trow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.mdx-rl { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.mdx-rl b { font-size: 15px; font-weight: 600; color: var(--textColorDark-blue); line-height: 1.25; }
+.mdx-rl span { font-size: 12.5px; line-height: 1.3; color: color-mix(in srgb, var(--textColorDark-blue) 66%, transparent); }
+.mdx-trow .switch { flex: 0 0 auto; margin: 0; }
+.mdx-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; box-sizing: border-box; width: 100%; min-width: 0; background: color-mix(in srgb, var(--accentLightTint-blue) 70%, var(--bg-color-blue)); }
+.mdx-seg button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 6px 4px; border: 0; border-radius: 999px; background: transparent; color: var(--textColorDark-blue); font: inherit; font-size: 13px; line-height: 1.1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere; white-space: normal; transition: background .15s, color .15s; }
+.mdx-seg button.on { background: var(--darkColor-blue); color: #fff; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
 .mdx-seg button:focus-visible { outline: 2px solid var(--darkColor-blue); outline-offset: 1px; }
-.mdx-seg i { width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.mdx-seg.mdx-wrap { flex-wrap: wrap; border-radius: 22px; }
+.mdx-seg.mdx-wrap button { flex: 1 1 28%; }
 .mdx-seg.mdx-dim { opacity: .5; }
-.mdx-mbtn { border: 0; border-radius: 18px; height: 36px; padding: 0 18px; background: var(--darkColor-blue); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mdx-seg2 button { min-height: 40px; font-size: 14px; }
+/* upstream cards below ours: same radius, border and spacing */
+#menuBar .section { margin-top: 12px; }
+#menuBar .sectionOuter { border-radius: 18px; border: 1px solid color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); }
+#menuBar .sectionHeader { min-height: 48px; }
+#menuBar .ttcont { min-width: 0; gap: 12px; } #menuBar .ttcont .texts { min-width: 0; overflow-wrap: anywhere; }
+#menuBar .switch, #menuBar .ttcont button { flex-shrink: 0; }
+#menuBar #shortcutEditButton { min-width: 48px; min-height: 48px; }
+/* the add-shortcut form */
+.mdx-dlg { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(0,0,0,.45); padding: 16px; box-sizing: border-box; }
+.mdx-dlgbox { box-sizing: border-box; width: min(360px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 20px; background: var(--accentLightTint-blue); color: var(--textColorDark-blue); border: 1px solid color-mix(in srgb, var(--textColorDark-blue) 12%, transparent); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.mdx-dlgbox h3 { margin: 0; font-size: 18px; }
+.mdx-dlgbox input { box-sizing: border-box; width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--textColorDark-blue) 22%, transparent); background: var(--bg-color-blue); color: var(--textColorDark-blue); padding: 0 14px; font: inherit; }
+.mdx-dlgerr { min-height: 16px; font-size: 12.5px; color: #b3261e; }
+.mdx-dlgbtns { display: flex; justify-content: flex-end; gap: 8px; }
+.mdx-dlgbtns button { min-height: 48px; min-width: 88px; border-radius: 999px; border: 0; font: inherit; font-weight: 600; cursor: pointer; background: transparent; color: var(--textColorDark-blue); }
+.mdx-dlgbtns .mdx-save { background: var(--darkColor-blue); color: #fff; }
+@media screen and (max-width: 500px) {
+    #menuBar .menuCont { border-radius: 20px 20px 0 0; width: 100% !important; }
+    .mdx-head { padding: 10px 12px 8px; }
+    #menuBar .menuCont .optCont .page { padding: 4px 12px 20px; }
+    .mdx-seg button { font-size: 12.5px; padding: 6px 2px; }
+}
+
+/* ---------------------------------------------------------------- Bookmarks sidebar: elevated drawer, header, pill search, tree, rows ---------------------------------------------------------------- */
+html.mdx-inv :is(.mdx-letter, .menuicon svg, #googleAppsCont .dot-icon) { filter: invert(1) hue-rotate(180deg) saturate(1.4) brightness(1.12); }
+#bookmarkSidebar { box-sizing: border-box; width: min(420px, 100vw); inset-inline-end: min(-420px, -100vw); border-start-start-radius: 20px; border-end-start-radius: 20px; background: var(--bg-color-blue); color: var(--textColorDark-blue); border: 1px solid color-mix(in srgb, var(--textColorDark-blue) 12%, transparent); box-shadow: -10px 0 36px rgba(0,0,0,.22); overflow: hidden; }
+#bookmarkSidebar.open { inset-inline-end: 0; }
+.bookmark-sidebar::before { display: none; }
+body #bookmarkButton.bookmark-button.rotate { inset-inline-end: 440px; }
+.bookmark-sidebar-header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 14px 12px 10px 20px; background: var(--bg-color-blue); border-bottom: 1px solid color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); }
+.bookmark-sidebar-header h2 { flex: 0 1 auto; margin: 0; text-align: start; font-size: 1.2rem; font-weight: 600; flex-grow: 0; }
+.mdx-bm-count { flex: 0 0 auto; min-width: 24px; box-sizing: border-box; padding: 2px 8px; border-radius: 999px; text-align: center; font-size: 12px; font-weight: 600; background: var(--darkColor-blue); color: #fff; }
+.mdx-bm-ib { flex: 0 0 44px; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: transparent; color: var(--textColorDark-blue); cursor: pointer; }
+.mdx-bm-ib:first-of-type { margin-inline-start: auto; }
+.mdx-bm-ib:hover, .mdx-bm-ib:focus-visible { background: color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); outline: none; }
+.mdx-bm-ib:active { background: color-mix(in srgb, var(--textColorDark-blue) 18%, transparent); }
+.bookmark-search-container { margin-top: 0; flex: 0 0 auto; padding: 10px 12px; background: var(--bg-color-blue); border-radius: 0; gap: 6px; }
+#bookmarkSearch { min-height: 44px; border-radius: 999px; background: color-mix(in srgb, var(--accentLightTint-blue) 80%, var(--bg-color-blue)); font-size: 15px; padding-inline-start: 42px; }
+#bookmarkSearch:focus { box-shadow: 0 0 0 2px var(--darkColor-blue) !important; }
+#clearSearchButton { width: 32px; height: 32px; inset-inline-end: 6px; border-radius: 50%; }
+#bookmarkList { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 0 12px; }
+#bookmarkList ul { padding: 0 8px; }
+#bookmarkList li[data-url] > a { min-height: 52px; padding-block: 6px; border-radius: 14px; gap: 12px; }
+#bookmarkList li[data-url] > a:hover, #bookmarkList li[data-url] > a:focus-visible { background: color-mix(in srgb, var(--darkColor-blue) 10%, transparent); outline: none; }
+#bookmarkList li[data-url] > a:active { background: color-mix(in srgb, var(--darkColor-blue) 18%, transparent); }
+#bookmarkList .favicon, .mdx-letter { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; box-sizing: border-box; padding: 7px; background: color-mix(in srgb, var(--accentLightTint-blue) 85%, #fff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); filter: none; }
+.mdx-letter { display: grid; place-items: center; padding: 0; font-weight: 700; font-size: 16px; color: #fff; background: hsl(var(--h) 55% 42%); }
+.mdx-letter[hidden], #bookmarkList img.favicon.mdx-fb { display: none; }
+#bookmarkList .bm-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#bookmarkList .bm-title { font-size: 15px; font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bookmarkList .bm-url { font-size: 12.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--textColorDark-blue) 62%, transparent); }
+#bookmarkList li[data-url] > .bookmark-more-button { width: 40px; height: 40px; inset-inline-end: 4px; opacity: .9; }
+#bookmarkList li[data-url] > a { padding-inline-end: 52px; }
+#bookmarkList .folder > .folder-row .folder-toggle { min-height: 48px; border-radius: 14px; }
+#bookmarkList .bm-section-title { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; opacity: .7; }
+#bookmarkSidebar .bookmark-menu { border-radius: 16px; border: 1px solid color-mix(in srgb, var(--textColorDark-blue) 12%, transparent); box-shadow: 0 8px 28px rgba(0,0,0,.28); }
+#bookmarkSidebar .bookmark-menu-item { min-height: 44px; }
+.mdx-bm-empty { flex: 1 1 auto; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: color-mix(in srgb, var(--textColorDark-blue) 70%, transparent); }
+.mdx-bm-empty:not([hidden]) { display: flex; }
+.mdx-bm-empty b { font-size: 16px; color: var(--textColorDark-blue); }
+.mdx-bm-empty button { margin-top: 6px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--darkColor-blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.mdx-bm-none #bookmarkList { display: none; }
+.mdx-bm-foot { flex: 0 0 auto; padding: 8px 12px calc(10px + var(--mdx-dock, 0px)); border-top: 1px solid color-mix(in srgb, var(--textColorDark-blue) 10%, transparent); background: var(--bg-color-blue); }
+.mdx-bm-foot button { width: 100%; min-height: 48px; border: 0; border-radius: 14px; background: transparent; color: var(--darkColor-blue); font: inherit; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.mdx-bm-foot button:hover, .mdx-bm-foot button:focus-visible { background: color-mix(in srgb, var(--darkColor-blue) 10%, transparent); outline: none; }
+@media screen and (max-width: 500px) {
+    #bookmarkSidebar { width: 100vw; border-radius: 20px 20px 0 0; inset-inline-end: 0; }
+    .bookmark-sidebar-header { border-radius: 20px 20px 0 0; padding: 12px 8px 8px 16px; }
+}
+
+/* ---- Google Apps panel: every service in its own brand colour (the page draws them with currentColor) ---- */
+.icon-item .menuicon { color: #4285F4; }
+.icon-item[href*="myaccount"] .menuicon { color: #4285F4; }
+.icon-item[href$="google.com/"] .menuicon { color: #4285F4; }
+.icon-item[href*="www.youtube.com"] .menuicon { color: #FF0000; }
+.icon-item[href*="mail.google"] .menuicon { color: #EA4335; }
+.icon-item[href*="music.youtube"] .menuicon { color: #FF0000; }
+.icon-item[href*="maps.google"] .menuicon { color: #34A853; }
+.icon-item[href*="play.google"] .menuicon { color: #01875F; }
+.icon-item[href*="drive.google"] .menuicon { color: #1FA463; }
+.icon-item[href*="photos.google"] .menuicon { color: #FBBC04; }
+.icon-item[href*="translate.google"] .menuicon { color: #4285F4; }
+.icon-item[href*="calendar.google"] .menuicon { color: #1A73E8; }
+.icon-item[href*="meet.google"] .menuicon { color: #00897B; }
+.icon-item[href*="chat.google"] .menuicon { color: #00AC47; }
+.icon-item[href*="news.google"] .menuicon { color: #4285F4; }
+.icon-item[href*="contacts.google"] .menuicon { color: #1A73E8; }
+.icon-item[href*="myadcenter"] .menuicon { color: #F29900; }
+.icon-item[href*="business.google"] .menuicon { color: #4285F4; }
+.icon-item[href*="google.com/shopping"] .menuicon { color: #34A853; }
+.icon-item[href*="/document/"] .menuicon { color: #4285F4; }
+.icon-item[href*="/spreadsheets/"] .menuicon { color: #0F9D58; }
+.icon-item[href*="/presentation/"] .menuicon { color: #F4B400; }
+.googleAppsCont .dot-icon path, #googleAppsCont .dot-icon path { fill: url(#mdxGoogleGrad); }

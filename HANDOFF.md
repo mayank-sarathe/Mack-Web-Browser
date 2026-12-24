@@ -7,19 +7,22 @@
 Repo: `mayank-sarathe/MackDex-Browser`, branch `main`. Package `io.github.mackdex.browser`, GPL-3.
 Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into MackDex or the reverse.**
 
-## v2.0.1 candidate (UI upgrade pass on top of v2.0.0, versionCode still 20000)
-- **Shields popup + badge.** `ShieldsCard` (`ui/Popovers.kt`) is now a card: favicon, host, "Shields **up**/**down** for this site", pill Switch
-  (down = Off for the site, up = global default; one debounced reload), blocked-count pill, **Advanced options collapsed by default**
-  (Standard/Strict/Maximum, SponsorBlock, filter engine, Desktop site, pop-ups, site permissions, "Open all Shields settings") and a
-  footer with an underlined "Learn more" (opens Settings > About, never remote). Anchored top-right on wide windows, bottom sheet on phones.
-  Wording and badge rules are pure and tested: `engine/ShieldsPopupText.kt` (0 hidden, 1..99, `99+`, hidden when Off) and `ui/ShieldsSwitch`.
-- **Material You.** GitHub and Feedback pills removed from the Customize sidebar (upstream credit stays in `NOTICE` and `mack://about`).
-  `scripts/my-mackdex.js` now mirrors the Classic Customize settings in three collapsible cards (Appearance & Theme, Start Page & Layout,
-  Content & Widgets) next to the Mack card, through the same bridge messages the Classic page uses (`mode: style: bar: abar: my: palette: bg:`),
-  so Classic, Material You and `mack://settings` share one store. `MyState.classic()` carries the state. Theme: the browser's resolved
-  Light/Dark always wins (also releases the page's black-theme colour plate under Light), and the Mack palette accent is re-applied on every load.
-- Tests: Debug 591, Release 591, cargo 10, 0 failures. Portrait (393 dp) evidence is a mocked-bridge render, because this tablet will not rotate.
-- Test-only side effect to remember: tapping through the Material You sidebar once created six placeholder "New Shortcut" GitHub shortcuts in the profile; deleted again.
+## v2.0.1 (UI upgrade pass on top of v2.0.0, versionCode 20100)
+- **Shields popup + badge.** `ShieldsCard` (`ui/Popovers.kt`) is a card: favicon, host, "Shields **up**/**down** for this site", pill Switch, blocked-count pill,
+  **Advanced options collapsed by default**, footer "Learn more" (Settings > About, never remote). Wording and badge rules are pure and tested
+  (`engine/ShieldsPopupText.kt`, `ui/ShieldsSwitch`).
+- **Customize sidebar (Material You), rebuilt.** The "Material You New Tab" banner is gone; a compact sticky header holds only the `Classic | Material You` switch and a close button
+  (`my-shim.js`, `.mdx-head`). `my-mackdex.js` `buildCustomize()` builds three cards of uniform sibling rows (Appearance: Mack theme, New Tab background "Classic start page only";
+  Layout: Layout style, Address bar position, Bookmarks bar; Mack: Privacy Stats, Show numbers, Meetings) that write through the same bridge messages as Classic.
+  No Color theme row (the palette pref stays in storage). Classic's drawer lost the swatch row too. Rows use `min-width:0`, wrapping segmented controls and 56 dp whole-row toggles.
+- **"New Shortcut" root cause.** The page's `#newShortcutButton` called `addNewShortcut()` immediately, which inserted a blank GitHub placeholder and synced it to the profile. A capture-phase
+  handler now opens an Add shortcut form instead; only Save (valid address) calls `addNewShortcut(name, url)`. Cancel, outside tap and scroll create nothing. `my-shim.js` also seeds
+  `shortcutAmount=0` (no stock presets) and `my-mackdex.js` never pushes the upstream placeholder address to the profile. Tests: `MaterialYouParityTest.noShortcutIsCreatedBeforeSave`.
+- **Bookmarks sidebar.** Elevated rounded drawer with sticky header (title, count badge, add, close), pill search, folder tree (list view, folder counts by default), 52 dp rows with
+  full-colour icon (letter tile fallback), title + domain, a menu with Open in new tab, Copy URL, Edit, Delete (confirm), "Manage all bookmarks" footer (`page:bookmarks` -> `mack://bookmarks`
+  through `MaterialYouBridge`), empty state. The store is one flat folder, so New folder and Move to folder are not offered.
+- **Colour.** Meeting tiles are no longer greyed by Adaptive icons; Google Apps services draw in brand colours (counter-filtered in Dark through `html.mdx-inv`) and the launcher grid is a Google-colour gradient.
+- Tests: Debug 596, Release 596, cargo 10, 0 failures. Portrait (393 dp) evidence is a mocked-bridge render, because this tablet will not rotate.
 
 ## Status
 - Verified on `99c68969` (release-signed, MackDex key, MackDex `9e1062c`): see the matrix in `docs/MACKDEX_CONTRACT.md`.

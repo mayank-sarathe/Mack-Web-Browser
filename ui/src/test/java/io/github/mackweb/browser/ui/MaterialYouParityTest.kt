@@ -51,14 +51,64 @@ class MaterialYouParityTest {
     }
 
     @Test fun mirrorControlsWriteThroughTheSameBridgeMessagesAsClassic() {
-        for (m in listOf("mode:", "style:", "bar:", "abar:", "my:", "palette:", "bg:clean", "bg:grad:", "bg:image", "privacy:", "meetings:"))
+        for (m in listOf("mode:", "style:", "bar:", "abar:", "my:", "bg:clean", "bg:grad:", "bg:image", "privacy:", "meetings:"))
             assertTrue("NewTabController handles $m", controller.contains("\"${m.removeSuffix(":")}") )
-        for (m in listOf("\"mode:\"", "\"palette:\"", "\"bg:clean\"", "\"bg:image\"", "\"bg:grad:0\"", "my: \"my:\"", "style: \"style:\"", "abar: \"abar:\"", "bar: \"bar:\"", "\"privacy:\"", "\"meetings:\""))
+        for (m in listOf("\"mode:\"", "\"bg:clean\"", "\"bg:image\"", "\"bg:grad:0\"", "style: \"style:\"", "abar: \"abar:\"", "bar: \"bar:\"", "\"privacy:\"", "\"meetings:\""))
             assertTrue("sidebar sends $m", js.contains(m))
-        for (id in listOf("mdxThemeSection", "mdxLayoutSection", "mdxContentSection")) assertTrue(js.contains(id))
+        assertTrue(File(assets, "scripts/my-shim.js").readText().contains("\"my:\""))
+        for (id in listOf("mdxThemeSection", "mdxLayoutSection", "mdxSection")) assertTrue(js.contains(id))
+    }
+
+    // ---- v2.0.1 sidebar redesign
+    @Test fun sidebarHasNoBannerNoColorThemeRowAndScopedBackground() {
+        assertFalse("big banner heading removed", html.contains("<h1>Material You New Tab</h1>"))
+        assertFalse(html.contains("class=\"topDiv\"><h1>")); assertFalse(html.contains("topDiv\">\n                <h1>"))
+        assertFalse("no palette picker row in the sidebar", js.contains("\"Color theme\"") || js.contains("mdx-pal"))
+        assertTrue(js.contains("Classic start page only"))
+        for (k in listOf("\"style\"", "\"abar\"", "\"bar\"")) assertTrue("uniform sibling rows: $k", js.contains("srow($k"))
+        for (t in listOf("Privacy Stats", "Show numbers", "Meetings")) assertTrue(js.contains("trow(") && js.contains("\"$t\""))
+        val shim = File(assets, "scripts/my-shim.js").readText()
+        assertTrue("compact header: only the Classic | Material You switch and a close button", shim.contains("mdx-head") && shim.contains("mdx-x"))
+    }
+
+    // ---- the accidental "New Shortcut" placeholders: nothing is created until Save
+    @Test fun noShortcutIsCreatedBeforeSave() {
+        val shim = File(assets, "scripts/my-shim.js").readText()
+        assertTrue("no stock presets or placeholders when the profile list is empty", shim.contains("\"shortcutAmount\", \"0\""))
+        // the page's own eager "add a blank GitHub shortcut" button is intercepted (capture phase, before its handler) and opens a form instead
+        assertTrue(js.contains("closest(\"#newShortcutButton\")") && js.contains("stopImmediatePropagation") && js.contains("}, true);"))
+        val form = js.substringAfter("function addShortcutDialog()").substringBefore("document.addEventListener(\"click\"")
+        assertTrue("Cancel and outside tap only close the form", form.contains("ev.target === d") && form.contains("onclick = close"))
+        assertEquals("addNewShortcut is reached only inside submit", 1, Regex("addNewShortcut\\(").findAll(form).count())
+        assertTrue(form.indexOf("onsubmit") < form.indexOf("addNewShortcut("))
+        assertTrue("a stock placeholder address never reaches the profile", js.contains("isPlaceholder(p)") && js.contains("prem-k-r"))
+    }
+
+    @Test fun bookmarksSidebarHasHeaderCountSearchFooterAndEmptyState() {
+        for (id in listOf("mdxBmCount", "mdxBmAdd", "mdxBmClose", "mdxBmEmpty", "mdxBmManage", "bookmarkSearch")) assertTrue(id, html.contains("id=\"$id\""))
+        assertTrue(html.contains("data-action=\"openTab\"") && html.contains("data-action=\"copyUrl\"") && html.contains("data-action=\"delete\""))
+        assertTrue("manage link reaches the native Bookmarks page", js.contains("page:bookmarks") && File("src/main/java/io/github/mackweb/browser/ui/MaterialYouBridge.kt").readText().contains("page:bookmarks"))
+        assertTrue(File(assets, "scripts/bookmarks.js").readText().contains("case \"copyUrl\""))
+    }
+
+    // ---- icons keep their colours
+    @Test fun iconsAreNeverGreyedOut() {
+        val css = File(assets, "my-mackdex.css").readText()
+        assertFalse("meeting tiles are not turned grey by Adaptive icons", css.contains("grayscale(1); mix-blend-mode"))
+        for (u in listOf("www.youtube.com", "mail.google", "maps.google", "drive.google", "meet.google", "/spreadsheets/")) assertTrue(u, css.contains(".icon-item[href*=\"$u\"] .menuicon"))
+        assertTrue(css.contains("mdxGoogleGrad") && html.contains("id=\"mdxGoogleGrad\""))
     }
 
     @Test fun sidebarIsOfflineAndPageHasNoRemoteCalls() {
         assertFalse(js.contains("http://") || Regex("fetch\\(\\s*[\"']https?:").containsMatchIn(js))
+    }
+
+    @Test fun neitherStartPageLoadsAnythingRemote() {
+        val remote = Regex("""(?:src|href)\s*=\s*["']https?://[^"']*["'][^>]*(?:rel=["']?stylesheet|type=["']?text/css)|<(?:script|img|iframe|link)[^>]+(?:src|href)=["']https?://|url\(\s*["']?https?://|@import\s+(?:url\()?["']?https?://""", RegexOption.IGNORE_CASE)
+        val files = listOf(File("src/main/res/raw/home.html"), File(assets, "index.html"), File(assets, "style.css"), File(assets, "my-mackdex.css"))
+        files.forEach { f -> assertFalse("${f.name} must not load a remote resource", remote.containsMatchIn(f.readText())) }
+        File(assets, "scripts").listFiles { x -> x.extension == "js" }!!.forEach { f ->
+            assertFalse("${f.name} must not fetch a remote address", Regex("""fetch\(\s*["'`]https?:|XMLHttpRequest|new\s+WebSocket\(\s*["']wss?:|navigator\.sendBeacon""").containsMatchIn(f.readText()))
+        }
     }
 }

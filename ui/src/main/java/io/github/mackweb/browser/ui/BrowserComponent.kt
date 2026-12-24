@@ -204,7 +204,7 @@ class BrowserComponent(
             .also { view.tabListener = it }
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() }, newTab)
+            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() }, newTab) { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }
         newTab.myState = {
             val helper = if (!FrameClient.isMackDexInstalled(context)) "missing" else if (!FrameClient.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)

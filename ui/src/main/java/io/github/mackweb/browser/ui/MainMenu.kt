@@ -110,9 +110,12 @@ class MainMenu(
         StyledDialog.choices(context, kit, "Keyboard shortcuts", content = col, buttons = listOf(StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
     }
 
+    /** Runs after Clear browsing data: the Shields history is browsing data too. */
+    var onDataCleared: () -> Unit = {}
+
     fun confirmClearData() {
         StyledDialog.show(context, theme.kit, "Clear browsing data?", "Cookies, site data, cache and history will be deleted. Bookmarks are kept. You will be signed out of sites.", positive = "Clear", danger = true) {
-                engine.clearBrowsingData(); session.store.clearHistory()
+                engine.clearBrowsingData(); session.store.clearHistory(); onDataCleared()
                 signals.renderPanel()
                 signals.toast("Browsing data cleared")
             }

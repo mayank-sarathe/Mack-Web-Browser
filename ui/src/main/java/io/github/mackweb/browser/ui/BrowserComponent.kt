@@ -53,6 +53,11 @@ class BrowserComponent(
     val orientation = OrientationController(context, layoutPrefs, defaults, signals)
     /** Real, per-profile counts of what Shields blocked, for the Start Page Privacy card. */
     val privacyStats = PrivacyStatsStore(PrefsStatsStorage(context.getSharedPreferences("privacy_stats", Context.MODE_PRIVATE)))
+    /** Every Shields number comes from here: today, 7 days, all-time and the blocked hostnames. */
+    val shieldsHistory = io.github.mackweb.browser.engine.ShieldsHistory(PrefsHistoryStorage(context.getSharedPreferences("shields_history", Context.MODE_PRIVATE))).also { h ->
+        h.seedOnce(shields.legacyBlockedToday().toLong(), privacyStats.blocked(profiles.activeId))
+        shields.todayProvider = { h.today().toInt() }
+    }
     val home = HomePage(context, theme) { layoutPrefs.materialYou }
 
     // ---- tabs ----
@@ -146,12 +151,13 @@ class BrowserComponent(
         sb = Sidebar(context, theme, listOf(make(env)), pageMode = true)
         return sb
     }
-    val internalViews = InternalPageViews(context, theme, overlays, mapOf(
+    val internalViews: InternalPageViews = InternalPageViews(context, theme, overlays, mapOf(
         io.github.mackweb.browser.engine.InternalPage.BOOKMARKS to pageSidebar { BookmarksPanel(it) },
         io.github.mackweb.browser.engine.InternalPage.HISTORY to pageSidebar { HistoryPanel(it) },
         io.github.mackweb.browser.engine.InternalPage.DOWNLOADS to pageSidebar { DownloadsPanel(it, downloads) },
+        io.github.mackweb.browser.engine.InternalPage.SHIELDS to pageSidebar { ShieldsPanel(it, shieldsHistory, { privacyStats.visible(profiles.activeId) }, { internal.open(io.github.mackweb.browser.engine.InternalPage.SETTINGS, "privacy") }, { newTab.pushAll(model.tabs) }) },
     ))
-    val internal = InternalPagesRouter(context, theme, model, tabs, internalViews)
+    val internal: InternalPagesRouter = InternalPagesRouter(context, theme, model, tabs, internalViews)
 
     val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, object : BookmarksBarActions {
         override fun openHere(url: String) { model.current?.loadUrl(url) ?: tabs.openTab(url) }
@@ -164,16 +170,16 @@ class BrowserComponent(
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
     init { profileSession.newTabData = palettes.data }
-    val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats)
+    val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
     init { newTab.protectionOn = { shields.sites.defaultMode != io.github.mackweb.browser.shields.ShieldsMode.OFF } }
     init { layoutPrefs.onChange = { newTab.pushAll(model.tabs) } }
     init {
         var queued = false
-        shields.onBlocked = { tabId ->
+        shields.onBlocked = { tabId, blockedHost ->
             val tab = model.byId(tabId)
             if (tab != null && !tab.isPrivate && !profiles.isGuest) {
-                privacyStats.recordBlocked(profiles.activeId)
-                if (!queued) { queued = true; signals.ui.postDelayed({ queued = false; privacyStats.flush(); newTab.pushAll(model.tabs) }, 1500) }
+                shieldsHistory.record(blockedHost)
+                if (!queued) { queued = true; signals.ui.postDelayed({ queued = false; shieldsHistory.flush(); newTab.pushAll(model.tabs) }, 1500) }
             }
         }
     }
@@ -204,7 +210,7 @@ class BrowserComponent(
             .also { view.tabListener = it }
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() }, newTab) { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }
+            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) })
         newTab.myState = {
             val helper = if (!FrameClient.isMackDexInstalled(context)) "missing" else if (!FrameClient.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)

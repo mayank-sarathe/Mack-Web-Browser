@@ -18,7 +18,7 @@ private class Mem : KeyValue {
 
 class MyStateTest {
     private fun newtab(blocked: Long, shortcuts: List<Pair<String, String>> = emptyList(), mode: String = "SYSTEM", accent: String? = null, palette: String = "default") = JSONObject()
-        .put("privacy", JSONObject().put("blocked", blocked).put("data", "1.2 MB").put("time", "9 s").put("visible", true).put("meetings", true))
+        .put("privacy", JSONObject().put("today", blocked).put("all", blocked * 2).put("dataToday", "1.2 MB").put("timeToday", "9 s").put("visible", true).put("meetings", true))
         .put("shortcuts", JSONArray().also { a -> shortcuts.forEach { a.put(JSONObject().put("n", it.first).put("u", it.second)) } })
         .put("icons", JSONObject()).put("mode", mode)
         .put("palette", JSONObject().put("id", palette).put("accent", accent ?: JSONObject.NULL))
@@ -28,7 +28,7 @@ class MyStateTest {
     // ---- Privacy Stats bridge contract
     @Test fun privacyBlockIsPassedThroughWithEveryField() {
         val p = build(newtab(4321)).getJSONObject("privacy")
-        assertEquals(4321L, p.getLong("blocked")); assertEquals("1.2 MB", p.getString("data")); assertEquals("9 s", p.getString("time"))
+        assertEquals(4321L, p.getLong("today")); assertEquals(8642L, p.getLong("all")); assertEquals("1.2 MB", p.getString("dataToday")); assertEquals("9 s", p.getString("timeToday"))
         assertTrue(p.getBoolean("visible")); assertTrue(p.getBoolean("meetings"))
     }
 

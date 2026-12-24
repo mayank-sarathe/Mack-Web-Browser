@@ -129,6 +129,7 @@
   .pcols b{display:block;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .pcols span{display:block;font-size:11px;color:var(--mute);line-height:1.25;margin-top:2px}
   #p1{color:var(--coral)} #p2{color:var(--blue)} #p3{color:var(--ink)}
+  .pall{color:var(--mute);font-size:11.5px;padding:6px 6px 2px} .pt-main{cursor:pointer} .pt-sub{color:var(--mute);font-size:12px}
   .phid{color:var(--mute);font-size:12.5px;padding:2px 6px 6px}
   .tip{display:flex;align-items:center;gap:6px;margin:8px 4px 0;padding:4px 4px 4px 12px;border-radius:99px;background:rgba(128,128,128,.14);font-size:12px;color:var(--mute)}
   .tip button{margin-left:auto;width:32px;height:32px;padding:0;border:0;border-radius:16px;background:transparent;color:var(--mute);font-size:14px}
@@ -145,7 +146,8 @@
   <p class="sub">Private by default. Links from Meet, Teams, Zoom and the rest open here.</p>
 
   <section class="card pcard" id="pcard"><div class="ph"><svg viewBox="0 0 24 24"><path d="M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span>Privacy stats</span><button type="button" class="eye" id="eye" aria-label="Hide privacy stats"></button></div>
-    <div class="pcols" id="pcols"><div><b id="p1">0</b><span>Trackers &amp; ads blocked</span></div><div><b id="p2">0 KB</b><span>Est. data saved</span></div><div><b id="p3">0 s</b><span>Est. time saved</span></div></div>
+    <div class="pcols" id="pcols"><div><b id="p1">0</b><span>Blocked today</span></div><div><b id="p2">0 KB</b><span>Data saved today</span></div><div><b id="p3">0 s</b><span>Time saved today</span></div></div>
+    <div class="pall" id="pall"></div>
     <div class="phid" id="phid" style="display:none">Privacy stats are hidden. Tap the eye to show them.</div></section>
   <section class="card scard"><h3>Shortcuts</h3>
   <div class="sc" id="sc"></div>
@@ -200,12 +202,14 @@
 <script>
   var b = window.mackdexHome;
   function say(id, text, ok){ var e=document.getElementById(id); e.textContent=text; e.className='pill'+(ok?' ok':''); }
-  var BLK=0, BVIS=true;
+  var BLK=0, BVIS=true, SAVED='';
+  function openShields(){ if(b) b.postMessage('page:shields') }
+  (function(){ var m=document.querySelector('#ptoday .pt-main'); if(m){ m.setAttribute('role','link'); m.setAttribute('title','Shields history'); m.onclick=openShields } var pc=document.getElementById('pcols'); if(pc){ pc.style.cursor='pointer'; pc.onclick=openShields } })();
   function blockedLine(){ var e=document.getElementById('blocked-text');
     if(!BVIS){ e.textContent='Blocked count hidden'; return }
     var n=BLK|0; if(n===0) e.textContent='No trackers or ads blocked yet today';
     else if(n===1) e.innerHTML='<b>1</b> tracker or ad blocked today';
-    else e.innerHTML='<b>'+fmtN(n)+'</b> trackers &amp; ads blocked today'; }
+    else e.innerHTML='<b>'+fmtN(n)+'</b> trackers &amp; ads blocked today'; if(n>0&&SAVED) e.innerHTML+='<span class="pt-sub"> \u00b7 '+SAVED+' saved</span>'; }
   var COLORS=['#2f6bff','#8b5cf6','#e0561f','#0e9aa7','#c2417a','#5b8a1d'];
   var ICONS={}, LASTFAV=null;
   function icoNode(host,i,name){
@@ -247,8 +251,8 @@
   window.addEventListener('resize',phone);
   var EYE='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>', EYEOFF='<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6c.45-.1.9-.15 1.4-.15 6 0 9.5 6.15 9.5 6.15a16 16 0 0 1-2.6 3.3"/><path d="M6.4 7.6C3.9 9.4 2.5 12 2.5 12S6 18.15 12 18.15c1.2 0 2.3-.25 3.3-.65"/></svg>';
   function fmtN(v){return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
-  function privacy(p){ if(!p) return; var vis=p.visible!==false; BVIS=vis; blockedLine();
-    document.getElementById('p1').textContent=fmtN(p.blocked||0); document.getElementById('p2').textContent=p.data||'0 KB'; document.getElementById('p3').textContent=p.time||'0 s';
+  function privacy(p){ if(!p) return; var vis=p.visible!==false; BVIS=vis;
+    document.getElementById('p1').textContent=fmtN(p.today||0); document.getElementById('p2').textContent=p.dataToday||'0 KB'; document.getElementById('p3').textContent=p.timeToday||'0 s'; document.getElementById('pall').textContent='All-time: '+fmtN(p.all||0)+' blocked \u00b7 '+(p.dataAll||'0 KB')+' data \u00b7 '+(p.timeAll||'0 s')+' time'; BLK=p.today||0; SAVED=(p.dataToday||'0 KB')+' \u00b7 '+(p.timeToday||'0 s'); blockedLine();
     document.getElementById('pcols').style.display=vis?'grid':'none'; document.getElementById('phid').style.display=vis?'none':'block';
     var e=document.getElementById('eye'); e.innerHTML=vis?EYE:EYEOFF; e.setAttribute('aria-label',vis?'Hide privacy stats':'Show privacy stats'); e.onclick=function(){b&&b.postMessage('privacy:'+(vis?'hide':'show'))};
     document.getElementById('pcard').style.display=''; 

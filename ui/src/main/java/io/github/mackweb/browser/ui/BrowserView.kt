@@ -53,6 +53,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     // ---- views the shell owns ----
     private val toolbar = ToolbarView(context, theme, c.omnibox, this)
     private val menu = MainMenu(context, theme, c.engine, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, signals, { this }, { this }, this, c.capture, c.media)
+    init { menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs) } }
     private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val body = FrameLayout(context)
     private val customHost = FrameLayout(context).apply { setBackgroundColor(Color.BLACK); isVisible = false } // video letterbox: black in both themes

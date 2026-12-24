@@ -25,6 +25,7 @@ class NewTabController(
     private val activeProfile: () -> String, private val signals: UiSignals, private val favicons: FaviconStore,
     private val layout: LayoutPrefs,
     private val stats: io.github.mackweb.browser.engine.PrivacyStatsStore,
+    private val history: io.github.mackweb.browser.engine.ShieldsHistory,
 ) {
     /** True while the phone (Touch) chrome is applied: the page then lays itself out for a phone and shows Customize as a bottom sheet. */
     var touchChrome: () -> Boolean = { false }
@@ -51,8 +52,7 @@ class NewTabController(
         o.put("mode", theme.choice.name)
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
         o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("my", layout.materialYou).put("touch", touchChrome())
-        stats.flush()
-        stats.snapshot(profile).let { n -> o.put("privacy", JSONObject().put("blocked", n.blocked).put("data", n.dataSaved).put("time", n.timeSaved).put("visible", stats.visible(profile)).put("meetings", stats.meetingsShown()).put("protected", protectionOn())) }
+        o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn()))
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
         o.put("icons", favicons.iconsJson(data.shortcuts(profile).mapNotNull { favicons.hostOf(it.url) }))

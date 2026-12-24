@@ -20,11 +20,13 @@ class MaterialYouBridge(
     private val bookmarksChanged: () -> Unit,
     private val newTab: NewTabController,
     private val openBookmarksPage: () -> Unit = {},
+    private val openPage: (io.github.mackweb.browser.engine.InternalPage, String?) -> Unit = { _, _ -> },
 ) {
     fun handle(tab: EngineTab, message: String): Boolean {
         when {
             message == "my" -> newTab.pushMy(tab)
             message == "page:bookmarks" -> openBookmarksPage() // the sidebar's "Manage all bookmarks" link (mack://bookmarks)
+            message.startsWith("page:") -> io.github.mackweb.browser.engine.PageRoutes.parse(message)?.let { (page, section) -> openPage(page, section) } // page:shields, page:settings:privacy ...: a WebView refuses mack:// addresses, so the page asks by name
             message.startsWith("engine:set:") -> {
                 val id = message.removePrefix("engine:set:")
                 if (search.all().any { it.id == id }) search.defaultId = id

@@ -6,7 +6,8 @@ enum class InternalPage(val host: String, val title: String) {
     ABOUT("about", "About & Support"),
     DOWNLOADS("downloads", "Downloads"),
     HISTORY("history", "History"),
-    BOOKMARKS("bookmarks", "Bookmarks");
+    BOOKMARKS("bookmarks", "Bookmarks"),
+    SHIELDS("shields", "Shields history");
 
     val url: String get() = "$SCHEME://$host"
 
@@ -75,4 +76,20 @@ object TabLimit {
 
     /** Whether a tab for [url] may open when [openCount] tabs are already open. */
     fun allows(url: String?, openCount: Int, max: Int = MAX_TABS) = openCount < max || InternalPage.isInternal(url)
+}
+
+/**
+ * What a Start Page button asks the browser to open, as a bridge message `page:<name>[:<section>]`. The pages cannot use `open:mack://...`
+ * (the WebView refuses every address that is not http or https), so this is the one way they reach the browser's own screens.
+ */
+object PageRoutes {
+    private val settingsSections = setOf("privacy", "appearance", "downloads", "profiles", "search", "permissions", "passwords", "reset", "about")
+
+    fun parse(message: String): Pair<InternalPage, String?>? {
+        if (!message.startsWith("page:")) return null
+        val parts = message.removePrefix("page:").trim().lowercase().split(':')
+        val page = InternalPage.entries.firstOrNull { it.host == parts[0] } ?: return null
+        val section = parts.getOrNull(1)?.takeIf { page == InternalPage.SETTINGS && it in settingsSections }
+        return page to section
+    }
 }

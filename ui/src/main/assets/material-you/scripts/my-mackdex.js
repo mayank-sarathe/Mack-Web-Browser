@@ -30,10 +30,10 @@
         card.setAttribute("aria-label", "Shields");
         card.innerHTML =
             '<div class="mdx-full">' +
-            '<span class="mdx-state" data-k="state" role="status" title="Shields protection status" aria-label="Shields protection status"><i class="mdx-dot"></i><span data-k="stateText">Protected</span></span>' +
-            '<div class="mdx-figures"><div class="mdx-fig" title="Data saved"><span class="mdx-fico">' + ICON_DATA + '</span><b data-k="data">0 KB</b><span class="mdx-funit">data</span></div>' +
+            '<span class="mdx-state" data-k="state" role="status" title="Shields protection status" aria-label="Shields protection status"><i class="mdx-dot"></i><span data-k="stateText">Protected today</span></span>' +
+            '<div class="mdx-figures"><div class="mdx-fig" title="Estimated data saved today"><span class="mdx-fico">' + ICON_DATA + '</span><b data-k="data">0 KB</b><span class="mdx-funit">data</span></div>' +
             '<i class="mdx-vsep" aria-hidden="true"></i>' +
-            '<div class="mdx-fig" title="Time saved"><span class="mdx-fico">' + ICON_TIME + '</span><b data-k="time">0 s</b><span class="mdx-funit">time</span></div></div>' +
+            '<div class="mdx-fig" title="Estimated time saved today"><span class="mdx-fico">' + ICON_TIME + '</span><b data-k="time">0 s</b><span class="mdx-funit">time</span></div></div>' +
             '<button type="button" class="mdx-eye" aria-label="Hide or show privacy stats"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="mdx-eye-open" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z"/>' +
             '<path class="mdx-eye-shut" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3-3A11.7 11.7 0 0 1 12 19C7 19 2.7 15.9 1 12c.9-2 2.4-3.7 4.3-5L2.3 3.7ZM12 5c5 0 9.3 3.1 11 7-.7 1.6-1.8 3-3.1 4.2l-2.9-2.9A5 5 0 0 0 9.7 7.1L8 5.4C9.2 5.1 10.6 5 12 5Z"/></svg></button></div>' +
             '<button type="button" class="mdx-hiddenchip" aria-label="Show privacy stats">Stats hidden \u00b7 <u>Show</u></button>';
@@ -41,7 +41,7 @@
         blob.type = "button"; blob.setAttribute("aria-label", "Shields status and settings"); blob.setAttribute("aria-haspopup", "dialog");
         blob.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true"><path class="mdx-blob-shape" d="' + blobPath(100, 100, 84, 8, 10) + '"/></svg>' +
             '<span class="mdx-seal"><svg class="mdx-seal-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6L12 2.5Zm-1.3 13.4-3.2-3.2 1.4-1.4 1.8 1.8 4.4-4.4 1.4 1.4-5.8 5.8Z"/></svg>' +
-            '<b data-k="blobCount">0</b><em>blocked</em></span>';
+            '<b data-k="blobCount">0</b><em>blocked today</em></span>';
         statsSlot.appendChild(card); statsSlot.appendChild(blob);
         stats.card = card; stats.blob = blob;
         var toggle = function () { send("privacy:" + (state && state.privacy && state.privacy.visible === false ? "show" : "hide")); };
@@ -57,10 +57,15 @@
         var pop = h("div", "mdx-pop mdx-pill", "");
         pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Shields");
         pop.innerHTML = '<div class="mdx-pop-title"><i class="mdx-dot ' + (on ? "on" : "off") + '"></i><b>Shields ' + (on ? "protecting" : "paused") + '</b></div>' +
-            '<div class="mdx-pop-line">' + (shown ? esc(fmt(p.blocked || 0)) : "\u2022\u2022\u2022") + ' trackers &amp; ads blocked</div>' +
-            '<div class="mdx-pop-line mdx-pop-sub">' + (shown ? esc((p.data || "0 KB") + " \u00b7 " + (p.time || "0 s") + " saved") : "Stats are hidden") + '</div>' +
-            '<button type="button" class="mdx-pop-btn">Shields settings</button>';
-        pop.querySelector("button").onclick = function () { closeSealPopover(); send("open:mack://settings#privacy"); };
+            '<div class="mdx-pop-line"><b>Today</b> \u00b7 ' + (shown ? esc(fmt(p.today || 0)) : "\u2022\u2022\u2022") + ' trackers &amp; ads blocked</div>' +
+            '<div class="mdx-pop-line"><b>All-time</b> \u00b7 ' + (shown ? esc(fmt(p.all || 0)) : "\u2022\u2022\u2022") + ' blocked</div>' +
+            '<div class="mdx-pop-line mdx-pop-sub">' + (shown ? esc("Saved today " + (p.dataToday || "0 KB") + " \u00b7 " + (p.timeToday || "0 s")) : "Stats are hidden") + '</div>' +
+            '<div class="mdx-pop-line mdx-pop-sub">' + (shown ? esc("Saved all-time " + (p.dataAll || "0 KB") + " \u00b7 " + (p.timeAll || "0 s")) : "") + '</div>' +
+            '<button type="button" class="mdx-pop-btn" data-go="history">Shields history</button>' +
+            '<button type="button" class="mdx-pop-btn" data-go="settings">Shields settings</button>';
+        // The WebView refuses mack:// addresses, so the page asks the browser for its own screens by name (page:shields, page:settings:privacy).
+        pop.querySelector('[data-go="history"]').onclick = function () { closeSealPopover(); send("page:shields"); };
+        pop.querySelector('[data-go="settings"]').onclick = function () { closeSealPopover(); send("page:settings:privacy"); };
         stats.blob.parentNode.appendChild(pop); stats.blob.setAttribute("aria-expanded", "true");
     }
     document.addEventListener("click", function (ev) { var o = document.querySelector(".mdx-pop"); if (o && !o.contains(ev.target)) closeSealPopover(); });
@@ -72,10 +77,10 @@
         p = p || {};
         var shown = p.visible !== false, on = p.protected !== false;
         stats.card.classList.toggle("mdx-masked", !shown);
-        setText(stats.card, "data", shown ? (p.data || "0 KB") : "\u2022\u2022\u2022");
-        setText(stats.card, "time", shown ? (p.time || "0 s") : "\u2022\u2022\u2022");
-        setText(stats.blob, "blobCount", shown ? fmt(p.blocked || 0) : "\u2022\u2022\u2022");
-        setText(stats.card, "stateText", on ? "Protected" : "Paused");
+        setText(stats.card, "data", shown ? (p.dataToday || "0 KB") : "\u2022\u2022\u2022");
+        setText(stats.card, "time", shown ? (p.timeToday || "0 s") : "\u2022\u2022\u2022");
+        setText(stats.blob, "blobCount", shown ? fmt(p.today || 0) : "\u2022\u2022\u2022");
+        setText(stats.card, "stateText", on ? "Protected today" : "Paused");
         stats.card.querySelector('[data-k="state"]').classList.toggle("mdx-paused", !on);
         stats.card.querySelector(".mdx-eye").setAttribute("aria-pressed", String(!shown));
         stats.blob.classList.toggle("mdx-paused", !on);

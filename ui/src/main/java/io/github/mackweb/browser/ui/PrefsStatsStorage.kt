@@ -11,3 +11,19 @@ class PrefsStatsStorage(private val prefs: SharedPreferences) : StatsStorage {
     override fun getBoolean(key: String, default: Boolean) = prefs.getBoolean(key, default)
     override fun putBoolean(key: String, value: Boolean) = prefs.edit { putBoolean(key, value) }
 }
+
+/** [io.github.mackweb.browser.engine.ShieldsHistory] text kept in one private preference. */
+class PrefsHistoryStorage(private val prefs: SharedPreferences) : io.github.mackweb.browser.engine.HistoryStorage {
+    override fun read(): String = prefs.getString("text", "") ?: ""
+    override fun write(text: String) { prefs.edit().putString("text", text).apply() }
+}
+
+/** The one place the Start Pages and mack://shields get their numbers: a snapshot (and its JSON) of the shared [io.github.mackweb.browser.engine.ShieldsHistory]. */
+object PrivacyPayload {
+    fun json(s: io.github.mackweb.browser.engine.PrivacyStatsSnapshot, meetings: Boolean, protectedNow: Boolean): org.json.JSONObject = org.json.JSONObject()
+        .put("today", s.blockedToday).put("last7", s.blocked7Days).put("all", s.blockedAllTime)
+        .put("bytesToday", s.estimatedBytesSavedToday).put("bytesAll", s.estimatedBytesSavedAllTime)
+        .put("msToday", s.estimatedMsSavedToday).put("msAll", s.estimatedMsSavedAllTime)
+        .put("dataToday", s.dataToday).put("dataAll", s.dataAllTime).put("timeToday", s.timeToday).put("timeAll", s.timeAllTime)
+        .put("visible", s.showNumbers).put("gpc", s.gpcEnabled).put("meetings", meetings).put("protected", protectedNow)
+}

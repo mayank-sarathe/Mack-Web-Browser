@@ -20,12 +20,17 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     private val today = AtomicInteger(if (stats.getString("day", "") == day()) stats.getInt("count", 0) else 0)
     private var lastSave = 0L
     /** Called for every request adblock-rust really blocked (any thread), with the tab that made it. */
-    @Volatile var onBlocked: ((tabId: Int) -> Unit)? = null
+    @Volatile var onBlocked: ((tabId: Int, host: String) -> Unit)? = null
+    /** Where "blocked today" comes from. The browser points it at the shared Shields history; until then the old per-day counter answers. */
+    @Volatile var todayProvider: (() -> Int)? = null
 
     private fun day() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
 
     /** Requests blocked since local midnight, kept across restarts. */
-    fun blockedToday(): Int {
+    fun blockedToday(): Int = todayProvider?.invoke() ?: legacyBlockedToday()
+
+    /** The counter this filter kept before the shared history existed; used once to carry today's number over. */
+    fun legacyBlockedToday(): Int {
         if (stats.getString("day", "") != day()) { today.set(0); stats.edit().putString("day", day()).putInt("count", 0).apply() }
         return today.get()
     }
@@ -94,7 +99,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
             if (v != null && v != "!") pendingReplacement.set(Replacement.fromDataUrl(v))
             v != null
         } ?: engine.matches(url, host, pageHost, third, mode)
-        if (hit) { android.util.Log.d("MackDexShields", "blocked $url (page $pageHost)"); blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday(); onBlocked?.invoke(tabId) }
+        if (hit) { android.util.Log.d("MackDexShields", "blocked $url (page $pageHost)"); blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday(); onBlocked?.invoke(tabId, host) }
         return hit
     }
 

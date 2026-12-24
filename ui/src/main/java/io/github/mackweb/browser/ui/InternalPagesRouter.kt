@@ -85,7 +85,7 @@ class InternalPagesRouter(
 
     private fun iconName(p: InternalPage) = when (p) {
         InternalPage.SETTINGS -> "settings"; InternalPage.ABOUT -> "heart"; InternalPage.DOWNLOADS -> "download"
-        InternalPage.HISTORY -> "history"; InternalPage.BOOKMARKS -> "star"
+        InternalPage.HISTORY -> "history"; InternalPage.BOOKMARKS -> "star"; InternalPage.SHIELDS -> "shield"
     }
 
     /** The tab icon: the page's glyph in the accent colour, drawn once. */

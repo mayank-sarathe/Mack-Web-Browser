@@ -406,7 +406,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             *(if (host.sponsorBlock) arrayOf(
                 Entry("sponsorblock intro outro self promotion categories") { sponsorCategories() },
             ) else emptyArray()),
-            Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with every page request") },
+            Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with page loads and shown to sites as navigator.globalPrivacyControl (not added to images, scripts and other sub-requests)") },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), "Upgrade to HTTPS", "http links open securely when the site supports it") },
             Entry("tracking parameters clean links utm") { kit.row(kit.icon("check", kit.accent), "Clean tracking links", "Removes utm_, fbclid, gclid and similar parameters") },
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },

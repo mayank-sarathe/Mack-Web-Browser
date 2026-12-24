@@ -126,10 +126,9 @@ class ChromeStyle(
             TabShape.STRIPE -> {
                 val body = GradientDrawable().apply { setColor(if (selected) tabSelected else Color.TRANSPARENT) }
                 val layers = ArrayList<Drawable>().apply { add(body) }
-                if (selected) layers += GradientDrawable().apply { setColor(accent) } else layers += GradientDrawable().apply { setColor(hairline) }
+                if (selected) layers += GradientDrawable().apply { setColor(accent) } // the dividers between inactive tabs are drawn by TabStripView
                 val ld = LayerDrawable(layers.toTypedArray())
                 if (selected) { ld.setLayerGravity(1, Gravity.TOP); ld.setLayerHeight(1, px(v, 2f).toInt().coerceAtLeast(2)) }
-                else { ld.setLayerGravity(1, Gravity.END); ld.setLayerWidth(1, one.coerceAtLeast(1)); ld.setLayerInset(1, 0, px(v, 8f).toInt(), 0, px(v, 8f).toInt()) }
                 ld
             }
             TabShape.SHOULDER -> if (selected) ShoulderDrawable(tabSelected, px(v, tabRadiusDp), px(v, 8f)) else GradientDrawable().apply { setColor(Color.TRANSPARENT) }

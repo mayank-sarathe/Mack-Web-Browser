@@ -7,13 +7,38 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.view.MotionEvent
 
 /** The horizontal tab strip of the desktop chrome. Chips come from [TabChips]; the strip only lays them out. */
 class TabStripView(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel,
     private val chips: TabChips, private val actions: TabActions,
 ) {
-    private val strip = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
+    private val divider = Paint().apply { isAntiAlias = false }
+    private val strip = object : LinearLayout(context) {
+        override fun dispatchDraw(c: Canvas) {
+            super.dispatchDraw(c)
+            val n = childCount
+            if (n < 3) return
+            val kinds = (0 until n).map { i -> val v = getChildAt(i); when { v.tag is io.github.mackweb.browser.engine.EngineTab -> TabDividers.Kind.TAB; v.tag == HEADER_TAG -> TabDividers.Kind.GROUP_HEADER; else -> TabDividers.Kind.OTHER } }
+            val active = (0 until n).firstOrNull { i -> getChildAt(i).tag.let { it != null && (it === model.current || it === model.split) } } ?: -1
+            val hot = (0 until n).firstOrNull { i -> getChildAt(i).let { it.isHovered || it.isPressed } } ?: -1
+            divider.color = (theme.style.tabTextDim and 0x00FFFFFF) or (0x66 shl 24) // the dim tab-label colour at 40 %: low contrast, yet visible on both Light and Dark strips
+            val w = context.dpPx(1).coerceAtLeast(1)
+            val h = context.dpPx(16)
+            for (i in 0 until n - 1) {
+                if (!TabDividers.shouldShowDividerAfter(i, kinds, active, hot)) continue
+                val a = getChildAt(i); val b = getChildAt(i + 1)
+                val x = (a.right + b.left) / 2 - w / 2
+                val cy = (a.top + a.bottom) / 2
+                c.drawRect(x.toFloat(), (cy - h / 2).toFloat(), (x + w).toFloat(), (cy + h / 2).toFloat(), divider)
+            }
+        }
+        override fun dispatchHoverEvent(e: MotionEvent): Boolean { val r = super.dispatchHoverEvent(e); invalidate(); return r }
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean { val r = super.dispatchTouchEvent(e); invalidate(); return r }
+    }.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setWillNotDraw(false) }
     private val tabsScroll = HorizontalScrollView(context).apply {
         isHorizontalScrollBarEnabled = false
         addView(strip, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -40,7 +65,7 @@ class TabStripView(
         val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(44) - pinnedCount * pinnedW
         val tabW = (avail / (vis.size - pinnedCount).coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
         val headers = HashMap<Int, View>()
-        for (it in chips.arrangeTabs(vis)) strip.addView(if (it.isHeader) chips.groupHeader(it, vertical = false).also { h -> it.groupId?.let { gid -> headers[gid] = h } } else model.byId(it.tabId!!)!!.let { t -> chips.tabChip(t, false, if (model.isPinned(t)) pinnedW else tabW) })
+        for (it in chips.arrangeTabs(vis)) strip.addView(if (it.isHeader) chips.groupHeader(it, vertical = false).also { h -> h.tag = HEADER_TAG; it.groupId?.let { gid -> headers[gid] = h } } else model.byId(it.tabId!!)!!.let { t -> chips.tabChip(t, false, if (model.isPinned(t)) pinnedW else tabW) })
         strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, "New tab") { actions.open(null) }, LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_VERTICAL })
         model.current?.let { c ->
             tabsScroll.post {
@@ -51,4 +76,5 @@ class TabStripView(
             }
         }
     }
+    private companion object { const val HEADER_TAG = "tab-group-header" }
 }

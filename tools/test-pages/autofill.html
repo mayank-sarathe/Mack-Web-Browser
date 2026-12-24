@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mack autofill test</title>
+<style>body{font-family:sans-serif;margin:16px;max-width:520px} label{display:block;margin:12px 0 4px} input{font-size:16px;padding:8px;width:100%;box-sizing:border-box} button{font-size:16px;padding:8px 16px;margin-top:14px}</style></head>
+<body>
+<h2>Autofill test (fake data only)</h2>
+<p>Serve this folder (<code>python3 -m http.server 8098</code>, <code>adb reverse tcp:8098 tcp:8098</code>) and open <code>http://localhost:8098/autofill.html</code>. Use made-up values; nothing is sent anywhere.</p>
+<form id="f" action="#" method="post" autocomplete="on">
+  <label for="u">Username</label><input id="u" name="username" type="text" autocomplete="username" value="">
+  <label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" value="">
+  <label for="e">Email</label><input id="e" name="email" type="email" autocomplete="email">
+  <label for="n">Full name</label><input id="n" name="name" type="text" autocomplete="name">
+  <button type="submit">Sign in</button>
+</form>
+<pre id="out">idle</pre>
+<script>
+document.getElementById('f').addEventListener('submit', function (ev) { ev.preventDefault(); document.getElementById('out').textContent = 'submitted: user length=' + document.getElementById('u').value.length + ', password length=' + document.getElementById('p').value.length; });
+['u','p','e','n'].forEach(function (id) { var el = document.getElementById(id); el.addEventListener('focus', function () { document.getElementById('out').textContent = 'focus: ' + id; }); });
+</script></body></html>

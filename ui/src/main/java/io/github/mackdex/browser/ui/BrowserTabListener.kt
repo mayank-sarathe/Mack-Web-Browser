@@ -32,13 +32,17 @@ class BrowserTabListener(
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
 
-    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar() }
+    /** SponsorBlock (off by default; the controller does nothing until the user turns it on). */
+    val sponsorBlock = SponsorBlockController.of(context)
+
+    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url) }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackdex.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
     override fun onFaviconChanged(tab: EngineTab) { favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
         if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
+        if (progress in 30..100) sponsorBlock.onPage(tab, tab.url)
         if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackdex.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackdex.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()

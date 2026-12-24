@@ -264,6 +264,15 @@ interface RequestFilter {
     /** Lets the shields clean a main-frame URL (tracking parameters) before it loads. Return [url] unchanged to leave it. */
     fun rewriteNavigation(url: String): String = url
 
+    /** For a request [shouldBlock] just refused: a stand-in body to answer with (a `$redirect` rule matched) instead of a 204. Same thread, straight after. */
+    fun replacementFor(tabId: Int, url: String): Replacement? = null
+
+    /**
+     * JavaScript to run in a page of [url] before its own scripts (anti-adblock scriptlets such as set-constant and json-prune), or ""
+     * when Shields are off for the site, the site is a sign-in / payment / meeting host, or no list rule applies. Never null.
+     */
+    fun scriptletsFor(url: String): String = ""
+
     companion object {
         val ALLOW_ALL = object : RequestFilter {
             override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean) = false

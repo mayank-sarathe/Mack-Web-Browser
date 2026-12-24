@@ -11,4 +11,6 @@ import java.util.concurrent.atomic.AtomicInteger
 interface FilterEngine {
     val name: String
     fun matches(url: String, host: String, pageHost: String, thirdParty: Boolean, strict: Boolean): Boolean
+    /** Mode-aware form; engines that know Maximum override it. */
+    fun matches(url: String, host: String, pageHost: String, thirdParty: Boolean, mode: ShieldsMode): Boolean = matches(url, host, pageHost, thirdParty, mode.strictLike)
 }

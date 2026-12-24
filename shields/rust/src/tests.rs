@@ -1,0 +1,129 @@
+use super::*;
+use std::ffi::CString;
+
+const RESOURCES: &str = include_str!("../../src/main/assets/filters/resources.json");
+
+fn engine(rules: &str) -> *mut Handle {
+    let r = CString::new(rules).unwrap();
+    let h = unsafe { mdx_engine_new(r.as_ptr()) };
+    let j = CString::new(RESOURCES).unwrap();
+    assert!(unsafe { mdx_use_resources(h, j.as_ptr()) } > 100, "bundled resources must load");
+    h
+}
+
+fn take(p: *mut c_char) -> String {
+    if p.is_null() { return String::new(); }
+    let v = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_owned();
+    unsafe { mdx_str_free(p) };
+    v
+}
+
+fn check(h: *mut Handle, url: &str, src: &str, ty: &str) -> (i32, String) {
+    let (u, s_, t) = (CString::new(url).unwrap(), CString::new(src).unwrap(), CString::new(ty).unwrap());
+    let mut out: *mut c_char = std::ptr::null_mut();
+    let r = unsafe { mdx_check_ex(h, u.as_ptr(), s_.as_ptr(), t.as_ptr(), &mut out) };
+    (r, take(out))
+}
+
+fn scriptlets(h: *mut Handle, url: &str) -> String {
+    let u = CString::new(url).unwrap();
+    take(unsafe { mdx_scriptlets(h, u.as_ptr()) })
+}
+
+#[test]
+fn bundled_resources_cover_the_named_scriptlets_and_redirects() {
+    let v: Vec<Resource> = serde_json::from_str(RESOURCES).unwrap();
+    let have = |n: &str| v.iter().any(|r| r.name == n || r.aliases.iter().any(|a| a == n));
+    for n in ["set", "set-constant", "json-prune", "abort-on-property-read", "abort-current-script", "noeval", "noop.js", "noopjs", "noop.css", "1x1.gif", "1x1-transparent.gif"] {
+        assert!(have(n) || have(&format!("{n}.js")), "missing {n}");
+    }
+}
+
+#[test]
+fn scriptlet_rules_compile_and_emit_javascript_for_a_test_domain() {
+    let h = engine("test-site.example##+js(set-constant, adsEnabled, false)\ntest-site.example##+js(json-prune, ads.slots)\ntest-site.example##+js(abort-on-property-read, __adblockDetector)\n");
+    let js = scriptlets(h, "https://www.test-site.example/watch");
+    assert!(!js.is_empty());
+    assert!(js.contains("setConstant") && js.contains("\"adsEnabled\""), "{}", &js[..js.len().min(300)]);
+    assert!(js.contains("jsonPrune"));
+    assert!(js.contains("abortOnPropertyRead") || js.contains("abort-on-property-read"));
+    // dependencies are inlined ahead of the call, so the script is self-contained
+    assert!(js.contains("function safeSelf"));
+    unsafe { mdx_engine_free(h) };
+}
+
+#[test]
+fn scriptlets_do_not_leak_to_other_sites() {
+    let h = engine("test-site.example##+js(set-constant, adsEnabled, false)\n");
+    assert!(scriptlets(h, "https://other.example/").is_empty());
+    assert!(scriptlets(h, "https://test-site.example.evil.com/").is_empty());
+    unsafe { mdx_engine_free(h) };
+}
+
+#[test]
+fn exception_rules_switch_scriptlets_off() {
+    let h = engine("some.example,okay.example##+js(set-constant, adsEnabled, false)\nokay.example#@#+js(set-constant, adsEnabled, false)\n");
+    assert!(!scriptlets(h, "https://some.example/").is_empty());
+    assert!(scriptlets(h, "https://okay.example/").is_empty());
+    unsafe { mdx_engine_free(h) };
+}
+
+#[test]
+fn trusted_only_scriptlets_are_refused_for_list_rules() {
+    let h = engine("t.example##+js(trusted-set-cookie, a, b)\n");
+    assert!(scriptlets(h, "https://t.example/").is_empty());
+    unsafe { mdx_engine_free(h) };
+}
+
+#[test]
+fn redirect_rules_answer_with_a_valid_replacement_not_a_block() {
+    let h = engine("||ads.example.net/ad.js$script,redirect=noopjs\n||ads.example.net/pixel.gif$image,redirect=1x1.gif\n||ads.example.net/s.css$stylesheet,redirect=noop.css\n||plain.example.net^$third-party\n");
+    let (r, body) = check(h, "https://ads.example.net/ad.js", "https://site.example/", "script");
+    assert_eq!(r, 2);
+    assert!(body.starts_with("data:application/javascript;base64,"), "{body}");
+    let (r, body) = check(h, "https://ads.example.net/pixel.gif", "https://site.example/", "image");
+    assert_eq!(r, 2);
+    assert!(body.starts_with("data:image/gif;base64,R0lGOD"), "{body}"); // GIF89a
+    let (r, body) = check(h, "https://ads.example.net/s.css", "https://site.example/", "stylesheet");
+    assert_eq!((r, body.starts_with("data:text/css;base64,")), (2, true));
+    // an ordinary block rule is still a block, and an unrelated URL still passes
+    assert_eq!(check(h, "https://plain.example.net/x.js", "https://site.example/", "script").0, 1);
+    assert_eq!(check(h, "https://fine.example/x.js", "https://site.example/", "script").0, 0);
+    unsafe { mdx_engine_free(h) };
+}
+
+#[test]
+fn redirects_survive_a_serialize_round_trip_once_resources_are_reloaded() {
+    let h = engine("||ads.example.net/ad.js$script,redirect=noopjs\ntest-site.example##+js(json-prune, ads)\n");
+    let mut len = 0usize;
+    let p = unsafe { mdx_serialize(h, &mut len) };
+    assert!(!p.is_null() && len > 0);
+    let h2 = unsafe { mdx_deserialize(p, len) };
+    assert!(!h2.is_null());
+    unsafe { mdx_buf_free(p, len) };
+    // resources are not part of the snapshot: before reloading, the redirect cannot be served
+    assert_eq!(check(h2, "https://ads.example.net/ad.js", "https://site.example/", "script").1, "");
+    let j = CString::new(RESOURCES).unwrap();
+    assert!(unsafe { mdx_use_resources(h2, j.as_ptr()) } > 0);
+    assert_eq!(check(h2, "https://ads.example.net/ad.js", "https://site.example/", "script").0, 2);
+    assert!(!scriptlets(h2, "https://test-site.example/").is_empty());
+    unsafe { mdx_engine_free(h); mdx_engine_free(h2) };
+}
+
+#[test]
+fn bad_resource_json_is_rejected_without_touching_the_engine() {
+    let h = engine("||a.example^\n");
+    let bad = CString::new("not json").unwrap();
+    assert_eq!(unsafe { mdx_use_resources(h, bad.as_ptr()) }, -1);
+    assert_eq!(check(h, "https://a.example/x", "https://site.example/", "script").0, 1);
+    unsafe { mdx_engine_free(h) };
+}
+
+#[test]
+fn path_rules_work_for_dev_hosts_without_a_public_suffix() {
+    let h = engine("/mdxtest-ad.js$script,redirect=noopjs,third-party\n/mdxtest-blocked.js$script,third-party\n127.0.0.1##+js(set-constant, mdxFlag, 42)\n");
+    assert_eq!(check(h, "http://localhost:8767/mdxtest-ad.js", "https://127.0.0.1/", "script").0, 2);
+    assert_eq!(check(h, "http://localhost:8767/mdxtest-blocked.js", "https://127.0.0.1/", "script").0, 1);
+    assert!(!scriptlets(h, "http://127.0.0.1:8767/p3.html").is_empty());
+    unsafe { mdx_engine_free(h) };
+}

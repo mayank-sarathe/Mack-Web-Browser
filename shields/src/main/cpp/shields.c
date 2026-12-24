@@ -11,6 +11,9 @@ extern void mdx_str_free(char *p);
 extern unsigned char *mdx_serialize(void *h, size_t *len);
 extern void mdx_buf_free(unsigned char *p, size_t len);
 extern void *mdx_deserialize(const unsigned char *p, size_t len);
+extern int mdx_use_resources(void *h, const char *json);
+extern int mdx_check_ex(void *h, const char *url, const char *source, const char *rtype, char **out);
+extern char *mdx_scriptlets(void *h, const char *url);
 
 JNIEXPORT jstring JNICALL
 Java_io_github_mackdex_browser_shields_NativeShields_nativeVersion(JNIEnv *env, jobject thiz) {
@@ -71,4 +74,38 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeDeserialize(JNIEnv *e
     void *h = mdx_deserialize((const unsigned char *)p, (size_t)len);
     (*env)->ReleaseByteArrayElements(env, bytes, p, JNI_ABORT);
     return (jlong)(intptr_t)h;
+}
+
+JNIEXPORT jint JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeUseResources(JNIEnv *env, jobject thiz, jlong h, jstring json) {
+    const char *j = (*env)->GetStringUTFChars(env, json, NULL);
+    int n = mdx_use_resources((void *)(intptr_t)h, j);
+    (*env)->ReleaseStringUTFChars(env, json, j);
+    return n;
+}
+
+/* null = allow, "!" = block, anything else = a data: URL to answer with. */
+JNIEXPORT jstring JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeCheckEx(JNIEnv *env, jobject thiz, jlong h, jstring url, jstring src, jstring type) {
+    const char *u = (*env)->GetStringUTFChars(env, url, NULL);
+    const char *s = (*env)->GetStringUTFChars(env, src, NULL);
+    const char *t = (*env)->GetStringUTFChars(env, type, NULL);
+    char *out = NULL;
+    int r = mdx_check_ex((void *)(intptr_t)h, u, s, t, &out);
+    (*env)->ReleaseStringUTFChars(env, url, u);
+    (*env)->ReleaseStringUTFChars(env, src, s);
+    (*env)->ReleaseStringUTFChars(env, type, t);
+    if (r == 2 && out) { jstring js = (*env)->NewStringUTF(env, out); mdx_str_free(out); return js; }
+    return r == 1 ? (*env)->NewStringUTF(env, "!") : NULL;
+}
+
+JNIEXPORT jstring JNICALL
+Java_io_github_mackdex_browser_shields_NativeShields_nativeScriptlets(JNIEnv *env, jobject thiz, jlong h, jstring url) {
+    const char *u = (*env)->GetStringUTFChars(env, url, NULL);
+    char *out = mdx_scriptlets((void *)(intptr_t)h, u);
+    (*env)->ReleaseStringUTFChars(env, url, u);
+    if (!out) return (*env)->NewStringUTF(env, "");
+    jstring js = (*env)->NewStringUTF(env, out);
+    mdx_str_free(out);
+    return js;
 }

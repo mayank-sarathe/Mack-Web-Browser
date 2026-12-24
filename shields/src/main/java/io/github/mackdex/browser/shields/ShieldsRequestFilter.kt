@@ -1,7 +1,9 @@
 package io.github.mackdex.browser.shields
 
 import android.content.Context
+import io.github.mackdex.browser.engine.Replacement
 import io.github.mackdex.browser.engine.RequestFilter
+import io.github.mackdex.browser.engine.SafeHosts
 import org.json.JSONObject
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
@@ -34,6 +36,10 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (now - lastSave > 5000) { lastSave = now; stats.edit().putString("day", day()).putInt("count", n).apply() }
     }
 
+    init { sites.onChanged = { (engine as? AdblockEngine)?.let { e -> val m = sites.usesMaximum(); if (m && !e.maximumWanted) { e.maximumWanted = true; e.reload() } else e.maximumWanted = m || e.maximumWanted } }; sites.onChanged?.invoke() }
+
+    /** The adblock-rust engine, or null on the host-list fallback. */
+    val adblock: AdblockEngine? get() = engine as? AdblockEngine
     val engineName: String get() = engine.name
     fun blockedCount(tabId: Int): Int = blocked[tabId]?.get() ?: 0
     fun strippedTotal(): Int = stripped.get()
@@ -43,8 +49,8 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         val eng = engine as? AdblockEngine ?: return null
         val host = hostOf(url) ?: return null
         val mode = sites.modeFor(host)
-        if (mode == ShieldsMode.OFF || isMeetingHost(host)) return null
-        val sel = eng.cosmeticSelectors(url, mode == ShieldsMode.STRICT).filter { !it.contains('\\') && !it.contains('`') }.take(2000)
+        if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return null
+        val sel = eng.cosmeticSelectors(url, mode).filter { !it.contains('\\') && !it.contains('`') }.take(2000)
         if (sel.isEmpty()) return null
         val css = sel.joinToString(",") + "{display:none!important}"
         val lit = JSONObject.quote(css)
@@ -53,7 +59,24 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
 
     override fun onNavigation(tabId: Int, url: String) { blocked.remove(tabId) }
 
+    private val pendingReplacement = ThreadLocal<Replacement?>()
+    override fun replacementFor(tabId: Int, url: String): Replacement? = pendingReplacement.get().also { pendingReplacement.set(null) }
+
+    /** Scriptlets for a main-frame page: only for http(s), never with Shields Off, never on sign-in / payment / meeting hosts. */
+    override fun scriptletsFor(url: String): String {
+        val eng = engine as? AdblockEngine ?: return ""
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return ""
+        val host = hostOf(url) ?: return ""
+        if (host == "appassets.androidplatform.net") return ""
+        val mode = sites.modeFor(host)
+        if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return ""
+        val code = eng.scriptlets(url, mode)
+        // uBlock's scriptlets read a free variable `scriptletGlobals` (their own injector declares it); without it the first call to safeSelf() throws and that scriptlet silently does nothing.
+        return if (code.isEmpty()) "" else "(function(){const scriptletGlobals={};\n$code\n})();"
+    }
+
     override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean): Boolean {
+        pendingReplacement.set(null)
         if (isMainFrame || sourceUrl == null) return false
         val host = hostOf(url) ?: return false
         val pageHost = hostOf(sourceUrl) ?: return false
@@ -62,7 +85,11 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         val third = registrable(host) != registrable(pageHost)
         if (!third || isMeetingHost(host)) return false
         if (sites.ssoProtection && SsoAllowlist.covers(url, sourceUrl)) return false
-        val hit = engine.matches(url, host, pageHost, third, mode == ShieldsMode.STRICT)
+        val hit = (engine as? AdblockEngine)?.let { e ->
+            val v = e.verdict(url, pageHost, mode, null)
+            if (v != null && v != "!") pendingReplacement.set(Replacement.fromDataUrl(v))
+            v != null
+        } ?: engine.matches(url, host, pageHost, third, mode)
         if (hit) { android.util.Log.d("MackDexShields", "blocked $url (page $pageHost)"); blocked.getOrPut(tabId) { AtomicInteger() }.incrementAndGet(); countToday(); onBlocked?.invoke(tabId) }
         return hit
     }

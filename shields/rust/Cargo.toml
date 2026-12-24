@@ -6,6 +6,8 @@ edition = "2021"
 [dependencies]
 adblock = { version = "0.14.0", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
 
+serde_json = "1"
+
 [lib]
 name = "mdxshields_rs"
 crate-type = ["staticlib"]

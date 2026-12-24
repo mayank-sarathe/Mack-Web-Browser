@@ -19,6 +19,12 @@ storage. Nothing is uploaded to the developer.
   page loads. Nothing is contacted at startup, while idle or in the background, and typed text is never used for it.
 - **Data Saver / Fast Browse (off by default):** when you turn it on in Settings, page loads carry a `Save-Data: on` request header
   and pages are asked to lazy-load images and not autoplay video. No request is blocked and nothing is sent anywhere new.
+- **Filter-list updates (on by default, Wi-Fi/unmetered only, can be turned off in Settings → Privacy & Shields):** the app downloads public ad-blocking
+  lists over HTTPS from `easylist.to`, `ublockorigin.github.io` and `filters.adtidy.org`, and in Maximum mode also from `raw.githubusercontent.com`
+  (HaGeZi). Each request is a plain GET that carries no cookies, no account and no identifier; the user agent is the generic `MackDexBrowser-FilterUpdate`.
+  The servers see your IP address like any download. "Check for filter updates now" does the same on any network.
+- **SponsorBlock (off by default; nothing is sent while it is off):** when you turn it on, watching a YouTube video sends the first 4 hex characters of the
+  SHA-256 of the video id to `sponsor.ajay.app` (never the id, your account or the page address), and the app picks the matching video locally.
 - **Shield filter cache:** the compiled ad-blocking engine is stored in the app's private storage so it starts faster.
 
 ## Signing in with Google (optional)

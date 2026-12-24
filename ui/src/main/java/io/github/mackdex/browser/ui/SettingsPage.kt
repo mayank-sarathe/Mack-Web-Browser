@@ -13,6 +13,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import io.github.mackdex.browser.shields.ShieldsMode
 
+class FilterRow(val title: String, val source: String, val rules: Int?, val license: String, val active: Boolean, val note: String)
+
 /** Everything the settings page reads or changes. Implemented by the browser view. */
 interface SettingsHost {
     /** The single-column page moved to [fragment] (a section) or back to the list (null): the tab address follows. */
@@ -32,6 +34,17 @@ interface SettingsHost {
     var iconService: Boolean
     /** Data Saver / Fast Browse: Save-Data header, lazy images, no autoplay. Default off. */
     var dataSaver: Boolean
+    /** "Auto-update filter lists" (on by default). */
+    var autoUpdateLists: Boolean
+    /** One row per filter list: title, where the copy in use came from, rule count (null when not loaded) and whether it is active. */
+    fun filterListRows(): List<FilterRow>
+    /** "Last updated: ..." text for the filter lists. */
+    fun filterLastUpdated(): String
+    /** Runs a conditional download of every needed list off the UI thread; [done] gets a one-line result on the UI thread. */
+    fun checkFilterUpdates(done: (String) -> Unit)
+    /** Skip YouTube sponsor segments (SponsorBlock), default off. */
+    var sponsorBlock: Boolean
+    var sponsorCategories: Set<String>
     var themeChoice: ThemeChoice
     var styleChoice: LayoutStyle
     var materialYou: Boolean
@@ -327,6 +340,37 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         }.show()
     }
 
+    /** The filter-list breakdown with its "Last updated" line and the manual check button. */
+    private fun filterListsBlock(): View {
+        val b = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        b.addView(kit.text("Filter lists", 14f, kit.ink, true))
+        b.addView(kit.text(host.filterEngineName(), 12f, kit.mute).apply { setPadding(0, kit.dp(2), 0, kit.dp(6)) })
+        host.filterListRows().forEach { r ->
+            val rules = r.rules?.let { "%,d rules".format(it) } ?: "-"
+            b.addView(kit.text("${if (r.active) "•" else "○"} ${r.title}  ·  ${r.source}  ·  $rules", 12f, if (r.active) kit.ink else kit.faint).apply { setPadding(0, kit.dp(2), 0, 0) })
+        }
+        val last = kit.text(host.filterLastUpdated(), 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, kit.dp(6)) }
+        b.addView(last)
+        b.addView(kit.smallButton("Check for filter updates now") {
+            last.text = "Checking…"
+            host.checkFilterUpdates { msg -> last.text = msg; refresh() }
+        })
+        return b.apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14)) }
+    }
+
+    private fun sponsorCategories(): View {
+        val b = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        b.addView(kit.text("Skip these segments", 14f, kit.ink, true))
+        val labels = mapOf("sponsor" to "Sponsors (always on)", "intro" to "Intros", "outro" to "Outros", "selfpromo" to "Self-promotion")
+        for (c in io.github.mackdex.browser.engine.SponsorBlock.CATEGORIES) {
+            val on = c in host.sponsorCategories
+            val cb = android.widget.CheckBox(context).apply { text = labels[c]; isChecked = on; setTextColor(kit.ink); isEnabled = c != "sponsor"
+                setOnCheckedChangeListener { _, v -> host.sponsorCategories = if (v) host.sponsorCategories + c else host.sponsorCategories - c } }
+            b.addView(cb)
+        }
+        return b.apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14)) }
+    }
+
     private fun chevron() = kit.icon("chevron", kit.faint, 16)
 
     private fun entries(s: Section): List<Entry> = when (s) {
@@ -338,6 +382,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text(when (host.shieldsDefault) {
                         ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
                         ShieldsMode.STRICT -> "Also blocks social widgets, session replay, tag managers and third-party cookies. Some sites may break."
+                        ShieldsMode.MAXIMUM -> "Strict plus an aggressive tracker and telemetry list (HaGeZi Multi PRO). Can break rare trackers, link shorteners and some sites."
                         ShieldsMode.OFF -> "No blocking by default. You can still turn Shields on for a single site."
                     }, 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
@@ -347,7 +392,16 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks and shortcuts load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow("Data Saver / Fast Browse", "Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.", host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
-            Entry("filter lists easylist easyprivacy rules engine") { kit.row(kit.icon("shield", kit.accent), "Filter lists", host.filterEngineName()) },
+            Entry("auto update filter lists easylist ublock uassets quick fixes download") {
+                kit.toggleRow("Auto-update filter lists", "Downloads fresh EasyList, EasyPrivacy and uBlock filter lists over HTTPS from easylist.to, ublockorigin.github.io, filters.adtidy.org and (Maximum only) raw.githubusercontent.com, on Wi-Fi or other unmetered networks only. Quick fixes about every 10 hours, the rest every 4 days. Off: lists stay as they are.", host.autoUpdateLists, { host.autoUpdateLists = it }, kit.icon("shield", kit.accent))
+            },
+            Entry("filter lists easylist easyprivacy rules engine breakdown last updated check now") { filterListsBlock() },
+            Entry("sponsorblock sponsor segments youtube skip") {
+                kit.toggleRow("Skip YouTube sponsor segments (SponsorBlock)", "Off by default. When on, a YouTube video you watch sends the first 4 hex characters of its hashed id to sponsor.ajay.app (not the video id) to look up segments, and skips them with an Undo chip. Nothing is sent while this is off.", host.sponsorBlock, { host.sponsorBlock = it; refresh() }, kit.icon("check", kit.accent))
+            },
+            *(if (host.sponsorBlock) arrayOf(
+                Entry("sponsorblock intro outro self promotion categories") { sponsorCategories() },
+            ) else emptyArray()),
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with every page request") },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), "Upgrade to HTTPS", "http links open securely when the site supports it") },
             Entry("tracking parameters clean links utm") { kit.row(kit.icon("check", kit.accent), "Clean tracking links", "Removes utm_, fbclid, gclid and similar parameters") },

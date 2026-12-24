@@ -1,0 +1,58 @@
+package io.github.mackdex.browser.shields
+
+import android.content.Context
+import io.github.mackdex.browser.engine.FilterHttp
+import io.github.mackdex.browser.engine.FilterInput
+import io.github.mackdex.browser.engine.FilterList
+import io.github.mackdex.browser.engine.FilterLists
+import io.github.mackdex.browser.engine.FilterUpdater
+import io.github.mackdex.browser.engine.ListTier
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Resolves each [FilterList] to the file the engine should read: the downloaded copy under `filesDir/filter_lists/` when there is one,
+ * else the copy bundled in the APK (or nothing, for lists that are only ever downloaded). The returned [FilterInput] name encodes which,
+ * so the snapshot key changes whenever a list switches source or content.
+ */
+class FilterFiles(private val context: Context, val updater: FilterUpdater) {
+    class Core(val big: List<FilterInput>, val quick: FilterInput?)
+    private val bundledCount = ConcurrentHashMap<String, Int>()
+
+    fun input(l: FilterList): FilterInput? = io.github.mackdex.browser.engine.FilterInputs.choose(updater, l) { context.assets.open("filters/$it") }
+
+    fun coreInputs(): Core {
+        val core = FilterLists.ALL.filter { it.tier == ListTier.CORE }
+        return Core(core.filter { it.id != FilterLists.QUICK_FIXES }.mapNotNull(::input), FilterLists.byId(FilterLists.QUICK_FIXES)?.let(::input))
+    }
+    fun enhancedInputs() = FilterLists.ALL.filter { it.tier == ListTier.ENHANCED }.mapNotNull(::input)
+    fun maximumInputs() = FilterLists.ALL.filter { it.tier == ListTier.MAXIMUM }.mapNotNull(::input)
+
+    /** Appends the rule lines of [inp] to [out] (comments and the `[Adblock]` header dropped); returns how many. */
+    fun appendRules(inp: FilterInput, out: StringBuilder): Int {
+        var n = 0
+        inp.open().bufferedReader().use { r -> r.forEachLine { l -> if (l.isNotEmpty() && !l.startsWith("!") && !l.startsWith("[")) { out.append(l).append('\n'); n++ } } }
+        return n
+    }
+
+    private fun countRules(inp: FilterInput): Int = StringBuilder().let { appendRules(inp, it) }
+
+    fun breakdown(maxBuilt: Boolean): List<AdblockEngine.ListInfo> = FilterLists.ALL.map { l ->
+        val dl = updater.downloaded(l)
+        val inp = input(l)
+        val rules = when {
+            dl != null -> updater.meta(l)?.rules ?: countRules(inp!!)
+            inp != null -> bundledCount.getOrPut(l.id) { countRules(inp) }
+            else -> null
+        }
+        val src = when { dl != null -> "downloaded"; inp != null -> "bundled copy"; else -> "not downloaded yet" }
+        AdblockEngine.ListInfo(l, src, rules, active = l.tier != ListTier.MAXIMUM || maxBuilt)
+    }
+
+    companion object {
+        /** 2026-12-22 00:00 UTC: when the bundled copies were taken (see assets/filters). */
+        const val BUNDLED_AT = 1797897600000L
+
+        fun of(context: Context): FilterFiles = FilterFiles(context.applicationContext, FilterUpdater(File(context.filesDir, "filter_lists"), HttpsFilterHttp(), System::currentTimeMillis, BUNDLED_AT))
+    }
+}

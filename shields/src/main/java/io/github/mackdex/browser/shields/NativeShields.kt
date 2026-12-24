@@ -13,4 +13,10 @@ object NativeShields {
     external fun nativeFree(handle: Long)
     external fun nativeCheck(handle: Long, url: String, source: String, type: String): Boolean
     external fun nativeCosmetic(handle: Long, url: String): String
+    /** Loads the scriptlet / redirect resource list (JSON). Resources are not in a snapshot, so call after every new or deserialize. Count, or -1. */
+    external fun nativeUseResources(handle: Long, json: String): Int
+    /** null = allow, "!" = block, otherwise a `data:` URL replacement body (a `$redirect` rule matched). */
+    external fun nativeCheckEx(handle: Long, url: String, source: String, type: String): String?
+    /** Scriptlet JavaScript for [url] (empty when none). */
+    external fun nativeScriptlets(handle: Long, url: String): String
 }

@@ -2,6 +2,7 @@ package io.github.mackdex.browser.shields
 
 import android.content.Context
 import io.github.mackdex.browser.engine.FilterInput
+import io.github.mackdex.browser.engine.FilterList
 import io.github.mackdex.browser.engine.RequestFilter
 import io.github.mackdex.browser.engine.ShieldCache
 import io.github.mackdex.browser.engine.ShieldCacheKey
@@ -15,16 +16,26 @@ import java.util.concurrent.atomic.AtomicInteger
  * Rules come from the .abp files in `assets/filters` plus the host lists converted to `||host^$third-party`.
  * Drop a full EasyList / EasyPrivacy text file into `assets/filters/` as an .abp file to extend it: it is picked up as-is.
  */
-class AdblockEngine private constructor(initial: State) : FilterEngine {
-    /** Handles to query for each mode, the rule count and the generic `##sel` rules applied directly. A mode matches if any handle blocks. */
-    class State(val std: List<Long>, val strict: List<Long>, val ruleCount: Int, val genericStd: List<String>, val genericStrict: List<String>, val full: Boolean)
+class AdblockEngine private constructor(initial: State, private val lists: FilterFiles) : FilterEngine {
+    /**
+     * Handles to query for each mode. A mode matches if any of its handles blocks. [max] is null until the aggressive Maximum list has
+     * been compiled (it is only built once somebody picks Maximum), meanwhile Maximum behaves as Strict.
+     */
+    class State(val std: List<Long>, val strict: List<Long>, val max: List<Long>?, val ruleCount: Int, val genericStd: List<String>, val genericStrict: List<String>, val full: Boolean)
 
     @Volatile private var state = initial
-    /** Opens when the background load finishes (or fails). Requests wait briefly on it, off the UI thread, so a page that starts loading during launch is still filtered by the full lists. */
+    /** Queries hold the read lock; swapping in a rebuilt engine takes the write lock so old handles are never freed under a running check. */
+    private val lock = java.util.concurrent.locks.ReentrantReadWriteLock()
+    /** Opens when the first background load finishes (or fails). Requests wait briefly on it, off the UI thread. */
     private val loaded = java.util.concurrent.CountDownLatch(1)
     @Volatile private var loading = false
+    private val building = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var rebuildAgain = false
+    /** True once any site (or the default) uses Maximum; only then is the aggressive list compiled and downloaded. */
+    @Volatile var maximumWanted = false
+    private var appContext: Context? = null
     private fun awaitFull() { if (loading && !state.full) try { loaded.await(2, java.util.concurrent.TimeUnit.SECONDS) } catch (_: InterruptedException) {} }
-    /** True once the EasyList + EasyPrivacy engine has replaced the small built-in one. */
+    /** True once the full engine has replaced the small built-in one. */
     val isFull: Boolean get() = state.full
     @Volatile var loadMillis = 0L
         private set
@@ -32,59 +43,155 @@ class AdblockEngine private constructor(initial: State) : FilterEngine {
         private set
     @Volatile var loadFailure: String? = null
         private set
+    /** Bumped on every completed rebuild; the UI shows it. */
+    @Volatile var generation = 0
+        private set
 
     override val name: String get() = "adblock-rust ${NativeShields.version().substringAfter(' ')} (${"%,d".format(state.ruleCount)} rules${if (state.full) "" else ", loading lists"})"
 
-    override fun matches(url: String, host: String, pageHost: String, thirdParty: Boolean, strict: Boolean): Boolean {
+    private fun handlesFor(st: State, mode: ShieldsMode): List<Long> = when (mode) {
+        ShieldsMode.MAXIMUM -> { if (st.max == null) { maximumWanted = true; requestMaximum() }; st.max ?: st.strict }
+        ShieldsMode.STRICT -> st.strict
+        else -> st.std
+    }
+
+    override fun matches(url: String, host: String, pageHost: String, thirdParty: Boolean, strict: Boolean): Boolean =
+        matches(url, host, pageHost, thirdParty, if (strict) ShieldsMode.STRICT else ShieldsMode.STANDARD)
+
+    override fun matches(url: String, host: String, pageHost: String, thirdParty: Boolean, mode: ShieldsMode): Boolean = verdict(url, pageHost, mode, null) == "!"
+
+    /**
+     * null = allow, "!" = block, anything else = a `data:` URL to answer with because a `$redirect` rule matched.
+     * [type] is the request type when the platform knows it, else guessed from the path.
+     */
+    fun verdict(url: String, pageHost: String, mode: ShieldsMode, type: String?): String? {
         awaitFull()
-        val st = state
         val src = "https://$pageHost/"
-        val type = typeOf(url)
-        return (if (strict) st.strict else st.std).any { NativeShields.nativeCheck(it, url, src, type) }
+        val ty = type ?: typeOf(url)
+        lock.readLock().lock()
+        try {
+            var block = false
+            for (h in handlesFor(state, mode)) {
+                val r = NativeShields.nativeCheckEx(h, url, src, ty) ?: continue
+                if (r != "!") return r
+                block = true
+            }
+            return if (block) "!" else null
+        } finally { lock.readLock().unlock() }
     }
 
     /** CSS selectors (one per line) to hide on [url]. Empty when nothing applies. */
-    fun cosmeticSelectors(url: String, strict: Boolean): List<String> {
+    fun cosmeticSelectors(url: String, strict: Boolean): List<String> = cosmeticSelectors(url, if (strict) ShieldsMode.STRICT else ShieldsMode.STANDARD)
+
+    fun cosmeticSelectors(url: String, mode: ShieldsMode): List<String> {
         awaitFull()
-        val st = state
-        val site = (if (strict) st.strict else st.std).flatMap { h -> NativeShields.nativeCosmetic(h, url).let { if (it.isEmpty()) emptyList() else it.split('\n') } }
-        // adblock-rust hands generic class/id rules out only against a page's real classes and ids, so the small built-in `##sel` rules are applied directly.
-        return site + (if (strict) st.genericStrict else st.genericStd)
+        lock.readLock().lock()
+        try {
+            val st = state
+            val site = handlesFor(st, mode).flatMap { h -> NativeShields.nativeCosmetic(h, url).let { if (it.isEmpty()) emptyList() else it.split('\n') } }
+            // adblock-rust hands generic class/id rules out only against a page's real classes and ids, so the small built-in `##sel` rules are applied directly.
+            return site + (if (mode.strictLike) st.genericStrict else st.genericStd)
+        } finally { lock.readLock().unlock() }
     }
 
+    /** Scriptlet JavaScript for [url] in [mode], or "" when no `##+js` rule applies. One self-contained script, safe to run in the page's main world. */
+    fun scriptlets(url: String, mode: ShieldsMode): String {
+        awaitFull()
+        lock.readLock().lock()
+        try {
+            val parts = handlesFor(state, mode).map { NativeShields.nativeScriptlets(it, url) }.filter { it.isNotEmpty() }
+            return parts.joinToString("\n")
+        } finally { lock.readLock().unlock() }
+    }
+
+    /** What is loaded, for Settings: one row per list with its source and rule count. */
+    class ListInfo(val list: FilterList, val source: String, val rules: Int?, val active: Boolean)
+    fun breakdown(): List<ListInfo> = lists.breakdown(maxBuilt = state.max != null)
+
+    /** Rebuilds the engines from the current list files off the main thread (after a download). No-op before the first load. */
+    fun reload() {
+        val ctx = appContext ?: return
+        if (!building.compareAndSet(false, true)) { rebuildAgain = true; return }
+        buildAsync(ctx)
+    }
+
+    private fun requestMaximum() { reload() }
+
     /**
-     * Builds the EasyList + EasyPrivacy engine off the main thread and swaps it in. Compiled engines are cached as snapshots in
+     * Builds the full engines off the main thread and swaps them in. Compiled engines are cached as snapshots in
      * `filesDir/shields_cache/`, keyed by the library version plus a SHA-256 of every filter file that feeds the engine
-     * (see [ShieldCacheKey]), so changing any list rebuilds it and an unchanged one loads in a few milliseconds.
+     * (see [ShieldCacheKey]), so changing any list (a download, or the bundled copy) rebuilds just that slot and an unchanged one
+     * loads in a few milliseconds.
      */
     private fun upgradeAsync(context: Context) {
+        appContext = context
         loading = true
+        building.set(true)
+        buildAsync(context)
+    }
+
+    private fun buildAsync(context: Context) {
         Thread({
-            val t0 = System.nanoTime()
-            try {
-                val cache = cacheOf(context)
-                val bigInputs = bigInputs(context)
-                val big = compiled(cache, "standard", bigInputs) {
-                    val text = StringBuilder(); var n = 0
-                    for (nm in LISTS) context.assets.open("filters/$nm").bufferedReader().use { r -> r.forEachLine { l -> if (l.isNotEmpty() && !l.startsWith("!") && !l.startsWith("[")) { text.append(l).append('\n'); n++ } } }
-                    text.append(standardText(context))
-                    text.toString() to n
-                }
-                val handle = big.handle; val count = big.count
-                if (handle == 0L) { loadFailure = "engine build failed"; loaded.countDown(); return@Thread }
-                loadedFromCache = big.fromSnapshot
-                val cur = state
-                // Strict adds only its own small lists on top; the big engine is shared.
-                val strictExtra = compiled(cache, "strict", strictInputs(context)) { strictOnlyText(context) to 0 }.handle
-                state = State(listOf(handle), listOf(handle, strictExtra), count + cur.ruleCount, cur.genericStd, cur.genericStrict, true)
-            } catch (e: Throwable) { loadFailure = e.toString() }
-            loadMillis = (System.nanoTime() - t0) / 1_000_000
-            loaded.countDown()
-            android.util.Log.i("MdxShields", "full engine ${if (state.full) "ready" else "FAILED $loadFailure"} in ${loadMillis} ms, cache=$loadedFromCache, rules=${state.ruleCount}")
+            do {
+                rebuildAgain = false
+                val t0 = System.nanoTime()
+                val fresh = ArrayList<Long>()
+                try {
+                    val cache = cacheOf(context)
+                    val resources = try { context.assets.open("filters/resources.json").bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
+                    fun res(h: Long) { if (h != 0L && resources.isNotEmpty()) NativeShields.nativeUseResources(h, resources) }
+                    val core = lists.coreInputs()
+                    val big = compiled(cache, "standard", core.big + smallStd(context)) {
+                        val text = StringBuilder(); var n = 0
+                        for (inp in core.big) n += lists.appendRules(inp, text)
+                        text.append(standardText(context))
+                        text.toString() to n
+                    }
+                    if (big.handle == 0L) { loadFailure = "engine build failed"; loaded.countDown(); building.set(false); return@Thread }
+                    fresh += big.handle; res(big.handle)
+                    val quick = core.quick?.let { q -> compiled(cache, "quickfix", listOf(q)) { val sb = StringBuilder(); val n = lists.appendRules(q, sb); sb.toString() to n } }
+                    if (quick != null && quick.handle != 0L) { fresh += quick.handle; res(quick.handle) }
+                    val strictIn = lists.enhancedInputs() + strictInputs(context)
+                    val strictExtra = compiled(cache, "strict", strictIn) {
+                        val text = StringBuilder(strictOnlyText(context)).append('\n'); var n = 0
+                        for (inp in lists.enhancedInputs()) n += lists.appendRules(inp, text)
+                        text.toString() to n
+                    }
+                    fresh += strictExtra.handle; res(strictExtra.handle)
+                    var maxHandle = 0L
+                    val wantMax = maximumWanted || state.max != null
+                    val maxIn = lists.maximumInputs()
+                    if (wantMax && maxIn.isNotEmpty()) {
+                        val m = compiled(cache, "maximum", maxIn) { val text = StringBuilder(); var n = 0; for (inp in maxIn) n += lists.appendRules(inp, text); text.toString() to n }
+                        maxHandle = m.handle; if (maxHandle != 0L) { fresh += maxHandle; res(maxHandle) }
+                    }
+                    loadedFromCache = big.fromSnapshot
+                    val core1 = listOfNotNull(big.handle, quick?.handle?.takeIf { it != 0L })
+                    val strictL = core1 + strictExtra.handle
+                    val cur = state
+                    val total = big.count + (quick?.count ?: 0)
+                    val next = State(core1, strictL, if (maxHandle != 0L) strictL + maxHandle else null, total, cur.genericStd, cur.genericStrict, true)
+                    val old: State
+                    lock.writeLock().lock()
+                    try { old = state; state = next; generation++ } finally { lock.writeLock().unlock() }
+                    if (old.full) { // free the engines this one replaced (the small boot engines stay: they are shared and tiny)
+                        val keep = (next.std + next.strict + (next.max ?: emptyList())).toSet()
+                        (old.std + old.strict + (old.max ?: emptyList())).toSet().filter { it !in keep }.forEach { NativeShields.nativeFree(it) }
+                    }
+                    loadFailure = null
+                } catch (e: Throwable) { loadFailure = e.toString() }
+                loadMillis = (System.nanoTime() - t0) / 1_000_000
+                loaded.countDown()
+                android.util.Log.i("MdxShields", "full engine ${if (state.full) "ready" else "FAILED $loadFailure"} in ${loadMillis} ms, cache=$loadedFromCache, rules=${state.ruleCount}, max=${state.max != null}")
+            } while (rebuildAgain)
+            building.set(false)
         }, "mdx-filter-load").apply { priority = Thread.MIN_PRIORITY; start() }
     }
 
     companion object {
+        /** The live engine, so a background list download can ask it to rebuild. */
+        @Volatile var current: java.lang.ref.WeakReference<AdblockEngine>? = null
+
         class Compiled(val handle: Long, val count: Int, val fromSnapshot: Boolean)
 
         /**
@@ -116,18 +223,14 @@ class AdblockEngine private constructor(initial: State) : FilterEngine {
             return Compiled(h, count, false)
         }
 
-        private val LISTS = listOf("easylist.lst", "easyprivacy.lst")
-
         internal fun cacheOf(context: Context): ShieldCache = ShieldCache(java.io.File(context.filesDir, "shields_cache")).also { c ->
-            c.sweep(setOf("standard", "strict", "boot-standard", "boot-strict"))
+            c.sweep(setOf("standard", "quickfix", "strict", "maximum", "boot-standard", "boot-strict"))
             context.cacheDir.listFiles { f -> f.name.startsWith("filters-") }?.forEach { it.delete() } // the pre-1.2 cache location
         }
 
         private fun asset(context: Context, n: String) = FilterInput("filters/$n") { context.assets.open("filters/$n") }
         private fun smallStd(context: Context) = listOf(asset(context, "standard.txt")) + extras(context).filter { !it.startsWith("strict") }.map { asset(context, it) }
         private fun smallStrict(context: Context) = listOf(asset(context, "strict.txt")) + extras(context).filter { it.startsWith("strict") }.map { asset(context, it) }
-        /** Every file the big Standard engine is built from. Part 3's downloaded lists are added here so their content changes the key. */
-        internal fun bigInputs(context: Context) = LISTS.map { asset(context, it) } + smallStd(context)
         internal fun strictInputs(context: Context) = smallStrict(context)
 
         /** WebView does not say what a sub-resource is, so guess from the path. */
@@ -159,7 +262,7 @@ class AdblockEngine private constructor(initial: State) : FilterEngine {
             (abp(read(context, "strict.txt")) + extras(context).filter { it.startsWith("strict") }.flatMap { read(context, it) }).joinToString("\n")
 
         /** Returns at once with the small built-in engine; EasyList and EasyPrivacy load on a background thread. */
-        fun fromAssets(context: Context): AdblockEngine? {
+        fun fromAssets(context: Context, lists: FilterFiles = FilterFiles.of(context)): AdblockEngine? {
             if (!NativeShields.available) return null
             return try {
                 val stdRules = standardText(context).lines()
@@ -169,7 +272,8 @@ class AdblockEngine private constructor(initial: State) : FilterEngine {
                 val b = compiled(cache, "boot-strict", smallStd(context) + smallStrict(context)) { strictRules.joinToString("\n") to strictRules.size }.handle
                 fun generic(l: List<String>) = l.map { it.trim() }.filter { it.startsWith("##") }.map { it.removePrefix("##") }
                 if (a == 0L || b == 0L) null
-                else AdblockEngine(State(listOf(a), listOf(b), strictRules.size, generic(stdRules), generic(strictRules), false)).also { e ->
+                else AdblockEngine(State(listOf(a), listOf(b), null, strictRules.size, generic(stdRules), generic(strictRules), false), lists).also { e ->
+                    current = java.lang.ref.WeakReference(e)
                     if (context.assets.list("filters")?.contains("easylist.lst") == true) e.upgradeAsync(context.applicationContext)
                 }
             } catch (e: Exception) { null }

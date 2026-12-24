@@ -58,6 +58,12 @@ class BrowserComponent(
     // ---- tabs ----
     val thumbs = Thumbnails(context, signals.ui) { model.tabs }
     init { engine.dataSaver = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackdex.browser.engine.DataSaver.DEFAULT_ON) }
+
+    /** Filter lists: a background job about every 6 h on unmetered networks, plus one quiet check shortly after launch (only fetches what is due; off when the user turned auto-update off). */
+    init {
+        io.github.mackdex.browser.shields.FilterManager.schedule(context)
+        Thread({ try { Thread.sleep(25_000); io.github.mackdex.browser.shields.FilterManager.of(context).runIfDue() } catch (_: Throwable) {} }, "mdx-filter-boot").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
+    }
     val pages = PagesLayout(context)
     val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
     val sessionStore = SessionStore(prefs, model, profiles)

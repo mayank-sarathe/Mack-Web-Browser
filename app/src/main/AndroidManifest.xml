@@ -57,6 +57,7 @@
                 <data android:scheme="http" />
             </intent-filter>
         </activity>
+        <service android:name="io.github.mackdex.browser.shields.FilterUpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name="io.github.mackdex.browser.ui.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

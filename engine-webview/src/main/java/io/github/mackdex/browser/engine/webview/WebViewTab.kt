@@ -73,6 +73,8 @@ internal class WebViewTab(
     override var progress: Int = 0
         private set
     private var currentUrl: String = UrlPolicy.BLANK
+    /** URL of the latest main-frame request; the source page for sub-resource filtering. */
+    @Volatile private var loadingUrl: String? = null
     private var currentTitle: String = ""
     override var favicon: Bitmap? = null
         private set
@@ -180,8 +182,39 @@ internal class WebViewTab(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
+        installScriptlets()
         bridges.forEach { installBridge(it) }
         applyDataSaver(dataSaver())
+    }
+
+    /** Last scriptlet text handed to a page, kept for the CSP fallback below. */
+    @Volatile private var lastScriptlets: String = ""
+    private val docStart get() = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+
+    /** The page-side handle to [filter]'s scriptlets. Read-only: it returns public filter-list scripts for a URL and changes nothing. */
+    private inner class ScriptletBridge {
+        @android.webkit.JavascriptInterface fun s(u: String?): String {
+            val url = u.orEmpty()
+            if (url.length > 2048 || destroyed) return ""
+            val code = try { filter.scriptletsFor(url) } catch (_: Throwable) { "" }
+            lastScriptlets = code
+            return code
+        }
+        /** The page's CSP refused eval: run the same script through the embedder instead (a little later, but still ahead of deferred scripts). */
+        @android.webkit.JavascriptInterface fun f() {
+            val c = lastScriptlets
+            if (c.isNotEmpty() && !destroyed) webView.post { if (!destroyed) webView.evaluateJavascript(c, null) }
+        }
+    }
+
+    /**
+     * Scriptlets (set-constant, json-prune, abort-on-property-read ...) must run before the page's own scripts. A document-start script,
+     * that itself refuses anything but http(s) pages (never the bundled Start Page host, `file:`, `data:` or `about:`), asks the bridge for the script that applies to
+     * this page's URL and runs it in the main frame. WebViews without DOCUMENT_START_SCRIPT get the same script from onPageStarted instead.
+     */
+    private fun installScriptlets() {
+        webView.addJavascriptInterface(ScriptletBridge(), "__mdxsh")
+        if (docStart) WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP, setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
     }
 
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
@@ -482,11 +515,18 @@ internal class WebViewTab(
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.url.host == "appassets.androidplatform.net") return assetLoader.shouldInterceptRequest(request.url) // the bundled start page and nothing else
             val target = request.url.toString()
-            val block = filter.shouldBlock(id, target, currentUrl, request.isForMainFrame)
+            // The page a sub-resource belongs to is the main-frame request that began this load: currentUrl only moves once the page commits,
+            // so the first requests of a new tab (about:blank) or of a navigation would otherwise be judged against the wrong page and let through.
+            if (request.isForMainFrame && request.method == "GET") loadingUrl = target
+            val block = filter.shouldBlock(id, target, if (request.isForMainFrame) currentUrl else (loadingUrl ?: currentUrl), request.isForMainFrame)
             if (logRequests) listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), target, kindOf(request), block, if (block) 204 else 0)
-            return if (block)
-                WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
-            else null
+            if (!block) return null
+            // A $redirect rule matched: answer with its stand-in (an empty script, a 1x1 GIF ...) so the page keeps working instead of seeing a failed load.
+            filter.replacementFor(id, target)?.let { r ->
+                return WebResourceResponse(r.mime, if (r.mime.startsWith("text/") || r.mime.contains("javascript") || r.mime.contains("json")) "utf-8" else null, 200, "OK",
+                    mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-store"), ByteArrayInputStream(r.bytes))
+            }
+            return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -495,6 +535,7 @@ internal class WebViewTab(
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
+            if (!docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) filter.scriptletsFor(url).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) } // older WebViews: as early as onPageStarted allows
             if (url != null && !isHomeUrl(url) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
             url?.let { updateUrl(it) }
             listener.onPageStarted(this@WebViewTab, url.orEmpty())
@@ -647,6 +688,8 @@ internal class WebViewTab(
  * (GPS/fused, fresh) unless the page set its own options. The values still come from the system untouched: full double precision.
  */
 private const val GEO_JS = "try{var g=navigator.geolocation;if(g){var gc=g.getCurrentPosition.bind(g),wp=g.watchPosition.bind(g);var fix=function(o){o=Object.assign({},o||{});o.enableHighAccuracy=true;if(o.maximumAge===undefined)o.maximumAge=0;if(!o.timeout)o.timeout=30000;return o};Object.defineProperty(g,'getCurrentPosition',{value:function(s,e,o){return gc(s,e,fix(o))},writable:true,configurable:true});Object.defineProperty(g,'watchPosition',{value:function(s,e,o){return wp(s,e,fix(o))},writable:true,configurable:true})}}catch(e){}"
+/** Document-start bootstrap for scriptlets (main frame only). The page-side object is read-only and returns public filter-list scripts. */
+private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.__mdxsh;if(!b)return;var c=b.s(location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f()}catch(_){}}}catch(e){}})();"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"
 
 /** Remembers the `download` attribute of the last anchor that was clicked (by the user or by script) so a blob: or data: download keeps its file name. */

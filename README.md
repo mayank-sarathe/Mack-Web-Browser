@@ -12,7 +12,7 @@ a bottom-sheet menu, a two-column card tab switcher with swipe-to-close and Undo
 and single-column Settings, About, Downloads, History and Bookmarks. Both share the same tabs, profiles, Shields and settings.
 
 - **Engine:** the system Android WebView (no engine fork), so it is limited by what the installed WebView supports.
-- **Shields:** [adblock-rust](https://github.com/brave/adblock-rust) 0.14.0 (MPL-2.0) with EasyList and EasyPrivacy, Standard and Strict modes.
+- **Shields:** [adblock-rust](https://github.com/brave/adblock-rust) 0.14.0 (MPL-2.0) with EasyList, EasyPrivacy and uBlock filters, uBlock Origin scriptlets and `$redirect` resources injected before page scripts (`DOCUMENT_START_SCRIPT`), auto-updating lists, and Standard, Strict and Maximum modes (global and per site; sign-in and UPI/payment pages are left alone). Optional SponsorBlock (off by default). Honest limits: server-side ad insertion (stitched ads) cannot be blocked by any URL filter, and sites with anti-adblock walls may still show a notice.
 - **Screen sharing:** through MackDex when it is installed, signed with the same key and enabled, otherwise through Android's own capture prompt.
 - **Privacy:** nothing is sent to the developer. See [PRIVACY.md](PRIVACY.md).
 - **Material You Start Page (optional):** a vendored, modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0), with its weather, location, proxy, stock-photo and web-font requests removed so it runs fully offline. Credit and licence text are in [NOTICE](NOTICE).

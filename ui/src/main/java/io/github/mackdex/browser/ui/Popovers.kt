@@ -279,6 +279,7 @@ object ShieldsCard {
             note.text = when (mode) {
                 ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
                 ShieldsMode.STRICT -> "Also blocks social widgets, session replay and third-party cookies. Some sites may not work."
+                ShieldsMode.MAXIMUM -> "Strict plus an aggressive tracker list. Can break rare trackers and link shorteners."
                 ShieldsMode.OFF -> "Nothing is blocked on this site."
             }
             count.setTextColor(if (mode == ShieldsMode.OFF) kit.mute else kit.accent)

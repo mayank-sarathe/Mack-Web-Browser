@@ -140,6 +140,31 @@ class OverlayHost(
         override val autofillStatus: String get() = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.let {
             if (it.isAutofillSupported && it.hasEnabledAutofillServices()) "On: your autofill service fills and saves sign-in forms" else if (it.isAutofillSupported) "No autofill service selected. Choose one below" else "Not supported on this device"
         } ?: "Not supported on this device"
+        override var autoUpdateLists: Boolean
+            get() = io.github.mackdex.browser.shields.FilterManager.of(context).autoUpdate
+            set(v) { io.github.mackdex.browser.shields.FilterManager.of(context).autoUpdate = v }
+        override fun filterListRows(): List<FilterRow> = shields.adblock?.breakdown()?.map { FilterRow(it.list.title, it.source, it.rules, it.list.license, it.active, it.list.note) }.orEmpty()
+        override fun filterLastUpdated(): String {
+            val m = io.github.mackdex.browser.shields.FilterManager.of(context)
+            val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            val updated = if (m.lastUpdated > 0) "Last updated: ${fmt.format(java.util.Date(m.lastUpdated))}" else "Last updated: never (using the lists bundled with this version)"
+            return if (m.lastCheck > 0) "$updated · checked ${fmt.format(java.util.Date(m.lastCheck))}${if (m.lastSummary.isNotEmpty()) " (${m.lastSummary})" else ""}" else updated
+        }
+        override fun checkFilterUpdates(done: (String) -> Unit) {
+            val h = android.os.Handler(android.os.Looper.getMainLooper())
+            Thread({
+                val r = try { io.github.mackdex.browser.shields.FilterManager.of(context).checkNow() } catch (e: Throwable) { null }
+                val failed = r?.count { it.outcome == io.github.mackdex.browser.engine.UpdateOutcome.FAILED || it.outcome == io.github.mackdex.browser.engine.UpdateOutcome.REJECTED } ?: -1
+                val changed = r?.count { it.outcome == io.github.mackdex.browser.engine.UpdateOutcome.UPDATED } ?: 0
+                h.post { done(if (r == null) "Could not check for updates." else if (failed > 0 && changed == 0) "Could not reach $failed list(s); kept the previous copies." else if (changed > 0) "Updated $changed list(s)." else "Already up to date.") }
+            }, "mdx-filter-check").start()
+        }
+        override var sponsorBlock: Boolean
+            get() = SponsorBlockController.of(context).enabled
+            set(v) { SponsorBlockController.of(context).enabled = v }
+        override var sponsorCategories: Set<String>
+            get() = SponsorBlockController.of(context).categories
+            set(v) { SponsorBlockController.of(context).categories = v }
         override var ssoProtection: Boolean
             get() = shields.sites.ssoProtection
             set(v) { shields.sites.ssoProtection = v }

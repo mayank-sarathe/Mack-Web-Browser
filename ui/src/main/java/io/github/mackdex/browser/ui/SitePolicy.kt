@@ -72,7 +72,7 @@ class SitePolicy(
     fun forgetMediaChoices(hostName: String? = null) { if (hostName == null) mediaChoices.clear() else mediaChoices.keys.filter { hostOf(it) == hostName }.forEach { mediaChoices.remove(it) } }
 
     /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
-    fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h) == ShieldsMode.STRICT, shields.sites.ssoCookies)
+    fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h).strictLike, shields.sites.ssoCookies)
 
     /** Applies the site's saved choices (desktop site, popups, shield level) as a page starts. */
     fun apply(tab: EngineTab, url: String) {

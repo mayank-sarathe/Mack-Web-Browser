@@ -152,6 +152,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Tells the view how it was started: from MackDex (pins desktop chrome) and the optional MackDex layout name. */
     fun setLaunchContext(fromMackDex: Boolean, layoutKey: String?) {
         this.fromMackDex = fromMackDex
+        c.fromMackDex = fromMackDex
         if (fromMackDex) c.prefs.edit().putLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, System.currentTimeMillis()).apply()
         mackdexStyle = LayoutStyle.parse(layoutKey)
         post { applyLayout() }
@@ -242,6 +243,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun hasHardwareKeyboard() = context.resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS
 
     fun onResume() {
+        post { c.newTab.pushAll(model.tabs) } // Camera/Microphone may have been changed in Android Settings
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 

@@ -13,6 +13,7 @@
   .pt-main svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .pt-main b{font-size:16px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
   .pt-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+  .pt-chips .pill{cursor:pointer}.pill.bad{border-color:#c98a00;color:#c98a00}.pill.cta{border-color:var(--accent,#5b8def);color:var(--accent,#5b8def);font-weight:600}
   .pt-chips .pill{margin:0;padding:3px 10px;font-size:11.5px;white-space:nowrap}
   form.search{max-width:640px;margin:0 auto 6px;position:relative}
   form.search input{width:100%;height:52px;border-radius:26px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 52px 0 22px;font-size:16px;box-shadow:var(--shadow);outline:none;transition:border-color .15s,box-shadow .15s}
@@ -201,6 +202,14 @@
   <div class="btns"><button type="button" class="danger" id="ddel" style="display:none">Delete</button><button type="button" class="alt" id="dcancel">Cancel</button><button type="submit">Save</button></div></form></div>
 <script>
   var b = window.mackdexHome;
+  // The four chips: the state and every action come from the shared Kotlin handler (ChipsController); this page only draws and sends chip:<key>.
+  function chipsDraw(c){ if(!c) return;
+    [['gpc','gpc'],['cam','camera'],['mic','mic'],['helper','mackdex']].forEach(function(p){ var e=document.getElementById(p[0]), s=c[p[1]]; if(!e||!s) return;
+      e.textContent=s.label; e.className='pill'+(s.state==='on'||s.state==='ready'?' ok':'')+(s.state==='blocked'||s.state==='untrusted'?' bad':'')+(s.state==='missing'?' cta':'') });
+  }
+  (function(){ [['gpc','gpc'],['cam','camera'],['mic','mic'],['helper','mackdex']].forEach(function(p){ var e=document.getElementById(p[0]); if(!e) return;
+    e.setAttribute('role','button'); e.tabIndex=0; var go=function(){ b&&b.postMessage('chip:'+(p[1]==='camera'?'camera':p[1])) };
+    e.onclick=go; e.onkeydown=function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go() } } }) })();
   function say(id, text, ok){ var e=document.getElementById(id); e.textContent=text; e.className='pill'+(ok?' ok':''); }
   var BLK=0, BVIS=true, SAVED='';
   function openShields(){ if(b) b.postMessage('page:shields') }
@@ -261,7 +270,7 @@
     pt.onclick=function(){b&&b.postMessage('privacy:'+(vis?'hide':'show'))}; mt.onclick=function(){b&&b.postMessage('meetings:'+(mv?'hide':'show'))}; }
   (function(){var t=document.getElementById('tip'),k='mdxtip';try{if(localStorage.getItem(k)==='1')t.style.display='none'}catch(x){} document.getElementById('tipx').onclick=function(){t.style.display='none';try{localStorage.setItem(k,'1')}catch(x){}}})();
   function applyNT(n){
-    if(!n) return; NT=n; phone(); myApply(n.my); privacy(n.privacy); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
+    if(!n) return; NT=n; phone(); chipsDraw(n.chips); myApply(n.my); privacy(n.privacy); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.className=(x.getAttribute('data-m').toUpperCase()===n.mode)?'on':''});
     [['styles','style','style:'],['bars','bar','bar:'],['abars','abar','abar:']].forEach(function(g){Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){x.className=(x.getAttribute('data-k')===n[g[1]])?'on':''})});
     (function(){var ab=document.getElementById('abars'),nt=document.getElementById('abnote'),t=n.touch!==false;ab.style.opacity=t?'':'.4';ab.style.pointerEvents=t?'':'none';nt.style.display=t?'none':'block'})();
@@ -317,9 +326,6 @@
     b.onmessage = function(ev){
       var m = JSON.parse(ev.data);
       if (m.type === 'status') {
-        say('cam', m.camera ? 'Camera ready' : 'Camera asks first', m.camera);
-        say('mic', m.mic ? 'Microphone ready' : 'Microphone asks first', m.mic);
-        say('helper', m.helper === 'ready' ? 'MackDex connected' : 'Local', m.helper === 'ready');
         BLK = m.blockedToday || 0; blockedLine();
         if(m.icons) ICONS=m.icons;
         fav(m.bookmarks);

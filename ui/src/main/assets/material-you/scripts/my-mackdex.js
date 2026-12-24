@@ -87,6 +87,30 @@
         document.body.classList.toggle("mdx-no-stats", ls("mdxStatsHidden") === "1");
     }
 
+    // ------------------------------------------------------------------ Chips (GPC, Camera, Microphone, MackDex)
+    // State and every action come from the shared Kotlin handler (ChipsController, the same one the Classic page uses): this only draws and sends chip:<key>.
+    var chipRow = null;
+    var CHIPS = [["gpc", "gpc"], ["camera", "camera"], ["mic", "mic"], ["mackdex", "mackdex"]];
+    function renderChips(c) {
+        if (!c || !meetSlot || !meetSlot.parentNode) return;
+        if (!chipRow) {
+            chipRow = h("div", "mdx-chiprow", "");
+            chipRow.setAttribute("role", "group"); chipRow.setAttribute("aria-label", "Privacy and device status");
+            CHIPS.forEach(function (p) {
+                var b = h("button", "mdx-chip mdx-chipbtn", '<i class="mdx-dot"></i><span></span>');
+                b.type = "button"; b.setAttribute("data-chip", p[0]);
+                b.onclick = function () { send("chip:" + p[0]); };
+                chipRow.appendChild(b);
+            });
+            meetSlot.parentNode.insertBefore(chipRow, meetSlot);
+        }
+        CHIPS.forEach(function (p) {
+            var s = c[p[1]]; var b = chipRow.querySelector('[data-chip="' + p[0] + '"]'); if (!s || !b) return;
+            b.querySelector("span").textContent = s.label;
+            b.setAttribute("data-state", s.state); b.setAttribute("aria-label", s.label);
+        });
+    }
+
     // ------------------------------------------------------------------ Meetings card
     var meetSlot = $("mackdexMeetingsSlot"), meet = {};
     // One-line labels on a single baseline; the official names stay in title / aria-label.
@@ -116,6 +140,8 @@
             if (r.url) { hint.textContent = ""; send("open:" + r.url); }
             else { hint.textContent = r.hint; input.classList.add("mdx-bad"); }
         });
+        var ipc = card.querySelector(".mdx-chip"); ipc.style.cursor = "pointer"; ipc.setAttribute("role", "button"); ipc.tabIndex = 0;
+        ipc.onclick = function () { send("chip:mackdex"); };
         meetSlot.appendChild(card); meet.card = card;
     }
     // The icon strip scrolls inside a bounded box (Join stays pinned above it): wheel -> horizontal, touch/drag native, edge fade only while more items exist.
@@ -404,6 +430,7 @@
         state = s;
         if (s.privacy) renderStats(s.privacy);
         renderMeetings(s);
+        renderChips(s.chips);
         buildCustomize();
         var a = $("mdxStatsToggle"), b = $("mdxMeetToggle"), c = $("mdxEyeToggle");
         if (a) a.checked = ls("mdxStatsHidden") !== "1";

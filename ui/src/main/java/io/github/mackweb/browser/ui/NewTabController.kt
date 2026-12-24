@@ -26,7 +26,7 @@ class NewTabController(
     private val layout: LayoutPrefs,
     private val stats: io.github.mackweb.browser.engine.PrivacyStatsStore,
     private val history: io.github.mackweb.browser.engine.ShieldsHistory,
-) {
+) : MyPage {
     /** True while the phone (Touch) chrome is applied: the page then lays itself out for a phone and shows Customize as a bottom sheet. */
     var touchChrome: () -> Boolean = { false }
     /** False while the global Shields mode is Off, so the start page can say Paused instead of Protected. */
@@ -52,6 +52,7 @@ class NewTabController(
         o.put("mode", theme.choice.name)
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
         o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("my", layout.materialYou).put("touch", touchChrome())
+        o.put("chips", chips())
         o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn()))
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
@@ -92,7 +93,9 @@ class NewTabController(
     fun pushAll(tabs: List<EngineTab>) = tabs.filter { it.url == UrlPolicy.BLANK }.forEach { push(it); pushMy(it) }
 
     /** The Material You page asked for its state, or something changed that it shows. */
-    fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().toString())
+    override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().toString())
+    /** Set by the composition root: the four Start Page chips' state ([ChipsController.stateJson]). */
+    var chips: () -> JSONObject = { JSONObject() }
     /** Set by the composition root: builds the full `my` message ([MyState.build]). */
     var myState: () -> JSONObject = { JSONObject().put("type", "my") }
 

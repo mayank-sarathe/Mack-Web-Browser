@@ -24,6 +24,7 @@ object MyState {
             .put("engines", JSONArray().also { a -> engines.forEach { e -> a.put(JSONObject().put("id", e.id).put("name", e.name).put("img", (if (e.builtIn) iconOf(e.id) else null) ?: JSONObject.NULL).put("color", String.format("#%06x", e.color and 0xFFFFFF))) } })
             .put("engine", defaultId)
             .put("helper", helper)
+            .put("chips", newtab.optJSONObject("chips") ?: JSONObject())
     }
 
     /** `{mode: light|dark|system, accent: "#rrggbb"|null, palette: id}` from the Classic page's `newtab` state. */

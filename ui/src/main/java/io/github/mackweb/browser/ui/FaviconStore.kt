@@ -23,7 +23,7 @@ import java.util.concurrent.Executors
  * fetched in the background from the site itself (apple-touch-icon, icon link, /favicon.ico) and, if the user allows it, from DuckDuckGo's icon
  * service. Everything lives under `filesDir/favicons/` (see [FaviconCache]). A letter monogram shows only while nothing is available.
  */
-class FaviconStore(private val context: Context, private val prefs: android.content.SharedPreferences) {
+class FaviconStore(private val context: Context, private val prefs: android.content.SharedPreferences) : MyIcons {
     private val cache = FaviconCache(java.io.File(context.filesDir, "favicons"))
     private val bitmaps = LruCache<String, Bitmap>(96)
     private val pool = Executors.newFixedThreadPool(2)
@@ -83,7 +83,7 @@ class FaviconStore(private val context: Context, private val prefs: android.cont
     fun dataUrl(host: String): String? = cache.peek(host)?.let { "data:image/png;base64," + Base64.encodeToString(it, Base64.NO_WRAP) }
 
     /** Cached icons of [hosts] as `{host: dataUrl}`; the ones still missing are requested and arrive later through [onIcon]. */
-    fun iconsJson(hosts: Collection<String>): org.json.JSONObject = org.json.JSONObject().also { o ->
+    override fun iconsJson(hosts: Collection<String>): org.json.JSONObject = org.json.JSONObject().also { o ->
         hosts.map { it.removePrefix("www.") }.filter { it.isNotEmpty() }.distinct().forEach { h -> dataUrl(h)?.let { o.put(h, it) }; request(h) }
     }
 

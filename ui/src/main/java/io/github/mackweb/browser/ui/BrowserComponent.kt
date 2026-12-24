@@ -171,6 +171,14 @@ class BrowserComponent(
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
     init { profileSession.newTabData = palettes.data }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
+    /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */
+    @Volatile var fromMackDex = false
+    val startChips: ChipsController by lazy {
+        ChipsController(context, host, prefs, { theme.kit },
+            { io.github.mackweb.browser.engine.HelperState.of(FrameClient.isMackDexInstalled(context), FrameClient.isMackDexTrusted(context)) },
+            { fromMackDex }, { page, section -> internal.open(page, section) }, { tabs.openTab(it) }, { newTab.pushAll(model.tabs) })
+    }
+    init { newTab.chips = { startChips.stateJson() } }
     init { newTab.protectionOn = { shields.sites.defaultMode != io.github.mackweb.browser.shields.ShieldsMode.OFF } }
     init { layoutPrefs.onChange = { newTab.pushAll(model.tabs) } }
     init {
@@ -210,7 +218,7 @@ class BrowserComponent(
             .also { view.tabListener = it }
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, signals.ui, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) })
+            { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips)
         newTab.myState = {
             val helper = if (!FrameClient.isMackDexInstalled(context)) "missing" else if (!FrameClient.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)

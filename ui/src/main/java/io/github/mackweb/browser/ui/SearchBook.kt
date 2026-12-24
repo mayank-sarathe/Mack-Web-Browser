@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** Default search engine, the user's custom engines and the (off by default) suggestions switch. Global to the app, not per profile. */
-class SearchBook(context: Context) {
+class SearchBook(context: Context) : MySearch {
     private val prefs = context.getSharedPreferences("search", Context.MODE_PRIVATE)
     private val custom = ArrayList<SearchEngine>()
     var onChange: (() -> Unit)? = null
@@ -19,14 +19,14 @@ class SearchBook(context: Context) {
         catch (_: Exception) { custom.clear() }
     }
 
-    fun all(): List<SearchEngine> = SearchEngines.BUILT_IN + custom
-    var defaultId: String
+    override fun all(): List<SearchEngine> = SearchEngines.BUILT_IN + custom
+    override var defaultId: String
         get() = prefs.getString("default", SearchEngines.DEFAULT_ID).orEmpty()
         set(v) { prefs.edit().putString("default", v).apply(); onChange?.invoke() }
     val default: SearchEngine get() = all().firstOrNull { it.id == defaultId } ?: SearchEngines.BUILT_IN.first { it.id == SearchEngines.DEFAULT_ID }
 
     /** Opt-in: when on, what you type is sent to the default engine for suggestions. Off by default. */
-    var suggestions: Boolean
+    override var suggestions: Boolean
         get() = prefs.getBoolean("suggest", false)
         set(v) { prefs.edit().putBoolean("suggest", v).apply() }
 
@@ -50,7 +50,7 @@ class SearchBook(context: Context) {
     }
 
     /** Blocking network call: run off the main thread. Returns up to 6 suggestions, or empty. Only called when [suggestions] is on. */
-    fun fetchSuggestions(q: String): List<String> {
+    override fun fetchSuggestions(q: String): List<String> {
         val u = default.suggestUrl?.replace("%s", java.net.URLEncoder.encode(q, "UTF-8")) ?: return emptyList()
         return try {
             val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 3000; c.readTimeout = 3000; c.setRequestProperty("User-Agent", "MackWebBrowser")

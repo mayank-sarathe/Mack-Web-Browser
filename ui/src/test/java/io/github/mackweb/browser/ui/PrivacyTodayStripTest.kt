@@ -17,8 +17,9 @@ class PrivacyTodayStripTest {
         for (id in listOf("blocked-text", "blocked", "gpc", "cam", "mic", "helper")) assertTrue(id, home.contains("id=\"$id\""))
         assertTrue(home.contains("No trackers or ads blocked yet today"))
         assertTrue(home.contains("1</b> tracker or ad blocked today"))
-        assertTrue(home.contains("MackDex connected"))
-        assertTrue(home.contains("m.helper === 'ready'")) // the same test as the Material You "MDX IPC" chip
+        // the chip labels are no longer typed into the page: they come from the shared Kotlin state (ChipStates), the same payload the Material You chips draw
+        assertTrue(home.contains("chipsDraw(n.chips)"))
+        assertFalse(home.contains("'Camera asks first'"))
         assertFalse("count must come from the status message, not be typed in", Regex("<b id=\"blocked\">[1-9]").containsMatchIn(home))
     }
     @Test fun gpcBadgeIsBackedByTheHeaderAndTheScriptProperty() {

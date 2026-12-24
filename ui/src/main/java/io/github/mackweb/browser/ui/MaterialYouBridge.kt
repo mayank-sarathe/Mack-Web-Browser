@@ -10,23 +10,30 @@ import org.json.JSONObject
  * Classic page: `bm:` (bookmarks), `suggest:` (search suggestions, only when the Search suggestions switch in Settings is on),
  * `fav:` (site icons from the local icon store) and `tab:` (open a link in a new tab). Returns false for any other message.
  */
+/** What the bridge needs from the search settings, the icon store and the Start Page state (so the bridge can be tested without Android). */
+interface MySearch { fun all(): List<io.github.mackweb.browser.engine.SearchEngine>; var defaultId: String; val suggestions: Boolean; fun fetchSuggestions(q: String): List<String> }
+interface MyIcons { fun iconsJson(hosts: Collection<String>): JSONObject }
+interface MyPage { fun pushMy(tab: EngineTab) }
+
 class MaterialYouBridge(
     private val bookmarks: ChromeBookmarksApi,
-    private val search: SearchBook,
-    private val favicons: FaviconStore,
+    private val search: MySearch,
+    private val favicons: MyIcons,
     private val openTab: (String) -> Unit,
     private val resolve: (String) -> String,
-    private val ui: android.os.Handler,
+    private val postToUi: (() -> Unit) -> Unit,
     private val bookmarksChanged: () -> Unit,
-    private val newTab: NewTabController,
+    private val newTab: MyPage,
     private val openBookmarksPage: () -> Unit = {},
     private val openPage: (io.github.mackweb.browser.engine.InternalPage, String?) -> Unit = { _, _ -> },
+    private val chips: ChipHandler = object : ChipHandler { override fun handle(message: String) = false },
 ) {
     fun handle(tab: EngineTab, message: String): Boolean {
         when {
             message == "my" -> newTab.pushMy(tab)
             message == "page:bookmarks" -> openBookmarksPage() // the sidebar's "Manage all bookmarks" link (mack://bookmarks)
             message.startsWith("page:") -> io.github.mackweb.browser.engine.PageRoutes.parse(message)?.let { (page, section) -> openPage(page, section) } // page:shields, page:settings:privacy ...: a WebView refuses mack:// addresses, so the page asks by name
+            io.github.mackweb.browser.engine.StartChip.parse(message) != null -> chips.handle(message) // chip:gpc, chip:camera, chip:mic, chip:mackdex: the shared handler, same as Classic
             message.startsWith("engine:set:") -> {
                 val id = message.removePrefix("engine:set:")
                 if (search.all().any { it.id == id }) search.defaultId = id
@@ -40,7 +47,7 @@ class MaterialYouBridge(
             message.startsWith("suggest:") -> {
                 val q = message.removePrefix("suggest:").trim().take(200)
                 if (q.isEmpty() || !search.suggestions) { reply(tab, q, emptyList()); return true }
-                Thread { val items = try { search.fetchSuggestions(q) } catch (_: Exception) { emptyList() }; ui.post { reply(tab, q, items) } }.apply { isDaemon = true }.start()
+                Thread { val items = try { search.fetchSuggestions(q) } catch (_: Exception) { emptyList() }; postToUi { reply(tab, q, items) } }.apply { isDaemon = true }.start()
             }
             message.startsWith("fav:") -> tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "icons").put("icons", favicons.iconsJson(listOf(message.removePrefix("fav:").trim().take(253)))).toString())
             message.startsWith("tab:") -> resolve(message.removePrefix("tab:")).takeIf { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }?.let(openTab)

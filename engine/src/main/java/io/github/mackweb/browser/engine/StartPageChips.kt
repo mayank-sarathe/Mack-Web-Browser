@@ -1,8 +1,8 @@
 package io.github.mackweb.browser.engine
 
-/** The four chips on both Start Pages. The pages send `chip:<key>`; one Kotlin handler answers it for Classic and Material You alike. */
+/** The two status chips of the Start Pages. The pages send `chip:<key>`; one Kotlin handler answers it for Classic and Material You alike. */
 enum class StartChip(val key: String) {
-    GPC("gpc"), CAMERA("camera"), MICROPHONE("mic"), MACKDEX("mackdex");
+    GPC("gpc"), MACKDEX("mackdex");
 
     val message: String get() = PREFIX + key
 
@@ -10,42 +10,6 @@ enum class StartChip(val key: String) {
         const val PREFIX = "chip:"
         fun parse(message: String): StartChip? = if (message.startsWith(PREFIX)) values().firstOrNull { it.key == message.removePrefix(PREFIX) } else null
     }
-}
-
-/** What Android says about one runtime permission, as the chip words it. */
-enum class PermState { READY, ASKS_FIRST, BLOCKED;
-    val key: String get() = when (this) { READY -> "ready"; ASKS_FIRST -> "asks"; BLOCKED -> "blocked" }
-}
-
-object PermissionChip {
-    /**
-     * Granted is READY. Not granted is BLOCKED only when we asked before, Android no longer offers the dialog (no rationale to show)
-     * and so the only way back is App Settings; otherwise Android will still show its dialog, so the chip says "asks first".
-     */
-    fun state(granted: Boolean, requestedBefore: Boolean, showRationale: Boolean): PermState = when {
-        granted -> PermState.READY
-        requestedBefore && !showRationale -> PermState.BLOCKED
-        else -> PermState.ASKS_FIRST
-    }
-
-    /**
-     * What to remember after Android's dialog came back denied. Backing out of the dialog also reports "denied" and changes nothing in Android,
-     * so a denial only counts as permanent when Android itself moved: it offered a rationale before and no longer does (second "Don't allow"),
-     * or the answer came back instantly because Android did not show the dialog at all.
-     */
-    fun deniedForGood(granted: Boolean, rationaleBefore: Boolean, rationaleAfter: Boolean, instant: Boolean): Boolean =
-        !granted && ((rationaleBefore && !rationaleAfter) || instant)
-
-    fun label(device: String, state: PermState): String = when (state) {
-        PermState.READY -> "$device ready"
-        PermState.ASKS_FIRST -> "$device asks first"
-        PermState.BLOCKED -> "$device blocked"
-    }
-
-    const val GRANTED_NOTE = "Android %s permission granted. Sites still ask before accessing the %s."
-    fun grantedNote(noun: String) = GRANTED_NOTE.format(noun, noun)
-
-    fun blockedNote(noun: String) = "Android is blocking the $noun for Mack, so it cannot show its permission prompt any more. Open App Settings, choose Permissions, and allow the $noun."
 }
 
 enum class HelperState { READY, UNTRUSTED, MISSING;

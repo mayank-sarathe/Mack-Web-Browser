@@ -53,6 +53,8 @@ class NewTabController(
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
         o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("my", layout.materialYou).put("touch", touchChrome())
         o.put("chips", chips())
+        o.put("hero", layout.startHero)
+        o.put("turbo", turboJson())
         o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn()))
         o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
@@ -70,6 +72,8 @@ class NewTabController(
             message.startsWith("abar:") -> { layout.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.parse(message.removePrefix("abar:")); signals.applyLayout() }
             message.startsWith("my:") -> { layout.materialYou = message.removePrefix("my:") == "on"; return true } // the page reloads itself through onStartPageChange
             message.startsWith("privacy:") -> stats.setVisible(profile, message.removePrefix("privacy:") == "show")
+            message.startsWith("hero:") -> layout.startHero = message.removePrefix("hero:") == "show"
+            message.startsWith("dl:threads:") -> message.removePrefix("dl:threads:").toIntOrNull()?.takeIf { it == 0 || it in io.github.mackweb.browser.engine.ThreadPolicy.choices }?.let(setDownloadThreads)
             message.startsWith("meetings:") -> stats.setMeetingsShown(message.removePrefix("meetings:") == "show")
             message.startsWith("palette:") -> { palettes.choose(message.removePrefix("palette:")); signals.applyLayout() }
             message == "bg:clean" -> data.setBackground(profile, NewTabBackground.CLEAN)
@@ -94,7 +98,16 @@ class NewTabController(
 
     /** The Material You page asked for its state, or something changed that it shows. */
     override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().toString())
-    /** Set by the composition root: the four Start Page chips' state ([ChipsController.stateJson]). */
+    /** The Connections setting (0 = Auto 8x, 1, 4, 16), read and written through the same store Settings > Downloads uses. */
+    var downloadThreads: () -> Int = { 0 }
+    var setDownloadThreads: (Int) -> Unit = {}
+    private fun turboJson(): JSONObject {
+        val v = io.github.mackweb.browser.engine.TurboDownloads.view(downloadThreads())
+        return JSONObject().put("threads", v.threads).put("mode", v.mode).put("connections", v.connections).put("pill", v.pill).put("subtitle", v.subtitle)
+            .put("speedup", v.speedup ?: JSONObject.NULL)
+            .put("choices", JSONArray().also { a -> io.github.mackweb.browser.engine.TurboDownloads.CHOICES.forEach { (k, l) -> a.put(JSONObject().put("k", k).put("label", l)) } })
+    }
+    /** Set by the composition root: the two Start Page chips' state ([ChipsController.stateJson]). */
     var chips: () -> JSONObject = { JSONObject() }
     /** Set by the composition root: builds the full `my` message ([MyState.build]). */
     var myState: () -> JSONObject = { JSONObject().put("type", "my") }

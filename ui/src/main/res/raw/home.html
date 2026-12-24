@@ -8,13 +8,61 @@
   body{font:15px/1.45 system-ui,-apple-system,Roboto,sans-serif;margin:0;background:transparent;color:var(--ink)}
   html{background:var(--bg)}
   main{max-width:880px;margin:0 auto;padding:clamp(24px,7vh,72px) 24px 48px}
-  .ptoday{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;margin:0 auto 18px;padding:8px 14px;max-width:100%;width:fit-content;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);font-size:13.5px}
-  .pt-main{display:flex;align-items:center;gap:8px;min-width:0}
-  .pt-main svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--blue);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .pt-main b{font-size:16px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-  .pt-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
-  .pt-chips .pill{cursor:pointer}.pill.bad{border-color:#c98a00;color:#c98a00}.pill.cta{border-color:var(--accent,#5b8def);color:var(--accent,#5b8def);font-weight:600}
-  .pt-chips .pill{margin:0;padding:3px 10px;font-size:11.5px;white-space:nowrap}
+  /* ---- Start Page hero: Tier 1 (privacy + two status tiles) and Tier 2 (Turbo Downloads). No remote assets; every colour comes from the page variables. ---- */
+  .hero{max-width:760px;margin:0 auto 14px;display:flex;flex-direction:column;gap:8px}
+  .hero button{height:auto;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .h1,.turbo{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow),0 10px 30px -18px color-mix(in srgb,var(--acc) 55%,transparent)}
+  .h1{display:grid;grid-template-columns:minmax(0,13fr) 1px minmax(0,7fr);align-items:stretch;padding:8px 12px;gap:0 12px}
+  .hdiv{background:var(--line);margin:4px 0}
+  .hp{display:flex;flex-direction:column;justify-content:center;min-width:0;cursor:pointer;border-radius:14px;padding:2px 4px;position:relative}
+  .hp:focus-visible,.ht2:focus-visible,.turbo:focus-visible,.cpill:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .hp-r{display:flex;align-items:center;gap:10px;min-width:0}
+  .hp-r svg.sh{width:26px;height:26px;flex:none;fill:color-mix(in srgb,var(--acc) 14%,transparent);stroke:var(--acc);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .hn{font-size:32px;line-height:1;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .hl{font-size:13.5px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hs{font-size:12px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hh{position:absolute;right:6px;top:2px;font-size:11.5px;color:var(--acc);font-weight:600;display:flex;align-items:center;gap:2px}
+  .hp .eye{position:absolute;right:2px;bottom:-2px;width:36px;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center}
+  .hp .eye svg{width:19px;height:19px;stroke:var(--mute);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .ht{display:grid;grid-template-rows:1fr 1fr;gap:6px;min-width:0}
+  .ht2{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:9px;align-items:center;min-height:40px;padding:3px 10px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 92%,var(--ink));min-width:0}
+  .ht2 svg{width:22px;height:22px;grid-row:1/3;stroke:var(--acc);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;justify-self:center}
+  .ht2 b{font-size:13px;font-weight:650;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:end}
+  .ht2 span{font-size:11px;color:var(--mute);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:start}
+  #helper.s-ready{border-color:color-mix(in srgb,#1a8f4c 40%,var(--line));background:color-mix(in srgb,#1a8f4c 8%,var(--card))}
+  #helper.s-ready svg{stroke:#1a8f4c}
+  #helper.s-untrusted{border-color:#c98a00;background:color-mix(in srgb,#c98a00 8%,var(--card))} #helper.s-untrusted svg{stroke:#c98a00}
+  #helper.s-missing{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--card))}
+  #gpc.s-on{border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
+  .turbo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 14px;padding:6px 14px;min-height:50px;cursor:pointer;position:relative;z-index:6}
+  .lanes{display:flex;flex-direction:column;justify-content:center;gap:3px;width:54px;height:38px}
+  .lanes i{display:block;height:3px;border-radius:2px;background:linear-gradient(90deg,transparent 0,var(--acc) 55%,transparent 100%);background-size:200% 100%;animation:lane 1.8s linear infinite;opacity:.85}
+  @keyframes lane{from{background-position:200% 0}to{background-position:-100% 0}}
+  @media (prefers-reduced-motion:reduce){.lanes i{animation:none;background:var(--acc);opacity:.55}}
+  .tt{min-width:0}.tt b{font-size:14px;font-weight:700;letter-spacing:-.01em}
+  .tt p{margin:1px 0 0;font-size:11.5px;color:var(--mute);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .hero .cpill{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:0 12px;border-radius:99px;border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line)) !important;background:color-mix(in srgb,var(--acc) 10%,var(--card)) !important;color:var(--acc) !important;font-size:12px;font-weight:650;white-space:nowrap}
+  .cpop{position:absolute;right:10px;top:calc(100% - 6px);z-index:5;display:none;gap:4px;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.28)}
+  .cpop.on{display:flex}
+  .hero .cpop button{min-height:40px;min-width:56px;padding:0 10px;border-radius:10px;border:1px solid var(--line);text-align:center;font-size:12.5px;font-weight:600}
+  .hero .cpop button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  @media (max-width:640px){
+    .hero{gap:6px}
+    .h1{grid-template-columns:minmax(0,1fr);padding:8px 10px;gap:6px;border-radius:18px}
+    .hdiv{display:none}
+    .hp-r svg.sh{width:22px;height:22px}
+    .hn{font-size:28px}.hl{font-size:12.5px;margin-top:1px}.hs{font-size:11.5px;margin-top:1px}
+    .hp .eye{bottom:-4px}
+    .ht{grid-template-rows:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .ht2{min-height:48px;padding:3px 8px;grid-template-columns:20px minmax(0,1fr);column-gap:7px}
+    .ht2 svg{width:19px;height:19px}.ht2 b{font-size:12.5px}.ht2 span{font-size:10.5px}
+    .turbo{grid-template-columns:34px minmax(0,1fr) auto;gap:4px 8px;padding:5px 10px;min-height:52px;border-radius:18px}
+    .lanes{width:34px;height:30px}
+    .tt b{font-size:13px}.tt p{font-size:10.5px;-webkit-line-clamp:2}
+    .hero .cpill{min-height:48px;padding:0 9px;font-size:10.5px;line-height:1.2;white-space:normal;text-align:center;max-width:108px}
+
+    .cpop{right:6px}
+  }
   form.search{max-width:640px;margin:0 auto 6px;position:relative}
   form.search input{width:100%;height:52px;border-radius:26px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 52px 0 22px;font-size:16px;box-shadow:var(--shadow);outline:none;transition:border-color .15s,box-shadow .15s}
   form.search button.eng{position:absolute;left:12px;top:10px;width:32px;height:32px;border-radius:16px;border:0;color:#fff;font-weight:700;font-size:14px;cursor:pointer;background:#6b7280}
@@ -91,7 +139,7 @@
 
   /* Phone layout (Touch chrome, or a narrow window): 4-column grids, a Customize sheet that rises from the bottom, nothing wider than the screen. */
   :root.m main{padding:20px 14px calc(76px + env(safe-area-inset-bottom))}
-  :root.m .ptoday{margin-bottom:14px;padding:8px 12px;font-size:13px}
+  :root.m .hero{margin-bottom:12px}
   :root.m form.search input{height:50px;font-size:16px}
   :root.m .sub{margin:8px 0 18px}
   :root.m .grid,:root.m .sc{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -111,12 +159,12 @@
   /* ---- phone Start Page: frosted glass cards over the full-bleed backdrop (desktop never sees these rules) ---- */
   :root{--glass:rgba(255,255,255,.58);--gline:rgba(255,255,255,.7);--gshadow:0 4px 18px rgba(20,30,60,.10);--coral:#d8402f;--blue:#1f5fe0}
   :root.dk{--glass:rgba(24,30,46,.52);--gline:rgba(255,255,255,.14);--gshadow:0 4px 18px rgba(0,0,0,.35);--coral:#ff7a6b;--blue:#7aa7ff}
-  .card{display:contents} .pcard{display:none} :root:not(.m) .dsk-only{display:none}
+  .card{display:contents} :root:not(.m) .dsk-only{display:none}
   :root.m main{display:flex;flex-direction:column;max-width:560px} :root.m form.search{width:100%;max-width:none}
   :root.m .card{display:block;order:3;margin:12px 0 0;padding:12px 10px 10px;border-radius:16px;border:1px solid var(--gline);background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--gshadow)}
   :root.m .card h3{margin:2px 6px 8px}
-  :root.m .ptoday,:root.m form.search,:root.m .sub{order:0}
-  :root.m .pcard{display:block;order:1} :root.m .scard{order:2} :root.m .mcard{order:3} :root.m .fcard{order:4}
+  :root.m .hero,:root.m form.search,:root.m .sub{order:0}
+  :root.m .scard{order:2} :root.m .mcard{order:3} :root.m .fcard{order:4}
   :root.m .dsk{display:none}
   :root.m a.tile{background:transparent;border-color:transparent;box-shadow:none}
   :root.m .sct .ico{border-radius:50%} :root.m .sct.add .ico{background:transparent}
@@ -126,12 +174,6 @@
   .ph svg{width:20px;height:20px;stroke:var(--acc);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   .ph .eye{margin-left:auto;width:36px;height:36px;padding:0;border:0;border-radius:18px;background:transparent;display:flex;align-items:center;justify-content:center}
   .ph .eye svg{stroke:var(--mute);width:21px;height:21px}
-  .pcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
-  .pcols b{display:block;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pcols span{display:block;font-size:11px;color:var(--mute);line-height:1.25;margin-top:2px}
-  #p1{color:var(--coral)} #p2{color:var(--blue)} #p3{color:var(--ink)}
-  .pall{color:var(--mute);font-size:11.5px;padding:6px 6px 2px} .pt-main{cursor:pointer} .pt-sub{color:var(--mute);font-size:12px}
-  .phid{color:var(--mute);font-size:12.5px;padding:2px 6px 6px}
   .tip{display:flex;align-items:center;gap:6px;margin:8px 4px 0;padding:4px 4px 4px 12px;border-radius:99px;background:rgba(128,128,128,.14);font-size:12px;color:var(--mute)}
   .tip button{margin-left:auto;width:32px;height:32px;padding:0;border:0;border-radius:16px;background:transparent;color:var(--mute);font-size:14px}
   :root.m #cust{bottom:calc(14px + env(safe-area-inset-bottom))}
@@ -139,17 +181,31 @@
 </style></head>
 <body>
 <div id="bgl" aria-hidden="true"></div><main>
-  <div class="ptoday" id="ptoday" role="status" aria-label="Privacy today">
-    <div class="pt-main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span id="blocked-text"><b id="blocked">0</b> trackers &amp; ads blocked today</span></div>
-    <div class="pt-chips"><span class="pill ok" id="gpc" title="Global Privacy Control: Sec-GPC: 1 on page loads and navigator.globalPrivacyControl in pages">GPC on</span><span class="pill" id="cam">Camera</span><span class="pill" id="mic">Microphone</span><span class="pill" id="helper">Local</span></div>
-  </div>
+  <section class="hero" id="hero" aria-label="Privacy and downloads">
+    <div class="h1" id="h1">
+      <div class="hp" id="hp" role="link" tabindex="0" title="Shields history" aria-label="Shields history">
+        <span class="hh" id="hh">History &#x2192;</span>
+        <div class="hp-r"><svg class="sh" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span class="hn" id="hn">0</span></div>
+        <div class="hl" id="hl">trackers &amp; ads blocked today</div>
+        <div class="hs" id="hs">All-time: 0</div>
+        <button type="button" class="eye" id="eye" aria-label="Hide numbers"></button>
+      </div>
+      <i class="hdiv" aria-hidden="true"></i>
+      <div class="ht">
+        <button type="button" class="ht2 s-on" id="gpc" title="Global Privacy Control: Sec-GPC: 1 on main-frame loads and navigator.globalPrivacyControl in pages"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5S9.4 5.9 12 3.5z"/></svg><b>GPC on</b><span>Main-frame header</span></button>
+        <button type="button" class="ht2" id="helper"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg><b>MackDex</b><span>Desktop mode for Android</span></button>
+      </div>
+    </div>
+    <div class="turbo" id="turbo" role="link" tabindex="0" title="Downloads" aria-label="Turbo Downloads">
+      <div class="lanes" id="lanes" aria-hidden="true"></div>
+      <div class="tt"><b>Turbo Downloads</b><p id="tsub">Multi-thread segmented engine</p></div>
+      <button type="button" class="cpill" id="conn" aria-haspopup="true" aria-label="Connections per download"><span id="cmode">Auto 8&#xD7;</span><span aria-hidden="true">&#x25BE;</span></button>
+      <div class="cpop" id="cpop" role="group" aria-label="Connections per download"></div>
+    </div>
+  </section>
   <form class="search" id="sf"><button type="button" class="eng" id="eng" title="Search engine" style="display:none"></button><input id="q" type="text" inputmode="url" placeholder="Search or enter address" autocomplete="off" autocapitalize="off"><svg class="mg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13 M15.5 15.5L20 20"/></svg></form>
   <p class="sub">Private by default. Links from Meet, Teams, Zoom and the rest open here.</p>
 
-  <section class="card pcard" id="pcard"><div class="ph"><svg viewBox="0 0 24 24"><path d="M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span>Privacy stats</span><button type="button" class="eye" id="eye" aria-label="Hide privacy stats"></button></div>
-    <div class="pcols" id="pcols"><div><b id="p1">0</b><span>Blocked today</span></div><div><b id="p2">0 KB</b><span>Data saved today</span></div><div><b id="p3">0 s</b><span>Time saved today</span></div></div>
-    <div class="pall" id="pall"></div>
-    <div class="phid" id="phid" style="display:none">Privacy stats are hidden. Tap the eye to show them.</div></section>
   <section class="card scard"><h3>Shortcuts</h3>
   <div class="sc" id="sc"></div>
   <div class="tip dsk-only" id="tip"><span>Long-press an icon to edit or remove</span><button type="button" id="tipx" aria-label="Dismiss tip">&#x2715;</button></div></section>
@@ -194,7 +250,7 @@
   <div class="gr" id="gr" style="display:none"></div>
   <div class="row2" id="imgrow" style="display:none"><button type="button" id="pick">Choose picture</button><button type="button" class="alt" id="reset">Reset</button></div>
   <h4>Phone Start Page</h4>
-  <div class="bgo"><button type="button" id="ptog">Privacy stats</button><button type="button" id="mtog">Meetings card</button></div>
+  <div class="bgo"><button type="button" id="ptog">Privacy stats</button><button type="button" id="mtog">Meetings card</button><button type="button" id="htog">Privacy &amp; Turbo hero</button></div>
   <h4>Shortcuts</h4>
   <div class="row2"><button type="button" id="addsc">+ Add shortcut</button></div>
 </aside>
@@ -202,23 +258,36 @@
   <div class="btns"><button type="button" class="danger" id="ddel" style="display:none">Delete</button><button type="button" class="alt" id="dcancel">Cancel</button><button type="submit">Save</button></div></form></div>
 <script>
   var b = window.mackdexHome;
-  // The four chips: the state and every action come from the shared Kotlin handler (ChipsController); this page only draws and sends chip:<key>.
-  function chipsDraw(c){ if(!c) return;
-    [['gpc','gpc'],['cam','camera'],['mic','mic'],['helper','mackdex']].forEach(function(p){ var e=document.getElementById(p[0]), s=c[p[1]]; if(!e||!s) return;
-      e.textContent=s.label; e.className='pill'+(s.state==='on'||s.state==='ready'?' ok':'')+(s.state==='blocked'||s.state==='untrusted'?' bad':'')+(s.state==='missing'?' cta':'') });
-  }
-  (function(){ [['gpc','gpc'],['cam','camera'],['mic','mic'],['helper','mackdex']].forEach(function(p){ var e=document.getElementById(p[0]); if(!e) return;
-    e.setAttribute('role','button'); e.tabIndex=0; var go=function(){ b&&b.postMessage('chip:'+(p[1]==='camera'?'camera':p[1])) };
-    e.onclick=go; e.onkeydown=function(ev){ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); go() } } }) })();
-  function say(id, text, ok){ var e=document.getElementById(id); e.textContent=text; e.className='pill'+(ok?' ok':''); }
-  var BLK=0, BVIS=true, SAVED='';
-  function openShields(){ if(b) b.postMessage('page:shields') }
-  (function(){ var m=document.querySelector('#ptoday .pt-main'); if(m){ m.setAttribute('role','link'); m.setAttribute('title','Shields history'); m.onclick=openShields } var pc=document.getElementById('pcols'); if(pc){ pc.style.cursor='pointer'; pc.onclick=openShields } })();
-  function blockedLine(){ var e=document.getElementById('blocked-text');
-    if(!BVIS){ e.textContent='Blocked count hidden'; return }
-    var n=BLK|0; if(n===0) e.textContent='No trackers or ads blocked yet today';
-    else if(n===1) e.innerHTML='<b>1</b> tracker or ad blocked today';
-    else e.innerHTML='<b>'+fmtN(n)+'</b> trackers &amp; ads blocked today'; if(n>0&&SAVED) e.innerHTML+='<span class="pt-sub"> \u00b7 '+SAVED+' saved</span>'; }
+  var BVIS=true, HP={};
+  function fmtN(v){return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+  // The two status tiles: state and every action come from the shared Kotlin handler (ChipsController); this page only draws and sends chip:<key>.
+  var HSUB={ready:'Work Mode IPC ready',untrusted:'Not signed like Mack',missing:'Desktop mode for Android'};
+  function chipsDraw(c){ if(!c) return; var g=document.getElementById('gpc'), h=document.getElementById('helper');
+    if(c.gpc){ g.querySelector('b').textContent=c.gpc.label }
+    if(c.mackdex){ h.querySelector('b').textContent=c.mackdex.label; h.querySelector('span').textContent=HSUB[c.mackdex.state]||''; h.className='ht2 s-'+c.mackdex.state } }
+  function wire(id,fn){ var e=document.getElementById(id); if(!e) return; e.onclick=fn; e.onkeydown=function(ev){ if(ev.target===e&&(ev.key==='Enter'||ev.key===' ')){ ev.preventDefault(); fn(ev) } } }
+  wire('gpc',function(){ b&&b.postMessage('chip:gpc') }); wire('helper',function(){ b&&b.postMessage('chip:mackdex') });
+  wire('hp',function(){ b&&b.postMessage('page:shields') }); wire('turbo',function(){ b&&b.postMessage('page:downloads') });
+  var EYE='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>', EYEOFF='<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6c.45-.1.9-.15 1.4-.15 6 0 9.5 6.15 9.5 6.15a16 16 0 0 1-2.6 3.3"/><path d="M6.4 7.6C3.9 9.4 2.5 12 2.5 12S6 18.15 12 18.15c1.2 0 2.3-.25 3.3-.65"/></svg>';
+  // Tier 1: one snapshot (PrivacyStatsSnapshot) for today, all-time, data and time; numbers become dots when Show numbers is off.
+  function privacy(p){ if(!p) return; var vis=p.visible!==false; BVIS=vis; var DOTS='\u2022\u2022\u2022'; var n=p.today||0;
+    document.getElementById('hn').textContent=vis?fmtN(n):DOTS;
+    document.getElementById('hl').textContent=n===1&&vis?'tracker or ad blocked today':'trackers & ads blocked today';
+    document.getElementById('hs').textContent=vis?('All-time: '+fmtN(p.all||0)+' \u00b7 ~'+(p.dataAll||'0 KB')+' saved \u00b7 ~'+(p.timeAll||'0 s')):('All-time: '+DOTS+' \u00b7 ~'+DOTS+' saved \u00b7 ~'+DOTS);
+    var e=document.getElementById('eye'); e.innerHTML=vis?EYE:EYEOFF; e.setAttribute('aria-label',vis?'Hide numbers':'Show numbers'); e.onclick=function(ev){ ev.stopPropagation(); b&&b.postMessage('privacy:'+(vis?'hide':'show')) };
+    var mv=p.meetings!==false; document.getElementById('mcard').style.display=mv?'':'none';
+    var pt=document.getElementById('ptog'),mt=document.getElementById('mtog'); pt.className=vis?'on':''; mt.className=mv?'on':'';
+    pt.onclick=function(){b&&b.postMessage('privacy:'+(vis?'hide':'show'))}; mt.onclick=function(){b&&b.postMessage('meetings:'+(mv?'hide':'show'))}; }
+  // Tier 2: the real Connections setting. The speed-up text comes from Kotlin (TurboDownloads) so it never claims more than that setting measured.
+  function turbo(t,hero){ var on=hero!==false; document.getElementById('hero').style.display=on?'':'none';
+    var ht=document.getElementById('htog'); ht.className=on?'on':''; ht.onclick=function(){ b&&b.postMessage('hero:'+(on?'hide':'show')) };
+    if(!t||!t.pill) return; HP=t;
+    document.getElementById('cmode').textContent=t.pill; document.getElementById('tsub').textContent=t.subtitle;
+    var L=document.getElementById('lanes'), k=Math.min(t.connections||1,8); if(L.children.length!==k){ L.innerHTML=''; for(var i=0;i<k;i++){ var x=document.createElement('i'); x.style.animationDelay=(-i*0.23)+'s'; L.appendChild(x) } }
+    var pop=document.getElementById('cpop'); pop.innerHTML='';
+    (t.choices||[]).forEach(function(c){ var bt=document.createElement('button'); bt.type='button'; bt.textContent=c.label; bt.className=c.k===t.threads?'on':''; bt.onclick=function(ev){ ev.stopPropagation(); pop.className='cpop'; b&&b.postMessage('dl:threads:'+c.k) }; pop.appendChild(bt) }); }
+  document.getElementById('conn').onclick=function(ev){ ev.stopPropagation(); var p=document.getElementById('cpop'); p.className=p.className.indexOf('on')>=0?'cpop':'cpop on' };
+  document.addEventListener('click',function(){ document.getElementById('cpop').className='cpop' });
   var COLORS=['#2f6bff','#8b5cf6','#e0561f','#0e9aa7','#c2417a','#5b8a1d'];
   var ICONS={}, LASTFAV=null;
   function icoNode(host,i,name){
@@ -258,19 +327,9 @@
   function tint(p){var r=document.documentElement; if(p&&p.accent){r.style.setProperty('--acc',p.accent);r.style.setProperty('--bg','color-mix(in srgb, '+(p.dark?'#14161d':'#f4f5fa')+' 88%, '+p.tint+')')}else{r.style.removeProperty('--acc');r.style.removeProperty('--bg')}}
   function phone(){document.documentElement.classList.toggle('m',!!(NT&&NT.touch)||window.innerWidth<600)}
   window.addEventListener('resize',phone);
-  var EYE='<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>', EYEOFF='<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6c.45-.1.9-.15 1.4-.15 6 0 9.5 6.15 9.5 6.15a16 16 0 0 1-2.6 3.3"/><path d="M6.4 7.6C3.9 9.4 2.5 12 2.5 12S6 18.15 12 18.15c1.2 0 2.3-.25 3.3-.65"/></svg>';
-  function fmtN(v){return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
-  function privacy(p){ if(!p) return; var vis=p.visible!==false; BVIS=vis;
-    document.getElementById('p1').textContent=fmtN(p.today||0); document.getElementById('p2').textContent=p.dataToday||'0 KB'; document.getElementById('p3').textContent=p.timeToday||'0 s'; document.getElementById('pall').textContent='All-time: '+fmtN(p.all||0)+' blocked \u00b7 '+(p.dataAll||'0 KB')+' data \u00b7 '+(p.timeAll||'0 s')+' time'; BLK=p.today||0; SAVED=(p.dataToday||'0 KB')+' \u00b7 '+(p.timeToday||'0 s'); blockedLine();
-    document.getElementById('pcols').style.display=vis?'grid':'none'; document.getElementById('phid').style.display=vis?'none':'block';
-    var e=document.getElementById('eye'); e.innerHTML=vis?EYE:EYEOFF; e.setAttribute('aria-label',vis?'Hide privacy stats':'Show privacy stats'); e.onclick=function(){b&&b.postMessage('privacy:'+(vis?'hide':'show'))};
-    document.getElementById('pcard').style.display=''; 
-    var mv=p.meetings!==false; document.getElementById('mcard').style.display=mv?'':'none';
-    var pt=document.getElementById('ptog'),mt=document.getElementById('mtog'); pt.className=vis?'on':''; mt.className=mv?'on':'';
-    pt.onclick=function(){b&&b.postMessage('privacy:'+(vis?'hide':'show'))}; mt.onclick=function(){b&&b.postMessage('meetings:'+(mv?'hide':'show'))}; }
   (function(){var t=document.getElementById('tip'),k='mdxtip';try{if(localStorage.getItem(k)==='1')t.style.display='none'}catch(x){} document.getElementById('tipx').onclick=function(){t.style.display='none';try{localStorage.setItem(k,'1')}catch(x){}}})();
   function applyNT(n){
-    if(!n) return; NT=n; phone(); chipsDraw(n.chips); myApply(n.my); privacy(n.privacy); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
+    if(!n) return; NT=n; phone(); chipsDraw(n.chips); myApply(n.my); privacy(n.privacy); turbo(n.turbo,n.hero); tint(n.palette); if(n.icons){for(var k in n.icons) ICONS[k]=n.icons[k]}
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){x.className=(x.getAttribute('data-m').toUpperCase()===n.mode)?'on':''});
     [['styles','style','style:'],['bars','bar','bar:'],['abars','abar','abar:']].forEach(function(g){Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){x.className=(x.getAttribute('data-k')===n[g[1]])?'on':''})});
     (function(){var ab=document.getElementById('abars'),nt=document.getElementById('abnote'),t=n.touch!==false;ab.style.opacity=t?'':'.4';ab.style.pointerEvents=t?'':'none';nt.style.display=t?'none':'block'})();
@@ -326,7 +385,6 @@
     b.onmessage = function(ev){
       var m = JSON.parse(ev.data);
       if (m.type === 'status') {
-        BLK = m.blockedToday || 0; blockedLine();
         if(m.icons) ICONS=m.icons;
         fav(m.bookmarks);
         setEngine(m.engine); applyNT(m.newtab);

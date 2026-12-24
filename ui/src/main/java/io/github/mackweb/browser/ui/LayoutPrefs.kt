@@ -25,6 +25,9 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Hide Android's own navigation and status bars (swipe from the edge to bring them back for a moment). Off by default. */
     var hideSystemBars: Boolean = prefs.getBoolean(PrefKeys.FULLSCREEN, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.FULLSCREEN, v) }; onChange() }
+    /** Show the privacy + Turbo Downloads hero on both Start Pages (Customize > Hero). On by default. */
+    var startHero: Boolean = prefs.getBoolean(PrefKeys.START_HERO, true)
+        set(v) { field = v; prefs.edit { putBoolean(PrefKeys.START_HERO, v) } }
     /** Optional "Material You" Start Page layout (clock, greeting, shortcuts, Google apps). The classic layout is the default. */
     var materialYou: Boolean = prefs.getBoolean(PrefKeys.MATERIAL_YOU_START, false)
         set(v) { if (field == v) return; field = v; prefs.edit { putBoolean(PrefKeys.MATERIAL_YOU_START, v) }; onStartPageChange() }

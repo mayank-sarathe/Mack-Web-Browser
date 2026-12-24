@@ -25,6 +25,8 @@ object MyState {
             .put("engine", defaultId)
             .put("helper", helper)
             .put("chips", newtab.optJSONObject("chips") ?: JSONObject())
+            .put("hero", newtab.optBoolean("hero", true))
+            .put("turbo", newtab.optJSONObject("turbo") ?: JSONObject())
     }
 
     /** `{mode: light|dark|system, accent: "#rrggbb"|null, palette: id}` from the Classic page's `newtab` state. */

@@ -23,6 +23,8 @@ internal object PrefKeys {
     const val FULLSCREEN = "system_bars_hidden"
     /** The optional Material You Start Page. Off (Classic) unless the user turns it on. */
     const val MATERIAL_YOU_START = "material_you_start"
+    /** Start Page privacy + Turbo Downloads hero (both Start Pages). On by default. */
+    const val START_HERO = "start_hero"
     const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = io.github.mackweb.browser.engine.TabLimit.MAX_TABS
     const val DATA_SAVER = "data_saver"

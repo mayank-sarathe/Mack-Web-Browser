@@ -243,7 +243,6 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun hasHardwareKeyboard() = context.resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS
 
     fun onResume() {
-        post { c.newTab.pushAll(model.tabs) } // Camera/Microphone may have been changed in Android Settings
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 

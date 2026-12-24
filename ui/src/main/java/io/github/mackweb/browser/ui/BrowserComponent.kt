@@ -174,11 +174,18 @@ class BrowserComponent(
     /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */
     @Volatile var fromMackDex = false
     val startChips: ChipsController by lazy {
-        ChipsController(context, host, prefs, { theme.kit },
+        ChipsController(context, { theme.kit },
             { io.github.mackweb.browser.engine.HelperState.of(FrameClient.isMackDexInstalled(context), FrameClient.isMackDexTrusted(context)) },
-            { fromMackDex }, { page, section -> internal.open(page, section) }, { tabs.openTab(it) }, { newTab.pushAll(model.tabs) })
+            { fromMackDex }, { page, section -> internal.open(page, section) }, { tabs.openTab(it) })
     }
     init { newTab.chips = { startChips.stateJson() } }
+    private val dlPrefs = DownloadPrefs(prefs)
+    init { newTab.downloadThreads = { dlPrefs.threads }; newTab.setDownloadThreads = { dlPrefs.threads = it } }
+    /** Settings > Downloads, the Start Pages and the Customize toggles all write the same prefs: any change redraws every open Start Page. */
+    private val prefWatch = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == PrefKeys.DL_THREADS || key == PrefKeys.START_HERO) signals.ui.post { newTab.pushAll(model.tabs) }
+    }
+    init { prefs.registerOnSharedPreferenceChangeListener(prefWatch) }
     init { newTab.protectionOn = { shields.sites.defaultMode != io.github.mackweb.browser.shields.ShieldsMode.OFF } }
     init { layoutPrefs.onChange = { newTab.pushAll(model.tabs) } }
     init {

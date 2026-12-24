@@ -4,12 +4,6 @@ package io.github.mackweb.browser.ui
 interface BrowserHost {
     fun hasPermission(permission: String): Boolean
 
-    /** True when Android would still show its own explanation for this permission (denied once, not permanently). */
-    fun shouldShowRationale(permission: String): Boolean = false
-
-    /** Shows Android's runtime dialog for one permission ([ActivityResultContracts.RequestPermission] in the Activity). [done] gets the result. */
-    fun requestPermission(permission: String, done: (Boolean) -> Unit) = requestPermissions(arrayOf(permission), done)
-
     /** Shows the Android permission dialog (the user answers it). [done] gets true only if every permission was granted. */
     fun requestPermissions(permissions: Array<String>, done: (Boolean) -> Unit)
 

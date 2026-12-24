@@ -119,8 +119,6 @@ class BrowserTabListener(
                     else -> "ready"
                 }
                 tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "status")
-                    .put("camera", host.hasPermission(Manifest.permission.CAMERA))
-                    .put("mic", host.hasPermission(Manifest.permission.RECORD_AUDIO))
                     .put("helper", helper)
                     .put("blockedToday", shields.blockedToday())
                     .put("engine", omnibox.engineJson())

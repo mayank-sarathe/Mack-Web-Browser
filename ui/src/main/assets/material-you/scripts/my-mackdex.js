@@ -87,27 +87,54 @@
         document.body.classList.toggle("mdx-no-stats", ls("mdxStatsHidden") === "1");
     }
 
-    // ------------------------------------------------------------------ Chips (GPC, Camera, Microphone, MackDex)
+    // ------------------------------------------------------------------ Status chips (GPC, MackDex) above the Shields card + Turbo Downloads card below it
     // State and every action come from the shared Kotlin handler (ChipsController, the same one the Classic page uses): this only draws and sends chip:<key>.
-    var chipRow = null;
-    var CHIPS = [["gpc", "gpc"], ["camera", "camera"], ["mic", "mic"], ["mackdex", "mackdex"]];
+    var chipRow = null, turboCard = null;
+    var CHIPS = [["gpc", "gpc"], ["mackdex", "mackdex"]];
+    var HSUB = { ready: "Work Mode IPC ready", untrusted: "Not signed like Mack", missing: "Desktop mode for Android" };
     function renderChips(c) {
-        if (!c || !meetSlot || !meetSlot.parentNode) return;
+        if (!c || !statsSlot || !statsSlot.parentNode) return;
         if (!chipRow) {
             chipRow = h("div", "mdx-chiprow", "");
-            chipRow.setAttribute("role", "group"); chipRow.setAttribute("aria-label", "Privacy and device status");
+            chipRow.setAttribute("role", "group"); chipRow.setAttribute("aria-label", "Privacy and MackDex status");
             CHIPS.forEach(function (p) {
-                var b = h("button", "mdx-chip mdx-chipbtn", '<i class="mdx-dot"></i><span></span>');
+                var b = h("button", "mdx-chipbtn", '<i class="mdx-dot"></i><span class="mdx-ct1"></span><span class="mdx-ct2"></span>');
                 b.type = "button"; b.setAttribute("data-chip", p[0]);
                 b.onclick = function () { send("chip:" + p[0]); };
                 chipRow.appendChild(b);
             });
-            meetSlot.parentNode.insertBefore(chipRow, meetSlot);
+            statsSlot.parentNode.insertBefore(chipRow, statsSlot);
         }
         CHIPS.forEach(function (p) {
             var s = c[p[1]]; var b = chipRow.querySelector('[data-chip="' + p[0] + '"]'); if (!s || !b) return;
-            b.querySelector("span").textContent = s.label;
+            b.querySelector(".mdx-ct1").textContent = s.label;
+            b.querySelector(".mdx-ct2").textContent = p[0] === "gpc" ? "Main-frame header" : (HSUB[s.state] || "");
             b.setAttribute("data-state", s.state); b.setAttribute("aria-label", s.label);
+        });
+    }
+    // Turbo Downloads: the real Connections setting; the wording comes from Kotlin (TurboDownloads) so it never claims more than that setting measured.
+    function renderTurbo(t) {
+        if (!t || !t.pill || !statsSlot || !statsSlot.parentNode) return;
+        if (!turboCard) {
+            turboCard = h("section", "mdx-turbo", '<div class="mdx-lanes" aria-hidden="true"></div><div class="mdx-tt"><b>Turbo Downloads</b><span class="mdx-tsub"></span></div>' +
+                '<button type="button" class="mdx-cpill" aria-haspopup="true" aria-label="Connections per download"><span></span><i aria-hidden="true">\u25BE</i></button><div class="mdx-cpop" role="group" aria-label="Connections per download"></div>');
+            turboCard.setAttribute("role", "link"); turboCard.tabIndex = 0; turboCard.setAttribute("aria-label", "Turbo Downloads");
+            var open = function () { send("page:downloads"); };
+            turboCard.addEventListener("click", function (ev) { if (ev.target.closest(".mdx-cpill,.mdx-cpop")) return; open(); });
+            turboCard.addEventListener("keydown", function (ev) { if (ev.target === turboCard && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); open(); } });
+            turboCard.querySelector(".mdx-cpill").onclick = function (ev) { ev.stopPropagation(); turboCard.querySelector(".mdx-cpop").classList.toggle("on"); };
+            document.addEventListener("click", function () { var p = turboCard.querySelector(".mdx-cpop"); if (p) p.classList.remove("on"); });
+            statsSlot.parentNode.insertBefore(turboCard, statsSlot.nextSibling);
+        }
+        turboCard.querySelector(".mdx-cpill span").textContent = t.pill;
+        turboCard.querySelector(".mdx-tsub").textContent = t.subtitle;
+        var L = turboCard.querySelector(".mdx-lanes"), k = Math.min(t.connections || 1, 8);
+        if (L.children.length !== k) { L.innerHTML = ""; for (var i = 0; i < k; i++) { var x = document.createElement("i"); x.style.animationDelay = (-i * 0.23) + "s"; L.appendChild(x); } }
+        var pop = turboCard.querySelector(".mdx-cpop"); pop.innerHTML = "";
+        (t.choices || []).forEach(function (c) {
+            var bt = h("button", c.k === t.threads ? "on" : "", esc(c.label)); bt.type = "button";
+            bt.onclick = function (ev) { ev.stopPropagation(); pop.classList.remove("on"); send("dl:threads:" + c.k); };
+            pop.appendChild(bt);
         });
     }
 
@@ -329,7 +356,7 @@
             srow("bar", "Bookmarks bar", null, [["ALWAYS", "Always"], ["NEW_TAB", "New Tab"], ["HIDE", "Hide"]]) + '</section>' +
             '<section class="mdx-card" id="mdxSection" aria-label="Mack"><h3 class="mdx-ct">Mack</h3>' +
             trow("mdxStatsToggle", "Privacy Stats", "Show the card and Shields blob") + trow("mdxEyeToggle", "Show numbers", "Off hides the counts behind dots") +
-            trow("mdxMeetToggle", "Meetings", "Show Join with a link and meeting services") + '</section>';
+            trow("mdxMeetToggle", "Meetings", "Show Join with a link and meeting services") + trow("mdxHeroToggle", "Status chips & Turbo Downloads", "GPC, MackDex and the download card") + '</section>';
         host.insertBefore(wrap, host.firstChild);
         wrap.querySelectorAll(".mdx-seg button").forEach(function (b) {
             b.onclick = function () {
@@ -346,6 +373,7 @@
         $("mdxStatsToggle").onchange = function () { lset("mdxStatsHidden", this.checked ? "0" : "1"); document.body.classList.toggle("mdx-no-stats", !this.checked); };
         $("mdxEyeToggle").onchange = function () { send("privacy:" + (this.checked ? "show" : "hide")); };
         $("mdxMeetToggle").onchange = function () { send("meetings:" + (this.checked ? "show" : "hide")); };
+        $("mdxHeroToggle").onchange = function () { send("hero:" + (this.checked ? "show" : "hide")); };
         mirror.built = true;
     }
     function paintSeg(g, v) {
@@ -431,11 +459,14 @@
         if (s.privacy) renderStats(s.privacy);
         renderMeetings(s);
         renderChips(s.chips);
+        renderTurbo(s.turbo);
+        document.body.classList.toggle("mdx-no-hero", s.hero === false);
         buildCustomize();
         var a = $("mdxStatsToggle"), b = $("mdxMeetToggle"), c = $("mdxEyeToggle");
         if (a) a.checked = ls("mdxStatsHidden") !== "1";
         if (b) b.checked = !(s.privacy && s.privacy.meetings === false);
         if (c) c.checked = !(s.privacy && s.privacy.visible === false);
+        var hg = $("mdxHeroToggle"); if (hg) hg.checked = s.hero !== false;
         renderEngines(s.engines, s.engine);
         renderMirror(s.classic);
         syncShortcuts(s.shortcuts); syncTheme(s.theme);

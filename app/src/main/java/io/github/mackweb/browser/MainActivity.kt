@@ -30,19 +30,6 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         permissionDone?.invoke(result.values.all { it }); permissionDone = null
     }
 
-    private var singlePermissionDone: ((Boolean) -> Unit)? = null
-    private val singlePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        singlePermissionDone?.invoke(granted); singlePermissionDone = null
-    }
-
-    override fun shouldShowRationale(permission: String) = androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(this, permission)
-
-    override fun requestPermission(permission: String, done: (Boolean) -> Unit) {
-        singlePermissionDone?.invoke(false) // a second request replaces the first
-        singlePermissionDone = done
-        singlePermissionLauncher.launch(permission)
-    }
-
     override fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     override fun requestPermissions(permissions: Array<String>, done: (Boolean) -> Unit) {

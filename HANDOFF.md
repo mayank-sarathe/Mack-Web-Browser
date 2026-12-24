@@ -627,3 +627,16 @@ BLOCKED (needs you at the device or an account; not run): Google Meet and meetin
 - Pre-tag smoke (device 99c68969): accounts.google.com and login.microsoftonline.com load in Strict and Maximum (web tab confirmed); with a strict CSP (`default-src 'self'; script-src 'self'`) page eval is refused, the scriptlet fallback then runs through `evaluateJavascript` a moment after document start (`set-constant` applied by 1.5 s, 0 page errors, 0 crashes) but NOT before the page's first external script; `mackdex://downloads` clean, Settings → Downloads intact, Data Saver ON → OFF works.
 - **Published:** https://github.com/mayank-sarathe/MackDex-Browser/releases/tag/v1.2.0 (Latest). Asset `MackDex-Browser-v1.2.0.apk`, 14,340,189 bytes, SHA-256 `2f2d7855b55e6361f7e23aabaedd8646154ba95461a8c4860fb48950c78b3104`.
 
+## v1.2.1 candidate pass (device 99c68969; not bumped, not tagged)
+
+Code on `main` at `0ee8a15` (v1.2.0 stays at `60b3381`):
+- **Tab-save loss fixed:** `SaveCoalescer` writes the session 400 ms after any tab open/close/URL change and flushes in `onStop` (it used to save only on pause). Live: opened a tab, force-stopped 3 s later, it came back. 3 unit tests.
+- **Download host limit now expires:** `HostBackoff` entries last 5 minutes. Before, one 429/503 held every later download from that host to 1 connection until the app was restarted (seen live: Connections 4x showed `1x` after an earlier throttled run). 1 unit test.
+- Logs `scriptlet eval refused by the page's CSP` when the embedder fallback runs.
+- Tests: Debug 507, Release 507, cargo 9, 0 failures. APK 14,340,189 bytes (same size as 1.2.0), sha256 `a33dba5930ccca1200875924e6d098518621629422bcfffbbf43ae54da34787b`, `zipalign -P 16` OK, 0 FATAL / 0 ANR.
+
+Measured (details in the session report):
+- Downloads, OVH proof file 100 MiB over home Wi-Fi: 1x 75.1 s, 4x 46.2 s, Auto 8x 35.5 s, 16x 32.4 s, SHA-256 identical; link saturates near 3 MB/s. 100 MiB at 500 KB/s per connection (local): 210.2 / 53.3 / 27.4 / 14.7 s (1x / 4x / 8x / 16x). 1 GiB at 16x: 29.0 s, publish copy ~1.8 s (temp + final copy 2 GiB for that moment, so a direct MediaStore write is not worth it). Pause, force-stop, relaunch, resume of a 1 GiB file kept the offset (151 MB) and the SHA matched a laptop download. 429 live: steps down to 1x. Refresh link live: 403 on the old link, 11.3 MB kept, resumed at `bytes=11804672-` from the new link, SHA matched.
+- Screen share: FrameService path 1280x800 at 14.9 fps, `screenrecord` restarted at ~170 s, stop leaves 0 `screenrecord`; the 700 ms guard keeps the dialog open for a tap at 0.3 s; standalone MediaProjection fallback worked (14.8 fps, `ProjectionService` gone after stop); after re-enabling the switch the next share used FrameService again. Note for the IPC audit: MackDex's "Let MackDex Browser share the screen" switch read OFF after the browser had been force-stopped and relaunched, although it had been ON for the first share.
+- Not done: YouTube sidebar sponsored-card cosmetic fix (release WebView has no remote DevTools, selectors could not be inspected), strict-CSP timing (needs per-origin document-start scripts; roadmap), Shorts, Twitch/MX/Hotstar/SonyLIV video playback, Quick-Join chip check, the full everyday sweep (tab groups, split view, vertical tabs, sleeping tabs, Maps pin, Guest, Classic vs Material You).
+

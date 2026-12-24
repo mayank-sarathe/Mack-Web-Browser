@@ -5,7 +5,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MackDex-Browser"
+rootProject.name = "Mack-Web-Browser"
 include ':app'
 include ':engine'
 include ':engine-webview'

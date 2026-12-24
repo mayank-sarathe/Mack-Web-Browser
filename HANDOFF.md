@@ -1,5 +1,7 @@
 # Mack Web Browser (formerly MackDex Browser): handoff
 
+> **v2.0.0 (unreleased, not tagged): the package id is now `io.github.mackweb.browser`** (was `io.github.mackdex.browser`), the repo is `mayank-sarathe/Mack-Web-Browser` (GitHub redirects the old URL) and the local folder is `~/Development/projects/Mack-Web-Browser`. It installs side by side with 1.x and starts with empty data, so migrate tabs, bookmarks and profiles by hand before removing 1.x. JNI symbols in `shields/src/main/cpp/shields.c` are `Java_io_github_mackweb_browser_shields_*`. MackDex's own IPC names (`io.github.mackdex.extra.LAYOUT`, permission `io.github.mackdex.permission.SCREEN_FRAMES`, binder service) stay in MackDex's namespace; MackDex now routes to and trusts `io.github.mackweb.browser` (certificate-checked). `mackdex://` stays as a silent alias of `mack://`. Everything below this note describes earlier releases under their original package name. Google sign-in: register a new Android OAuth client for `io.github.mackweb.browser` with the same release SHA-1.
+
 > v1.3.0 candidate: the browser is renamed **Mack Web Browser** (short name **Mack**). Older sections below keep the name used at the time (MackDex Browser). The package id `io.github.mackdex.browser`, the `io.github.mackdex.*` IPC and the repo name are unchanged. Internal pages are now `mack://...`; `mackdex://...` still works as an alias.
 
 Repo: `mayank-sarathe/MackDex-Browser`, branch `main`. Package `io.github.mackdex.browser`, GPL-3.

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace 'io.github.mackdex.browser.userscripts'
+    namespace 'io.github.mackweb.browser.userscripts'
 }
 
 dependencies {

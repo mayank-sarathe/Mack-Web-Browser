@@ -1,6 +1,6 @@
 // Builds shields/src/main/assets/filters/resources.json (adblock-rust Resource list) from a checkout of
 // gorhill/uBlock (GPL-3.0): `node tools/build-resources.mjs <uBlock checkout> <out.json>`.
-// Original glue written for MackDex Browser; the scriptlet and redirect resource contents are uBlock Origin's.
+// Original glue written for Mack Web Browser; the scriptlet and redirect resource contents are uBlock Origin's.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

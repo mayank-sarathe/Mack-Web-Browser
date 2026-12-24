@@ -1,5 +1,5 @@
 /*
- * MackDex Browser: chrome.* bridge for the bundled Material You New Tab (GPL-3.0, see NOTICE).
+ * Mack Web Browser: chrome.* bridge for the bundled Material You New Tab (GPL-3.0, see NOTICE).
  * Loaded before every extension script. It implements only what the page calls and answers from the browser itself
  * through the `mackdexHome` channel; nothing here talks to the internet.
  */

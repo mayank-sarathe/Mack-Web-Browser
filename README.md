@@ -1,12 +1,12 @@
 # Mack Web Browser
 
-Standalone Android browser (`io.github.mackdex.browser`, GPL-3), the companion of
+Standalone Android browser (`io.github.mackweb.browser`, GPL-3), the companion of
 [MackDex](https://github.com/mayank-sarathe/MackDex) and the home of its **Work Mode**: a desktop-class browser with a tab strip,
 tab groups, split view, vertical tabs, separate profiles, built-in ad and tracker blocking, userscripts, developer tools and
 opt-in screen sharing. It follows MackDex's desktop layout (macOS, Windows 11, Windows 10, ChromeOS) when launched from it, and
 has its own phone layout in portrait.
 
-**Version 1.3.1: two layouts, one engine, switched by orientation.** The layout is automatic: the browser gives the desktop layout whenever it is started from MackDex; started on its own it gives the desktop layout in landscape and the phone layout in portrait (the system Auto-rotate tile decides when the device turns). The button at the top right of the toolbar switches by hand and locks the orientation, even with Auto-rotate off; long-press it to return to automatic. The phone layout is a top pill address bar plus a five-button bottom bar (Home, Bookmarks, Search, Tabs, Menu), and its Start Page shows real per-profile Shields counts in frosted cards. *Desktop* (landscape, mouse or keyboard, or launched from MackDex) is the tab strip, toolbar, bookmarks bar,
+**Version 2.0.0 (new package id `io.github.mackweb.browser`, installs next to 1.x): two layouts, one engine, switched by orientation.** The layout is automatic: the browser gives the desktop layout whenever it is started from MackDex; started on its own it gives the desktop layout in landscape and the phone layout in portrait (the system Auto-rotate tile decides when the device turns). The button at the top right of the toolbar switches by hand and locks the orientation, even with Auto-rotate off; long-press it to return to automatic. The phone layout is a top pill address bar plus a five-button bottom bar (Home, Bookmarks, Search, Tabs, Menu), and its Start Page shows real per-profile Shields counts in frosted cards. *Desktop* (landscape, mouse or keyboard, or launched from MackDex) is the tab strip, toolbar, bookmarks bar,
 sidebar, split view and developer tools. *Mobile* (portrait touch) is a pill address bar at the bottom or top, scroll-to-hide,
 a bottom-sheet menu, a two-column card tab switcher with swipe-to-close and Undo, address-bar swipe gestures, a phone Start Page with a bottom-sheet Customize,
 and single-column Settings, About, Downloads, History and Bookmarks. Both share the same tabs, profiles, Shields and settings.

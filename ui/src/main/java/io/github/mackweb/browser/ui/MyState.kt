@@ -1,0 +1,35 @@
+package io.github.mackweb.browser.ui
+
+import io.github.mackweb.browser.engine.MaterialYouTheme
+import io.github.mackweb.browser.engine.MeetingServices
+import io.github.mackweb.browser.engine.SearchEngine
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * The one message the Material You page asks for (`my`) and gets back as `{"type":"my", ...}`: live Privacy Stats, the Meetings catalog,
+ * the search engines, the shortcuts and the theme. Built from the same sources the Classic page reads, so both stay in step.
+ */
+object MyState {
+    /** `helper` is "ready", "untrusted" or "missing" (the MackDex desktop shell); the page words it as "MackDex IPC ready" or "Standalone mode". */
+    fun build(newtab: JSONObject, engines: List<SearchEngine>, defaultId: String, iconOf: (String) -> String?, helper: String): JSONObject {
+        val privacy = newtab.optJSONObject("privacy") ?: JSONObject()
+        return JSONObject().put("type", "my")
+            .put("privacy", privacy)
+            .put("shortcuts", newtab.optJSONArray("shortcuts") ?: JSONArray())
+            .put("icons", newtab.optJSONObject("icons") ?: JSONObject())
+            .put("theme", theme(newtab))
+            .put("meetings", JSONArray().also { a -> MeetingServices.ALL.forEach { s -> a.put(JSONObject().put("id", s.id).put("name", s.name).put("url", s.url).put("sub", s.sub).put("img", iconOf(s.id) ?: JSONObject.NULL)) } })
+            .put("engines", JSONArray().also { a -> engines.forEach { e -> a.put(JSONObject().put("id", e.id).put("name", e.name).put("img", (if (e.builtIn) iconOf(e.id) else null) ?: JSONObject.NULL).put("color", String.format("#%06x", e.color and 0xFFFFFF))) } })
+            .put("engine", defaultId)
+            .put("helper", helper)
+    }
+
+    /** `{mode: light|dark|system, accent: "#rrggbb"|null, palette: id}` from the Classic page's `newtab` state. */
+    fun theme(newtab: JSONObject): JSONObject {
+        val pal = newtab.optJSONObject("palette")
+        val accent = pal?.optString("accent")?.takeIf { it.startsWith("#") }
+        return JSONObject().put("mode", MaterialYouTheme.mode(newtab.optString("mode", "SYSTEM"), pal?.optBoolean("dark", false) == true))
+            .put("accent", accent ?: JSONObject.NULL).put("palette", pal?.optString("id") ?: JSONObject.NULL)
+    }
+}

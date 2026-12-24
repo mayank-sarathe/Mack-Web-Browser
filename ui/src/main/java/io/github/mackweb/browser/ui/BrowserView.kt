@@ -1,0 +1,625 @@
+package io.github.mackweb.browser.ui
+
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.hardware.input.InputManager
+import android.util.Log
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.edit
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import io.github.mackweb.browser.engine.BrowserEngine
+import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.InternalPage
+import io.github.mackweb.browser.engine.PageBridge
+import io.github.mackweb.browser.engine.TabListener
+import io.github.mackweb.browser.engine.UrlPolicy
+import io.github.mackweb.browser.shields.ShieldsMode
+import io.github.mackweb.browser.shields.ShieldsRequestFilter
+import io.github.mackweb.browser.userscripts.UserscriptStore
+
+/**
+ * Desktop-style browser chrome, as a thin layout shell: it places the tab strip, toolbar, find bar, sharing banner and page area,
+ * lays them out for the window (see [LayoutResolver]), and routes keys and the back button. Everything else lives in the
+ * collaborators that [BrowserComponent] builds; this class only holds the views and the glue between them.
+ */
+class BrowserView internal constructor(context: Context, private val c: BrowserComponent) : LinearLayout(context),
+    ShellOps, FullScreenToggle, ToolbarActions, MenuAnchor, MainMenu.MenuActions, TabHooks, ProfileListener {
+
+    private val theme = c.theme
+    private val model = c.model
+    private val signals = c.signals
+    private val ui = signals.ui
+    private val overlays = c.overlays
+    private val tabs = c.tabs
+    private val host = c.host
+    private val layoutPrefs = c.layoutPrefs
+    private val kit get() = theme.kit
+    private val style get() = theme.style
+    private fun dp(v: Int) = context.dpPx(v)
+
+    internal lateinit var tabListener: TabListener
+
+    // ---- views the shell owns ----
+    private val toolbar = ToolbarView(context, theme, c.omnibox, this)
+    private val menu = MainMenu(context, theme, c.engine, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, signals, { this }, { this }, this, c.capture, c.media)
+    private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
+    private val body = FrameLayout(context)
+    private val customHost = FrameLayout(context).apply { setBackgroundColor(Color.BLACK); isVisible = false } // video letterbox: black in both themes
+    private val pullHint = TextView(context).apply { text = "Release to refresh"; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE); setBackgroundColor(0xCC1F2430.toInt()); isVisible = false }
+    private val exitFullscreen = TextView(context).apply {
+        text = "Exit full screen  (Esc)"; textSize = 12.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
+        background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xCC1F2430.toInt()) }; isVisible = false
+        setOnClickListener { setChromeFullscreen(false) }
+    }
+    /** Phone chrome: the address bar slides away while a page is read, and the bottom-sheet ⋮ menu (both Touch layout only). */
+    private val navBar = MobileBottomNavBar(context, theme, object : MobileNavActions {
+        override fun home() { c.pageActions.goHome() }
+        override fun bookmarks() { c.internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }
+        override fun bookmarkPage() { c.pageActions.toggleBookmark() }
+        override fun search() { focusOmnibox() }
+        override fun tabs() { toggleSwitcher() }
+        override fun tabsQuickMenu(anchor: View) { this@BrowserView.tabsQuickMenu(anchor) }
+        override fun menu(anchor: View) { this@BrowserView.menu(anchor) }
+    })
+    /** Split phone layout: top pill bar plus the bottom navigation bar. */
+    private var splitLayout = false
+    private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
+    private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackweb.browser.engine.DownloadState.RUNNING || it.state == io.github.mackweb.browser.engine.DownloadState.QUEUED } }
+    init { mobileMenu.openDownloads = { c.dlFlyout.toggle() } }
+    private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } })
+    private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
+
+    // ---- layout state, decided from live window geometry and input devices, never from a fixed width ----
+    private var layout: LayoutState? = null
+    private var appliedMode: ChromeMode? = null
+    private var fromMackDex = false
+    private var mackdexStyle = LayoutStyle.AUTO
+    private var chromeFs = false
+    private var customView: View? = null
+    private var fullscreenDone: (() -> Unit)? = null
+
+    init {
+        orientation = VERTICAL
+        viewTreeObserver.addOnGlobalLayoutListener { syncBottomNavVisibility() }
+        c.omnibox.attach(this, c.pages)
+        c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
+        c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
+        overlays.touchProbe = { appliedMode == ChromeMode.TOUCH }
+        c.orientation.start()
+    }
+
+    /** Second half of construction, after the composition root has closed its cycles. */
+    internal fun wire() {
+        signals.refreshStrip = { refreshStrip() }
+        signals.sessionChanged = { sessionSaver.touch() }
+        signals.refreshToolbar = { force -> refreshToolbar(force) }
+        c.badgeSink = { info, fin -> toolbar.setDownloads(info, fin); navBar.setDownloads(info, fin) }
+        signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick() }
+        signals.showPill = { t, a -> c.pill.show(t, a) }
+        signals.desktopHint = { sharing ->
+            val tab = model.current
+            val real = tab != null && !io.github.mackweb.browser.engine.InternalPage.isInternal(tab.url)
+            val reason = if (sharing || real) io.github.mackweb.browser.engine.DesktopBannerPolicy.reasonFor(sharing, fromMackDex, appliedMode == ChromeMode.DESKTOP) else null
+            c.banners.maybeShowDesktop(reason, c.defaults.desktopMode)
+        }
+        signals.applyLayout = { applyLayout() }
+        signals.applyPagesFrame = { overlays.applyPagesFrame(c.pages) }
+        signals.layoutPanes = { c.split.layout() }
+        c.profiles.avatarChanged = { refreshProfileButton() }
+        c.media.onChromeVisible = { setPipChrome(it) }
+        c.split.canSplit = { layout?.canSplit == true }
+        c.search.onChange = { c.omnibox.refreshEngineUi() }
+        theme.onChange { restyleAll() }
+
+        body.addView(c.pages, fill())
+        body.addView(c.split.divider, FrameLayout.LayoutParams(dp(2), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
+        body.addView(c.split.marker, FrameLayout.LayoutParams(0, dp(3), Gravity.TOP))
+        body.addView(pullHint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(28), Gravity.TOP))
+        body.addView(c.switcher.root, fill())
+        body.addView(c.sidebar.root, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
+        overlays.views.forEach { (v, lp) -> body.addView(v, lp) }
+        body.addView(exitFullscreen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(12) })
+        body.addView(customHost, fill())
+        body.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (b - t != ob - ot || r - l != or - ol) post { overlays.devTools.onResize(); signals.applyPagesFrame() } }
+        bodyRow.addView(c.verticalTabs.scroll, LayoutParams(0, LayoutParams.MATCH_PARENT))
+        bodyRow.addView(body, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+
+        c.palettes.apply()
+        c.omnibox.restyle(); restyleAll(); refreshProfileButton(); c.downloadBadge.kick()
+    }
+
+    private fun fill() = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+
+    // ---- public API (used by MainActivity) ----
+
+    /** The Google web client ID (from oauth.properties at build time) turns on "Sign in with Google" through Android's account sheet. */
+    fun setGoogleWebClientId(googleWebClientId: String) {
+        c.profileSession.auth = GoogleProfileAuth({ GoogleProfileAuth.activityOf(context) }, googleWebClientId, c.profiles, c.avatars) { android.util.Log.i("GoogleAuth", it) }
+    }
+
+    /** Tells the view how it was started: from MackDex (pins desktop chrome) and the optional MackDex layout name. */
+    fun setLaunchContext(fromMackDex: Boolean, layoutKey: String?) {
+        this.fromMackDex = fromMackDex
+        if (fromMackDex) c.prefs.edit().putLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, System.currentTimeMillis()).apply()
+        mackdexStyle = LayoutStyle.parse(layoutKey)
+        post { applyLayout() }
+    }
+
+    /** Restore the last session, or open a home tab. Call once. */
+    fun start(launchIntent: Intent?) {
+        c.profileSession.start { handleIntent(launchIntent) }
+        if (!c.prefs.getBoolean(PrefKeys.ONBOARDED, false)) ui.postDelayed({ overlays.onboarding.show() }, 700)
+        ui.postDelayed({ c.thumbs.pruneThumbs() }, 3000)
+    }
+
+    /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
+    fun handleIntent(intent: Intent?): Boolean {
+        val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
+        if (!UrlPolicy.isNavigable(uri) || uri == UrlPolicy.BLANK) return false
+        tabs.openTab(uri)
+        return true
+    }
+
+    /** Returns true if the back press was consumed (overlay, panel, find bar, page history or tab close). */
+    fun handleBack(): Boolean {
+        if (closeOverlays()) return true
+        if (tabs.consumeCapToast()) return true
+        val tab = model.current ?: return false
+        if (tab.canGoBack) { c.pageActions.navigate { it.goBack() }; return true }
+        if (model.size > 1) { tabs.closeTab(tab); return true }
+        return false
+    }
+
+    fun handleKey(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        val tab = model.current
+        return when (ShortcutMap.resolve(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed) ?: return false) {
+            Command.ESCAPE -> closeOverlays()
+            Command.TASK_MANAGER -> { overlays.toggleTaskManager(); true }
+            Command.RELOAD -> { tab?.reload(); true }
+            Command.NEW_TAB -> { tabs.openTab(null); true }
+            Command.PRINT -> { c.capture.print(); true }
+            Command.SCREENSHOT -> { c.capture.screenshot(); true }
+            Command.PICTURE_IN_PICTURE -> { c.media.enterPip(); true }
+            Command.REOPEN_TAB -> { tabs.reopenClosed(); true }
+            Command.DUPLICATE_TAB -> { tab?.let { tabs.duplicate(it) }; true }
+            Command.PIN_TAB -> { tab?.let { tabs.togglePin(it) }; true }
+            Command.MUTE_TAB -> { tab?.let { tabs.toggleMute(it) }; true }
+            Command.CONTEXT_MENU -> { tab?.requestContextMenuAtLastPoint(); true }
+            Command.NEW_PRIVATE_TAB -> { tabs.openTab(null, private = true); true }
+            Command.SHIELDS -> { c.sitePanels.showShields(); true }
+            Command.TAB_SWITCHER -> { toggleSwitcher(); true }
+            Command.SIDEBAR -> { toggleSidebar(); true }
+            Command.SPLIT_VIEW -> { toggleSplit(); true }
+            Command.CLOSE_TAB -> { tab?.let { tabs.closeTab(it) }; true }
+            Command.FIND -> { c.findBar.open(); true }
+            Command.BOOKMARK -> { c.pageActions.toggleBookmark(); true }
+            Command.BOOKMARKS_BAR -> { toggleBookmarksBar(); true }
+            Command.HISTORY -> { showPanel("history"); true }
+            Command.DOWNLOADS -> { showPanel("downloads"); true }
+            Command.FOCUS_OMNIBOX -> { c.omnibox.focus(); true }
+            Command.COPY_COORDINATES -> { overlays.coordTool.quickCopy(); true }
+            Command.DEVTOOLS -> { overlays.toggleDevTools(); true }
+            Command.ELEMENT_PICKER -> { model.tabs.forEach { it.setRequestLogging(true) }; overlays.devTools.startPicker(); true }
+            Command.DEVICE_MODE -> { overlays.deviceMode.toggle(); true }
+            Command.SETTINGS -> { overlays.openSettings(null); true }
+            Command.CLEAR_DATA -> { confirmClearData(); true }
+            Command.ZOOM_IN -> { c.defaults.stepZoom(+1); true }
+            Command.ZOOM_OUT -> { c.defaults.stepZoom(-1); true }
+            Command.ZOOM_RESET -> { c.defaults.setZoom(100); true }
+            Command.NEXT_TAB -> { tabs.cycle(1); true }
+            Command.PREVIOUS_TAB -> { tabs.cycle(-1); true }
+            Command.BACK -> { c.pageActions.navigate { it.goBack() }; true }
+            Command.FORWARD -> { c.pageActions.navigate { it.goForward() }; true }
+            Command.HOME -> { c.pageActions.goHome(); true }
+        }
+    }
+
+    /** [inPip]: the window shrank to Picture-in-Picture. The page keeps running there (a paused WebView would freeze the video). */
+    fun onPause(inPip: Boolean = false) {
+        if (!inPip) { ui.removeCallbacks(ticker); model.current?.let { c.thumbs.captureThumb(it) }; model.current?.onPause() }
+        c.engine.flushCookies()
+        c.sessionStore.save()
+    }
+
+    /** Called from Activity.onStop: the process may be killed any time after this. */
+    fun onStop() { model.current?.onPause(); c.engine.flushCookies(); sessionSaver.flush() }
+
+    private val sessionSaver by lazy { SaveCoalescer(400, { r, d -> ui.postDelayed(r, d) }, { r -> ui.removeCallbacks(r) }) { c.sessionStore.save() } }
+
+    private fun hasHardwareKeyboard() = context.resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS
+
+    fun onResume() {
+        post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
+        model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
+
+    /** Keeps the shield badge live while requests (not page loads) are blocked. */
+    private var lastAudioSig = 0
+    private val ticker = object : Runnable {
+        override fun run() {
+            run { var sig = 0; model.tabs.forEach { t -> t.refreshAudio(); if (t.isAudible) sig = sig * 31 + t.id + 1 }; if (sig != lastAudioSig) { lastAudioSig = sig; refreshStrip() } }
+            c.media.tick(); c.downloadBadge.kick()
+            model.current?.let { t -> val n = c.shields.blockedCount(t.id); if (n.toString() != toolbar.badgeText || toolbar.badgeVisible != (n > 0)) refreshToolbar(false) }
+            ui.postDelayed(this, 1500)
+        }
+    }
+
+    fun destroy() { c.share.stop(); c.avatars.close(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
+
+    fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
+
+    /** Frees the WebView of every background tab (called on low memory). They wake when selected. */
+    fun sleepBackgroundTabs(): Int = tabs.sleepBackground(c.share.sharingTab).also { if (it > 0) Log.i(TAG, "slept $it background tabs") }
+
+    // ---- overlays and back ----
+
+    private fun closeOverlays(): Boolean {
+        if (c.contextMenu.isShowing()) { c.contextMenu.dismiss(); return true }
+        if (c.omnibox.dismissIfShowing()) return true
+        if (customView != null) { hideCustomView(callEngine = true); return true }
+        if (chromeFs) { setChromeFullscreen(false); return true }
+        if (overlays.closeTop()) return true
+        if (overlays.settings.onBack()) return true
+        if (c.switcher.isVisible) { c.switcher.hide(); return true }
+        if (c.sidebar.isVisible) { c.sidebar.hide(); return true }
+        if (c.findBar.isVisible) { c.findBar.close(); return true }
+        return false
+    }
+
+
+    // ---- ShellOps ----
+    override val canSplit get() = layout?.canSplit == true
+    override val splitOn get() = model.split != null
+    override fun toggleSplit() = c.split.toggle()
+    override fun layoutReadout(): String {
+        val st = layout ?: return "No layout yet"
+        val hidden = toolbar.hiddenSlots
+        return "window  %.0f x %.0f dp  aspect %.2f  %s\nmulti-window %s  external display %s\npointer %s  keyboard %s  from MackDex %s\nchrome %s  style %s  theme %s  split %s\ntoolbar overflow: %s".format(
+            st.widthDp, st.heightDp, st.aspect, if (st.isPortrait) "portrait" else "landscape", st.multiWindow, st.externalDisplay,
+            st.hasPointer, st.hasKeyboard, st.fromMackDex, st.mode, theme.layout.name, if (theme.dark) "dark" else "light",
+            if (st.canSplit) "possible" else "no room", if (hidden.isEmpty()) "none" else hidden.joinToString())
+    }
+    override fun showPanel(id: String) {
+        c.switcher.hide()
+        val page = when (id) { "bookmarks" -> InternalPage.BOOKMARKS; "history" -> InternalPage.HISTORY; "downloads" -> InternalPage.DOWNLOADS; else -> null }
+        if (page != null) { c.sidebar.hide(); c.internal.open(page) } else c.sidebar.show(id)
+    }
+    override fun hideTransients() { c.sidebar.hide(); c.switcher.hide() }
+    override fun confirmClearData() = menu.confirmClearData()
+    override fun focusPage() { model.current?.view?.requestFocus() }
+
+    override fun showCustomView(view: View, onHidden: () -> Unit) {
+        customView?.let { customHost.removeView(it) }
+        customView = view
+        customHost.addView(view, fill())
+        customHost.addView(pipButton, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { topMargin = dp(56); marginEnd = dp(16) })
+        customHost.isVisible = true
+        c.media.setFullscreenVideo(true)
+        strip.scroll.isVisible = false; toolbar.bar.isVisible = false; c.findBar.view.isVisible = false
+        updateBookmarksBar(false) // full-screen video owns the whole window: no bookmarks bar either
+        host.setFullscreen(true)
+        fullscreenDone = onHidden
+    }
+
+    override fun hideCustomView(callEngine: Boolean) {
+        customView?.let { customHost.removeView(it) }
+        customHost.removeView(pipButton)
+        customView = null
+        c.media.setFullscreenVideo(false)
+        customHost.isVisible = false
+        strip.scroll.isVisible = layout?.mode == ChromeMode.DESKTOP && !layoutPrefs.verticalTabs && !chromeFs; toolbar.bar.isVisible = !chromeFs
+        host.setFullscreen(false)
+        refreshToolbar(false)
+        val done = fullscreenDone; fullscreenDone = null
+        if (callEngine) done?.invoke()
+    }
+
+    /** Hides the tab strip and toolbar and the system bars. Esc or the pill brings them back. */
+    override fun setChromeFullscreen(on: Boolean) {
+        chromeFs = on
+        toolbar.bar.isVisible = !on; navBar.bar.isVisible = !on && splitLayout; exitFullscreen.isVisible = on
+        host.setFullscreen(on)
+        applyLayout()
+    }
+
+    private val strip get() = c.strip
+
+    // ---- ToolbarActions ----
+    override fun back() { c.pageActions.navigate { it.goBack() } }
+    override fun forward() { c.pageActions.navigate { it.goForward() } }
+    override fun reloadOrStop() { model.current?.let { if (it.progress in 1..99) it.stop() else it.reload() } }
+    override fun home() { c.pageActions.goHome() }
+    override fun shields() { c.sitePanels.showShields() }
+    override fun toggleOrientation() { c.orientation.switchMode(mobileNow = appliedMode == ChromeMode.TOUCH) }
+    override fun restoreAutomaticOrientation() { c.orientation.restoreAutomatic() }
+
+    /** Bottom bar Search button: the address bar takes focus and the keyboard opens. */
+    private fun focusOmnibox() {
+        val e = c.omnibox.omnibox
+        mobile.resetBars()
+        if (c.switcher.isVisible) c.switcher.hide()
+        e.requestFocus()
+        post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }
+    }
+    override fun toggleSwitcher() { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } }
+    override fun toggleSidebar() { c.switcher.hide(); c.sidebar.toggle() }
+    override fun about() { overlays.openAbout() }
+    override fun downloads() { c.dlFlyout.toggle() }
+    fun downloadsAnchor(): View? = toolbar.downloadsButton
+    override fun profile(anchor: View) { c.profileSession.showCard(this, anchor, appliedMode == ChromeMode.TOUCH, toolbar.bar.top) }
+    override fun menu(anchor: View) { if (appliedMode == ChromeMode.TOUCH) { c.omnibox.dismissEdit(); mobileMenu.show() } else menu.show(anchor) }
+    override fun tabsQuickMenu(anchor: View) {
+        val pm = android.widget.PopupMenu(context, anchor)
+        io.github.mackweb.browser.engine.TabPillAction.entries.forEach { pm.menu.add(0, it.ordinal, it.ordinal, it.label) }
+        pm.setOnMenuItemClickListener { item ->
+            when (io.github.mackweb.browser.engine.TabPillAction.entries[item.itemId]) {
+                io.github.mackweb.browser.engine.TabPillAction.NEW_TAB -> tabs.openTab(null)
+                io.github.mackweb.browser.engine.TabPillAction.NEW_GUEST_TAB -> c.profileSession.browseAsGuest()
+                io.github.mackweb.browser.engine.TabPillAction.CLOSE_TAB -> model.current?.let { tabs.closeTab(it) }
+            }
+            true
+        }
+        pm.show()
+    }
+    override fun copyCoordinates() { overlays.coordTool.quickCopy() }
+    override fun coordinatePopover(anchor: View) { overlays.coordTool.showPopover(this, anchor) }
+    override fun relayout() { applyLayout() }
+
+    // ---- MenuAnchor ----
+    override val chromeRoot: View get() = this
+    override val isTouchChrome get() = appliedMode == ChromeMode.TOUCH
+    override val toolbarTop get() = toolbar.bar.top
+    override val hiddenToolbarSlots: Set<String> get() = toolbar.hiddenSlots
+
+    // ---- MainMenu.MenuActions ----
+    override fun navigate(go: (EngineTab) -> Unit) = c.pageActions.navigate(go)
+    override fun goHome() = c.pageActions.goHome()
+    override fun toggleBookmark() = c.pageActions.toggleBookmark()
+    override fun chooseWorkspace(tab: EngineTab) = c.chips.chooseGroup(tab)
+    override fun readerMode() = c.pageActions.readerMode()
+    override fun openProfileCard(anchor: View) = profile(anchor)
+
+    // ---- TabHooks ----
+    override fun created(tab: EngineTab) { tab.setDarkTheme(theme.dark); if (overlays.devTools.isOpen) tab.setRequestLogging(true) }
+    override fun closing(tab: EngineTab) {
+        c.share.onTabGone(tab); overlays.devTools.forget(tab)
+        (tabListener as? BrowserTabListener)?.forget(tab)
+    }
+    override fun closingAll() { overlays.closeAll(); closeOverlays() }
+    override fun selected(tab: EngineTab) {
+        if (c.findBar.isVisible) c.findBar.close()
+        c.switcher.hide()
+        refreshStrip(); refreshToolbar(true)
+        // An empty tab that is not loading anything gets the address bar; otherwise the page gets the keyboard.
+        // Without a physical keyboard focusing the bar would raise the soft keyboard (notably when the app comes back to the front): it opens only when the user taps the bar.
+        if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id) && hasHardwareKeyboard()) c.omnibox.focus()
+        else { c.omnibox.blur(); tab.view.requestFocus() }
+    }
+
+    // ---- ProfileListener ----
+    override fun profileChanged() { c.palettes.apply(); refreshProfileButton(); refreshStrip(); refreshToolbar(true) }
+    override fun refreshSettings() { overlays.settings.refresh() }
+    override fun openSettings(section: SettingsPage.Section?) { overlays.openSettings(section) }
+
+    private fun refreshProfileButton() {
+        val a = c.profiles.active
+        toolbar.setProfile(a.name, a.color, c.profileSession.activePhoto(), resources)
+    }
+
+    // ---- redraw ----
+
+    private var lastImeVisible = false
+    /**
+     * The one place that decides whether the phone bottom bar is shown ([io.github.mackweb.browser.engine.NavBarPolicy.state]); called from layout
+     * changes, tab and page changes, resume and the keyboard. Also tells the Start Page whether the keyboard is up.
+     */
+    fun syncBottomNavVisibility() {
+        val ime = ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val touch = appliedMode == ChromeMode.TOUCH
+        val st = io.github.mackweb.browser.engine.NavBarPolicy.state(splitLayout, touch, ime, c.switcher.isVisible && touch, chromeFs || customView != null, mobile.pageForcesBars())
+        navBar.setSuppressed(!st.visible && splitLayout)
+        if (st.resetScroll && (navBar.bar.visibility != View.VISIBLE || navBar.bar.translationY != 0f || navBar.bar.alpha != 1f)) mobile.resetBars()
+        if (ime != lastImeVisible) {
+            lastImeVisible = ime
+            // Native keyboard signal for the Material You page (it also watches visualViewport and focus as a fallback).
+            model.current?.takeIf { InternalPage.isInternal(it.url) || it.url == io.github.mackweb.browser.engine.UrlPolicy.BLANK }?.runScript("window.mdxIme&&window.mdxIme($ime)")
+        }
+    }
+
+    private fun refreshToolbar(force: Boolean) {
+        val tab = model.current ?: return
+        val h = ShieldsRequestFilter.hostOf(tab.url)
+        val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
+        val marked = c.profileSession.store.isBookmarked(tab.url)
+        toolbar.refresh(tab, state, marked, force); navBar.setBookmarked(marked)
+        mobile.onTabShown(tab.id)
+        syncBottomNavVisibility()
+        updateBookmarksBar(force)
+        applyStripColour(tab.isPrivate)
+    }
+
+    /** The bookmarks bar belongs to the desktop chrome; Settings decides when it shows. */
+    private fun updateBookmarksBar(force: Boolean) {
+        val onNewTab = model.current?.url == UrlPolicy.BLANK
+        val show = appliedMode == ChromeMode.DESKTOP && !chromeFs && customView == null && !c.media.state.inPip && layoutPrefs.bookmarksBar.showsOn(onNewTab)
+        c.bookmarksBar.view.isVisible = show
+        if (show) c.bookmarksBar.refresh(force) else c.bookmarksBar.dismiss()
+    }
+
+    private fun toggleBookmarksBar() {
+        if (appliedMode != ChromeMode.DESKTOP) { signals.toast("The bookmarks bar is part of the desktop layout"); return }
+        val next = layoutPrefs.bookmarksBar.toggled(c.bookmarksBar.view.isVisible)
+        layoutPrefs.bookmarksBar = next
+        signals.toast(if (next == io.github.mackweb.browser.engine.BookmarksBarMode.HIDE) "Bookmarks bar hidden" else "Bookmarks bar shown")
+        applyLayout(); overlays.settings.refresh()
+    }
+
+    private fun refreshStrip() {
+        sessionSaver.touch()
+        toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
+        c.strip.clear(); c.verticalTabs.clear()
+        if (layoutPrefs.verticalTabs && appliedMode == ChromeMode.DESKTOP) c.verticalTabs.render() else c.strip.render(width)
+    }
+
+    /** Re-skins every piece after a theme or layout change. */
+    private fun restyleAll() {
+        val k = kit
+        c.pages.setBackgroundColor(style.pageBg); body.setBackgroundColor(style.pageBg)
+        toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle()
+        model.tabs.forEach { it.setDarkTheme(theme.dark) }
+        // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
+        if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html()) }
+        lastDark = theme.dark
+        applyStyleViews()
+        refreshStrip(); refreshToolbar(true)
+        if (layout != null) arrangeChromeNow()
+    }
+
+    private var lastDark: Boolean? = null
+
+    private fun applyStyleViews() {
+        c.omnibox.applyBackground()
+        toolbar.bar.background = style.toolbar(toolbar.bar, hairlineOnTop = appliedMode == ChromeMode.TOUCH && !toolbar.barOnTop)
+        toolbar.bar.elevation = dp(style.elevationDp.toInt()).toFloat()
+        applyStripColour(model.current?.isPrivate == true)
+    }
+
+    private fun applyStripColour(priv: Boolean) {
+        val bg = if (priv) style.privateStripBg else style.stripBg
+        setBackgroundColor(bg); c.strip.scroll.setBackgroundColor(bg); c.verticalTabs.scroll.setBackgroundColor(bg)
+    }
+
+    // ---- responsive layout ----
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { applyLayout() } }
+    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); theme.onSystemUiModeChanged(); post { applyLayout() } }
+
+    private val inputListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) { post { applyLayout() } }
+        override fun onInputDeviceRemoved(deviceId: Int) { post { applyLayout() } }
+        override fun onInputDeviceChanged(deviceId: Int) { post { applyLayout() } }
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); (context.getSystemService(Context.INPUT_SERVICE) as InputManager).registerInputDeviceListener(inputListener, ui) }
+    override fun onDetachedFromWindow() { c.orientation.stop(); (context.getSystemService(Context.INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(inputListener); super.onDetachedFromWindow() }
+
+    override fun applyLayout() {
+        if (width == 0 || height == 0) return
+        val st = LayoutResolver.resolve(this, fromMackDex, c.orientation.lock)
+        layout = st
+        theme.setLayout(if (layoutPrefs.styleChoice != LayoutStyle.AUTO) layoutPrefs.styleChoice else mackdexStyle)
+        val phoneBars = io.github.mackweb.browser.engine.AddressBarPosition.bars(layoutPrefs.addressBar, st.mode == ChromeMode.TOUCH)
+        val split = phoneBars.split
+        val barTop = phoneBars.barOnTop
+        if (st.mode != appliedMode || barTop != toolbar.barOnTop || split != splitLayout) {
+            val first = appliedMode == null
+            val flipped = !first && st.mode != appliedMode
+            appliedMode = st.mode; splitLayout = split; toolbar.barOnTop = barTop
+            mobile.resetBars(); arrangeChromeNow(); c.newTab.pushAll(model.tabs)
+            // Turning the device (Automatic): the site flavour follows the chrome, without reloading the page you are reading.
+            if ((flipped || first)) {
+                val want = io.github.mackweb.browser.engine.OrientationModePolicy.desktopSiteFor(st.mode == ChromeMode.TOUCH)
+                if (c.defaults.desktopMode != want) c.defaults.setDesktopMode(want, reload = false)
+            }
+        }
+        run {
+            val last = c.prefs.getLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, 0L)
+            val installed = runCatching { context.packageManager.getPackageInfo("io.github.mackdex", 0); true }.getOrDefault(false)
+            val px = context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, st.mode == ChromeMode.TOUCH, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE))
+            navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px; c.switcher.mobile?.extraBottomPx = if (st.mode == ChromeMode.TOUCH) px else 0
+            toolbar.setExtraBottom(if (st.mode == ChromeMode.TOUCH && !barTop) px else 0)
+        }
+        (context as? android.app.Activity)?.window?.let { w ->
+            val ctl = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
+            if (layoutPrefs.hideSystemBars) { ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; ctl.hide(WindowInsetsCompat.Type.systemBars()) }
+            else ctl.show(WindowInsetsCompat.Type.systemBars())
+        }
+        if (model.split != null && !st.canSplit) model.split = null
+        toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH, split)
+        applyStyleViews()
+        c.verticalTabs.lastState = st
+        val vw = c.verticalTabs.widthPx(st)
+        (c.verticalTabs.scroll.layoutParams as LayoutParams).width = vw
+        c.verticalTabs.scroll.isVisible = vw > 0 && !chromeFs
+        c.strip.scroll.isVisible = st.mode == ChromeMode.DESKTOP && !layoutPrefs.verticalTabs && !chromeFs
+        (c.sidebar.root.layoutParams as FrameLayout.LayoutParams).width = if (st.widthDp < 360f * 1.5f) FrameLayout.LayoutParams.MATCH_PARENT else dp(360)
+        bodyRow.requestLayout(); c.sidebar.root.requestLayout()
+        refreshStrip(); c.split.layout(); refreshToolbar(false)
+        if (c.media.state.inPip) hidePipChrome()
+        updateBookmarksBar(false)
+        if (customView != null) { strip.scroll.isVisible = false; toolbar.bar.isVisible = false; navBar.bar.isVisible = false; c.findBar.view.isVisible = false } // full-screen video owns the window
+    }
+
+    // ---- Picture-in-Picture: only the video is left, then the chrome comes back ----
+    private val pipSaved = HashMap<View, Int>()
+    private val pipChromeViews get() = listOf(c.strip.scroll, toolbar.bar, c.verticalTabs.scroll, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton) + overlays.views.map { it.first }
+
+    private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
+
+    private fun setPipChrome(visible: Boolean) {
+        if (!visible) { hidePipChrome(); return }
+        pipChromeViews.forEach { v -> pipSaved.remove(v)?.let { v.visibility = it } }
+        pipSaved.clear(); applyLayout(); refreshToolbar(true)
+    }
+
+    /** Where the page area starts, measured from the top of this view: the floating pills sit just below it. */
+    fun pageTopPx(): Int = bodyRow.top
+
+    /** Activity.onUserLeaveHint. */
+    fun onUserLeaveHint() = c.media.onUserLeaveHint()
+
+    /** Activity.onPictureInPictureModeChanged. */
+    fun onPictureInPictureModeChanged(inPip: Boolean) { c.media.onPipChanged(inPip); if (inPip) model.current?.onResume() }
+
+    private val pipButton by lazy {
+        kit.icon("pip", Color.WHITE, 22).apply {
+            val pad = dp(9); setPadding(pad, pad, pad, pad); contentDescription = "Picture-in-picture"
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+            setOnClickListener { c.media.enterPip() }
+        }
+    }
+
+    private fun arrangeChromeNow() {
+        val mode = appliedMode ?: return
+        removeAllViews()
+        val mp = LayoutParams.MATCH_PARENT
+        if (mode == ChromeMode.DESKTOP) {
+            addView(c.strip.scroll, LayoutParams(mp, dp(style.tabHeightDp + style.tabBottomGapDp + 6)))
+            addView(toolbar.bar, LayoutParams(mp, dp(52)))
+            addView(c.bookmarksBar.view, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
+            addView(c.findBar.view, LayoutParams(mp, dp(44)))
+            addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
+            addView(bodyRow, LayoutParams(mp, 0, 1f))
+        } else {
+            if (toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
+            addView(c.findBar.view, LayoutParams(mp, dp(44)))
+            addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
+            addView(bodyRow, LayoutParams(mp, 0, 1f))
+            if (splitLayout) addView(navBar.bar, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
+            else if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52) + toolbar.extraBottom))
+        }
+        mobile.setEnabled(mode == ChromeMode.TOUCH)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (appliedMode == ChromeMode.TOUCH) gestures.onTouch(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    companion object {
+        private const val TAG = "MackDexUI"
+
+        /** The page bridges the engine must be created with: screen sharing and the Meetings home page. */
+        fun bridges(): List<PageBridge> = BrowserComponent.bridges()
+    }
+}

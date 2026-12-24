@@ -16,12 +16,12 @@ extern int mdx_check_ex(void *h, const char *url, const char *source, const char
 extern char *mdx_scriptlets(void *h, const char *url);
 
 JNIEXPORT jstring JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeVersion(JNIEnv *env, jobject thiz) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeVersion(JNIEnv *env, jobject thiz) {
     return (*env)->NewStringUTF(env, "adblock-rust 0.14.0");
 }
 
 JNIEXPORT jlong JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeNew(JNIEnv *env, jobject thiz, jstring rules) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeNew(JNIEnv *env, jobject thiz, jstring rules) {
     const char *r = (*env)->GetStringUTFChars(env, rules, NULL);
     void *h = mdx_engine_new(r);
     (*env)->ReleaseStringUTFChars(env, rules, r);
@@ -29,12 +29,12 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeNew(JNIEnv *env, jobj
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeFree(JNIEnv *env, jobject thiz, jlong h) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeFree(JNIEnv *env, jobject thiz, jlong h) {
     mdx_engine_free((void *)(intptr_t)h);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeCheck(JNIEnv *env, jobject thiz, jlong h, jstring url, jstring src, jstring type) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeCheck(JNIEnv *env, jobject thiz, jlong h, jstring url, jstring src, jstring type) {
     const char *u = (*env)->GetStringUTFChars(env, url, NULL);
     const char *s = (*env)->GetStringUTFChars(env, src, NULL);
     const char *t = (*env)->GetStringUTFChars(env, type, NULL);
@@ -46,7 +46,7 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeCheck(JNIEnv *env, jo
 }
 
 JNIEXPORT jstring JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeCosmetic(JNIEnv *env, jobject thiz, jlong h, jstring url) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeCosmetic(JNIEnv *env, jobject thiz, jlong h, jstring url) {
     const char *u = (*env)->GetStringUTFChars(env, url, NULL);
     char *out = mdx_cosmetic((void *)(intptr_t)h, u);
     (*env)->ReleaseStringUTFChars(env, url, u);
@@ -57,7 +57,7 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeCosmetic(JNIEnv *env,
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeSerialize(JNIEnv *env, jobject thiz, jlong h) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeSerialize(JNIEnv *env, jobject thiz, jlong h) {
     size_t len = 0;
     unsigned char *p = mdx_serialize((void *)(intptr_t)h, &len);
     if (!p) return NULL;
@@ -68,7 +68,7 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeSerialize(JNIEnv *env
 }
 
 JNIEXPORT jlong JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeDeserialize(JNIEnv *env, jobject thiz, jbyteArray bytes) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeDeserialize(JNIEnv *env, jobject thiz, jbyteArray bytes) {
     jsize len = (*env)->GetArrayLength(env, bytes);
     jbyte *p = (*env)->GetByteArrayElements(env, bytes, NULL);
     void *h = mdx_deserialize((const unsigned char *)p, (size_t)len);
@@ -77,7 +77,7 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeDeserialize(JNIEnv *e
 }
 
 JNIEXPORT jint JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeUseResources(JNIEnv *env, jobject thiz, jlong h, jstring json) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeUseResources(JNIEnv *env, jobject thiz, jlong h, jstring json) {
     const char *j = (*env)->GetStringUTFChars(env, json, NULL);
     int n = mdx_use_resources((void *)(intptr_t)h, j);
     (*env)->ReleaseStringUTFChars(env, json, j);
@@ -86,7 +86,7 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeUseResources(JNIEnv *
 
 /* null = allow, "!" = block, anything else = a data: URL to answer with. */
 JNIEXPORT jstring JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeCheckEx(JNIEnv *env, jobject thiz, jlong h, jstring url, jstring src, jstring type) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeCheckEx(JNIEnv *env, jobject thiz, jlong h, jstring url, jstring src, jstring type) {
     const char *u = (*env)->GetStringUTFChars(env, url, NULL);
     const char *s = (*env)->GetStringUTFChars(env, src, NULL);
     const char *t = (*env)->GetStringUTFChars(env, type, NULL);
@@ -100,7 +100,7 @@ Java_io_github_mackdex_browser_shields_NativeShields_nativeCheckEx(JNIEnv *env, 
 }
 
 JNIEXPORT jstring JNICALL
-Java_io_github_mackdex_browser_shields_NativeShields_nativeScriptlets(JNIEnv *env, jobject thiz, jlong h, jstring url) {
+Java_io_github_mackweb_browser_shields_NativeShields_nativeScriptlets(JNIEnv *env, jobject thiz, jlong h, jstring url) {
     const char *u = (*env)->GetStringUTFChars(env, url, NULL);
     char *out = mdx_scriptlets((void *)(intptr_t)h, u);
     (*env)->ReleaseStringUTFChars(env, url, u);

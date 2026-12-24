@@ -21,7 +21,7 @@ storage. Nothing is uploaded to the developer.
   and pages are asked to lazy-load images and not autoplay video. No request is blocked and nothing is sent anywhere new.
 - **Filter-list updates (on by default, Wi-Fi/unmetered only, can be turned off in Settings → Privacy & Shields):** the app downloads public ad-blocking
   lists over HTTPS from `easylist.to`, `ublockorigin.github.io` and `filters.adtidy.org`, and in Maximum mode also from `raw.githubusercontent.com`
-  (HaGeZi). Each request is a plain GET that carries no cookies, no account and no identifier; the user agent is the generic `MackDexBrowser-FilterUpdate`.
+  (HaGeZi). Each request is a plain GET that carries no cookies, no account and no identifier; the user agent is the generic `MackWebBrowser-FilterUpdate`.
   The servers see your IP address like any download. "Check for filter updates now" does the same on any network.
 - **SponsorBlock (off by default; nothing is sent while it is off):** when you turn it on, watching a YouTube video sends the first 4 hex characters of the
   SHA-256 of the video id to `sponsor.ajay.app` (never the id, your account or the page address), and the app picks the matching video locally.
@@ -55,7 +55,7 @@ any third party. Passwords, history, cookies and downloads are never synced. You
 ## Screen sharing (optional, asked every time)
 
 A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Frames then come
-either from the MackDex app on your device (only if you turned on "Let MackDex Browser share the screen" there and both apps are
+either from the MackDex app on your device (only if you turned on "Let Mack share the screen" there and both apps are
 signed with the same key), or from Android's own screen-capture prompt, which you must accept. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 
@@ -77,7 +77,7 @@ browser. Their handling of your data is governed by their own policies.
 ## Contact
 
 Questions: open an issue at
-<https://github.com/mayank-sarathe/MackDex-Browser/issues>.
+<https://github.com/mayank-sarathe/Mack-Web-Browser/issues>.
 
 ## Changes
 

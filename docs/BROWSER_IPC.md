@@ -1,20 +1,20 @@
-# MackDex Browser <-> MackDex helper: screen-frame contract (v1)
+# Mack Web Browser <-> MackDex helper: screen-frame contract (v1)
 
-The standalone **MackDex Browser** (`io.github.mackdex.browser`) can ask MackDex's MDX helper for screen frames, so a meeting
+The standalone **Mack Web Browser** (`io.github.mackweb.browser`) can ask MackDex's MDX helper for screen frames, so a meeting
 can share the screen. Android's own screen capture is not available to a WebView, so MackDex's helper runs `screenrecord` and
 hands the browser a pipe.
 
 ## Who may call
 
-Nobody but the MackDex Browser. Three gates, all required:
+Nobody but the Mack Web Browser. Three gates, all required:
 
 1. **Platform:** `FrameService` is `exported="true"` but demands the permission
    `io.github.mackdex.permission.SCREEN_FRAMES`, declared with `protectionLevel="signature"`. Only an app signed with
    MackDex's certificate can hold it, so any other app fails to bind with a `SecurityException`.
 2. **Caller:** on `onBind` and on every message, the service checks that the sending uid belongs to the package
-   `io.github.mackdex.browser` and that the package's signing certificate equals MackDex's
+   `io.github.mackweb.browser` and that the package's signing certificate equals MackDex's
    (`PackageManager.checkSignatures(...) == SIGNATURE_MATCH`). A look-alike package with another key is refused.
-3. **User:** Settings > Work Mode > "Let MackDex Browser share the screen" must be on (off by default). The browser must
+3. **User:** Settings > Work Mode > "Let Mack share the screen" must be on (off by default). The browser must
    still ask the user in its own UI each time before it sends `MSG_OPEN`.
 
 **The browser must be signed with the same keystore as MackDex** (same release key), otherwise gates 1 and 2 fail. The browser
@@ -56,12 +56,12 @@ sharing stops; a dead browser process also ends the stream.
 
 ## Paste-ready summary for the browser project
 
-- Package `io.github.mackdex.browser`, same signing key as MackDex (checked by certificate, not just name).
+- Package `io.github.mackweb.browser`, same signing key as MackDex (checked by certificate, not just name).
 - Declare `uses-permission io.github.mackdex.permission.SCREEN_FRAMES` and `queries` for `io.github.mackdex`.
 - Bind explicit component `io.github.mackdex/.workmode.FrameService`, action `io.github.mackdex.action.SCREEN_FRAMES`.
 - Send `MSG_OPEN(1)` with `replyTo`; handle `MSG_OPENED(2)` (pfd, H.264 Annex-B), `MSG_DENIED(3)`, `MSG_ENDED(5)`; send `MSG_CLOSE(4)` to stop.
 - Ask the user in the browser before every `MSG_OPEN`; show "sharing" UI while the stream is open.
-- MackDex opens meeting links in the browser with an explicit `ACTION_VIEW` intent (`setPackage("io.github.mackdex.browser")`).
+- MackDex opens meeting links in the browser with an explicit `ACTION_VIEW` intent (`setPackage("io.github.mackweb.browser")`).
 - Meeting links and "open Work Mode" arrive as `ACTION_VIEW` with an https URL (or `ACTION_MAIN` with no data for the home page).
   MackDex only sends them when the browser's certificate matches its own.
 
@@ -69,7 +69,7 @@ sharing stops; a dead browser process also ends the stream.
 
 Tested on the Redmi Pad Pro 5G: a shell caller is refused ("Requires permission"), and the signature permission cannot be
 granted to a package signed with another key. Not yet tested end to end (gates 2 and 3, the stream itself): that needs the
-real MackDex Browser, signed with the MackDex key.
+real Mack Web Browser, signed with the MackDex key.
 
 ## Not covered
 

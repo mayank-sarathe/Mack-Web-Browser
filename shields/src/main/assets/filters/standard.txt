@@ -1,4 +1,4 @@
-# MackDex Browser shields: standard list. One entry per line: a host (blocks it and its subdomains),
+# Mack Web Browser shields: standard list. One entry per line: a host (blocks it and its subdomains),
 # or `host/path-prefix`. Third-party requests only; main frames are never blocked.
 # Hand-curated starting point; adblock-rust with full EasyList/EasyPrivacy replaces this matcher behind FilterEngine.
 doubleclick.net

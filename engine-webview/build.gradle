@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace 'io.github.mackdex.browser.engine.webview'
+    namespace 'io.github.mackweb.browser.engine.webview'
 }
 
 dependencies {

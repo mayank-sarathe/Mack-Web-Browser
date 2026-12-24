@@ -1,4 +1,4 @@
-! MackDex Browser shields: extra ABP-syntax rules for adblock-rust (path rules and cosmetic hiding).
+! Mack Web Browser shields: extra ABP-syntax rules for adblock-rust (path rules and cosmetic hiding).
 ! Full EasyList / EasyPrivacy can be added as more *.abp files in this folder.
 /pagead/js/adsbygoogle.js$script
 /adsbygoogle.js$script

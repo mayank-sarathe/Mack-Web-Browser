@@ -1,0 +1,204 @@
+package io.github.mackweb.browser.ui
+
+import android.app.Dialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams
+import android.widget.ScrollView
+import android.widget.TextView
+import io.github.mackweb.browser.engine.MobileTile
+import io.github.mackweb.browser.engine.MobileUtility
+import io.github.mackweb.browser.engine.SheetActions
+
+/**
+ * The phone ⋮ menu: a rounded bottom sheet in thumb reach (Touch chrome only; the desktop layout keeps its dropdown). A top row of
+ * utilities, a grid of [MobileTile]s, then zoom and theme. It closes on a tap outside, a drag down on the handle, or Back.
+ * What each button does is the one `when` per enum below, so a new tile cannot exist without an action.
+ */
+class MobileMenuSheet(
+    private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val tabs: TabController, private val session: ProfileSession,
+    private val defaults: PageDefaults, private val overlays: OverlayHost, private val panels: SitePanels, private val find: FindBar, private val capture: CaptureController,
+    private val shell: () -> ShellOps, private val actions: MainMenu.MenuActions, private val downloadsActive: () -> Int,
+) {
+    private val kit get() = theme.kit
+    private fun dp(v: Int) = context.dpPx(v)
+    private var dialog: Dialog? = null
+    /** The Downloads tile: the Edge-style flyout on the phone layout (set by the chrome); the full list when nothing is set. */
+    var openDownloads: (() -> Unit)? = null
+    private fun openDownloadsFlyout() { openDownloads?.invoke() ?: shell().showPanel("downloads") }
+    /** Space kept free under the sheet (the MackDex dock). */
+    var extraBottomPx = 0
+
+    fun show() {
+        dismiss()
+        val d = Dialog(context)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val sheet = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(12) + extraBottomPx)
+            background = GradientDrawable().apply { setColor(kit.surfacePopover); cornerRadii = floatArrayOf(dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), 0f, 0f, 0f, 0f) }
+        }
+        sheet.addView(handle(d, sheet), LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
+        sheet.addView(utilityRow(d), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        sheet.addView(divider())
+        MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
+        sheet.addView(divider())
+        sheet.addView(controls(d))
+        val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }
+        d.setContentView(scroll)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND); setDimAmount(.45f)
+            setWindowAnimations(android.R.style.Animation_InputMethod)
+        }
+        d.setCanceledOnTouchOutside(true)
+        d.setOnDismissListener { if (dialog === d) dialog = null }
+        dialog = d; d.show()
+    }
+
+    fun dismiss() { dialog?.dismiss(); dialog = null }
+    val isShowing get() = dialog?.isShowing == true
+
+    private fun divider() = View(context).apply { setBackgroundColor(kit.line); layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 1).apply { topMargin = dp(8); bottomMargin = dp(8) } }
+
+    /** The grab handle; dragging it down past 80 dp closes the sheet, anything less springs back. */
+    private fun handle(d: Dialog, sheet: View) = FrameLayoutHandle(context).apply {
+        bar.background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(kit.faint) }
+        var downY = 0f
+        setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downY = ev.rawY; true }
+                MotionEvent.ACTION_MOVE -> { sheet.translationY = (ev.rawY - downY).coerceAtLeast(0f); true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (sheet.translationY > dp(80)) d.dismiss() else sheet.animate().translationY(0f).setDuration(140).start()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private class FrameLayoutHandle(context: Context) : android.widget.FrameLayout(context) {
+        val bar = View(context)
+        init { addView(bar, LayoutParams(context.dpPx(36), context.dpPx(4), Gravity.CENTER)) }
+    }
+
+    private fun utilityRow(d: Dialog) = LinearLayout(context).apply {
+        val tab = model.current
+        val url = tab?.url
+        val real = tab != null && SheetActions.canBookmarkOrShare(url, tab.isErrorPage)
+        val bookmarked = real && session.store.isBookmarked(url!!)
+        MobileUtility.entries.forEach { u ->
+            val enabled = when (u) {
+                MobileUtility.BACK -> tab?.canGoBack == true
+                MobileUtility.FORWARD -> tab?.canGoForward == true
+                MobileUtility.RELOAD -> tab != null
+                MobileUtility.BOOKMARK, MobileUtility.SHARE -> real
+                MobileUtility.SUPPORT -> true
+            }
+            val tint = when { u == MobileUtility.SUPPORT -> SUPPORT_RED; u == MobileUtility.BOOKMARK && bookmarked -> kit.accent; else -> kit.ink }
+            val loading = tab != null && tab.progress in 1..99
+            val icon = if (u == MobileUtility.RELOAD && loading) "close" else u.icon
+            addView(cell(icon, if (u == MobileUtility.RELOAD && loading) "Stop" else if (u == MobileUtility.BOOKMARK && bookmarked) "Bookmarked" else u.label, tint, enabled, filled = u == MobileUtility.BOOKMARK && bookmarked, badge = u == MobileUtility.SUPPORT) {
+                d.dismiss()
+                when (u) {
+                    MobileUtility.BACK -> actions.navigate { it.goBack() }
+                    MobileUtility.FORWARD -> actions.navigate { it.goForward() }
+                    MobileUtility.RELOAD -> tab?.let { if (loading) it.stop() else it.reload() }
+                    MobileUtility.BOOKMARK -> actions.toggleBookmark()
+                    MobileUtility.SHARE -> share(url!!, tab?.title)
+                    MobileUtility.SUPPORT -> overlays.openAbout()
+                }
+            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        }
+    }
+
+    private fun tile(d: Dialog, t: MobileTile): View {
+        val tab = model.current
+        val desktop = defaults.desktopMode
+        val active = downloadsActive()
+        val checked = t == MobileTile.DESKTOP_SITE && desktop
+        val label = t.label
+        return cell(t.icon, label, if (checked) kit.accent else kit.ink, enabled = true, filled = checked) {
+            d.dismiss()
+            when (t) {
+                MobileTile.NEW_TAB -> tabs.openTab(null)
+                MobileTile.GUEST -> session.browseAsGuest()
+                MobileTile.HISTORY -> shell().showPanel("history")
+                MobileTile.DOWNLOADS -> openDownloadsFlyout()
+                MobileTile.BOOKMARKS -> shell().showPanel("bookmarks")
+                MobileTile.FIND -> find.open()
+                MobileTile.DESKTOP_SITE -> defaults.setDesktopMode(!defaults.desktopMode)
+                MobileTile.SCREENSHOT -> capture.screenshot()
+                MobileTile.PRINT -> capture.print()
+                MobileTile.SHIELDS -> panels.showShields()
+                MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
+                MobileTile.SETTINGS -> overlays.openSettings(null)
+            }
+        }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
+    }
+
+    /** One icon over a label; [filled] puts a tinted rounded square behind the icon (an active toggle). */
+    private fun cell(icon: String, label: String, tint: Int, enabled: Boolean, filled: Boolean, badge: Boolean = false, onClick: () -> Unit) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(2), dp(8), dp(2), dp(8))
+        isClickable = true; isFocusable = true; contentDescription = label; background = pressFeedback(context)
+        alpha = if (enabled) 1f else .38f; isEnabled = enabled
+        val box = LinearLayout(context).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat(); setColor(if (badge) Color.WHITE else if (filled) kit.accentSoft else kit.surfacePill)
+                if (filled) setStroke(dp(2), kit.accent) else if (badge) setStroke(1, 0x1F000000)
+            }
+            addView(kit.icon(icon, tint, 24))
+        }
+        addView(box, LayoutParams(dp(52), dp(52)))
+        addView(kit.text(label, 11f, kit.ink, lines = 1).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        setOnClickListener { if (isEnabled) onClick() }
+    }
+
+    /** Zoom (- 100 % +) and Theme (System / Light / Dark) side by side, without closing the sheet. */
+    private fun controls(d: Dialog): View {
+        val zoomLabel = kit.text("${defaults.zoom}%", 14f, kit.ink, bold = true).apply { gravity = Gravity.CENTER; minWidth = dp(56); isClickable = true }
+        val steps = ArrayList<Pair<TextView, Int>>()
+        fun sync() { zoomLabel.text = "${defaults.zoom}%"; steps.forEach { (v, dir) -> val ok = if (dir < 0) defaults.zoom > 50 else defaults.zoom < 200; v.isEnabled = ok; v.alpha = if (ok) 1f else .38f } }
+        fun step(sym: String, dir: Int) = kit.text(sym, 20f, kit.ink, bold = true).apply {
+            gravity = Gravity.CENTER; isClickable = true; contentDescription = if (dir < 0) "Zoom out" else "Zoom in"; background = pressFeedback(context)
+            setOnClickListener { if (isEnabled) { defaults.stepZoom(dir); sync() } }
+        }.also { steps += it to dir }
+        val zoom = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
+            addView(step("−", -1), LayoutParams(dp(44), dp(44))); addView(zoomLabel, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44))); addView(step("+", 1), LayoutParams(dp(44), dp(44)))
+        }
+        zoomLabel.setOnClickListener { defaults.setZoom(100); sync() }
+        sync()
+        // One button that cycles System, Light, Dark; the sheet redraws itself in the new theme, so reopen it to keep it on screen.
+        val themeRow = LinearLayout(context).apply {
+            gravity = Gravity.CENTER; isClickable = true; contentDescription = "Theme: ${theme.choice.label}. Tap to change."; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
+            addView(kit.icon("contrast", kit.ink, 22), LayoutParams(dp(22), dp(22)))
+            addView(kit.text("Theme · ${theme.choice.label}", 14f, kit.ink, bold = true).apply { setPadding(dp(10), 0, 0, 0) })
+            setOnClickListener { d.dismiss(); theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size]); show() }
+        }
+        return LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(zoom, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            addView(themeRow, LayoutParams(0, dp(44), 1f).apply { marginStart = dp(12) })
+        }
+    }
+
+    private companion object { const val SUPPORT_RED = 0xFFE53935.toInt() }
+
+    private fun share(url: String, title: String?) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).apply { if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title) }
+        try { context.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+    }
+}

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace 'io.github.mackdex.browser.screenshare'
+    namespace 'io.github.mackweb.browser.screenshare'
 }
 
 dependencies {

@@ -1,10 +1,10 @@
-# MackDex <-> MackDex Browser contract (from MackDex `main` @ 7c1aa6f)
+# MackDex <-> Mack Web Browser contract (from MackDex `main` @ 7c1aa6f)
 
 Supplied by the MackDex chat. `docs/BROWSER_IPC.md` is the transport spec; this file is the launch/identity/feature contract.
 Status column: **done** = implemented and checked on `99c68969`, **todo** = still to build.
 
 ## Identity and launch
-- Package `io.github.mackdex.browser`, signed with MackDex's release keystore (`checkSignatures(...) == SIGNATURE_MATCH`). **done**
+- Package `io.github.mackweb.browser`, signed with MackDex's release keystore (`checkSignatures(...) == SIGNATURE_MATCH`). **done**
 - MackDex starts the browser with explicit, package-pinned intents (`FLAG_ACTIVITY_NEW_TASK`, no extras):
   - meeting link: `ACTION_VIEW` + https URL, open in a **new tab**. **done**
   - Work Mode: `ACTION_MAIN`/LAUNCHER, no data, open the **Meetings home** (New Tab dashboard). **done** (a fresh start and Ctrl+T show the Meetings home Start Page; a bare launch with saved tabs restores them, verified 2026-12-23 Part 5)

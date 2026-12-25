@@ -480,7 +480,7 @@ body #bookmarkButton.bookmark-button.rotate { inset-inline-end: 440px; }
    a Turbo card of the same height, the search pill, one scrolling row of meeting services. (Dark is the page's own inversion of
    these light tones, so only the light values are written here.)
    ===================================================================================================================== */
-:root { --mdx2-mint: color-mix(in srgb, #2fbf8b 24%, var(--mdx-surface)); --mdx2-iris: color-mix(in srgb, #6674f4 24%, var(--mdx-surface)); --mdx2-sheen: inset 0 1px 0 rgba(255, 255, 255, .6); --mdx2-ink: var(--textColorDark-blue); }
+:root { --mdx2-acc: var(--darkColor-blue); --mdx2-mint: color-mix(in srgb, var(--darkColor-blue) 20%, var(--mdx-surface)); --mdx2-iris: color-mix(in srgb, var(--darkColor-blue) 9%, var(--mdx-surface)); --mdx2-sheen: inset 0 1px 0 rgba(255, 255, 255, .6); --mdx2-ink: var(--textColorDark-blue); }
 body #mackdexStatsSlot { position: relative; z-index: 40; display: flex; flex-direction: column; align-items: stretch; gap: 12px; height: auto; width: 100%; max-width: 600px; margin-inline: auto; }
 .mdx2-status { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
 .mdx2-chip { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 13px; border: 0; border-radius: 15px; background: color-mix(in srgb, var(--mdx2-ink) 8%, transparent); color: var(--mdx2-ink); font: 600 12.5px/1 var(--main-font-family); white-space: nowrap; cursor: pointer; }
@@ -488,9 +488,8 @@ body #mackdexStatsSlot { position: relative; z-index: 40; display: flex; flex-di
 .mdx2-chip .mdx-dot { width: 8px; height: 8px; background: #9aa0a6; }
 .mdx2-chip[data-state="on"] .mdx-dot, .mdx2-chip[data-state="ready"] .mdx-dot { background: #2e9d4b; box-shadow: 0 0 0 3px color-mix(in srgb, #2e9d4b 22%, transparent); }
 .mdx2-chip[data-state="untrusted"] .mdx-dot { background: #c98a00; box-shadow: 0 0 0 3px color-mix(in srgb, #c98a00 24%, transparent); }
-.mdx2-chip[data-state="missing"] { background: color-mix(in srgb, #4b5df0 16%, transparent); }
-.mdx2-chip[data-state="missing"] .mdx-dot { background: #4b5df0; }
-.mdx2-addsc { display: none; margin-inline-start: auto; } body.mdx-no-sc .mdx2-addsc { display: inline-flex; }
+.mdx2-chip[data-state="missing"] { background: color-mix(in srgb, var(--mdx2-acc) 16%, transparent); }
+.mdx2-chip[data-state="missing"] .mdx-dot { background: var(--mdx2-acc); }
 .mdx2-bento { display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); gap: 12px; }
 .mdx2-shield, .mdx2-turbo { position: relative; box-sizing: border-box; min-width: 0; min-height: 140px; padding: 14px 16px; border-radius: 26px; display: flex; flex-direction: column; justify-content: space-between; color: var(--mdx2-ink); box-shadow: var(--mdx2-sheen), 0 12px 26px -18px rgba(0, 0, 0, .4); cursor: pointer; font-family: var(--main-font-family); transition: transform .15s; }
 .mdx2-shield:active, .mdx2-turbo:active { transform: scale(.985); }
@@ -498,11 +497,11 @@ body #mackdexStatsSlot { position: relative; z-index: 40; display: flex; flex-di
 .mdx2-shield { background: linear-gradient(150deg, var(--mdx2-mint), color-mix(in srgb, var(--mdx2-mint) 50%, var(--mdx-surface))); }
 .mdx2-turbo { background: linear-gradient(150deg, var(--mdx2-iris), color-mix(in srgb, var(--mdx2-iris) 50%, var(--mdx-surface))); }
 .mdx2-bg { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-.mdx2-shield .mdx2-bg svg { position: absolute; right: -14px; bottom: -18px; width: 104px; height: 104px; fill: #14946a; opacity: .12; }
+.mdx2-shield .mdx2-bg svg { position: absolute; right: -14px; bottom: -18px; width: 104px; height: 104px; fill: var(--mdx2-acc); opacity: .12; }
 .mdx2-top { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.mdx2-badge { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, #14946a 20%, transparent); }
-.mdx2-badge svg { width: 16px; height: 16px; fill: none; stroke: #14946a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.mdx2-ml { font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #14946a; white-space: nowrap; }
+.mdx2-badge { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: color-mix(in srgb, var(--mdx2-acc) 20%, transparent); }
+.mdx2-badge svg { width: 16px; height: 16px; fill: none; stroke: var(--mdx2-acc); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mdx2-ml { font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--mdx2-acc); white-space: nowrap; }
 .mdx2-eye { margin-inline-start: auto; margin-block: -6px; margin-inline-end: -6px; width: 44px; height: 44px; border-radius: 22px; background: transparent; }
 .mdx2-eye svg { fill: currentColor; opacity: .6; }
 .mdx2-shield.mdx-masked .mdx-eye-open { display: none; } .mdx2-shield:not(.mdx-masked) .mdx-eye-shut { display: none; }
@@ -513,25 +512,25 @@ body #mackdexStatsSlot { position: relative; z-index: 40; display: flex; flex-di
 .mdx2-micro i { font-style: normal; opacity: .5; }
 .mdx2-shield.mdx-paused .mdx2-ml, .mdx2-shield.mdx-paused .mdx2-badge svg { color: #c98a00; stroke: #c98a00; }
 .mdx2-tz { width: 34px; height: 34px; overflow: visible; flex: 0 0 auto; }
-.mdx2-tz path { fill: none; stroke: #4b5df0; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 18 12; animation: mdx2tz 1.4s linear infinite; }
+.mdx2-tz path { fill: none; stroke: var(--mdx2-acc); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 18 12; animation: mdx2tz 1.4s linear infinite; }
 .mdx2-tz path:nth-child(2) { animation-delay: -.4s; opacity: .8; } .mdx2-tz path:nth-child(3) { animation-delay: -.8s; opacity: .6; } .mdx2-tz path:nth-child(4) { animation-delay: -1.2s; opacity: .45; }
 .mdx2-tz.c1 path:nth-child(n+2) { display: none; } .mdx2-tz.c3 path:nth-child(4) { display: none; }
 @keyframes mdx2tz { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .mdx2-tz path { animation: none; stroke-dasharray: none; } }
 .mdx2-turbo .mdx2-top { justify-content: space-between; }
-.mdx2-cpill { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 11px; border: 0; border-radius: 16px; background: color-mix(in srgb, #4b5df0 18%, transparent); color: #4b5df0; font: 700 12px/1 var(--main-font-family); white-space: nowrap; cursor: pointer; }
+.mdx2-cpill { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 11px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--mdx2-acc) 18%, transparent); color: var(--mdx2-acc); font: 700 12px/1 var(--main-font-family); white-space: nowrap; cursor: pointer; }
 .mdx2-cpill::after { content: ""; position: absolute; inset: -8px -4px; }
 .mdx2-tt { position: relative; display: flex; flex-direction: column; gap: 2px; } .mdx2-tt b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; } .mdx2-tl { font-size: 12.5px; opacity: .72; }
 .mdx-cpop { position: absolute; z-index: 45; right: 10px; top: 58px; display: none; grid-template-columns: repeat(2, minmax(64px, 1fr)); gap: 4px; padding: 6px; border-radius: 20px; background: var(--mdx-surface); box-shadow: 0 0 0 1px var(--mdx-edge), 0 14px 34px rgba(0, 0, 0, .3); }
 .mdx-cpop.on { display: grid; }
 .mdx-cpop button { min-height: 44px; padding: 0 10px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--mdx2-ink) 8%, transparent); color: inherit; font: 650 12.5px var(--main-font-family); cursor: pointer; }
-.mdx-cpop button.on { background: #4b5df0; color: #fff; }
+.mdx-cpop button.on { background: var(--mdx2-acc); color: #fff; }
 .mdx2-shield .mdx-pop { z-index: 50; top: calc(100% + 8px); inset-inline-end: 0; cursor: default; }
-body.mdx-no-hero .mdx2-chip:not(.mdx2-addsc), body.mdx-no-hero .mdx2-turbo { display: none; } body.mdx-no-hero .mdx2-bento { grid-template-columns: minmax(0, 1fr); } body.mdx-no-hero .mdx2-shield { min-height: 120px; }
-body.mdx-no-sc #shortcuts-section { display: none; }
+body.mdx-no-hero .mdx2-chip, body.mdx-no-hero .mdx2-turbo { display: none; } body.mdx-no-hero .mdx2-bento { grid-template-columns: minmax(0, 1fr); } body.mdx-no-hero .mdx2-shield { min-height: 120px; }
+#shortcuts-section, #shortcutsToggleField, #shortcutEditField, #mostVisitedField { display: none !important; }
 /* Meetings: one row, never wraps, scrolls sideways with an edge fade when it does not fit */
 .mdx-meet { gap: 0; }
-body .mdx-tile { flex: 0 0 72px; padding: 6px 2px 4px; }
+body .mdx-tile { flex: 0 0 66px; padding: 6px 2px 4px; }
 body .mdx-ico { width: 52px; height: 52px; border-radius: 17px; box-shadow: var(--mdx2-sheen), 0 6px 14px -9px rgba(0, 0, 0, .45); }
 body .mdx-ico img { width: 32px; height: 32px; }
 body .mdx-lab { font-size: 12px; font-weight: 500; }
@@ -544,3 +543,8 @@ body .mdx-lab { font-size: 12px; font-weight: 500; }
     .mdx-cpop { right: 6px; top: 50px; }
     body #mackdexStatsSlot { gap: 10px; }
 }
+
+/* Meetings take the shortcuts dock's place: one tonal rounded dock under the search bar, icons centred, scrolling sideways when they do not fit */
+body .mdx-strip { background: color-mix(in srgb, var(--mdx2-acc) 8%, var(--mdx-surface)); border-radius: 30px; padding: 8px 10px; box-shadow: var(--mdx2-sheen); margin-top: 4px; }
+body .mdx-tiles { justify-content: safe center; }
+body .mdx-ico { background-color: var(--mdx-surface); }

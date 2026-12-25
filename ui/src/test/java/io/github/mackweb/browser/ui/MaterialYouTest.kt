@@ -196,7 +196,7 @@ class MaterialYouTest {
         val pill = Regex("""\.mdx-pill \{[^}]*\}""").find(css)!!.value
         assertTrue(pill.contains("var(--mdx-surface)") && pill.contains("var(--textColorDark-blue)") && pill.contains("border: 0"))
         assertTrue(css.contains("--mdx-seal-fill: color-mix(in srgb, var(--darkColor-blue) 66%, #000)") && !css.contains("mdx-seal-ink"))   // white ink on a darkened accent: >= 4.5:1 in Light and Dark
-        assertTrue(js.contains("mdx-no-sc") && !js.contains("mdx-add-sc") && css.contains("#searchbar .searchIcon:has(.search-dropdown) { margin: 0; top: 50%"))
+        assertTrue(!js.contains("mdxAddShortcut") && !js.contains("mdx2-addsc") && !js.contains("mdx-add-sc") && css.contains("#searchbar .searchIcon:has(.search-dropdown) { margin: 0; top: 50%"))
     }
 
     @Test fun shieldsAndTurboAreTwoTonalCardsOfTheSameHeightWithTheCountShownOnce() {
@@ -212,8 +212,8 @@ class MaterialYouTest {
         val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
         assertTrue(js.contains("var CHIP_KEYS = [\"gpc\", \"mackdex\"]"))
         assertFalse(js.contains("camera") || js.contains("\"mic\""))
-        assertTrue(css.contains(".mdx-tiles { display: flex; flex-wrap: nowrap") && css.contains("overflow-x: auto") && css.contains("body .mdx-tile { flex: 0 0 72px"))
-        assertTrue(css.contains("body.mdx-no-sc #shortcuts-section { display: none; }"))     // no stranded + under the Meetings row
+        assertTrue(css.contains(".mdx-tiles { display: flex; flex-wrap: nowrap") && css.contains("overflow-x: auto") && css.contains("body .mdx-tile { flex: 0 0 66px"))
+        assertTrue(css.contains("#shortcuts-section, #shortcutsToggleField, #shortcutEditField, #mostVisitedField { display: none !important; }"))     // shortcuts are gone; Meetings take their place
         assertTrue(css.contains(".mdx2-chip::after { content: \"\"; position: absolute; inset: -9px -4px; }"))   // 30 px capsule, 48 px tap target
     }
 

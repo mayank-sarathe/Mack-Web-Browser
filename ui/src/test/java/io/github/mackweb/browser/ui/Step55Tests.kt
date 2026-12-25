@@ -18,5 +18,5 @@ class StartPageBackgroundTest {
         assertTrue(html.contains("#bgl{position:fixed;inset:0;z-index:-1"))
     }
     @Test fun everyMeetingTileCarriesAnIconPlaceholder() = assertEquals(7, Regex("\\{\\{mark:[a-z]+\\}\\}").findAll(html).count())
-    @Test fun addShortcutClosesTheDrawerFirst() = assertTrue(html.contains("function(){drawer(false);openDlg(-1)}"))
+    @Test fun noShortcutUiIsLeftOnClassic() = assertTrue(listOf("Add shortcut", "id=\"addsc\"", "id=\"dlg\"", "openDlg(", "drawSc(").none { html.contains(it) })
 }

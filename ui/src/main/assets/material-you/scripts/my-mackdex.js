@@ -27,9 +27,6 @@
             b.onclick = function () { send("chip:" + k); };
             status.appendChild(b);
         });
-        var add = h("button", "mdx2-chip mdx2-addsc", '<span>+ Shortcut</span>'); add.type = "button"; add.setAttribute("aria-label", "Add a shortcut");
-        add.onclick = function () { if (window.mdxAddShortcut) window.mdxAddShortcut(); };
-        status.appendChild(add);
         var bento = h("div", "mdx2-bento", "");
         var card = h("div", "mdx2-shield", "");
         card.setAttribute("role", "button"); card.tabIndex = 0; card.setAttribute("aria-haspopup", "dialog"); card.setAttribute("aria-label", "Shields status and settings");
@@ -454,18 +451,7 @@
     setInterval(function () { if (!document.hidden) send("my"); }, 5000);
     if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) document.documentElement.classList.add("mdx-no-voice");
 
-    // ------------------------------------------------------------------ Shortcuts dock: never vanish silently when the profile list is empty
-    (function () {
-        var box = $("shortcutsContainer"); if (!box) return;
-        function fix() {
-            var real = box.querySelector(".shortcuts"), on = ls("shortcutsCheckboxState") !== "unchecked";
-            // No shortcuts: no stranded + under the Meetings row. A small "+ Shortcut" chip next to the status chips does the same job.
-            document.body.classList.toggle("mdx-no-sc", !real && on);
-        }
-        window.mdxAddShortcut = function () { var m = $("menuButton"); if (m) m.click(); setTimeout(function () { var e = $("shortcutEditButton"); if (e) e.click(); }, 350); };
-        if (window.MutationObserver) new MutationObserver(fix).observe(box, { childList: true });
-        setTimeout(fix, 400); setTimeout(fix, 1500);
-    })();
+    // The shortcuts dock is gone from this page: Meetings take its place under the search bar (CSS hides #shortcuts-section).
 
     // ------------------------------------------------------------------ Portrait utility bar: To-Do | Bookmarks | Apps | AI | Customize (one panel at a time)
     (function () {

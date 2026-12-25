@@ -15,7 +15,7 @@ class PrivacyTodayStripTest {
     }
     @Test fun heroHasTheCountTheTwoStatusTilesAndTheTurboCard() {
         for (id in listOf("hp", "hn", "hl", "pa", "pm", "pt", "eye", "gpc", "helper", "turbo", "conn", "cpop", "lanes", "go")) assertTrue(id, home.contains("id=\"$id\""))
-        assertTrue(home.contains("blocked today") && home.contains(" all-time") && home.contains("Shields today"))
+        assertTrue(home.contains("blocked today") && home.contains(" all-time") && home.contains("Shields history"))
         assertFalse("the wordy helper sentence is gone", home.contains("Private by default"))
         assertTrue(home.contains("Turbo Downloads") && home.contains("page:downloads") && home.contains("dl:threads:"))
         assertTrue(home.contains("chipsDraw(n.chips)") && home.contains("turbo(n.turbo,n.hero)"))
@@ -48,4 +48,5 @@ class PrivacyTodayStripTest {
         assertTrue(tab.contains("\"Sec-GPC\" to \"1\""))
         assertTrue(tab.contains("globalPrivacyControl"))
     }
+    @Test fun turboPillSitsAboveTheChipsTouchArea() = assertTrue(home.contains(".uc .cpill{position:relative;z-index:1;"))   // the chip's 44 dp ::after must not swallow taps meant for the Connections pill
 }

@@ -1,23 +1,279 @@
-# Mack Web Browser
+<p align="center">
+  <img src="ui/src/main/res/drawable-nodpi/brand_logo.png" alt="Mack Web Browser" width="120">
+</p>
 
-Standalone Android browser (`io.github.mackweb.browser`, GPL-3), the companion of
-[MackDex](https://github.com/mayank-sarathe/MackDex) and the home of its **Work Mode**: a desktop-class browser with a tab strip,
-tab groups, split view, vertical tabs, separate profiles, built-in ad and tracker blocking, userscripts, developer tools and
-opt-in screen sharing. It follows MackDex's desktop layout (macOS, Windows 11, Windows 10, ChromeOS) when launched from it, and
-has its own phone layout in portrait.
+<h1 align="center">Mack Web Browser</h1>
 
-**Version 2.0.3 (same package id as 2.0.0, 2.0.1 and 2.0.2, `io.github.mackweb.browser`, so it updates 2.0.x in place; 1.x used another id and installs next to it; Work Mode needs MackDex `1b128a7` or newer): two layouts, one engine, switched by orientation.** The layout is automatic: the browser gives the desktop layout whenever it is started from MackDex; started on its own it gives the desktop layout in landscape and the phone layout in portrait (the system Auto-rotate tile decides when the device turns). The button at the top right of the toolbar switches by hand and locks the orientation, even with Auto-rotate off; long-press it to return to automatic. The phone layout is a top pill address bar plus a five-button bottom bar (Home, Bookmarks, Search, Tabs, Menu), and its Start Page shows real per-profile Shields counts in frosted cards. *Desktop* (landscape, mouse or keyboard, or launched from MackDex) is the tab strip, toolbar, bookmarks bar,
-sidebar, split view and developer tools. *Mobile* (portrait touch) is a pill address bar at the bottom or top, scroll-to-hide,
-a bottom-sheet menu, a two-column card tab switcher with swipe-to-close and Undo, address-bar swipe gestures, a phone Start Page with a bottom-sheet Customize,
-and single-column Settings, About, Downloads, History and Bookmarks. Both share the same tabs, profiles, Shields and settings.
+<p align="center">
+  <b>A desktop-class browser for Android phones and tablets.</b><br>
+  Real tabs, built-in ad and tracker blocking, developer tools, split view and fast downloads.<br>
+  No account, no analytics, no server. Everything stays on your device.
+</p>
 
-- **Engine:** the system Android WebView (no engine fork), so it is limited by what the installed WebView supports.
-- **Shields:** [adblock-rust](https://github.com/brave/adblock-rust) 0.14.0 (MPL-2.0) with EasyList, EasyPrivacy and uBlock filters, uBlock Origin scriptlets and `$redirect` resources injected before page scripts (`DOCUMENT_START_SCRIPT`), auto-updating lists, and Standard, Strict and Maximum modes (global and per site; sign-in and UPI/payment pages are left alone). Optional SponsorBlock (off by default). Honest limits: server-side ad insertion (stitched ads) cannot be blocked by any URL filter, and sites with anti-adblock walls may still show a notice.
-- **Screen sharing:** through MackDex when it is installed, signed with the same key and enabled, otherwise through Android's own capture prompt.
-- **Privacy:** nothing is sent to the developer. See [PRIVACY.md](PRIVACY.md).
-- **Material You Start Page (optional):** a vendored, modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0), with its weather, location, proxy, stock-photo and web-font requests removed so it runs fully offline. Credit and licence text are in [NOTICE](NOTICE).
-- **Licences and credits:** [LICENSE](LICENSE) (GPL-3) and [NOTICE](NOTICE).
+<p align="center">
+  <a href="https://github.com/mayank-sarathe/Mack-Web-Browser/releases/latest"><img src="https://img.shields.io/github/v/release/mayank-sarathe/Mack-Web-Browser?style=for-the-badge&label=LATEST&color=24292f&logo=github&logoColor=white" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=LICENSE&message=GPL-3.0&color=2ea44f" alt="GPL-3.0"></a>
+  <img src="https://img.shields.io/static/v1?style=for-the-badge&label=ANDROID&message=11%2B&color=3DDC84&logo=android&logoColor=white" alt="Android 11 or newer">
+  <a href="https://discord.gg/jEbw6UYEkN"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DISCORD&message=JOIN&color=5865F2&logo=discord&logoColor=white" alt="Join the Dynamic Mack Discord"></a>
+  <a href="https://www.instagram.com/dynamic_mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=INSTAGRAM&message=FOLLOW&color=E4405F&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
+</p>
 
-Build: `tools/build-rust.sh` once for the shields library, then `./gradlew assembleRelease` (a `keystore.properties` of your own is
-needed to sign). More in [HANDOFF.md](HANDOFF.md); the contract with MackDex is in [docs/BROWSER_IPC.md](docs/BROWSER_IPC.md) and
-[docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
+<p align="center">
+  <a href="https://github.com/mayank-sarathe/Mack-Web-Browser/releases/latest">Download</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#what-you-get">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#works-with-mackdex">MackDex</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="HANDOFF.md">Developer notes</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/v202-redesign-classic-dark.png" alt="Mack Web Browser Start Page in the Classic style, dark" width="49%">
+  <img src="docs/screenshots/v202-redesign-material-you-dark.png" alt="Mack Web Browser Start Page in the Material You style, dark" width="49%">
+</p>
+
+---
+
+## Why Mack
+
+Most Android browsers are phone browsers stretched onto a bigger screen. Mack is built the other way round: it starts from the desktop browser you would use on a laptop and then adds a proper phone layout for portrait.
+
+- You get a **tab strip, bookmarks bar, sidebar, split view, vertical tabs and developer tools** on a tablet or on a phone connected to a monitor.
+- Ads and trackers are blocked by a real filter engine, not a list of a few hundred domains.
+- Your data is yours. The developer runs no server for Mack and receives nothing. See [PRIVACY.md](PRIVACY.md).
+- It is free and open source (GPL-3.0).
+
+Mack is the companion of [MackDex](https://github.com/mayank-sarathe/MackDex), the app that turns an Android phone or tablet into a desktop. They work well together, but Mack is a full browser on its own and does not need MackDex.
+
+> **Honest note.** Mack shows web pages with Android's own System WebView. It is not Chrome or Firefox and has no engine of its own, so what a page can do depends on the WebView installed on your device. That also means no browser extensions, no Chrome sync, and no passkeys or Credential Manager sign-in. The [limits section](#honest-limits) lists everything that is known not to work.
+
+---
+
+## What you get
+
+### Two layouts, one engine
+
+| | Desktop layout | Phone layout |
+|---|---|---|
+| **When** | Landscape, a mouse or keyboard, or when launched from MackDex | Portrait touch |
+| **Chrome** | Tab strip, toolbar, bookmarks bar, sidebar, split view | Pill address bar at the top or bottom, five-button bottom bar (Home, Bookmarks, Search, Tabs, Menu) |
+| **Tabs** | Strip with groups, pinning and hairline dividers | Two-column card switcher with swipe-to-close and Undo |
+| **Menus** | Dropdown menu | Bottom sheet |
+
+The layout is automatic. The button at the top right of the toolbar switches by hand and locks the orientation, even with Auto-rotate off. Long-press it to return to automatic. Both layouts share the same tabs, profiles, Shields and settings.
+
+When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Windows 11, Windows 10 or ChromeOS.
+
+### Shields: ad and tracker blocking
+
+- Powered by Brave's open-source [adblock-rust](https://github.com/brave/adblock-rust) engine with EasyList, EasyPrivacy and uBlock filters. Lists update by themselves on Wi-Fi.
+- uBlock Origin scriptlets and `$redirect` resources are injected before page scripts run, so cosmetic filters and anti-adblock scripts are handled early.
+- Three modes, set globally or per site: **Standard**, **Strict** and **Maximum**. Sign-in and UPI or payment pages are left alone so they keep working.
+- A Shields badge and popup on every page shows what was blocked, with an **Advanced options** section.
+- A **Shields history** page (`mack://shields`) with today, 7-day and all-time counts, estimated data and time saved, and your top blocked sites.
+- Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads.
+- Optional **SponsorBlock** for YouTube (off by default).
+- Tested with [adblock-tester.com](https://adblock-tester.com): **100 / 100** on the 2.0.3 release build.
+
+### Fast downloads
+
+- A dynamic multi-connection downloader (Turbo) with a speed setting: 1×, 4×, **Auto 8×** or 16×.
+- A single **Choose where to download** step: file size, rename, a folder row, and "Don't show again".
+- An Edge-style flyout under the toolbar button. Each row shows its stage, for example `38% done · 62% left · 1.8 MB/s · 5 s left`, with Pause, Resume, Cancel, Open and Show in folder.
+- A live progress ring on the toolbar button, a green check when done, and a count badge when several downloads run at once.
+- `Clear finished` and `Clear all`, each with an option to delete the saved files too.
+
+### Two Start Pages
+
+Pick one under **Settings, Appearance & Layout**, or from the Customize panel on the page itself.
+
+- **Classic.** A Brave-style page: plain numbers for trackers blocked today, data saved and time saved, a search box, status chips (**GPC**, **MackDex**, **Turbo**), a single row of meeting services and your favourites.
+- **Material You.** A softer page with a clock, a Shields card and a Turbo card, the same chips, a search box and a meetings dock. It is a modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) with its weather, location and web-font requests removed so it runs fully offline.
+
+Both pages have a **smart search button** that changes as you type: **Join** for a meeting link, **Open** for an address, **Search** for anything else. The numbers can be hidden behind dots with **Show numbers**. The **Meetings** row has Meet, Teams, Zoom, Discord, Zoho, Webex and Jitsi. Dark, light and system themes are supported.
+
+### Built for developers
+
+- **Developer tools** (`Ctrl+Shift+I`): Elements, Console, Network with request detail, Sources, a Lighthouse audit, responsive mode, box-model inspector, and location override.
+- **Task manager** (`Shift+Esc`).
+- **Userscripts** you add yourself.
+- **Copy coordinates** (`Ctrl+Shift+L`) for any point on a map or page.
+- Desktop-site switch, Reader mode and Print / Save as PDF.
+
+### Everyday browsing
+
+- Tab groups, pinned tabs, **vertical tabs**, **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
+- **Separate profiles** with their own cookies and sessions.
+- Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
+- A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
+- Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
+- Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
+- Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
+
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+T` / `Ctrl+W` | New tab / close tab |
+| `Ctrl+Shift+N` | New private tab |
+| `Ctrl+Tab` | Next tab |
+| `Ctrl+Shift+A` | Tab switcher |
+| `Ctrl+L` | Address bar |
+| `Ctrl+F` | Find in page |
+| `Ctrl+D` | Bookmark this page |
+| `Ctrl+B` | Sidebar |
+| `Ctrl+\` | Split view |
+| `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Zoom |
+| `Ctrl+P` | Print / Save as PDF |
+| `Ctrl+Shift+S` | Screenshot |
+| `Ctrl+Alt+P` | Picture-in-picture |
+| `Ctrl+Shift+I` | Developer tools |
+| `Shift+Esc` | Task manager |
+| `Ctrl+K` | Shields for this site |
+| `Ctrl+,` | Settings |
+| `Alt+Left` / `Alt+Right` | Back / forward |
+| `Alt+Home` | Home |
+| `F5` or `Ctrl+R` | Reload |
+| `Esc` | Close a panel or leave full screen |
+
+The full list is in the app: menu, **Help & shortcuts**.
+
+</details>
+
+---
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/v202-redesign-classic-light.png" alt="Classic Start Page, light theme"><br><sub><b>Classic, light.</b> Plain numbers, GPC, MackDex and Turbo chips, and one row of meetings.</sub></td>
+<td width="50%"><img src="docs/screenshots/v202-redesign-material-you-light.png" alt="Material You Start Page, light theme"><br><sub><b>Material You, light.</b> Clock, Shields and Turbo cards, smart search and a meetings dock.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/v202-shields-history.png" alt="Shields history page"><br><sub><b>Shields history.</b> Today, 7 days and all-time, estimated savings, and top blocked sites.</sub></td>
+<td width="50%"><img src="docs/screenshots/v201-shields-popup-collapsed-dark.png" alt="Shields popup on a news site"><br><sub><b>Shields popup.</b> What was blocked on this page, with advanced options and a per-site switch.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/v131-edge-downloads-flyout-desktop-dark.png" alt="Downloads flyout with live progress"><br><sub><b>Downloads flyout.</b> Live stages, speed and time left, with Pause and Cancel.</sub></td>
+<td width="50%"><img src="docs/screenshots/devtools.png" alt="Developer tools console open under a page"><br><sub><b>Developer tools.</b> Console, Network and Inspect docked under the page.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/v201-bookmarks-sidebar-dark.png" alt="Bookmarks sidebar"><br><sub><b>Bookmarks sidebar.</b> Open it with <code>Ctrl+B</code> next to the page.</sub></td>
+<td width="50%"><img src="docs/screenshots/v202-redesign-portrait-393dp.png" alt="Phone layout, 393 dp portrait (mocked render)"><br><sub><b>Phone layout.</b> A 393 dp portrait render made from the real HTML and CSS, not a photo of a phone.</sub></td>
+</tr>
+</table>
+
+More pictures are in [docs/screenshots](docs/screenshots).
+
+---
+
+## Install
+
+You need a device with **Android 11 (API 30) or newer** and a recent **Android System WebView** (it updates through the Play Store).
+
+1. Open the [latest release](https://github.com/mayank-sarathe/Mack-Web-Browser/releases/latest) and download the APK, `Mack-Web-Browser-vX.Y.Z.apk`.
+2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
+3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
+
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.3 is `14,449,125` bytes with SHA-256 `194cc5ddbc086badd151793cacbe711de55047d433def2e8180b7620b120e39f`.
+
+**Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
+
+**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it. Both camera and microphone stay denied until then.
+
+---
+
+## Works with MackDex
+
+[MackDex](https://github.com/mayank-sarathe/MackDex) is an Android app that gives a phone or tablet a macOS, Windows 11, Windows 10 or ChromeOS desktop. Together they make a small laptop replacement:
+
+- **Same look.** Launched from MackDex, Mack takes on MackDex's layout.
+- **Work Mode.** MackDex can send the screen to a web page in Mack through a signed, permission-protected channel, for example in a meeting. Nothing starts until you tap **Share screen** in a consent dialog. Turn it on in MackDex, **Settings, Work Mode, Let Mack share the screen**. Without MackDex, Mack falls back to Android's own screen-capture prompt.
+- **A chip on the Start Page.** The **MackDex** chip shows whether MackDex is installed and opens it, or explains how to install it.
+
+Work Mode needs MackDex `1b128a7` or newer. The details are in [docs/BROWSER_IPC.md](docs/BROWSER_IPC.md) and [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
+
+---
+
+## Privacy
+
+- No account, no analytics and no developer server. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
+- The only things Mack fetches by itself are the public filter lists (over HTTPS, no cookies or identifiers, Wi-Fi only, and you can turn it off) and, if you switch on SponsorBlock, a short hash prefix of the YouTube video id.
+- Early connections (preconnect) happen only when you act, never at startup or in the background.
+
+Read the full policy in [PRIVACY.md](PRIVACY.md).
+
+---
+
+## Honest limits
+
+Mack tells you what it cannot do instead of hiding it.
+
+- **WebView, not Chrome.** No extensions, no Chrome sync, no passkeys or Credential Manager. Widevine DRM video is not verified.
+- **`X-Requested-With`.** WebView adds a header with the app's id to requests. Newer WebViews let apps turn it off and Mack does; versions that do not offer the switch (WebView 159 included) still send it.
+- **Global Privacy Control** is sent on page loads (the main request), not on every sub-request.
+- **Ads.** Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
+- **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.
+- **Not built yet:** bookmark folders, a download-link sniffer, Android TV support and automated UI tests.
+- **Tested on** a Redmi Pad Pro 5G (Android 16, HyperOS 3) and at mocked phone sizes. A real phone, 1080p screens and other brands are not verified. If you try it, please tell us on [Discord](https://discord.gg/jEbw6UYEkN) or in an [issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new).
+
+---
+
+## Build from source
+
+You need JDK 17, the Android SDK (platform 36), the Android NDK and a Rust toolchain.
+
+```
+# once: build the Rust shields library
+tools/build-rust.sh
+
+# debug build
+./gradlew assembleDebug
+
+# run the tests
+./gradlew testDebugUnitTest testReleaseUnitTest
+(cd shields/rust && cargo test --offline)
+
+# release build (needs your own keystore.properties)
+./gradlew assembleRelease
+```
+
+- Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release.
+- Copy `oauth.properties.example` to `oauth.properties` and add your own Android OAuth client for `io.github.mackweb.browser` if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
+- The 2.0.3 release has **667** Debug tests, **667** Release tests and **10** Rust tests, all passing.
+
+**Project layout**
+
+| Module | What it holds |
+|---|---|
+| `app` | The Android application, manifest and entry points |
+| `engine` | Browser logic that does not touch WebView (tabs, policies, Start Page chips) |
+| `engine-webview` | The System WebView implementation of the engine |
+| `ui` | Screens, toolbars, menus, DevTools and both Start Pages |
+| `shields` | Ad and tracker blocking (Rust over JNI) |
+| `screenshare` | Screen sharing, with and without MackDex |
+| `userscripts` | The userscript runtime |
+
+Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
+
+---
+
+## Community and contact
+
+- **Discord:** the Dynamic Mack community, [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN). Help, ideas, testing on other devices and release news.
+- **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new), or use **About & Support** inside the browser (the red heart in the toolbar).
+- **Support the project:** star it on GitHub, tell a friend, and test it on your device. A donation link is planned but is not live yet.
+- **Developer:** Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
+
+## Credits and licence
+
+Mack Web Browser is licensed under the [GNU GPL v3](LICENSE). See [NOTICE](NOTICE) for every credit and licence text. It builds on:
+
+- [adblock-rust](https://github.com/brave/adblock-rust) by Brave Software (MPL-2.0) for filtering, with filter lists from EasyList, EasyPrivacy, uBlock Origin and AdGuard.
+- [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material You Start Page.
+- Android System WebView for rendering.
+
+Chrome, Google, Meet, macOS, Windows and ChromeOS are trademarks of their owners. Mack Web Browser is not affiliated with or endorsed by Google, Apple, Microsoft or Brave.

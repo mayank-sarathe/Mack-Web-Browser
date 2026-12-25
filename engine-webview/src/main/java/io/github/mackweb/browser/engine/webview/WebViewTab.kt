@@ -194,6 +194,8 @@ internal class WebViewTab(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.MeetSpeechShim.JS, io.github.mackweb.browser.engine.MeetSpeechShim.ORIGIN_RULES) // Meet only: no Web Speech API, so no on-device speech Mojo kill
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
         installScriptlets()
         bridges.forEach { installBridge(it) }
@@ -418,6 +420,30 @@ internal class WebViewTab(
         if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; webView.loadUrl(wanted) }
     }
 
+    private var crashedUrl: String? = null
+
+    override fun showCrashed(url: String) {
+        crashedUrl = url
+        downgradeOffer = null
+        errorUrl = url
+        webView.loadDataWithBaseURL(null, io.github.mackweb.browser.engine.CrashRecovery.html(url), "text/html", "utf-8", url)
+        currentUrl = url; currentTitle = io.github.mackweb.browser.engine.CrashRecovery.HEADING
+        listener.onUrlChanged(this, url); listener.onTitleChanged(this, currentTitle)
+    }
+
+    /** "Open in another app" on the crash page: only for the very URL that crashed, through a chooser that leaves this browser out. */
+    private fun openExternal(link: String) {
+        val wanted = try { java.net.URLDecoder.decode(link.substring(io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME.length + 1), "UTF-8") } catch (_: Exception) { return }
+        if (wanted != crashedUrl || !io.github.mackweb.browser.engine.CrashRecovery.offersExternal(wanted)) return
+        try {
+            val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(wanted)).addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+            val chooser = android.content.Intent.createChooser(view, "Open with")
+                .putExtra(android.content.Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(ctx.packageName, "io.github.mackweb.browser.MainActivity")))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(chooser)
+        } catch (_: Exception) {}
+    }
+
     override fun goBack() {
         val s = backSteps()
         if (s > 0) { if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
@@ -514,6 +540,7 @@ internal class WebViewTab(
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val target = request.url.toString()
             if (target.startsWith("$DOWNGRADE_SCHEME:", true)) { openDowngrade(target); return true }
+            if (target.startsWith("${io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME}:", true)) { openExternal(target); return true }
             if (!UrlPolicy.isNavigable(target)) return true // refuse intent:, market:, file: ... (nothing leaves the browser)
             if (request.isForMainFrame) {
                 val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))

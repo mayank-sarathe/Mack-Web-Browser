@@ -83,9 +83,14 @@ class BrowserTabListener(
 
     override fun onLoadError(tab: EngineTab, failingUrl: String?, error: LoadError) {
         if (error == LoadError.CRASHED) {
-            val url = tab.url
+            // The dead WebView cannot be reused. Replace it in the same place by a tab that says what happened and offers Reload.
+            // Never reopen the URL automatically: Meet crashed every 2 seconds, so that was an endless loop that looked like a swallowed link.
+            val url = failingUrl ?: tab.url
+            val at = model.tabs.indexOf(tab)
+            val ok = UrlPolicy.isNavigable(url) && url != UrlPolicy.BLANK
+            val shown = tabs.openTab(null, select = model.current === tab, popup = ok, insertAt = if (at >= 0) at else null) ?: return
+            if (ok) shown.showCrashed(url)
             tabs.closeTab(tab)
-            if (UrlPolicy.isNavigable(url) && url != UrlPolicy.BLANK) tabs.openTab(url)
         }
     }
 

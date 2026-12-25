@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>A desktop-class browser for Android phones and tablets.</b><br>
-  Real tabs, built-in ad and tracker blocking, developer tools, split view and fast downloads.<br>
+  <b>Share your screen in any web meeting, with no app to install.</b> Fast multi-connection downloads. Ads blocked, YouTube ads included.<br>
   No account, no analytics, no server. Everything stays on your device.
 </p>
 
@@ -16,15 +16,19 @@
   <img src="https://img.shields.io/static/v1?style=for-the-badge&label=ANDROID&message=11%2B&color=3DDC84&logo=android&logoColor=white" alt="Android 11 or newer">
   <a href="https://discord.gg/jEbw6UYEkN"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DISCORD&message=JOIN&color=5865F2&logo=discord&logoColor=white" alt="Join the Dynamic Mack Discord"></a>
   <a href="https://www.instagram.com/dynamic_mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=INSTAGRAM&message=FOLLOW&color=E4405F&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
+  <a href="#support-mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SUPPORT&message=MACK&color=FF3B30&logo=githubsponsors&logoColor=white" alt="Support Mack"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/mayank-sarathe/Mack-Web-Browser/releases/latest">Download</a> ·
   <a href="#install">Install</a> ·
+  <a href="#what-makes-mack-different">Why Mack</a> ·
   <a href="#what-you-get">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#works-with-mackdex">MackDex</a> ·
   <a href="#build-from-source">Build</a> ·
+  <a href="#support-mack">Support</a> ·
+  <a href="#about-the-developer">About</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="HANDOFF.md">Developer notes</a>
 </p>
@@ -48,6 +52,39 @@ Most Android browsers are phone browsers stretched onto a bigger screen. Mack is
 Mack is the companion of [MackDex](https://github.com/mayank-sarathe/MackDex), the app that turns an Android phone or tablet into a desktop. They work well together, but Mack is a full browser on its own and does not need MackDex.
 
 > **Honest note.** Mack shows web pages with Android's own System WebView. It is not Chrome or Firefox and has no engine of its own, so what a page can do depends on the WebView installed on your device. That also means no browser extensions, no Chrome sync, and no passkeys or Credential Manager sign-in. The [limits section](#honest-limits) lists everything that is known not to work.
+
+---
+
+## What makes Mack different
+
+Three things are the reason Mack exists. Everything else is a good browser around them.
+
+### 1. Screen sharing in the browser, with no app to install
+
+Open **Google Meet, Zoom, Teams, Jitsi or any web meeting** in Mack, press **Share screen**, and your Android screen goes into the call. Android's WebView has no screen sharing of its own, so Mack adds the standard `getDisplayMedia` call to every page. The meeting site just sees a browser that can share a screen, so the other people join and watch the way they would with any desktop browser.
+
+- **No meeting app.** You do not need the Meet, Zoom or Teams app on your phone. Use the web version in Mack.
+- **Nothing to set up on the other side.** Everyone else joins from their own browser as usual. They see a normal shared-screen tile.
+- **You stay in control.** Nothing is captured until you tap **Share screen** in a consent dialog, and the page's own stop button ends it.
+- **Two ways to capture.** With [MackDex](#works-with-mackdex) installed, its helper streams the screen to the page. Without it, Mack uses Android's own screen-capture prompt. Both paths were tested on a real tablet.
+- **Looks like a desktop browser.** Turn on the desktop-site switch and sites treat Mack like a laptop browser.
+
+> **Honest note.** The share itself (both capture paths, start, stop and the page's own stop) is tested. Joining a live Meet or Zoom call end to end inside Mack has not been confirmed yet, so treat that as in testing and tell us how it goes on [Discord](https://discord.gg/jEbw6UYEkN). See [Honest limits](#honest-limits).
+
+### 2. Fast downloads (Turbo)
+
+Mack splits a download into several connections at once, so a file from a server that limits each connection arrives much sooner.
+
+- Choose **1×, 4×, Auto 8× or 16×**. On a test server that capped each connection, a 100 MiB file took 210 s on 1×, 53 s on 4×, 27 s on 8× and 15 s on 16×. Real speed depends on your network and the server.
+- Pause, resume and cancel from an Edge-style flyout with `38% done · 62% left · 1.8 MB/s · 5 s left` on every row.
+- Pick the folder, rename the file and see its size before it starts.
+
+### 3. Ad blocking, YouTube included
+
+- **YouTube video ads.** On YouTube in Mack, the video ads that play before your video are removed, so it plays straight through. Tested live: with Shields off a 30-second skippable ad played first; in Standard, Strict and Maximum there was none. The sponsored card on the home feed is hidden too, and Shorts showed no ad cards in Standard.
+- **Everywhere else.** Brave's open-source filter engine with EasyList, EasyPrivacy and uBlock filters, plus uBlock Origin scriptlets that run before the page's own scripts. [adblock-tester.com](https://adblock-tester.com) gives **100 / 100**.
+- **Optional SponsorBlock** skips the sponsor reads inside videos, with an Undo. It is off by default.
+- No account and nothing sent to us. YouTube changes often, so a rare ad may slip through until the filter lists update.
 
 ---
 
@@ -79,7 +116,7 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 
 ### Fast downloads
 
-- A dynamic multi-connection downloader (Turbo) with a speed setting: 1×, 4×, **Auto 8×** or 16×.
+- The Turbo downloader described above: **1×, 4×, Auto 8× or 16×**.
 - A single **Choose where to download** step: file size, rename, a folder row, and "Don't show again".
 - An Edge-style flyout under the toolbar button. Each row shows its stage, for example `38% done · 62% left · 1.8 MB/s · 5 s left`, with Pause, Resume, Cancel, Open and Show in folder.
 - A live progress ring on the toolbar button, a green check when done, and a count badge when several downloads run at once.
@@ -215,7 +252,7 @@ Mack tells you what it cannot do instead of hiding it.
 - **WebView, not Chrome.** No extensions, no Chrome sync, no passkeys or Credential Manager. Widevine DRM video is not verified.
 - **`X-Requested-With`.** WebView adds a header with the app's id to requests. Newer WebViews let apps turn it off and Mack does; versions that do not offer the switch (WebView 159 included) still send it.
 - **Global Privacy Control** is sent on page loads (the main request), not on every sub-request.
-- **Ads.** Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
+- **Ads.** YouTube ad blocking was checked on YouTube's desktop site for ads that play before a video; ads in the middle of a video, on other sites' players, and YouTube's future changes are not guaranteed. Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
 - **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.
 - **Not built yet:** bookmark folders, a download-link sniffer, Android TV support and automated UI tests.
 - **Tested on** a Redmi Pad Pro 5G (Android 16, HyperOS 3) and at mocked phone sizes. A real phone, 1080p screens and other brands are not verified. If you try it, please tell us on [Discord](https://discord.gg/jEbw6UYEkN) or in an [issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new).
@@ -265,15 +302,50 @@ Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 
 - **Discord:** the Dynamic Mack community, [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN). Help, ideas, testing on other devices and release news.
 - **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new), or use **About & Support** inside the browser (the red heart in the toolbar).
-- **Support the project:** star it on GitHub, tell a friend, and test it on your device. A donation link is planned but is not live yet.
-- **Developer:** Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
+- **Contributing:** fixes and ideas are welcome. Open an issue first for anything big.
+- **Developer:** see [About the developer](#about-the-developer).
+
+---
+
+## Support Mack
+
+Mack is free, open source and has no ads, no account and no tracking, so there is no company behind it. It is built and maintained by **one person**, and it only keeps growing if people use it, share it and back it. If Mack makes your phone or tablet better, here is how you can help:
+
+- ⭐ **Star the project** on [GitHub](https://github.com/mayank-sarathe/Mack-Web-Browser). It is the simplest way for others to find it.
+- 💬 **Join the Dynamic Mack Discord** and say hello: [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN).
+- 📣 **Tell a friend**, post your setup, or show Mack on a monitor. Screenshots are very welcome.
+- 🧪 **Test it on your device** (any brand) and report what works and what does not. That helps more than you would think.
+- 🔔 **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) for releases and progress.
+- 💖 **Sponsor or donate.** Donations pay for test devices and the time to keep Mack free. They are always optional and never unlock anything. **A donation page is being set up, and when it is live it will appear here and as a badge at the top of this page.** Until then, a star and a shared link are the best gifts.
+
+<!-- DONATE: when a donation page exists, add its badge next to SUPPORT at the top and a bullet above, and set DONATE_URL in ui/.../AboutPage.kt so the in-app Sponsor row appears. -->
+
+## About the developer
+
+<table>
+<tr>
+<td width="110" valign="top"><img src="docs/author.jpg" width="96" height="96" alt="Mayank Sarathe"></td>
+<td valign="top">
+
+### 👋 Made by [**Mayank Sarathe**](https://github.com/mayank-sarathe) · *Dynamic_Mack*
+
+Mack Web Browser and its companion [MackDex](https://github.com/mayank-sarathe/MackDex) are designed, written, tested and released by **Mayank Sarathe**, an independent Android developer who wanted a real desktop browser, and a real desktop, on the tablet and phone he already owns.
+
+[GitHub](https://github.com/mayank-sarathe) · [Instagram @dynamic_mack](https://www.instagram.com/dynamic_mack) · [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) · [Discord](https://discord.gg/jEbw6UYEkN)
+
+</td>
+</tr>
+</table>
+
+If you use Mack in a video, a post or a project, a mention of **Mayank Sarathe (Dynamic_Mack)** and a link back to this page is the credit that helps most.
 
 ## Credits and licence
 
-Mack Web Browser is licensed under the [GNU GPL v3](LICENSE). See [NOTICE](NOTICE) for every credit and licence text. It builds on:
+Mack Web Browser is created by **Mayank Sarathe (Dynamic_Mack)** and licensed under the [GNU GPL v3](LICENSE). See [NOTICE](NOTICE) for every credit and licence text. It builds on:
 
 - [adblock-rust](https://github.com/brave/adblock-rust) by Brave Software (MPL-2.0) for filtering, with filter lists from EasyList, EasyPrivacy, uBlock Origin and AdGuard.
 - [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material You Start Page.
+- [SponsorBlock](https://sponsor.ajay.app) by Ajay Ramachandran for the optional sponsor-skipping data (CC BY-NC-SA 4.0).
 - Android System WebView for rendering.
 
 Chrome, Google, Meet, macOS, Windows and ChromeOS are trademarks of their owners. Mack Web Browser is not affiliated with or endorsed by Google, Apple, Microsoft or Brave.

@@ -183,6 +183,20 @@
   .mrow{justify-content:safe center}
   :root:not(.m) .mwrap h3,:root:not(.m) .fcard h3{text-align:center}
   :root.m .grid{grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch}
+
+  /* ---- Tablet (>= 600 px wide): roomier numbers, one centred column, all seven meeting tiles in view. Short landscape phones: tighter top padding. ---- */
+  @media (min-width:600px){
+    :root.m main{max-width:760px;padding:clamp(28px,8vh,96px) 24px 96px}
+    :root.m .stats3{display:flex;justify-content:center;gap:clamp(24px,6vw,56px);width:auto;padding:0 44px}
+    :root.m .st b{font-size:clamp(30px,5vw,40px)} :root.m .st span{font-size:12.5px;max-width:150px}
+    :root.m .hero .eye{top:-4px;bottom:auto;right:-2px}
+    :root.m .hp{padding-bottom:0}
+    form.search input,:root.m form.search input{height:56px;font-size:17px}
+    :root.m a.mt{flex-basis:92px}
+    :root.m .mwrap,:root.m .fcard{max-width:720px;width:100%;margin-left:auto;margin-right:auto}
+    :root.m .grid{grid-template-columns:repeat(auto-fit,minmax(130px,170px));justify-content:center}
+  }
+  @media (max-height:480px){ main,:root.m main{padding-top:12px} .hero{margin-bottom:10px} .mwrap{margin-top:10px} .st b,:root.m .st b{font-size:26px} form.search input,:root.m form.search input{height:48px} form.search .go{top:2px} }
 </style></head>
 <body>
 <div id="bgl" aria-hidden="true"></div><main>

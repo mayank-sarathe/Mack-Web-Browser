@@ -49,4 +49,16 @@ class PrivacyTodayStripTest {
         assertTrue(tab.contains("globalPrivacyControl"))
     }
     @Test fun turboPillSitsAboveTheChipsTouchArea() = assertTrue(home.contains(".uc .cpill{position:relative;z-index:1;"))   // the chip's 44 dp ::after must not swallow taps meant for the Connections pill
+    @Test fun classicHasPhoneTabletAndShortLandscapeLayers() {
+        assertTrue(home.contains("@media (min-width:600px){") && home.contains(":root.m .stats3{display:flex;justify-content:center"))   // tablet: roomier, one centred column
+        assertTrue(home.contains("@media (max-height:480px)"))                                                                           // phone on its side
+        assertTrue(home.contains(":root.m .stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))"))                           // phone: three equal columns, no overlap
+        assertTrue(home.contains(".mwrap{width:100%;box-sizing:border-box"))                                                              // rows can never widen the page
+    }
+    @Test fun materialYouHasTabletAndShortLandscapeLayers() {
+        val css = File("src/main/assets/material-you/my-mackdex.css").readText()
+        assertTrue(css.contains("@media screen and (max-height: 480px) and (min-width: 501px)") && css.contains("100vw - 300px"))
+        assertTrue(css.contains("@media screen and (min-width: 1024px) and (max-width: 1200px) and (max-height: 820px)"))
+        assertTrue(css.contains("height: auto; width: 100%; max-width: none"))   // chips, cards and search share one width
+    }
 }

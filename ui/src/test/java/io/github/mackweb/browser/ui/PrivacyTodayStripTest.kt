@@ -70,4 +70,9 @@ class PrivacyTodayStripTest {
         val st = File("src/main/java/io/github/mackweb/browser/ui/SettingsPage.kt").readText()
         assertTrue(st.contains("Classic: the Mack start page with Privacy stats, Turbo and meetings.") && !st.contains("with shortcuts and meetings") && !st.contains("Bookmarks and shortcuts load icons"))
     }
+    @Test fun theIdleWarmWebViewHandlesRendererLoss() {
+        val src = File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewEngine.kt").readText()
+        val warm = src.substringAfter("WarmSlot<android.webkit.WebView>(").substringBefore("destroy =")
+        assertTrue(warm.contains("webViewClient") && warm.contains("onRenderProcessGone") && warm.contains("= true"))
+    }
 }

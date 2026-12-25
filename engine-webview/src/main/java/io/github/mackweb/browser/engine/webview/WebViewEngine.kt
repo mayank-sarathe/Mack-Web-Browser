@@ -58,7 +58,15 @@ class WebViewEngine(
 
     /** One idle, pre-created WebView for the active (non-private) profile. Off on low-RAM devices. */
     private val warm = io.github.mackweb.browser.engine.WarmSlot<android.webkit.WebView>(
-        create = { profile -> android.webkit.WebView(context).also { Hardening.harden(it, profile) } },
+        create = { profile ->
+            android.webkit.WebView(context).also {
+                Hardening.harden(it, profile)
+                // All WebViews share one renderer: an idle one with no client would let Android kill the app when a tab's renderer dies.
+                it.webViewClient = object : android.webkit.WebViewClient() {
+                    override fun onRenderProcessGone(view: android.webkit.WebView, detail: android.webkit.RenderProcessGoneDetail) = true
+                }
+            }
+        },
         destroy = { v -> runCatching { v.destroy() } },
         allowed = { !context.getSystemService(android.app.ActivityManager::class.java).isLowRamDevice },
     )

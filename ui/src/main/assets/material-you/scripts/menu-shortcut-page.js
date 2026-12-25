@@ -17,18 +17,12 @@ const menuBar = document.getElementById("menuBar");
 const menuCont = document.getElementById("menuCont");
 const optCont = document.getElementById("optCont");
 const overviewPage = document.getElementById("overviewPage");
-const shortcutEditPage = document.getElementById("shortcutEditPage");
-const shortcutEditButton = document.getElementById("shortcutEditButton");
-const backButton = document.getElementById("backButton");
 
 function pageReset() {
     optCont.scrollTop = 0;
     overviewPage.style.transform = "translateX(0)";
     overviewPage.style.opacity = "1";
     overviewPage.style.display = "block";
-    shortcutEditPage.style.transform = "translateX(120%)";
-    shortcutEditPage.style.opacity = "0";
-    shortcutEditPage.style.display = "none";
 }
 
 const closeMenuBar = () => {
@@ -102,46 +96,3 @@ document.querySelectorAll(".sectionHeader").forEach(header => {
         header.closest(".section").classList.toggle("expanded");
     });
 });
-
-
-/* ------ Shortcut Page Transitions & Animations ------ */
-
-// When clicked, open new page by sliding it in from the right.
-shortcutEditButton.onclick = () => {
-    setTimeout(() => {
-        shortcutEditPage.style.display = "block"
-    });
-    requestAnimationFrame(() => {
-        overviewPage.style.transform = "translateX(-120%)"
-        overviewPage.style.opacity = "0"
-    });
-    setTimeout(() => {
-        requestAnimationFrame(() => {
-            shortcutEditPage.style.transform = "translateX(0)"
-            shortcutEditPage.style.opacity = "1"
-        });
-    }, 50);
-    setTimeout(() => {
-        overviewPage.style.display = "none";
-    }, 650);
-}
-
-// Close page by sliding it away to the right.
-backButton.onclick = () => {
-    setTimeout(() => {
-        overviewPage.style.display = "block"
-    });
-    requestAnimationFrame(() => {
-        shortcutEditPage.style.transform = "translateX(120%)";
-        shortcutEditPage.style.opacity = "0";
-    });
-    setTimeout(() => {
-        requestAnimationFrame(() => {
-            overviewPage.style.transform = "translateX(0)";
-            overviewPage.style.opacity = "1";
-        });
-    }, 50);
-    setTimeout(() => {
-        shortcutEditPage.style.display = "none";
-    }, 650);
-}

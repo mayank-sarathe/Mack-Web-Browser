@@ -78,7 +78,6 @@ const ar_SA = {
     "shortcutInputUrl": "عنوان URL للاختصار",
     "shortcutInputIcon": "أيقونة مخصصة: عنوان URL أو SVG (اختياري)",
     // Shortcuts Tooltips
-    "addShortcut": "إضافة اختصار",
     "resetShortcuts": "إعادة تعيين الاختصارات",
     "deleteShortcut": "حذف الاختصار",
     "uploadIcon": "رفع أيقونة",

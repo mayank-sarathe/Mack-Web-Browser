@@ -5276,8 +5276,7 @@ input:checked + .toggle:before {
 	gap: 8px;
 }
 
-#resetButton,
-#newShortcutButton {
+#resetButton {
 	fill: var(--textColorDark-blue);
 	border: none;
 	background: color-mix(in srgb, var(--bg-color-blue) 80%, transparent);
@@ -5291,23 +5290,9 @@ input:checked + .toggle:before {
 		fill 0.3s ease;
 }
 
-#resetButton:hover,
-#newShortcutButton:hover {
+#resetButton:hover {
 	fill: white;
 	background-color: var(--darkColor-blue);
-}
-
-#newShortcutButton svg {
-	transition: transform 0.3s ease;
-}
-
-#newShortcutButton:not(.inactive):active svg {
-	transform: scale(1.2);
-}
-
-#newShortcutButton.inactive {
-	opacity: 0.5;
-	cursor: not-allowed;
 }
 
 .reset-shift-animation {
@@ -7233,14 +7218,12 @@ body[data-bg="wallpaper"] .dropdown-content {
 }
 
 .black-theme #resetButton,
-.black-theme #newShortcutButton,
 .black-theme .shortcutDelete button,
 .black-theme .uploadCustomIconButton {
 	background: #232221;
 }
 
-.black-theme #resetButton:hover,
-.black-theme #newShortcutButton:hover {
+.black-theme #resetButton:hover {
 	fill: #e4e4e4;
 	background: #282828;
 }

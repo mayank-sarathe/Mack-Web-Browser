@@ -81,7 +81,6 @@ const cs = {
     "shortcutInputIcon": "Vlastní ikona: URL nebo SVG (nepovinné)",
 
     // Shortcuts Tooltips
-    "addShortcut": "Přidat zkratku",
     "resetShortcuts": "Obnovit výchozí zkratky",
     "deleteShortcut": "Odstranit zkratku",
     "uploadIcon": "Nahrát ikonu",

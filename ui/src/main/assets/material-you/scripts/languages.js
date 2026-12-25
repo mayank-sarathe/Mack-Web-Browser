@@ -142,18 +142,6 @@ function applyLanguage(lang) {
     const translationMap = [
         "feedback",
         "resetsettings",
-        "shortcutsText",
-        "enableShortcutsText",
-        "editShortcutsText",
-        "shortcutsInfoText",
-        "editShortcutsList",
-        "editShortcutsListInfo",
-        "adaptiveIconText",
-        "adaptiveIconInfoText",
-        "mostVisitedText",
-        "mostVisitedInfo",
-        "mostVisitedCountText",
-        "mostVisitedCountInfo",
         "ai_tools_button",
         "enable_ai_tools",
         "aiToolsSettingsText",
@@ -334,7 +322,6 @@ function applyLanguage(lang) {
         { id: "aiToolEditorCancelBtn", key: "cancelText" },
         { id: "editBookmarkNameLabel", key: "editBookmarkName" },
         { id: "editBookmarkURLLabel", key: "editBookmarkURL" },
-        { id: "shortcutsSectionTitle", key: "shortcutsText" },
         { id: "cancelBookmarkFolderLabel", key: "cancelText" },
         { id: "bookmarkAddHereLabel", key: "addBookmark" },
         { id: "bookmarkRecentMenuCountLabel", key: "recentCount" },
@@ -342,7 +329,6 @@ function applyLanguage(lang) {
 
     // Tooltips of icon-only buttons (also used as their accessible name)
     const tooltipMap = [
-        { id: "newShortcutButton", key: "addShortcut" },
         { id: "resetButton", key: "resetShortcuts" },
         { id: "aiToolIconUploadBtn", key: "uploadIcon" }
     ];

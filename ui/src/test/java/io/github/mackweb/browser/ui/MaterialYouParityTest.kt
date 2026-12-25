@@ -71,17 +71,16 @@ class MaterialYouParityTest {
         assertTrue("compact header: only the Classic | Material You switch and a close button", shim.contains("mdx-head") && shim.contains("mdx-x"))
     }
 
-    // ---- the accidental "New Shortcut" placeholders: nothing is created until Save
-    @Test fun noShortcutIsCreatedBeforeSave() {
-        val shim = File(assets, "scripts/my-shim.js").readText()
-        assertTrue("no stock presets or placeholders when the profile list is empty", shim.contains("\"shortcutAmount\", \"0\""))
-        // the page's own eager "add a blank GitHub shortcut" button is intercepted (capture phase, before its handler) and opens a form instead
-        assertTrue(js.contains("closest(\"#newShortcutButton\")") && js.contains("stopImmediatePropagation") && js.contains("}, true);"))
-        val form = js.substringAfter("function addShortcutDialog()").substringBefore("document.addEventListener(\"click\"")
-        assertTrue("Cancel and outside tap only close the form", form.contains("ev.target === d") && form.contains("onclick = close"))
-        assertEquals("addNewShortcut is reached only inside submit", 1, Regex("addNewShortcut\\(").findAll(form).count())
-        assertTrue(form.indexOf("onsubmit") < form.indexOf("addNewShortcut("))
-        assertTrue("a stock placeholder address never reaches the profile", js.contains("isPlaceholder(p)") && js.contains("prem-k-r"))
+    // ---- shortcuts are gone from the page: no button, dialog, customize section, edit page or script
+    @Test fun noShortcutUiIsLeftOnMaterialYou() {
+        val html = File(assets, "index.html").readText()
+        assertTrue(!File(assets, "scripts/shortcuts.js").exists() && File(assets, "scripts/icon-utils.js").exists() && !html.contains("shortcuts.js") && html.contains("scripts/icon-utils.js"))
+        for (dead in listOf("newShortcutButton", "adaptiveIconToggle", "adaptiveIconField", "shortcutEditPage", "shortcutEditButton", "shortcutsSectionTitle", "mostVisitedCheckbox"))
+            assertFalse("index.html still has $dead", html.contains(dead))
+        assertFalse(js.contains("addShortcutDialog") || js.contains("#newShortcutButton") || js.contains("syncAdaptive"))
+        assertFalse(File(assets, "scripts/languages.js").readText().contains("newShortcutButton"))
+        assertTrue("AI tools keep their icon helpers", File(assets, "scripts/icon-utils.js").readText().contains("const iconUtils"))
+        assertTrue(File(assets, "scripts/my-shim.js").readText().contains("\"shortcutAmount\", \"0\""))   // an old profile list stays harmless
     }
 
     @Test fun bookmarksSidebarHasHeaderCountSearchFooterAndEmptyState() {

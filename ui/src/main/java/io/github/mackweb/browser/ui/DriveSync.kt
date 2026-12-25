@@ -124,7 +124,7 @@ class DriveSync(private val activity: () -> Activity?) {
                 main.post {
                     result.onSuccess { merged ->
                         val now = BookmarkSync.merge(local(), merged) // anything edited while the network was busy is kept
-                        apply(now); done(true, "Synced ${now.bookmarks.size} bookmarks and ${now.shortcuts.items.size} shortcuts with Google Drive")
+                        apply(now); done(true, "Synced ${now.bookmarks.size} bookmarks with Google Drive")
                     }.onFailure { done(false, explain(it)) }
                 }
             }.start()

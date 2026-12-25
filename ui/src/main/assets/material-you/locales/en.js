@@ -81,7 +81,6 @@ const en = {
     "shortcutInputIcon": "Custom Icon: URL or SVG (optional)",
 
     // Shortcuts Tooltips
-    "addShortcut": "Add shortcut",
     "resetShortcuts": "Reset shortcuts",
     "deleteShortcut": "Delete shortcut",
     "uploadIcon": "Upload icon",

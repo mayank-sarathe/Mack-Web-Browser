@@ -81,7 +81,6 @@ const ja = {
     "shortcutInputIcon": "カスタムアイコン: URL または SVG (任意)",
 
     // Shortcuts Tooltips
-    "addShortcut": "ショートカットを追加",
     "resetShortcuts": "ショートカットをリセット",
     "deleteShortcut": "ショートカットを削除",
     "uploadIcon": "アイコンを読み込む",

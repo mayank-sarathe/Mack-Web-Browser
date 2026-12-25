@@ -181,9 +181,6 @@
         for (var i = list.length; n > 0 && i < n; i++) list.push({ id: "mock" + i, name: "Mock " + (i + 1), sub: "test", url: "https://example.com/" + i });
         return list;
     }
-    // Adaptive Icons (Customize > Shortcuts) also tints the meeting circles, matching the Shortcuts dock.
-    function syncAdaptive() { var c = $("shortcutsContainer"); document.body.classList.toggle("mdx-adaptive", !!(c && c.classList.contains("adaptive-icons"))); }
-    (function () { var c = $("shortcutsContainer"); if (c && window.MutationObserver) new MutationObserver(syncAdaptive).observe(c, { attributes: true, attributeFilter: ["class"] }); setTimeout(syncAdaptive, 300); })();
     function renderMeetings(s) {
         var ml = withMock(s.meetings); var sig = JSON.stringify(ml.map(function (m) { return m.id + (m.img ? 1 : 0); }));
         if (meet.sig !== sig || !meet.card) { meet.sig = sig; buildMeetings(ml); }
@@ -394,32 +391,6 @@
         new MutationObserver(function () { if (!queued) { queued = true; requestAnimationFrame(refresh); } }).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
         refresh();
     }
-
-    // ------------------------------------------------------------------ Shortcuts are only ever created by Save in this form (taps, scrolls, Cancel and outside taps create nothing)
-    function addShortcutDialog() {
-        if ($("mdxShortcutDlg")) return;
-        var d = h("div", "mdx-dlg", '<form class="mdx-dlgbox" novalidate role="dialog" aria-modal="true" aria-label="Add shortcut"><h3>Add shortcut</h3>' +
-            '<input type="text" name="n" placeholder="Name" maxlength="40" autocomplete="off"><input type="text" name="u" inputmode="url" placeholder="Address, for example example.com" autocomplete="off" autocapitalize="off">' +
-            '<div class="mdx-dlgerr" role="alert"></div><div class="mdx-dlgbtns"><button type="button" class="mdx-cancel">Cancel</button><button type="submit" class="mdx-save">Save</button></div></form>');
-        d.id = "mdxShortcutDlg";
-        var f = d.firstChild, close = function () { d.remove(); };
-        d.addEventListener("click", function (ev) { if (ev.target === d) close(); });
-        f.querySelector(".mdx-cancel").onclick = close;
-        f.onsubmit = function (ev) {
-            ev.preventDefault();
-            var u = f.u.value.trim(), n = f.n.value.trim();
-            if (!u || /\s/.test(u) || (u.indexOf(".") < 1 && !/^https?:\/\//i.test(u))) { f.querySelector(".mdx-dlgerr").textContent = "Enter a web address, for example example.com"; return; }
-            if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
-            if (!/^https?:/i.test(u)) { f.querySelector(".mdx-dlgerr").textContent = "Only http and https addresses"; return; }
-            close();
-            if (typeof globalThis.addNewShortcut === "function") globalThis.addNewShortcut(n || u.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0], u);
-        };
-        document.body.appendChild(d); f.n.focus();
-    }
-    document.addEventListener("click", function (ev) {
-        var b = ev.target.closest && ev.target.closest("#newShortcutButton");
-        if (b) { ev.preventDefault(); ev.stopImmediatePropagation(); addShortcutDialog(); }
-    }, true);
 
     // ------------------------------------------------------------------ apply a state
     function apply(s) {

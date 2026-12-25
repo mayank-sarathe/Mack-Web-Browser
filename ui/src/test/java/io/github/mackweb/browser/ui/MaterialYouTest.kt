@@ -190,7 +190,7 @@ class MaterialYouTest {
         assertFalse(js.contains("data-k=\"blocked\"") || js.contains("mdx-pair"))      // no duplicate hero count, no nested bordered sub-boxes
         listOf("Meet", "Zoho", "Jitsi").forEach { assertTrue(it, js.contains("\"$it\"")) }
         assertTrue(js.contains("a.title = m.name") && js.contains("aria-label\", m.name"))   // full official names stay in title / aria-label
-        assertTrue(js.contains("Stats are hidden") && js.contains("mdx-adaptive"))
+        assertTrue(js.contains("Stats are hidden") && !js.contains("mdx-adaptive"))
         assertTrue(!css.contains("body.mdx-adaptive .mdx-ico") && css.contains(".mdx-tiles { display: flex; flex-wrap: nowrap"))
         // no hard-coded greys for text/surfaces: everything reads the palette variables
         val pill = Regex("""\.mdx-pill \{[^}]*\}""").find(css)!!.value

@@ -83,7 +83,6 @@ const hi = {
     "shortcutInputIcon": "कस्टम आइकन: URL या SVG (वैकल्पिक)",
 
     // Shortcuts Tooltips
-    "addShortcut": "शॉर्टकट जोड़ें",
     "resetShortcuts": "शॉर्टकट रीसेट करें",
     "deleteShortcut": "शॉर्टकट डिलीट करें",
     "uploadIcon": "आइकन अपलोड करें",

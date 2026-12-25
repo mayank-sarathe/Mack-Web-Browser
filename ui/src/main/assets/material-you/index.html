@@ -32,7 +32,7 @@
     <script defer src="scripts/clock.js"></script>
     <script defer src="scripts/custom-text.js"></script>
     <script defer src="scripts/search.js"></script>
-    <script defer src="scripts/shortcuts.js"></script>
+    <script defer src="scripts/icon-utils.js"></script>
     <script defer src="scripts/script.js"></script>
     <script defer src="scripts/search-suggestions.js"></script>
     <script defer src="scripts/ai-tools.js"></script>
@@ -1106,7 +1106,7 @@
                 </div>
 
                 <div class="searchbar-content">
-                    <input id="searchQ" placeholder="Type here..." type="text" autocomplete="off">
+                    <input id="searchQ" placeholder="Type here..." type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
 
                     <div class="searchControls">
                         <!-- Mic Icon -->
@@ -1458,90 +1458,7 @@
                 <div class="page" id="overviewPage">
                     <div class="toggleTextsCont">
 
-                        <div class="section expanded">
-                            <div class="sectionOuter">
-                                <div class="sectionHeader" role="button">
-                                    <span class="sectionTitle" id="shortcutsSectionTitle">Shortcuts</span>
-                                    <span class="sectionChevron"></span>
-                                </div>
-
-                                <div class="sectionInner">
-                                    <div class="ttcont" id="shortcutsToggleField">
-                                        <div class="texts">
-                                            <div class="bigText" id="shortcutsText">Shortcuts</div>
-                                            <div class="infoText" id="enableShortcutsText">Show saved shortcuts</div>
-                                        </div>
-                                        <label class="switch">
-                                            <input id="shortcutsCheckbox" type="checkbox">
-                                            <span class="toggle"></span>
-                                        </label>
-                                    </div>
-
-                                    <div class="shortcutsOptions">
-                                        <div class="ttcont" id="shortcutEditField">
-                                        <div class="texts">
-                                            <div class="bigText" id="editShortcutsText">Edit Shortcuts</div>
-                                            <div class="infoText" id="shortcutsInfoText">Choose which shortcuts get
-                                                shown</div>
-                                        </div>
-                                        <label class="switch">
-                                            <button id="shortcutEditButton">
-                                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                                    viewBox="0 0 24 24"
-                                                    style="transform: scale(1.1); transform-origin: center;">
-                                                    <path
-                                                        d="M12 21q-.425 0-.712-.288T11 20v-4q0-.425.288-.712T12 15t.713.288T13 16v1h7q.425 0 .713.288T21 18t-.288.713T20 19h-7v1q0 .425-.288.713T12 21m-8-2q-.425 0-.712-.288T3 18t.288-.712T4 17h4q.425 0 .713.288T9 18t-.288.713T8 19zm4-4q-.425 0-.712-.288T7 14v-1H4q-.425 0-.712-.288T3 12t.288-.712T4 11h3v-1q0-.425.288-.712T8 9t.713.288T9 10v4q0 .425-.288.713T8 15m4-2q-.425 0-.712-.288T11 12t.288-.712T12 11h8q.425 0 .713.288T21 12t-.288.713T20 13zm4-4q-.425 0-.712-.288T15 8V4q0-.425.288-.712T16 3t.713.288T17 4v1h3q.425 0 .713.288T21 6t-.288.713T20 7h-3v1q0 .425-.288.713T16 9M4 7q-.425 0-.712-.288T3 6t.288-.712T4 5h8q.425 0 .713.288T13 6t-.288.713T12 7z" />
-                                                </svg>
-                                            </button>
-                                        </label>
-                                    </div>
-                                    </div>
-
-                                    <div class="ttcont" id="mostVisitedField">
-                                        <div class="texts">
-                                            <div class="bigText" id="mostVisitedText">Most Visited</div>
-                                            <div class="infoText" id="mostVisitedInfo">Show most visited sites in
-                                                shortcuts</div>
-                                        </div>
-                                        <label class="switch">
-                                            <input id="mostVisitedCheckbox" type="checkbox"
-                                                aria-labelledby="mostVisitedText">
-                                            <span class="toggle"></span>
-                                        </label>
-                                    </div>
-
-                                        <div class="mostVisitedOptions">
-                                            <div class="ttcont" id="mostVisitedCountField">
-                                                <div class="texts">
-                                                    <div class="bigText" id="mostVisitedCountText">Most Visited Count</div>
-                                                    <div class="infoText" id="mostVisitedCountInfo">Number of most visited sites
-                                                        to show</div>
-                                                </div>
-                                                <div class="bookmark-stepper">
-                                                    <button id="mostVisitedMinus" type="button" aria-label="Decrease">−</button>
-                                                    <span id="mostVisitedCount">5</span>
-                                                    <button id="mostVisitedPlus" type="button" aria-label="Increase">+</button>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                    <div class="ttcont" id="adaptiveIconField">
-                                        <div class="texts">
-                                            <div class="bigText" id="adaptiveIconText">Adaptive Icons</div>
-                                            <div class="infoText" id="adaptiveIconInfoText">Shortcut icons will match
-                                                the theme</div>
-                                        </div>
-                                        <label class="switch">
-                                            <input id="adaptiveIconToggle" type="checkbox">
-                                            <span class="toggle"></span>
-                                        </label>
-                                    </div>
-
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- ---🟡--- -->
+<!-- ---🟡--- -->
 
                         <div class="section expanded">
                             <div class="sectionOuter">
@@ -2002,33 +1919,6 @@
 
                 </div>
                 <!-- end of page 1 -->
-                <div class="page" id="shortcutEditPage">
-                    <div class="topBar">
-                        <button id="backButton">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-                                <path
-                                    d="M21 11H6.414l5.293-5.293l-1.414-1.414L2.586 12l7.707 7.707l1.414-1.414L6.414 13H21z" />
-                            </svg>
-                        </button>
-                        <div class="rightButtons">
-                            <button id="newShortcutButton" class="has-tooltip">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-                                    <path d="M3 13h8v8h2v-8h8v-2h-8V3h-2v8H3z" />
-                                </svg>
-                            </button>
-                            <button id="resetButton" class="has-tooltip">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-                                    <path
-                                        d="M13 15.75v-1.5h4v1.5zM14.5 21v-1.25H13v-1.5h1.5V17H16v4zm2.5-1.25v-1.5h4v1.5zM18 17v-4h1.5v1.25H21v1.5h-1.5V17zm2.775-7H18.7q-.65-2.2-2.475-3.6T12 5Q9.075 5 7.037 7.038T5 12q0 1.8.813 3.3T8 17.75V15h2v6H4v-2h2.35Q4.8 17.75 3.9 15.938T3 12q0-1.875.713-3.512t1.924-2.85t2.85-1.925T12 3q3.225 0 5.663 1.988T20.775 10" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="pageTitle" id="editShortcutsList">Saved Shortcuts</div>
-                    <div id="editShortcutsListInfo">You can add new shortcuts by clicking the "+" icon or edit
-                        existing ones by clicking on the shortcut name or URL</div>
-                    <div id="shortcutList"></div>
-                </div>
             </div>
         </div>
     </div>

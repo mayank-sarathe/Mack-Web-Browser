@@ -61,4 +61,13 @@ class PrivacyTodayStripTest {
         assertTrue(css.contains("@media screen and (min-width: 1024px) and (max-width: 1200px) and (max-height: 820px)"))
         assertTrue(css.contains("height: auto; width: 100%; max-width: none"))   // chips, cards and search share one width
     }
+    @Test fun startPageSearchBoxesNeverCapitaliseOrAutocorrect() {
+        val my = File("src/main/assets/material-you/index.html").readText()
+        for (tag in listOf(Regex("""<input id="q"[^>]*>""").find(home)!!.value, Regex("""<input id="searchQ"[^>]*>""").find(my)!!.value))
+            assertTrue(tag, tag.contains("autocapitalize=\"none\"") && tag.contains("autocorrect=\"off\"") && tag.contains("spellcheck=\"false\""))
+    }
+    @Test fun settingsCopyNoLongerPromisesShortcuts() {
+        val st = File("src/main/java/io/github/mackweb/browser/ui/SettingsPage.kt").readText()
+        assertTrue(st.contains("Classic: the Mack start page with Privacy stats, Turbo and meetings.") && !st.contains("with shortcuts and meetings") && !st.contains("Bookmarks and shortcuts load icons"))
+    }
 }

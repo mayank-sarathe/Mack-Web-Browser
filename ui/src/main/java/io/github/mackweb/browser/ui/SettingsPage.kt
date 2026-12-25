@@ -393,7 +393,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
-            Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks and shortcuts load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
+            Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow("Data Saver / Fast Browse", "Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.", host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("auto update filter lists easylist ublock uassets quick fixes download") {
@@ -414,7 +414,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         Section.APPEARANCE -> listOf(
             Entry("start page classic material you new tab clock to-do bookmarks home") {
                 block("Start page", kit.segmented(listOf("Classic", "Material You"), if (host.materialYou) 1 else 0) { host.materialYou = it == 1 }).also { b ->
-                    b.addView(kit.text("Classic: the Mack start page with shortcuts and meetings. Material You: Material You New Tab \u00B7 local, offline (wavy clock, To-Do, bookmarks, Google apps, AI tools). It applies to every new tab and to the Start Pages that are open now. The same switch is in each Start Page's Customize menu.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    b.addView(kit.text("Classic: the Mack start page with Privacy stats, Turbo and meetings. Material You: Material You New Tab \u00B7 local, offline (wavy clock, To-Do, bookmarks, Google apps, AI tools). It applies to every new tab and to the Start Pages that are open now. The same switch is in each Start Page's Customize menu.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("theme light dark system night mode appearance") {

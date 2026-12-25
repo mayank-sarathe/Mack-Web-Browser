@@ -83,7 +83,6 @@ const bn = {
     "shortcutInputIcon": "কাস্টম আইকন: URL অথবা SVG (ঐচ্ছিক)",
 
     // Shortcuts Tooltips
-    "addShortcut": "শর্টকাট যোগ করুন",
     "resetShortcuts": "শর্টকাট রিসেট করুন",
     "deleteShortcut": "শর্টকাট মুছুন",
     "uploadIcon": "আইকন আপলোড করুন",

@@ -35,7 +35,7 @@ class ShieldsRoutesAndParityTest {
         for (src in listOf(my, home)) assertTrue(src.contains("p.today"))
         assertTrue(my.contains("dataToday") && my.contains("timeToday")) // Material You card: today's savings
         assertTrue(home.contains("p.dataAll") && home.contains("p.timeAll")) // Classic hero: all-time savings next to the all-time count
-        assertTrue(my.contains("p.all") && home.contains("p.all")); assertTrue(my.contains("All-time") && home.contains("All-time"))
+        assertTrue(my.contains("p.all") && home.contains("p.all")); assertTrue(my.contains("All-time") && home.contains("all-time"))
         assertTrue(my.contains("blocked today") && home.contains("blocked today"))
         assertFalse("old cumulative key", my.contains("p.blocked") || home.contains("p.blocked"))
     }

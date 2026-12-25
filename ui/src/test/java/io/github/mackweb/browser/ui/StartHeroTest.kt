@@ -60,4 +60,11 @@ class StartHeroTest {
         val out = MyState.build(newtab, emptyList(), "", { null }, "ready")
         assertEquals(v.pill, out.getJSONObject("turbo").getString("pill")); assertFalse(out.getBoolean("hero"))
     }
+    @Test fun meetingHostsTravelInTheSamePayloadToBothPages() {
+        assertTrue(controller.contains("o.put(\"meetHosts\", org.json.JSONArray(io.github.mackweb.browser.engine.MeetingServices.HOSTS))"))
+        assertTrue(state.contains("newtab.optJSONArray(\"meetHosts\")"))
+        val newtab = JSONObject().put("meetHosts", org.json.JSONArray(MeetingServices.HOSTS))
+        val out = MyState.build(newtab, emptyList(), "", { null }, "ready")
+        assertEquals(MeetingServices.HOSTS, (0 until out.getJSONArray("meetHosts").length()).map { out.getJSONArray("meetHosts").getString(it) })
+    }
 }

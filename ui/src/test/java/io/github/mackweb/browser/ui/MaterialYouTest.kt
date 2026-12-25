@@ -146,8 +146,9 @@ class MaterialYouTest {
     @Test fun slotsAreFilledByTheMackDexLayerAndLoaded() {
         val html = text("index.html"); val js = text("scripts/my-mackdex.js")
         assertTrue(html.contains("scripts/my-mackdex.js")); assertTrue(html.contains("my-mackdex.css"))
-        listOf("mackdexStatsSlot", "mackdexMeetingsSlot", "Join with a link", "Local", "IPC", "Privacy", "engine:set:", "privacy:", "meetings:", "sc:").forEach { assertTrue(it, js.contains(it)) }
+        listOf("mackdexStatsSlot", "mackdexMeetingsSlot", "mdx2-bento", "mdx2-status", "Privacy", "engine:set:", "privacy:", "meetings:", "sc:").forEach { assertTrue(it, js.contains(it)) }
         assertFalse(js.contains("fetch(") || js.contains("http://") || js.contains("backdrop-filter"))
+        assertFalse("the redundant join-with-a-link bar and its IPC chip are gone", js.contains("Join with a link") || js.contains("mdx-joinrow") || js.contains("MDX IPC"))
         assertFalse(text("my-mackdex.css").contains("backdrop-filter"))                       // flat tonal surfaces, no frosted glass
     }
 
@@ -189,23 +190,31 @@ class MaterialYouTest {
         assertFalse(js.contains("data-k=\"blocked\"") || js.contains("mdx-pair"))      // no duplicate hero count, no nested bordered sub-boxes
         listOf("Meet", "Zoho", "Jitsi").forEach { assertTrue(it, js.contains("\"$it\"")) }
         assertTrue(js.contains("a.title = m.name") && js.contains("aria-label\", m.name"))   // full official names stay in title / aria-label
-        assertTrue(js.contains("Stats hidden") && js.contains("mdx-adaptive"))
+        assertTrue(js.contains("Stats are hidden") && js.contains("mdx-adaptive"))
         assertTrue(!css.contains("body.mdx-adaptive .mdx-ico") && css.contains(".mdx-tiles { display: flex; flex-wrap: nowrap"))
         // no hard-coded greys for text/surfaces: everything reads the palette variables
         val pill = Regex("""\.mdx-pill \{[^}]*\}""").find(css)!!.value
         assertTrue(pill.contains("var(--mdx-surface)") && pill.contains("var(--textColorDark-blue)") && pill.contains("border: 0"))
         assertTrue(css.contains("--mdx-seal-fill: color-mix(in srgb, var(--darkColor-blue) 66%, #000)") && !css.contains("mdx-seal-ink"))   // white ink on a darkened accent: >= 4.5:1 in Light and Dark
-        assertTrue(js.contains("MDX IPC") && js.contains("mdx-add-sc") && css.contains("#searchbar .searchIcon:has(.search-dropdown) { margin: 0; top: 50%"))
+        assertTrue(js.contains("mdx-no-sc") && !js.contains("mdx-add-sc") && css.contains("#searchbar .searchIcon:has(.search-dropdown) { margin: 0; top: 50%"))
     }
 
-    @Test fun shieldsCapsuleIsSingleAxisWithTheCountOnlyInTheSeal() {
+    @Test fun shieldsAndTurboAreTwoTonalCardsOfTheSameHeightWithTheCountShownOnce() {
         val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
-        assertFalse(js.contains("mdx-eyebrow") || js.contains("mdx-ftxt"))                         // no stacked eyebrow row, no two-line figures
         assertEquals(1, Regex("""data-k="blobCount"""").findAll(js).count())
-        assertTrue(js.contains("aria-label=\"Shields protection status\"") && js.contains("mdx-funit"))
-        val stats = Regex("""(?m)^\.mdx-stats \{[^}]*\}""").find(css)!!.value
-        assertTrue(stats.contains("height: 60px") && stats.contains("align-items: center"))
+        assertTrue(js.contains("mdx2-shield") && js.contains("mdx2-turbo") && js.contains("blocked today"))
+        val card = Regex("""(?m)^\.mdx2-shield, \.mdx2-turbo \{[^}]*\}""").find(css)!!.value                 // one shared rule: same height, same radius
+        assertTrue(card.contains("min-height: 140px") && card.contains("border-radius: 26px"))
+        assertFalse("tonal surfaces, not outlines", card.contains("border:") && !card.contains("border-radius"))
         assertTrue(css.contains("--mdx-surface: var(--accentLightTint-blue)") && css.contains("#searchbar .dropdown-content .dropdown-item { display: flex; align-items: center; justify-content: flex-start"))
+    }
+    @Test fun statusChipsAreTwoAndMeetingsStayOnOneScrollingRow() {
+        val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
+        assertTrue(js.contains("var CHIP_KEYS = [\"gpc\", \"mackdex\"]"))
+        assertFalse(js.contains("camera") || js.contains("\"mic\""))
+        assertTrue(css.contains(".mdx-tiles { display: flex; flex-wrap: nowrap") && css.contains("overflow-x: auto") && css.contains("body .mdx-tile { flex: 0 0 72px"))
+        assertTrue(css.contains("body.mdx-no-sc #shortcuts-section { display: none; }"))     // no stranded + under the Meetings row
+        assertTrue(css.contains(".mdx2-chip::after { content: \"\"; position: absolute; inset: -9px -4px; }"))   // 30 px capsule, 48 px tap target
     }
 
     @Test fun darkModeCancelsTheInvertFilterOnBrandIcons() {
@@ -235,7 +244,7 @@ class MaterialYouTest {
     @Test fun fluidClampTokensDriveWideScreensAndMeetKeepsItsColoursInDark() {
         val css = text("my-mackdex.css"); val js = text("scripts/my-mackdex.js")
         for (t in listOf("--my-clock", "--my-right-w", "--my-pill-h", "--my-text", "--my-tile", "--my-gap", "--my-edge")) assertTrue(t, Regex(Regex.escape(t) + ": clamp\\(").containsMatchIn(css))
-        assertTrue(css.contains("--my-clock: clamp(260px, 23vw, 380px)") && css.contains("--my-right-w: clamp(544px, 38vw, 760px)"))
+        assertTrue(css.contains("--my-clock: clamp(220px, 19vw, 320px)") && css.contains("--my-right-w: clamp(544px, 38vw, 760px)"))
         assertTrue(css.contains("#analogClock, #digitalClock { width: var(--my-clock)") && css.contains(".rightDiv { width: var(--my-right-w); }"))
         assertTrue(js.contains("showPopover") && js.contains("Google Meet"))        // top-layer copy of the Meet icon: not inside the inverted root
     }

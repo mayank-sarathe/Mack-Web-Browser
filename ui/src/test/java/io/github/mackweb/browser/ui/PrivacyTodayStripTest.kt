@@ -14,12 +14,26 @@ class PrivacyTodayStripTest {
         assertTrue(home.contains("id=\"hero\""))
     }
     @Test fun heroHasTheCountTheTwoStatusTilesAndTheTurboCard() {
-        for (id in listOf("hp", "hn", "hl", "hs", "gpc", "helper", "turbo", "conn", "cpop", "lanes")) assertTrue(id, home.contains("id=\"$id\""))
-        assertTrue(home.contains("tracker or ad blocked today") && home.contains("trackers & ads blocked today"))
-        assertTrue(home.contains("All-time: ")) // the desktop layout shows All-time too
+        for (id in listOf("hp", "hn", "hl", "pa", "pm", "pt", "eye", "gpc", "helper", "turbo", "conn", "cpop", "lanes", "go")) assertTrue(id, home.contains("id=\"$id\""))
+        assertTrue(home.contains("blocked today") && home.contains(" all-time") && home.contains("Shields today"))
+        assertFalse("the wordy helper sentence is gone", home.contains("Private by default"))
         assertTrue(home.contains("Turbo Downloads") && home.contains("page:downloads") && home.contains("dl:threads:"))
         assertTrue(home.contains("chipsDraw(n.chips)") && home.contains("turbo(n.turbo,n.hero)"))
         assertFalse("count must come from the payload, not be typed in", Regex("id=\"hn\">[1-9]").containsMatchIn(home))
+    }
+    @Test fun theJoinWithALinkBarIsGoneAndTheSearchBoxDoesItsJob() {
+        assertFalse(home.contains("id=\"join\"") || home.contains("id=\"paste\"") || home.contains("id=\"link\"") || home.contains("Join with a link") || home.contains("Paste a meeting link"))
+        assertTrue(home.contains("function linkKind") && home.contains("meetHosts") && home.contains("'Join'"))
+        // the host list in the page is exactly the Kotlin list
+        val inPage = Regex("""var MH=\[([^\]]*)\]""").find(home)!!.groupValues[1].split(',').map { it.trim().trim('\'') }
+        assertEquals(io.github.mackweb.browser.engine.MeetingServices.HOSTS, inPage)
+        val inMy = Regex("""var MH = \[([^\]]*)\]""").find(File("src/main/assets/material-you/scripts/my-mackdex.js").readText())!!.groupValues[1].split(',').map { it.trim().trim('"') }
+        assertEquals(io.github.mackweb.browser.engine.MeetingServices.HOSTS, inMy)
+    }
+    @Test fun meetingsAreOneRowThatScrollsNeverWrapping() {
+        assertTrue(home.contains(".mrow{display:flex;flex-wrap:nowrap") && home.contains("overflow-x:auto") && home.contains("scroll-snap-type:x proximity"))
+        assertEquals(7, Regex("""class="mt" href""").findAll(home).count())
+        assertFalse(home.contains("<div class=\"grid\">\n    <a class=\"tile\" href=\"https://meet"))
     }
     @Test fun cameraAndMicrophoneChipsAreGone() {
         for (id in listOf("cam", "mic")) assertFalse(id, home.contains("id=\"$id\""))

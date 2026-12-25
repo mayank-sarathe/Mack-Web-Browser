@@ -39,7 +39,9 @@ class MeetingsAndThemeTest {
 
     @Test fun pageValidatorMirrorsTheAppRules() {
         val js = File("../ui/src/main/assets/material-you/scripts/my-mackdex.js").readText()
-        listOf("Paste a meeting link first", "A link has no spaces", "Paste an https:// meeting link").forEach { assertTrue(it, js.contains(it)) }
+        // the paste-a-link bar is gone: the page keeps no join validator, the search box classifies the input instead
+        listOf("Paste a meeting link first", "A link has no spaces", "Paste an https:// meeting link").forEach { assertFalse(it, js.contains(it)) }
+        assertTrue(js.contains("function linkKind") && js.contains("\"Join\""))
     }
 
     @Test fun themeModeMapsBothWays() {
@@ -53,5 +55,49 @@ class MeetingsAndThemeTest {
         assertNull(MaterialYouTheme.accentHex(0))
         assertEquals("#ff5722", MaterialYouTheme.accentHex(0xFFFF5722.toInt()))
         assertEquals("#000001", MaterialYouTheme.accentHex(0x01))
+    }
+}
+
+/** The one search box handles meeting links: recognised on all seven services, with or without https, and everything else keeps its old route. */
+class MeetingLinkSearchTest {
+    private val samples = mapOf(
+        "Meet" to "meet.google.com/abc-defg-hij",
+        "Teams" to "teams.microsoft.com/l/meetup-join/19%3ameeting_x",
+        "Zoom" to "zoom.us/j/123456789?pwd=abc",
+        "Discord invite" to "discord.gg/mackdex",
+        "Discord channel" to "discord.com/channels/1/2",
+        "Zoho" to "meeting.zoho.in/join?key=1",
+        "Webex" to "mackdex.webex.com/meet/room",
+        "Jitsi" to "meet.jit.si/mack-ui-check",
+    )
+    @Test fun allSevenServicesAreMeetingsWithAndWithoutScheme() {
+        samples.forEach { (name, bare) ->
+            assertEquals("$name bare", InputKind.MEETING, MeetingServices.classify(bare))
+            assertEquals("$name https", InputKind.MEETING, MeetingServices.classify("https://$bare"))
+            assertEquals("$name HTTP upper", InputKind.MEETING, MeetingServices.classify("HTTP://${bare.uppercase()}"))
+        }
+        assertEquals(InputKind.MEETING, MeetingServices.classify("  https://us02web.zoom.us/j/1  "))
+    }
+    @Test fun meetingLinksOpenDirectlyAndNeverGoToASearchEngine() {
+        samples.values.forEach { bare ->
+            assertEquals("https://$bare", UrlPolicy.resolveInput(bare))
+            assertEquals("https://$bare", UrlPolicy.resolveInput("https://$bare"))
+            assertFalse(UrlPolicy.resolveInput(bare).contains("duckduckgo") || UrlPolicy.resolveInput(bare).contains("search"))
+        }
+    }
+    @Test fun otherAddressesAreLinksAndQueriesStaySearches() {
+        assertEquals(InputKind.LINK, MeetingServices.classify("example.com/page")); assertEquals(InputKind.LINK, MeetingServices.classify("https://github.com/x/y"))
+        assertEquals(InputKind.LINK, MeetingServices.classify("localhost:8080"))
+        assertEquals(InputKind.LINK, MeetingServices.classify("notzoom.us.example.com")); assertEquals(InputKind.LINK, MeetingServices.classify("fakezoom.us"))
+        listOf("", "   ", "weather today", "zoom meeting", "how to join meet.google.com", "javascript:alert(1)", "mailto:a@b.co", "kotlin", "3.14").forEach {
+            assertEquals("'$it'", InputKind.SEARCH, MeetingServices.classify(it))
+        }
+        assertEquals(InputKind.MEETING, MeetingServices.classify("https://user@meet.jit.si:8443/room"))
+    }
+    @Test fun classifyAgreesWithTheAddressBarsOwnRouting() {
+        (samples.values + listOf("example.com", "github.com/x", "localhost:3000", "weather today", "javascript:alert(1)", "kotlin")).forEach {
+            val isUrl = UrlPolicy.resolveInput(it).startsWith("http")  && !UrlPolicy.resolveInput(it).contains("q=") 
+            assertEquals(it, isUrl, MeetingServices.classify(it) != InputKind.SEARCH)
+        }
     }
 }

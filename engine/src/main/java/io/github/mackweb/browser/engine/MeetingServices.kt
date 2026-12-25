@@ -9,6 +9,9 @@ sealed class JoinLink {
     data class Invalid(val hint: String) : JoinLink()
 }
 
+/** What the Start Page search box holds: a search, any web address, or a link to one of the seven meeting services. */
+enum class InputKind { SEARCH, LINK, MEETING }
+
 /** The seven official meeting services and the validation of a pasted meeting link. Pure, unit-tested. */
 object MeetingServices {
     val ALL = listOf(
@@ -42,5 +45,33 @@ object MeetingServices {
             ?: return JoinLink.Invalid(HINT)
         val ok = host.contains('.') && !host.startsWith('.') && !host.endsWith('.') && host.all { it.isLetterOrDigit() || it == '.' || it == '-' }
         return if (ok) JoinLink.Valid(full) else JoinLink.Invalid(HINT)
+    }
+
+    /** Hosts (and their subdomains) of the seven services. The Start Pages read this very list (`meetHosts` in the page payload), so a link typed into the search box is recognised the same everywhere. */
+    val HOSTS = listOf(
+        "meet.google.com", "teams.microsoft.com", "teams.live.com", "zoom.us", "discord.gg", "discord.com",
+        "meeting.zoho.in", "meeting.zoho.com", "meeting.zoho.eu", "webex.com", "meet.jit.si",
+    )
+
+    private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
+    private val HOST_WITH_PORT = Regex("^[^/?#:]+\\.[^/?#:]*:\\d")
+    private val LOCAL = Regex("^localhost(:\\d{1,5})?([/?#]\\S*)?$", RegexOption.IGNORE_CASE)
+    private val HOST = Regex("^([a-z0-9-]+\\.)+[a-z]{2,}$")
+
+    /**
+     * Decides what the search box's trailing button should say. Mirrors `UrlPolicy.resolveInput`: only text that really becomes a web address is a LINK
+     * (spaces, plain words and other schemes such as javascript: or mailto: stay a SEARCH), and a LINK whose host is one of [HOSTS] is a MEETING.
+     */
+    fun classify(input: String): InputKind {
+        val t = input.trim()
+        if (t.isEmpty() || t.any { it.isWhitespace() }) return InputKind.SEARCH
+        if (LOCAL.matches(t)) return InputKind.LINK
+        val hasHttp = Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(t)
+        if (!hasHttp && SCHEME.containsMatchIn(t) && !HOST_WITH_PORT.containsMatchIn(t)) return InputKind.SEARCH
+        val authority = t.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "").substringBefore('/').substringBefore('?').substringBefore('#')
+        val host = authority.substringAfterLast('@').replace(Regex(":\\d{1,5}$"), "").lowercase()
+        if (host == "localhost") return InputKind.LINK
+        if (!HOST.matches(host)) return InputKind.SEARCH
+        return if (HOSTS.any { host == it || host.endsWith(".$it") }) InputKind.MEETING else InputKind.LINK
     }
 }

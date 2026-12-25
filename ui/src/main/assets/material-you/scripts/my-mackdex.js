@@ -12,44 +12,43 @@
     function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* blocked */ } }
     var state = null;
 
-    // ------------------------------------------------------------------ Privacy Stats card + Shields blob
-    var statsSlot = $("mackdexStatsSlot"), stats = {};
-    function blobPath(cx, cy, r, amp, lobes) {
-        var p = "", n = 120;
-        for (var i = 0; i <= n; i++) {
-            var t = (i / n) * Math.PI * 2, rr = r + amp * Math.cos(lobes * t);
-            p += (i ? "L" : "M") + (cx + rr * Math.cos(t)).toFixed(2) + " " + (cy + rr * Math.sin(t)).toFixed(2);
-        }
-        return p + "Z";
-    }
-    var ICON_DATA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v10m0 0-4-4m4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    var ICON_TIME = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    // ------------------------------------------------------------------ Bento: status chips, Shields card, Turbo card (all in the one slot above the search bar)
+    var statsSlot = $("mackdexStatsSlot"), stats = {}, turboCard = null;
+    var SHIELD_PATH = "M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z";
+    var CHIP_KEYS = ["gpc", "mackdex"];
     function buildStats() {
         if (!statsSlot || stats.card) return;
-        var card = h("section", "mdx-pill mdx-stats", "");
-        card.setAttribute("aria-label", "Shields");
+        statsSlot.innerHTML = "";
+        var status = h("div", "mdx2-status", "");
+        status.setAttribute("role", "group"); status.setAttribute("aria-label", "Privacy and MackDex status");
+        CHIP_KEYS.forEach(function (k) {
+            var b = h("button", "mdx2-chip", '<i class="mdx-dot"></i><span></span>');
+            b.type = "button"; b.setAttribute("data-chip", k);
+            b.onclick = function () { send("chip:" + k); };
+            status.appendChild(b);
+        });
+        var add = h("button", "mdx2-chip mdx2-addsc", '<span>+ Shortcut</span>'); add.type = "button"; add.setAttribute("aria-label", "Add a shortcut");
+        add.onclick = function () { if (window.mdxAddShortcut) window.mdxAddShortcut(); };
+        status.appendChild(add);
+        var bento = h("div", "mdx2-bento", "");
+        var card = h("div", "mdx2-shield", "");
+        card.setAttribute("role", "button"); card.tabIndex = 0; card.setAttribute("aria-haspopup", "dialog"); card.setAttribute("aria-label", "Shields status and settings");
         card.innerHTML =
-            '<div class="mdx-full">' +
-            '<span class="mdx-state" data-k="state" role="status" title="Shields protection status" aria-label="Shields protection status"><i class="mdx-dot"></i><span data-k="stateText">Protected today</span></span>' +
-            '<div class="mdx-figures"><div class="mdx-fig" title="Estimated data saved today"><span class="mdx-fico">' + ICON_DATA + '</span><b data-k="data">0 KB</b><span class="mdx-funit">data</span></div>' +
-            '<i class="mdx-vsep" aria-hidden="true"></i>' +
-            '<div class="mdx-fig" title="Estimated time saved today"><span class="mdx-fico">' + ICON_TIME + '</span><b data-k="time">0 s</b><span class="mdx-funit">time</span></div></div>' +
-            '<button type="button" class="mdx-eye" aria-label="Hide or show privacy stats"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="mdx-eye-open" d="M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z"/>' +
-            '<path class="mdx-eye-shut" d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3-3A11.7 11.7 0 0 1 12 19C7 19 2.7 15.9 1 12c.9-2 2.4-3.7 4.3-5L2.3 3.7ZM12 5c5 0 9.3 3.1 11 7-.7 1.6-1.8 3-3.1 4.2l-2.9-2.9A5 5 0 0 0 9.7 7.1L8 5.4C9.2 5.1 10.6 5 12 5Z"/></svg></button></div>' +
-            '<button type="button" class="mdx-hiddenchip" aria-label="Show privacy stats">Stats hidden \u00b7 <u>Show</u></button>';
-        var blob = h("button", "mdx-blob", "");
-        blob.type = "button"; blob.setAttribute("aria-label", "Shields status and settings"); blob.setAttribute("aria-haspopup", "dialog");
-        blob.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true"><path class="mdx-blob-shape" d="' + blobPath(100, 100, 84, 8, 10) + '"/></svg>' +
-            '<span class="mdx-seal"><svg class="mdx-seal-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 4.5 5.6v5.7c0 4.6 3.1 8.2 7.5 10.2 4.4-2 7.5-5.6 7.5-10.2V5.6L12 2.5Zm-1.3 13.4-3.2-3.2 1.4-1.4 1.8 1.8 4.4-4.4 1.4 1.4-5.8 5.8Z"/></svg>' +
-            '<b data-k="blobCount">0</b><em>blocked today</em></span>';
-        statsSlot.appendChild(card); statsSlot.appendChild(blob);
-        stats.card = card; stats.blob = blob;
-        var toggle = function () { send("privacy:" + (state && state.privacy && state.privacy.visible === false ? "show" : "hide")); };
-        card.querySelector(".mdx-eye").onclick = toggle;
-        card.querySelector(".mdx-hiddenchip").onclick = toggle;
-        blob.onclick = function (ev) { ev.stopPropagation(); toggleSealPopover(); };
+            '<span class="mdx2-bg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + SHIELD_PATH + '"/></svg></span>' +
+            '<div class="mdx2-top"><span class="mdx2-badge" data-k="state" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + SHIELD_PATH + '"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span>' +
+            '<span class="mdx2-ml" data-k="stateText">Shields</span>' +
+            '<button type="button" class="mdx-eye mdx2-eye" aria-label="Hide or show numbers"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="mdx-eye-open" d="' + "M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z" + '"/><path class="mdx-eye-shut" d="' + "M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3-3A11.7 11.7 0 0 1 12 19C7 19 2.7 15.9 1 12c.9-2 2.4-3.7 4.3-5L2.3 3.7ZM12 5c5 0 9.3 3.1 11 7-.7 1.6-1.8 3-3.1 4.2l-2.9-2.9A5 5 0 0 0 9.7 7.1L8 5.4C9.2 5.1 10.6 5 12 5Z" + '"/></svg></button></div>' +
+            '<div class="mdx2-num"><b data-k="blobCount">0</b><em>blocked today</em></div>' +
+            '<div class="mdx2-micro"><span data-k="data">0 KB</span><i aria-hidden="true">\u00b7</i><span data-k="time">0 s</span></div>';
+        bento.appendChild(card);
+        statsSlot.appendChild(status); statsSlot.appendChild(bento);
+        stats.card = card; stats.blob = card; stats.bento = bento;
+        var eye = card.querySelector(".mdx2-eye");
+        eye.onclick = function (ev) { ev.stopPropagation(); send("privacy:" + (state && state.privacy && state.privacy.visible === false ? "show" : "hide")); };
+        card.onclick = function (ev) { ev.stopPropagation(); toggleSealPopover(); };
+        card.onkeydown = function (ev) { if (ev.target === card && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); toggleSealPopover(); } };
     }
-    // Quick Shields status next to the seal (no navigation): state, the live count, savings and a link to the full settings.
+    // Quick Shields summary under the card (no navigation): state, live counts, savings and the two real screens by name.
     function closeSealPopover() { var o = document.querySelector(".mdx-pop"); if (o) o.remove(); if (stats.blob) stats.blob.setAttribute("aria-expanded", "false"); }
     function toggleSealPopover() {
         if (document.querySelector(".mdx-pop")) { closeSealPopover(); return; }
@@ -66,7 +65,7 @@
         // The WebView refuses mack:// addresses, so the page asks the browser for its own screens by name (page:shields, page:settings:privacy).
         pop.querySelector('[data-go="history"]').onclick = function () { closeSealPopover(); send("page:shields"); };
         pop.querySelector('[data-go="settings"]').onclick = function () { closeSealPopover(); send("page:settings:privacy"); };
-        stats.blob.parentNode.appendChild(pop); stats.blob.setAttribute("aria-expanded", "true");
+        stats.blob.appendChild(pop); stats.blob.setAttribute("aria-expanded", "true");
     }
     document.addEventListener("click", function (ev) { var o = document.querySelector(".mdx-pop"); if (o && !o.contains(ev.target)) closeSealPopover(); });
     document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSealPopover(); });
@@ -79,57 +78,43 @@
         stats.card.classList.toggle("mdx-masked", !shown);
         setText(stats.card, "data", shown ? (p.dataToday || "0 KB") : "\u2022\u2022\u2022");
         setText(stats.card, "time", shown ? (p.timeToday || "0 s") : "\u2022\u2022\u2022");
-        setText(stats.blob, "blobCount", shown ? fmt(p.today || 0) : "\u2022\u2022\u2022");
-        setText(stats.card, "stateText", on ? "Protected today" : "Paused");
-        stats.card.querySelector('[data-k="state"]').classList.toggle("mdx-paused", !on);
+        setText(stats.card, "blobCount", shown ? fmt(p.today || 0) : "\u2022\u2022\u2022");
+        setText(stats.card, "stateText", on ? "Shields" : "Paused");
+        stats.card.classList.toggle("mdx-paused", !on);
         stats.card.querySelector(".mdx-eye").setAttribute("aria-pressed", String(!shown));
-        stats.blob.classList.toggle("mdx-paused", !on);
         document.body.classList.toggle("mdx-no-stats", ls("mdxStatsHidden") === "1");
     }
-
-    // ------------------------------------------------------------------ Status chips (GPC, MackDex) above the Shields card + Turbo Downloads card below it
-    // State and every action come from the shared Kotlin handler (ChipsController, the same one the Classic page uses): this only draws and sends chip:<key>.
-    var chipRow = null, turboCard = null;
-    var CHIPS = [["gpc", "gpc"], ["mackdex", "mackdex"]];
-    var HSUB = { ready: "Work Mode IPC ready", untrusted: "Not signed like Mack", missing: "Desktop mode for Android" };
+    // Status chips: the state and every action come from the shared Kotlin handler (ChipsController); this only draws and sends chip:<key>.
     function renderChips(c) {
-        if (!c || !statsSlot || !statsSlot.parentNode) return;
-        if (!chipRow) {
-            chipRow = h("div", "mdx-chiprow", "");
-            chipRow.setAttribute("role", "group"); chipRow.setAttribute("aria-label", "Privacy and MackDex status");
-            CHIPS.forEach(function (p) {
-                var b = h("button", "mdx-chipbtn", '<i class="mdx-dot"></i><span class="mdx-ct1"></span><span class="mdx-ct2"></span>');
-                b.type = "button"; b.setAttribute("data-chip", p[0]);
-                b.onclick = function () { send("chip:" + p[0]); };
-                chipRow.appendChild(b);
-            });
-            statsSlot.parentNode.insertBefore(chipRow, statsSlot);
+        if (!c || !statsSlot) return; buildStats();
+        var g = c.gpc, m = c.mackdex;
+        var bg = statsSlot.querySelector('[data-chip="gpc"]'), bm = statsSlot.querySelector('[data-chip="mackdex"]');
+        if (g && bg) { bg.querySelector("span").textContent = g.label; bg.setAttribute("data-state", g.state); bg.setAttribute("aria-label", g.label); }
+        if (m && bm) {
+            bm.querySelector("span").textContent = m.state === "ready" ? "MackDex" : m.label;
+            bm.setAttribute("data-state", m.state); bm.setAttribute("aria-label", m.label);
         }
-        CHIPS.forEach(function (p) {
-            var s = c[p[1]]; var b = chipRow.querySelector('[data-chip="' + p[0] + '"]'); if (!s || !b) return;
-            b.querySelector(".mdx-ct1").textContent = s.label;
-            b.querySelector(".mdx-ct2").textContent = p[0] === "gpc" ? "Main-frame header" : (HSUB[s.state] || "");
-            b.setAttribute("data-state", s.state); b.setAttribute("aria-label", s.label);
-        });
     }
-    // Turbo Downloads: the real Connections setting; the wording comes from Kotlin (TurboDownloads) so it never claims more than that setting measured.
+    // Turbo card: the real Connections setting; the single line comes from Kotlin (TurboDownloads) so it never claims more than that setting measured.
     function renderTurbo(t) {
-        if (!t || !t.pill || !statsSlot || !statsSlot.parentNode) return;
+        if (!t || !t.pill || !stats.bento) return;
         if (!turboCard) {
-            turboCard = h("section", "mdx-turbo", '<div class="mdx-lanes" aria-hidden="true"></div><div class="mdx-tt"><b>Turbo Downloads</b><span class="mdx-tsub"></span></div>' +
-                '<button type="button" class="mdx-cpill" aria-haspopup="true" aria-label="Connections per download"><span></span><i aria-hidden="true">\u25BE</i></button><div class="mdx-cpop" role="group" aria-label="Connections per download"></div>');
+            turboCard = h("div", "mdx2-turbo",
+                '<span class="mdx2-bg" aria-hidden="true"></span>' +
+                '<div class="mdx2-top"><svg class="mdx2-tz c4" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 8h30"/><path d="M2 15h26"/><path d="M2 22h30"/><path d="M2 29h22"/></svg>' +
+                '<button type="button" class="mdx2-cpill" aria-haspopup="true" aria-label="Connections per download"><span></span><i aria-hidden="true">\u25BE</i></button></div>' +
+                '<div class="mdx2-tt"><b>Turbo</b><span class="mdx2-tl"></span></div><div class="mdx-cpop" role="group" aria-label="Connections per download"></div>');
             turboCard.setAttribute("role", "link"); turboCard.tabIndex = 0; turboCard.setAttribute("aria-label", "Turbo Downloads");
             var open = function () { send("page:downloads"); };
-            turboCard.addEventListener("click", function (ev) { if (ev.target.closest(".mdx-cpill,.mdx-cpop")) return; open(); });
+            turboCard.addEventListener("click", function (ev) { if (ev.target.closest(".mdx2-cpill,.mdx-cpop")) return; open(); });
             turboCard.addEventListener("keydown", function (ev) { if (ev.target === turboCard && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); open(); } });
-            turboCard.querySelector(".mdx-cpill").onclick = function (ev) { ev.stopPropagation(); turboCard.querySelector(".mdx-cpop").classList.toggle("on"); };
+            turboCard.querySelector(".mdx2-cpill").onclick = function (ev) { ev.stopPropagation(); turboCard.querySelector(".mdx-cpop").classList.toggle("on"); };
             document.addEventListener("click", function () { var p = turboCard.querySelector(".mdx-cpop"); if (p) p.classList.remove("on"); });
-            statsSlot.parentNode.insertBefore(turboCard, statsSlot.nextSibling);
+            stats.bento.appendChild(turboCard);
         }
-        turboCard.querySelector(".mdx-cpill span").textContent = t.pill;
-        turboCard.querySelector(".mdx-tsub").textContent = t.subtitle;
-        var L = turboCard.querySelector(".mdx-lanes"), k = Math.min(t.connections || 1, 8);
-        if (L.children.length !== k) { L.innerHTML = ""; for (var i = 0; i < k; i++) { var x = document.createElement("i"); x.style.animationDelay = (-i * 0.23) + "s"; L.appendChild(x); } }
+        turboCard.querySelector(".mdx2-cpill span").textContent = t.mode;
+        turboCard.querySelector(".mdx2-tl").textContent = t.speedup ? String(t.speedup).replace(" faster on capped mirrors", " capped") : "No speedup";
+        turboCard.querySelector(".mdx2-tz").setAttribute("class", "mdx2-tz " + ((t.connections || 1) <= 1 ? "c1" : t.connections < 8 ? "c3" : "c4"));
         var pop = turboCard.querySelector(".mdx-cpop"); pop.innerHTML = "";
         (t.choices || []).forEach(function (c) {
             var bt = h("button", c.k === t.threads ? "on" : "", esc(c.label)); bt.type = "button";
@@ -137,6 +122,23 @@
             pop.appendChild(bt);
         });
     }
+    // What the search box holds: a search, a web address or a meeting link. Same rules as MeetingServices.classify; the host list comes in the page state (meetHosts).
+    var MH = ["meet.google.com", "teams.microsoft.com", "teams.live.com", "zoom.us", "discord.gg", "discord.com", "meeting.zoho.in", "meeting.zoho.com", "meeting.zoho.eu", "webex.com", "meet.jit.si"];
+    function linkKind(v) {
+        v = String(v || "").trim(); if (!v || /\s/.test(v)) return "s";
+        if (/^localhost(:\d{1,5})?([\/?#]\S*)?$/i.test(v)) return "l";
+        var http = /^https?:\/\//i.test(v);
+        if (!http && /^[a-z][a-z0-9+.\-]*:/i.test(v) && !/^[^\/?#:]+\.[^\/?#:]*:\d/.test(v)) return "s";
+        var host = v.replace(/^https?:\/\//i, "").split(/[\/?#]/)[0].replace(/^.*@/, "").replace(/:\d{1,5}$/, "").toLowerCase();
+        if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(host)) return "s";
+        for (var i = 0; i < MH.length; i++) if (host === MH[i] || host.slice(-MH[i].length - 1) === "." + MH[i]) return "m";
+        return "l";
+    }
+    function drawGo() {
+        var q = $("searchQ"), eb = $("enterBtn"); if (!q || !eb) return;
+        var k = linkKind(q.value); eb.textContent = k === "m" ? "Join" : k === "l" ? "Open" : "Search"; eb.setAttribute("data-kind", k);
+    }
+    (function () { var q = $("searchQ"); if (!q) return; q.addEventListener("input", drawGo); q.addEventListener("paste", function () { setTimeout(drawGo, 0); }); drawGo(); })();
 
     // ------------------------------------------------------------------ Meetings card
     var meetSlot = $("mackdexMeetingsSlot"), meet = {};
@@ -148,10 +150,7 @@
         meetSlot.innerHTML = "";
         var card = h("section", "mdx-meet", "");
         card.setAttribute("aria-label", "Meetings");
-        card.innerHTML =
-            '<div class="mdx-joinrow"><form class="mdx-join" novalidate><input type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Join a meeting link\u2026" aria-label="Join with a link"><button type="submit" aria-label="Join">Join</button></form>' +
-            '<span class="mdx-chip" role="status"><i class="mdx-dot"></i><span class="mdx-status-text">Local</span></span></div>' +
-            '<div class="mdx-hint" role="status" aria-live="polite"></div><div class="mdx-strip"><div class="mdx-tiles"></div></div>';
+        card.innerHTML = '<div class="mdx-strip"><div class="mdx-tiles"></div></div>';
         var tiles = card.querySelector(".mdx-tiles");
         (list || []).forEach(function (m) {
             var a = h("a", "mdx-tile", '<span class="mdx-ico">' + (m.img ? '<img alt="" src="' + esc(m.img) + '">' : '<i>' + esc(m.name.charAt(0)) + '</i>') + '</span><span class="mdx-lab">' + esc(shortLabel(m)) + '</span>');
@@ -159,16 +158,6 @@
             tiles.appendChild(a);
         });
         wireStrip(card.querySelector(".mdx-strip"), tiles);
-        var form = card.querySelector("form"), input = form.querySelector("input"), hint = card.querySelector(".mdx-hint");
-        input.addEventListener("input", function () { hint.textContent = ""; input.classList.remove("mdx-bad"); });
-        form.addEventListener("submit", function (ev) {
-            ev.preventDefault();
-            var r = joinLink(input.value);
-            if (r.url) { hint.textContent = ""; send("open:" + r.url); }
-            else { hint.textContent = r.hint; input.classList.add("mdx-bad"); }
-        });
-        var ipc = card.querySelector(".mdx-chip"); ipc.style.cursor = "pointer"; ipc.setAttribute("role", "button"); ipc.tabIndex = 0;
-        ipc.onclick = function () { send("chip:mackdex"); };
         meetSlot.appendChild(card); meet.card = card;
     }
     // The icon strip scrolls inside a bounded box (Join stays pinned above it): wheel -> horizontal, touch/drag native, edge fade only while more items exist.
@@ -198,27 +187,9 @@
     // Adaptive Icons (Customize > Shortcuts) also tints the meeting circles, matching the Shortcuts dock.
     function syncAdaptive() { var c = $("shortcutsContainer"); document.body.classList.toggle("mdx-adaptive", !!(c && c.classList.contains("adaptive-icons"))); }
     (function () { var c = $("shortcutsContainer"); if (c && window.MutationObserver) new MutationObserver(syncAdaptive).observe(c, { attributes: true, attributeFilter: ["class"] }); setTimeout(syncAdaptive, 300); })();
-    // Mirrors MeetingServices.parseJoinLink in the app (same rules, unit-tested there).
-    function joinLink(text) {
-        var t = String(text || "").trim();
-        if (!t) return { hint: "Paste a meeting link first" };
-        if (/\s/.test(t)) return { hint: "A link has no spaces" };
-        var bad = { hint: "Paste an https:// meeting link" };
-        var m = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(t), scheme = m ? m[1].toLowerCase() : null, full;
-        if (scheme === "http" || scheme === "https") full = t;
-        else if (scheme) { if (scheme.indexOf(".") > 0 && /^\d/.test(t.charAt(scheme.length + 1))) full = "https://" + t; else return bad; }
-        else full = "https://" + t;
-        var hm = /^https?:\/\/([^\/?#]+)/i.exec(full); if (!hm) return bad;
-        var host = hm[1].split("@").pop().split(":")[0].toLowerCase();
-        return (host.indexOf(".") > 0 && host.charAt(host.length - 1) !== "." && /^[\p{L}\p{N}.-]+$/u.test(host)) ? { url: full } : bad;
-    }
     function renderMeetings(s) {
         var ml = withMock(s.meetings); var sig = JSON.stringify(ml.map(function (m) { return m.id + (m.img ? 1 : 0); }));
         if (meet.sig !== sig || !meet.card) { meet.sig = sig; buildMeetings(ml); }
-        var ready = s.helper === "ready";
-        meet.card.classList.toggle("mdx-ready", ready);
-        meet.card.querySelector(".mdx-status-text").textContent = ready ? "MDX IPC" : "Local";
-        meet.card.querySelector(".mdx-chip").title = ready ? "MackDex Work Mode IPC is ready" : "Standalone mode: meetings open in this browser only";
         document.body.classList.toggle("mdx-no-meet", s.privacy && s.privacy.meetings === false);
     }
 
@@ -356,7 +327,7 @@
             srow("bar", "Bookmarks bar", null, [["ALWAYS", "Always"], ["NEW_TAB", "New Tab"], ["HIDE", "Hide"]]) + '</section>' +
             '<section class="mdx-card" id="mdxSection" aria-label="Mack"><h3 class="mdx-ct">Mack</h3>' +
             trow("mdxStatsToggle", "Privacy Stats", "Show the card and Shields blob") + trow("mdxEyeToggle", "Show numbers", "Off hides the counts behind dots") +
-            trow("mdxMeetToggle", "Meetings", "Show Join with a link and meeting services") + trow("mdxHeroToggle", "Status chips & Turbo Downloads", "GPC, MackDex and the download card") + '</section>';
+            trow("mdxMeetToggle", "Meetings", "Show the row of meeting services") + trow("mdxHeroToggle", "Status chips & Turbo Downloads", "GPC, MackDex and the download card") + '</section>';
         host.insertBefore(wrap, host.firstChild);
         wrap.querySelectorAll(".mdx-seg button").forEach(function (b) {
             b.onclick = function () {
@@ -456,6 +427,7 @@
     // ------------------------------------------------------------------ apply a state
     function apply(s) {
         state = s;
+        if (s.meetHosts && s.meetHosts.length) { MH = s.meetHosts; drawGo(); }
         if (s.privacy) renderStats(s.privacy);
         renderMeetings(s);
         renderChips(s.chips);
@@ -486,14 +458,11 @@
     (function () {
         var box = $("shortcutsContainer"); if (!box) return;
         function fix() {
-            var real = box.querySelector(".shortcuts:not(.mdx-add-sc)"), add = box.querySelector(".mdx-add-sc");
-            var on = ls("shortcutsCheckboxState") !== "unchecked";
-            if (real || !on) { if (add) add.remove(); return; }
-            if (add) return;
-            var d = h("div", "shortcuts mdx-add-sc", '<a href="#" role="button" aria-label="Add a shortcut" title="Add a shortcut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg></a>');
-            d.querySelector("a").onclick = function (ev) { ev.preventDefault(); var m = $("menuButton"); if (m) m.click(); setTimeout(function () { var e = $("shortcutEditButton"); if (e) e.click(); }, 350); };
-            box.appendChild(d);
+            var real = box.querySelector(".shortcuts"), on = ls("shortcutsCheckboxState") !== "unchecked";
+            // No shortcuts: no stranded + under the Meetings row. A small "+ Shortcut" chip next to the status chips does the same job.
+            document.body.classList.toggle("mdx-no-sc", !real && on);
         }
+        window.mdxAddShortcut = function () { var m = $("menuButton"); if (m) m.click(); setTimeout(function () { var e = $("shortcutEditButton"); if (e) e.click(); }, 350); };
         if (window.MutationObserver) new MutationObserver(fix).observe(box, { childList: true });
         setTimeout(fix, 400); setTimeout(fix, 1500);
     })();

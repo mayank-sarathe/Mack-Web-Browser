@@ -22,7 +22,7 @@ import android.widget.Toast
 
 /**
  * Where the developer's links live. Every URL below was read from the MackDex repository (the sibling project), not made up.
- * [DONATE_URL] is empty in MackDex too, so the Sponsor row stays hidden until a real donation page is set here.
+ * [DONATE_URL] shows the Sponsor row on the About page (GitHub Sponsors; the README also lists Razorpay for UPI and card).
  */
 object AboutLinks {
     const val GITHUB_PROFILE = "https://github.com/mayank-sarathe"
@@ -34,7 +34,7 @@ object AboutLinks {
     const val SMART_DOCK = "https://github.com/axel358/smartdock"
     const val GPL3 = "https://www.gnu.org/licenses/gpl-3.0.html"
     /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Sponsor row. Empty means hidden. */
-    const val DONATE_URL = ""
+    const val DONATE_URL = "https://github.com/sponsors/mayank-sarathe"
 }
 
 /** What the About page reads from the app. */

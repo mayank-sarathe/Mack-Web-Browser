@@ -318,7 +318,7 @@ Mack is free, open source and has no ads, no account and no tracking, so there i
 - 📣 **Tell a friend**, post your setup, or show Mack on a monitor. Screenshots are very welcome.
 - 🧪 **Test it on your device** (any brand) and report what works and what does not. That helps more than you would think.
 - 🔔 **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) for releases and progress.
-- **Donate.** [Sponsor me on GitHub](https://github.com/sponsors/mayank-sarathe), once or monthly, or [donate in India with Razorpay](https://razorpay.me/@mayanksarathe5518) by UPI or card. It is always optional and never unlocks anything. The button inside Mack will follow in a later build.
+- **Donate.** [Sponsor me on GitHub](https://github.com/sponsors/mayank-sarathe), once or monthly, or [donate in India with Razorpay](https://razorpay.me/@mayanksarathe5518) by UPI or card. It is always optional and never unlocks anything. The Sponsor button inside Mack (About & Support) is in the source now and appears in the next release.
 
 
 ## About the developer

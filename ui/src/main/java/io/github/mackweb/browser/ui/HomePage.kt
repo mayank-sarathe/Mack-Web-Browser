@@ -15,6 +15,14 @@ class HomePage(private val context: Context, private val theme: ChromeTheme, pri
         val b = context.resources.openRawResource(R.drawable.dev_photo).use { it.readBytes() }
         "<img class=\"face\" alt=\"Mayank Sarathe\" src=\"data:image/webp;base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP) + "\">"
     } catch (_: Exception) { "" })
+    /**
+     * `{{logo}}`: the real Mack logo on a transparent background (brand_logo_clear.webp), as a data URL. The page uses it wherever an "M" or
+     * "Mack" mark appears, on dark, light and wallpaper surfaces alike; it never draws or letters one itself.
+     */
+    private val withLogo: String = withPhoto.replace("{{logo}}", try {
+        val b = context.resources.openRawResource(R.drawable.brand_logo_clear).use { it.readBytes() }
+        "data:image/webp;base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+    } catch (_: Exception) { "" })
     /** The Classic page as HTML, or the marker that makes the tab load the bundled Material You page when that choice is on. */
-    fun html(): String = if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withPhoto.replaceFirst("<html", "<html class=\"dk\"") else withPhoto
+    fun html(): String = if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withLogo.replaceFirst("<html", "<html class=\"dk\"") else withLogo
 }

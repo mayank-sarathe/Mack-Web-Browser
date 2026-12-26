@@ -26,4 +26,11 @@ object PrivacyPayload {
         .put("msToday", s.estimatedMsSavedToday).put("msAll", s.estimatedMsSavedAllTime)
         .put("dataToday", s.dataToday).put("dataAll", s.dataAllTime).put("timeToday", s.timeToday).put("timeAll", s.timeAllTime)
         .put("visible", s.showNumbers).put("gpc", s.gpcEnabled).put("meetings", meetings).put("protected", protectedNow)
+        .put("days", days(s.daily))
+
+    /** `[{d:"yyyy-MM-dd", w:"M", n:131}]`, oldest first: the per-day bars. Real totals only ([io.github.mackweb.browser.engine.ShieldsHistory.dailyTotals]); with fewer than two days the pages draw no bars. */
+    fun days(daily: List<Pair<String, Long>>): org.json.JSONArray = org.json.JSONArray().also { a -> daily.forEach { (day, n) ->
+        val w = try { java.time.LocalDate.parse(day).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.ENGLISH) } catch (_: Exception) { "" }
+        a.put(org.json.JSONObject().put("d", day).put("w", w).put("n", n))
+    } }
 }

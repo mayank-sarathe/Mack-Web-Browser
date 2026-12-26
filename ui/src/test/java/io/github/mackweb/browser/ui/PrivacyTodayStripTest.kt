@@ -4,22 +4,29 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-/** The Classic Start Page hero: Tier 1 (privacy + GPC and MackDex tiles) and Tier 2 (Turbo Downloads). GPC is only shown because it is really sent. */
+/** The Classic Start Page ("Open Sky"): the logo, the search box, the meetings row and the Mack today panel (Shields, Turbo, GPC and MackDex). GPC is only shown because it is really sent. */
 class PrivacyTodayStripTest {
     private val home = File("src/main/res/raw/home.html").readText()
     private val tab = File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewTab.kt").readText()
 
-    @Test fun heroLogoAndWordmarkAreGoneFromTheStartPage() {
-        assertFalse(home.contains("class=\"brand\""))
-        assertTrue(home.contains("id=\"hero\""))
+    @Test fun theLogoIsTheRealOneInjectedAsADataUrlNeverDrawnOrLettered() {
+        // "Open Sky" brings the logo back at the top of the page: the real brand_logo_clear.webp, put in by HomePage.kt like the developer photo
+        assertTrue(home.contains("var LOGO='{{logo}}'") && home.contains("<img class=\"mlogo\""))
+        val hp = File("src/main/java/io/github/mackweb/browser/ui/HomePage.kt").readText()
+        assertTrue(hp.contains("withPhoto.replace(\"{{logo}}\"") && hp.contains("R.drawable.brand_logo_clear") && hp.contains("data:image/webp;base64,"))
+        assertTrue(File("src/main/res/drawable-nodpi/brand_logo_clear.webp").length() in 1..60_000)
+        val head = home.substringAfter("<div id=\"head\">").substringBefore("<form class=\"search")
+        assertFalse("no drawn M: the head holds no SVG", head.contains("<svg")); assertFalse(home.contains("class=\"brand\""))
+        assertFalse("no lettered tile stands in for a project, a favorite or a search engine", home.contains("art letter") || home.contains("[0]||'?').toUpperCase()") || home.contains("name.charAt(0)"))
     }
-    @Test fun heroHasTheCountTheTwoStatusTilesAndTheTurboCard() {
-        for (id in listOf("hp", "hn", "hl", "pa", "pm", "pt", "eye", "gpc", "helper", "turbo", "conn", "cpop", "lanes", "go")) assertTrue(id, home.contains("id=\"$id\""))
+    @Test fun mackTodayHasTheCountsTheBarsTheTurboSelectorAndTheTwoStatusRows() {
+        for (id in listOf("today", "n-today", "hl", "n-all", "n-data", "n-time", "days", "eye", "sh-hist", "tseg", "tsub", "t-sh", "t-tu", "t-sc", "sc-meet", "gpc", "helper", "go", "line", "shelf", "logo")) assertTrue(id, home.contains("id=\"$id\""))
         assertTrue(home.contains("blocked today") && home.contains(" all-time") && home.contains("Shields history"))
         assertFalse("the wordy helper sentence is gone", home.contains("Private by default"))
-        assertTrue(home.contains("Turbo Downloads") && home.contains("page:downloads") && home.contains("dl:threads:"))
+        assertTrue(home.contains("Turbo downloads") && home.contains("page:downloads") && home.contains("dl:threads:"))
         assertTrue(home.contains("chipsDraw(n.chips)") && home.contains("turbo(n.turbo,n.hero)"))
-        assertFalse("count must come from the payload, not be typed in", Regex("id=\"hn\">[1-9]").containsMatchIn(home))
+        assertTrue("the logo opens it", home.contains("${'$'}('logo').onclick=function(){ openPanel('today') }"))
+        assertFalse("count must come from the payload, not be typed in", Regex("id=\"(hn|n-today|n-all|n-data|n-time)\">[0-9]").containsMatchIn(home))
     }
     @Test fun theJoinWithALinkBarIsGoneAndTheSearchBoxDoesItsJob() {
         assertFalse(home.contains("id=\"join\"") || home.contains("id=\"paste\"") || home.contains("id=\"link\"") || home.contains("Join with a link") || home.contains("Paste a meeting link"))
@@ -30,30 +37,42 @@ class PrivacyTodayStripTest {
         val inMy = Regex("""var MH = \[([^\]]*)\]""").find(File("src/main/assets/material-you/scripts/my-mackdex.js").readText())!!.groupValues[1].split(',').map { it.trim().trim('"') }
         assertEquals(io.github.mackweb.browser.engine.MeetingServices.HOSTS, inMy)
     }
-    @Test fun meetingsAreOneRowThatScrollsNeverWrapping() {
-        assertTrue(home.contains(".mrow{display:flex;flex-wrap:nowrap") && home.contains("overflow-x:auto") && home.contains("scroll-snap-type:x proximity"))
-        assertEquals(7, Regex("""class="mt" href""").findAll(home).count())
+    @Test fun meetingsAreSevenRealTilesInOneRowOnATabletAndAFourByTwoGridOnAPhone() {
+        // "Open Sky": no sideways scroll any more; all seven services are in view on every size
+        assertTrue(home.contains(".tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))") && home.contains(":root[data-form=phone] .tiles{grid-template-columns:repeat(4,minmax(0,1fr))"))
+        assertFalse(home.contains("overflow-x:auto"))
+        assertEquals(7, Regex("""class="tile plate mt" href""").findAll(home).count())
+        assertEquals("each meeting tile shows its real brand icon", 7, Regex("""<span class="bi br">\{\{mark:[a-z]+\}\}</span>""").findAll(home).count())
         assertFalse(home.contains("<div class=\"grid\">\n    <a class=\"tile\" href=\"https://meet"))
     }
     @Test fun cameraAndMicrophoneChipsAreGone() {
         for (id in listOf("cam", "mic")) assertFalse(id, home.contains("id=\"$id\""))
         assertFalse(home.contains("chip:camera") || home.contains("chip:mic") || home.contains("Camera asks first") || home.contains("Microphone"))
     }
-    @Test fun heroUsesNoRemoteAssets() {
-        val hero = home.substringAfter("<section class=\"hero\"").substringBefore("</section>")
-        assertFalse(Regex("(src|href)=\"https?://|url\\(https?:|@import|@font-face").containsMatchIn(hero))
+    @Test fun thePageUsesNoRemoteAssets() {
+        // wallpapers, icons and art are all in the file; the only http(s) addresses are the seven meeting links the user taps
+        assertFalse(Regex("src=\"https?://|url\\(\\s*[\"']?https?:|@import|@font-face").containsMatchIn(home))
+        assertEquals(7, Regex("href=\"https?://").findAll(home).count())
         assertTrue(home.contains("prefers-reduced-motion"))
     }
     @Test fun gpcBadgeIsBackedByTheHeaderAndTheScriptProperty() {
         assertTrue(tab.contains("\"Sec-GPC\" to \"1\""))
         assertTrue(tab.contains("globalPrivacyControl"))
     }
-    @Test fun turboPillSitsAboveTheChipsTouchArea() = assertTrue(home.contains(".uc .cpill{position:relative;z-index:1;"))   // the chip's 44 dp ::after must not swallow taps meant for the Connections pill
-    @Test fun classicHasPhoneTabletAndShortLandscapeLayers() {
-        assertTrue(home.contains("@media (min-width:600px){") && home.contains(":root.m .stats3{display:flex;justify-content:center"))   // tablet: roomier, one centred column
-        assertTrue(home.contains("@media (max-height:480px)"))                                                                           // phone on its side
-        assertTrue(home.contains(":root.m .stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))"))                           // phone: three equal columns, no overlap
-        assertTrue(home.contains(".mwrap{width:100%;box-sizing:border-box"))                                                              // rows can never widen the page
+    @Test fun smallControlsCarryA48DpTouchArea() {
+        // a 30 dp tab, a 40 dp line segment or pill and a 42 dp selector segment each get the rest of their 48 dp from an ::before pad
+        assertTrue(home.contains("#tabs button::before{content:\"\";position:absolute;left:0;right:0;top:-9px;bottom:-9px}"))
+        assertTrue(home.contains("#line button::before{content:\"\";position:absolute;left:0;right:0;top:-4px;bottom:-4px}"))
+        assertTrue(home.contains(".corner::before{content:\"\";position:absolute;left:0;right:0;top:-4px;bottom:-4px}"))
+        assertTrue(home.contains(".seg button::before{content:\"\";position:absolute;left:0;right:0;top:-3px;bottom:-3px}") && home.contains(".seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:48px"))
+        assertTrue(home.contains(".sw{width:56px;height:48px") && home.contains(".mv{width:40px;height:48px") && home.contains(".panel header .x{width:48px;height:48px"))
+    }
+    @Test fun classicHasPhoneTabletPortraitLandscapeAndShortWindowLayers() {
+        assertTrue(home.contains("var w=window.innerWidth, f=w<600?'phone':(w<1000?'tabp':'land')"))                                   // by the width the page really has
+        assertTrue(home.contains(":root[data-form=tabp] .wg{flex:0 0 calc(50% - 6px)}"))                                                 // tablet portrait: widgets in two columns
+        assertTrue(home.contains(":root[data-form=phone] #stage{") && home.contains("justify-content:flex-end;align-items:stretch}"))   // phone: anchored to the bottom, under the thumb
+        assertTrue(home.contains("@media (max-height:700px){") && home.contains("@media (max-height:480px)"))                            // small phone; phone on its side
+        assertTrue(home.contains("#rowwrap{width:100%;max-width:660px}"))                                                                // rows can never widen the page
     }
     @Test fun materialYouHasTabletAndShortLandscapeLayers() {
         val css = File("src/main/assets/material-you/my-mackdex.css").readText()

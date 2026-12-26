@@ -176,6 +176,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Returns true if the back press was consumed (overlay, panel, find bar, page history or tab close). */
     fun handleBack(): Boolean {
         if (closeOverlays()) return true
+        if (c.newTab.closePanel(model.current)) return true   // a Start Page side panel (Customize, Mack today, projects) closes first
         if (tabs.consumeCapToast()) return true
         val tab = model.current ?: return false
         if (tab.canGoBack) { c.pageActions.navigate { it.goBack() }; return true }

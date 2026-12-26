@@ -16,6 +16,8 @@ class StartPageBackgroundTest {
     @Test fun contentStaysReadableOverAPicture() {
         assertTrue(html.contains(":root.ov"))
         assertTrue(html.contains("#bgl{position:fixed;inset:0;z-index:-1"))
+        // plates, not a veil: text sits on its own plate and nothing dims the whole picture any more
+        assertFalse(html.contains("#bgl.img::after")); assertTrue(html.contains(":root.ov .plate{background:var(--plate)"))
     }
     @Test fun everyMeetingTileCarriesAnIconPlaceholder() = assertEquals(7, Regex("\\{\\{mark:[a-z]+\\}\\}").findAll(html).count())
     @Test fun noShortcutUiIsLeftOnClassic() = assertTrue(listOf("Add shortcut", "id=\"addsc\"", "id=\"dlg\"", "openDlg(", "drawSc(").none { html.contains(it) })

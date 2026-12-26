@@ -26,7 +26,8 @@ class StartHeroTest {
         // both pages are drawn from the one payload: Classic from `newtab`, Material You from `my` (built from the same newtab object)
         assertTrue(controller.contains("o.put(\"hero\", layout.startHero)") && controller.contains("o.put(\"turbo\", turboJson())"))
         assertTrue(state.contains("newtab.optBoolean(\"hero\", true)") && state.contains("newtab.optJSONObject(\"turbo\")"))
-        assertTrue(home.contains("htog") && my.contains("mdxHeroToggle") && my.contains("s.hero !== false"))
+        // Classic ("Open Sky"): the hero is the one status line, and its Customize switch is the same stored choice
+        assertTrue(home.contains("id=\"sw-line\"") && home.contains("L.hidden=n.hero===false||!segs.length") && my.contains("mdxHeroToggle") && my.contains("s.hero !== false"))
     }
     @Test fun connectionsMessagesAreWhitelistedAndShareTheDownloadsSettingStore() {
         assertTrue(controller.contains("it == 0 || it in io.github.mackweb.browser.engine.ThreadPolicy.choices"))

@@ -10,6 +10,8 @@ import io.github.mackweb.browser.engine.NewTabBackground
 import io.github.mackweb.browser.engine.NewTabPrefs
 import io.github.mackweb.browser.engine.Palettes
 import io.github.mackweb.browser.engine.Shortcut
+import io.github.mackweb.browser.engine.StartLayout
+import io.github.mackweb.browser.engine.WallpaperTone
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 import org.json.JSONArray
@@ -47,7 +49,8 @@ class NewTabController(
             val first = if (q.accent(dark) == 0) base.accent else q.accent(dark); val second = if (q.accent(dark) == 0) base.pill else q.tint(dark)
             a.put(JSONObject().put("id", q.id).put("name", q.name).put("a", hex(first)).put("b", hex(second)))
         } })
-        val kind = data.background(profile)
+        // A profile that never picked a backdrop gets the Classic page's default wallpaper for the theme (Dusk Ridge in Dark, Paper Dawn in Light).
+        val kind = if (data.backgroundChosen(profile)) data.background(profile) else NewTabBackground.WALL
         val img = if (kind == NewTabBackground.IMAGE) imageFile().takeIf { it.exists() }?.let { "data:image/jpeg;base64," + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) } else null
         o.put("mode", theme.choice.name)
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
@@ -59,11 +62,71 @@ class NewTabController(
         o.put("meetHosts", org.json.JSONArray(io.github.mackweb.browser.engine.MeetingServices.HOSTS))
         o.put("turbo", turboJson())
         o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn()))
-        o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL))
+        // `wall` is the built-in wallpaper to draw, `tone` the tone of the picture behind the wordmark ("d" or "l"; null on Clean and Gradient,
+        // which follow the theme) and `pool` how strong the soft local pool behind the wordmark must be on the user's own picture (0 = none).
+        val wall = data.wall(profile).ifEmpty { StartLayout.defaultWall(dark) }
+        val tone = if (kind == NewTabBackground.IMAGE && img != null) imageTone(profile) else null
+        o.put("bg", JSONObject().put("kind", if (kind == NewTabBackground.IMAGE && img == null) "CLEAN" else kind.name).put("gradient", data.gradient(profile)).put("image", img ?: JSONObject.NULL)
+            .put("wall", wall).put("auto", !data.backgroundChosen(profile)).put("hasImage", imageFile().exists())
+            .put("tone", when { kind == NewTabBackground.WALL -> StartLayout.WALLS[wall]; tone != null -> if (tone.light) "l" else "d"; else -> JSONObject.NULL })
+            .put("pool", tone?.pool ?: 0.0))
+        o.put("start", startJson(profile))
+        o.put("kbd", hardKeyboard())
+        val favs = favorites?.list().orEmpty().take(MAX_FAVORITES)
+        o.put("favorites", JSONArray().also { a -> favs.forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
         o.put("shortcuts", JSONArray().also { a -> data.shortcuts(profile).forEach { s -> a.put(JSONObject().put("n", s.name).put("u", s.url)) } })
-        o.put("icons", favicons.iconsJson(data.shortcuts(profile).mapNotNull { favicons.hostOf(it.url) }))
+        o.put("icons", favicons.iconsJson((data.shortcuts(profile).map { it.url } + favs.map { it.url }).mapNotNull { favicons.hostOf(it) }))
         return o
     }
+
+    /** The Classic page's own layout choices ("Open Sky"), per profile: `{preset, head, row, tab, widgets:[{id,on}]}`. The status line is `hero`, the Dynamic Mack link is `projects`. */
+    private fun startJson(profile: String): JSONObject {
+        val w = data.widgets(profile)
+        return JSONObject().put("preset", StartLayout.presetOf(data.head(profile), layout.startHero, layout.startProjects, w))
+            .put("head", data.head(profile)).put("row", data.row(profile)).put("tab", data.tab(profile))
+            .put("widgets", JSONArray().also { a -> w.forEach { a.put(JSONObject().put("id", it.id).put("on", it.on)) } })
+    }
+    /** A preset is a starting point: it resets the top, the status line, the Dynamic Mack link and the widgets; wallpaper and theme are left alone. */
+    private fun applyPreset(profile: String, id: String) {
+        val p = StartLayout.preset(id) ?: return
+        data.setHead(profile, p.head); layout.startHero = p.line; layout.startProjects = p.proj
+        data.setWidgets(profile, StartLayout.apply(p, data.widgets(profile)))
+    }
+
+    /** True when a physical keyboard is attached: the page may then put the caret in its search box (it never raises the soft keyboard). */
+    var hardKeyboard: () -> Boolean = { context.resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS }
+    /** The bookmarks the Favorites row shows and its Add button writes to; set by the composition root. */
+    var favorites: BookmarkBackend? = null
+    private fun addFavorite(payload: String) {
+        val j = try { JSONObject(payload) } catch (_: Exception) { return }
+        val store = favorites ?: return
+        val url = UrlPolicy.resolveInput(j.optString("url").trim().take(2048))
+        if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast("That does not look like a web address"); return }
+        if (store.has(url)) { signals.toast("Already in Favorites"); return }
+        store.add(j.optString("name").trim().take(80).ifEmpty { ShieldsRequestFilter.hostOf(url)?.removePrefix("www.") ?: url }, url)
+        signals.renderPanel(); signals.refreshToolbar()
+    }
+
+    /** Tabs whose Start Page has a side panel open (Customize, Mack today, projects): Android Back closes the panel first. */
+    private val openPanels: MutableSet<EngineTab> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    /** Back was pressed: closes the Start Page's open panel in [tab]. Returns false when there is none, so Back does what it always did. */
+    fun closePanel(tab: EngineTab?): Boolean {
+        if (tab == null || tab.url != UrlPolicy.BLANK || !openPanels.remove(tab)) return false
+        tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "back").toString()); return true
+    }
+
+    /** The tone and pool of the user's picture, measured once (when it is chosen, or here for a picture chosen before this existed). */
+    private fun imageTone(profile: String): WallpaperTone.Result? = data.imageTone(profile) ?: measure(imageFile())?.also { data.setImageTone(profile, it) }
+    /** Downsamples the picture and measures the band the wordmark and the clock sit on (the upper middle of the page). */
+    private fun measure(f: File): WallpaperTone.Result? = try {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, opts)
+        var sample = 1; while (maxOf(opts.outWidth, opts.outHeight) / (sample * 2) >= 96) sample *= 2
+        val bmp = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+        val small = Bitmap.createScaledBitmap(bmp, 64, 40, true)
+        val w = 38; val h = 17; val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 13, 3, w, h)   // x 20-80 %, y 8-50 %
+        WallpaperTone.measure(IntArray(px.size) { px[it] and 0xFFFFFF })
+    } catch (e: Throwable) { android.util.Log.w("NewTab", "tone not measured", e); null }
 
     /** Handles the customisation messages of the start page. Returns false for anything else. */
     fun handle(tab: EngineTab, message: String): Boolean {
@@ -79,10 +142,23 @@ class NewTabController(
             message.startsWith("projects:") -> layout.startProjects = message.removePrefix("projects:") == "show"
             message.startsWith("dl:threads:") -> message.removePrefix("dl:threads:").toIntOrNull()?.takeIf { it == 0 || it in io.github.mackweb.browser.engine.ThreadPolicy.choices }?.let(setDownloadThreads)
             message.startsWith("meetings:") -> stats.setMeetingsShown(message.removePrefix("meetings:") == "show")
+            // ---- the Classic page ("Open Sky"): every choice is stored here, never only in the page ----
+            message.startsWith("preset:") -> applyPreset(profile, message.removePrefix("preset:"))
+            message.startsWith("head:") -> data.setHead(profile, message.removePrefix("head:"))
+            message.startsWith("row:") -> data.setRow(profile, message.removePrefix("row:"))
+            message.startsWith("rowtab:") -> { data.setTab(profile, message.removePrefix("rowtab:")); return true } // the page already shows it
+            message.startsWith("widget:") -> message.removePrefix("widget:").split(':').takeIf { it.size == 2 && it[0] in StartLayout.WIDGETS && (it[1] == "on" || it[1] == "off") }
+                ?.let { data.setWidgets(profile, StartLayout.toggle(data.widgets(profile), it[0], it[1] == "on")) }
+            message.startsWith("widgets:order:") -> data.setWidgets(profile, StartLayout.reorder(data.widgets(profile), message.removePrefix("widgets:order:").take(200).split(',')))
+            message.startsWith("bg:wall:") -> data.setWall(profile, message.removePrefix("bg:wall:"))
+            message.startsWith("favorite:add:") -> addFavorite(message.removePrefix("favorite:add:"))
+            message == "panel:open" -> { openPanels += tab; return true }
+            message == "panel:closed" -> { openPanels -= tab; return true }
             message.startsWith("palette:") -> { palettes.choose(message.removePrefix("palette:")); signals.applyLayout() }
             message == "bg:clean" -> data.setBackground(profile, NewTabBackground.CLEAN)
             message.startsWith("bg:grad:") -> { data.setGradient(profile, message.removePrefix("bg:grad:").toIntOrNull() ?: 0); data.setBackground(profile, NewTabBackground.GRADIENT) }
-            message == "bg:reset" -> { imageFile().delete(); data.setBackground(profile, NewTabBackground.CLEAN) }
+            message == "bg:reset" -> { imageFile().delete(); data.setImageTone(profile, null); data.setBackground(profile, NewTabBackground.CLEAN) }
+            message == "bg:image:use" -> if (imageFile().exists()) data.setBackground(profile, NewTabBackground.IMAGE) else { pickImage(tab); return true } // back to the picture chosen earlier
             message == "bg:image" -> { pickImage(tab); return true }
             message.startsWith("sc:") -> shortcut(profile, message.removePrefix("sc:"))
             else -> return false
@@ -148,12 +224,15 @@ class NewTabController(
             val uri = uris?.firstOrNull() ?: return@pickFiles
             Thread {
                 val ok = try { copyScaled(Uri.parse(uri), imageFile()) } catch (e: Throwable) { android.util.Log.w("NewTab", "background copy failed", e); false }
+                val tone = if (ok) measure(imageFile()) else null   // the readability rule: measured once, here, off the main thread
                 signals.ui.post {
-                    if (ok) { data.setBackground(activeProfile(), NewTabBackground.IMAGE); push(tab) } else signals.toast("Could not use that picture")
+                    if (ok) { data.setImageTone(activeProfile(), tone); data.setBackground(activeProfile(), NewTabBackground.IMAGE); push(tab) } else signals.toast("Could not use that picture")
                 }
             }.start()
         }
     }
+
+    private companion object { const val MAX_FAVORITES = 12 }
 
     private fun copyScaled(uri: Uri, out: File): Boolean {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }

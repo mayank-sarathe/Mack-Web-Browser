@@ -15,8 +15,10 @@ class StartProjectsTest {
     private val about = File(src + "AboutPage.kt").readText()
     private val section = home.substring(home.indexOf("<section class=\"pwrap\""), home.indexOf("</section>", home.indexOf("<section class=\"pwrap\"")))
 
-    @Test fun showcaseSitsBelowFavoritesAndIsDrawnFromTheListNotWrittenIntoThePage() {
-        assertTrue(home.indexOf("id=\"pcard\"") > home.indexOf("id=\"fav\""))
+    @Test fun showcaseLivesInItsOwnPanelBehindTheCornerLinkAndIsDrawnFromTheListNotWrittenIntoThePage() {
+        // "Open Sky": the showcase left the canvas; the corner pill (and the phone's link row) open it as a side panel
+        assertTrue(home.indexOf("id=\"pcard\"") > home.indexOf("<aside id=\"pside\""))
+        assertTrue(home.contains("id=\"proj\" class=\"corner plate\"") && home.contains("${'$'}('proj').onclick=${'$'}('proj2').onclick=function(){ openPanel('proj') }"))
         assertTrue(section.contains("id=\"plist\"") && home.contains("projectsDraw(n.projectList)"))
         assertFalse("no project link is hard-coded in the page any more", section.contains("href="))
     }
@@ -36,8 +38,8 @@ class StartProjectsTest {
         assertFalse("never innerHTML for list content", side.contains("innerHTML"))
         assertTrue(side.contains("if(!PJ_OK.test(l.url)) return"))                       // links are checked here too
         assertTrue(side.contains("'Other projects'") && side.contains("e.key==='Escape'"))
-        assertTrue(home.contains("document.getElementById('scrim').onclick=function(){drawer(false); pside(null)}"))
-        assertTrue(":root.m #pside is a sheet from the bottom on a phone", home.contains(":root.m #pside{top:auto;left:0;right:0;bottom:0;width:100%"))
+        assertTrue(home.contains("${'$'}('scrim').onclick=function(){ closePanel() }"))                 // a tap outside closes whichever panel is open
+        assertTrue("a panel is a sheet from the bottom on a phone", home.contains(":root[data-form=phone] .panel{top:auto;left:0;right:0;bottom:0;width:100%"))
     }
     @Test fun theDeveloperStripShowsTheReadmePhotoInlined() {
         assertTrue(section.contains("<div class=\"pdev\">{{devphoto}}"))
@@ -99,7 +101,7 @@ class StartProjectsTest {
             assertArrayEquals(File("src/main/res/drawable-nodpi/$n").readBytes(), File("src/main/assets/material-you/images/$n").readBytes())
     }
     @Test fun oneSwitchHidesItOnBothPagesAndTheChoiceIsStoredOnByDefault() {
-        assertTrue(home.contains("id=\"jtog\"") && home.contains("'projects:'+(on?'hide':'show')") && home.contains("projects(n.projects)"))
+        assertTrue(home.contains("id=\"sw-proj\"") && home.contains("'projects:'+(on?'hide':'show')") && home.contains("projects(n.projects)"))
         assertTrue(my.contains("send(\"projects:\" + (this.checked ? \"show\" : \"hide\"))") && my.contains("s.projects === false"))
         assertTrue(myCss.contains("body.mdx-no-projects .mdxProjectsCont"))
         assertEquals("start_projects", PrefKeys.START_PROJECTS)

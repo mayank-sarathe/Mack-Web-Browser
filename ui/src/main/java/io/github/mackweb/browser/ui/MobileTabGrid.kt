@@ -25,24 +25,50 @@ import io.github.mackweb.browser.engine.CardSwipe
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.GridMode
 import io.github.mackweb.browser.engine.MapPages
+import io.github.mackweb.browser.engine.PhoneTabView
+import io.github.mackweb.browser.engine.TabLimit
+import io.github.mackweb.browser.engine.TabPanelList
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 import kotlin.math.abs
 
 /**
- * Phone tab switcher: two-column cards with a favicon, title, pin/mute badge and a 44 dp close button over a live thumbnail
+ * Phone tab switcher, in one of two views the user picks and the browser remembers ([LayoutPrefs.phoneTabView]):
+ *
+ * - **Cards** (below), the default.
+ * - **List**: the side panel's own list ([TabPanelView] with `phone = true`, so there is one list in the app, not two): pinned tiles,
+ *   collapsible groups, one row per tab with its icon, title, site, sound / sleeping / private marks and a 48 dp close button, a search
+ *   field under the list, swipe a row away to close it (with the same Undo), long-press and drag to reorder. It follows every tab change
+ *   live without rebuilding, so the scroll position stays.
+ *
+ * Cards: two-column cards with a favicon, title, pin/mute badge and a 44 dp close button over a live thumbnail
  * (a branded placeholder for the Start Page and `mack://` tabs), a Tabs / Groups / Guest pill strip, swipe a card away to close it
  * with an Undo snackbar, and a thumb-reach bottom bar (Close all, Group, + New tab, Done). Touch chrome only; [TabSwitcher] hosts it.
  */
 class MobileTabGrid(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val chips: TabChips, private val thumbs: Thumbnails,
     private val actions: TabActions, private val tabs: TabController, private val session: ProfileSession, private val signals: UiSignals,
-    private val done: () -> Unit,
+    private val prefs: LayoutPrefs, private val done: () -> Unit,
 ) {
     private val kit get() = theme.kit
     private val style get() = theme.style
     private fun dp(v: Int) = context.dpPx(v)
 
     private var mode = GridMode.TABS
+    private val listView: Boolean get() = prefs.phoneTabView == PhoneTabView.LIST
+    /** The same list the side panel shows. A phone is always touched: 48 dp targets and a close button on every row. */
+    private val tabList = TabPanelView(context, theme, model, chips, actions, object : TabPanelHost {
+        override val touchInput = true
+        override val rtl: Boolean get() = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        override fun openFloating(focusSearch: Boolean) {}
+        override fun handlePressed(floating: Boolean) {}
+    }, floating = false, phone = true, toast = { signals.toast(it) }).also { it.closeTab = { tab -> closeWithUndo(tab) } }
+    private val countLabel = TextView(context).apply { textSize = 13f; maxLines = 1; fontFeatureSettings = "tnum"; gravity = Gravity.CENTER_VERTICAL }
+    private val viewSwitch = LinearLayout(context)
+    private val viewRow = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), 0, dp(12), dp(4))
+        addView(countLabel, LayoutParams(0, dp(40), 1f))
+        addView(viewSwitch, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+    }
     private val pills = LinearLayout(context).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(6)) }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(4), dp(10), dp(12)) }
     private val scroll = ScrollView(context).apply { addView(body); isVerticalScrollBarEnabled = false }
@@ -51,16 +77,21 @@ class MobileTabGrid(
     private val snackRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; isVisible = false }
     private var hideSnack: Runnable? = null
 
-    val view = FrameLayout(context).apply {
+    val view: FrameLayout = FrameLayout(context).apply {
         isVisible = false
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         col.addView(pills, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        col.addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        col.addView(viewRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        col.addView(FrameLayout(context).apply {
+            addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            // On a tablet held upright the list does not stretch across 800 dp: it is a centred column (see [fitList]).
+            addView(tabList.root, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_HORIZONTAL))
+        }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         col.addView(snackRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { setMargins(dp(16), dp(4), dp(16), dp(4)) })
         col.addView(actionBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(col, FrameLayout.LayoutParams(-1, -1))
                 // the column width follows the window (rotation, split screen, phone vs tablet)
-        addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (isVisible && (r - l) != (or - ol)) post { render() } }
+        addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (isVisible && ((r - l) != (or - ol) || (b - t) != (ob - ot))) post { if ((r - l) != (or - ol)) render() else fit() } }
         // keep the bottom bar clear of the navigation bar / gesture area
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             sysBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).bottom
@@ -73,19 +104,80 @@ class MobileTabGrid(
         set(v) { if (field != v) { field = v; padActionBar() } }
     private fun padActionBar() = actionBar.setPadding(dp(8), dp(8), dp(8), dp(8) + sysBottom + extraBottomPx)
 
-    fun restyle() { view.setBackgroundColor(kit.surfaceCanvas); if (view.isVisible) render() }
+    fun restyle() { view.setBackgroundColor(kit.surfaceCanvas); tabList.restyle(); if (view.isVisible) render() }
 
     fun render() {
         // The Guest pill follows the real session state.
         if (session.profiles.isGuest) mode = GridMode.GUEST else if (mode == GridMode.GUEST) mode = GridMode.TABS
+        // The list shows groups as sections of its own, so the Groups pill has nothing to add there.
+        if (listView && mode == GridMode.GROUPS) mode = GridMode.TABS
         view.setBackgroundColor(kit.surfaceCanvas)
-        renderPills(); renderBody(); renderBottom()
+        renderPills(); renderViewRow()
+        scroll.isVisible = !listView; tabList.root.isVisible = listView
+        if (listView) { body.removeAllViews(); tabList.render() } else renderBody()
+        renderBottom(); fit()
+    }
+
+    /**
+     * The tabs changed while the switcher is open (a title, an icon, sound, a tab opened or closed by a page). The list follows at once,
+     * row by row, keeping its scroll position; the cards are thumbnails and are redrawn when the switcher opens or a card is acted on.
+     */
+    fun tabsChanged() {
+        if (!view.isVisible) return
+        setCount()
+        if (listView) tabList.render()
+    }
+
+    /** The switcher closed: a filter or a half-finished drag must not be waiting the next time it opens. */
+    fun closed() { tabList.cancelDrag(); tabList.reset() }
+
+    /** One tab started or finished loading. */
+    fun tabChanged(tab: EngineTab) { if (view.isVisible && listView) tabList.renderTab(tab) }
+
+    /** Esc or Back while a row is being dragged, or while the list's filter is in use: that goes first. */
+    fun onEscape(): Boolean = view.isVisible && listView && (tabList.cancelDrag() || tabList.onEscape())
+
+    private fun setCount() {
+        val s = TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)
+        if (countLabel.text.toString() != s) countLabel.text = s
+        countLabel.setTextColor(if (TabLimit.allows(null, model.size)) kit.mute else kit.warn)
+    }
+
+    /** The count ("7 of 12 tabs") and the Cards | List choice. */
+    private fun renderViewRow() {
+        setCount()
+        viewSwitch.removeAllViews()
+        viewSwitch.background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(kit.surfacePill) }
+        viewSwitch.setPadding(dp(3), dp(3), dp(3), dp(3))
+        PhoneTabView.entries.forEach { v ->
+            val sel = v == prefs.phoneTabView
+            viewSwitch.addView(TextView(context).apply {
+                text = v.label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; setPadding(dp(16), 0, dp(16), 0)
+                setTextColor(if (sel) kit.ink else kit.mute); if (sel) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                background = if (sel) GradientDrawable().apply { cornerRadius = dp(17).toFloat(); setColor(kit.surfaceCard); setStroke(dp(1), kit.line) } else null
+                contentDescription = "Show tabs as ${v.label.lowercase()}"; isSelected = sel; isClickable = true; isFocusable = true
+                setOnClickListener { if (prefs.phoneTabView != v) { prefs.phoneTabView = v; render() } }
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(42)))
+        }
+    }
+
+    /**
+     * Sizes that follow the window. The list is at most 640 dp wide and centred (a tablet held upright). When the keyboard is up the
+     * window is short: the pills and the bottom bar step aside so the search field and its matches keep the room.
+     */
+    private fun fit() {
+        val w = view.width; val h = view.height
+        if (w <= 0 || h <= 0) return
+        (tabList.root.layoutParams as FrameLayout.LayoutParams).let { lp -> val want = if (w > dp(LIST_MAX_DP)) dp(LIST_MAX_DP) else FrameLayout.LayoutParams.MATCH_PARENT; if (lp.width != want) { lp.width = want; tabList.root.layoutParams = lp } }
+        val tight = listView && h < dp(TIGHT_DP)
+        if (pills.isVisible == tight) pills.isVisible = !tight
+        if (actionBar.isVisible == tight) actionBar.isVisible = !tight
     }
 
     private fun renderPills() {
         pills.removeAllViews()
         val track = LinearLayout(context).apply { background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(kit.surfacePill) }; setPadding(dp(3), dp(3), dp(3), dp(3)) }
-        GridMode.entries.forEach { m ->
+        GridMode.entries.filter { !(listView && it == GridMode.GROUPS) }.forEach { m ->
             val sel = m == mode
             val label = if (m == GridMode.TABS) "Tabs (${model.visible().size})" else m.label
             track.addView(TextView(context).apply {
@@ -235,8 +327,8 @@ class MobileTabGrid(
     private fun closeWithUndo(tab: EngineTab) {
         val restorable = !tab.isPrivate && !session.profiles.isGuest && !MapPages.isInternal(tab.url)
         actions.close(tab)
-        render()
-        showSnack(if (restorable) "Tab closed" else "Tab closed", if (restorable) "Undo" else null) { actions.reopenClosed(); render() }
+        if (listView) tabsChanged() else render() // the list drops one row and keeps its place; the cards are laid out again
+        showSnack("Tab closed", if (restorable) "Undo" else null) { actions.reopenClosed(); if (listView) tabsChanged() else render() }
     }
 
     private fun showSnack(text: String, action: String?, onAction: () -> Unit) {
@@ -260,8 +352,20 @@ class MobileTabGrid(
             text = label; textSize = 13.5f; setTextColor(kit.ink); gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(10), 0, dp(10), 0)
             background = pressFeedback(context); isClickable = true; setOnClickListener { onClick() }
         }
-        actionBar.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
-        actionBar.addView(text("Group") { groupCurrent() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        if (listView) {
+            // The list: Private and New tab under the thumb. Groups are made from a row's own menu there, and "Close all" joins in when there is room for it.
+            actionBar.addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(16), 0); isClickable = true; isFocusable = true; contentDescription = "New private tab"
+                background = kit.ripple(GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.surfacePill) }, dp(24))
+                addView(kit.icon("private", kit.ink, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+                addView(kit.text("Private", 13.5f, kit.ink, bold = true))
+                setOnClickListener { if (actions.open(null, private = true) != null) done() }
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
+            if (view.width >= dp(480)) actionBar.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginStart = dp(4) })
+        } else {
+            actionBar.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+            actionBar.addView(text("Group") { groupCurrent() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        }
         actionBar.addView(View(context), LayoutParams(0, 1, 1f))
         actionBar.addView(TextView(context).apply {
             text = "+ New tab"; textSize = 14f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0)
@@ -284,5 +388,5 @@ class MobileTabGrid(
         mode = GridMode.GROUPS; render()
     }
 
-    private companion object { const val COLS = 2 }
+    private companion object { const val COLS = 2; const val LIST_MAX_DP = 640; const val TIGHT_DP = 430 }
 }

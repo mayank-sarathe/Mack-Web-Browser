@@ -52,6 +52,9 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
         if (reason.name in shown) return false
         prefs.edit { putString(PrefKeys.TAB_LAYOUT_HINTS, (shown + reason.name).joinToString(",")) }; return true
     }
+    /** The phone's tab switcher: thumbnails (Cards) or the side panel's list (List). Remembered; it has nothing to do with the landscape tab layout. */
+    var phoneTabView: io.github.mackweb.browser.engine.PhoneTabView = io.github.mackweb.browser.engine.PhoneTabView.parse(prefs.getString(PrefKeys.PHONE_TAB_VIEW, null))
+        set(v) { if (field == v) return; field = v; prefs.edit { putString(PrefKeys.PHONE_TAB_VIEW, v.name) } }
     /** Top strip, expanded, 240 dp: what "Reset appearance" and "Reset width" go back to. */
     fun resetTabLayout() { tabLayout = TabBarPosition.TOP; tabPanelMode = TabPanelMode.EXPANDED; tabPanelWidthDp = TabLayoutPolicy.DEFAULT_WIDTH_DP }
     var bookmarksBar: io.github.mackweb.browser.engine.BookmarksBarMode = io.github.mackweb.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == prefs.getString(PrefKeys.BOOKMARKS_BAR, null) } ?: io.github.mackweb.browser.engine.BookmarksBarMode.ALWAYS

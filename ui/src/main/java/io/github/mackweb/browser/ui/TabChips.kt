@@ -51,6 +51,8 @@ interface TabActions {
     fun about()
     /** Moves a tab one place: -1 is up in the side panel and towards the start in the strip. */
     fun move(tab: EngineTab, step: Int)
+    /** A dragged tab was dropped on entry [over] of [entries] (its later half when [after]). False when that changes nothing. */
+    fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean
     /** The tab layout menu (top, left, right; expanded, compact, auto-hide), opened from the empty strip, the panel background or its gear. */
     fun layoutMenu(anchor: View)
 }
@@ -156,6 +158,12 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             setOnLongClickListener { tabMenu(tab, this); true }
             setOnContextClickListener { tabMenu(tab, this); true } // mouse right-click
             closeOnMiddleClick(this, tab)
+            // Nothing is drag-only: TalkBack can move a tab too, and hears which tab is the one in use.
+            androidx.core.view.ViewCompat.addAccessibilityAction(this, "Move tab towards the start") { _, _ -> actions.move(tab, -1); true }
+            androidx.core.view.ViewCompat.addAccessibilityAction(this, "Move tab towards the end") { _, _ -> actions.move(tab, 1); true }
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(this, object : androidx.core.view.AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(h: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) { super.onInitializeAccessibilityNodeInfo(h, info); info.isSelected = selected }
+            })
             if (pinned) { setPadding(dp(11), 0, dp(if (audio != null) 8 else 11), 0); contentDescription = "Pinned tab: ${tabLabel(tab)}" }
             layoutParams = LayoutParams(widthPx, dp(style.tabHeightDp)).apply { marginEnd = dp(style.tabGapDp); bottomMargin = dp(style.tabBottomGapDp) }
         }

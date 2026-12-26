@@ -97,6 +97,14 @@ class TabLayoutPrefsTest {
         val l = LayoutPrefs(MapPrefs()); l.tabLayout = TabBarPosition.SIDE_END; l.tabPanelMode = TabPanelMode.AUTO_HIDE; l.tabPanelWidthDp = 380
         l.resetTabLayout(); assertEquals(TabBarPosition.TOP, l.tabLayout); assertEquals(TabPanelMode.EXPANDED, l.tabPanelMode); assertEquals(240, l.tabPanelWidthDp)
     }
+    @Test fun thePhonesCardsOrListChoiceIsRememberedAndLeavesTheLandscapeLayoutAlone() {
+        val p = MapPrefs(); val l = LayoutPrefs(p); l.tabLayout = TabBarPosition.SIDE_END; var heard = 0; l.onChange = { heard++ }
+        assertEquals(io.github.mackweb.browser.engine.PhoneTabView.CARDS, l.phoneTabView)
+        l.phoneTabView = io.github.mackweb.browser.engine.PhoneTabView.LIST
+        assertEquals("LIST", p.map[PrefKeys.PHONE_TAB_VIEW]); assertEquals(io.github.mackweb.browser.engine.PhoneTabView.LIST, LayoutPrefs(p).phoneTabView)
+        assertEquals("turning the tablet upright and back keeps the side the user chose", TabBarPosition.SIDE_END, LayoutPrefs(p).tabLayout)
+        assertEquals("it is not a layout change: no Start Page is redrawn for it", 0, heard)
+    }
     @Test fun anAutomaticLayoutHintIsSaidOncePerReason() {
         val p = MapPrefs(); val l = LayoutPrefs(p)
         assertTrue(l.firstTabLayoutHint(TabLayoutPolicy.Reason.COMPACTED_FOR_PAGE)); assertFalse(l.firstTabLayoutHint(TabLayoutPolicy.Reason.COMPACTED_FOR_PAGE))
@@ -361,7 +369,7 @@ class TabLayoutWiringTest {
     @Test fun aLoadingTabUpdatesItsRowWithoutRebuildingTheStrip() {
         val l = read("BrowserTabListener.kt")
         assertEquals(2, Regex("signals\\.tabChanged\\(tab\\)").findAll(l).count())
-        assertTrue(read("BrowserView.kt").contains("signals.tabChanged = { c.tabBar.renderTab(it) }"))
+        assertTrue("the side panel, and the phone's tab list when it is open", read("BrowserView.kt").contains("signals.tabChanged = { c.tabBar.renderTab(it); c.switcher.tabChanged(it) }"))
         assertTrue(read("TabBarHost.kt").contains("fun renderTab(tab: EngineTab) { docked.renderTab(tab); floating.renderTab(tab) }"))
     }
     @Test fun newTabAndTheFooterNeverScrollAway() {

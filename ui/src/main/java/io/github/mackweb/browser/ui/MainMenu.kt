@@ -105,7 +105,8 @@ class MainMenu(
             "Ctrl+F" to "Find in page", "Ctrl+P" to "Print / Save as PDF", "Ctrl+Shift+S" to "Screenshot", "Ctrl+Alt+P" to "Picture-in-picture", "Ctrl+D" to "Bookmark page", "Ctrl+B" to "Sidebar", "Ctrl+Shift+B" to "Bookmarks bar", "Ctrl+H" to "History", "Ctrl+J" to "Downloads", "Ctrl+K" to "Shields",
             "Ctrl+\\" to "Split view", "Ctrl+Shift+A" to "Tab switcher (side tabs: search tabs)", "Ctrl+Shift+," to "Tabs on top or on the side", "Ctrl+Alt+B" to "Side tab panel: expanded or compact",
             "F6" to "Move between address bar, tabs and page", "Ctrl+Plus / Minus / 0" to "Zoom", "Ctrl+Shift+I" to "Developer tools", "Shift+Esc" to "Task manager",
-            "Ctrl+," to "Settings", "Alt+Left / Right" to "Back / Forward", "Alt+Home" to "Home", "F5, Ctrl+R" to "Reload", "Esc" to "Close panel or full screen")
+            "Ctrl+," to "Settings", "Alt+Left / Right" to "Back / Forward", "Alt+Home" to "Home", "F5, Ctrl+R" to "Reload", "Esc" to "Close panel or full screen") +
+            listOf("Ctrl+Shift+PgUp / PgDn" to "Move the tab one place (or drag it)")
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
         rows.forEach { (k, v) -> col.addView(LinearLayout(context).apply { setPadding(0, dp(5), 0, dp(5))
             addView(kit.text(v, 13.5f, kit.ink), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)); addView(kit.text(k, 12.5f, kit.mute).apply { typeface = android.graphics.Typeface.MONOSPACE }) }) }

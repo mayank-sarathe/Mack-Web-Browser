@@ -108,6 +108,7 @@ class BrowserComponent(
         override fun showInSplit(tab: EngineTab) = split.showInSplit(tab)
         override fun about() = overlays.openAbout()
         override fun move(tab: EngineTab, step: Int) = tabs.move(tab, step)
+        override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
         override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
     }
     val chips = TabChips(context, theme, model, tabActions)
@@ -116,7 +117,7 @@ class BrowserComponent(
     init { overlays.tabLayoutNow = { tabBar.decision } }
     val switcher = TabSwitcher(context, theme, model, chips, thumbs, tabActions) { pages.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels }
 
-    init { switcher.mobile = MobileTabGrid(context, theme, model, chips, thumbs, tabActions, tabs, profileSession, signals) { switcher.hide() } }
+    init { switcher.mobile = MobileTabGrid(context, theme, model, chips, thumbs, tabActions, tabs, profileSession, signals, layoutPrefs) { switcher.hide() } }
 
     // ---- address bar, toolbar, sidebar ----
     val suggestions = OmniboxSuggestionProvider(

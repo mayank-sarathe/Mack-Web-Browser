@@ -103,7 +103,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Second half of construction, after the composition root has closed its cycles. */
     internal fun wire() {
         signals.refreshStrip = { refreshStrip() }
-        signals.tabChanged = { c.tabBar.renderTab(it) }
+        signals.tabChanged = { c.tabBar.renderTab(it); c.switcher.tabChanged(it) }
         signals.sessionChanged = { sessionSaver.touch() }
         signals.refreshToolbar = { force -> refreshToolbar(force) }
         c.badgeSink = { info, fin -> toolbar.setDownloads(info, fin); navBar.setDownloads(info, fin) }
@@ -203,6 +203,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             Command.REOPEN_TAB -> { tabs.reopenClosed(); true }
             Command.DUPLICATE_TAB -> { tab?.let { tabs.duplicate(it) }; true }
             Command.PIN_TAB -> { tab?.let { tabs.togglePin(it) }; true }
+            Command.MOVE_TAB_BACK -> { tab?.let { tabs.move(it, -1) }; true }
+            Command.MOVE_TAB_FORWARD -> { tab?.let { tabs.move(it, 1) }; true }
             Command.MUTE_TAB -> { tab?.let { tabs.toggleMute(it) }; true }
             Command.CONTEXT_MENU -> { if (!c.tabBar.menuForFocus()) tab?.requestContextMenuAtLastPoint(); true }
             Command.NEW_PRIVATE_TAB -> { tabs.openTab(null, private = true); true }
@@ -297,6 +299,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (c.tabBar.onEscape()) return true // clears the tab filter, then closes the panel over the page, then hands the focus back to the page
         if (overlays.closeTop()) return true
         if (overlays.settings.onBack()) return true
+        if (c.switcher.onEscape()) return true // a row being dragged in the phone's tab list goes back first
         if (c.switcher.isVisible) { c.switcher.hide(); return true }
         if (c.sidebar.isVisible) { c.sidebar.hide(); return true }
         if (c.findBar.isVisible) { c.findBar.close(); return true }
@@ -517,7 +520,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun refreshStrip() {
         sessionSaver.touch()
         toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
-        c.tabBar.render(width)
+        c.tabBar.render(width); c.switcher.tabsChanged() // the phone's tab list is open: it follows the change too
         // Split view opened or closed: the page now has to keep 800 dp instead of 600 (or the reverse), so the tab panel is laid out again.
         if ((model.split != null) != appliedSplit && layout != null) post { applyLayout() }
     }

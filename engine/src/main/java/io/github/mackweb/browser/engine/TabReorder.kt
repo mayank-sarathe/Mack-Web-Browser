@@ -141,12 +141,19 @@ object TabReorder {
         return Hit(pastEnd, true)
     }
 
-    /** Tiles in a grid: the nearest tile, and the half of it the pointer is on (mirrored when [rtl]). */
+    /**
+     * Tiles in a grid: the nearest tile, and the half of it the pointer is on. Tiles side by side split left and right (mirrored when
+     * [rtl]); tiles in a single column (the rail) split top and bottom.
+     */
     fun hitGrid(boxes: List<Box>, x: Int, y: Int, rtl: Boolean): Hit? {
         val b = boxes.minByOrNull { val cx = (it.left + it.right) / 2 - x; val cy = (it.top + it.bottom) / 2 - y; cx.toLong() * cx + cy.toLong() * cy } ?: return null
+        if (oneColumn(boxes)) return Hit(b.index, y >= (b.top + b.bottom) / 2)
         val pastCentre = x >= (b.left + b.right) / 2
         return Hit(b.index, pastCentre != rtl)
     }
+
+    /** More than one tile and all of them under each other. */
+    fun oneColumn(boxes: List<Box>): Boolean = boxes.size > 1 && boxes.all { it.left == boxes[0].left }
 
     /**
      * How far the list scrolls in one frame while a tab is held near an end of what is visible: nothing in the middle, faster the closer

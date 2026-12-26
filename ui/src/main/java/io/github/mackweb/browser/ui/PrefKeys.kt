@@ -30,6 +30,8 @@ internal object PrefKeys {
     const val TAB_LAYOUT_LAST_SIDE = "tab_layout_last_side"
     /** Names of the automatic-layout hints already shown once ("Tabs compacted to keep the page wide"). */
     const val TAB_LAYOUT_HINTS = "tab_layout_hints_shown"
+    /** How the phone's tab switcher shows the tabs: CARDS or LIST ([io.github.mackweb.browser.engine.PhoneTabView]). */
+    const val PHONE_TAB_VIEW = "phone_tab_view"
     const val BOOKMARKS_BAR = "bookmarks_bar"
     const val ADDRESS_BAR = "address_bar_position"
     const val DOCK_CLEARANCE = "dock_clearance"

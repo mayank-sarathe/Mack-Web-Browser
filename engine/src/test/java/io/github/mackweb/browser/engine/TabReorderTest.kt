@@ -189,6 +189,12 @@ class TabReorderTest {
         assertEquals(TabReorder.Hit(2, true), TabReorder.hitGrid(b, 30, 80, false)); assertEquals(TabReorder.Hit(1, true), TabReorder.hitGrid(b, 55, 10, true))
     }
 
+    @Test fun tilesInOneColumnSplitTopAndBottom() {
+        val b = listOf(TabReorder.Box(0, 4, 0, 52, 48), TabReorder.Box(1, 4, 54, 52, 102))
+        assertTrue(TabReorder.oneColumn(b)); assertFalse(TabReorder.oneColumn(b.take(1)))
+        assertEquals(TabReorder.Hit(1, false), TabReorder.hitGrid(b, 50, 60, false)); assertEquals(TabReorder.Hit(1, true), TabReorder.hitGrid(b, 6, 95, true))
+    }
+
     // ---- scrolling while holding a tab ----
     @Test fun theListDoesNotScrollWhileThePointerIsInTheMiddle() = assertEquals(0, TabReorder.edgeScroll(300, 0, 600, 48, 24))
     @Test fun itScrollsFasterTheCloserThePointerIsToAnEdge() {

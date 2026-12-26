@@ -457,7 +457,7 @@ html.mdx-phone #mdxPanel .mdx-bm-foot { order: 2; padding-bottom: 0; }
 .mdx-row .mdx-seg { background: var(--surface); }
 .mdx-grp > .mdx-row + .mdx-row, .mdx-grp > .mdx-rw + .mdx-row, .mdx-grp > .mdx-row + .mdx-rw { border-top: 1px solid color-mix(in srgb, var(--outlineStrong) 32%, transparent); }
 .mdx-rw input[type="text"] { flex: 1 1 120px; min-width: 0; height: 40px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); padding: 0 12px; font: inherit; font-size: 14px; }
-#mdxPanel #menuBar { display: block !important; position: static; inset: auto; width: auto; height: auto; background: transparent; z-index: auto; opacity: 1; visibility: visible; backdrop-filter: none; }
+#mdxPanel #menuBar { display: block !important; position: static; inset: auto; width: auto; height: auto; background: transparent; z-index: auto; opacity: 1; visibility: visible; }
 #mdxPanel #menuBar .menuCont { display: block; position: static; inset: auto; width: auto !important; height: auto !important; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none !important; scale: 1 !important; opacity: 1; animation: none; overflow: visible; }
 #mdxPanel #menuBar .menuCont .topRounder, #mdxPanel #menuBar .topDiv { display: none; }
 #mdxPanel #menuBar .optCont { position: static; height: auto !important; overflow: visible; padding: 0; margin: 0; width: auto; opacity: 1 !important; transform: none !important; }

@@ -1,3 +1,12 @@
+> **Current state (2.0.7 design):** the Mack layer was rebuilt on the approved Material You design. `my-mackdex.css` holds the colour tokens
+> and the layout (it answers to the page's own size through `html.mdx-wide | mdx-col | mdx-phone`, set from the canvas, with no width media
+> queries); `scripts/my-mackdex.js` draws the Shields / Turbo / sharing trio (one component, Compact and Expanded, one ribbon), six labelled
+> corner buttons and one panel shell (`#mdxPanel`: an inset side panel on tablets, a two-stop sheet on phones) that the upstream To-Do,
+> Bookmarks, Apps, AI tools and menu containers are moved into. State comes in the `my` message (`MyState.kt`); new fields `trio`, `clock`,
+> `shieldDays`, `share`, `tour`. Dark is still drawn by the upstream invert filter by default (the tokens are written "before the invert");
+> true Dark stage 1 is a preview switch in Customize > More options. Stage 2 (deleting the invert block in `style.css`) is not done.
+> The paragraph below describes the page before that.
+
 > **Current state (Final audit Part C):** this file is the historical gap analysis. The Material You page is now the vendored upstream
 > (prem-k-r/MaterialYouNewTab, GPL-3.0) in `ui/src/main/assets/material-you/`, with a thin MackDex layer in `my-mackdex.css` / `scripts/my-mackdex.js`
 > (compact Shields capsule + scalloped seal, Join pill and MDX IPC chip, circular Meetings row, centred shortcuts dock, search-engine picker, portrait

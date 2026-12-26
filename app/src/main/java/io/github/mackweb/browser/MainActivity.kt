@@ -20,6 +20,7 @@ import io.github.mackweb.browser.userscripts.UserscriptStore
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.mackweb.browser.ui.BrowserHost
+import io.github.mackweb.browser.ui.GpuWatch
 import io.github.mackweb.browser.ui.BrowserComponent
 import io.github.mackweb.browser.ui.BrowserView
 
@@ -122,7 +123,14 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     override fun onPause() { browser.onPause(isInPictureInPictureMode); super.onPause() }
     override fun onStop() { browser.onStop(); super.onStop() }
     override fun onResume() { super.onResume(); browser.onResume() }
-    override fun onDestroy() { browser.destroy(); super.onDestroy() }
+    override fun onStart() { super.onStart(); GpuWatch.listen { browser.offerGraphicsRestart(::restartProcess) } }
+    override fun onDestroy() { GpuWatch.listen(null); browser.destroy(); super.onDestroy() }
+
+    /** A new process is the only way back from a failed graphics driver: the WebView's GPU thread lives in this one. */
+    private fun restartProcess() {
+        startActivity(Intent.makeRestartActivityTask(componentName))
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
 
     private companion object { const val TAG = "MackWebBrowser"; const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT" }
 }

@@ -257,6 +257,19 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         }
     }
 
+    private var graphicsDialog: android.app.Dialog? = null
+
+    /**
+     * The graphics driver failed and no page can be drawn again in this process (see [io.github.mackweb.browser.engine.GpuFaultDetector]).
+     * Says so and, if the user agrees, saves the tabs and calls [restart]. Never restarts by itself: a restart loses what was typed into pages.
+     */
+    fun offerGraphicsRestart(restart: () -> Unit) {
+        if (graphicsDialog?.isShowing == true) return
+        graphicsDialog = StyledDialog.show(context, c.theme.kit, "Pages stopped drawing",
+            "The tablet's graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.",
+            positive = "Restart Mack", negative = "Not now") { onStop(); restart() }
+    }
+
     fun destroy() { c.share.stop(); c.avatars.close(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
 
     fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }

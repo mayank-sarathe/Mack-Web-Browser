@@ -17,6 +17,7 @@
   <a href="https://discord.gg/jEbw6UYEkN"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DISCORD&message=JOIN&color=5865F2&logo=discord&logoColor=white" alt="Join the Dynamic Mack Discord"></a>
   <a href="https://www.instagram.com/dynamic_mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=INSTAGRAM&message=FOLLOW&color=E4405F&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
   <a href="#support-mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SUPPORT&message=MACK&color=FF3B30&logo=githubsponsors&logoColor=white" alt="Support Mack"></a>
+  <a href="https://github.com/sponsors/mayank-sarathe"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SPONSOR&message=ON+GITHUB&color=EA4AAA&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
 </p>
 
 <p align="center">
@@ -316,9 +317,8 @@ Mack is free, open source and has no ads, no account and no tracking, so there i
 - 📣 **Tell a friend**, post your setup, or show Mack on a monitor. Screenshots are very welcome.
 - 🧪 **Test it on your device** (any brand) and report what works and what does not. That helps more than you would think.
 - 🔔 **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) for releases and progress.
-- 💖 **Sponsor or donate.** Donations pay for test devices and the time to keep Mack free. They are always optional and never unlock anything. **A donation page is being set up, and when it is live it will appear here and as a badge at the top of this page.** Until then, a star and a shared link are the best gifts.
+- **Donate.** [Sponsor me on GitHub](https://github.com/sponsors/mayank-sarathe), once or monthly. It is always optional and never unlocks anything. The button inside Mack will follow in a later build.
 
-<!-- DONATE: when a donation page exists, add its badge next to SUPPORT at the top and a bullet above, and set DONATE_URL in ui/.../AboutPage.kt so the in-app Sponsor row appears. -->
 
 ## About the developer
 

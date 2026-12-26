@@ -44,7 +44,10 @@ data class LayoutState(
         get() = if (io.github.mackweb.browser.engine.OrientationModePolicy.mobileChrome(widthDp, heightDp, lock, fromMackDex)) ChromeMode.TOUCH else ChromeMode.DESKTOP
 
     /** Two pages side by side: only in desktop chrome, wider than tall, and each pane keeps at least 3/4 of the window height in width. */
-    val canSplit: Boolean get() = mode == ChromeMode.DESKTOP && aspect >= 1.2f && widthDp / 2f >= heightDp * 0.75f
+    val canSplit: Boolean get() = canSplitAt(widthDp)
+
+    /** The same rule for a page area of [pageWidthDp]: what is left of the window beside a side tab panel. */
+    fun canSplitAt(pageWidthDp: Float): Boolean = mode == ChromeMode.DESKTOP && heightDp > 0f && pageWidthDp / heightDp >= 1.2f && pageWidthDp / 2f >= heightDp * 0.75f
 }
 
 object LayoutResolver {

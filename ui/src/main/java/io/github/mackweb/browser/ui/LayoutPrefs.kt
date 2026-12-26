@@ -2,8 +2,12 @@ package io.github.mackweb.browser.ui
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import io.github.mackweb.browser.engine.TabBarPosition
+import io.github.mackweb.browser.engine.TabLayoutMigration
+import io.github.mackweb.browser.engine.TabLayoutPolicy
+import io.github.mackweb.browser.engine.TabPanelMode
 
-/** The layout choices the user makes in Settings (chrome mode, layout style, vertical tabs). Each setter saves at once. */
+/** The layout choices the user makes in Settings (layout style, tab layout, bars). Each setter saves at once. */
 class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Called after any setter, so every view of these choices (Settings, the New Tab Customize drawer) can redraw from the one store. */
     var onChange: () -> Unit = {}
@@ -12,8 +16,44 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
 
     var styleChoice: LayoutStyle = LayoutStyle.parse(prefs.getString(PrefKeys.STYLE, null))
         set(v) { field = v; prefs.edit { putString(PrefKeys.STYLE, v.name) }; onChange() }
-    var verticalTabs: Boolean = prefs.getBoolean(PrefKeys.VTABS, false)
-        set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTABS, v) } }
+
+    // The old "Vertical tabs" switch becomes the tab layout, once: whoever had the rail keeps it on the same edge, collapsed or not.
+    init {
+        val had = prefs.contains(PrefKeys.LEGACY_VTABS) || prefs.contains(PrefKeys.LEGACY_VTAB_COLLAPSED)
+        val m = TabLayoutMigration.fromLegacy(prefs.getString(PrefKeys.TAB_LAYOUT, null), had, prefs.getBoolean(PrefKeys.LEGACY_VTABS, false), prefs.getBoolean(PrefKeys.LEGACY_VTAB_COLLAPSED, false))
+        if (m != null || had) prefs.edit {
+            if (m != null) { putString(PrefKeys.TAB_LAYOUT, m.position.name); putString(PrefKeys.TAB_PANEL_MODE, m.mode.name); putInt(PrefKeys.TAB_PANEL_WIDTH, m.widthDp) }
+            remove(PrefKeys.LEGACY_VTABS); remove(PrefKeys.LEGACY_VTAB_COLLAPSED)
+        }
+    }
+
+    /** Where the tabs are: the top strip, or a panel on the start or end edge. What the window really gets is decided by [TabLayoutPolicy]. */
+    var tabLayout: TabBarPosition = TabBarPosition.parse(prefs.getString(PrefKeys.TAB_LAYOUT, null))
+        set(v) {
+            if (field == v) return
+            field = v; if (v.isSide) tabLayoutLastSide = v
+            prefs.edit { putString(PrefKeys.TAB_LAYOUT, v.name); putString(PrefKeys.TAB_LAYOUT_LAST_SIDE, tabLayoutLastSide.name) }; onChange()
+        }
+    /** The side panel's behaviour. Kept while the tabs are on top, so going back to the side returns to it. */
+    var tabPanelMode: TabPanelMode = TabPanelMode.parse(prefs.getString(PrefKeys.TAB_PANEL_MODE, null))
+        set(v) { if (field == v) return; field = v; prefs.edit { putString(PrefKeys.TAB_PANEL_MODE, v.name) }; onChange() }
+    /** The expanded panel's width in dp, always inside 200..400. */
+    var tabPanelWidthDp: Int = prefs.getInt(PrefKeys.TAB_PANEL_WIDTH, TabLayoutPolicy.DEFAULT_WIDTH_DP).coerceIn(TabLayoutPolicy.MIN_WIDTH_DP, TabLayoutPolicy.MAX_WIDTH_DP)
+        set(v) { val w = v.coerceIn(TabLayoutPolicy.MIN_WIDTH_DP, TabLayoutPolicy.MAX_WIDTH_DP); if (field == w) return; field = w; prefs.edit { putInt(PrefKeys.TAB_PANEL_WIDTH, w) }; onChange() }
+    /** A compact or hidden panel opens over the page when the mouse pointer rests on it. Touch never triggers it. */
+    var tabPanelHoverOpen: Boolean = prefs.getBoolean(PrefKeys.TAB_PANEL_HOVER, true)
+        set(v) { if (field == v) return; field = v; prefs.edit { putBoolean(PrefKeys.TAB_PANEL_HOVER, v) }; onChange() }
+    /** The side used last; the top-or-side shortcut and the menu row go back to it. */
+    var tabLayoutLastSide: TabBarPosition = TabBarPosition.parseSide(prefs.getString(PrefKeys.TAB_LAYOUT_LAST_SIDE, null) ?: prefs.getString(PrefKeys.TAB_LAYOUT, null))
+        private set
+    /** True the first time [reason] is asked about, false ever after: the "Tabs compacted to keep the page wide" hint is said once. */
+    fun firstTabLayoutHint(reason: TabLayoutPolicy.Reason): Boolean {
+        val shown = prefs.getString(PrefKeys.TAB_LAYOUT_HINTS, "").orEmpty().split(',').filter { it.isNotEmpty() }
+        if (reason.name in shown) return false
+        prefs.edit { putString(PrefKeys.TAB_LAYOUT_HINTS, (shown + reason.name).joinToString(",")) }; return true
+    }
+    /** Top strip, expanded, 240 dp: what "Reset appearance" and "Reset width" go back to. */
+    fun resetTabLayout() { tabLayout = TabBarPosition.TOP; tabPanelMode = TabPanelMode.EXPANDED; tabPanelWidthDp = TabLayoutPolicy.DEFAULT_WIDTH_DP }
     var bookmarksBar: io.github.mackweb.browser.engine.BookmarksBarMode = io.github.mackweb.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == prefs.getString(PrefKeys.BOOKMARKS_BAR, null) } ?: io.github.mackweb.browser.engine.BookmarksBarMode.ALWAYS
         set(v) { field = v; prefs.edit { putString(PrefKeys.BOOKMARKS_BAR, v.name) }; onChange() }
     /** Where the phone (Touch) layout puts the address bar. Desktop chrome ignores it. */
@@ -36,6 +76,4 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
         set(v) { if (field == v) return; field = v; prefs.edit { putBoolean(PrefKeys.MATERIAL_YOU_START, v) }; onStartPageChange() }
     /** Called when [materialYou] really changed, so every open Start Page can load the other layout. */
     var onStartPageChange: () -> Unit = {}
-    var vtabCollapsed: Boolean = prefs.getBoolean(PrefKeys.VTAB_COLLAPSED, false)
-        set(v) { field = v; prefs.edit { putBoolean(PrefKeys.VTAB_COLLAPSED, v) } }
 }

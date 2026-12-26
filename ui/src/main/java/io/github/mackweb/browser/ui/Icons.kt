@@ -34,6 +34,10 @@ class PathIcon(private val paths: List<Path>, color: Int) : Drawable() {
 object Icons {
     private val data = mapOf(
         "tab" to "M4 6h16v13H4z M4 10h16 M12 13v3 M10.5 14.5h3",
+        "moon" to "M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z",
+        "plus" to "M12 5v14 M5 12h14",
+        "chevronsLeft" to "M11.5 7l-5 5 5 5 M18 7l-5 5 5 5", "chevronsRight" to "M6 7l5 5-5 5 M12.5 7l5 5-5 5",
+        "tabsTop" to "M4 5h16v14H4z M4 9.5h16 M8 5v4.5 M12 5v4.5", "tabsSide" to "M4 5h16v14H4z M9.5 5v14 M4 9h5.5 M4 13h5.5",
         "pencil" to "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
         "private" to "M3 12c2-5 16-5 18 0 M7 14.5a2.5 2.5 0 1 0 0 .01 M17 14.5a2.5 2.5 0 1 0 0 .01 M9.5 14.5h5",
         "zoomOut" to "M6 12h12", "zoomIn" to "M6 12h12 M12 6v12",

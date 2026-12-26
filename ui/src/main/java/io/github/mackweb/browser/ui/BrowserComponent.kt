@@ -107,10 +107,13 @@ class BrowserComponent(
         override fun hasClosed() = !tabs.closed.of(profiles.activeId).isEmpty()
         override fun showInSplit(tab: EngineTab) = split.showInSplit(tab)
         override fun about() = overlays.openAbout()
+        override fun move(tab: EngineTab, step: Int) = tabs.move(tab, step)
+        override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
     }
     val chips = TabChips(context, theme, model, tabActions)
-    val strip = TabStripView(context, theme, model, chips, tabActions)
-    val verticalTabs = VerticalTabsView(context, theme, model, chips, tabActions, layoutPrefs)
+    /** The top strip and the side panel, and the one place that knows which of them this window shows. */
+    val tabBar: TabBarHost = TabBarHost(context, theme, model, chips, tabActions, layoutPrefs, signals) { overlays.openSettings(SettingsPage.Section.APPEARANCE) }
+    init { overlays.tabLayoutNow = { tabBar.decision } }
     val switcher = TabSwitcher(context, theme, model, chips, thumbs, tabActions) { pages.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels }
 
     init { switcher.mobile = MobileTabGrid(context, theme, model, chips, thumbs, tabActions, tabs, profileSession, signals) { switcher.hide() } }
@@ -179,6 +182,7 @@ class BrowserComponent(
             { fromMackDex }, { page, section -> internal.open(page, section) }, { tabs.openTab(it) })
     }
     init { newTab.chips = { startChips.stateJson() } }
+    init { newTab.tabLayoutNow = { tabBar.decision } }
     private val projectsManager = io.github.mackweb.browser.shields.ProjectsManager.of(context)
     init {
         newTab.projects = { projectsManager.current() }

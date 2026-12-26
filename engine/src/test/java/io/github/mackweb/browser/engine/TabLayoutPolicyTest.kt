@@ -256,7 +256,7 @@ class TabPanelListTest {
         assertFalse(TabPanelList.showsSearch(1, false, "")); assertFalse(TabPanelList.showsSearch(8, false, "")); assertTrue(TabPanelList.showsSearch(9, false, ""))
         assertTrue(TabPanelList.showsSearch(1, true, "")); assertTrue("a filter in use is never hidden", TabPanelList.showsSearch(2, false, "a"))
     }
-    @Test fun theCountShowsTheLimit() { assertEquals("7 of 12 tabs", TabPanelList.countLabel(7, 12)); assertEquals("1 of 12 tabs", TabPanelList.countLabel(1, 12)); assertEquals("12 of 12 tabs", TabPanelList.countLabel(12, 12)) }
+    @Test fun theCountShowsTheLimit() { assertEquals("7 of 12 tabs", TabPanelList.countLabel(7, 12)); assertEquals("1 of 12 tabs", TabPanelList.countLabel(1, 12)); assertEquals("12 of 12 tabs", TabPanelList.countLabel(12, 12)); assertEquals("a mack:// page opened past the limit", "13 tabs", TabPanelList.countLabel(13, 12)) }
 }
 
 class TabListNavTest {

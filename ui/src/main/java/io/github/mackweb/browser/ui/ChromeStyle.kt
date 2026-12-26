@@ -135,6 +135,60 @@ class ChromeStyle(
         }
     }
 
+    // ---- the side tab panel: its own row shape per look, never the horizontal tab's (no shoulders, no bottom bar, no overlap) ----
+
+    /** Space between two side rows. Never negative: [tabGapDp] is -10 in ChromeOS so the strip's shoulders overlap, which made rows collide. */
+    val sideGapDp: Int get() = if (kind == LayoutStyle.WIN10) 0 else 2
+    /** macOS 10, Windows 11 6, Windows 10 square, ChromeOS a full pill. */
+    val sideRowRadiusDp: Float get() = when (kind) { LayoutStyle.MACOS -> 10f; LayoutStyle.WIN11 -> 6f; LayoutStyle.WIN10 -> 0f; else -> 24f }
+    /** The panel's fill: the strip tone, so the panel reads as chrome and the page stands clear of it. */
+    val sidePanelBg: Int get() = stripBg
+    /** ChromeOS has no line between panel and page: the tone change is the edge. */
+    val sidePanelLine: Boolean get() = kind != LayoutStyle.CHROMEOS
+    private val sideSelectedFill: Int get() = if (kind == LayoutStyle.CHROMEOS) androidx.core.graphics.ColorUtils.blendARGB(stripBg, accent, if (dark) .30f else .20f) else tabSelected
+    private val sideHoverFill: Int get() = (ink and 0x00FFFFFF) or (if (dark) 0x14000000 else 0x0F000000)
+
+    /**
+     * One row of the side tab panel, with its hover, keyboard-focus (2 dp accent ring) and pressed states.
+     * macOS: rounded fill with a hairline. Windows 11: fill plus a 3 dp accent bar on the start edge (its bottom bar turned on its side).
+     * Windows 10: square, a 1 dp line under every row, accent stripe down the start edge. ChromeOS: a tonal pill, no outline.
+     */
+    fun sideTab(v: View, selected: Boolean): Drawable = sideSurface(v, if (selected) sideSelectedFill else Color.TRANSPARENT, sideRowRadiusDp,
+        outline = selected && kind == LayoutStyle.MACOS, accentBar = selected && (kind == LayoutStyle.WIN11 || kind == LayoutStyle.WIN10), underline = kind == LayoutStyle.WIN10)
+
+    /** A pinned tab's tile in the panel's grid: a tonal square, ringed in the accent when it is the tab in use. */
+    fun sideTile(v: View, selected: Boolean): Drawable = sideSurface(v, if (selected) sideSelectedFill else pill, minOf(sideRowRadiusDp, 12f), ring = selected)
+
+    /** A quiet control in the panel (New tab, the footer buttons, a group header): nothing until hovered, focused or pressed. */
+    fun sideControl(v: View, radiusDp: Float = sideRowRadiusDp): Drawable = sideSurface(v, Color.TRANSPARENT, radiusDp)
+
+    private fun sideSurface(v: View, fill: Int, radiusDp: Float, outline: Boolean = false, accentBar: Boolean = false, underline: Boolean = false, ring: Boolean = false): Drawable {
+        val r = px(v, radiusDp)
+        fun body(hover: Boolean, focus: Boolean): Drawable {
+            val base = GradientDrawable().apply {
+                cornerRadius = r
+                setColor(if (hover && fill == Color.TRANSPARENT) sideHoverFill else if (hover) androidx.core.graphics.ColorUtils.compositeColors(sideHoverFill, fill) else fill)
+                if (focus || ring) setStroke(px(v, 2f).toInt().coerceAtLeast(2), accent) else if (outline) setStroke(hair(v), hairline)
+            }
+            if (!accentBar && !underline) return base
+            val layers = arrayListOf<Drawable>(base)
+            if (underline) layers += GradientDrawable().apply { setColor(hairline) }
+            if (accentBar) layers += GradientDrawable().apply { setColor(accent); cornerRadius = px(v, if (kind == LayoutStyle.WIN10) 0f else 2f) }
+            return LayerDrawable(layers.toTypedArray()).also { ld ->
+                var i = 1
+                if (underline) { ld.setLayerGravity(i, Gravity.BOTTOM); ld.setLayerHeight(i, hair(v)); i++ }
+                if (accentBar) { ld.setLayerGravity(i, Gravity.START); ld.setLayerWidth(i, px(v, 3f).toInt().coerceAtLeast(2)); if (kind != LayoutStyle.WIN10) ld.setLayerInset(i, 0, px(v, 8f).toInt(), 0, px(v, 8f).toInt()) }
+            }
+        }
+        val states = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), body(hover = false, focus = true))
+            addState(intArrayOf(android.R.attr.state_hovered), body(hover = true, focus = false))
+            addState(intArrayOf(), body(hover = false, focus = false))
+        }
+        val mask = GradientDrawable().apply { cornerRadius = r; setColor(Color.WHITE) }
+        return android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((ink and 0x00FFFFFF) or 0x1F000000), states, mask)
+    }
+
     /** Extra start padding a tab needs so its content clears the curved shoulders. */
     /**
      * This style in a chosen colour theme: the accent is replaced and the surfaces take a soft wash of the palette's tint, in Light and in

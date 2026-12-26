@@ -49,7 +49,16 @@ interface SettingsHost {
     var styleChoice: LayoutStyle
     var materialYou: Boolean
     var addressBar: io.github.mackweb.browser.engine.AddressBarPosition
-    var verticalTabs: Boolean
+    /** The saved tab layout: top strip, or a panel on the start or end edge. */
+    var tabLayout: io.github.mackweb.browser.engine.TabBarPosition
+    var tabPanelMode: io.github.mackweb.browser.engine.TabPanelMode
+    var tabPanelHoverOpen: Boolean
+    val tabPanelWidthDp: Int
+    fun resetTabPanelWidth()
+    /** Why this window does not show the saved tab layout right now ("Side tabs need a wider window..."), or null when it does. */
+    val tabLayoutNote: String?
+    /** Right-to-left layout: the side labels swap so "Left" is always the left of the screen. */
+    val rtl: Boolean
     var dockClearance: io.github.mackweb.browser.engine.DockClearance
     var hideSystemBars: Boolean
     var bookmarksBar: io.github.mackweb.browser.engine.BookmarksBarMode
@@ -427,6 +436,24 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text("Matches your MackDex desktop layout: macOS, Windows 11, Windows 10 or ChromeOS. Automatic follows MackDex when it launches the browser.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("tab layout tabs top strip side panel sidebar tabs vertical tabs left right expanded compact auto-hide autohide tab bar") {
+                val positions = io.github.mackweb.browser.engine.TabBarPosition.entries; val modes = io.github.mackweb.browser.engine.TabPanelMode.entries
+                val seg = kit.segmented(positions.map { it.label(host.rtl) }, host.tabLayout.ordinal) { host.tabLayout = positions[it]; refresh() }
+                if (host.touchChrome) { seg.alpha = 0.4f; seg.isEnabled = false; disableTree(seg) }   // the phone layout has no tab bar: shown, but inert
+                block("Tab layout", seg).also { b ->
+                    b.addView(kit.text("Where your tabs are. Top strip is what most browsers do and suits a few tabs. Left and Right list them beside the page with full titles and groups, which suits many tabs.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    // The browser never changes the saved choice; when this window cannot show it, it says so here.
+                    host.tabLayoutNote?.let { b.addView(kit.text(it, 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) }) }
+                    if (host.tabLayout.isSide && !host.touchChrome) {
+                        b.addView(kit.text("Side panel", 13f, kit.ink, true).apply { setPadding(0, kit.dp(14), 0, kit.dp(8)) })
+                        b.addView(kit.segmented(modes.map { it.label }, host.tabPanelMode.ordinal) { host.tabPanelMode = modes[it]; refresh() })
+                        b.addView(kit.text(host.tabPanelMode.hint + " Ctrl+Alt+B switches between Expanded and Compact.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                        b.addView(kit.toggleRow("Open when the pointer rests on it", "With a mouse, a compact or hidden panel opens over the page. Touch never triggers it.", host.tabPanelHoverOpen, { host.tabPanelHoverOpen = it }).apply { setPadding(0, kit.dp(8), 0, 0) })
+                        b.addView(kit.row(null, "Panel width", "${host.tabPanelWidthDp} dp. Drag the panel's inner edge to change it.", kit.smallButton("Reset width") { host.resetTabPanelWidth(); refresh() }).apply { setPadding(0, kit.dp(4), 0, 0) })
+                    }
+                    b.addView(kit.text("Also in the menu (Tabs on the side, Ctrl+Shift+,) and by right-clicking or long-pressing the tab bar.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
             Entry("address bar position bottom top phone touch thumb") {
                 val seg = kit.segmented(io.github.mackweb.browser.engine.AddressBarPosition.entries.map { it.label }, host.addressBar.ordinal) { host.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.entries[it] }
                 if (!host.touchChrome) { seg.alpha = 0.4f; seg.isEnabled = false; disableTree(seg) }   // greyed out and inert in the desktop layout
@@ -449,7 +476,6 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 }
             },
             Entry("full screen hide system navigation buttons status bar immersive") { kit.toggleRow("Full-screen", "Hide Android's navigation buttons and status bar. Swipe from the screen edge to show them for a moment.", host.hideSystemBars, { host.hideSystemBars = it }, kit.icon("fullscreen", kit.mute)) },
-            Entry("vertical tabs") { kit.toggleRow("Vertical tabs", "Tabs down the left side in the desktop layout", host.verticalTabs, { host.verticalTabs = it }, kit.icon("tab", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
             Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Automatic layout: portrait uses mobile sites, landscape desktop sites, switched on each rotation. Your toggle holds until the next rotation or restart.", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },
             Entry("layout readout window size aspect pointer keyboard") {
@@ -482,7 +508,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         Section.RESET -> listOf(
             Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
             Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
-            Entry("reset appearance layout vertical tabs style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, horizontal tabs", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
+            Entry("reset appearance layout vertical tabs side tabs tab layout style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, tabs on top", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },
         )
         Section.ABOUT -> listOf(

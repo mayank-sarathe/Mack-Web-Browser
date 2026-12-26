@@ -218,8 +218,8 @@ object TabPanelList {
 
     fun showsSearch(tabCount: Int, asked: Boolean, query: String): Boolean = asked || query.isNotEmpty() || tabCount > SEARCH_FROM_TABS
 
-    /** "7 of 12 tabs": the count, and the limit so it is seen before it is hit. */
-    fun countLabel(count: Int, limit: Int): String = "$count of $limit tab" + (if (limit == 1) "" else "s")
+    /** "7 of 12 tabs": the count, and the limit so it is seen before it is hit. The browser's own pages may open past the limit; then only the count is honest. */
+    fun countLabel(count: Int, limit: Int): String = if (count > limit) "$count tabs" else "$count of $limit tab" + (if (limit == 1) "" else "s")
 }
 
 /** Arrow-key movement through the panel's stops (tiles, group headers, rows). It stops at the ends and skips nothing. */

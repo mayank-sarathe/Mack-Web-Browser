@@ -17,6 +17,67 @@ import org.json.JSONObject
 import java.io.File
 
 /**
+ * The tab layout over the Start Page bridge, so both Start Pages' Customize panels can show a "Tabs" row and change it.
+ * It is the same [LayoutPrefs] store Settings, the menu and the tab bar's right-click menu write, and it applies at once.
+ *
+ * **Page to browser** (sent like `style:` and `abar:`, through the home bridge):
+ * - `tabs:TOP` | `tabs:SIDE_START` | `tabs:SIDE_END`: where the tabs are. Start is the left edge, except in a right-to-left language.
+ * - `tabmode:EXPANDED` | `tabmode:COMPACT` | `tabmode:AUTO_HIDE`: how the side panel behaves.
+ * - `tabhover:on` | `tabhover:off`: a compact or hidden panel opens when the mouse pointer rests on it.
+ * - `tabwidth:reset`: the panel's width goes back to 240 dp.
+ * Names are matched whatever the case; anything else is ignored (the message is still answered with the unchanged state).
+ *
+ * **Browser to page**: the object `tabs` inside the `newtab` state message and inside the Material You `my` message:
+ * ```
+ * "tabs": {
+ *   "position": "SIDE_START", "mode": "EXPANDED", "width": 240, "hover": true,   // the saved choice
+ *   "available": true,            // false in the phone layout, where there is no tab bar: grey the row out
+ *   "shown": { "position": "SIDE_START", "mode": "COMPACT", "width": 56 },        // what this window really shows
+ *   "note": "Tabs compacted to keep the page wide.",                              // why shown differs from the choice, or null
+ *   "labels": { "TOP": "Top strip", "SIDE_START": "Left", "SIDE_END": "Right" },  // already swapped for right-to-left
+ *   "modes": { "EXPANDED": "Expanded", "COMPACT": "Compact", "AUTO_HIDE": "Auto-hide" }
+ * }
+ * ```
+ * It is sent again whenever the choice or the window's answer to it changes, so a page never has to ask.
+ */
+object TabLayoutBridge {
+    const val POSITION = "tabs:"
+    const val MODE = "tabmode:"
+    const val HOVER = "tabhover:"
+    const val WIDTH_RESET = "tabwidth:reset"
+    /** The key of the state object in the `newtab` and `my` messages. */
+    const val STATE_KEY = "tabs"
+
+    /** True when [message] is one of the tab layout messages (handled or not). */
+    fun owns(message: String) = message.startsWith(POSITION) || message.startsWith(MODE) || message.startsWith(HOVER) || message == WIDTH_RESET
+
+    /** Applies [message] to [prefs]. True when a saved value really changed. */
+    fun apply(message: String, prefs: LayoutPrefs): Boolean {
+        fun <T : Enum<T>> pick(all: List<T>, name: String) = all.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        val before = listOf(prefs.tabLayout, prefs.tabPanelMode, prefs.tabPanelHoverOpen, prefs.tabPanelWidthDp)
+        when {
+            message.startsWith(POSITION) -> pick(io.github.mackweb.browser.engine.TabBarPosition.entries, message.removePrefix(POSITION))?.let { prefs.tabLayout = it }
+            message.startsWith(MODE) -> pick(io.github.mackweb.browser.engine.TabPanelMode.entries, message.removePrefix(MODE))?.let { prefs.tabPanelMode = it }
+            message.startsWith(HOVER) -> when (message.removePrefix(HOVER).trim().lowercase()) { "on" -> prefs.tabPanelHoverOpen = true; "off" -> prefs.tabPanelHoverOpen = false }
+            message == WIDTH_RESET -> prefs.tabPanelWidthDp = io.github.mackweb.browser.engine.TabLayoutPolicy.DEFAULT_WIDTH_DP
+        }
+        return before != listOf(prefs.tabLayout, prefs.tabPanelMode, prefs.tabPanelHoverOpen, prefs.tabPanelWidthDp)
+    }
+
+    /** The `tabs` state object. [now] is what the window shows; null before the first layout pass (then the choice is reported as shown). */
+    fun json(prefs: LayoutPrefs, now: io.github.mackweb.browser.engine.TabLayoutPolicy.Decision?, touch: Boolean, rtl: Boolean): JSONObject {
+        val shown = JSONObject()
+            .put("position", (now?.position ?: prefs.tabLayout).name).put("mode", (now?.mode ?: prefs.tabPanelMode).name)
+            .put("width", now?.panelWidthDp ?: if (prefs.tabLayout.isSide) prefs.tabPanelWidthDp else 0)
+        return JSONObject()
+            .put("position", prefs.tabLayout.name).put("mode", prefs.tabPanelMode.name).put("width", prefs.tabPanelWidthDp).put("hover", prefs.tabPanelHoverOpen)
+            .put("available", !touch).put("shown", shown).put("note", now?.reason?.message ?: JSONObject.NULL)
+            .put("labels", JSONObject().also { o -> io.github.mackweb.browser.engine.TabBarPosition.entries.forEach { o.put(it.name, it.label(rtl)) } })
+            .put("modes", JSONObject().also { o -> io.github.mackweb.browser.engine.TabPanelMode.entries.forEach { o.put(it.name, it.label) } })
+    }
+}
+
+/**
  * The Customize drawer's native half: colour theme, New Tab backdrop (a gradient, or a picture the user picked, copied into app storage
  * for this profile) and the shortcuts grid. The start page asks through its bridge; this class answers and keeps everything per profile.
  */
@@ -31,6 +92,8 @@ class NewTabController(
     var touchChrome: () -> Boolean = { false }
     /** False while the global Shields mode is Off, so the start page can say Paused instead of Protected. */
     var protectionOn: () -> Boolean = { true }
+    /** What the window shows of the saved tab layout ([TabBarHost.decision]); set by the composition root. */
+    var tabLayoutNow: () -> io.github.mackweb.browser.engine.TabLayoutPolicy.Decision? = { null }
     private val data: NewTabPrefs get() = palettes.data
     private val dir get() = File(context.filesDir, "newtab").also { it.mkdirs() }
     private fun imageFile() = File(dir, "bg_${activeProfile().filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.jpg")
@@ -52,6 +115,7 @@ class NewTabController(
         o.put("mode", theme.choice.name)
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
         o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("my", layout.materialYou).put("touch", touchChrome())
+        o.put(TabLayoutBridge.STATE_KEY, TabLayoutBridge.json(layout, tabLayoutNow(), touchChrome(), context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL))
         o.put("chips", chips())
         o.put("hero", layout.startHero)
         o.put("projects", layout.startProjects)
@@ -73,6 +137,8 @@ class NewTabController(
             message.startsWith("style:") -> LayoutStyle.entries.firstOrNull { it.name == message.removePrefix("style:") }?.let { layout.styleChoice = it; signals.applyLayout() }
             message.startsWith("bar:") -> io.github.mackweb.browser.engine.BookmarksBarMode.entries.firstOrNull { it.name == message.removePrefix("bar:") }?.let { layout.bookmarksBar = it; signals.applyLayout() }
             message.startsWith("abar:") -> { layout.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.parse(message.removePrefix("abar:")); signals.applyLayout() }
+            // The tab layout (see [TabLayoutBridge] for the message names): saved, then applied at once without touching any tab.
+            TabLayoutBridge.owns(message) -> if (TabLayoutBridge.apply(message, layout)) signals.applyLayout()
             message.startsWith("my:") -> { layout.materialYou = message.removePrefix("my:") == "on"; return true } // the page reloads itself through onStartPageChange
             message.startsWith("privacy:") -> stats.setVisible(profile, message.removePrefix("privacy:") == "show")
             message.startsWith("hero:") -> layout.startHero = message.removePrefix("hero:") == "show"

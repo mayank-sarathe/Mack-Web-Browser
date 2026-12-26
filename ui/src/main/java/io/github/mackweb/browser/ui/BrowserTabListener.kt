@@ -54,6 +54,7 @@ class BrowserTabListener(
         }
         if (progress in 1..99 || progress == 100) ui.removeCallbacks(badgeTick).also { if (progress < 100 && tab === current) ui.postDelayed(badgeTick, 800) }
         if (tab === current) signals.refreshToolbar()
+        signals.tabChanged(tab) // the side panel's row shows a spinner while the page loads
     }
 
     private val badgeTick = object : Runnable { override fun run() { signals.refreshToolbar(); if ((current?.progress ?: 100) < 100) ui.postDelayed(this, 800) } }
@@ -72,6 +73,7 @@ class BrowserTabListener(
     override fun onPageStarted(tab: EngineTab, url: String) {
         if (url.startsWith("data:")) return
         scriptsRan.remove(tab.id)
+        signals.tabChanged(tab)
         overlays.devTools.onNavigation(tab)
         policy.apply(tab, url)
         share.onTabNavigated(tab) // a new page load ends a share: the shim lived in the old page

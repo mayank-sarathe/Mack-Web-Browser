@@ -19,6 +19,10 @@ interface ShellOps {
     val canSplit: Boolean
     val splitOn: Boolean
     fun toggleSplit()
+    /** The saved tab layout is a side panel (the menu row "Tabs on the side" is ticked). */
+    val tabsOnSide: Boolean
+    /** Top strip <-> the side used last. */
+    fun toggleTabLayout()
     fun layoutReadout(): String
     fun applyLayout()
     /** The top-right switch: phone layout <-> desktop layout. */
@@ -128,6 +132,8 @@ class OverlayHost(
 
     /** Set by the shell: true while the phone (Touch) chrome is applied. */
     var touchProbe: () -> Boolean = { false }
+    /** What this window gets from the saved tab layout right now ([TabBarHost.decision]); set by the composition root. */
+    var tabLayoutNow: () -> io.github.mackweb.browser.engine.TabLayoutPolicy.Decision = { io.github.mackweb.browser.engine.TabLayoutPolicy.resolve(io.github.mackweb.browser.engine.TabLayoutPolicy.Request(false, 0, io.github.mackweb.browser.engine.TabBarPosition.TOP)) }
 
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
         override val touchChrome get() = touchProbe()
@@ -201,9 +207,19 @@ class OverlayHost(
         override var addressBar: io.github.mackweb.browser.engine.AddressBarPosition
             get() = layoutPrefs.addressBar
             set(v) { layoutPrefs.addressBar = v; shell.applyLayout() }
-        override var verticalTabs: Boolean
-            get() = layoutPrefs.verticalTabs
-            set(v) { layoutPrefs.verticalTabs = v; shell.applyLayout() }
+        override var tabLayout: io.github.mackweb.browser.engine.TabBarPosition
+            get() = layoutPrefs.tabLayout
+            set(v) { layoutPrefs.tabLayout = v; shell.applyLayout() }
+        override var tabPanelMode: io.github.mackweb.browser.engine.TabPanelMode
+            get() = layoutPrefs.tabPanelMode
+            set(v) { layoutPrefs.tabPanelMode = v; shell.applyLayout() }
+        override var tabPanelHoverOpen: Boolean
+            get() = layoutPrefs.tabPanelHoverOpen
+            set(v) { layoutPrefs.tabPanelHoverOpen = v; shell.applyLayout() }
+        override val tabPanelWidthDp get() = layoutPrefs.tabPanelWidthDp
+        override fun resetTabPanelWidth() { layoutPrefs.tabPanelWidthDp = io.github.mackweb.browser.engine.TabLayoutPolicy.DEFAULT_WIDTH_DP; shell.applyLayout() }
+        override val tabLayoutNote get() = tabLayoutNow().reason.message
+        override val rtl get() = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         override var desktopByDefault: Boolean
             get() = defaults.desktopMode
             set(v) { defaults.setDesktopMode(v) }
@@ -256,7 +272,7 @@ class OverlayHost(
         override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
-            layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.verticalTabs = false
+            layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.resetTabLayout() // top strip, expanded, 240 dp
             shell.applyLayout(); signals.toast("Appearance reset")
         }
         override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }

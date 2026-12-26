@@ -39,6 +39,9 @@ internal object PrefKeys {
     /** Start Page privacy + Turbo Downloads hero (both Start Pages). On by default. */
     const val START_HERO = "start_hero"
     const val START_PROJECTS = "start_projects"
+    /** Material You: the Shields / Turbo / sharing row style (auto, compact or expanded) and the clock-and-date switch. */
+    const val START_TRIO = "start_trio"
+    const val START_CLOCK = "start_clock"
     const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = io.github.mackweb.browser.engine.TabLimit.MAX_TABS
     const val DATA_SAVER = "data_saver"

@@ -21,13 +21,14 @@ class StartHeroTest {
         assertTrue(layout.contains("putBoolean(PrefKeys.START_HERO, v)"))
     }
     @Test fun bothCustomizeMenusSendTheSameMessageAndTheControllerStoresIt() {
-        assertTrue(home.contains("'hero:'+(on?'hide':'show')")); assertTrue(my.contains("send(\"hero:\" + (this.checked ? \"show\" : \"hide\"))"))
+        assertTrue(home.contains("'hero:'+(on?'hide':'show')")); assertTrue(my.contains("show(\"hero\", on)") && my.contains("function show(key, on) { send(key + \":\" + (on ? \"show\" : \"hide\")); }"))
         assertTrue(controller.contains("message.startsWith(\"hero:\") -> layout.startHero = message.removePrefix(\"hero:\") == \"show\""))
         // both pages are drawn from the one payload: Classic from `newtab`, Material You from `my` (built from the same newtab object)
         assertTrue(controller.contains("o.put(\"hero\", layout.startHero)") && controller.contains("o.put(\"turbo\", turboJson())"))
         assertTrue(state.contains("newtab.optBoolean(\"hero\", true)") && state.contains("newtab.optJSONObject(\"turbo\")"))
         // Classic ("Open Sky"): the hero is the one status line, and its Customize switch is the same stored choice
-        assertTrue(home.contains("id=\"sw-line\"") && home.contains("L.hidden=n.hero===false||!segs.length") && my.contains("mdxHeroToggle") && my.contains("s.hero !== false"))
+        assertTrue(home.contains("id=\"sw-line\"") && home.contains("L.hidden=n.hero===false||!segs.length"))
+        assertTrue(my.contains("hero: { title: \"Shields, Turbo and sharing\"") && my.contains("s.hero !== false"))
     }
     @Test fun connectionsMessagesAreWhitelistedAndShareTheDownloadsSettingStore() {
         assertTrue(controller.contains("it == 0 || it in io.github.mackweb.browser.engine.ThreadPolicy.choices"))

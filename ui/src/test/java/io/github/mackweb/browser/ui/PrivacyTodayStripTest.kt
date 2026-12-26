@@ -75,10 +75,11 @@ class PrivacyTodayStripTest {
         assertTrue(home.contains("#rowwrap{width:100%;max-width:660px}"))                                                                // rows can never widen the page
     }
     @Test fun materialYouHasTabletAndShortLandscapeLayers() {
-        val css = File("src/main/assets/material-you/my-mackdex.css").readText()
-        assertTrue(css.contains("@media screen and (max-height: 480px) and (min-width: 501px)") && css.contains("100vw - 300px"))
-        assertTrue(css.contains("@media screen and (min-width: 1024px) and (max-width: 1200px) and (max-height: 820px)"))
-        assertTrue(css.contains("height: auto; width: 100%; max-width: none"))   // chips, cards and search share one width
+        val css = File("src/main/assets/material-you/my-mackdex.css").readText(); val js = File("src/main/assets/material-you/scripts/my-mackdex.js").readText()
+        // a short landscape page (a phone on its side): no clock, the stack centred between the corner columns
+        assertTrue(css.contains("html.mdx-wide.mdx-short #leftDiv { display: none !important; }") && js.contains("if (short) { rcw = Math.min(rcw, W - 340); rcr = Math.round((W - rcw) / 2); }"))
+        assertTrue(js.contains("root.style.setProperty(\"--mdx-clock\", left < 400 || H < 470 ? \"196\" : \"240\");"))   // tablets: a smaller clock when its column is narrow
+        assertTrue(css.contains("#mackdexStatsSlot { position: relative; z-index: 2; width: 100%; }"))                      // the trio, search and meetings share one width
     }
     @Test fun startPageSearchBoxesNeverCapitaliseOrAutocorrect() {
         val my = File("src/main/assets/material-you/index.html").readText()

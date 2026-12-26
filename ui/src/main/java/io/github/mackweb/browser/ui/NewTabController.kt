@@ -125,6 +125,11 @@ class NewTabController(
         o.put("projectList", if (layout.startProjects) projectsJson() else JSONArray())
         o.put("meetHosts", org.json.JSONArray(io.github.mackweb.browser.engine.MeetingServices.HOSTS))
         o.put("turbo", turboJson())
+        // Material You only: the trio style, the clock switch, real daily Shields totals (oldest first; short or empty on a new install), sharing and the tour
+        o.put("trio", layout.startTrio).put("clock", layout.startClock)
+        o.put("shieldDays", JSONArray(history.dailyCounts(7)))
+        o.put("share", MyState.share(sharingUrl()))
+        o.put("tour", tourAvailable())
         o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn()))
         // `wall` is the built-in wallpaper to draw, `tone` the tone of the picture behind the wordmark ("d" or "l"; null on Clean and Gradient,
         // which follow the theme) and `pool` how strong the soft local pool behind the wordmark must be on the user's own picture (0 = none).
@@ -205,6 +210,11 @@ class NewTabController(
             message.startsWith("my:") -> { layout.materialYou = message.removePrefix("my:") == "on"; return true } // the page reloads itself through onStartPageChange
             message.startsWith("privacy:") -> stats.setVisible(profile, message.removePrefix("privacy:") == "show")
             message.startsWith("hero:") -> layout.startHero = message.removePrefix("hero:") == "show"
+            message.startsWith("trio:") -> layout.startTrio = message.removePrefix("trio:")
+            message.startsWith("clock:") -> layout.startClock = message.removePrefix("clock:").let { it == "show" || it == "1" }
+            message.startsWith("panel:") -> { pagePanels.onMessage(tab, message); return true } // nothing to redraw
+            message == "share:stop" -> stopSharing()
+            message == "share:fix" -> Unit // no "needs" state is reported yet, so there is nothing to fix; the page gets a fresh state below
             message.startsWith("projects:") -> layout.startProjects = message.removePrefix("projects:") == "show"
             message.startsWith("dl:threads:") -> message.removePrefix("dl:threads:").toIntOrNull()?.takeIf { it == 0 || it in io.github.mackweb.browser.engine.ThreadPolicy.choices }?.let(setDownloadThreads)
             message.startsWith("meetings:") -> stats.setMeetingsShown(message.removePrefix("meetings:") == "show")
@@ -231,6 +241,18 @@ class NewTabController(
         }
         push(tab); if (tab.url == UrlPolicy.BLANK) pushMy(tab); return true
     }
+
+    /** Which Start Page tabs have a page panel open (the page says so with `panel:<id>` / `panel:none`). */
+    val pagePanels = MyState.PagePanels<EngineTab>()
+    /** Android Back: when the front tab is a Start Page with a panel open, the page closes it (`{"type":"back"}`) and Back is consumed. */
+    fun consumeBack(tab: EngineTab?): Boolean {
+        if (tab == null || tab.url != UrlPolicy.BLANK || !pagePanels.consume(tab)) return false
+        tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "back").toString()); return true
+    }
+    /** Set by the composition root: the address of the tab whose screen share is running, or null; stopping it; and whether "Take the tour" has something to open. */
+    var sharingUrl: () -> String? = { null }
+    var stopSharing: () -> Unit = {}
+    var tourAvailable: () -> Boolean = { false }
 
     /** A new icon for [host] reached the store: every open start page swaps its letter tile for the real icon. */
     fun iconArrived(tabs: List<EngineTab>, host: String) {

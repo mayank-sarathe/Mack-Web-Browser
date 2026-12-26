@@ -89,6 +89,9 @@ class ShieldsHistory(
         return generateSequence(maxOf(first, from)) { it.plusDays(1) }.takeWhile { it <= today }.map { it.toString() to (days[it.toString()]?.total ?: 0L) }.toList()
     }
 
+    /** The same days as [dailyTotals], counts only (oldest first, today last): what the Material You ribbon draws. */
+    @Synchronized fun dailyCounts(n: Int): List<Long> = dailyTotals(n).map { it.second }
+
     private fun sum(n: Int): Long {
         val from = LocalDate.parse(dayKey()).minusDays((n - 1).toLong())
         return days.entries.filter { LocalDate.parse(it.key) >= from }.sumOf { it.value.total }

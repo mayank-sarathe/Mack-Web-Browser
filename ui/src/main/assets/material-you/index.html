@@ -345,7 +345,7 @@
             <ul id="bookmarkList"></ul>
             <div id="mdxBmEmpty" class="mdx-bm-empty" hidden>
                 <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2m0 15-5-2.2L7 18V5h10z"/></svg>
-                <b>No bookmarks yet</b><span>Save pages you want to come back to.</span>
+                <b>No bookmarks yet</b><span>Star a page and it lands here.</span>
                 <button type="button" id="mdxBmEmptyAdd">Add bookmark</button>
             </div>
             <div class="mdx-bm-foot"><button type="button" id="mdxBmManage">Manage all bookmarks <span aria-hidden="true">→</span></button></div>
@@ -950,8 +950,9 @@
     </div>
     <!-- ________________ End of Google App Menu ________________ -->
 
-    <div class="centerDiv">
-        <div class="leftDiv" id="leftDiv">
+    <!-- The canvas: clock column (the phone's top zone), the right column (trio, search, meetings) and the six corner buttons. Mack layer: my-mackdex.css / my-mackdex.js. -->
+    <main id="mdxCanvas">
+        <div class="mdx-lc" id="leftDiv">
 
             <!-- ____________clock___________ -->
             <div class="clock" id="analogClock">
@@ -991,15 +992,17 @@
             <!-- ____________end of clock______________ -->
 
             <div class="ttteexxtt">
+                <div id="mdxGreet" role="heading" aria-level="1"></div>
+                <div id="mdxDate"></div>
                 <div id="userText" contenteditable="true" spellcheck="false">Click here to edit</div>
                 <div id="date"></div>
             </div>
         </div>
         <!-- ---------end of leftDiv--------------- -->
 
-        <div class="rightDiv" id="rightDiv">
+        <div class="mdx-rc" id="rightDiv">
             <!-- Part 4 binds the Privacy Stats card and the Shields blob here. -->
-            <div id="mackdexStatsSlot"></div>
+            <div id="mackdexStatsSlot"><div id="mdxTrio" role="group" aria-label="Shields, Turbo and screen sharing"></div></div>
 
             <!-- ----------searchbar-------------- -->
             <div class="searchbar bgLightTint" id="searchbar">
@@ -1106,7 +1109,7 @@
                 </div>
 
                 <div class="searchbar-content">
-                    <input id="searchQ" placeholder="Type here..." type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
+                    <input id="searchQ" placeholder="Search or paste a link" aria-label="Search, or paste a meeting link" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
 
                     <div class="searchControls">
                         <!-- Mic Icon -->
@@ -1211,8 +1214,24 @@
 
         </div>
         <!-- --------end of rightDiv---------------------- -->
-    </div>
-    <!---End of centerDiv--->
+        <nav id="mdxCorners" aria-label="Tools"></nav>
+    </main>
+    <!---End of the canvas--->
+
+    <!-- The one panel shell: an inset side panel on tablets, a two-stop bottom sheet on phones. To-Do, Projects, AI tools, Bookmarks, Apps,
+         Customize, Shields and Screen sharing all open in it; the upstream containers are moved into it when their panel opens. -->
+    <div id="mdxScrim" aria-hidden="true"></div>
+    <aside id="mdxPanel" role="dialog" aria-modal="true" aria-labelledby="mdxPanelTitle" aria-hidden="true">
+        <div class="mdx-grab" role="button" tabindex="0" aria-label="Resize the sheet"></div>
+        <span class="mdx-edge" aria-hidden="true"></span>
+        <header class="mdx-phead">
+            <h2 id="mdxPanelTitle"><span class="mdx-pico" aria-hidden="true"></span><span class="mdx-ptitle"></span><span class="mdx-pcnt" hidden></span></h2>
+            <span class="mdx-pacts"></span>
+            <button type="button" class="mdx-px" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </header>
+        <div class="mdx-seg mdx-swi" role="tablist" aria-label="Switch panel" hidden></div>
+        <div class="mdx-pb" id="mdxPanelBody"></div>
+    </aside>
 
     <!-- ------shortcuts------------------ -->
     <div id="shortcuts-section">

@@ -1,124 +1,267 @@
 /*
  * Mack Web Browser layer for the bundled Material You New Tab (GPL-3.0, see NOTICE). Loaded after every extension script.
- * Everything shown here comes from the browser through the `my` message: Privacy Stats, Meetings, search engines, shortcuts, theme.
+ * Everything shown here comes from the browser through the `my` message and is redrawn in place when it changes: Shields figures and
+ * daily totals, the Turbo setting, the sharing state, Meetings, search engines, theme, the trio style, the clock switch, the tab layout.
+ * Nothing here talks to a network.
  */
 (function () {
     "use strict";
     var send = window.mackdexSend || function () {};
     var $ = function (id) { return document.getElementById(id); };
+    var root = document.documentElement;
     function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+    function tx(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
     function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
     function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function lset(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* blocked */ } }
-    var state = null;
-
-    // ------------------------------------------------------------------ Bento: status chips, Shields card, Turbo card (all in the one slot above the search bar)
-    var statsSlot = $("mackdexStatsSlot"), stats = {}, turboCard = null;
-    var SHIELD_PATH = "M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z";
+    function all(sel, r) { return Array.prototype.slice.call((r || document).querySelectorAll(sel)); }
+    function setText(e, t) { if (e && e.textContent !== t) e.textContent = t; }
+    function fmt(n) { try { return Number(n).toLocaleString(root.lang || "en"); } catch (e) { return String(n); } }
+    // very large counts stay inside their tile: 1,234,567 is drawn as 1.2M
+    function fmtCount(n) {
+        n = Number(n) || 0;
+        if (n < 100000) return fmt(n);
+        try { return new Intl.NumberFormat(root.lang || "en", { notation: "compact", maximumFractionDigits: 1 }).format(n); } catch (e) { return fmt(n); }
+    }
+    var state = null;                       // null until the browser has answered: nothing is drawn in place of real numbers
+    var cv = $("mdxCanvas"), F = "wide", W = 0, H = 0;
+    var DOTS = "\u2022\u2022\u2022";
+    // The two status chips keep the shared Kotlin handler (ChipsController): the page only draws their state and sends chip:<key>.
     var CHIP_KEYS = ["gpc", "mackdex"];
-    function buildStats() {
-        if (!statsSlot || stats.card) return;
-        statsSlot.innerHTML = "";
-        var status = h("div", "mdx2-status", "");
-        status.setAttribute("role", "group"); status.setAttribute("aria-label", "Privacy and MackDex status");
-        CHIP_KEYS.forEach(function (k) {
-            var b = h("button", "mdx2-chip", '<i class="mdx-dot"></i><span></span>');
-            b.type = "button"; b.setAttribute("data-chip", k);
-            b.onclick = function () { send("chip:" + k); };
-            status.appendChild(b);
-        });
-        var bento = h("div", "mdx2-bento", "");
-        var card = h("div", "mdx2-shield", "");
-        card.setAttribute("role", "button"); card.tabIndex = 0; card.setAttribute("aria-haspopup", "dialog"); card.setAttribute("aria-label", "Shields status and settings");
-        card.innerHTML =
-            '<span class="mdx2-bg" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + SHIELD_PATH + '"/></svg></span>' +
-            '<div class="mdx2-top"><span class="mdx2-badge" data-k="state" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + SHIELD_PATH + '"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></span>' +
-            '<span class="mdx2-ml" data-k="stateText">Shields</span>' +
-            '<button type="button" class="mdx-eye mdx2-eye" aria-label="Hide or show numbers"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="mdx-eye-open" d="' + "M12 5C7 5 2.7 8.1 1 12c1.7 3.9 6 7 11 7s9.3-3.1 11-7c-1.7-3.9-6-7-11-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-6.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z" + '"/><path class="mdx-eye-shut" d="' + "M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3-3A11.7 11.7 0 0 1 12 19C7 19 2.7 15.9 1 12c.9-2 2.4-3.7 4.3-5L2.3 3.7ZM12 5c5 0 9.3 3.1 11 7-.7 1.6-1.8 3-3.1 4.2l-2.9-2.9A5 5 0 0 0 9.7 7.1L8 5.4C9.2 5.1 10.6 5 12 5Z" + '"/></svg></button></div>' +
-            '<div class="mdx2-num"><b data-k="blobCount">0</b><em>blocked today</em></div>' +
-            '<div class="mdx2-micro"><span data-k="data">0 KB</span><i aria-hidden="true">\u00b7</i><span data-k="time">0 s</span></div>';
-        bento.appendChild(card);
-        statsSlot.appendChild(status); statsSlot.appendChild(bento);
-        stats.card = card; stats.blob = card; stats.bento = bento;
-        var eye = card.querySelector(".mdx2-eye");
-        eye.onclick = function (ev) { ev.stopPropagation(); send("privacy:" + (state && state.privacy && state.privacy.visible === false ? "show" : "hide")); };
-        card.onclick = function (ev) { ev.stopPropagation(); toggleSealPopover(); };
-        card.onkeydown = function (ev) { if (ev.target === card && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); toggleSealPopover(); } };
+    function chip(k) { if (CHIP_KEYS.indexOf(k) >= 0) send("chip:" + k); }
+
+    // ------------------------------------------------------------------ Icons. The Mack mark is always the real logo image, never a drawn letter.
+    var IC = {
+        shield: '<path d="M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z"/>',
+        lanes: '<path d="M3 7h10M3 12h18M3 17h14"/>',
+        screen: '<path d="M3 5h18v11H3zM8 20h8M12 16v4M12 13V8.500m-2.500 2.300L12 8.300l2.500 2.500"/>',
+        search: '<circle cx="11" cy="11" r="6.500"/><path d="M20 20l-4.200-4.200"/>',
+        bookmark: '<path d="M6 4h12v16l-6-4-6 4z"/>',
+        todo: '<path d="M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M11.500 6H20M11.500 12H20M11.500 18H20"/>',
+        apps: '<path d="M6 6v.010M12 6v.010M18 6v.010M6 12v.010M12 12v.010M18 12v.010M6 18v.010M12 18v.010M18 18v.010" stroke-width="2.800"/>',
+        ai: '<path d="M11 3l1.900 5.600 5.600 1.900-5.600 1.900L11 18l-1.900-5.600-5.600-1.900 5.600-1.900zM18.500 15.500l.800 2.200 2.200.800-2.200.800-.800 2.200-.800-2.200-2.200-.800 2.200-.800z"/>',
+        customize: '<path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4"/>',
+        heart: '<path d="M12 20s-7-4.400-7-10a4 4 0 0 1 7-2.500A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/>',
+        close: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+        info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.800v.010"/>', warn: '<path d="M12 4l9 16H3zM12 10v4.500M12 17.300v.010"/>',
+        priv: '<path d="M4 13c0-5 2-8 3.500-8 1 0 1.500 1 4.500 1s3.500-1 4.500-1C18 5 20 8 20 13M2.500 13h19"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
+        eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
+        star: '<path d="M12 4l2.400 5 5.400.700-4 3.800 1 5.500L12 16.400 7.200 19l1-5.500-4-3.800 5.400-.700z"/>',
+        chev: '<path d="M9 6l6 6-6 6"/>', play: '<path d="M8 5.500l10.500 6.500L8 18.500z"/>', link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>'
+    };
+    function ic(n, cls) { return '<svg class="mdx-i' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || "") + "</svg>"; }
+    var LOGO = "images/brand_logo_clear.webp";
+    function logoImg() { var im = document.createElement("img"); im.className = "mdx-logo"; im.alt = ""; im.src = LOGO; im.decoding = "async"; return im; }
+
+    // ------------------------------------------------------------------ Page form: the layout answers to the page's own size, not the window's
+    // (beside side tabs the page is narrower than the screen). phone: under 600 dp, or a short narrow page (a split screen); col: tablet
+    // portrait; wide: everything else. preload.js uses the same rule before first paint.
+    function formOf(w, hh) { return w < 600 || (w < 880 && hh < 560) ? "phone" : (hh > w || w < 880) ? "col" : "wide"; }
+    function trioSetting() { var t = state && state.trio; return t === "compact" || t === "expanded" ? t : "auto"; }
+    // Three tiles need 660 dp of row: under 1000 dp in landscape (and under 708 dp in the column form) Compact is used whatever the setting says.
+    function trioRoom() { return F === "phone" ? true : F === "wide" ? W >= 1000 : W - 48 >= 660; }
+    function trioWant() { var t = trioSetting(); if (t === "auto") t = F === "phone" ? "compact" : "expanded"; return t === "expanded" && trioRoom() ? "expanded" : "compact"; }
+
+    // ------------------------------------------------------------------ The trio: Shields, Turbo, sharing. One component, two styles, one ribbon.
+    var trio = $("mdxTrio"), T = { mode: "", sig: "", open: 0, tab: 0, timer: 0 };
+    (function () { var o = parseInt(ls("mdxTrioOpen"), 10); if (o >= 0 && o <= 2) { T.open = o; T.tab = o; } })();
+    var SHARE = {
+        label: { t: "No app needed", s: "to share your screen", mini: "No app needed", btn: "How it works", cls: "q", ico: "" },
+        available: { t: "Available", s: "on this device", mini: "Available", btn: "How it works", cls: "q", ico: ic("check", "cok") },
+        needs: { t: "Needs permission", s: "Notifications are off", mini: "Needs a fix", btn: "Fix", cls: "", ico: ic("warn", "cw") },
+        live: { t: "Sharing now", s: "", mini: "Live now", btn: "Stop", cls: "live", ico: ic("screen", "c3") }
+    };
+    var NEEDS = { permission: ["Needs permission", "Notifications are off"], webview: ["Update WebView", "Version too old"], mackdex: ["Needs MackDex", "Not connected"] };
+    // The sharing state the browser vouches for. Without one the page says "No app needed" and nothing more: it never calls sharing ready or available on its own word.
+    function shareNow() {
+        var sh = (state && state.share) || {}, k = SHARE[sh.state] ? sh.state : "label", d = SHARE[k], t = d.t, s = d.s;
+        if (k === "needs" && NEEDS[sh.reason]) { t = NEEDS[sh.reason][0]; s = NEEDS[sh.reason][1]; }
+        if (k === "live") s = sh.host ? String(sh.host) : "in this browser";
+        return { k: k, t: t, s: s, mini: d.mini, btn: d.btn, cls: d.cls, ico: d.ico };
     }
-    // Quick Shields summary under the card (no navigation): state, live counts, savings and the two real screens by name.
-    function closeSealPopover() { var o = document.querySelector(".mdx-pop"); if (o) o.remove(); if (stats.blob) stats.blob.setAttribute("aria-expanded", "false"); }
-    function toggleSealPopover() {
-        if (document.querySelector(".mdx-pop")) { closeSealPopover(); return; }
-        var p = (state && state.privacy) || {}, on = p.protected !== false, shown = p.visible !== false;
-        var pop = h("div", "mdx-pop mdx-pill", "");
-        pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Shields");
-        pop.innerHTML = '<div class="mdx-pop-title"><i class="mdx-dot ' + (on ? "on" : "off") + '"></i><b>Shields ' + (on ? "protecting" : "paused") + '</b></div>' +
-            '<div class="mdx-pop-line"><b>Today</b> \u00b7 ' + (shown ? esc(fmt(p.today || 0)) : "\u2022\u2022\u2022") + ' trackers &amp; ads blocked</div>' +
-            '<div class="mdx-pop-line"><b>All-time</b> \u00b7 ' + (shown ? esc(fmt(p.all || 0)) : "\u2022\u2022\u2022") + ' blocked</div>' +
-            '<div class="mdx-pop-line mdx-pop-sub">' + (shown ? esc("Saved today " + (p.dataToday || "0 KB") + " \u00b7 " + (p.timeToday || "0 s")) : "Stats are hidden") + '</div>' +
-            '<div class="mdx-pop-line mdx-pop-sub">' + (shown ? esc("Saved all-time " + (p.dataAll || "0 KB") + " \u00b7 " + (p.timeAll || "0 s")) : "") + '</div>' +
-            '<button type="button" class="mdx-pop-btn" data-go="history">Shields history</button>' +
-            '<button type="button" class="mdx-pop-btn" data-go="settings">Shields settings</button>';
-        // The WebView refuses mack:// addresses, so the page asks the browser for its own screens by name (page:shields, page:settings:privacy).
-        pop.querySelector('[data-go="history"]').onclick = function () { closeSealPopover(); send("page:shields"); };
-        pop.querySelector('[data-go="settings"]').onclick = function () { closeSealPopover(); send("page:settings:privacy"); };
-        stats.blob.appendChild(pop); stats.blob.setAttribute("aria-expanded", "true");
-    }
-    document.addEventListener("click", function (ev) { var o = document.querySelector(".mdx-pop"); if (o && !o.contains(ev.target)) closeSealPopover(); });
-    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeSealPopover(); });
-    function setText(root, key, text) { var e = root.querySelector('[data-k="' + key + '"]'); if (e) e.textContent = text; }
-    function fmt(n) { try { return Number(n).toLocaleString(document.documentElement.lang || "en"); } catch (e) { return String(n); } }
-    function renderStats(p) {
-        buildStats(); if (!stats.card) return;
-        p = p || {};
-        var shown = p.visible !== false, on = p.protected !== false;
-        stats.card.classList.toggle("mdx-masked", !shown);
-        setText(stats.card, "data", shown ? (p.dataToday || "0 KB") : "\u2022\u2022\u2022");
-        setText(stats.card, "time", shown ? (p.timeToday || "0 s") : "\u2022\u2022\u2022");
-        setText(stats.card, "blobCount", shown ? fmt(p.today || 0) : "\u2022\u2022\u2022");
-        setText(stats.card, "stateText", on ? "Shields" : "Paused");
-        stats.card.classList.toggle("mdx-paused", !on);
-        stats.card.querySelector(".mdx-eye").setAttribute("aria-pressed", String(!shown));
-        document.body.classList.toggle("mdx-no-stats", ls("mdxStatsHidden") === "1");
-    }
-    // Status chips: the state and every action come from the shared Kotlin handler (ChipsController); this only draws and sends chip:<key>.
-    function renderChips(c) {
-        if (!c || !statsSlot) return; buildStats();
-        var g = c.gpc, m = c.mackdex;
-        var bg = statsSlot.querySelector('[data-chip="gpc"]'), bm = statsSlot.querySelector('[data-chip="mackdex"]');
-        if (g && bg) { bg.querySelector("span").textContent = g.label; bg.setAttribute("data-state", g.state); bg.setAttribute("aria-label", g.label); }
-        if (m && bm) {
-            bm.querySelector("span").textContent = m.state === "ready" ? "MackDex" : m.label;
-            bm.setAttribute("data-state", m.state); bm.setAttribute("aria-label", m.label);
+    function turboNow() { var t = (state && state.turbo) || {}; return { n: Math.max(1, Math.min(32, parseInt(t.connections, 10) || 1)), mode: t.mode || "", threads: t.threads, choices: t.choices || [], known: !!(state && state.turbo && state.turbo.mode) }; }
+    function daysNow() { var d = (state && state.shieldDays) || []; return d.map(function (v) { return Math.max(0, Number(v) || 0); }).slice(-7); }
+    function chev(panel, label) { return '<button type="button" class="mdx-ib48" data-open="' + panel + '" aria-haspopup="dialog" aria-label="' + label + '"><span>' + ic("chev") + "</span></button>"; }
+    function gpcChip() { return '<button type="button" class="mdx-chip" data-gpc><i class="mdx-dot" data-b="gpcdot"></i><span data-b="gpc"></span></button>'; }
+    function turboSeg() { return '<div class="mdx-seg" data-turbo role="radiogroup" aria-label="Connections per download"></div>'; }
+    function countBody() { return '<span class="mdx-n mdx-num" data-b="n"></span><span class="mdx-two"><b>blocked today</b><span data-b="sv"></span></span>'; }
+    var TRIO_HTML = {
+        // wide, Expanded: three equal tiles; rows are header, body, the ribbon band, footer
+        "wide-expanded": function () {
+            return '<div class="mdx-tl" data-k="0"><div class="mdx-hd">' + ic("shield", "c1") + '<span class="mdx-t" data-b="st">Shields</span><span class="mdx-end">' + chev("shields", "Open Shields") + '</span></div>' +
+                '<div class="mdx-bd">' + countBody() + '</div><div class="mdx-band"></div><div class="mdx-ft">' + gpcChip() + '<span data-b="lcap"></span></div></div>' +
+                '<div class="mdx-tl" data-k="1"><div class="mdx-hd">' + ic("lanes", "c2") + '<span class="mdx-t">Turbo downloads</span><span class="mdx-end">' + chev("downloads", "Open Downloads") + '</span></div>' +
+                '<div class="mdx-bd">' + turboSeg() + '</div><div class="mdx-band"></div><div class="mdx-ft"><span data-b="tcap"></span></div></div>' +
+                '<div class="mdx-tl" data-k="2"><div class="mdx-hd">' + ic("screen", "c3") + '<span class="mdx-t">Screen sharing</span><span class="mdx-end" data-b="shh"></span></div>' +
+                '<div class="mdx-bd" data-b="shf" data-nohow="1"></div><div class="mdx-band"></div><div class="mdx-ft"></div></div>';
+        },
+        // wide, Compact: one surface open, two closed; tap a closed one to open it
+        "wide-compact": function () {
+            function sg(k, show, mini, full) { return '<div class="mdx-sg" data-k="' + k + '"><button type="button" class="mdx-cover" data-cover="' + k + '" aria-expanded="false" aria-label="Show ' + show + '"></button><div class="mdx-mini">' + mini + '</div><div class="mdx-full">' + full + "</div></div>"; }
+            return sg(0, "Shields", ic("shield", "c1") + '<b class="mdx-num" data-b="n"></b><span>Shields</span>',
+                    '<div class="mdx-hd">' + ic("shield", "c1") + '<span class="mdx-t" data-b="st">Shields</span><span class="mdx-end">' + gpcChip() + chev("shields", "Open Shields") + '</span></div><div class="mdx-bd">' + countBody() + "</div>") +
+                sg(1, "Turbo downloads", ic("lanes", "c2") + '<b data-b="tv"></b><span>Turbo</span>',
+                    '<div class="mdx-hd">' + ic("lanes", "c2") + '<span class="mdx-t">Turbo downloads<small data-b="tcap"></small></span><span class="mdx-end">' + chev("downloads", "Open Downloads") + '</span></div><div class="mdx-bd">' + turboSeg() + "</div>") +
+                sg(2, "screen sharing", ic("screen", "c3") + '<b>Sharing</b><span data-b="shm"></span>',
+                    '<div class="mdx-hd">' + ic("screen", "c3") + '<span class="mdx-t">Screen sharing</span><span class="mdx-end">' + chev("sharing", "How screen sharing works") + '</span></div><div class="mdx-bd" data-b="shf"></div>');
+        },
+        // phone, Compact: three tabs, the ribbon band as the indicator, one tray
+        "phone-compact": function () {
+            function tab(k, b, s) { return '<button type="button" class="mdx-tb3" role="tab" id="mdxTab' + k + '" aria-controls="mdxTray' + k + '" data-t="' + k + '"><b>' + b + "</b>" + s + "</button>"; }
+            return '<div class="mdx-tabs3" role="tablist" aria-label="Shields, Turbo and screen sharing">' +
+                tab(0, ic("shield", "c1") + '<span class="mdx-num" data-b="n"></span>', "<span>Shields</span>") + tab(1, ic("lanes", "c2") + '<span data-b="tv"></span>', "<span>Turbo</span>") +
+                tab(2, ic("screen", "c3") + "Sharing", '<span data-b="shm"></span>') + '</div><div class="mdx-band3"></div><div class="mdx-tray">' +
+                '<div role="tabpanel" id="mdxTray0" aria-labelledby="mdxTab0"><span class="mdx-two"><b>blocked today</b><span data-b="sv"></span></span>' + gpcChip() + chev("shields", "Open Shields") + "</div>" +
+                '<div role="tabpanel" id="mdxTray1" aria-labelledby="mdxTab1">' + turboSeg() + chev("downloads", "Open Downloads") + "</div>" +
+                '<div role="tabpanel" id="mdxTray2" aria-labelledby="mdxTab2" data-b="shf"></div></div>';
+        },
+        // phone, Expanded: the ribbon band on top, then one row per promise with the selector always there
+        "phone-expanded": function () {
+            return '<div class="mdx-band3"></div>' +
+                '<div class="mdx-pr">' + ic("shield", "c1") + '<span class="mdx-two"><b><span class="mdx-num" data-b="n"></span>&nbsp;blocked today</b><span data-b="svg"></span></span>' + chev("shields", "Open Shields") + "</div>" +
+                '<div class="mdx-pr">' + ic("lanes", "c2") + turboSeg() + chev("downloads", "Open Downloads") + "</div>" +
+                '<div class="mdx-pr">' + ic("screen", "c3") + '<span class="mdx-sharefull" data-b="shf"></span></div>';
         }
+    };
+    function buildTrio() {
+        if (!trio) return;
+        var mode = (F === "phone" ? "phone" : "wide") + "-" + trioWant();
+        if (T.mode === mode) return;
+        T.mode = mode; T.sig = "";
+        trio.className = (F === "phone" ? "mdx-trio3" : "mdx-trio" + (mode === "wide-expanded" ? " exp" : "")) + (state ? "" : " mdx-wait");
+        trio.innerHTML = TRIO_HTML[mode]();
+        (trio.querySelector(".mdx-band3") || trio).insertAdjacentHTML("beforeend", '<svg class="mdx-thread" aria-hidden="true"></svg>');   // the ribbon
+        T.turboSig = "";
     }
-    // Turbo card: the real Connections setting; the single line comes from Kotlin (TurboDownloads) so it never claims more than that setting measured.
-    function renderTurbo(t) {
-        if (!t || !t.pill || !stats.bento) return;
-        if (!turboCard) {
-            turboCard = h("div", "mdx2-turbo",
-                '<span class="mdx2-bg" aria-hidden="true"></span>' +
-                '<div class="mdx2-top"><svg class="mdx2-tz c4" viewBox="0 0 34 34" aria-hidden="true"><path d="M2 8h30"/><path d="M2 15h26"/><path d="M2 22h30"/><path d="M2 29h22"/></svg>' +
-                '<button type="button" class="mdx2-cpill" aria-haspopup="true" aria-label="Connections per download"><span></span><i aria-hidden="true">\u25BE</i></button></div>' +
-                '<div class="mdx2-tt"><b>Turbo</b><span class="mdx2-tl"></span></div><div class="mdx-cpop" role="group" aria-label="Connections per download"></div>');
-            turboCard.setAttribute("role", "link"); turboCard.tabIndex = 0; turboCard.setAttribute("aria-label", "Turbo Downloads");
-            var open = function () { send("page:downloads"); };
-            turboCard.addEventListener("click", function (ev) { if (ev.target.closest(".mdx2-cpill,.mdx-cpop")) return; open(); });
-            turboCard.addEventListener("keydown", function (ev) { if (ev.target === turboCard && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); open(); } });
-            turboCard.querySelector(".mdx2-cpill").onclick = function (ev) { ev.stopPropagation(); turboCard.querySelector(".mdx-cpop").classList.toggle("on"); };
-            document.addEventListener("click", function () { var p = turboCard.querySelector(".mdx-cpop"); if (p) p.classList.remove("on"); });
-            stats.bento.appendChild(turboCard);
-        }
-        turboCard.querySelector(".mdx2-cpill span").textContent = t.mode;
-        turboCard.querySelector(".mdx2-tl").textContent = t.speedup ? String(t.speedup).replace(" faster on capped mirrors", " capped") : "No speedup";
-        turboCard.querySelector(".mdx2-tz").setAttribute("class", "mdx2-tz " + ((t.connections || 1) <= 1 ? "c1" : t.connections < 8 ? "c3" : "c4"));
-        var pop = turboCard.querySelector(".mdx-cpop"); pop.innerHTML = "";
-        (t.choices || []).forEach(function (c) {
-            var bt = h("button", c.k === t.threads ? "on" : "", esc(c.label)); bt.type = "button";
-            bt.onclick = function (ev) { ev.stopPropagation(); pop.classList.remove("on"); send("dl:threads:" + c.k); };
-            pop.appendChild(bt);
+    function fillTrio() {
+        if (!trio) return;
+        buildTrio();
+        trio.classList.toggle("mdx-wait", !state);
+        var p = (state && state.privacy) || {}, shown = p.visible !== false, on = p.protected !== false, tb = turboNow(), sh = shareNow(), days = daysNow();
+        var g = state && state.chips && state.chips.gpc, gOn = !!g && g.state === "on", gText = g ? (g.label || (gOn ? "GPC on" : "GPC off")) : "";
+        var saved = state ? (shown ? (p.dataToday || "0 KB") + " \u00b7 " + (p.timeToday || "0 s") : DOTS) + " saved" : "";
+        trio.classList.toggle("mdx-paused", !!state && !on);
+        all("[data-b]", trio).forEach(function (e) {
+            switch (e.getAttribute("data-b")) {
+                case "n": setText(e, state ? (shown ? fmtCount(p.today || 0) : DOTS) : ""); break;
+                case "st": setText(e, state && !on ? "Shields paused" : "Shields"); break;
+                case "sv": setText(e, saved); break;
+                case "svg": setText(e, saved + (gText ? " \u00b7 " + gText : "")); break;
+                case "gpc": setText(e, gText); break;
+                case "gpcdot": e.hidden = !gOn; break;
+                case "lcap": setText(e, !state ? "" : days.length >= 7 ? "last 7 days" : days.length >= 2 ? "last " + days.length + " days" : "today"); break;
+                case "tv": setText(e, tb.mode); break;
+                case "tcap": setText(e, !tb.known ? "" : tb.n <= 1 ? "1 connection" : "up to " + tb.n + " connections"); break;
+                case "shm": setText(e, sh.mini); break;
+                case "shf": case "shh": fillShare(e, sh); break;
+            }
         });
+        all("[data-gpc]", trio).forEach(function (b) { b.hidden = !gText; b.setAttribute("aria-label", gText ? gText + ". Global Privacy Control details" : "Global Privacy Control"); });
+        // the selector is drawn from the browser's own list of choices; nothing is selected until the setting is known
+        var tsig = JSON.stringify([tb.choices, tb.threads]);
+        if (T.turboSig !== tsig) {
+            T.turboSig = tsig;
+            all("[data-turbo]", trio).forEach(function (seg) {
+                seg.innerHTML = tb.choices.map(function (c) { return '<button type="button" role="radio" data-threads="' + esc(c.k) + '" aria-checked="' + (c.k === tb.threads) + '"' + (String(c.label).length > 4 ? " data-wide" : "") + ">" + esc(c.label) + "</button>"; }).join("");
+            });
+        }
+        if (F !== "phone" && T.mode === "wide-compact") all(".mdx-sg", trio).forEach(function (s, i) { var x = i === T.open; s.setAttribute("data-x", String(x)); var c = s.querySelector(".mdx-cover"); c.setAttribute("aria-expanded", String(x)); c.tabIndex = x ? -1 : 0; s.querySelector(".mdx-full").inert = !x; });
+        if (T.mode === "phone-compact") {
+            all(".mdx-tb3", trio).forEach(function (b, i) { b.setAttribute("aria-selected", String(i === T.tab)); b.tabIndex = i === T.tab ? 0 : -1; });
+            all(".mdx-tray > div", trio).forEach(function (d, i) { d.classList.toggle("on", i === T.tab); d.inert = i !== T.tab; });
+        }
+        drawTrio(false);
     }
+    function fillShare(e, sh) {
+        var head = e.getAttribute("data-b") === "shh", how = sh.k === "label" || sh.k === "available";
+        var sig = sh.k + "|" + sh.t + "|" + sh.s + "|" + T.mode; if (e.getAttribute("data-sig") === sig) return; e.setAttribute("data-sig", sig);
+        var act = '<button type="button" class="mdx-btn ' + sh.cls + '" data-share-act="' + sh.k + '">' + sh.btn + "</button>";
+        if (head) { e.innerHTML = how ? chev("sharing", "How screen sharing works") : act; return; }
+        e.innerHTML = '<span class="mdx-two"><b>' + sh.ico + esc(sh.t) + "</b><span>" + esc(sh.s) + "</span></span>" + (e.hasAttribute("data-nohow") ? "" : act);
+    }
+    // The ribbon: one inline SVG over the row. Shields = straight segments through the real daily totals (flat with fewer than two days),
+    // Turbo = exactly as many lanes as the setting, sharing = a line into a ring whose shape follows the state. Redrawn only when one of those,
+    // the size or the style changes; never per frame. Colours are CSS variables, so a theme change needs no redraw.
+    var gid = 0;
+    function drawThread(svg, segs, o) {
+        var ym = o.ym, Wd = o.w, SW = o.sw, id = "mdxth" + (++gid), days = o.days, n = o.lanes, shs = o.share;
+        var out = '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="' + Wd + '" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--shields)"/><stop offset=".5" style="stop-color:var(--turbo)"/><stop offset="1" style="stop-color:var(--share)"/></linearGradient></defs>';
+        var st = 'fill="none" stroke="url(#' + id + ')" stroke-linecap="round" stroke-linejoin="round"';
+        segs.forEach(function (g, k) {
+            var x0 = g.x0, x1 = g.x1, big = g.big, dim = o.sel != null && o.sel !== k ? ' opacity=".4"' : "", s = "";
+            if (k === 0) {
+                var xs = x0 + 14;
+                if (big && g.cap) { s += '<text x="' + (x0 + 16) + '" y="' + (ym + 4) + '">' + (days.length >= 2 ? days.length + " days" : "Today") + "</text>"; xs = x0 + 16 + 50; }
+                if (days.length >= 2) {
+                    var xe = x1 - 22, mx = Math.max.apply(null, days) || 1, hh = big ? 26 : 20, last = days.length - 1;
+                    var pts = days.map(function (v, i) { return [xs + i * (xe - xs) / last, ym + hh / 2 - (v / mx) * hh]; });
+                    s += "<path " + st + ' stroke-width="' + SW + '" d="M' + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L") + "Q" + (x1 - 6) + " " + pts[last][1].toFixed(1) + " " + x1 + " " + ym + '"/>';
+                    s += pts.map(function (p, i) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (i === last ? SW + 1.2 : SW * .75) + '" style="fill:var(--shields)"/>'; }).join("");
+                } else s += "<path " + st + ' stroke-width="' + SW + '" d="M' + xs + " " + ym + "H" + x1 + '"/>';
+            }
+            if (k === 1) {
+                var span = n === 1 ? 0 : (big ? (n > 8 ? 34 : 30) : 22), lead = Math.min(36, (x1 - x0) * .28), lw = n === 1 ? SW : n <= 4 ? SW * .7 : n <= 8 ? SW * .5 : (big ? 1.15 : .8);
+                for (var i = 0; i < n; i++) {
+                    var y = (n === 1 ? ym : ym - span / 2 + i * span / (n - 1)).toFixed(1);
+                    s += "<path " + st + ' stroke-width="' + lw + '" d="M' + x0 + " " + ym + "C" + (x0 + lead * .5) + " " + ym + " " + (x0 + lead * .5) + " " + y + " " + (x0 + lead) + " " + y + "H" + (x1 - lead) + "C" + (x1 - lead * .5) + " " + y + " " + (x1 - lead * .5) + " " + ym + " " + x1 + " " + ym + '"/>';
+                }
+            }
+            if (k === 2) {
+                var rx = big ? (g.tile ? 36 : 30) : 22, ry = rx * .46, cx = x1 - 18 - rx, a = 14 * Math.PI / 180, lx = cx - rx * Math.cos(a), ly = ym + rx * Math.sin(a), live = shs === "live", gap = shs === "needs";
+                s += "<path " + st + ' stroke-width="' + SW + '" d="M' + x0 + " " + ym + "C" + (x0 + (lx - x0) * .5).toFixed(1) + " " + ym + " " + (lx - 12).toFixed(1) + " " + (ly - 2).toFixed(1) + " " + lx.toFixed(1) + " " + ly.toFixed(1) + '"/>';
+                s += '<ellipse cx="' + cx + '" cy="' + ym + '" rx="' + rx + '" ry="' + ry.toFixed(1) + '" transform="rotate(-14 ' + cx + " " + ym + ')" pathLength="1" ' + (gap ? 'stroke-dasharray=".5 .16 .18 .16" ' : "") +
+                    'style="stroke:var(--share);fill:' + (live ? "var(--share)" : "none") + '" stroke-width="' + (live ? SW + 1 : SW) + '" stroke-linecap="round" fill-opacity=".3"/>';
+                if (live) s += '<circle cx="' + cx + '" cy="' + ym + '" r="' + (SW + .5) + '" style="fill:var(--share)"/>';
+            }
+            if (segs[k + 1] && segs[k + 1].x0 > x1) s += "<path " + st + ' stroke-width="' + SW + '" d="M' + x1 + " " + ym + "H" + segs[k + 1].x0 + '"/>';   // the ribbon crosses the gap to the next surface
+            out += "<g" + dim + ">" + s + "</g>";
+        });
+        svg.setAttribute("viewBox", "0 0 " + Wd + " " + o.h); svg.innerHTML = out;
+    }
+    function drawTrio(anim) {
+        if (!trio || !T.mode) return;
+        var svg = trio.querySelector(".mdx-thread"); if (!svg) return;
+        var tb = turboNow(), days = daysNow(), o = { lanes: state && tb.known ? tb.n : 1, days: state ? days : [], share: shareNow().k }, segs, w;
+        if (F === "phone") {
+            var band = trio.querySelector(".mdx-band3"), bw = band.clientWidth; if (!bw) return;
+            w = (bw - 8) / 3; segs = [0, 1, 2].map(function (i) { return { x0: i ? i * (w + 4) : 0, x1: i * (w + 4) + w, big: false }; });
+            o.ym = 17; o.w = bw; o.h = 34; o.sw = 3.5; o.sel = T.mode === "phone-compact" ? T.tab : null;
+        } else {
+            var tw = trio.clientWidth, th = trio.clientHeight; if (!tw || !th) return;
+            if (T.mode === "wide-expanded") {
+                var bnd = trio.querySelector(".mdx-band"); w = (tw - 16) / 3;
+                segs = [0, 1, 2].map(function (i) { return { x0: i ? i * (w + 8) : 0, x1: i * (w + 8) + w, big: true, tile: true }; });
+                o.ym = Math.round(bnd.offsetTop + bnd.offsetHeight / 2); o.w = tw; o.h = th; o.sw = 4.5;
+            } else {
+                var cw = 116, ow = tw - 2 * cw - 16, x = 0; trio.style.setProperty("--ow", ow + "px");
+                segs = [0, 1, 2].map(function (i) { var sw = i === T.open ? ow : cw, g = { x0: x, x1: x + sw, big: i === T.open, cap: i === 0 }; x += sw + 8; return g; });
+                o.ym = th - 26; o.w = tw; o.h = th; o.sw = 4;
+            }
+        }
+        var sig = JSON.stringify([T.mode, o.w, o.h, o.ym, o.lanes, o.days, o.share, o.sel, T.open]);
+        if (sig === T.sig) return; T.sig = sig;
+        var draw = function () { drawThread(svg, segs, o); svg.classList.remove("off"); };
+        clearTimeout(T.timer);
+        if (anim && !reduced()) { svg.classList.add("off"); T.timer = setTimeout(draw, 240); } else draw();
+    }
+    function reduced() { return root.classList.contains("mdx-rm") || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    if (trio) {
+        trio.addEventListener("click", function (ev) {
+            var t = ev.target, b;
+            if ((b = t.closest("[data-cover]"))) { T.open = +b.getAttribute("data-cover"); T.tab = T.open; lset("mdxTrioOpen", String(T.open)); fillTrio(); drawTrio(true); var f = trio.querySelector('.mdx-sg[data-x="true"] .mdx-ib48'); if (f && ev.detail === 0) f.focus(); return; }
+            if ((b = t.closest(".mdx-tb3"))) { T.tab = +b.getAttribute("data-t"); T.open = T.tab; lset("mdxTrioOpen", String(T.tab)); fillTrio(); return; }
+            if ((b = t.closest("[data-threads]"))) { send("dl:threads:" + b.getAttribute("data-threads")); return; }   // the real Connections setting; the page redraws when the browser answers
+            if ((b = t.closest("[data-gpc]"))) { chip("gpc"); return; }
+            if ((b = t.closest("[data-share-act]"))) { var k = b.getAttribute("data-share-act"); if (k === "needs") send("share:fix"); else if (k === "live") send("share:stop"); else openPanel("sharing", b); return; }
+            if ((b = t.closest("[data-open]"))) { if (b.getAttribute("data-open") === "downloads") send("page:downloads"); else openPanel(b.getAttribute("data-open"), b); }
+        });
+        trio.addEventListener("keydown", function (ev) {   // arrow keys move between the phone tabs
+            var b = ev.target.closest && ev.target.closest(".mdx-tb3"); if (!b || (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight")) return;
+            T.tab = (T.tab + (ev.key === "ArrowRight" ? 1 : 2)) % 3; T.open = T.tab; fillTrio(); var n = trio.querySelector('.mdx-tb3[aria-selected="true"]'); if (n) n.focus(); ev.preventDefault();
+        });
+        if (window.ResizeObserver) new ResizeObserver(function () { drawTrio(false); }).observe(trio);
+    }
+
     // What the search box holds: a search, a web address or a meeting link. Same rules as MeetingServices.classify; the host list comes in the page state (meetHosts).
     var MH = ["meet.google.com", "teams.microsoft.com", "teams.live.com", "zoom.us", "discord.gg", "discord.com", "meeting.zoho.in", "meeting.zoho.com", "meeting.zoho.eu", "webex.com", "meet.jit.si"];
     function linkKind(v) {
@@ -133,14 +276,14 @@
     }
     function drawGo() {
         var q = $("searchQ"), eb = $("enterBtn"); if (!q || !eb) return;
-        var k = linkKind(q.value); eb.textContent = k === "m" ? "Join" : k === "l" ? "Open" : "Search"; eb.setAttribute("data-kind", k);
+        var k = linkKind(q.value); setText(eb, k === "m" ? "Join" : k === "l" ? "Open" : "Search"); eb.setAttribute("data-kind", k);
     }
     (function () { var q = $("searchQ"); if (!q) return; q.addEventListener("input", drawGo); q.addEventListener("paste", function () { setTimeout(drawGo, 0); }); drawGo(); })();
 
-    // ------------------------------------------------------------------ Meetings card
+    // ------------------------------------------------------------------ Meetings: the real service icons the browser hands over
     var meetSlot = $("mackdexMeetingsSlot"), meet = {};
     // One-line labels on a single baseline; the official names stay in title / aria-label.
-    var SHORT = { meet: "Meet", zoho: "Zoho", jitsi: "Jitsi" };
+    var SHORT = { meet: "Meet", zoho: "Zoho", jitsi: "Jitsi" };   // "Google Meet", "Zoho Meeting", "Jitsi Meet"
     function shortLabel(m) { return SHORT[m.id] || m.name; }
     function buildMeetings(list) {
         if (!meetSlot) return;
@@ -157,7 +300,7 @@
         wireStrip(card.querySelector(".mdx-strip"), tiles);
         meetSlot.appendChild(card); meet.card = card;
     }
-    // The icon strip scrolls inside a bounded box (Join stays pinned above it): wheel -> horizontal, touch/drag native, edge fade only while more items exist.
+    // The icon strip scrolls inside a bounded box: wheel -> horizontal, touch/drag native, edge fade only while more items exist.
     function wireStrip(strip, tiles) {
         function update() {
             var max = tiles.scrollWidth - tiles.clientWidth;
@@ -173,6 +316,7 @@
             if (next !== tiles.scrollLeft) { tiles.scrollLeft = next; ev.preventDefault(); }
         }, { passive: false });
         window.addEventListener("resize", update);
+        if (window.ResizeObserver) new ResizeObserver(update).observe(tiles);
         setTimeout(update, 0); setTimeout(update, 400);
     }
     // Test hook: localStorage.mdxMockMeetings = "12" pads the list with that many tiles (remove the key to restore the real services).
@@ -192,17 +336,19 @@
     function engineIcon(e) { return e.img ? '<img alt="" src="' + esc(e.img) + '">' : '<i style="background:' + esc(e.color || "#6b7280") + '">' + esc(e.name.charAt(0)) + "</i>"; }
     function renderEngines(list, current) {
         var old = document.querySelector("#searchbar .dropdown.search-dropdown"); if (!old || !list || !list.length) return;
+        var sig = JSON.stringify([list.map(function (e) { return [e.id, e.name, e.img ? 1 : 0]; }), current]); if (eng.sig === sig) return; eng.sig = sig;
         var cur = list.filter(function (e) { return e.id === current; })[0] || list[0];
         if (!eng.done) { var c = old.cloneNode(true); old.parentNode.replaceChild(c, old); old = c; eng.done = true; eng.node = c; }
         else old = eng.node;
         var btn = old.querySelector(".dropdown-btn"), box = old.querySelector(".dropdown-content");
         btn.innerHTML = '<div class="dropdown-item mdx-eng" data-default>' + engineIcon(cur) + '<span class="engine-name">' + esc(cur.name) + "</span></div>";
-        btn.setAttribute("aria-label", "Search engine: " + cur.name);
-        box.innerHTML = "";
+        btn.setAttribute("aria-label", "Search engine: " + cur.name); btn.setAttribute("aria-haspopup", "listbox");
+        box.innerHTML = ""; box.setAttribute("role", "listbox");
         list.forEach(function (e) {
             var it = h("div", "dropdown-item mdx-eng" + (e.id === cur.id ? " selected" : ""), engineIcon(e) + '<span class="engine-name">' + esc(e.name) + "</span>");
-            it.setAttribute("role", "option");
-            it.onclick = function (ev) { ev.stopPropagation(); box.classList.remove("show"); send("engine:set:" + e.id); };
+            it.setAttribute("role", "option"); it.setAttribute("aria-selected", String(e.id === cur.id)); it.tabIndex = 0;
+            var pick = function (ev) { ev.stopPropagation(); box.classList.remove("show"); send("engine:set:" + e.id); };
+            it.onclick = pick; it.onkeydown = function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(ev); } };
             box.appendChild(it);
         });
         if (!eng.bound) {
@@ -210,7 +356,6 @@
             btn.addEventListener("click", function (ev) { ev.stopPropagation(); box.classList.toggle("show"); });
             document.addEventListener("click", function () { box.classList.remove("show"); });
         }
-        // the button was re-created above only once; keep the handler on the live node
         eng.btn = btn; eng.box = box;
     }
     // Search always goes through the browser (its engine list, @keywords and URL rules).
@@ -262,7 +407,28 @@
         location.reload();
     }
 
-    // ------------------------------------------------------------------ Theme: browser Light/Dark/System and its colour palette
+    // ------------------------------------------------------------------ Theme: the browser's Light / Dark / System and its accent, followed at once
+    // Dark is drawn one of two ways: by the upstream page-wide invert filter (html.mdx-inv; the tokens are then written "before the invert"),
+    // or, with the true Dark preview on (html.mdx-td), with the filter off and the Dark tokens used directly. mark() keeps the marker honest.
+    function mark() {
+        var on = /invert/.test(getComputedStyle(root).filter || "");
+        if (root.classList.contains("mdx-inv") !== on) { root.classList.toggle("mdx-inv", on); applyAccent(); }
+    }
+    var HUE = [[-0.574, 1.430, 0.144], [0.426, 0.430, 0.144], [0.426, 1.430, -0.856]];   // hue-rotate(180deg); it is its own inverse
+    function rgbOf(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16) / 255; }); }
+    // the colour that the invert filter turns into `hex`
+    function preInvert(hex) {
+        var c = rgbOf(hex);
+        return "#" + HUE.map(function (r) { var v = 1 - (r[0] * c[0] + r[1] * c[1] + r[2] * c[2]); return ("0" + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2); }).join("");
+    }
+    function lum(hex) { var c = rgbOf(hex).map(function (v) { return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+    // a palette accent from the browser replaces the token accent; the text on it is white or near-black, whichever reads better
+    function applyAccent() {
+        var acc = state && state.theme && state.theme.accent;
+        if (!acc || !/^#[0-9a-f]{6}$/i.test(acc)) { root.style.removeProperty("--mdx-user-accent"); root.style.removeProperty("--mdx-user-on"); return; }
+        var L = lum(acc), on = (1.05 / (L + .05)) >= ((L + .05) / .0541) ? "#FFFFFF" : "#0B1020", inv = root.classList.contains("mdx-inv");
+        root.style.setProperty("--mdx-user-accent", inv ? preInvert(acc) : acc); root.style.setProperty("--mdx-user-on", inv ? preInvert(on) : on);
+    }
     function syncTheme(t) {
         if (!t) return;
         var segEl = $("themeSegment");
@@ -271,10 +437,11 @@
             lset("mdxModeSeen", t.mode);
             var b = document.querySelector('#themeSegment .themeSegBtn[data-theme="' + t.mode + '"]'); if (b) b.click();
         }
+        if (t.mode === "dark" || t.mode === "light") root.setAttribute("data-mack-theme", t.mode);
         var pal = t.palette || "default";
         // the page's own pure-black "Dark" colour plate is a dark-only look: under a Light browser theme it would leave a black page, so release it
         var forced = false;
-        if (t.mode === "light" && document.documentElement.classList.contains("black-theme") && typeof resetDarkTheme === "function") {
+        if (t.mode === "light" && root.classList.contains("black-theme") && typeof resetDarkTheme === "function") {
             try { resetDarkTheme(); var dr = $("darkTheme"); if (dr) dr.checked = false; localStorage.removeItem("selectedTheme"); forced = true; } catch (e) { console.error(e); }
         }
         // the accent is not persisted by the page, so it is applied once per page load and again whenever the palette or its accent changes
@@ -288,94 +455,507 @@
                 else if ((!first || forced) && (syncTheme.hadAccent || forced) && typeof applySelectedTheme === "function") applySelectedTheme("blue");
             } catch (e) { console.error(e); }
         }
+        mark(); applyAccent();
     }
-    document.addEventListener("click", function (ev) {
-        var b = ev.target.closest && ev.target.closest("#themeSegment .themeSegBtn");
-        if (b && ev.isTrusted) { lset("mdxModeSeen", b.dataset.theme); send("mode:" + ({ light: "LIGHT", dark: "DARK" }[b.dataset.theme] || "SYSTEM")); }
-    }, true);
+    function setTrueDark(on) { lset("mdxTrueDark", on ? "1" : "0"); root.classList.toggle("mdx-td", !!on); mark(); applyAccent(); }
+    setInterval(mark, 400); mark();
 
-    // ------------------------------------------------------------------ Customize sidebar: cards of uniform rows; the Classic settings mirrored through the same bridge messages
-    var mirror = { built: false };
-    function seg(key, opts) {
-        return '<div class="mdx-seg' + (opts.length > 3 ? " mdx-wrap" : "") + '" role="radiogroup" data-key="' + key + '">' + opts.map(function (o) {
-            return '<button type="button" role="radio" aria-checked="false" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>';
-        }).join("") + '</div>';
+    // ------------------------------------------------------------------ Clock column: greeting and date (the clock itself is the upstream one)
+    function greet() {
+        var g = $("mdxGreet"), d = $("mdxDate"); if (!g || !d) return;
+        var now = new Date(), hr = now.getHours(), name = ls("userTextVisible") === "false" ? "" : String(ls("userText") || "").replace(/\s+/g, " ").trim().slice(0, 60);
+        setText(g, (hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening") + (name ? ", " + name : ""));
+        var txt, lang = root.lang || "en";   // weekday, day, month
+        try { txt = now.toLocaleDateString(lang, { weekday: "long" }) + " " + now.getDate() + " " + now.toLocaleDateString(lang, { month: "long" }); } catch (e) { txt = now.toDateString(); }
+        setText(d, txt);
     }
-    function srow(key, title, sub, opts) {
-        return '<div class="mdx-row"><div class="mdx-rl"><b>' + title + '</b>' + (sub ? '<span>' + sub + '</span>' : "") + '</div>' + seg(key, opts) + '</div>';
-    }
-    function trow(id, title, info) {
-        return '<div class="mdx-trow"><div class="mdx-rl"><b>' + title + '</b><span>' + info + '</span></div><label class="switch"><input id="' + id + '" type="checkbox" aria-label="' + esc(title) + '"><span class="toggle"></span></label></div>';
-    }
-    function buildCustomize() {
-        var host = document.querySelector(".toggleTextsCont"); if (!host || $("mdxCards")) return;
-        var wrap = h("div", "mdx-cards", "");
-        wrap.id = "mdxCards";
-        wrap.innerHTML =
-            '<section class="mdx-card" id="mdxThemeSection" aria-label="Appearance"><h3 class="mdx-ct">Appearance</h3>' +
-            srow("mode", "Mack theme", null, [["SYSTEM", "System"], ["LIGHT", "Light"], ["DARK", "Dark"]]) +
-            srow("bgKind", "New Tab background", "Classic start page only", [["CLEAN", "Clean"], ["GRADIENT", "Gradients"], ["IMAGE", "Image"]]) + '</section>' +
-            '<section class="mdx-card" id="mdxLayoutSection" aria-label="Layout"><h3 class="mdx-ct">Layout</h3>' +
-            srow("style", "Layout style", null, [["AUTO", "Auto"], ["MACOS", "macOS"], ["WIN11", "Win 11"], ["WIN10", "Win 10"], ["CHROMEOS", "ChromeOS"]]) +
-            srow("abar", "Address bar position", null, [["SPLIT", "Split"], ["BOTTOM", "Bottom"], ["TOP", "Top"]]) +
-            srow("bar", "Bookmarks bar", null, [["ALWAYS", "Always"], ["NEW_TAB", "New Tab"], ["HIDE", "Hide"]]) + '</section>' +
-            '<section class="mdx-card" id="mdxSection" aria-label="Mack"><h3 class="mdx-ct">Mack</h3>' +
-            trow("mdxStatsToggle", "Privacy Stats", "Show the card and Shields blob") + trow("mdxEyeToggle", "Show numbers", "Off hides the counts behind dots") +
-            trow("mdxMeetToggle", "Meetings", "Show the row of meeting services") + trow("mdxHeroToggle", "Status chips & Turbo Downloads", "GPC, MackDex and the download card") +
-            trow("mdxProjToggle", "Projects button", "More from Dynamic Mack: MackDex and VisionPath") + '</section>';
-        host.insertBefore(wrap, host.firstChild);
-        wrap.querySelectorAll(".mdx-seg button").forEach(function (b) {
-            b.onclick = function () {
-                var k = b.parentNode.getAttribute("data-key"), v = b.getAttribute("data-v");
-                if (k === "mode") send("mode:" + v);
-                else if (k === "bgKind") send(v === "CLEAN" ? "bg:clean" : v === "IMAGE" ? "bg:image" : "bg:grad:0");
-                else send({ style: "style:", abar: "abar:", bar: "bar:" }[k] + v);
-                paintSeg(b.parentNode, v);
-            };
-        });
-        wrap.querySelectorAll(".mdx-trow").forEach(function (r) { // the whole row (56 px tall) is the touch target, not only the 34 px switch
-            r.addEventListener("click", function (ev) { if (ev.target.closest(".switch")) return; var i = r.querySelector("input"); if (i) i.click(); });
-        });
-        $("mdxStatsToggle").onchange = function () { lset("mdxStatsHidden", this.checked ? "0" : "1"); document.body.classList.toggle("mdx-no-stats", !this.checked); };
-        $("mdxEyeToggle").onchange = function () { send("privacy:" + (this.checked ? "show" : "hide")); };
-        $("mdxMeetToggle").onchange = function () { send("meetings:" + (this.checked ? "show" : "hide")); };
-        $("mdxHeroToggle").onchange = function () { send("hero:" + (this.checked ? "show" : "hide")); };
-        $("mdxProjToggle").onchange = function () { send("projects:" + (this.checked ? "show" : "hide")); };
-        mirror.built = true;
-    }
-    function paintSeg(g, v) {
-        g.querySelectorAll("button").forEach(function (b) { var on = b.getAttribute("data-v") === v; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
-    }
-    function renderMirror(c) {
-        if (!c || !mirror.built) return;
-        var vals = { mode: c.mode, style: c.style, bar: c.bar, abar: c.abar, bgKind: c.bgKind };
-        document.querySelectorAll("#mdxCards .mdx-seg").forEach(function (g) { paintSeg(g, vals[g.getAttribute("data-key")]); });
-        var ab = document.querySelector('#mdxCards .mdx-seg[data-key="abar"]'); if (ab) ab.classList.toggle("mdx-dim", c.touch === false);
-    }
+    greet(); setInterval(greet, 30000);
 
-    // The page darkens by inverting the whole document: mark when that filter is on, so images can cancel it and keep their true colours.
+    // ------------------------------------------------------------------ Layout: sizes from the canvas (so a narrower page beside side tabs lays itself out again)
+    function layout() {
+        if (!cv) return;
+        W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return;
+        var f = formOf(W, H);
+        if (f !== F || !layout.done) { F = f; layout.done = true; ["phone", "col", "wide"].forEach(function (k) { root.classList.toggle("mdx-" + k, k === F); }); if (P.open) retitle(); }
+        buildTrio();
+        var exp = trioWant() === "expanded", rc = $("rightDiv"), lc = $("leftDiv");
+        if (F === "wide") {
+            var rcw = exp ? (W >= 1200 ? 744 : 684) : (W >= 1000 ? 540 : 520), rcr = W >= 1200 ? (exp ? 48 : 64) : (W >= 1000 ? 32 : 24);
+            var pad = parseFloat(getComputedStyle(rc).paddingBottom) || 0, stack = rc ? rc.scrollHeight - pad : 334;
+            // a short page (a phone on its side, a small window): no clock, the stack centred between the two corner columns so nothing overlaps
+            var short = H < stack + 96 + 96;
+            root.classList.toggle("mdx-short", short);
+            if (short) { rcw = Math.min(rcw, W - 340); rcr = Math.round((W - rcw) / 2); }
+            var left = W - rcw - rcr;
+            root.style.setProperty("--rcw", rcw + "px"); root.style.setProperty("--rcr", rcr + "px");
+            root.classList.toggle("mdx-sm", left < 400);
+            root.style.setProperty("--mdx-clock", left < 400 || H < 470 ? "196" : "240");
+            // the stack sits 16 dp above centre, never less than 96 dp from the top (the corner buttons' row)
+            root.style.setProperty("--rct", (short ? Math.max(12, Math.round((H - stack) / 2)) : Math.max(96, Math.round((H - stack) / 2 - 16))) + "px");
+        } else if (F === "col") {
+            root.style.setProperty("--rcw", (exp ? Math.min(704, W - 48) : Math.min(560, W - 48)) + "px");
+            // clock 240 at 140 from the top when there is room; smaller and higher on short pages, hidden when the column would not fit
+            var need = (rc ? rc.scrollHeight : 430), spare = H - need;
+            root.classList.toggle("mdx-sm", spare < 470);
+            root.style.setProperty("--mdx-clock", spare < 470 ? "196" : "240");
+            root.style.setProperty("--mdx-col-top", Math.max(84, Math.min(140, Math.round((spare - 330) / 2 + 84))) + "px");
+            root.classList.toggle("mdx-zone-s", spare < 380);
+        } else { root.classList.remove("mdx-sm"); root.style.removeProperty("--mdx-clock"); }
+        if (F !== "col") root.classList.remove("mdx-zone-s");
+        if (F !== "wide") root.classList.remove("mdx-short");
+        var q = $("searchQ"), ph = F === "phone" ? "Search or paste a link" : "Search, or paste a meeting link"; if (q && q.placeholder !== ph) q.placeholder = ph;
+        fillTrio(); zone();
+    }
+    // phone: the top zone shows the small clock only when it is at least 176 dp tall (it is spare room otherwise)
+    function zone() {
+        if (F !== "phone") return;
+        var lc = $("leftDiv"); if (!lc) return;
+        root.classList.toggle("mdx-zone-s", lc.clientHeight < 176);
+        var nav = $("mdxCorners"), cell = nav && nav.querySelector(".mdx-cb:not([hidden])");
+        if (cell) nav.classList.toggle("mdx-lab-clip", all(".mdx-cb .l", nav).some(function (l) { return l.scrollWidth > cell.clientWidth + 12; }));
+    }
+    if (window.ResizeObserver && cv) {
+        new ResizeObserver(function () { layout(); }).observe(cv);
+        var rcEl = $("rightDiv"); if (rcEl) new ResizeObserver(function () { if (F !== "phone") layout(); }).observe(rcEl);
+        var lcEl = $("leftDiv"); if (lcEl) new ResizeObserver(zone).observe(lcEl);
+    } else window.addEventListener("resize", layout);
+    // the upstream language script sets its own placeholder after load: the search box keeps the Mack wording
+    (function () { var q = $("searchQ"); if (q && window.MutationObserver) new MutationObserver(function () { var ph = F === "phone" ? "Search or paste a link" : "Search, or paste a meeting link"; if (q.placeholder !== ph) q.placeholder = ph; }).observe(q, { attributes: true, attributeFilter: ["placeholder"] }); })();
+    // last input used: with a mouse the corner labels become tooltips; with touch they are always shown
     (function () {
-        var root = document.documentElement;
-        function mark() { var on = /invert/.test(getComputedStyle(root).filter || ""); if (root.classList.contains("mdx-inv") !== on) root.classList.toggle("mdx-inv", on); }
-        setInterval(mark, 400); mark();
+        var fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+        root.classList.toggle("mdx-ptr", !!fine);
+        window.addEventListener("pointerdown", function (ev) { root.classList.toggle("mdx-ptr", ev.pointerType === "mouse"); }, true);
     })();
 
-    // ------------------------------------------------------------------ Bookmarks sidebar: count, add / close, folder counts, letter tiles, empty state, footer link
+    // ------------------------------------------------------------------ Corner buttons: six, each with a label
+    var CORNERS = [["todo", "To-Do", "tl1", "l"], ["projects", "Projects", "tl2", "l"], ["ai", "AI tools", "bl", "l"], ["bookmarks", "Bookmarks", "tr1", "r"], ["apps", "Apps", "tr2", "r"], ["customize", "Customize", "br", "r"]];
+    var ICON_OF = { todo: "todo", ai: "ai", bookmarks: "bookmark", apps: "apps", customize: "customize", shields: "shield", sharing: "screen" };
+    function buildCorners() {
+        var nav = $("mdxCorners"); if (!nav || nav.firstChild) return;
+        var groups = { l: tx("div", "mdx-cg l"), r: tx("div", "mdx-cg r") };
+        CORNERS.forEach(function (c) {
+            var b = tx("button", "mdx-cb"); b.type = "button"; b.setAttribute("data-open", c[0]); b.setAttribute("data-pos", c[2]);
+            b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-label", c[0] === "projects" ? "Projects: more from Dynamic Mack" : c[1]);
+            var o = tx("span", "o");
+            if (c[0] === "projects") o.appendChild(logoImg()); else o.innerHTML = ic(ICON_OF[c[0]]);   // the Projects button carries the real Mack logo
+            b.appendChild(o); b.appendChild(tx("span", "l", c[1]));
+            b.addEventListener("click", function (ev) { ev.stopPropagation(); openPanel(c[0], b); });
+            groups[c[3]].appendChild(b);
+        });
+        nav.appendChild(groups.l); nav.appendChild(groups.r);
+    }
+    function corner(id) { return document.querySelector('.mdx-cb[data-open="' + id + '"]'); }
+    // the upstream "show this block" switches (More options) still decide whether To-Do, AI tools, Bookmarks and Apps are offered
+    var UP = { todo: "todoListCheckbox", ai: "aiToolsCheckbox", bookmarks: "bookmarksCheckbox", apps: "googleAppsCheckbox" };
+    function offered(id) {
+        if (id === "projects") return !(state && state.projects === false);
+        var c = UP[id] && $(UP[id]); return !c || c.checked !== false;
+    }
+    function syncCorners() {
+        CORNERS.forEach(function (c) { var b = corner(c[0]); if (b) b.hidden = !offered(c[0]); });
+        var cu = corner("customize"); if (cu) cu.classList.toggle("mdx-news", !!(state && state.whatsNew === true) && P.open !== "customize");
+        if (P.open && !offered(P.open) && PANELS[P.open].sib) closePanel();
+    }
+    Object.keys(UP).forEach(function (k) { var c = $(UP[k]); if (c) c.addEventListener("change", function () { setTimeout(syncCorners, 0); }); });
+
+    // ------------------------------------------------------------------ The panel shell: one panel at a time. A 380 dp inset panel from the side its button
+    // sits on (tablets), a bottom sheet with two stops (phones). Close: the close button, a tap outside, Escape, Android Back.
+    var panel = $("mdxPanel"), scrim = $("mdxScrim"), pbody = $("mdxPanelBody");
+    var P = { open: null, from: null, slots: {}, wait: 0 };
+    var LEFT = ["todo", "projects", "ai"], RIGHT = ["bookmarks", "apps", "customize"];
+    var NAMES = { todo: "To-Do", projects: "Projects", ai: "AI tools", bookmarks: "Bookmarks", apps: "Apps", customize: "Customize" };
+    function slot(id) {
+        if (P.slots[id]) return P.slots[id];
+        var s = tx("section", "mdx-ps"); s.setAttribute("data-p", id); s.hidden = true; pbody.appendChild(s); P.slots[id] = s;
+        PANELS[id].mount(s);
+        return s;
+    }
+    function scroller(s) { var d = tx("div", "mdx-scroll"); s.appendChild(d); return d; }
+    function row(lead, title, sub, trail, tag) {
+        var r = tx(tag || "div", "mdx-rw"); if (tag === "button") r.type = "button";
+        if (lead) r.appendChild(lead);
+        var t = tx("span", "mdx-tx"); t.appendChild(tx("b", "", title)); if (sub != null) t.appendChild(tx("span", "", sub)); r.appendChild(t);
+        if (trail) r.appendChild(trail);
+        return r;
+    }
+    function ib(name) { var s = tx("span", "mdx-ib"); s.innerHTML = ic(name); return s; }
+    function chevEl() { var s = document.createElement("span"); s.innerHTML = ic("chev"); return s.firstChild; }
+    function sub(text) { return tx("div", "mdx-sub", text); }
+    function group() { return tx("div", "mdx-grp"); }
+    function emptyArt() { return '<svg width="120" height="40" viewBox="0 0 120 40" fill="none" aria-hidden="true"><path d="M6 20h96" style="stroke:var(--turbo)" stroke-width="4" stroke-linecap="round"/><circle cx="112" cy="20" r="4" style="fill:var(--share)"/></svg>'; }
+    function switchEl(key, label) { var b = tx("button", "mdx-sw"); b.type = "button"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", "false"); b.setAttribute("data-sw", key); b.setAttribute("aria-label", label); return b; }
+    function segEl(key, opts, label) {
+        var g = tx("div", "mdx-seg"); g.setAttribute("role", "radiogroup"); g.setAttribute("data-key", key); g.setAttribute("aria-label", label);
+        opts.forEach(function (o) { var b = tx("button", "", o[1]); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.setAttribute("data-v", o[0]); g.appendChild(b); });
+        return g;
+    }
+    function paintSeg(g, v) { if (!g) return; all("button", g).forEach(function (b) { b.setAttribute("aria-checked", String(b.getAttribute("data-v") === String(v))); }); }
+
+    // ---- To-Do, Apps, AI tools and Bookmarks keep the upstream scripts that own their contents: the containers are moved into the shell.
+    function mountTodo(s) { var c = $("todoContainer"); if (!c) return; s.appendChild(c); var i = $("todoInput"); if (i) { i.placeholder = "Add a task"; i.setAttribute("aria-label", "Add a task"); } var a = $("todoAdd"); if (a) a.setAttribute("aria-label", "Add"); }
+    function todoCount() { var l = $("todoullist"); return l ? l.querySelectorAll("li:not(.checked)").length : 0; }
+    function mountApps(s) {
+        var c = $("iconContainer"); if (!c) return;
+        var f = h("label", "mdx-fld", ic("search")); var inp = document.createElement("input"); inp.type = "search"; inp.placeholder = "Search apps"; inp.setAttribute("aria-label", "Search apps"); f.appendChild(inp); s.appendChild(f);
+        var sc2 = scroller(s); sc2.appendChild(c);
+        var empty = h("div", "mdx-empty", emptyArt() + "No app with that name."); empty.hidden = true; sc2.appendChild(empty);
+        inp.addEventListener("input", function () {
+            var q = inp.value.trim().toLowerCase(), n = 0;
+            all(".icon-item", c).forEach(function (a) { var m = !q || a.textContent.toLowerCase().indexOf(q) >= 0; a.hidden = !m; if (m) n++; });
+            empty.hidden = n > 0;
+        });
+    }
+    function mountAi(s) {
+        var c = $("toolsCont"), sc2 = scroller(s); if (c) sc2.appendChild(c);
+        var eb = $("aiToolsEditButton");
+        if (eb) { var g = group(), r = row(ib("customize"), "Choose tools", "Show, hide and reorder", chevEl(), "button"); r.addEventListener("click", function () { eb.click(); }); g.appendChild(r); sc2.appendChild(g); }
+    }
+    function mountBookmarks(s) {
+        var c = $("bookmarksContainer"); if (!c) return; s.appendChild(c);
+        var side = $("bookmarkSidebar");
+        // upstream closes its sidebar on any tap outside it; inside the shell it stays "open" for as long as the panel is
+        if (side && window.MutationObserver) new MutationObserver(function () { if (P.open === "bookmarks" && !side.classList.contains("open")) side.classList.add("open"); }).observe(side, { attributes: true, attributeFilter: ["class"] });
+        var bs = $("bookmarkSearch"); if (bs) { bs.placeholder = "Search bookmarks"; bs.setAttribute("aria-label", "Search bookmarks"); }
+    }
+    // The upstream sidebar is "open" exactly while its panel shows: opening loads the list through the upstream loader, leaving closes its menus.
+    function bookmarksOpen(on) {
+        var side = $("bookmarkSidebar"); if (!side) return;
+        side.classList.toggle("open", on);
+        try { if (on) { var cl = $("clearSearchButton"); if (cl) cl.click(); if (typeof loadBookmarks === "function") loadBookmarks(); } else if (typeof closeBookmarkMenus === "function") closeBookmarkMenus(); } catch (e) { console.error(e); }
+    }
+    // the upstream buttons are hidden, but the page's keyboard shortcuts still "click" them: those clicks open the shell's panel instead
+    document.addEventListener("click", function (ev) {
+        if (!ev.target.closest) return;
+        var map = { todoListCont: "todo", bookmarkButton: "bookmarks", googleAppsCont: "apps", aiToolsIcon: "ai", menuButton: "customize" };
+        for (var id in map) { var b = $(id); if (b && b.contains(ev.target)) { ev.stopImmediatePropagation(); ev.preventDefault(); openPanel(map[id], null); return; } }
+    }, true);
+
+    // ---- Projects: the developer, then "More from Dynamic Mack". Built from the validated list the app hands over; every string goes in as
+    // text, and a link is only used when it points at the developer's GitHub account.
+    var PJL = [], PJ_OK = /^https:\/\/github\.com\/mayank-sarathe(\/(?!\.{1,2}(?:[\/#]|$))[A-Za-z0-9._~-]+)*\/?(#[A-Za-z0-9._~-]*)?$/, PJ_ART = { mackdex: "images/proj_mackdex.webp", visionpath: "images/proj_visionpath.webp" };
+    function renderProjects(s) {
+        var sig = JSON.stringify(PJL); if (s.getAttribute("data-sig") === sig) return; s.setAttribute("data-sig", sig);
+        s.textContent = "";
+        var body = scroller(s);
+        var dev = tx("div", "mdx-grp mdx-dev"); var ph = document.createElement("img"); ph.alt = ""; ph.src = "images/dev_photo.webp"; dev.appendChild(ph);
+        var who = tx("span", "mdx-two"); who.appendChild(tx("b", "", "Mayank Sarathe")); who.appendChild(tx("span", "", "Developer of Mack")); dev.appendChild(who);
+        var su = tx("button", "mdx-btn heart", "Support"); su.type = "button"; su.addEventListener("click", function () { closePanel(); send("page:about:support"); }); dev.appendChild(su);
+        body.appendChild(dev);
+        body.appendChild(sub("More from Dynamic Mack"));
+        body.appendChild(tx("p", "mdx-note", "Mack is one of several projects by the same developer. These are his own projects, not paid ads."));
+        PJL.forEach(function (p) {
+            var card = tx("section", "mdx-pj" + (p.accent === "coral" ? " co" : ""));
+            if (p.art && PJ_ART[p.art]) { var im = tx("img", "mdx-pj-art"); im.alt = ""; im.src = PJ_ART[p.art]; card.appendChild(im); }
+            else card.appendChild(tx("div", "mdx-pj-letter", String(p.name || "?").charAt(0).toUpperCase()));
+            var nm = tx("div", "mdx-pj-name"); if (p.id === "mackdex") nm.appendChild(logoImg()); nm.appendChild(tx("span", "", p.name)); if (p.tag) nm.appendChild(tx("span", "mdx-pj-tag", p.tag)); card.appendChild(nm);
+            card.appendChild(tx("div", "mdx-pj-hl", p.headline));
+            if (p.body) card.appendChild(tx("p", "", p.body));
+            if (p.points && p.points.length) { var ul = tx("ul", ""); p.points.forEach(function (q) { ul.appendChild(tx("li", "", q)); }); card.appendChild(ul); }
+            if (p.note) card.appendChild(tx("div", "mdx-pj-note", p.note));
+            var links = tx("div", "mdx-pj-links");
+            (p.links || []).forEach(function (l, i) { if (!PJ_OK.test(l.url)) return; var a = tx("a", i ? "sec" : "pri", l.label); a.href = l.url; links.appendChild(a); });
+            card.appendChild(links); body.appendChild(card);
+        });
+        if (!PJL.length) body.appendChild(tx("p", "mdx-note", "The list has not been fetched yet. It arrives with the filter lists, on Wi-Fi only."));
+        var g = group(), about = row(ib("info"), "About Mack", "Version, licences, privacy", chevEl(), "button");
+        about.addEventListener("click", function () { closePanel(); send("page:about"); }); g.appendChild(about); body.appendChild(g);
+        body.appendChild(tx("p", "mdx-note", "The list is refreshed from the developer's GitHub page together with the filter lists, on Wi-Fi only. Nothing else loads until you tap a link. Hide this panel's button in Customize."));
+    }
+    // PROJECTS-END
+
+    // ---- Shields: today's figures, the real daily totals as bars, Global Privacy Control, and the two real screens by name
+    function mountShields(s) {
+        var body = scroller(s);
+        var top = tx("div", "mdx-grp mdx-sh-top"), r1 = tx("div", "mdx-sh-row"); r1.appendChild(tx("span", "mdx-n mdx-num", "")).setAttribute("data-s", "n"); r1.appendChild(tx("span", "", "blocked today")); top.appendChild(r1);
+        var sv = tx("div", "mdx-sh-saved"); ["saved", "all"].forEach(function (k) { sv.appendChild(tx("span", "", "")).setAttribute("data-s", k); }); top.appendChild(sv); body.appendChild(top);
+        body.appendChild(sub("")).setAttribute("data-s", "dcap");
+        var bars = tx("div", "mdx-grp mdx-bars"); bars.setAttribute("data-s", "bars"); bars.setAttribute("role", "img"); body.appendChild(bars);
+        var g = group();
+        var eye = row(ib("eye"), "Numbers", "Off: counts show as dots", switchEl("nums", "Show numbers")); g.appendChild(eye);
+        var gpc = row(ib("priv"), "Global Privacy Control", "", chevEl(), "button"); gpc.setAttribute("data-s", "gpc"); gpc.addEventListener("click", function () { chip("gpc"); }); g.appendChild(gpc);
+        body.appendChild(g);
+        // The WebView refuses mack:// addresses, so the page asks the browser for its own screens by name (page:shields, page:settings:privacy).
+        var g2 = group(), hist = row(ib("shield"), "Shields history", "What was blocked, by site", chevEl(), "button"), set = row(ib("customize"), "Shields settings", "Privacy and protection", chevEl(), "button");
+        hist.addEventListener("click", function () { closePanel(); send("page:shields"); }); set.addEventListener("click", function () { closePanel(); send("page:settings:privacy"); });
+        g2.appendChild(hist); g2.appendChild(set); body.appendChild(g2);
+    }
+    function paintShields() {
+        var s = P.slots.shields; if (!s || !state) return;
+        var p = state.privacy || {}, shown = p.visible !== false, on = p.protected !== false, days = daysNow(), g = state.chips && state.chips.gpc;
+        function put(k, t) { setText(s.querySelector('[data-s="' + k + '"]'), t); }
+        put("n", shown ? fmt(p.today || 0) : DOTS);
+        put("saved", shown ? "Today: " + (p.dataToday || "0 KB") + " \u00b7 " + (p.timeToday || "0 s") + " saved" : "Numbers are hidden");
+        put("all", shown ? "All-time: " + fmt(p.all || 0) + " blocked \u00b7 " + (p.dataAll || "0 KB") + " \u00b7 " + (p.timeAll || "0 s") : "");
+        put("dcap", (on ? "" : "Shields are paused. ") + (days.length >= 2 ? "Last " + days.length + " days (daily totals)" : "Daily totals appear after two days of use"));
+        var bars = s.querySelector('[data-s="bars"]'), sig = JSON.stringify(days);
+        if (bars.getAttribute("data-sig") !== sig) {
+            bars.setAttribute("data-sig", sig); bars.textContent = ""; bars.hidden = days.length < 2;
+            var mx = Math.max.apply(null, days.concat([1]));
+            days.forEach(function (v) { var u = document.createElement("u"); u.style.height = Math.round(v / mx * 100) + "%"; bars.appendChild(u); });
+            bars.setAttribute("aria-label", "Blocked per day, oldest first" + (shown ? ": " + days.map(fmt).join(", ") : ""));
+        }
+        var gr = s.querySelector('[data-s="gpc"] .mdx-tx span'); setText(gr, g ? (g.state === "on" ? "On" : "Off") : "");
+        var sw = s.querySelector('[data-sw="nums"]'); if (sw) sw.setAttribute("aria-checked", String(shown));
+    }
+
+    // ---- Screen sharing: the state the browser vouches for, how it works, and the MackDex connection (moved here from the canvas)
+    function mountSharing(s) {
+        var body = scroller(s);
+        var g = group(); g.setAttribute("data-s", "state"); body.appendChild(g);
+        body.appendChild(sub("How sharing works"));
+        var steps = group();
+        [["Open the meeting here", "No app to install"], ["Press Share in the meeting", "Mack asks before anything is shared"], ["A ring closes while you are live", "Stop from the ring at any time"]].forEach(function (t, i) {
+            steps.appendChild(row(tx("span", "mdx-ib mdx-step", String(i + 1)), t[0], t[1]));
+        });
+        body.appendChild(steps);
+        body.appendChild(sub("MackDex")).setAttribute("data-s", "mh");
+        var m = group(), mr = row(null, "MackDex", "", chevEl(), "button"); mr.setAttribute("data-s", "mackdex"); mr.insertBefore((function () { var x = tx("span", "mdx-ib"); x.appendChild(logoImg()); return x; })(), mr.firstChild);
+        mr.addEventListener("click", function () { chip("mackdex"); }); m.appendChild(mr); body.appendChild(m);
+    }
+    function paintSharing() {
+        var s = P.slots.sharing; if (!s) return;
+        var sh = shareNow(), g = s.querySelector('[data-s="state"]'), sig = sh.k + sh.t + sh.s;
+        if (g.getAttribute("data-sig") !== sig) {
+            g.setAttribute("data-sig", sig); g.textContent = "";
+            var lead = tx("span", "mdx-ib"); lead.innerHTML = sh.ico || ic("screen");
+            var trail = null;
+            if (sh.k === "needs" || sh.k === "live") { trail = tx("button", "mdx-btn " + sh.cls, sh.btn); trail.type = "button"; trail.addEventListener("click", function () { send(sh.k === "live" ? "share:stop" : "share:fix"); }); }
+            g.appendChild(row(lead, sh.t, sh.k === "label" ? "No status is shown until the browser can check it" : sh.s, trail));
+        }
+        // MackDex: the helper state the browser reports (ready, untrusted, missing); worded by the browser's own chip label when there is one
+        var c = state && state.chips && state.chips.mackdex, hs = state && state.helper, mr = s.querySelector('[data-s="mackdex"]');
+        var text = c && c.label ? c.label : hs === "ready" ? "Connected" : hs === "untrusted" ? "Installed, not verified" : hs === "missing" ? "Not installed. Mack works without it" : "";
+        setText(mr.querySelector(".mdx-tx span"), text);
+        mr.hidden = !state; s.querySelector('[data-s="mh"]').hidden = !state;
+    }
+
+    // ---- Customize, top to bottom: Start Page, Theme, the trio style, what shows on this page, Tabs, Help, then everything else under More options
+    var SWITCHES = {
+        hero: { title: "Shields, Turbo and sharing", sub: "The row with the ribbon", get: function (s) { return s.hero !== false; }, set: function (on) { show("hero", on); } },
+        clock: { title: "Clock and date", sub: null, get: function (s) { return s.clock !== false; }, set: function (on) { show("clock", on); } },
+        meet: { title: "Meeting shortcuts", sub: null, get: function (s) { return !(s.privacy && s.privacy.meetings === false); }, set: function (on) { show("meetings", on); } },
+        nums: { title: "Numbers", sub: "Off: counts show as dots", get: function (s) { return !(s.privacy && s.privacy.visible === false); }, set: function (on) { show("privacy", on); } },
+        proj: { title: "Projects and developer credit", sub: "The Projects button and panel", get: function (s) { return s.projects !== false; }, set: function (on) { show("projects", on); } },
+        motion: { title: "Motion", sub: "Off: nothing slides or fades", get: function () { return ls("mdxMotion") !== "0"; }, set: function (on) { lset("mdxMotion", on ? "1" : "0"); root.classList.toggle("mdx-rm", !on); } },
+        tabhover: { title: "Open on hover", sub: null, get: function (s) { return !!(s.tabs && s.tabs.hover !== false); }, set: function (on) { send("tabhover:" + (on ? "on" : "off")); } },
+        td: { title: "True Dark (preview)", sub: "Dark without the page-wide invert filter", get: function () { return root.classList.contains("mdx-td"); }, set: setTrueDark }
+    };
+    // every "show on this page" switch is a real browser setting: hero:, clock:, meetings:, privacy:, projects: with show or hide
+    function show(key, on) { send(key + ":" + (on ? "show" : "hide")); }
+    function switchRow(k) { var d = SWITCHES[k]; return row(null, d.title, d.sub, switchEl(k, d.title)); }
+    function srow(key, title, subText, opts) {
+        var r = tx("div", "mdx-row"), l = tx("div", "mdx-rl"); l.appendChild(tx("b", "", title)); if (subText) l.appendChild(tx("span", "", subText)); r.appendChild(l);
+        var g = segEl(key, opts, title); if (opts.length > 3) g.classList.add("mdx-wrap"); r.appendChild(g); return r;
+    }
+    function mountCustomize(s) {
+        var body = scroller(s); body.id = "mdxCustomize";
+        function seg(label, key, opts) { var l = sub(label); body.appendChild(l); var w = tx("div", "mdx-segrow"); w.appendChild(segEl(key, opts, label)); body.appendChild(w); return [l, w]; }
+        seg("Start Page", "page", [["classic", "Classic"], ["my", "Material You"]]);
+        seg("Theme", "mode", [["SYSTEM", "System"], ["LIGHT", "Light"], ["DARK", "Dark"]]);
+        seg("Shields, Turbo and sharing", "trio", [["compact", "Compact"], ["expanded", "Expanded"]]);
+        var tn = tx("p", "mdx-note", "Compact is used while the page is this narrow. Your choice comes back when there is room."); tn.id = "mdxTrioNote"; tn.hidden = true; body.appendChild(tn);
+        body.appendChild(sub("Show on this page"));
+        var g = group(); ["hero", "clock", "meet", "nums", "proj", "motion"].forEach(function (k) { g.appendChild(switchRow(k)); }); body.appendChild(g);
+        // Tabs: a browser setting surfaced here (tablet and desktop layouts only); it stays hidden until the browser says the layout can be chosen
+        var tabs = tx("div", ""); tabs.id = "mdxTabsSection"; tabs.hidden = true; tabs.style.display = "contents";
+        tabs.appendChild(sub("Tabs")); var tw = tx("div", "mdx-segrow"); tw.appendChild(segEl("tabsPos", [["TOP", "Top"], ["SIDE_START", "Left"], ["SIDE_END", "Right"]], "Tabs")); tabs.appendChild(tw);
+        var tm = tx("div", "mdx-segrow"); tm.id = "mdxTabsMode"; tm.appendChild(segEl("tabsMode", [["EXPANDED", "Expanded"], ["COMPACT", "Compact"], ["AUTO_HIDE", "Auto-hide"]], "Side tabs")); tabs.appendChild(tm);
+        var tg = group(); tg.id = "mdxTabsMore"; tg.appendChild(row(null, "Open on hover", "A compact or hidden panel opens under the pointer", switchEl("tabhover", "Open side tabs on hover")));
+        var twr = row(null, "Reset the panel width", "", chevEl(), "button"); twr.id = "mdxTabsWidth"; twr.addEventListener("click", function () { send("tabwidth:reset"); }); tg.appendChild(twr); tabs.appendChild(tg);
+        var tnote = tx("p", "mdx-note", ""); tnote.id = "mdxTabsNote"; tnote.hidden = true; tabs.appendChild(tnote);
+        body.appendChild(tabs);
+        // Help: each row exists only when the browser has something to open (no dead buttons)
+        var help = tx("div", ""); help.id = "mdxHelpSection"; help.hidden = true; help.style.display = "contents";
+        help.appendChild(sub("Help")); var hg = group();
+        var tour = row(ib("play"), "Take the tour", "About two minutes", chevEl(), "button"); tour.id = "mdxTourRow"; tour.addEventListener("click", function () { closePanel(); send("page:tour"); });
+        var newsTrail = tx("span", ""); newsTrail.style.cssText = "display:flex;align-items:center;gap:6px"; var chip = tx("span", "mdx-chip", "New"); chip.id = "mdxNewsChip"; chip.style.cssText = "background:var(--accent)!important;color:var(--onAccent)"; newsTrail.appendChild(chip); newsTrail.appendChild(chevEl());
+        var news = row(ib("star"), "What is new", "Version notes", newsTrail, "button"); news.id = "mdxNewsRow"; news.addEventListener("click", function () { closePanel(); send("news:open"); });
+        hg.appendChild(tour); hg.appendChild(news); help.appendChild(hg); body.appendChild(help);
+        // More options: the browser-layout choices mirrored from Classic, the greeting name, the true Dark preview, then the upstream page's own options
+        var more = document.createElement("details"); more.className = "mdx-more"; more.id = "mdxMore";
+        var sm = document.createElement("summary"); sm.className = "mdx-grp"; sm.appendChild(row(ib("customize"), "More options", "Browser layout, clock style, language, backup", chevEl())); more.appendChild(sm);
+        var mb = tx("div", "mdx-morebody"); more.appendChild(mb);
+        var lay = group(); lay.id = "mdxLayoutSection"; lay.setAttribute("aria-label", "Browser layout");
+        lay.appendChild(srow("style", "Layout style", null, [["AUTO", "Auto"], ["MACOS", "macOS"], ["WIN11", "Win 11"], ["WIN10", "Win 10"], ["CHROMEOS", "ChromeOS"]]));
+        lay.appendChild(srow("abar", "Address bar position", null, [["SPLIT", "Split"], ["BOTTOM", "Bottom"], ["TOP", "Top"]]));
+        lay.appendChild(srow("bar", "Bookmarks bar", null, [["ALWAYS", "Always"], ["NEW_TAB", "New Tab"], ["HIDE", "Hide"]]));
+        lay.appendChild(srow("bgKind", "New Tab background", "Classic start page only", [["CLEAN", "Clean"], ["GRADIENT", "Gradients"], ["IMAGE", "Image"]]));
+        mb.appendChild(lay);
+        var misc = group(); misc.id = "mdxSection";
+        var nameRow = tx("label", "mdx-rw"), nt = tx("span", "mdx-tx"); nt.appendChild(tx("b", "", "Name in the greeting")); nameRow.appendChild(nt);
+        var ni = document.createElement("input"); ni.type = "text"; ni.maxLength = 60; ni.id = "mdxName"; ni.setAttribute("aria-label", "Name in the greeting"); ni.value = ls("userText") || "";
+        ni.addEventListener("input", function () { var v = ni.value.trim(); if (v) lset("userText", v); else { try { localStorage.removeItem("userText"); } catch (e) { /* blocked */ } } greet(); });
+        nameRow.appendChild(ni); misc.appendChild(nameRow); misc.appendChild(switchRow("td")); mb.appendChild(misc);
+        var mbar = $("menuBar"); if (mbar) mb.appendChild(mbar);
+        body.appendChild(more);
+        body.addEventListener("click", function (ev) {
+            var b = ev.target.closest && ev.target.closest(".mdx-seg button"); if (!b || !body.contains(b)) return;
+            var k = b.parentNode.getAttribute("data-key"), v = b.getAttribute("data-v");
+            if (k === "page") { if (v === "classic" && window.mackdexStartPage) window.mackdexStartPage(false); return; }   // the browser loads the Classic page into this tab
+            if (k === "mode") send("mode:" + v);
+            else if (k === "trio") send("trio:" + v);
+            else if (k === "tabsPos") send("tabs:" + v);        // TOP, SIDE_START, SIDE_END
+            else if (k === "tabsMode") send("tabmode:" + v);    // EXPANDED, COMPACT, AUTO_HIDE
+            else if (k === "bgKind") send(v === "CLEAN" ? "bg:clean" : v === "IMAGE" ? "bg:image" : "bg:grad:0");
+            else send({ style: "style:", abar: "abar:", bar: "bar:" }[k] + v);
+            paintSeg(b.parentNode, v);
+        });
+    }
+    // switches anywhere in the shell (Customize and the Shields panel share the Numbers switch)
+    if (panel) panel.addEventListener("click", function (ev) {
+        var r = ev.target.closest && ev.target.closest(".mdx-rw"), sw = r && r.querySelector(".mdx-sw"); if (!sw || (ev.target.closest("button") && ev.target.closest("button") !== sw) || ev.target.closest("input")) return;
+        var k = sw.getAttribute("data-sw"), on = sw.getAttribute("aria-checked") !== "true";
+        sw.setAttribute("aria-checked", String(on)); SWITCHES[k].set(on);   // the whole 60 dp row is the touch target
+    });
+    function paintCustomize() {
+        var body = $("mdxCustomize"); if (!body) return;
+        var s = state || {}, c = s.classic || {};
+        function g(k) { return body.querySelector('.mdx-seg[data-key="' + k + '"]'); }
+        paintSeg(g("page"), "my"); paintSeg(g("mode"), c.mode || "SYSTEM");
+        paintSeg(g("trio"), trioWant());   // while the setting is `auto` (or the page is narrow) this shows the style in use
+        var note = $("mdxTrioNote"); if (note) note.hidden = !(trioSetting() === "expanded" && !trioRoom());
+        ["style", "bar", "abar", "bgKind"].forEach(function (k) { paintSeg(g(k), c[k]); });
+        var ab = g("abar"); if (ab) ab.classList.toggle("mdx-dim", c.touch === false);
+        all(".mdx-sw", body).forEach(function (sw) { var d = SWITCHES[sw.getAttribute("data-sw")]; if (d) sw.setAttribute("aria-checked", String(!!d.get(s))); });
+        // Tabs: `s.tabs = {position, mode, width, hover, available, shown, note, labels, modes}` from the tab-layout setting.
+        // Absent or unavailable = the section is not shown. Never on phones. The labels are the browser's own (already swapped for right-to-left).
+        var t = s.tabs, ts = $("mdxTabsSection");
+        if (ts) {
+            var okT = !!t && typeof t === "object" && t.available !== false && F !== "phone"; ts.hidden = !okT; ts.style.display = okT ? "contents" : "none";
+            if (okT) {
+                var pos = t.position || "TOP", side = pos !== "TOP";
+                [["tabsPos", t.labels], ["tabsMode", t.modes]].forEach(function (p) { if (p[1] && typeof p[1] === "object") all("button", g(p[0])).forEach(function (b) { var l = p[1][b.getAttribute("data-v")]; if (typeof l === "string" && l) setText(b, l); }); });
+                paintSeg(g("tabsPos"), pos); paintSeg(g("tabsMode"), t.mode || "EXPANDED");
+                [$("mdxTabsMode"), $("mdxTabsMore")].forEach(function (e) { e.hidden = !side; e.style.display = side ? "" : "none"; });
+                var hv = body.querySelector('[data-sw="tabhover"]'); if (hv) hv.setAttribute("aria-checked", String(t.hover !== false));
+                setText($("mdxTabsWidth").querySelector(".mdx-tx span"), t.width ? "Now " + t.width + " dp" : "");
+                var tn = $("mdxTabsNote"), nt = typeof t.note === "string" ? t.note : ""; setText(tn, nt); tn.hidden = !nt;   // why what is on screen differs from the choice
+            }
+        }
+        var tour = $("mdxTourRow"), news = $("mdxNewsRow"), help = $("mdxHelpSection"), hasTour = s.tour === true, hasNews = typeof s.whatsNew === "boolean";
+        if (tour) { tour.hidden = !hasTour; tour.style.display = hasTour ? "" : "none"; }
+        if (news) { news.hidden = !hasNews; news.style.display = hasNews ? "" : "none"; setText(news.querySelector(".mdx-tx span"), s.whatsNew ? "New in this version" : "Version notes"); $("mdxNewsChip").hidden = !s.whatsNew; $("mdxNewsChip").style.display = s.whatsNew ? "" : "none"; }
+        if (help) { help.hidden = !(hasTour || hasNews); help.style.display = help.hidden ? "none" : "contents"; }
+    }
+
+    var PANELS = {
+        todo: { title: "To-Do", side: "l", sib: LEFT, mount: mountTodo, count: todoCount },
+        projects: { title: "Projects", side: "l", sib: LEFT, mount: function () {}, paint: function () { renderProjects(P.slots.projects); }, logo: true },
+        ai: { title: "AI tools", side: "l", sib: LEFT, mount: mountAi },
+        bookmarks: { title: "Bookmarks", side: "r", sib: RIGHT, mount: mountBookmarks, count: function () { var c = $("mdxBmCount"); return c ? parseInt(c.textContent, 10) || 0 : 0; }, act: { icon: "plus", label: "Add bookmark", run: function () { var a = $("bookmarkMenuAdd"); if (a) a.click(); } }, enter: function () { bookmarksOpen(true); }, leave: function () { bookmarksOpen(false); } },
+        apps: { title: "Apps", side: "r", sib: RIGHT, mount: mountApps },
+        customize: { title: "Customize", side: "r", sib: RIGHT, mount: mountCustomize, paint: paintCustomize },
+        shields: { title: "Shields", side: "r", mount: mountShields, paint: paintShields },
+        sharing: { title: "Screen sharing", side: "r", mount: mountSharing, paint: paintSharing }
+    };
+    function retitle() {
+        var id = P.open, d = PANELS[id]; if (!d) return;
+        var pico = panel.querySelector(".mdx-pico"); pico.textContent = ""; if (d.logo) pico.appendChild(logoImg()); else pico.innerHTML = ic(ICON_OF[id]);
+        setText(panel.querySelector(".mdx-ptitle"), d.title);
+        var cnt = panel.querySelector(".mdx-pcnt"), n = d.count ? d.count() : 0; cnt.hidden = !n; setText(cnt, n ? String(n) : "");
+        var acts = panel.querySelector(".mdx-pacts"); acts.textContent = "";
+        if (d.act) { var ab = tx("button", ""); ab.type = "button"; ab.setAttribute("aria-label", d.act.label); ab.title = d.act.label; ab.innerHTML = ic(d.act.icon); ab.addEventListener("click", function (ev) { ev.stopPropagation(); d.act.run(); }); acts.appendChild(ab); /* upstream closes its dialogs on any click that reaches the document */ }
+        // the side's three panels, icon + name; a panel that is switched off (Projects, or an upstream block) leaves the switcher
+        var swi = panel.querySelector(".mdx-swi"), sibs = (d.sib || []).filter(offered); swi.textContent = ""; swi.hidden = sibs.length < 2;
+        sibs.forEach(function (k) {
+            var b = tx("button", ""); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === id)); b.setAttribute("data-swi", k);
+            if (k === "projects") b.appendChild((function () { var im = logoImg(); im.style.cssText = "width:20px;height:20px"; return im; })()); else b.innerHTML = ic(ICON_OF[k]);
+            b.appendChild(tx("span", "", NAMES[k])); b.addEventListener("click", function () { if (k !== P.open) openPanel(k, null); });
+            swi.appendChild(b);
+        });
+        all("[data-open]").forEach(function (b) { if (b.hasAttribute("aria-expanded")) b.setAttribute("aria-expanded", String(b.getAttribute("data-open") === id)); });
+    }
+    function paintPanel() { var d = PANELS[P.open]; if (!d) return; if (d.paint) d.paint(); var cnt = panel.querySelector(".mdx-pcnt"), n = d.count ? d.count() : 0; cnt.hidden = !n; setText(cnt, n ? String(n) : ""); }
+    function showPanel(id, swap) {
+        var d = PANELS[id]; P.open = id;
+        Object.keys(P.slots).forEach(function (k) { P.slots[k].hidden = k !== id; });
+        var s = slot(id); s.hidden = false;
+        panel.setAttribute("data-side", d.side); retitle(); if (d.enter) d.enter(); paintPanel();
+        if (!swap) { panel.classList.remove("tall"); void panel.offsetWidth; }
+        panel.classList.add("on"); scrim.classList.add("on"); panel.setAttribute("aria-hidden", "false"); document.body.classList.add("mdx-panel-open");
+        if (cv) cv.inert = true;
+        send("panel:" + id);   // Android Back now belongs to the page until the panel closes
+        if (id === "customize") syncCorners();   // opening Customize clears the "something new" dot
+        var f = swap ? panel.querySelector('[data-swi="' + id + '"]') : panel.querySelector(".mdx-px"); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* not focusable yet */ }
+    }
+    function openPanel(id, from) {
+        var d = PANELS[id]; if (!d || !panel) return;
+        if (d.sib && !offered(id)) return;
+        if (from) P.from = from;
+        clearTimeout(P.wait);
+        if (P.open === id) { closePanel(); return; }
+        if (P.open) {
+            var old = PANELS[P.open]; if (old.leave) old.leave();
+            if (old.side === d.side) { showPanel(id, true); return; }             // the same side swaps in place
+            panel.classList.remove("on"); P.open = null; P.wait = setTimeout(function () { showPanel(id, false); }, reduced() ? 0 : 160);   // a different side waits for the first to leave
+            return;
+        }
+        showPanel(id, false);
+    }
+    function closePanel() {
+        clearTimeout(P.wait);
+        if (!panel || !P.open) return;
+        var old = PANELS[P.open]; if (old.leave) old.leave();
+        P.open = null; panel.classList.remove("on"); scrim.classList.remove("on"); panel.setAttribute("aria-hidden", "true"); document.body.classList.remove("mdx-panel-open");
+        panel.style.removeProperty("--mdx-drag");
+        if (cv) cv.inert = false;
+        all("[data-open]").forEach(function (b) { if (b.hasAttribute("aria-expanded")) b.setAttribute("aria-expanded", "false"); });
+        send("panel:none"); syncCorners();
+        var f = P.from; P.from = null; if (f && f.focus && document.contains(f)) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+    }
+    if (panel) {
+        panel.querySelector(".mdx-px").addEventListener("click", function () { closePanel(); });
+        scrim.addEventListener("click", function () { closePanel(); });
+        document.addEventListener("keydown", function (ev) {
+            if (!P.open) return;
+            if (ev.key === "Escape") {
+                // an upstream menu or dialog inside the panel takes Escape first
+                if (document.querySelector(".bookmark-menu.open, #editBookmarkModal[style*='block'], #aiToolsSettingsModal[style*='flex'], #aiToolsSettingsModal[style*='block'], #prompt-modal-container[style*='flex']")) return;
+                ev.preventDefault(); closePanel(); return;
+            }
+            if (ev.key === "Tab") {   // focus stays inside the open dialog
+                var f = all('button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])', panel).filter(function (e) { return !e.disabled && e.offsetParent !== null; });
+                if (!f.length) return;
+                var first = f[0], last = f[f.length - 1], a = document.activeElement;
+                if (!panel.contains(a)) { ev.preventDefault(); first.focus(); }
+                else if (ev.shiftKey && a === first) { ev.preventDefault(); last.focus(); }
+                else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus(); }
+            }
+        });
+        // the sheet handle: tap toggles the two stops, drag up for the tall one, drag down 80 dp to shrink or close
+        (function () {
+            var grab = panel.querySelector(".mdx-grab"), y0 = null, moved = 0;
+            grab.addEventListener("pointerdown", function (e) { y0 = e.clientY; moved = 0; try { grab.setPointerCapture(e.pointerId); } catch (x) { /* no capture */ } panel.classList.add("mdx-dragging"); });
+            grab.addEventListener("pointermove", function (e) { if (y0 == null) return; moved = e.clientY - y0; panel.style.setProperty("--mdx-drag", Math.max(0, moved) + "px"); });
+            function end() {
+                if (y0 == null) return; y0 = null; panel.classList.remove("mdx-dragging"); panel.style.removeProperty("--mdx-drag");
+                var tall = panel.classList.contains("tall");
+                if (Math.abs(moved) < 8) panel.classList.toggle("tall"); else if (moved < -40) panel.classList.add("tall"); else if (moved > 80) { if (tall) panel.classList.remove("tall"); else closePanel(); }
+            }
+            grab.addEventListener("pointerup", end); grab.addEventListener("pointercancel", end);
+            grab.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); panel.classList.toggle("tall"); } });
+        })();
+        var tl = $("todoullist"); if (tl && window.MutationObserver) new MutationObserver(function () { if (P.open === "todo") paintPanel(); }).observe(tl, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+        var bc = $("mdxBmCount"); if (bc && window.MutationObserver) new MutationObserver(function () { if (P.open === "bookmarks") paintPanel(); }).observe(bc, { childList: true, characterData: true, subtree: true });
+    }
+
+    // ------------------------------------------------------------------ Bookmarks: count, add, folder counts, letter tiles, empty state, footer link
     function bookmarksSidebar() {
         var list = $("bookmarkList"); if (!list || bookmarksSidebar.done) return; bookmarksSidebar.done = true;
         var on = function (id, fn) { var e = $(id); if (e) e.addEventListener("click", fn); };
         on("mdxBmAdd", function () { var a = $("bookmarkMenuAdd"); if (a) a.click(); });
         on("mdxBmEmptyAdd", function () { var a = $("bookmarkMenuAdd"); if (a) a.click(); });
-        on("mdxBmClose", function () { var b = $("bookmarkButton"); if (b) b.click(); });
+        on("mdxBmClose", function () { closePanel(); });
         on("mdxBmManage", function () { send("page:bookmarks"); });
         var queued = false;
         function refresh() {
             queued = false;
             var items = list.querySelectorAll("li[data-url]"), seen = {}, n = 0;
             items.forEach(function (li) { var u = li.getAttribute("data-url"); if (!seen[u]) { seen[u] = 1; n++; } });
-            var c = $("mdxBmCount"); if (c) c.textContent = String(n);
+            var c = $("mdxBmCount"); if (c) setText(c, String(n));
             var empty = $("mdxBmEmpty"); if (empty) empty.hidden = n > 0;
-            document.getElementById("bookmarkSidebar").classList.toggle("mdx-bm-none", n === 0);
+            $("bookmarkSidebar").classList.toggle("mdx-bm-none", n === 0);
             list.querySelectorAll("li[data-url] > a").forEach(function (a) {
                 var img = a.querySelector("img.favicon"); if (!img) return;
                 var fallback = /offline\.svg/.test(img.getAttribute("src") || "");
@@ -394,141 +974,43 @@
         refresh();
     }
 
-    // ------------------------------------------------------------------ apply a state
+    // ------------------------------------------------------------------ apply a state: every value is redrawn in place, nothing is rebuilt that did not change
     function apply(s) {
         state = s;
         if (s.meetHosts && s.meetHosts.length) { MH = s.meetHosts; drawGo(); }
-        if (s.privacy) renderStats(s.privacy);
-        renderMeetings(s);
-        renderChips(s.chips);
-        renderTurbo(s.turbo);
         document.body.classList.toggle("mdx-no-hero", s.hero === false);
-        buildCustomize();
-        var a = $("mdxStatsToggle"), b = $("mdxMeetToggle"), c = $("mdxEyeToggle");
-        if (a) a.checked = ls("mdxStatsHidden") !== "1";
-        if (b) b.checked = !(s.privacy && s.privacy.meetings === false);
-        if (c) c.checked = !(s.privacy && s.privacy.visible === false);
-        var hg = $("mdxHeroToggle"); if (hg) hg.checked = s.hero !== false;
+        document.body.classList.toggle("mdx-no-clock", s.clock === false);
         document.body.classList.toggle("mdx-no-projects", s.projects === false);
-        PJL = s.projectList || []; if (s.projects === false && projSide.open) projSide(false);
-        var pg = $("mdxProjToggle"); if (pg) pg.checked = s.projects !== false;
+        renderMeetings(s);
+        PJL = s.projectList || [];
         renderEngines(s.engines, s.engine);
-        renderMirror(s.classic);
         syncShortcuts(s.shortcuts); syncTheme(s.theme);
+        syncCorners();
+        layout();          // the trio style, the clock switch and hidden blocks change the sizes
+        greet();
+        if (P.open) { if (PANELS[P.open].sib && !offered(P.open)) closePanel(); else { retitle(); paintPanel(); } }
     }
     if (window.mackdexOn) window.mackdexOn(function (m) {
         if (m.type === "my") apply(m);
         else if (m.type === "newtab") send("my"); // Classic-state change (palette, mode, privacy): ask for the full state
+        else if (m.type === "back") closePanel();  // Android Back while a panel is open
     });
-    // "More from Dynamic Mack": one quiet icon button beside the To-Do icon (top left), the same tile as the Bookmarks and Apps buttons on the right.
-    // It opens About & Support > Projects; nothing about the projects is drawn on this page, so the layout stays as calm as before.
-    // The project sidebar: slides in from the left (To-Do opens on the left, Customize and Bookmarks on the right). On a phone it rises
-    // from the bottom above the tool bar. It is built from the validated list the app hands over; every string goes in as text, and a
-    // link is only used when it points at the developer's GitHub account.
-    var PJL = [], PJ_OK = /^https:\/\/github\.com\/mayank-sarathe(\/(?!\.{1,2}(?:[\/#]|$))[A-Za-z0-9._~-]+)*\/?(#[A-Za-z0-9._~-]*)?$/, PJ_ART = { mackdex: "images/proj_mackdex.webp", visionpath: "images/proj_visionpath.webp" };
-    function tx(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-    function projSide(on) {
-        var side = $("mdxProjSide"), scrim = $("mdxProjScrim");
-        if (!side) {
-            scrim = tx("div", ""); scrim.id = "mdxProjScrim"; scrim.addEventListener("click", function () { projSide(false); }); document.body.appendChild(scrim);
-            side = tx("aside", ""); side.id = "mdxProjSide"; side.setAttribute("role", "dialog"); side.setAttribute("aria-label", "More from Dynamic Mack");
-            side.addEventListener("click", function (e) { e.stopPropagation(); });   // upstream closes panels on any outside click
-            document.body.appendChild(side);
-            document.addEventListener("keydown", function (e) { if (e.key === "Escape" && projSide.open) projSide(false); });
-        }
-        projSide.open = !!on;
-        if (on) {
-            side.textContent = "";
-            var head = tx("div", "mdx-pj-head"); head.appendChild(tx("h2", "", "More from Dynamic Mack"));
-            var x = tx("button", "mdx-bm-ib", "\u2715"); x.type = "button"; x.setAttribute("aria-label", "Close projects"); x.addEventListener("click", function () { projSide(false); }); head.appendChild(x);
-            side.appendChild(head);
-            side.appendChild(tx("p", "mdx-pj-lead", "Mack is one of several projects by the same developer, Mayank Sarathe. These are his own projects, not paid ads."));
-            PJL.forEach(function (p) {
-                var card = tx("section", "mdx-pj" + (p.accent === "coral" ? " co" : ""));
-                if (p.art && PJ_ART[p.art]) { var im = tx("img", "mdx-pj-art"); im.alt = ""; im.src = PJ_ART[p.art]; card.appendChild(im); }
-                else card.appendChild(tx("div", "mdx-pj-letter", String(p.name || "?").charAt(0).toUpperCase()));
-                var nm = tx("div", "mdx-pj-name", p.name); if (p.tag) nm.appendChild(tx("span", "mdx-pj-tag", p.tag)); card.appendChild(nm);
-                card.appendChild(tx("div", "mdx-pj-hl", p.headline));
-                if (p.body) card.appendChild(tx("p", "", p.body));
-                if (p.points && p.points.length) { var ul = tx("ul", ""); p.points.forEach(function (q) { ul.appendChild(tx("li", "", q)); }); card.appendChild(ul); }
-                if (p.note) card.appendChild(tx("div", "mdx-pj-note", p.note));
-                var row = tx("div", "mdx-pj-links");
-                (p.links || []).forEach(function (l, i) { if (!PJ_OK.test(l.url)) return; var a = tx("a", i ? "sec" : "pri", l.label); a.href = l.url; row.appendChild(a); });
-                card.appendChild(row); side.appendChild(card);
-            });
-            var foot = tx("div", "mdx-pj-links"); var ab = tx("button", "sec", "About the developer"); ab.type = "button"; ab.addEventListener("click", function () { projSide(false); send("page:about"); });
-            var su = tx("button", "pri", "Support the work"); su.type = "button"; su.addEventListener("click", function () { projSide(false); send("page:about:support"); });
-            foot.appendChild(ab); foot.appendChild(su); side.appendChild(foot);
-            side.appendChild(tx("p", "mdx-pj-fine", "The list is refreshed from the developer's GitHub page together with the filter lists, on Wi-Fi only. Nothing else loads until you tap a link. Hide the Projects button in Customize."));
-            side.scrollTop = 0;
-        }
-        side.classList.toggle("open", !!on); scrim.classList.toggle("on", !!on); side.setAttribute("aria-hidden", on ? "false" : "true");
-        var pb = document.querySelector("#mdxUtil .mdx-util-proj"); if (pb) { pb.classList.toggle("on", !!on); pb.setAttribute("aria-pressed", String(!!on)); }
-    }
-    var PROJ_ICO = "M12 2c-3.200 2.600-5 6.300-5 10.500V15h10v-2.500C17 8.300 15.200 4.600 12 2Zm0 6.200a1.900 1.900 0 1 1 0 3.800 1.900 1.900 0 0 1 0-3.800ZM6 13.500 3.500 17v3l3.500-2v-4.500Zm12 0V18l3.500 2v-3L18 13.500ZM10 16.500h4L12 22l-2-5.500Z";
-    function buildProjects() {
-        if ($("mdxProjects")) return;
-        var b = h("div", "mdxProjectsCont", '<svg class="dot-icon" width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><path style="transform: scale(0.72); transform-origin: center;" d="' + PROJ_ICO + '"/></svg><span class="tooltip-text">More from Dynamic Mack</span>');
-        b.id = "mdxProjects"; b.setAttribute("role", "button"); b.setAttribute("tabindex", "0"); b.setAttribute("aria-label", "More from Dynamic Mack: MackDex and VisionPath");
-        var go = function () { projSide(!projSide.open); };
-        b.addEventListener("click", function (e) { e.stopPropagation(); go(); }); b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
-        document.body.appendChild(b);
-    }
-    buildStats(); buildCustomize(); bookmarksSidebar(); buildProjects();
-    send("my");
+    window.mdxState = apply;   // the page's one state entry point (the browser's `my` message lands here; also used by the render harness)
+    buildCorners(); bookmarksSidebar(); layout();
+    send("panel:none"); send("my");
     document.addEventListener("visibilitychange", function () { if (!document.hidden) send("my"); });
     window.addEventListener("focus", function () { send("my"); });
     setInterval(function () { if (!document.hidden) send("my"); }, 5000);
-    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) document.documentElement.classList.add("mdx-no-voice");
-
-    // The shortcuts dock is gone from this page: Meetings take its place under the search bar (CSS hides #shortcuts-section).
-
-    // ------------------------------------------------------------------ Portrait utility bar: To-Do | Bookmarks | Apps | AI | Customize (one panel at a time)
-    (function () {
-        var mq = window.matchMedia("(max-width: 500px)");
-        var P = {
-            todo: { label: "To-Do", ico: "M7 4C5.3 4 4 5.3 4 7v6c0 1.7 1.3 3 3 3h6c1.7 0 3-1.3 3-3V7c0-1.7-1.3-3-3-3Zm12 2a1 1 0 1 0 0 2h2a1 1 0 1 0 0-2Zm-3 6a1 1 0 1 0 0 2h5a1 1 0 1 0 0-2ZM4 19a1 1 0 1 0 0 2h17a1 1 0 1 0 0-2Z", btn: "todoListCont", open: function () { var e = $("todoContainer"); return e && e.style.display === "grid"; } },
-            bookmarks: { label: "Bookmarks", ico: "M7 2a3 3 0 0 0-3 3v15.1a1.5 1.5 0 0 0 2.2 1.3l5.3-3a1 1 0 0 1 1 0l5.3 3A1.5 1.5 0 0 0 20 20.1V5a3 3 0 0 0-3-3z", btn: "bookmarkButton", open: function () { var e = $("bookmarkSidebar"); return e && e.classList.contains("open"); } },
-            apps: { label: "Apps", ico: "M6 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM6 22a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z", btn: "googleAppsCont", open: function () { var e = $("iconContainer"); return e && e.style.display === "grid"; } },
-            ai: { label: "AI", ico: "M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2Zm7 12l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9L19 14Z", btn: "aiToolsIcon", open: function () { var e = $("aiToolsCont"); return e && e.dataset.open === "true"; } },
-            custom: { label: "Customize", ico: "M3 17v2h6v-2H3Zm0-12v2h10V5H3Zm10 16v-2h8v-2h-8v-2h-2v6h2ZM7 9v2H3v2h4v2h2V9H7Zm14 4v-2H11v2h10Zm-6-4h2V7h4V5h-4V3h-2v6Z", btn: "menuButton", open: function () { var e = $("menuBar"); return e && e.style.display === "block"; } }
-        };
-        var order = ["todo", "bookmarks", "apps", "ai", "custom"], bar = null;
-        function refresh() { document.body.classList.toggle('mdx-panel', ['todo','bookmarks','apps','custom'].some(function (k) { return !!P[k].open(); })); if (!bar) return; order.forEach(function (k) { var b = bar.querySelector('[data-k="' + k + '"]'); if (b) { var on = !!P[k].open(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } }); }
-        function closeAll(except) { order.forEach(function (k) { if (k !== except && P[k].open()) { var t = $(P[k].btn); if (t) t.click(); } }); }
-        function pick(k) { var t = $(P[k].btn); if (!t) return; if (P[k].open()) t.click(); else { closeAll(k); t.click(); } setTimeout(refresh, 80); setTimeout(refresh, 600); }
-        function build() {
-            if (bar) return;
-            bar = h("nav", "", ""); bar.id = "mdxUtil"; bar.setAttribute("aria-label", "Tools");
-            order.forEach(function (k) {
-                var b = h("button", "", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[k].ico + '"/></svg><span>' + P[k].label + '</span>');
-                b.type = "button"; b.dataset.k = k; b.setAttribute("aria-label", P[k].label);
-                b.addEventListener("click", function (ev) { ev.stopPropagation(); if (projSide.open) projSide(false); pick(k); });
-                bar.appendChild(b);
-            });
-            // sixth slot: not a panel, it opens About & Support > Projects
-            var pj = h("button", "mdx-util-proj", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + PROJ_ICO + '"/></svg><span>Projects</span>');
-            pj.type = "button"; pj.setAttribute("aria-label", "More from Dynamic Mack");
-            pj.addEventListener("click", function (ev) { ev.stopPropagation(); closeAll(null); projSide(!projSide.open); });
-            bar.appendChild(pj);
-            document.body.appendChild(bar);
-        }
-        // upstream closes To-Do, Apps and Bookmarks on an outside tap; the AI strip needs the same
-        document.addEventListener("click", function (ev) {
-            if (!mq.matches) return;
-            var ai = $("aiToolsCont");
-            if (ai && ai.dataset.open === "true" && !ai.contains(ev.target) && !(bar && bar.contains(ev.target))) { var t = $("aiToolsIcon"); if (t) t.click(); }
-            setTimeout(refresh, 80);
-        });
-        build();
-    })();
+    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) root.classList.add("mdx-no-voice");
+    // names for the upstream icon-only buttons this page still shows
+    [["micIcon", "Search by voice"], ["aiToolsEditButton", "AI tools settings"], ["bookmarkMenuButton", "Bookmark options"], ["backupBtn", "Back up settings"], ["restoreBtn", "Restore settings"]].forEach(function (p) { var e = $(p[0]); if (e && !e.getAttribute("aria-label")) e.setAttribute("aria-label", p[1]); });
 
     // ------------------------------------------------------------------ Soft keyboard: the browser tells us (window.mdxIme); visualViewport and focus are the fallback
     (function () {
         var kb = false, native = false, base = Math.max(window.innerHeight, (window.visualViewport && window.visualViewport.height) || 0), lastW = window.innerWidth;
         function set(v) {
             v = !!v; if (v === kb) return; kb = v;
-            document.documentElement.classList.toggle("mdx-kb", v); if (document.body) document.body.classList.toggle("mdx-kb", v);
+            root.classList.toggle("mdx-kb", v); if (document.body) document.body.classList.toggle("mdx-kb", v);
             if (v) { var a = document.activeElement; if (a && a.scrollIntoView) setTimeout(function () { try { a.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, 120); }
         }
         function editable(e) { return !!e && (e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.isContentEditable); }
@@ -547,18 +1029,18 @@
     })();
 
     // ------------------------------------------------------------------ Meet: keep its true colours in Dark. The page-wide invert filter clips saturated yellow whatever counter-filter is used,
-    // so in Dark the icon is also drawn by a top-layer popover (top-layer content is not part of the filtered root) exactly over the tile.
+    // so while that filter draws Dark the icon is also drawn by a top-layer popover (top-layer content is not part of the filtered root) exactly over the tile.
     (function () {
         if (!HTMLElement.prototype.showPopover) return;
-        var root = document.documentElement, ov = null, oi = null, raf = 0, shownFor = null;
+        var ov = null, oi = null, raf = 0, shownFor = null;
         function dark() { return (getComputedStyle(root).filter || "").indexOf("invert") >= 0; }
-        // a panel that actually covers the tile hides the top-layer copy (it would paint over the panel); other open panels leave it alone
+        // anything that covers the tile hides the top-layer copy (it would paint over it); an open panel always does (its scrim covers the page)
         function covered(r) {
-            var els = [$("todoContainer"), $("iconContainer"), $("bookmarkSidebar"), $("menuBar"), $("aiToolsCont"), $("resultBox")].concat([].slice.call(document.querySelectorAll("#searchbar .dropdown-content.show")));
+            if (P.open || document.body.classList.contains("mdx-panel-open")) return true;
+            var els = [$("resultBox"), $("aiToolsSettingsModal"), $("editBookmarkModal")].concat([].slice.call(document.querySelectorAll("#searchbar .dropdown-content.show")));
             return els.some(function (e) {
                 if (!e) return false; var cs = getComputedStyle(e); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return false;
                 var q = e.getBoundingClientRect(); if (q.width < 2 || q.height < 2) return false;
-                if (e.id === "bookmarkSidebar" && !e.classList.contains("open")) return false;
                 return !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom);
             });
         }
@@ -574,11 +1056,10 @@
         function tick() {
             raf = 0;
             var tile = document.querySelector('.mdx-tile[aria-label="Google Meet"] .mdx-ico img'), strip = document.querySelector(".mdx-tiles");
-            var bs = $("bookmarkSidebar");
-            if (!tile || !strip || !dark() || document.hidden || (bs && bs.classList.contains("open")) || covered(tile.getBoundingClientRect())) { release(); }
+            if (!tile || !strip || !dark() || document.hidden || covered(tile.getBoundingClientRect())) { release(); }
             else {
-                var r = tile.getBoundingClientRect(), c = strip.getBoundingClientRect();
-                var l = Math.max(r.left, c.left), t = Math.max(r.top, c.top), rr = Math.min(r.right, c.right), bb = Math.min(r.bottom, c.bottom);
+                var r = tile.getBoundingClientRect(), c = strip.getBoundingClientRect(), vb = cv ? cv.getBoundingClientRect() : c;
+                var l = Math.max(r.left, c.left), t = Math.max(r.top, c.top, vb.top), rr = Math.min(r.right, c.right), bb = Math.min(r.bottom, c.bottom, vb.bottom);
                 if (rr - l < 2 || bb - t < 2 || r.width < 2) release();
                 else {
                     ensure();

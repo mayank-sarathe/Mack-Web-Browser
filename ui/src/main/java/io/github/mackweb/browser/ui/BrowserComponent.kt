@@ -195,7 +195,7 @@ class BrowserComponent(
     /** Settings > Downloads, the Start Pages and the Customize toggles all write the same prefs: any change redraws every open Start Page. */
     private val prefWatch = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PrefKeys.START_PROJECTS) projectsManager.wanted = layoutPrefs.startProjects
-        if (key == PrefKeys.DL_THREADS || key == PrefKeys.START_HERO || key == PrefKeys.START_PROJECTS) signals.ui.post { newTab.pushAll(model.tabs) }
+        if (key == PrefKeys.DL_THREADS || key == PrefKeys.START_HERO || key == PrefKeys.START_PROJECTS || key == PrefKeys.START_TRIO || key == PrefKeys.START_CLOCK) signals.ui.post { newTab.pushAll(model.tabs) }
     }
     init { prefs.registerOnSharedPreferenceChangeListener(prefWatch) }
     init { newTab.protectionOn = { shields.sites.defaultMode != io.github.mackweb.browser.shields.ShieldsMode.OFF } }
@@ -241,7 +241,10 @@ class BrowserComponent(
             .also { view.tabListener = it }
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips)
+            { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.onboarding.show() })
+        newTab.tourAvailable = { true }
+        newTab.sharingUrl = { share.sharingTab?.url }; newTab.stopSharing = { share.stop() }
+        sharePresenter.onLiveChange = { signals.ui.post { newTab.pushAll(model.tabs) } }   // the sharing ring on open Start Pages follows at once
         newTab.myState = {
             val helper = if (!FrameClient.isMackDexInstalled(context)) "missing" else if (!FrameClient.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)

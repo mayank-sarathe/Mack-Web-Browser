@@ -56,6 +56,7 @@ body { background: var(--canvas) !important; color: var(--ink); display: block !
 #mdxPanel :is(input, [contenteditable]):focus-visible { outline-offset: 0; }
 .mdx-i { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mdx-logo { display: block; flex: 0 0 auto; object-fit: contain; }
+:where(#mdxCanvas, #mdxPanel) [hidden] { display: none !important; }
 .mdx-num { font-variant-numeric: tabular-nums; letter-spacing: -.02em; font-weight: 700; }
 .c1 { color: var(--shields); } .c2 { color: var(--turbo); } .c3 { color: var(--share); } .cw { color: var(--warn); } .cok { color: var(--ok); }
 
@@ -89,6 +90,7 @@ body.mdx-no-meet #mackdexMeetingsSlot { display: none; }
 /* wide (tablet landscape, desktop): clock column on the left, the right column a fixed width at the right edge */
 html.mdx-wide #leftDiv { position: absolute; left: 0; top: 0; bottom: 32px; right: calc(var(--rcw, 540px) + var(--rcr, 32px)); padding: 88px 8px 72px; box-sizing: border-box; }
 html.mdx-wide #rightDiv { position: absolute; right: var(--rcr, 32px); width: var(--rcw, 540px); top: var(--rct, 96px); padding-bottom: 96px; }
+html.mdx-wide.mdx-short #leftDiv { display: none !important; } html.mdx-wide.mdx-short #rightDiv { padding-bottom: 12px; }
 /* column (tablet portrait): clock, greeting, then one centred column */
 html.mdx-col #mdxCanvas { display: flex; flex-direction: column; align-items: center; }
 html.mdx-col #leftDiv { flex: 0 0 auto; margin-top: var(--mdx-col-top, 140px); }
@@ -99,7 +101,8 @@ html.mdx-phone #mdxCanvas { display: flex; flex-direction: column; padding: 0 16
 html.mdx-phone #leftDiv { flex: 1 0 0; min-height: 0; gap: 10px; padding: 8px 0; overflow: hidden; }
 html.mdx-phone #analogClock, html.mdx-phone #digitalClock { --mdx-clock: 116; }
 html.mdx-phone #mdxGreet { font-size: 17px; line-height: 24px; } html.mdx-phone #mdxDate { font-size: 13px; line-height: 18px; }
-html.mdx-phone.mdx-zone-s #leftDiv > * { display: none !important; }   /* under 176 dp the zone is only spare room */
+html.mdx-phone.mdx-zone-s #leftDiv > *, html.mdx-col.mdx-zone-s #leftDiv > * { display: none !important; }   /* phone: under 176 dp the zone is only spare room; column: the clock goes when the column would not fit under it */
+html.mdx-col.mdx-zone-s #rightDiv { margin-top: 104px; }
 html.mdx-phone #rightDiv { flex: 0 0 auto; }
 html.mdx-phone #rightDiv #searchbar { margin-top: 12px !important; } html.mdx-phone #mackdexMeetingsSlot { margin-top: 14px; }
 
@@ -110,7 +113,7 @@ html.mdx-phone #rightDiv #searchbar { margin-top: 12px !important; } html.mdx-ph
 .mdx-cb .o { position: relative; width: 52px; height: 52px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--outline), var(--e1); display: grid; place-items: center; transition: border-radius .14s var(--move), background .1s linear, color .1s linear; }
 .mdx-cb:hover .o { border-radius: 26px; }
 .mdx-cb[aria-expanded="true"] .o { background: var(--accent); color: var(--onAccent); border-radius: 26px; }
-.mdx-cb .l { white-space: nowrap; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+.mdx-cb .l { white-space: nowrap; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 .mdx-cb .mdx-logo { width: 30px; height: 30px; }
 .mdx-cb[hidden] { display: none !important; }
 .mdx-cb[data-pos="tl1"] { left: 10px; top: 14px; } .mdx-cb[data-pos="tl2"] { left: 82px; top: 14px; } .mdx-cb[data-pos="bl"] { left: 10px; bottom: 10px; }
@@ -164,7 +167,7 @@ button.mdx-chip::after { content: ""; position: absolute; inset: -10px -4px; }  
 /* ===================================================================== 5. The trio: one component, two styles, one ribbon ===================================================================== */
 #mdxTrio { position: relative; font-family: var(--main-font-family); color: var(--ink); container-type: inline-size; }
 @container (max-width: 720px) { .mdx-tl .mdx-hd { font-size: 13.5px; gap: 6px; } .mdx-tl { padding-inline: 12px 4px; } .mdx-tl .mdx-bd, .mdx-tl .mdx-ft { padding-inline-end: 10px; } }
-#mdxTrio.mdx-wait [data-b] { visibility: hidden; }   /* no state from the browser yet: nothing is shown in place of the numbers */
+#mdxTrio.mdx-wait :is([data-b="n"], [data-b="sv"], [data-b="svg"], [data-b="lcap"], [data-b="tcap"], [data-b="tv"], .mdx-chip, [data-turbo]) { visibility: hidden; }   /* no state from the browser yet: nothing is shown in place of the numbers */
 .mdx-thread { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 4; transition: opacity .1s linear; }
 .mdx-thread.off { opacity: 0; }
 .mdx-thread text { font: 600 11px var(--main-font-family); fill: var(--mute); }
@@ -216,7 +219,7 @@ button.mdx-chip::after { content: ""; position: absolute; inset: -10px -4px; }  
 
 /* ===================================================================== 6. Search and meetings ===================================================================== */
 #rightDiv #searchbar, #searchbar { position: relative; z-index: 20; width: 100% !important; margin-inline: 0 !important; margin-bottom: 0 !important; scale: 1 !important; transform: none; height: auto; min-height: 56px; border-radius: 28px; background: var(--surface) !important; box-shadow: 0 0 0 1px var(--outline), var(--e1); outline: 0; display: flex; align-items: center; box-sizing: border-box; }
-#searchbar:focus-within, #searchbar.active { outline: 2px solid var(--accent); outline-offset: 2px; }
+#rightDiv #searchbar:focus-within, #rightDiv #searchbar.active { outline: 2px solid var(--accent); outline-offset: 2px; }
 #searchbar > .searchIcon:not(:has(.search-dropdown)) { display: none; }
 #searchbar .searchbar-content { flex: 1 1 auto; min-width: 0; min-height: 56px; height: auto; padding-inline-end: 4px; }
 #searchbar #searchQ { height: 48px; margin-block: 0; margin-inline: 60px 4px; min-width: 0; font-size: 15px; color: var(--ink); }
@@ -339,7 +342,7 @@ body.mdx-panel-open .mdx-top-ico { display: none; }
 #mdxPanel #todoAdd::after { content: "Add"; font-size: 13px; }
 #mdxPanel #todoullist { flex: 1 1 auto; min-height: 0; overflow: hidden auto; margin: 12px 16px 16px; padding: 0; border-radius: 20px; background: var(--pill); max-height: none; width: auto; list-style: none; align-self: stretch; height: auto; flex-grow: 0; display: block; }
 #mdxPanel #todoullist:empty { display: none; }
-#mdxPanel #todoullist li { position: relative; display: flex; align-items: center; min-height: 60px; box-sizing: border-box; margin: 0; padding: 8px 124px 8px 52px; border-radius: 0; background: transparent; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; width: 100%; list-style: none; }
+#mdxPanel #todoullist li { position: relative; display: flex; align-items: center; min-height: 60px; box-sizing: border-box; margin: 0; padding: 8px 138px 8px 52px; border-radius: 0; background: transparent; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; width: 100%; list-style: none; }
 #mdxPanel #todoullist li + li { border-top: 1px solid color-mix(in srgb, var(--outlineStrong) 32%, transparent); }
 #mdxPanel #todoullist li::before { content: ""; position: absolute; left: 14px; top: 50%; width: 24px; height: 24px; margin-top: -12px; box-sizing: border-box; border-radius: 8px; border: 2px solid var(--outlineStrong); background: none; background-image: none; transform: none; }
 #mdxPanel #todoullist li:first-child, #mdxPanel #todoullist li:last-child { border-radius: 0; }
@@ -347,13 +350,13 @@ body.mdx-panel-open .mdx-top-ico { display: none; }
 #mdxPanel #todoullist li.checked::before { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.500 4.500L19 7.500' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat; }
 html[data-mack-theme="dark"]:not(.mdx-inv) #mdxPanel #todoullist li.checked::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.500 4.500L19 7.500' fill='none' stroke='%230B1020' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 /* the row's three actions (edit, pin, remove): 40 dp discs, drawn from the upstream glyphs in the theme's own ink */
-#mdxPanel #todoullist li span { position: absolute; top: 50%; inset-inline-end: auto; transform: none; scale: 1; margin-top: -20px; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: none; opacity: 1; color: var(--mute); font-size: 22px; line-height: 1; text-decoration: none; }
+#mdxPanel #todoullist li span { position: absolute; top: 50%; inset-inline-end: auto; transform: none; scale: 1; margin-top: -24px; width: 44px; height: 48px; border-radius: 22px; display: grid; place-items: center; background: none; opacity: 1; color: var(--mute); font-size: 22px; line-height: 1; text-decoration: none; }
 #mdxPanel #todoullist li span:hover { background: var(--hover); }
 #mdxPanel #todoullist li :is(.todopinbtn, .todoeditbtn)::before { content: ""; width: 20px; height: 20px; background: var(--mute); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
 #mdxPanel #todoullist li .todopinbtn { --m: url("svgs/todo-pin-stroke.svg"); } #mdxPanel #todoullist li.pinned .todopinbtn { --m: url("svgs/todo-pin-fill.svg"); }
 #mdxPanel #todoullist li.pinned .todopinbtn::before { background: var(--accent); }
 #mdxPanel #todoullist li .todoeditbtn { --m: url("svgs/todo-edit-do.svg"); } #mdxPanel #todoullist li.edit .todoeditbtn { --m: url("svgs/todo-edit-done.svg"); }
-#mdxPanel #todoullist li .todoremovebtn { right: 4px; } #mdxPanel #todoullist li .todopinbtn { right: 44px; } #mdxPanel #todoullist li .todoeditbtn { right: 84px; }
+#mdxPanel #todoullist li .todoremovebtn { right: 2px; } #mdxPanel #todoullist li .todopinbtn { right: 46px; } #mdxPanel #todoullist li .todoeditbtn { right: 90px; }
 #mdxPanel #todoullist li.pinned { box-shadow: inset 3px 0 0 var(--accent); }
 #mdxPanel #todoullist li .edit-input { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); padding: 0 10px; font: inherit; }
 html.mdx-phone #mdxPanel .addTaskCont { order: 3; margin-bottom: 0; }
@@ -431,6 +434,7 @@ html.mdx-phone #mdxPanel #toolsCont { grid-template-columns: repeat(auto-fill, m
 #bookmarkList .bm-section-title { font-size: 12px; font-weight: 600; color: var(--mute); }
 #bookmarkSidebar .bookmark-menu { border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--outline), var(--e3); }
 #bookmarkSidebar .bookmark-menu-item { min-height: 48px; }
+#editBookmarkModal { z-index: 950 !important; }   /* the add / edit dialog opens over the panel shell */
 .mdx-bm-empty { flex: 1 1 auto; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--mute); font-size: 13px; }
 .mdx-bm-empty:not([hidden]) { display: flex; }
 .mdx-bm-empty b { font-size: 15px; color: var(--ink); }

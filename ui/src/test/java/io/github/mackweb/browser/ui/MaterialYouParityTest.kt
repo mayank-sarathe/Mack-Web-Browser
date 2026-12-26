@@ -53,10 +53,10 @@ class MaterialYouParityTest {
     @Test fun mirrorControlsWriteThroughTheSameBridgeMessagesAsClassic() {
         for (m in listOf("mode:", "style:", "bar:", "abar:", "my:", "bg:clean", "bg:grad:", "bg:image", "privacy:", "meetings:"))
             assertTrue("NewTabController handles $m", controller.contains("\"${m.removeSuffix(":")}") )
-        for (m in listOf("\"mode:\"", "\"bg:clean\"", "\"bg:image\"", "\"bg:grad:0\"", "style: \"style:\"", "abar: \"abar:\"", "bar: \"bar:\"", "\"privacy:\"", "\"meetings:\""))
+        for (m in listOf("\"mode:\"", "\"bg:clean\"", "\"bg:image\"", "\"bg:grad:0\"", "style: \"style:\"", "abar: \"abar:\"", "bar: \"bar:\"", "show(\"privacy\", on)", "show(\"meetings\", on)", "send(key + \":\" + (on ? \"show\" : \"hide\"))"))
             assertTrue("sidebar sends $m", js.contains(m))
         assertTrue(File(assets, "scripts/my-shim.js").readText().contains("\"my:\""))
-        for (id in listOf("mdxThemeSection", "mdxLayoutSection", "mdxSection")) assertTrue(js.contains(id))
+        for (id in listOf("mdxCustomize", "mdxLayoutSection", "mdxSection")) assertTrue(js.contains(id))
     }
 
     // ---- v2.0.1 sidebar redesign
@@ -66,9 +66,11 @@ class MaterialYouParityTest {
         assertFalse("no palette picker row in the sidebar", js.contains("\"Color theme\"") || js.contains("mdx-pal"))
         assertTrue(js.contains("Classic start page only"))
         for (k in listOf("\"style\"", "\"abar\"", "\"bar\"")) assertTrue("uniform sibling rows: $k", js.contains("srow($k"))
-        for (t in listOf("Privacy Stats", "Show numbers", "Meetings")) assertTrue(js.contains("trow(") && js.contains("\"$t\""))
+        for (t in listOf("Numbers", "Meeting shortcuts", "Clock and date")) assertTrue(js.contains("switchRow(") && js.contains("\"$t\""))
+        val css = File(assets, "my-mackdex.css").readText()
+        assertTrue("wallpaper, accent swatches and the page's own Light/Dark control are not offered", css.contains("#mdxPanel #menuBar .appearanceSection, #mdxPanel #menuBar #clockHidden, #mdxPanel #menuBar #greetingField { display: none !important; }"))
         val shim = File(assets, "scripts/my-shim.js").readText()
-        assertTrue("compact header: only the Classic | Material You switch and a close button", shim.contains("mdx-head") && shim.contains("mdx-x"))
+        assertTrue("the Classic | Material You switch is Customize > Start Page", shim.contains("window.mackdexStartPage") && !shim.contains("mdx-head"))
     }
 
     // ---- shortcuts are gone from the page: no button, dialog, customize section, edit page or script

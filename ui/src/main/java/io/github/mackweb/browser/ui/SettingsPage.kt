@@ -11,6 +11,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.mackweb.browser.engine.GuideText
 import io.github.mackweb.browser.shields.ShieldsMode
 
 class FilterRow(val title: String, val source: String, val rules: Int?, val license: String, val active: Boolean, val note: String)
@@ -19,6 +20,12 @@ class FilterRow(val title: String, val source: String, val rules: Int?, val lice
 interface SettingsHost {
     /** The single-column page moved to [fragment] (a section) or back to the list (null): the tab address follows. */
     fun sectionShown(fragment: String?) {}
+    /** Opens the setup guide again, from its first choice. */
+    fun openSetupGuide() {}
+    /** Android's default-browser role: (this device has it, Mack holds it). */
+    fun browserRole(): Pair<Boolean, Boolean> = false to false
+    /** Android's own question; asked only from the button's tap. */
+    fun requestBrowserRole(done: (Boolean) -> Unit) = done(false)
     val profiles: ProfileRepository
     val sites: SiteStore
     val search: SearchBook
@@ -511,7 +518,13 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("reset appearance layout vertical tabs side tabs tab layout style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, tabs on top", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },
         )
-        Section.ABOUT -> listOf(
+        Section.ABOUT -> listOfNotNull(
+            Entry("setup guide tour welcome first run onboarding get started") { kit.row(kit.icon("play", kit.accent), GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB, chevron()) { host.openSetupGuide() } },
+            // Only where Android has the role. The button is the one place that asks; it is gone once Mack holds the role.
+            host.browserRole().takeIf { it.first }?.let { (_, held) -> Entry("default browser open links role") {
+                kit.row(kit.icon("external", kit.mute), GuideText.SETTINGS_DEFAULT, if (held) GuideText.SETTINGS_DEFAULT_YES else GuideText.SETTINGS_DEFAULT_NO,
+                    if (held) null else kit.smallButton(GuideText.DEFAULT_BUTTON) { host.requestBrowserRole { refresh() } })
+            } },
             Entry("version") { kit.row(kit.icon("info", kit.accent), "Mack Web Browser", "Version ${host.appVersion()} · GPL-3") },
             Entry("about support heart donate star discord feedback contact credits developer") { kit.row(kit.icon("heart", kit.heart), "About & Support", "The developer, ways to help, contact and credits", chevron()) { host.openAbout() } },
             Entry("engine webview chromium") { kit.row(kit.icon("tools", kit.mute), "Engine", host.engineName()) },

@@ -11,6 +11,12 @@ import android.widget.FrameLayout
 import androidx.core.content.edit
 import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.GuideEnv
+import io.github.mackweb.browser.engine.GuideLaunch
+import io.github.mackweb.browser.engine.GuideSetting
+import io.github.mackweb.browser.engine.SetupGuide
+import io.github.mackweb.browser.engine.WhatsNew
+import io.github.mackweb.browser.engine.WhatsNewItems
 import io.github.mackweb.browser.shields.ShieldsMode
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 
@@ -38,7 +44,7 @@ interface ShellOps {
 }
 
 /**
- * The full-page and docked tools: Settings, About & Support, Developer tools, device mode, task manager, first-run tour and the
+ * The full-page and docked tools: Settings, About & Support, Developer tools, device mode, task manager, the setup guide and the
  * coordinates tool. It owns each tool and the host adapters they need, so the chrome only has to add their views and ask them to close.
  */
 class OverlayHost(
@@ -95,16 +101,130 @@ class OverlayHost(
 
     val deviceMode: DeviceMode = DeviceMode(context, kit, { devTools.ctx }, { current }, { signals.applyPagesFrame() })
 
-    val onboarding: Onboarding = Onboarding(context, kit, object : OnboardingHost {
-        override var desktopDefault: Boolean
-            get() = defaults.desktopMode
-            set(v) { defaults.setDesktopMode(v) }
-        override var shieldsDefault: ShieldsMode
-            get() = shields.sites.defaultMode
-            set(v) { shields.sites.defaultMode = v }
-        override fun openMeetings() { shell.showPanel("meetings") }
-        override fun finished() { prefs.edit { putBoolean(PrefKeys.ONBOARDED, true) } }
+    // ---- the setup guide and the "New in this update" card ----
+    /** Set by the chrome: the window's width, the room it keeps free beside the guide's panel, the focus block and the real shield button. */
+    var windowWidthDp: () -> Int = { 0 }
+    var reserveForGuide: (Int) -> Unit = {}
+    var blockBrowser: (Boolean) -> Unit = {}
+    var peekShield: (Boolean) -> Boolean = { false }
+    /** Redraws the open Start Pages, so a choice made in the guide shows on them at once. Set by the composition root. */
+    var pushStartPages: () -> Unit = {}
+    private val downloadPrefs = DownloadPrefs(prefs)
+    private val importer = BookmarkImporter(context, host, signals.ui) { session.store }
+    private fun versionCode() = try { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt() } catch (_: Exception) { 0 }
+    private fun markGuideSeen() = prefs.edit { putBoolean(PrefKeys.ONBOARDED_V2, true); putInt(PrefKeys.WHATS_NEW_SEEN, versionCode()) }
+
+    /** The setup guide. Every setting it shows is read from, and written to, the store Settings uses; nothing is fetched or sent. */
+    val guide: SetupGuideView = SetupGuideView(context, kit, object : GuideHost {
+        override fun read(setting: GuideSetting): String = when (setting) {
+            GuideSetting.START_PAGE -> if (layoutPrefs.materialYou) SetupGuide.START_MY else SetupGuide.START_CLASSIC
+            GuideSetting.THEME -> theme.choice.name
+            GuideSetting.TAB_LAYOUT -> layoutPrefs.tabLayout.name
+            GuideSetting.ADDRESS_BAR -> layoutPrefs.addressBar.name
+            GuideSetting.SHIELDS -> shields.sites.defaultMode.name
+            GuideSetting.TURBO -> downloadPrefs.threads.toString()
+        }
+        override fun write(setting: GuideSetting, value: String) {
+            when (setting) {
+                GuideSetting.START_PAGE -> layoutPrefs.materialYou = value == SetupGuide.START_MY
+                GuideSetting.THEME -> ThemeChoice.entries.firstOrNull { it.name == value }?.let { theme.setChoice(it) }
+                GuideSetting.TAB_LAYOUT -> { layoutPrefs.tabLayout = io.github.mackweb.browser.engine.TabBarPosition.parse(value); shell.applyLayout() }
+                GuideSetting.ADDRESS_BAR -> { layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.parse(value); shell.applyLayout() }
+                GuideSetting.SHIELDS -> shields.sites.defaultMode = ShieldsMode.parse(value)
+                GuideSetting.TURBO -> value.toIntOrNull()?.let { downloadPrefs.threads = io.github.mackweb.browser.engine.TurboDownloads.normalize(it) }
+            }
+            settings.refresh(); pushStartPages() // an open Settings page and the Start Pages show the same value
+        }
+        override fun env(): GuideEnv {
+            val touch = touchProbe(); val (available, held) = host.browserRole()
+            return GuideEnv(touch, SetupGuide.sideTabsAvailable(!touch, windowWidthDp()), if (layoutPrefs.tabLayout.isSide) layoutPrefs.tabLayout else layoutPrefs.tabLayoutLastSide,
+                context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+                // the real MackDex state, the same reading the Start Pages' chip uses
+                io.github.mackweb.browser.engine.HelperState.of(io.github.mackweb.browser.screenshare.FrameClient.isMackDexInstalled(context), io.github.mackweb.browser.screenshare.FrameClient.isMackDexTrusted(context)),
+                available, held)
+        }
+        override var savedStep: String?
+            get() = prefs.getString(PrefKeys.SETUP_STEP, null)
+            set(v) { if (v != savedStep) prefs.edit { if (v == null) remove(PrefKeys.SETUP_STEP) else putString(PrefKeys.SETUP_STEP, v) } }
+        override fun reachedEnd() = markGuideSeen()
+        override fun closed() { markGuideSeen(); pushStartPages(); shell.focusPage() }
+        override fun reserve(px: Int) = reserveForGuide(px)
+        override fun blockBrowser(on: Boolean) = this@OverlayHost.blockBrowser(on)
+        override fun peekShield(on: Boolean) = this@OverlayHost.peekShield(on)
+        override fun requestBrowserRole(done: (Boolean) -> Unit) = host.requestBrowserRole(done)
+        override fun importBookmarks(done: (BookmarkImporter.Result) -> Unit) = importer.pick { r -> if (r is BookmarkImporter.Result.Done) { signals.renderPanel(); signals.refreshToolbar() }; done(r) }
+        override fun openAbout() = this@OverlayHost.openAbout()
     })
+
+    /** The "New in this update" card. Dismissing it, by any way, marks this version's notes as seen. */
+    val whatsNew = WhatsNewCard(context, kit, onShowMe = { openGuide() }, onDismissed = { prefs.edit { putInt(PrefKeys.WHATS_NEW_SEEN, versionCode()) }; pushStartPages() })
+
+    /**
+     * The layer above the whole chrome, added to the window beside the browser view: the guide (full screen, or a panel on the end edge)
+     * and the card. It takes no touches itself, so with nothing open the browser under it is untouched.
+     */
+    val topLayer = FrameLayout(context).apply {
+        addView(whatsNew.root, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END))
+        addView(guide.root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    }
+    private val layerInsets = android.graphics.Rect()
+    /** Room kept under the card for the phone's bottom bar and the MackDex dock. Set by the chrome. */
+    var cardExtraBottomPx = 0
+        set(v) { if (field != v) { field = v; placeCard() } }
+    private fun placeCard() {
+        val lp = whatsNew.root.layoutParams as FrameLayout.LayoutParams
+        val w = topLayer.width
+        val width = if (w > 0) minOf(dp(360), w - layerInsets.left - layerInsets.right - dp(24)) else dp(336)
+        val bottom = layerInsets.bottom + dp(16) + cardExtraBottomPx
+        if (lp.width == width && lp.bottomMargin == bottom && lp.leftMargin == layerInsets.left + dp(12) && lp.rightMargin == layerInsets.right + dp(12)) return
+        lp.width = width; lp.bottomMargin = bottom; lp.leftMargin = layerInsets.left + dp(12); lp.rightMargin = layerInsets.right + dp(12)
+        whatsNew.root.layoutParams = lp
+    }
+    init {
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(topLayer) { v, insets ->
+            val b = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout() or androidx.core.view.WindowInsetsCompat.Type.ime())
+            val rtl = v.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            guide.setInsets(if (rtl) b.right else b.left, b.top, if (rtl) b.left else b.right, b.bottom)
+            layerInsets.set(b.left, b.top, b.right, b.bottom); placeCard()
+            insets
+        }
+        topLayer.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) topLayer.post { placeCard() } }
+    }
+
+    /**
+     * What a launch does about the guide ([GuideLaunch]): the whole guide for a new install, the saved step for a run the system
+     * interrupted, and for whoever finished the old tour only the flag and the card. [launchHasLink]: the launch opened a link, which comes first.
+     */
+    fun launch(launchHasLink: Boolean) {
+        val v1 = prefs.getBoolean(PrefKeys.ONBOARDED, false); val v2 = prefs.getBoolean(PrefKeys.ONBOARDED_V2, false)
+        when (val a = GuideLaunch.decide(v1, v2, prefs.getString(PrefKeys.SETUP_STEP, null), launchHasLink, session.profiles.isGuest)) {
+            is GuideLaunch.Action.Guide -> guide.open(a.welcome, a.resumeId)
+            GuideLaunch.Action.MarkUpgraded -> prefs.edit { putBoolean(PrefKeys.ONBOARDED_V2, true) }
+            GuideLaunch.Action.None -> Unit
+        }
+        offerWhatsNew()
+    }
+
+    /** Help, Settings > About and both Start Pages: the guide again, from its first choice, showing what is set now. */
+    fun openGuide() { whatsNew.dismiss(); shell.hideTransients(); taskManager.close(); guide.open(welcome = false) }
+
+    private fun unseenNews(): List<String>? {
+        val current = versionCode(); val seen = prefs.getInt(PrefKeys.WHATS_NEW_SEEN, 0)
+        return WhatsNew.cardFor(seen, current, prefs.getBoolean(PrefKeys.ONBOARDED, false), prefs.getBoolean(PrefKeys.ONBOARDED_V2, false), WhatsNewItems.since(seen, current))
+    }
+
+    /** Shows the card when there are unseen notes: on a Start Page only, never over the guide, never in Guest or on a private tab. */
+    fun offerWhatsNew() {
+        val onStartPage = current?.let { it.url == io.github.mackweb.browser.engine.UrlPolicy.BLANK && !it.isPrivate } == true
+        if (guide.isOpen || whatsNew.isOpen || session.profiles.isGuest || !onStartPage) return
+        unseenNews()?.let { whatsNew.show(it, offerGuide = true) }
+    }
+
+    /** "What is new" in Help and on the Material You page: this version's notes, whenever asked. */
+    fun showWhatsNew() { if (!guide.isOpen) whatsNew.show(unseenNews() ?: WhatsNewItems.latest(versionCode()), offerGuide = true) }
+
+    /** For the Start Pages' `whatsNew` field: true while there are unseen notes, false once they were seen, null when this version has none. */
+    fun whatsNewState(): Boolean? = if (unseenNews() != null) true else if (WhatsNewItems.latest(versionCode()).isNotEmpty()) false else null
 
     val taskManager: TaskManager = TaskManager(context, kit, object : TaskHost {
         override fun tabs() = model.tabs.toList()
@@ -278,6 +398,9 @@ class OverlayHost(
         override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }
         override fun prompt(title: String, initial: String, ok: (String) -> Unit) = kit.prompt(title, initial, ok)
         override fun openAbout() { router.open(io.github.mackweb.browser.engine.InternalPage.ABOUT) }
+        override fun openSetupGuide() = openGuide()
+        override fun browserRole() = host.browserRole()
+        override fun requestBrowserRole(done: (Boolean) -> Unit) = host.requestBrowserRole(done)
         override fun close() { router.close(io.github.mackweb.browser.engine.InternalPage.SETTINGS) }
     })
 
@@ -285,7 +408,7 @@ class OverlayHost(
     val views: List<Pair<View, FrameLayout.LayoutParams>> get() = listOf(
         deviceMode.bar to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(46), Gravity.TOP),
         devTools.root to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM),
-        onboarding.root to full(), taskManager.root to full(),
+        taskManager.root to full(),
         coordTool.pill to FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) },
     )
     private fun full() = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
@@ -293,7 +416,7 @@ class OverlayHost(
     /** Re-skins every tool after a theme or layout change. */
     fun restyle() {
         val k = kit
-        settings.restyle(k); about.restyle(k); coordTool.restyle(k); devTools.restyle(k); deviceMode.restyle(k); onboarding.restyle(k); taskManager.restyle(k)
+        settings.restyle(k); about.restyle(k); coordTool.restyle(k); devTools.restyle(k); deviceMode.restyle(k); guide.restyle(k); whatsNew.restyle(k); taskManager.restyle(k)
     }
 
     fun openSettings(section: SettingsPage.Section?) { shell.hideTransients(); taskManager.close(); router.open(io.github.mackweb.browser.engine.InternalPage.SETTINGS, section?.name?.lowercase()) }
@@ -310,7 +433,8 @@ class OverlayHost(
 
     /** Closes the topmost tool. Returns true if one was open. */
     fun closeTop(): Boolean {
-        if (onboarding.isOpen) { prefs.edit { putBoolean(PrefKeys.ONBOARDED, true) }; onboarding.hide(); return true }
+        if (guide.isOpen) { guide.back(); return true } // Back is the guide's Back: the previous step, and out from the first
+        if (whatsNew.isOpen) { whatsNew.dismiss(); return true }
         if (taskManager.isOpen) { taskManager.close(); return true }
         if (devTools.isOpen) { devTools.close(); signals.applyPagesFrame(); return true }
         if (deviceMode.isOn) { deviceMode.off(); return true }

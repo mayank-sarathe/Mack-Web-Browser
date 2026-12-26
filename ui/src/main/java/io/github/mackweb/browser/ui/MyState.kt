@@ -36,6 +36,8 @@ object MyState {
             .put("shieldDays", newtab.optJSONArray("shieldDays") ?: JSONArray())
             .put("share", newtab.optJSONObject("share") ?: share(null))
             .put("tour", newtab.optBoolean("tour", false))
+            // `whatsNew` is passed on only when the browser has version notes: true while they are unseen, false once seen. Absent means no row.
+            .also { o -> if (newtab.has("whatsNew")) o.put("whatsNew", newtab.optBoolean("whatsNew", false)) }
     }
 
     val TRIO = listOf("auto", "compact", "expanded")

@@ -7,7 +7,14 @@ internal object PrefKeys {
     const val SESSION = "session_urls"
     const val INDEX = "session_index"
     const val GROUPS = "session_groups"
+    /** The old three-step tour was finished or skipped. Only read now: whoever has it gets the "New in this update" card, never the whole setup guide. */
     const val ONBOARDED = "onboarded_v1"
+    /** The setup guide was finished, skipped or closed. It never opens by itself again. */
+    const val ONBOARDED_V2 = "onboarded_v2"
+    /** The id of the step the setup guide is showing; removed when it closes, so a run the system interrupted comes back to its step. */
+    const val SETUP_STEP = "setup_step"
+    /** The versionCode whose "New in this update" notes were seen or dismissed. */
+    const val WHATS_NEW_SEEN = "whats_new_seen"
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"

@@ -130,6 +130,7 @@ class NewTabController(
         o.put("shieldDays", JSONArray(history.dailyCounts(7)))
         o.put("share", MyState.share(sharingUrl()))
         o.put("tour", tourAvailable())
+        whatsNew()?.let { o.put("whatsNew", it) }
         o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn()))
         // `wall` is the built-in wallpaper to draw, `tone` the tone of the picture behind the wordmark ("d" or "l"; null on Clean and Gradient,
         // which follow the theme) and `pool` how strong the soft local pool behind the wordmark must be on the user's own picture (0 = none).
@@ -254,6 +255,8 @@ class NewTabController(
     var sharingUrl: () -> String? = { null }
     var stopSharing: () -> Unit = {}
     var tourAvailable: () -> Boolean = { false }
+    /** The `whatsNew` state field: true while this version's notes are unseen, false once seen, null (no field) when there are none. Set by the composition root. */
+    var whatsNew: () -> Boolean? = { null }
 
     /** A new icon for [host] reached the store: every open start page swaps its letter tile for the real icon. */
     fun iconArrived(tabs: List<EngineTab>, host: String) {

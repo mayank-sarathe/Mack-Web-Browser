@@ -36,6 +36,8 @@ class MobileMenuSheet(
     /** The Downloads tile: the Edge-style flyout on the phone layout (set by the chrome); the full list when nothing is set. */
     var openDownloads: (() -> Unit)? = null
     private fun openDownloadsFlyout() { openDownloads?.invoke() ?: shell().showPanel("downloads") }
+    /** The Help row under the tiles: the same Help sheet as the desktop menu (setup guide, keyboard shortcuts, what is new). Set by the chrome. */
+    var openHelp: (() -> Unit)? = null
     /** Space kept free under the sheet (the MackDex dock). */
     var extraBottomPx = 0
 
@@ -53,6 +55,16 @@ class MobileMenuSheet(
         MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
         sheet.addView(divider())
         sheet.addView(controls(d))
+        openHelp?.let { help ->
+            sheet.addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); isClickable = true; isFocusable = true; contentDescription = io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW
+                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
+                addView(kit.icon("help", kit.ink, 22), LayoutParams(dp(22), dp(22)))
+                addView(kit.text(io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, 14f, kit.ink, bold = true).apply { setPadding(dp(10), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                addView(kit.icon("chevron", kit.faint, 18), LayoutParams(dp(18), dp(18)))
+                setOnClickListener { d.dismiss(); help() }
+            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        }
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }
         d.setContentView(scroll)
         d.window?.apply {

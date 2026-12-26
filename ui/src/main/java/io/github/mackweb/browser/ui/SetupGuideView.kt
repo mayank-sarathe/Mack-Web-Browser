@@ -178,6 +178,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         val layoutStep = step.id == SetupGuide.TABS || step.id == SetupGuide.BAR
         recompute(); applyForm()
         if (before != (steps.map { it.id } to sideForm)) {
+            setPeek(false) // the ring was on a button of the other form
             if (layoutStep) session.enter(step) // the other layout's step: what it opens with is its own setting
             render(0, focusTitle = false)
         }
@@ -230,6 +231,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
 
     private fun render(dir: Int, focusTitle: Boolean) {
         val keep = if (focusTitle) null else root.findFocus()?.tag as? String
+        val scrolledTo = scroll.scrollY
         refreshers.clear()
         host.savedStep = step.id
         if (step.id == SetupGuide.DONE) host.reachedEnd()
@@ -271,13 +273,14 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         if (progress != null) main.nextFocusForwardId = skipAllId // Tab order: choices, Back, Skip, the main button, and Skip all last
 
         refresh()
-        scroll.scrollTo(0, 0)
         if (dir != 0 && ValueAnimator.areAnimatorsEnabled()) { // "Remove animations" in Android's settings: the step simply appears
             column.alpha = 0f; column.translationX = dp(16).toFloat() * dir * (if (rtl) -1 else 1)
             column.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         }
         val target = keep?.let { panel.findViewWithTag<View>(it) }?.takeIf { it.isFocusable } ?: title
         target.requestFocus()
+        // A new step starts at its top. A redraw of the same step (a result arrived, the theme changed) stays where the reader was.
+        if (focusTitle) scroll.scrollTo(0, 0) else scroll.post { scroll.scrollTo(0, scrolledTo) }
         if (focusTitle) title.post { title.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
     }
 

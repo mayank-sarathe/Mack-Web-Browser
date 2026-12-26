@@ -176,7 +176,7 @@ APK 12,093,237 bytes (was 11,931,248), `zipalign -c -P 16` OK. Unit tests: engin
 - **Tab groups** (`TabGroups.kt`, `engine/TabGroupLogic.kt`): coloured, renamable, collapsible, in horizontal and vertical strips; long-press a tab. The older Work/Meetings/Personal "workspace" filter is separate and still there.
 - **History** is grouped by day (`engine/HistoryLogic.kt`); entries saved by older versions have no time and show under Earlier. "Clear last hour" never touches undated entries.
 - **Bookmarks** import/export use the Netscape HTML format (`engine/BookmarkIO`) through the system file picker (`BrowserHost.saveFile`).
-- **Onboarding** is three skippable steps (`Onboarding.kt`), flag `onboarded_v1`.
+- **Setup guide** (`engine/SetupGuide.kt` is the step model and the copy, `ui/SetupGuideView.kt` the view): full screen on a phone, a 420 dp panel beside the live browser in the desktop layout. Every step writes a real setting at once. Flags `onboarded_v2` (seen), `setup_step` (resume) and `whats_new_seen`; `onboarded_v1` from the old three-step tour is only read, so its users get the "New in this update" card instead of the whole guide. Reopen from Menu > Help, Settings > About, or Customize on either Start Page.
 - **Honest gaps.** Dark tokens exist in `Kit` but chrome stays light (toolbar, tab strip and start page have no dark variants). Win 11 and ChromeOS layouts look very alike.
   Not exercised on the device: OAuth sign-in, GPS fix, the file-picker round trip of bookmark import/export, DevTools right-dock with a hardware keyboard other than adb key injection.
 

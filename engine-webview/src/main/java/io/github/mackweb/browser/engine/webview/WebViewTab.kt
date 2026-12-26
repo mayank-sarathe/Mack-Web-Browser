@@ -405,7 +405,7 @@ internal class WebViewTab(
         if (html == io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU) webView.loadUrl(io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU_URL)
         else webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
         currentUrl = UrlPolicy.BLANK
-        currentTitle = "Meetings home"
+        currentTitle = io.github.mackweb.browser.engine.HomePageTarget.TITLE
         listener.onUrlChanged(this, currentUrl)
         listener.onTitleChanged(this, currentTitle)
     }

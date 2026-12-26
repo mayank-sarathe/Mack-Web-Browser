@@ -190,7 +190,7 @@ interface EngineTab {
     /** Shows [CrashRecovery]'s "This page stopped unexpectedly" page for [url] (a tab opened to replace one whose renderer died). Never reloads by itself. Default: nothing. */
     fun showCrashed(url: String) {}
 
-    /** The built-in new-tab page. Reported as about:blank with the title "Meetings home". */
+    /** The built-in new-tab page. Reported as about:blank with the title [HomePageTarget.TITLE] ("New Tab"). */
     fun loadHomePage(html: String)
     fun goBack()
     fun goForward()

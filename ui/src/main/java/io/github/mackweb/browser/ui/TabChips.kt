@@ -90,22 +90,27 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             clipToOutline = true
             layoutParams = LayoutParams(size, size)
         }
+        // The Start Page is Mack's own page: its tab carries the real Mack logo (transparent background), never a drawn mark or a letter.
+        if (tab.url == UrlPolicy.BLANK) return ImageView(context).apply {
+            setImageResource(R.drawable.brand_logo_clear); scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LayoutParams(size, size)
+        }
         val host = hostOf(tab.url) ?: ""
         return TextView(context).apply {
-            text = if (tab.url == UrlPolicy.BLANK) "\u2726" else host.removePrefix("www.").take(1).uppercase().ifEmpty { "?" }
+            text = host.removePrefix("www.").take(1).uppercase().ifEmpty { "?" }
             gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = sizeDp * 0.45f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            background = GradientDrawable().apply { cornerRadius = size * 0.28f; setColor(if (tab.url == UrlPolicy.BLANK) kit.accent else iconColor(host)) }
+            background = GradientDrawable().apply { cornerRadius = size * 0.28f; setColor(iconColor(host)) }
             layoutParams = LayoutParams(size, size)
         }
     }
 
     fun tabLabel(tab: EngineTab): String =
         (if (tab.isPrivate) "\uD83D\uDD76 " else "") + (if (tab.isSleeping) "\uD83D\uDCA4 " else "") +
-            tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) "New tab" else tab.url }
+            tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
 
     /** The title alone, without the emoji marks of [tabLabel]: the side panel shows private and sleeping as icons. */
-    fun tabTitle(tab: EngineTab): String = tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) "New tab" else tab.url }
+    fun tabTitle(tab: EngineTab): String = tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
 
     /** A mouse middle-click on [v] closes [tab], as in every desktop browser. Pinned tabs are spared: they have no close button either. */
     fun closeOnMiddleClick(v: View, tab: EngineTab) = v.setOnGenericMotionListener { _, e ->

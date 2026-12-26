@@ -516,6 +516,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         sessionSaver.touch()
         toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
         c.tabBar.render(width)
+        // Split view opened or closed: the page now has to keep 800 dp instead of 600 (or the reverse), so the tab panel is laid out again.
+        if ((model.split != null) != appliedSplit && layout != null) post { applyLayout() }
     }
 
     /** Re-skins every piece after a theme or layout change. */
@@ -534,6 +536,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private var lastDark: Boolean? = null
     private var lastTabs: io.github.mackweb.browser.engine.TabLayoutPolicy.Decision? = null
+    private var appliedSplit = false
 
     private fun applyStyleViews() {
         c.omnibox.applyBackground()
@@ -594,7 +597,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             else ctl.show(WindowInsetsCompat.Type.systemBars())
         }
         if (model.split != null && !st.canSplitAt(c.tabBar.pageWidthDpForSplit(st))) model.split = null
-        val tabsNow = applyTabBar(st)
+        val tabsNow = applyTabBar(st); appliedSplit = model.split != null
         // The window's answer to the saved tab layout changed (resized, split, rotated): Settings and the Start Pages' Customize panels say what is shown now.
         if (tabsNow != lastTabs) { val first = lastTabs == null; lastTabs = tabsNow; if (!first) { overlays.settings.refresh(); c.newTab.pushAll(model.tabs) } }
         toolbar.tabPanelHidden = c.tabBar.autoHidden

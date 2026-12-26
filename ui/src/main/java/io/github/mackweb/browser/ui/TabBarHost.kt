@@ -115,6 +115,7 @@ class TabBarHost(
         }
     }
     private var dragStartX = Float.NaN
+    private var gripState = ""
 
     /** Wraps the shell's body row (added by the shell at index 0) and holds everything that floats over it. */
     val frame: FrameLayout = FrameLayout(context).apply {
@@ -182,7 +183,8 @@ class TabBarHost(
             if (lp.gravity != side || lp.marginStart != ms || lp.marginEnd != me) { lp.gravity = side; lp.marginStart = ms; lp.marginEnd = me; grip.layoutParams = lp }
         }
         grip.isVisible = showDocked && !floatOpen
-        ViewCompat.setStateDescription(grip, if (d.mode == TabPanelMode.COMPACT) "Compact" else "${d.panelWidthDp} dp wide, from ${TabLayoutPolicy.MIN_WIDTH_DP} to ${TabLayoutPolicy.MAX_WIDTH_DP}")
+        val state = if (d.mode == TabPanelMode.COMPACT) "Compact" else "${d.panelWidthDp} dp wide, from ${TabLayoutPolicy.MIN_WIDTH_DP} to ${TabLayoutPolicy.MAX_WIDTH_DP}"
+        if (state != gripState) { gripState = state; ViewCompat.setStateDescription(grip, state) }
         (edgeSensor.layoutParams as FrameLayout.LayoutParams).let { lp -> if (lp.gravity != side) { lp.gravity = side; edgeSensor.layoutParams = lp } }
         edgeSensor.isVisible = d.panel && d.mode == TabPanelMode.AUTO_HIDE && prefs.tabPanelHoverOpen && !cover
         // A change the browser made by itself is said once, in words, the first time it ever happens.

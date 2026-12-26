@@ -443,7 +443,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 block("Tab layout", seg).also { b ->
                     b.addView(kit.text("Where your tabs are. Top strip is what most browsers do and suits a few tabs. Left and Right list them beside the page with full titles and groups, which suits many tabs.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                     // The browser never changes the saved choice; when this window cannot show it, it says so here.
-                    host.tabLayoutNote?.let { b.addView(kit.text(it, 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) }) }
+                    (host.tabLayoutNote ?: if (host.touchChrome) io.github.mackweb.browser.engine.TabLayoutPolicy.Reason.PHONE_LAYOUT.message else null)?.let { b.addView(kit.text(it, 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) }) }
                     if (host.tabLayout.isSide && !host.touchChrome) {
                         b.addView(kit.text("Side panel", 13f, kit.ink, true).apply { setPadding(0, kit.dp(14), 0, kit.dp(8)) })
                         b.addView(kit.segmented(modes.map { it.label }, host.tabPanelMode.ordinal) { host.tabPanelMode = modes[it]; refresh() })

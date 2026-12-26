@@ -271,10 +271,13 @@ class TabPanelView(
         edge.isVisible = style.sidePanelLine && !floating
         (edge.layoutParams as FrameLayout.LayoutParams).let { it.gravity = if (atEnd) Gravity.START else Gravity.END; edge.layoutParams = it }
         header.setPadding(if (compact) 0 else pad, 0, if (compact) 0 else dp(4), 0); header.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        (header.layoutParams as LayoutParams).let { it.height = dp(if (touch) 56 else 48); header.layoutParams = it }
         workspace.isVisible = !compact
+        (workspace.layoutParams as LayoutParams).let { it.height = dp(if (touch) 48 else 34); workspace.layoutParams = it }
         (searchBtn.layoutParams as LayoutParams).let { it.width = target; it.height = target; searchBtn.layoutParams = it }
         searchBox.isVisible = showSearch
-        (searchBox.layoutParams as LayoutParams).let { it.height = dp(if (touch) 44 else 36); it.setMargins(pad, 0, pad, dp(4)); searchBox.layoutParams = it }
+        (searchBox.layoutParams as LayoutParams).let { it.height = dp(if (touch) 48 else 36); it.setMargins(pad, 0, pad, dp(4)); searchBox.layoutParams = it }
+        (searchClear.layoutParams as LayoutParams).let { it.width = dp(if (touch) 48 else 32); searchClear.layoutParams = it }
         list.setPadding(if (compact) dp(4) else pad, dp(2), if (compact) dp(4) else pad, pad)
         grid.cell = dp(if (touch) 48 else 44); grid.gap = dp(6); grid.requestLayout()
         // New tab: a full-width row that never scrolls away; in the rail just its plus.
@@ -383,7 +386,10 @@ class TabPanelView(
     }
 
     /** A floating panel was closed: its filter must not be waiting there the next time it opens. */
-    fun reset() { if (query.isNotEmpty() || searchAsked) { searchAsked = false; query = ""; searchEdit.setText(""); chromeSig = null } }
+    fun reset() {
+        if (searchEdit.hasFocus()) (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(searchEdit.windowToken, 0)
+        if (query.isNotEmpty() || searchAsked) { searchAsked = false; query = ""; searchEdit.setText(""); chromeSig = null }
+    }
 
     // ---- keyboard ----
 

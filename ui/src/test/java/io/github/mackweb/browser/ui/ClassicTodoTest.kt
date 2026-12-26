@@ -136,7 +136,7 @@ class ClassicTodoTest {
         assertTrue(home.contains("<title>New Tab</title>"))
         assertTrue("the same title as the Material You page", File("src/main/assets/material-you/index.html").readText().contains("<title>New Tab</title>"))
         assertTrue(File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewTab.kt").readText().contains("currentTitle = io.github.mackweb.browser.engine.HomePageTarget.TITLE"))
-        val all = File("../").walkTopDown().onEnter { it.name !in setOf("build", ".git", ".gradle", "node_modules", "rustlibs") }.filter { it.isFile && (it.extension == "kt" || it.extension == "html" || it.extension == "xml") && !it.path.contains("/test/") }
+        val all = File("../").walkTopDown().onEnter { it.name !in setOf("build", ".git", ".gradle", ".claude", "node_modules", "rustlibs") }.filter { it.isFile && (it.extension == "kt" || it.extension == "html" || it.extension == "xml") && !it.path.contains("/test/") }
         assertEquals("the old title is gone from the code", emptyList<String>(), all.filter { it.readText().contains("\"Meetings home\"") || it.readText().contains("<title>Meetings home") }.map { it.name }.toList())
         val chips = File(src + "TabChips.kt").readText()
         assertTrue(chips.contains("if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url"))

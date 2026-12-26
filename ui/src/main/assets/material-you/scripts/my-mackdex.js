@@ -504,8 +504,16 @@
             var short = H < stack + 96 + 96;
             root.classList.toggle("mdx-short", short);
             if (short) { rcw = Math.min(rcw, W - 340); rcr = Math.round((W - rcw) / 2); }
-            var left = W - rcw - rcr;
-            root.style.setProperty("--rcw", rcw + "px"); root.style.setProperty("--rcr", rcr + "px");
+            // Equal margins on both sides: the clock block, the gap and the two outer margins share the spare width in thirds, so the
+            // clock sits as far from the left edge as the column does from the right one (it used to float in the middle of all the
+            // spare room, which left about twice the margin on the left).
+            var left = W - rcw - rcr, lcw = 0;
+            if (!short) {
+                rcr = Math.max(24, Math.round((W - 280 - rcw) / 3)); lcw = W - 3 * rcr - rcw;
+                if (lcw < 200) { rcw -= 200 - lcw; lcw = 200; }
+                left = lcw + 140;   // the old threshold (400) in terms of the block: under 260 the clock and greeting go small
+            }
+            root.style.setProperty("--rcw", rcw + "px"); root.style.setProperty("--rcr", rcr + "px"); root.style.setProperty("--lcw", lcw + "px");
             root.classList.toggle("mdx-sm", left < 400);
             root.style.setProperty("--mdx-clock", left < 400 || H < 470 ? "196" : "240");
             // the stack sits 16 dp above centre, never less than 96 dp from the top (the corner buttons' row)

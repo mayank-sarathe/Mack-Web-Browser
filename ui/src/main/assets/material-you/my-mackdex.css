@@ -88,7 +88,8 @@ body.mdx-no-hero #rightDiv #searchbar { margin-top: 0 !important; }
 body.mdx-no-meet #mackdexMeetingsSlot { display: none; }
 
 /* wide (tablet landscape, desktop): clock column on the left, the right column a fixed width at the right edge */
-html.mdx-wide #leftDiv { position: absolute; left: 0; top: 0; bottom: 32px; right: calc(var(--rcw, 540px) + var(--rcr, 32px)); padding: 88px 8px 72px; box-sizing: border-box; }
+html.mdx-wide #leftDiv { position: absolute; left: var(--rcr, 32px); width: var(--lcw, 280px); top: 0; bottom: 32px; padding: 88px 0 72px; box-sizing: border-box; }
+html.mdx-wide .ttteexxtt { padding: 0; }
 html.mdx-wide #rightDiv { position: absolute; right: var(--rcr, 32px); width: var(--rcw, 540px); top: var(--rct, 96px); padding-bottom: 96px; }
 html.mdx-wide.mdx-short #leftDiv { display: none !important; } html.mdx-wide.mdx-short #rightDiv { padding-bottom: 12px; }
 /* column (tablet portrait): clock, greeting, then one centred column */

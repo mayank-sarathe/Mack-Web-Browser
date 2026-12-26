@@ -18,6 +18,8 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     private fun dp(v: Int) = context.dpPx(v)
     /** Called when the user taps Stop sharing. Wired once by the composition root, because the controller needs this presenter first. */
     var onStop: () -> Unit = {}
+    /** A share started or ended (the banner appeared or went): the Start Page redraws its sharing state. */
+    var onLiveChange: () -> Unit = {}
     /** Wired by the composition root to the host activity: launches Android's screen-capture prompt. */
     var projection: (android.content.Intent, (Int, android.content.Intent?) -> Unit) -> Unit = { _, r -> r(android.app.Activity.RESULT_CANCELED, null) }
     override fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = projection(intent, result)
@@ -55,9 +57,10 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     override fun showBanner(origin: String) {
         bannerText.text = "Sharing your screen with ${Uri.parse(origin).host ?: origin}"
         banner.isVisible = true
+        onLiveChange()
     }
 
-    override fun hideBanner() { banner.isVisible = false }
+    override fun hideBanner() { banner.isVisible = false; onLiveChange() }
     override fun notify(message: String) { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
 
     private companion object { const val CONSENT_GUARD_MS = 700L }

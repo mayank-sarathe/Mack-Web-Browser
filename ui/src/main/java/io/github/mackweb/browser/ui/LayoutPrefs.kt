@@ -31,6 +31,12 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Show the "More from Dynamic Mack" project cards (MackDex, VisionPath) under Favorites on the Classic Start Page. On by default; Customize hides it. */
     var startProjects: Boolean = prefs.getBoolean(PrefKeys.START_PROJECTS, true)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.START_PROJECTS, v) } }
+    /** Material You: the style of the Shields, Turbo and sharing row. `auto` (the page picks by its size) until the user chooses. */
+    var startTrio: String = MyState.trio(prefs.getString(PrefKeys.START_TRIO, null))
+        set(v) { val t = MyState.trio(v); field = t; prefs.edit { putString(PrefKeys.START_TRIO, t) } }
+    /** Material You: show the clock, greeting and date (tablet clock and phone clock). On by default. */
+    var startClock: Boolean = prefs.getBoolean(PrefKeys.START_CLOCK, true)
+        set(v) { field = v; prefs.edit { putBoolean(PrefKeys.START_CLOCK, v) } }
     /** Optional "Material You" Start Page layout (clock, greeting, shortcuts, Google apps). The classic layout is the default. */
     var materialYou: Boolean = prefs.getBoolean(PrefKeys.MATERIAL_YOU_START, false)
         set(v) { if (field == v) return; field = v; prefs.edit { putBoolean(PrefKeys.MATERIAL_YOU_START, v) }; onStartPageChange() }

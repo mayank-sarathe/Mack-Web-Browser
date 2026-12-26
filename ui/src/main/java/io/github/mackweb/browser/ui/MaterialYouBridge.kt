@@ -27,11 +27,13 @@ class MaterialYouBridge(
     private val openBookmarksPage: () -> Unit = {},
     private val openPage: (io.github.mackweb.browser.engine.InternalPage, String?) -> Unit = { _, _ -> },
     private val chips: ChipHandler = object : ChipHandler { override fun handle(message: String) = false },
+    private val startTour: () -> Unit = {},
 ) {
     fun handle(tab: EngineTab, message: String): Boolean {
         when {
             message == "my" -> newTab.pushMy(tab)
             message == "page:bookmarks" -> openBookmarksPage() // the sidebar's "Manage all bookmarks" link (mack://bookmarks)
+            message == "page:tour" -> startTour() // Customize > Take the tour
             message.startsWith("page:") -> io.github.mackweb.browser.engine.PageRoutes.parse(message)?.let { (page, section) -> openPage(page, section) } // page:shields, page:settings:privacy ...: a WebView refuses mack:// addresses, so the page asks by name
             io.github.mackweb.browser.engine.StartChip.parse(message) != null -> chips.handle(message) // chip:gpc, chip:camera, chip:mic, chip:mackdex: the shared handler, same as Classic
             message.startsWith("engine:set:") -> {

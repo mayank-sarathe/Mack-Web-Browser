@@ -79,6 +79,19 @@ class ShieldsHistory(
     /** The first day with a recorded hostname (yyyy-MM-dd), or null while none has been recorded. */
     @Synchronized fun domainsSince(): String? = since
 
+    /**
+     * Blocked totals per calendar day for the last [n] days, oldest first and today last. It starts at the first day this install has a record
+     * for, so a new install returns one value (or none) instead of invented zeros; a day in between with nothing blocked is a real 0.
+     */
+    @Synchronized fun dailyTotals(n: Int): List<Long> {
+        val today = LocalDate.parse(dayKey())
+        val first = days.keys.minOfOrNull { LocalDate.parse(it) } ?: return emptyList()
+        var d = maxOf(first, today.minusDays((n - 1).toLong()))
+        val out = ArrayList<Long>()
+        while (!d.isAfter(today)) { out += days[d.toString()]?.total ?: 0L; d = d.plusDays(1) }
+        return out
+    }
+
     private fun sum(n: Int): Long {
         val from = LocalDate.parse(dayKey()).minusDays((n - 1).toLong())
         return days.entries.filter { LocalDate.parse(it.key) >= from }.sumOf { it.value.total }

@@ -195,7 +195,7 @@ class BrowserComponent(
     /** Settings > Downloads, the Start Pages and the Customize toggles all write the same prefs: any change redraws every open Start Page. */
     private val prefWatch = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PrefKeys.START_PROJECTS) projectsManager.wanted = layoutPrefs.startProjects
-        if (key == PrefKeys.DL_THREADS || key == PrefKeys.START_HERO || key == PrefKeys.START_PROJECTS || key == PrefKeys.START_TRIO || key == PrefKeys.START_CLOCK) signals.ui.post { newTab.pushAll(model.tabs) }
+        if (key == PrefKeys.DL_THREADS || key == PrefKeys.DL_WIFI_ONLY || key == PrefKeys.DL_ASK_WHERE || key == PrefKeys.DL_MAX_CONCURRENT || key == PrefKeys.START_HERO || key == PrefKeys.START_PROJECTS || key == PrefKeys.START_TRIO || key == PrefKeys.START_CLOCK) signals.ui.post { newTab.pushAll(model.tabs) }
     }
     init { prefs.registerOnSharedPreferenceChangeListener(prefWatch) }
     init { newTab.protectionOn = { shields.sites.defaultMode != io.github.mackweb.browser.shields.ShieldsMode.OFF } }
@@ -215,6 +215,10 @@ class BrowserComponent(
         }
     }
     val downloadBadge = DownloadBadge(downloads, signals) { info, fin -> badgeSink(info, fin) }
+    /** The Start Pages' Turbo panel: live downloads and the Downloads settings, sent only to a Start Page that is on screen. */
+    val downloadsBridge = DownloadsBridge(downloads, dlPrefs, signals) {
+        listOfNotNull(model.current, model.split).filter { it.url == UrlPolicy.BLANK && !it.isSleeping && rootView?.let { v -> v.isShown && v.windowVisibility == android.view.View.VISIBLE } == true }
+    }.also { newTab.downloadsBridge = it }
     /** Filled in by the chrome: the toolbar's Downloads button. */
     var badgeSink: (DownloadIconInfo, Boolean) -> Unit = { _, _ -> }
 

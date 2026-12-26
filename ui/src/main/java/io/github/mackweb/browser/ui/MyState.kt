@@ -9,6 +9,8 @@ import org.json.JSONObject
 /**
  * The one message the Material You page asks for (`my`) and gets back as `{"type":"my", ...}`: live Privacy Stats, the Meetings catalog,
  * the search engines, the shortcuts and the theme. Built from the same sources the Classic page reads, so both stay in step.
+ * One more object is added per tab when the message is sent: `downloads` (the Turbo panel's live list and the Downloads settings,
+ * see [DownloadsPayload]); it also travels by itself as `{"type":"dl","downloads":{...}}` while a page is watching.
  */
 object MyState {
     /** `helper` is "ready", "untrusted" or "missing" (the MackDex desktop shell); the page words it as "MackDex IPC ready" or "Standalone mode". */

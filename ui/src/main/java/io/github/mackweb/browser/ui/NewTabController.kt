@@ -217,6 +217,8 @@ class NewTabController(
             message == "share:stop" -> stopSharing()
             message == "share:fix" -> Unit // no "needs" state is reported yet, so there is nothing to fix; the page gets a fresh state below
             message.startsWith("projects:") -> layout.startProjects = message.removePrefix("projects:") == "show"
+            // The Turbo panel: the live list, its Pause / Resume / Cancel buttons and the Downloads settings. [DownloadsBridge] checks every message and answers the page itself.
+            message.startsWith("dl:") && !message.startsWith("dl:threads:") -> { downloadsBridge?.handle(tab, message); return true }
             message.startsWith("dl:threads:") -> message.removePrefix("dl:threads:").toIntOrNull()?.takeIf { it == 0 || it in io.github.mackweb.browser.engine.ThreadPolicy.choices }?.let(setDownloadThreads)
             message.startsWith("meetings:") -> stats.setMeetingsShown(message.removePrefix("meetings:") == "show")
             // ---- the Classic page ("Open Sky"): every choice is stored here, never only in the page ----
@@ -266,13 +268,16 @@ class NewTabController(
     fun pushAll(tabs: List<EngineTab>) = tabs.filter { it.url == UrlPolicy.BLANK }.forEach { push(it); pushMy(it) }
 
     /** The Material You page asked for its state, or something changed that it shows. */
-    override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().toString())
+    override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().also { s -> downloadsBridge?.let { s.put("downloads", it.state(tab)) } }.toString())
+    /** Set by the composition root: the live downloads list and the Downloads settings for the Turbo panel (`downloads`, see [DownloadsPayload]). Per tab: a private tab's downloads stay out of normal tabs. */
+    var downloadsBridge: DownloadsBridge? = null
     /** The Connections setting (0 = Auto 8x, 1, 4, 16), read and written through the same store Settings > Downloads uses. */
     var downloadThreads: () -> Int = { 0 }
     var setDownloadThreads: (Int) -> Unit = {}
     private fun turboJson(): JSONObject {
         val v = io.github.mackweb.browser.engine.TurboDownloads.view(downloadThreads())
         return JSONObject().put("threads", v.threads).put("mode", v.mode).put("connections", v.connections).put("pill", v.pill).put("subtitle", v.subtitle)
+            .put("measured", io.github.mackweb.browser.engine.TurboDownloads.measuredLine(v.threads))
             .put("speedup", v.speedup ?: JSONObject.NULL)
             .put("choices", JSONArray().also { a -> io.github.mackweb.browser.engine.TurboDownloads.CHOICES.forEach { (k, l) -> a.put(JSONObject().put("k", k).put("label", l)) } })
     }

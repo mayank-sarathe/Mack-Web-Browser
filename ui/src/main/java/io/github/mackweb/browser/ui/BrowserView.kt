@@ -107,7 +107,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         signals.sessionChanged = { sessionSaver.touch() }
         signals.refreshToolbar = { force -> refreshToolbar(force) }
         c.badgeSink = { info, fin -> toolbar.setDownloads(info, fin); navBar.setDownloads(info, fin) }
-        signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick() }
+        signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick(); c.downloadsBridge.kick() }
         signals.showPill = { t, a -> c.pill.show(t, a) }
         signals.desktopHint = { sharing ->
             val tab = model.current

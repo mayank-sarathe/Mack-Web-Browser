@@ -145,7 +145,7 @@ class TabLayoutBridgeTest {
         val l = prefs(); l.tabLayout = TabBarPosition.SIDE_START
         val j = TabLayoutBridge.json(l, TabLayoutPolicy.resolve(TabLayoutPolicy.Request(false, 400, l.tabLayout)), touch = true, rtl = false)
         assertFalse(j.getBoolean("available")); assertEquals("TOP", j.getJSONObject("shown").getString("position")); assertEquals("SIDE_START", j.getString("position"))
-        assertEquals("Applies in landscape. In portrait, tabs open as cards.", j.getString("note"))
+        assertEquals("Applies in landscape. In portrait, tabs open as cards or a list.", j.getString("note"))
     }
     @Test fun rightToLeftSwapsTheLabelsNotTheNames() {
         val j = TabLayoutBridge.json(prefs(), null, touch = false, rtl = true)

@@ -493,6 +493,7 @@
     <h4 id="td-head" hidden><span id="td-count"></span><span class="tdacts"><button type="button" class="tlink" id="td-clear">Clear completed</button><button type="button" class="tlink" id="td-sort" aria-pressed="false">Reorder</button></span></h4>
     <div class="rows" id="td-list" role="list" aria-label="Tasks" hidden></div>
     <div class="tdempty" id="td-empty" hidden><b>Nothing to do</b>Add a task above. Your list is kept on this device, for this profile only.</div>
+    <p class="fine" id="td-two">This is the Classic Start Page's list. The Material You Start Page keeps a separate one.</p>
   </div>
   <div class="tdundo" id="td-undo" role="status" hidden><span id="td-undo-t"></span><button type="button" class="btn" id="td-undo-b">Undo</button></div>
 </aside>
@@ -802,7 +803,7 @@
       f.addEventListener('submit',function(e){ e.preventDefault(); var val=q.value.trim(); if(val){ send('todo:add:'+val); q.value='' } q.focus() }); w.appendChild(f) }
     return w }
   function todoFill(n){ var w=WN.todo&&WN.todo.node; if(!w) return; var t=td(n), items=t.items||[], open=items.filter(function(x){ return !x.done }), nx=open[0], tx=w.querySelector('.nx'), c=w.querySelector('.ck'), q=w.querySelector('.qa input');
-    w.querySelector('h3 span').textContent='To-Do'+(items.length?' \u00b7 '+open.length+' left':'');
+    w.querySelector('h3 span').textContent='To-Do'+(open.length?' \u00b7 '+open.length+' left':'');
     tx.textContent=nx?nx.text:(items.length?'All done':'Nothing to do yet'); tx.classList.toggle('none',!nx);
     c.hidden=!nx; if(nx){ c.setAttribute('aria-label','Mark done: '+nx.text); c.onclick=function(){ send('todo:done:'+nx.id+':1') } }
     w.querySelector('.open').setAttribute('aria-label','To-Do: '+(items.length?open.length+' left':'no tasks yet')+(nx?'. Next: '+nx.text:'')+'. Open the list');
@@ -818,8 +819,8 @@
     $('td-note').hidden=!full; $('td-note').textContent=full?'The list is full ('+(t.max||items.length)+' tasks). Complete or delete one to add more.':'';
     if(items.length<2) TDSORT=false; if(TDED&&(TDSORT||!items.some(function(x){ return x.id===TDED.id }))) TDED=null;
     $('td-head').hidden=!items.length; $('td-list').hidden=!items.length; $('td-empty').hidden=!!items.length||!ok;
-    $('td-count').textContent=left+' left'+(done?' \u00b7 '+done+' done':'');
-    $('td-sort').hidden=items.length<2; $('td-sort').setAttribute('aria-pressed',TDSORT); $('td-sort').textContent=TDSORT?'Done':'Reorder'; $('td-sort').setAttribute('aria-label',TDSORT?'Finish reordering':'Reorder the tasks');
+    $('td-count').textContent=(left?left+' left':'All done')+(done&&left?' \u00b7 '+done+' done':'');
+    $('td-sort').hidden=items.length<2; $('td-sort').setAttribute('aria-pressed',TDSORT); $('td-sort').textContent=TDSORT?'Done reordering':'Reorder'; $('td-sort').setAttribute('aria-label',TDSORT?'Finish reordering':'Reorder the tasks');
     $('td-clear').hidden=!done||TDSORT;
     if(changed('tdlist',JSON.stringify([items,TDSORT,TDED&&TDED.id]))) keepFocus(function(){ var L=$('td-list'); L.textContent='';
       items.forEach(function(x,i){ var r=el('div','td'+(x.done?' done':'')), a, z; r.setAttribute('role','listitem');

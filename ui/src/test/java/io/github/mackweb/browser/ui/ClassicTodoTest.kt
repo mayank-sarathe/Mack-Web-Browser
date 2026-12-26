@@ -124,6 +124,9 @@ class ClassicTodoTest {
         assertTrue("an unfinished edit is dropped when the panel closes", home.contains("if(openName==='todo'){ TDED=null; TDSORT=false; if(NT) todoDraw(NT) }"))
         assertTrue("Undo is the browser's offer, shown from state", home.contains("var cnt=ok?(t.undo||0):0; \$('td-undo').hidden=!cnt;"))
         assertTrue("a calm empty state", home.contains("<b>Nothing to do</b>Add a task above. Your list is kept on this device, for this profile only."))
+        // Material You keeps its own list in its page; the Classic panel says so in plain words rather than leave two lists unexplained
+        assertTrue(home.contains("This is the Classic Start Page's list. The Material You Start Page keeps a separate one."))
+        assertTrue(File("src/main/assets/material-you/scripts/todo-list.js").readText().contains("localStorage.setItem(\"todoList\", JSON.stringify(todoList));"))
         assertTrue("reduced motion is respected by the page's one rule", home.contains("@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}"))
     }
 

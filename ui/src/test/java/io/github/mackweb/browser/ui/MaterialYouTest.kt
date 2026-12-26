@@ -352,9 +352,9 @@ class MaterialYouTest {
         assertTrue(css.contains("#mdxPanel[data-side=\"l\"] { left: 12px;") && css.contains("#mdxPanel[data-side=\"r\"] { right: 12px;"))
         assertTrue(css.contains("height: 58%; border-radius: 28px 28px 0 0;") && css.contains("html.mdx-phone #mdxPanel.tall, html.mdx-phone.mdx-kb #mdxPanel { height: 94%; }"))
         assertTrue("search and the switcher sit at the bottom of a sheet", css.contains("html.mdx-phone #mdxPanel .mdx-swi { order: 4;") && css.contains("html.mdx-phone .mdx-ps .mdx-fld { order: 3;"))
-        // each side's three panels; the trio's two panels have no switcher
-        assertTrue(js.contains("var LEFT = [\"todo\", \"projects\", \"ai\"], RIGHT = [\"bookmarks\", \"apps\", \"customize\"];"))
-        assertTrue(js.contains("shields: { title: \"Shields\", side: \"r\", mount: mountShields, paint: paintShields }"))
+        // each side's three panels; the trio's three panels (Shields, Turbo, sharing) are siblings with their own switcher
+        assertTrue(js.contains("var LEFT = [\"todo\", \"projects\", \"ai\"], RIGHT = [\"bookmarks\", \"apps\", \"customize\"], TRIO3 = [\"shields\", \"turbo\", \"sharing\"];"))
+        assertTrue(js.contains("shields: { title: \"Shields\", side: \"r\", sib: TRIO3, mount: mountShields, paint: paintShields }"))
         // close: the close button, a tap outside, Escape (after an upstream menu), Back; focus goes back to the button that opened it
         assertTrue(js.contains("panel.querySelector(\".mdx-px\").addEventListener(\"click\", function () { closePanel(); });") && js.contains("scrim.addEventListener(\"click\", function () { closePanel(); });"))
         assertTrue(js.contains("if (ev.key === \"Escape\") {") && js.contains("var f = P.from; P.from = null; if (f && f.focus && document.contains(f))"))

@@ -1,7 +1,7 @@
 /*
  * Mack Web Browser layer for the bundled Material You New Tab (GPL-3.0, see NOTICE). Loaded after every extension script.
  * Everything shown here comes from the browser through the `my` message and is redrawn in place when it changes: Shields figures and
- * daily totals, the Turbo setting, the sharing state, Meetings, search engines, theme, the trio style, the clock switch, the tab layout.
+ * daily totals, the Turbo setting, the live downloads, the sharing state, Meetings, search engines, theme, the trio style, the clock switch, the tab layout.
  * Nothing here talks to a network.
  */
 (function () {
@@ -47,6 +47,7 @@
         priv: '<path d="M4 13c0-5 2-8 3.500-8 1 0 1.500 1 4.500 1s3.500-1 4.500-1C18 5 20 8 20 13M2.500 13h19"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
         eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
         star: '<path d="M12 4l2.400 5 5.400.700-4 3.800 1 5.500L12 16.400 7.200 19l1-5.500-4-3.800 5.400-.700z"/>',
+        pause: '<path d="M9 6v12M15 6v12"/>', retry: '<path d="M5.500 12a6.500 6.500 0 1 1 2 4.700M5.500 18v-4.200h4.200"/>',
         chev: '<path d="M9 6l6 6-6 6"/>', play: '<path d="M8 5.500l10.500 6.500L8 18.500z"/>', link: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>'
     };
     function ic(n, cls) { return '<svg class="mdx-i' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || "") + "</svg>"; }
@@ -80,6 +81,17 @@
         return { k: k, t: t, s: s, mini: d.mini, btn: d.btn, cls: d.cls, ico: d.ico };
     }
     function turboNow() { var t = (state && state.turbo) || {}; return { n: Math.max(1, Math.min(32, parseInt(t.connections, 10) || 1)), mode: t.mode || "", threads: t.threads, choices: t.choices || [], known: !!(state && state.turbo && state.turbo.mode) }; }
+    var DL = { t: 0, last: 0, watch: false, tileSig: "", rows: {} };   // the Turbo panel's live list: paint timer, watch flag, one reused row per download
+    // Live downloads (`downloads` in the state, and the `dl` message while the Turbo panel is open). null = the browser has not said.
+    function dlNow() { var d = state && state.downloads; return d && typeof d === "object" && Array.isArray(d.active) ? d : null; }
+    // run: moving now; paused: stopped by the user; n: everything unfinished (a download held for Wi-Fi or the network, or queued, is "waiting")
+    function dlWork() {
+        var d = dlNow(); if (!d) return { run: 0, paused: 0, n: 0 };
+        var held = d.active.filter(function (a) { return a.stage === "waiting"; }).length;
+        return { run: Math.max(0, d.running | 0), paused: Math.max(0, (d.paused | 0) - held), n: d.active.length + Math.max(0, d.more | 0) };
+    }
+    // the Turbo tile's caption: what is happening now, else what the setting allows
+    function turboCap(tb) { var w = dlWork(); return w.run ? w.run + " downloading" : w.n ? w.n + (w.paused === w.n ? " paused" : " waiting") : !tb.known ? "" : tb.n <= 1 ? "1 connection" : "up to " + tb.n + " connections"; }
     function daysNow() { var d = (state && state.shieldDays) || []; return d.map(function (v) { return Math.max(0, Number(v) || 0); }).slice(-7); }
     function chev(panel, label) { return '<button type="button" class="mdx-ib48" data-open="' + panel + '" aria-haspopup="dialog" aria-label="' + label + '"><span>' + ic("chev") + "</span></button>"; }
     function gpcChip() { return '<button type="button" class="mdx-chip" data-gpc><i class="mdx-dot" data-b="gpcdot"></i><span data-b="gpc"></span></button>'; }
@@ -90,7 +102,7 @@
         "wide-expanded": function () {
             return '<div class="mdx-tl" data-k="0"><div class="mdx-hd">' + ic("shield", "c1") + '<span class="mdx-t" data-b="st">Shields</span><span class="mdx-end">' + chev("shields", "Open Shields") + '</span></div>' +
                 '<div class="mdx-bd">' + countBody() + '</div><div class="mdx-band"></div><div class="mdx-ft">' + gpcChip() + '<span data-b="lcap"></span></div></div>' +
-                '<div class="mdx-tl" data-k="1"><div class="mdx-hd">' + ic("lanes", "c2") + '<span class="mdx-t">Turbo downloads</span><span class="mdx-end">' + chev("downloads", "Open Downloads") + '</span></div>' +
+                '<div class="mdx-tl" data-k="1"><div class="mdx-hd">' + ic("lanes", "c2") + '<span class="mdx-t" data-hd="turbo">Turbo downloads</span><span class="mdx-end">' + chev("turbo", "Open Turbo downloads") + '</span></div>' +
                 '<div class="mdx-bd">' + turboSeg() + '</div><div class="mdx-band"></div><div class="mdx-ft"><span data-b="tcap"></span></div></div>' +
                 '<div class="mdx-tl" data-k="2"><div class="mdx-hd">' + ic("screen", "c3") + '<span class="mdx-t">Screen sharing</span><span class="mdx-end" data-b="shh"></span></div>' +
                 '<div class="mdx-bd" data-b="shf" data-nohow="1"></div><div class="mdx-band"></div><div class="mdx-ft"></div></div>';
@@ -100,8 +112,8 @@
             function sg(k, show, mini, full) { return '<div class="mdx-sg" data-k="' + k + '"><button type="button" class="mdx-cover" data-cover="' + k + '" aria-expanded="false" aria-label="Show ' + show + '"></button><div class="mdx-mini">' + mini + '</div><div class="mdx-full">' + full + "</div></div>"; }
             return sg(0, "Shields", ic("shield", "c1") + '<b class="mdx-num" data-b="n"></b><span>Shields</span>',
                     '<div class="mdx-hd">' + ic("shield", "c1") + '<span class="mdx-t" data-b="st">Shields</span><span class="mdx-end">' + gpcChip() + chev("shields", "Open Shields") + '</span></div><div class="mdx-bd">' + countBody() + "</div>") +
-                sg(1, "Turbo downloads", ic("lanes", "c2") + '<b data-b="tv"></b><span>Turbo</span>',
-                    '<div class="mdx-hd">' + ic("lanes", "c2") + '<span class="mdx-t">Turbo downloads<small data-b="tcap"></small></span><span class="mdx-end">' + chev("downloads", "Open Downloads") + '</span></div><div class="mdx-bd">' + turboSeg() + "</div>") +
+                sg(1, "Turbo downloads", ic("lanes", "c2") + '<b data-b="tv"></b><span data-b="tl">Turbo</span>',
+                    '<div class="mdx-hd">' + ic("lanes", "c2") + '<span class="mdx-t" data-hd="turbo">Turbo downloads<small data-b="tcap"></small></span><span class="mdx-end">' + chev("turbo", "Open Turbo downloads") + '</span></div><div class="mdx-bd">' + turboSeg() + "</div>") +
                 sg(2, "screen sharing", ic("screen", "c3") + '<b>Sharing</b><span data-b="shm"></span>',
                     '<div class="mdx-hd">' + ic("screen", "c3") + '<span class="mdx-t">Screen sharing</span><span class="mdx-end">' + chev("sharing", "How screen sharing works") + '</span></div><div class="mdx-bd" data-b="shf"></div>');
         },
@@ -109,17 +121,17 @@
         "phone-compact": function () {
             function tab(k, b, s) { return '<button type="button" class="mdx-tb3" role="tab" id="mdxTab' + k + '" aria-controls="mdxTray' + k + '" data-t="' + k + '"><b>' + b + "</b>" + s + "</button>"; }
             return '<div class="mdx-tabs3" role="tablist" aria-label="Shields, Turbo and screen sharing">' +
-                tab(0, ic("shield", "c1") + '<span class="mdx-num" data-b="n"></span>', "<span>Shields</span>") + tab(1, ic("lanes", "c2") + '<span data-b="tv"></span>', "<span>Turbo</span>") +
+                tab(0, ic("shield", "c1") + '<span class="mdx-num" data-b="n"></span>', "<span>Shields</span>") + tab(1, ic("lanes", "c2") + '<span data-b="tv"></span>', '<span data-b="tl">Turbo</span>') +
                 tab(2, ic("screen", "c3") + "Sharing", '<span data-b="shm"></span>') + '</div><div class="mdx-band3"></div><div class="mdx-tray">' +
                 '<div role="tabpanel" id="mdxTray0" aria-labelledby="mdxTab0"><span class="mdx-two"><b>blocked today</b><span data-b="sv"></span></span>' + gpcChip() + chev("shields", "Open Shields") + "</div>" +
-                '<div role="tabpanel" id="mdxTray1" aria-labelledby="mdxTab1">' + turboSeg() + chev("downloads", "Open Downloads") + "</div>" +
+                '<div role="tabpanel" id="mdxTray1" aria-labelledby="mdxTab1">' + turboSeg() + chev("turbo", "Open Turbo downloads") + "</div>" +
                 '<div role="tabpanel" id="mdxTray2" aria-labelledby="mdxTab2" data-b="shf"></div></div>';
         },
         // phone, Expanded: the ribbon band on top, then one row per promise with the selector always there
         "phone-expanded": function () {
             return '<div class="mdx-band3"></div>' +
                 '<div class="mdx-pr">' + ic("shield", "c1") + '<span class="mdx-two"><b><span class="mdx-num" data-b="n"></span>&nbsp;blocked today</b><span data-b="svg"></span></span>' + chev("shields", "Open Shields") + "</div>" +
-                '<div class="mdx-pr">' + ic("lanes", "c2") + turboSeg() + chev("downloads", "Open Downloads") + "</div>" +
+                '<div class="mdx-pr">' + ic("lanes", "c2") + turboSeg() + chev("turbo", "Open Turbo downloads") + "</div>" +
                 '<div class="mdx-pr">' + ic("screen", "c3") + '<span class="mdx-sharefull" data-b="shf"></span></div>';
         }
     };
@@ -141,6 +153,7 @@
         var g = state && state.chips && state.chips.gpc, gOn = !!g && g.state === "on", gText = g ? (g.label || (gOn ? "GPC on" : "GPC off")) : "";
         var saved = state ? (shown ? (p.dataToday || "0 KB") + " \u00b7 " + (p.timeToday || "0 s") : DOTS) + " saved" : "";
         trio.classList.toggle("mdx-paused", !!state && !on);
+        var work = dlWork(); trio.classList.toggle("mdx-busy", work.run > 0); DL.tileSig = work.run + "|" + work.paused + "|" + work.n;
         all("[data-b]", trio).forEach(function (e) {
             switch (e.getAttribute("data-b")) {
                 case "n": setText(e, state ? (shown ? fmtCount(p.today || 0) : DOTS) : ""); break;
@@ -151,7 +164,8 @@
                 case "gpcdot": e.hidden = !gOn; break;
                 case "lcap": setText(e, !state ? "" : days.length >= 7 ? "last 7 days" : days.length >= 2 ? "last " + days.length + " days" : "today"); break;
                 case "tv": setText(e, tb.mode); break;
-                case "tcap": setText(e, !tb.known ? "" : tb.n <= 1 ? "1 connection" : "up to " + tb.n + " connections"); break;
+                case "tcap": setText(e, turboCap(tb)); break;
+                case "tl": setText(e, work.run ? work.run + " downloading" : "Turbo"); break;
                 case "shm": setText(e, sh.mini); break;
                 case "shf": case "shh": fillShare(e, sh); break;
             }
@@ -204,6 +218,8 @@
                 for (var i = 0; i < n; i++) {
                     var y = (n === 1 ? ym : ym - span / 2 + i * span / (n - 1)).toFixed(1);
                     s += "<path " + st + ' stroke-width="' + lw + '" d="M' + x0 + " " + ym + "C" + (x0 + lead * .5) + " " + ym + " " + (x0 + lead * .5) + " " + y + " " + (x0 + lead) + " " + y + "H" + (x1 - lead) + "C" + (x1 - lead * .5) + " " + y + " " + (x1 - lead * .5) + " " + ym + " " + x1 + " " + ym + '"/>';
+                    // a download is running: light gaps travel along every lane (still under reduced motion: the caption says "downloading")
+                    if (o.busy) s += '<path class="mdx-flow" stroke-width="' + (n > 8 ? lw + .5 : lw + 1) + '" style="animation-delay:-' + (i * .17).toFixed(2) + 's" d="M' + (x0 + lead) + " " + y + "H" + (x1 - lead) + '"/>';
                 }
             }
             if (k === 2) {
@@ -221,7 +237,7 @@
     function drawTrio(anim) {
         if (!trio || !T.mode) return;
         var svg = trio.querySelector(".mdx-thread"); if (!svg) return;
-        var tb = turboNow(), days = daysNow(), o = { lanes: state && tb.known ? tb.n : 1, days: state ? days : [], share: shareNow().k }, segs, w;
+        var tb = turboNow(), days = daysNow(), o = { lanes: state && tb.known ? tb.n : 1, days: state ? days : [], share: shareNow().k, busy: dlWork().run > 0 }, segs, w;
         if (F === "phone") {
             var band = trio.querySelector(".mdx-band3"), bw = band.clientWidth; if (!bw) return;
             w = (bw - 8) / 3; segs = [0, 1, 2].map(function (i) { return { x0: i ? i * (w + 4) : 0, x1: i * (w + 4) + w, big: false }; });
@@ -238,7 +254,7 @@
                 o.ym = th - 26; o.w = tw; o.h = th; o.sw = 4;
             }
         }
-        var sig = JSON.stringify([T.mode, o.w, o.h, o.ym, o.lanes, o.days, o.share, o.sel, T.open]);
+        var sig = JSON.stringify([T.mode, o.w, o.h, o.ym, o.lanes, o.days, o.share, o.sel, T.open, o.busy]);
         if (sig === T.sig) return; T.sig = sig;
         var draw = function () { drawThread(svg, segs, o); svg.classList.remove("off"); };
         clearTimeout(T.timer);
@@ -253,7 +269,9 @@
             if ((b = t.closest("[data-threads]"))) { send("dl:threads:" + b.getAttribute("data-threads")); return; }   // the real Connections setting; the page redraws when the browser answers
             if ((b = t.closest("[data-gpc]"))) { chip("gpc"); return; }
             if ((b = t.closest("[data-share-act]"))) { var k = b.getAttribute("data-share-act"); if (k === "needs") send("share:fix"); else if (k === "live") send("share:stop"); else openPanel("sharing", b); return; }
-            if ((b = t.closest("[data-open]"))) { if (b.getAttribute("data-open") === "downloads") send("page:downloads"); else openPanel(b.getAttribute("data-open"), b); }
+            if ((b = t.closest("[data-open]"))) { openPanel(b.getAttribute("data-open"), b); return; }
+            // the Turbo tile's title opens its panel too (pointer and touch; the chevron beside it is the keyboard's button)
+            if ((b = t.closest("[data-hd]"))) openPanel(b.getAttribute("data-hd"), b.parentNode.querySelector("[data-open]"));
         });
         trio.addEventListener("keydown", function (ev) {   // arrow keys move between the phone tabs
             var b = ev.target.closest && ev.target.closest(".mdx-tb3"); if (!b || (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight")) return;
@@ -530,7 +548,7 @@
 
     // ------------------------------------------------------------------ Corner buttons: six, each with a label
     var CORNERS = [["todo", "To-Do", "tl1", "l"], ["projects", "Projects", "tl2", "l"], ["ai", "AI tools", "bl", "l"], ["bookmarks", "Bookmarks", "tr1", "r"], ["apps", "Apps", "tr2", "r"], ["customize", "Customize", "br", "r"]];
-    var ICON_OF = { todo: "todo", ai: "ai", bookmarks: "bookmark", apps: "apps", customize: "customize", shields: "shield", sharing: "screen" };
+    var ICON_OF = { todo: "todo", ai: "ai", bookmarks: "bookmark", apps: "apps", customize: "customize", shields: "shield", turbo: "lanes", sharing: "screen" };
     function buildCorners() {
         var nav = $("mdxCorners"); if (!nav || nav.firstChild) return;
         var groups = { l: tx("div", "mdx-cg l"), r: tx("div", "mdx-cg r") };
@@ -563,8 +581,8 @@
     // sits on (tablets), a bottom sheet with two stops (phones). Close: the close button, a tap outside, Escape, Android Back.
     var panel = $("mdxPanel"), scrim = $("mdxScrim"), pbody = $("mdxPanelBody");
     var P = { open: null, from: null, slots: {}, wait: 0 };
-    var LEFT = ["todo", "projects", "ai"], RIGHT = ["bookmarks", "apps", "customize"];
-    var NAMES = { todo: "To-Do", projects: "Projects", ai: "AI tools", bookmarks: "Bookmarks", apps: "Apps", customize: "Customize" };
+    var LEFT = ["todo", "projects", "ai"], RIGHT = ["bookmarks", "apps", "customize"], TRIO3 = ["shields", "turbo", "sharing"];
+    var NAMES = { todo: "To-Do", projects: "Projects", ai: "AI tools", bookmarks: "Bookmarks", apps: "Apps", customize: "Customize", shields: "Shields", turbo: "Turbo", sharing: "Sharing" };
     function slot(id) {
         if (P.slots[id]) return P.slots[id];
         var s = tx("section", "mdx-ps"); s.setAttribute("data-p", id); s.hidden = true; pbody.appendChild(s); P.slots[id] = s;
@@ -699,6 +717,169 @@
         var sw = s.querySelector('[data-sw="nums"]'); if (sw) sw.setAttribute("aria-checked", String(shown));
     }
 
+    // ---- Turbo downloads: the real Connections setting with its measured line, the live list (Pause, Resume, Cancel act on the real
+    // download), what finished or failed, the three Downloads settings, and how it works. File names always go in as text. The page
+    // never holds a web address or a file path: it names a download by an opaque id and the browser checks every request.
+    var DLV = { pause: ["pause", "Pause"], resume: ["play", "Resume"], retry: ["retry", "Try again"], cancel: ["close", "Cancel"], open: ["chev", "Open"] };
+    function dlSend(verb, id) { if (DLV[verb] && /^[0-9]{1,19}$/.test(String(id))) send("dl:" + verb + ":" + id); }
+    // the browser sends live numbers only while this is on: the panel is open and the page is on screen
+    function dlWatch() { var want = P.open === "turbo" && !document.hidden; if (want === DL.watch) return; DL.watch = want; send("dl:watch:" + (want ? "on" : "off")); }
+    function nameParts(n) { n = String(n == null ? "" : n); var i = n.lastIndexOf("."); return i > 0 && n.length - i <= 9 ? [n.slice(0, i), n.slice(i)] : [n, ""]; }   // the ending stays readable when a long name is cut
+    function ago(ms) {
+        ms = Number(ms) || 0; if (!ms) return "";
+        var sec = Math.max(0, (Date.now() - ms) / 1000);
+        if (sec < 90) return "started just now"; if (sec < 3600) return "started " + Math.round(sec / 60) + " min ago"; if (sec < 86400) return "started " + Math.round(sec / 3600) + " h ago";
+        try { return "started " + new Date(ms).toLocaleDateString(root.lang || "en", { month: "short", day: "numeric" }); } catch (e) { return ""; }
+    }
+    function dlLine(a) {
+        var size = a.total ? a.done + " of " + a.total : a.done + " so far", out = [];
+        switch (a.stage) {
+            case "downloading": out = [size, a.speed, a.left, a.conns > 1 ? a.conns + " connections" : a.conns === 1 ? "1 connection" : ""]; break;
+            case "connecting": out = ["Checking the file"]; break;
+            case "queued": out = ["Waiting for its turn"]; break;
+            case "saving": out = ["Saving to your folder"]; break;
+            case "paused": out = ["Paused", size]; break;
+            case "waiting": out = [a.note || "Waiting", size]; break;
+        }
+        return out.filter(Boolean).join(" \u00b7 ");
+    }
+    function dlRow(id) {
+        var r = tx("div", "mdx-dl"); r.setAttribute("role", "listitem"); r.setAttribute("data-id", id);
+        var main = tx("div", "mdx-dl-main"), top = tx("div", "mdx-dl-top"), nm = tx("b", "mdx-dl-name"); nm.appendChild(tx("span", "st")); nm.appendChild(tx("span", "ex"));
+        top.appendChild(nm); top.appendChild(tx("span", "mdx-dl-pct mdx-num")); main.appendChild(top);
+        var bar = tx("div", "mdx-dl-bar"); bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", "100"); bar.appendChild(document.createElement("i")); main.appendChild(bar);
+        main.appendChild(tx("div", "mdx-dl-meta")); r.appendChild(main);
+        var acts = tx("div", "mdx-dl-acts");
+        ["go", "stop"].forEach(function (k) { var b = tx("button", "mdx-ib48"); b.type = "button"; b.setAttribute("data-slot", k); b.appendChild(tx("span", "")); b.hidden = true; acts.appendChild(b); });
+        r.appendChild(acts);
+        return r;
+    }
+    // one button is reused when Pause becomes Resume, so keyboard focus stays where it was
+    function dlButton(b, verb, a) {
+        if (!verb) { b.hidden = true; b.removeAttribute("data-dl"); return; }
+        var word = verb === "resume" && a.stage === "waiting" ? "Try now" : DLV[verb][1];
+        if (b.getAttribute("data-dl") !== verb) { b.setAttribute("data-dl", verb); b.firstChild.innerHTML = ic(DLV[verb][0]); }
+        b.hidden = false; b.title = word; b.setAttribute("aria-label", word + ": " + a.name);
+    }
+    function dlPatch(r, a) {
+        var parts = nameParts(a.name), nm = r.querySelector(".mdx-dl-name"), bar = r.querySelector(".mdx-dl-bar"), known = typeof a.pct === "number", can = a.can || [];
+        setText(nm.firstChild, parts[0]); setText(nm.lastChild, parts[1]); if (nm.title !== a.name) nm.title = a.name;
+        setText(r.querySelector(".mdx-dl-pct"), known ? a.pct + "%" : "");
+        if (r.getAttribute("data-stage") !== a.stage) r.setAttribute("data-stage", a.stage);
+        bar.classList.toggle("ind", !known && (a.stage === "downloading" || a.stage === "connecting" || a.stage === "saving"));
+        var line = dlLine(a);
+        if (known) { bar.setAttribute("aria-valuenow", String(a.pct)); bar.removeAttribute("aria-valuetext"); bar.firstChild.style.width = Math.max(0, Math.min(100, Number(a.fill != null ? a.fill : a.pct) || 0)) + "%"; }
+        else { bar.removeAttribute("aria-valuenow"); bar.setAttribute("aria-valuetext", line || "Size unknown"); bar.firstChild.style.width = ""; }
+        bar.setAttribute("aria-label", a.name);
+        setText(r.querySelector(".mdx-dl-meta"), line);
+        var go = ["pause", "resume", "retry"].filter(function (v) { return can.indexOf(v) >= 0; })[0];
+        dlButton(r.querySelector('[data-slot="go"]'), go, a); dlButton(r.querySelector('[data-slot="stop"]'), can.indexOf("cancel") >= 0 ? "cancel" : null, a);
+    }
+    function mountTurbo(s) {
+        var body = scroller(s); body.id = "mdxTurbo";
+        function mark(e, k) { e.setAttribute("data-s", k); return e; }
+        // two blocks that trade places: the live list leads while something is downloading, the speed setting leads when nothing is
+        var speed = mark(tx("div", "mdx-blk"), "speed"), live = mark(tx("div", "mdx-blk"), "live");
+        speed.appendChild(sub("Speed"));
+        var sp = tx("div", "mdx-grp mdx-tu-speed"), seg = tx("div", "mdx-seg"); seg.setAttribute("role", "radiogroup"); seg.setAttribute("aria-label", "Connections per download"); mark(seg, "seg");
+        sp.appendChild(seg); sp.appendChild(mark(tx("p", "mdx-tu-line", ""), "meas")); sp.appendChild(tx("p", "mdx-tu-fine", "Used by downloads that start or continue after you change it.")); speed.appendChild(sp); body.appendChild(speed);
+        var head = tx("div", "mdx-subrow"); head.appendChild(mark(sub("Now downloading"), "acap"));
+        var pa = mark(tx("button", "mdx-txt", "Pause all"), "pauseall"); pa.type = "button"; pa.hidden = true; pa.addEventListener("click", function () { send("dl:pauseall"); }); head.appendChild(pa);
+        live.appendChild(mark(head, "ahead"));
+        var list = mark(tx("div", "mdx-grp mdx-dl-list"), "active"); list.setAttribute("role", "list"); list.setAttribute("aria-label", "Downloads in progress"); list.hidden = true; live.appendChild(list);
+        var none = mark(h("div", "mdx-empty mdx-grp", emptyArt()), "none"); none.appendChild(tx("b", "", "No downloads yet")); none.appendChild(tx("span", "", "A file you download shows here while it arrives, with its speed and time left. Tap a download link on any page to start one.")); none.hidden = true; live.appendChild(none);
+        live.appendChild(mark(tx("p", "mdx-note", "Nothing is downloading right now."), "idle")).hidden = true;
+        live.appendChild(mark(tx("p", "mdx-note", ""), "more")).hidden = true;
+        body.appendChild(live);
+        body.appendChild(mark(sub("Recent"), "rcap")).hidden = true;
+        var rec = mark(group(), "recent"); rec.hidden = true; body.appendChild(rec);
+        body.appendChild(mark(sub("Settings"), "scap")).hidden = true;
+        var set = mark(group(), "set"); set.hidden = true;
+        set.appendChild(mark(row(null, "Wi-Fi only", "Downloads wait until you are on Wi-Fi or Ethernet", switchEl("dlwifi", "Wi-Fi only")), "wifi"));
+        set.appendChild(mark(row(null, "Ask where to save each file", "Rename the file or pick a folder first", switchEl("dlask", "Ask where to save each file")), "ask"));
+        var mx = srow("dlmax", "Downloads at once", "The rest wait for their turn", [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]]); mx.querySelector(".mdx-seg").classList.remove("mdx-wrap");   // four short numbers fit one line
+        set.appendChild(mark(mx, "max"));
+        body.appendChild(set);
+        body.appendChild(sub("How Turbo works"));
+        var how = tx("div", "mdx-grp mdx-tu-how");
+        how.appendChild(tx("p", "", "Turbo fetches one file in several parts at the same time, each over its own connection, and joins them as they arrive."));
+        how.appendChild(tx("p", "", "It helps most with servers that limit the speed of each connection. A server that does not allow parts gets one plain connection, and the file is the same either way."));
+        how.appendChild(tx("p", "", "Your real speed still depends on your network and on the server."));
+        body.appendChild(how);
+        var g = group(), allRow = row(ib("lanes"), "All downloads", "The full list, with folders and sharing", chevEl(), "button");
+        allRow.addEventListener("click", function () { closePanel(); send("page:downloads"); }); g.appendChild(allRow); body.appendChild(g);
+        body.addEventListener("click", function (ev) {
+            var t = ev.target.closest ? ev.target : null, b; if (!t) return;
+            if ((b = t.closest("[data-threads]")) && seg.contains(b)) { send("dl:threads:" + b.getAttribute("data-threads")); return; }   // the same real setting as the tile
+            if ((b = t.closest('.mdx-seg[data-key="dlmax"] button'))) { var v = b.getAttribute("data-v"); send("dl:max:" + v); paintSeg(b.parentNode, v); return; }
+            if ((b = t.closest("[data-fix]"))) { closePanel(); send("page:downloads"); return; }   // an expired link is replaced on the Downloads page
+            if ((b = t.closest("[data-dl]"))) { var r = b.closest("[data-id]"); if (r) dlSend(b.getAttribute("data-dl"), r.getAttribute("data-id")); }
+        });
+    }
+    function paintTurbo() {
+        var s = P.slots.turbo; if (!s) return;
+        function q(k) { return s.querySelector('[data-s="' + k + '"]'); }
+        function vis(k, on) { var e = q(k); if (e.hidden === on) e.hidden = !on; }
+        var tb = turboNow(), t = (state && state.turbo) || {}, d = dlNow(), w = dlWork();
+        var seg = q("seg"), ssig = JSON.stringify([tb.choices, tb.threads]);
+        if (seg.getAttribute("data-sig") !== ssig) {
+            seg.setAttribute("data-sig", ssig);
+            var had = seg.contains(document.activeElement) ? document.activeElement.getAttribute("data-threads") : null;
+            seg.textContent = "";
+            tb.choices.forEach(function (c) { var b = tx("button", "", c.label); b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("data-threads", String(c.k)); b.setAttribute("aria-checked", String(c.k === tb.threads)); if (String(c.label).length > 4) b.setAttribute("data-wide", ""); seg.appendChild(b); });
+            if (had != null) { var again = seg.querySelector('[data-threads="' + had + '"]'); if (again) again.focus(); }
+        }
+        setText(q("meas"), typeof t.measured === "string" && t.measured ? t.measured : t.speedup ? t.speedup + "." : "");
+        // the live list: rows are reused and patched in place, never rebuilt, so nothing flickers and focus stays put
+        var list = q("active"), act = d ? d.active : [], seen = {}, at = list.firstChild;
+        act.forEach(function (a) {
+            var id = String(a.id), r = DL.rows[id]; seen[id] = 1;
+            if (!r) r = DL.rows[id] = dlRow(id);
+            if (r !== at) list.insertBefore(r, at); else at = at.nextSibling;
+            dlPatch(r, a);
+        });
+        Object.keys(DL.rows).forEach(function (id) { if (!seen[id]) { var r = DL.rows[id]; if (r.contains(document.activeElement)) { var px = panel.querySelector(".mdx-px"); if (px) px.focus(); } if (r.parentNode) r.parentNode.removeChild(r); delete DL.rows[id]; } });
+        // the live list leads while it has rows (moved only when that flips; focus is put back)
+        var lv = q("live"), spd = q("speed"), lead = act.length > 0;
+        if (lead !== (lv.nextSibling === spd)) { var fo = document.activeElement; if (lead) lv.parentNode.insertBefore(lv, spd); else lv.parentNode.insertBefore(spd, lv); if (fo && panel.contains(fo) && fo !== document.activeElement) try { fo.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+        var rec = d ? d.recent || [] : [], nothing = !!d && !act.length && !rec.length;
+        vis("ahead", !!d); vis("active", act.length > 0); vis("none", nothing); vis("idle", !!d && !act.length && rec.length > 0);
+        setText(q("acap"), w.run || !w.n ? "Now downloading" : w.paused === w.n ? "Paused" : "Waiting");
+        vis("pauseall", act.filter(function (a) { return (a.can || []).indexOf("pause") >= 0; }).length >= 2);
+        var more = d ? Math.max(0, d.more | 0) : 0; setText(q("more"), more ? "And " + more + " more in All downloads." : ""); vis("more", more > 0);
+        // finished and failed: rebuilt only when the list itself changes (or a minute passes, for "started 3 min ago")
+        var rg = q("recent"), rsig = JSON.stringify(rec) + "|" + Math.floor(Date.now() / 60000);
+        vis("rcap", rec.length > 0); vis("recent", rec.length > 0);
+        if (rg.getAttribute("data-sig") !== rsig) {
+            rg.setAttribute("data-sig", rsig);
+            var keep = rg.contains(document.activeElement) ? document.activeElement.closest("[data-id]") : null, keepId = keep && keep.getAttribute("data-id");
+            rg.textContent = "";
+            rec.forEach(function (x) {
+                var ok = x.stage === "done", can = x.can || [], lead = tx("span", "mdx-ib"), trail = null, verb = can.indexOf("open") >= 0 ? "open" : can.indexOf("retry") >= 0 ? "retry" : null;
+                lead.innerHTML = ic(ok ? "check" : "warn", ok ? "cok" : "cw");
+                if (verb) { trail = tx("button", "mdx-btn q", DLV[verb][1]); trail.type = "button"; trail.setAttribute("data-dl", verb); trail.setAttribute("aria-label", DLV[verb][1] + ": " + x.name); }
+                else if (x.expired) { trail = tx("button", "mdx-btn q", "New link"); trail.type = "button"; trail.setAttribute("data-fix", "1"); trail.setAttribute("aria-label", "Open Downloads to give " + x.name + " a new link"); }
+                var r = row(lead, x.name, ok ? [x.size, ago(x.at)].filter(Boolean).join(" \u00b7 ") : [x.note || "Failed", ago(x.at)].filter(Boolean).join(" \u00b7 "), trail);
+                r.classList.add("mdx-dlr"); r.setAttribute("data-id", String(x.id)); r.querySelector(".mdx-tx b").title = x.name; rg.appendChild(r);
+            });
+            if (keepId) { var kb = rg.querySelector('[data-id="' + keepId + '"] button'); if (kb) kb.focus(); }
+        }
+        // settings: a row exists only when the browser reports that setting
+        var hasW = !!d && typeof d.wifiOnly === "boolean", hasA = !!d && typeof d.ask === "boolean", hasM = !!d && typeof d.max === "number";
+        vis("scap", hasW || hasA || hasM); vis("set", hasW || hasA || hasM); vis("wifi", hasW); vis("ask", hasA); vis("max", hasM);
+        if (hasW) q("wifi").querySelector(".mdx-sw").setAttribute("aria-checked", String(d.wifiOnly));
+        if (hasA) q("ask").querySelector(".mdx-sw").setAttribute("aria-checked", String(d.ask));
+        if (hasM) paintSeg(q("max").querySelector(".mdx-seg"), d.max);
+    }
+    // a `dl` message: new numbers for the open panel, at most about twice a second; the tile follows only when its caption would change
+    function dlPaint() {
+        DL.t = 0; DL.last = Date.now();
+        var w = dlWork(); if (w.run + "|" + w.paused + "|" + w.n !== DL.tileSig) fillTrio();
+        if (P.open === "turbo" && !document.hidden) paintPanel();
+    }
+    function applyDl(d) { if (!state || !d || typeof d !== "object") return; state.downloads = d; if (!DL.t) DL.t = setTimeout(dlPaint, Math.max(0, 450 - (Date.now() - DL.last))); }
+    document.addEventListener("visibilitychange", dlWatch);
+
     // ---- Screen sharing: the state the browser vouches for, how it works, and the MackDex connection (moved here from the canvas)
     function mountSharing(s) {
         var body = scroller(s);
@@ -739,6 +920,8 @@
         proj: { title: "Projects and developer credit", sub: "The Projects button and panel", get: function (s) { return s.projects !== false; }, set: function (on) { show("projects", on); } },
         motion: { title: "Motion", sub: "Off: nothing slides or fades", get: function () { return ls("mdxMotion") !== "0"; }, set: function (on) { lset("mdxMotion", on ? "1" : "0"); root.classList.toggle("mdx-rm", !on); } },
         tabhover: { title: "Open on hover", sub: null, get: function (s) { return !!(s.tabs && s.tabs.hover !== false); }, set: function (on) { send("tabhover:" + (on ? "on" : "off")); } },
+        dlwifi: { title: "Wi-Fi only", sub: null, get: function (s) { return !!(s.downloads && s.downloads.wifiOnly); }, set: function (on) { send("dl:wifi:" + (on ? "on" : "off")); } },
+        dlask: { title: "Ask where to save each file", sub: null, get: function (s) { return !!(s.downloads && s.downloads.ask); }, set: function (on) { send("dl:ask:" + (on ? "on" : "off")); } },
         td: { title: "True Dark (preview)", sub: "Dark without the page-wide invert filter", get: function () { return root.classList.contains("mdx-td"); }, set: setTrueDark }
     };
     // every "show on this page" switch is a real browser setting: hero:, clock:, meetings:, privacy:, projects: with show or hide
@@ -846,8 +1029,9 @@
         bookmarks: { title: "Bookmarks", side: "r", sib: RIGHT, mount: mountBookmarks, count: function () { var c = $("mdxBmCount"); return c ? parseInt(c.textContent, 10) || 0 : 0; }, act: { icon: "plus", label: "Add bookmark", run: function () { var a = $("bookmarkMenuAdd"); if (a) a.click(); } }, enter: function () { bookmarksOpen(true); }, leave: function () { bookmarksOpen(false); } },
         apps: { title: "Apps", side: "r", sib: RIGHT, mount: mountApps },
         customize: { title: "Customize", side: "r", sib: RIGHT, mount: mountCustomize, paint: paintCustomize },
-        shields: { title: "Shields", side: "r", mount: mountShields, paint: paintShields },
-        sharing: { title: "Screen sharing", side: "r", mount: mountSharing, paint: paintSharing }
+        shields: { title: "Shields", side: "r", sib: TRIO3, mount: mountShields, paint: paintShields },
+        turbo: { title: "Turbo downloads", side: "r", sib: TRIO3, mount: mountTurbo, paint: paintTurbo, count: function () { return dlWork().n; } },
+        sharing: { title: "Screen sharing", side: "r", sib: TRIO3, mount: mountSharing, paint: paintSharing }
     };
     function retitle() {
         var id = P.open, d = PANELS[id]; if (!d) return;
@@ -876,6 +1060,7 @@
         panel.classList.add("on"); scrim.classList.add("on"); panel.setAttribute("aria-hidden", "false"); document.body.classList.add("mdx-panel-open");
         if (cv) cv.inert = true;
         send("panel:" + id);   // Android Back now belongs to the page until the panel closes
+        dlWatch();             // live download numbers are asked for only while the Turbo panel shows
         if (id === "customize") syncCorners();   // opening Customize clears the "something new" dot
         var f = swap ? panel.querySelector('[data-swi="' + id + '"]') : panel.querySelector(".mdx-px"); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* not focusable yet */ }
     }
@@ -901,7 +1086,7 @@
         panel.style.removeProperty("--mdx-drag");
         if (cv) cv.inert = false;
         all("[data-open]").forEach(function (b) { if (b.hasAttribute("aria-expanded")) b.setAttribute("aria-expanded", "false"); });
-        send("panel:none"); syncCorners();
+        send("panel:none"); syncCorners(); dlWatch();
         var f = P.from; P.from = null; if (f && f.focus && document.contains(f)) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ }
     }
     if (panel) {
@@ -994,10 +1179,11 @@
         if (m.type === "my") apply(m);
         else if (m.type === "newtab") send("my"); // Classic-state change (palette, mode, privacy): ask for the full state
         else if (m.type === "back") closePanel();  // Android Back while a panel is open
+        else if (m.type === "dl") applyDl(m.downloads);   // live downloads, while the Turbo panel is open or when a download starts or ends
     });
     window.mdxState = apply;   // the page's one state entry point (the browser's `my` message lands here; also used by the render harness)
     buildCorners(); bookmarksSidebar(); layout();
-    send("panel:none"); send("my");
+    send("panel:none"); send("dl:watch:off"); send("my");
     document.addEventListener("visibilitychange", function () { if (!document.hidden) send("my"); });
     window.addEventListener("focus", function () { send("my"); });
     setInterval(function () { if (!document.hidden) send("my"); }, 5000);

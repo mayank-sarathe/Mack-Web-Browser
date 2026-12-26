@@ -60,7 +60,7 @@
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.type === "bm" && pending[m.id]) { var d = pending[m.id]; delete pending[m.id]; m.ok ? d(null, m.result) : d(m.error || "Failed"); }
         else if (m.type === "suggest" && suggestWait && suggestWait.q === m.q) { var w = suggestWait; suggestWait = null; w.ok(m.items || []); }
-        else if (m.type === "my" || m.type === "newtab" || m.type === "back") { listeners.forEach(function (fn) { try { fn(m); } catch (e) { console.error(e); } }); }
+        else if (m.type === "my" || m.type === "newtab" || m.type === "back" || m.type === "dl") { listeners.forEach(function (fn) { try { fn(m); } catch (e) { console.error(e); } }); }
         else if (m.type === "icons" && m.icons) {
             Object.keys(m.icons).forEach(function (h) {
                 iconCache[h] = m.icons[h];

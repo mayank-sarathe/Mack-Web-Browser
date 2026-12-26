@@ -504,6 +504,48 @@ html.mdx-phone #mdxPanel .mdx-bm-foot { order: 2; padding-bottom: 0; }
 .mdx-bars u:last-child { background: var(--turbo); }
 .mdx-step { font-variant-numeric: tabular-nums; }
 
+/* ---- Turbo downloads panel: the speed setting, the live list, recent files, settings ---- */
+.mdx-tu-speed { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.mdx-tu-speed .mdx-seg { background: var(--surface); flex: 0 0 auto; }
+.mdx-tu-line { margin: 0; padding: 0 4px; font-size: 13px; line-height: 19px; color: var(--ink); }
+.mdx-tu-line:empty { display: none; }
+.mdx-tu-fine { margin: -4px 0 0; padding: 0 4px; font-size: 12px; line-height: 16px; color: var(--mute); }
+.mdx-blk { display: flex; flex-direction: column; gap: 12px; flex: 0 0 auto; min-width: 0; }
+.mdx-blk[hidden], .mdx-blk:not(:has(> :not([hidden]))) { display: none !important; }
+.mdx-subrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
+.mdx-txt { position: relative; font-size: 12px; line-height: 20px; font-weight: 600; color: var(--accent) !important; padding: 0 8px !important; border-radius: 10px !important; flex: 0 0 auto; }
+.mdx-txt::after { content: ""; position: absolute; inset: -14px -4px; }   /* a 48 dp touch target around the short label */
+.mdx-txt:hover { background: var(--hover) !important; }
+.mdx-dl { display: flex; align-items: center; gap: 2px; min-height: 76px; padding: 10px 2px 10px 14px; box-sizing: border-box; }
+.mdx-dl + .mdx-dl { border-top: 1px solid color-mix(in srgb, var(--outlineStrong) 32%, transparent); }
+.mdx-dl-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.mdx-dl-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.mdx-dl-name { flex: 1 1 auto; min-width: 0; display: flex; font-size: 14px; line-height: 20px; font-weight: 600; }
+.mdx-dl-name .st { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }   /* a long name is cut in the middle: the ending stays */
+.mdx-dl-name .ex { flex: 0 0 auto; white-space: pre; }
+.mdx-dl-pct { flex: 0 0 auto; font-size: 13px; line-height: 20px; }
+.mdx-dl-pct:empty { display: none; }
+.mdx-dl-bar { position: relative; height: 6px; border-radius: 3px; background: var(--surface); overflow: hidden; }
+.mdx-dl-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--turbo); transition: width .45s linear; }
+.mdx-dl:is([data-stage="paused"], [data-stage="waiting"], [data-stage="queued"]) .mdx-dl-bar i { background: var(--outlineStrong); }
+.mdx-dl-bar.ind i { width: 34%; animation: mdxInd 1.4s var(--move) infinite; }   /* the size is unknown: a part of the bar travels, no percent is shown */
+@keyframes mdxInd { from { transform: translateX(-100%); } to { transform: translateX(295%); } }
+.mdx-dl-meta { font-size: 12px; line-height: 16px; color: var(--mute); overflow-wrap: anywhere; min-height: 16px; }
+.mdx-dl[data-stage="waiting"] .mdx-dl-meta { color: var(--warn); }
+.mdx-dl-acts { display: flex; flex: 0 0 auto; }
+.mdx-dl .mdx-ib48 span { background: var(--surface); }
+.mdx-dlr .mdx-tx b { white-space: nowrap; }
+.mdx-dlr .mdx-btn { padding: 0 16px !important; background: var(--surface) !important; }
+.mdx-empty.mdx-grp b { display: block; font-size: 15px; line-height: 22px; color: var(--ink); margin-bottom: 4px; }
+.mdx-empty.mdx-grp span { display: block; }
+.mdx-tu-how { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.mdx-tu-how p { margin: 0; font-size: 13px; line-height: 19px; color: var(--ink); }
+/* the Turbo tile while a download runs: the caption says so and light gaps travel along the lanes */
+#mdxTrio [data-hd] { cursor: pointer; }
+#mdxTrio.mdx-busy [data-b="tcap"] { color: var(--turbo); font-weight: 600; }
+.mdx-flow { fill: none; stroke: var(--surface); stroke-dasharray: 6 26; animation: mdxFlow 1.2s linear infinite; }
+@keyframes mdxFlow { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
+
 /* ===================================================================== 8. Motion, keyboard, small things ===================================================================== */
 .mdx-kb #shortcuts-section { display: none !important; }
 html.mdx-phone.mdx-kb #leftDiv > * { display: none !important; }
@@ -511,8 +553,12 @@ html.mdx-phone.mdx-kb #leftDiv > * { display: none !important; }
 html.mdx-rm *, html.mdx-rm *::before, html.mdx-rm *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition: none !important; }
 html.mdx-rm #mdxPanel { opacity: 0; transition: opacity .1s linear !important; } html.mdx-rm #mdxPanel.on { opacity: 1; }
 html.mdx-rm #second { display: none; }
+html.mdx-rm .mdx-flow { display: none; }   /* nothing moves: the caption alone says a download is running */
+html.mdx-rm .mdx-dl-bar.ind i { animation: none !important; width: 100%; opacity: .45; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition: none !important; }
     #mdxPanel { opacity: 0; transition: opacity .1s linear !important; } #mdxPanel.on { opacity: 1; }
     #second { display: none; }
+    .mdx-flow { display: none; }
+    .mdx-dl-bar.ind i { animation: none !important; width: 100%; opacity: .45; }
 }

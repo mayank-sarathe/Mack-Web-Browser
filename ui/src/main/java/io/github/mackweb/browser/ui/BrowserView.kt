@@ -266,7 +266,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     fun offerGraphicsRestart(restart: () -> Unit) {
         if (graphicsDialog?.isShowing == true) return
         graphicsDialog = StyledDialog.show(context, c.theme.kit, "Pages stopped drawing",
-            "The tablet's graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.",
+            "The device's graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.",
             positive = "Restart Mack", negative = "Not now") { onStop(); restart() }
     }
 

@@ -21,6 +21,18 @@ object TurboDownloads {
         else -> null
     }
 
+    /** The reference download behind every claim: 100 MiB from a mirror capped at 500 KB/s per connection, in seconds, by connections. */
+    val MEASURED_SECONDS: Map<Int, Double> = mapOf(1 to 210.2, 4 to 53.3, 8 to 27.4, 16 to 14.7)
+
+    /** One plain sentence for the selected setting, using only the measured figures. Real speed depends on the network and the server. */
+    fun measuredLine(threads: Int): String {
+        val t = normalize(threads); val n = if (t == 0) ThreadPolicy.AUTO else t
+        val one = MEASURED_SECONDS.getValue(1); val own = MEASURED_SECONDS[n] ?: return ""
+        fun s(v: Double) = "%.1f s".format(java.util.Locale.US, v)
+        return if (n == 1) "Measured: a 100 MiB file from a server capped at 500 KB/s per connection took ${s(one)} with 1 connection."
+        else "Measured: a 100 MiB file from a server capped at 500 KB/s per connection took ${s(own)} with $n connections, and ${s(one)} with 1."
+    }
+
     fun view(threads: Int): View {
         val t = normalize(threads); val n = if (t == 0) ThreadPolicy.AUTO else t
         val mode = CHOICES.first { it.first == t }.second

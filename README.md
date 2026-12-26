@@ -18,6 +18,7 @@
   <a href="https://www.instagram.com/dynamic_mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=INSTAGRAM&message=FOLLOW&color=E4405F&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
   <a href="#support-mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SUPPORT&message=MACK&color=FF3B30&logo=githubsponsors&logoColor=white" alt="Support Mack"></a>
   <a href="https://github.com/sponsors/mayank-sarathe"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SPONSOR&message=ON+GITHUB&color=EA4AAA&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+  <a href="https://razorpay.me/@mayanksarathe5518"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DONATE&message=UPI+%2F+CARD&color=0C7AE2&logo=razorpay&logoColor=white" alt="Donate by UPI or card with Razorpay"></a>
 </p>
 
 <p align="center">
@@ -317,7 +318,7 @@ Mack is free, open source and has no ads, no account and no tracking, so there i
 - 📣 **Tell a friend**, post your setup, or show Mack on a monitor. Screenshots are very welcome.
 - 🧪 **Test it on your device** (any brand) and report what works and what does not. That helps more than you would think.
 - 🔔 **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) for releases and progress.
-- **Donate.** [Sponsor me on GitHub](https://github.com/sponsors/mayank-sarathe), once or monthly. It is always optional and never unlocks anything. The button inside Mack will follow in a later build.
+- **Donate.** [Sponsor me on GitHub](https://github.com/sponsors/mayank-sarathe), once or monthly, or [donate in India with Razorpay](https://razorpay.me/@mayanksarathe5518) by UPI or card. It is always optional and never unlocks anything. The button inside Mack will follow in a later build.
 
 
 ## About the developer

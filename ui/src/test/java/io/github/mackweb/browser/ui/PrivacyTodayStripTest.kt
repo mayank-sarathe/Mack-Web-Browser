@@ -65,7 +65,7 @@ class PrivacyTodayStripTest {
         assertTrue(home.contains("#line button::before{content:\"\";position:absolute;left:0;right:0;top:-4px;bottom:-4px}"))
         assertTrue(home.contains(".corner::before{content:\"\";position:absolute;left:0;right:0;top:-4px;bottom:-4px}"))
         assertTrue(home.contains(".seg button::before{content:\"\";position:absolute;left:0;right:0;top:-3px;bottom:-3px}") && home.contains(".seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:48px"))
-        assertTrue(home.contains(".sw{width:56px;height:48px") && home.contains(".mv{width:40px;height:48px") && home.contains(".panel header .x{width:48px;height:48px"))
+        assertTrue(home.contains(".sw{width:56px;height:48px") && home.contains(".mv{width:48px;height:48px") && home.contains("form.search button.eng{width:48px;height:48px") && home.contains(".panel header .x{width:48px;height:48px"))
     }
     @Test fun classicHasPhoneTabletPortraitLandscapeAndShortWindowLayers() {
         assertTrue(home.contains("var w=window.innerWidth, f=w<600?'phone':(w<1000?'tabp':'land')"))                                   // by the width the page really has

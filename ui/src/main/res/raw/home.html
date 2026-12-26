@@ -56,9 +56,9 @@
   :root[data-head=logo] #clock,:root[data-head=clock] #logo,:root[data-head=none] #head{display:none}
 
   /* search: one squared field; the button says what will happen (arrow, Open, Join) */
-  form.search{width:100%;max-width:660px;height:56px;border-radius:16px;display:flex;align-items:center;padding:0 4px 0 6px;gap:4px;position:relative;margin:0 0 18px}
+  form.search{width:100%;max-width:660px;height:56px;border-radius:16px;display:flex;align-items:center;padding:0 4px;gap:2px;position:relative;margin:0 0 18px}
   form.search .lead{width:44px;height:48px;display:inline-flex;align-items:center;justify-content:center;color:var(--mute);flex:none}
-  form.search button.eng{width:44px;height:48px;display:none;align-items:center;justify-content:center;flex:none;border-radius:12px}
+  form.search button.eng{width:48px;height:48px;display:none;align-items:center;justify-content:center;flex:none;border-radius:12px}
   form.search button.eng img{width:26px;height:26px;border-radius:7px;display:block;box-shadow:0 0 0 1px var(--line)}
   form.search button.eng i{width:26px;height:26px;border-radius:7px;display:block;box-shadow:0 0 0 1px var(--line)}
   form.search.hasEng .lead{display:none} form.search.hasEng button.eng{display:inline-flex}
@@ -69,6 +69,7 @@
   form.search .go.is-l{background:var(--pill)} form.search .go.is-m{background:var(--share);color:#fff} :root.dk form.search .go.is-m{color:#0b1020}
   form.search::after{content:"";position:absolute;left:18px;right:18px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,#2f6bff,#b197fc 55%,#ff7a6b);opacity:0;transition:opacity .14s}
   form.search:focus-within::after{opacity:1}
+  form.search:has(#q:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
 
   /* one row, two tabs: Favorites | Meetings */
   #rowwrap{width:100%;max-width:660px}
@@ -115,6 +116,7 @@
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:48px;border-radius:12px;background:var(--hover);margin-top:6px;padding:3px;gap:2px}
   .seg button{border-radius:9px;font-size:13px;font-weight:600;color:var(--mute);min-width:0;position:relative;white-space:nowrap}
   .seg button::before{content:"";position:absolute;left:0;right:0;top:-3px;bottom:-3px}
+  .w-turbo .seg{margin-left:-6px;margin-right:-6px}   /* four 48 dp segments in a 220 dp widget */
   .seg button[aria-checked=true]{background:var(--turbo);color:#fff} :root.dk .seg button[aria-checked=true]{color:#14161d}
   .linkish{font-size:12px;line-height:16px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
   .w-clock .big{font-weight:300;font-size:36px;line-height:40px;margin-top:8px}
@@ -194,6 +196,7 @@
   .sgm button{flex:1;height:42px;border-radius:9px;font-size:13px;font-weight:600;color:var(--mute);position:relative;min-width:0;padding:0 4px;line-height:1.15}
   .sgm button::before{content:"";position:absolute;left:0;right:0;top:-3px;bottom:-3px}
   .sgm button.on{background:var(--segon);color:var(--ink);box-shadow:0 1px 2px rgba(10,14,30,.18)}
+  .sgm button:disabled{opacity:.4;cursor:default}
   .sgm.wrap{flex-wrap:wrap} .sgm.wrap button{flex:1 1 30%}
   .panel header .sgm{flex:none} .panel header .sgm button{height:34px;padding:0 10px;flex:none}
   .panel header .sgm button::before{top:-7px;bottom:-7px}
@@ -212,11 +215,11 @@
   .btn{height:48px;padding:0 16px;border-radius:12px;font-size:13px;font-weight:600;background:var(--pill);color:var(--ink);white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
   .btn.pri{background:var(--acc);color:var(--onacc,#fff)}
   .rows{background:var(--pill);border-radius:16px;overflow:hidden}
-  .rw{min-height:56px;display:flex;align-items:center;gap:10px;padding:4px 6px 4px 14px;width:100%;text-align:left}
+  .rw{min-height:56px;display:flex;align-items:center;gap:6px;padding:4px 2px 4px 14px;width:100%;text-align:left}
   .rw+.rw,.rows>*+.rw{border-top:1px solid var(--line)}
   .rw .t{flex:1;min-width:0} .rw .t b{display:block;font-size:14px;font-weight:600} .rw .t small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
   .rw>svg.i{color:var(--mute)} button.rw:hover{background:var(--hover)}
-  .mv{width:40px;height:48px;display:inline-flex;align-items:center;justify-content:center;color:var(--mute);border-radius:10px;flex:none}
+  .mv{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;color:var(--mute);border-radius:10px;flex:none}
   .mv[disabled]{opacity:.3;cursor:default}
   .sw{width:56px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none}
   .sw i{width:44px;height:26px;border-radius:13px;background:var(--strong);position:relative;transition:background .14s}
@@ -348,6 +351,16 @@
     <h4>Widgets <span id="wcount"></span></h4>
     <div class="rows" id="wlist"></div>
     <div class="busy" id="busy" role="status" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/></svg><span>Getting busy. This many widgets covers most of the wallpaper.</span><button type="button" class="btn" id="tidy">Back to Balanced</button></div>
+    <div id="tabsblk" hidden>
+      <h4>Tabs</h4>
+      <div class="sgm" id="tabpos" role="radiogroup" aria-label="Where the tabs are"><button type="button" role="radio" data-k="TOP">Top strip</button><button type="button" role="radio" data-k="SIDE_START">Side, left</button><button type="button" role="radio" data-k="SIDE_END">Side, right</button></div>
+      <div class="sgm" id="tabmode" role="radiogroup" aria-label="Side tabs" style="margin-top:8px" hidden><button type="button" role="radio" data-k="EXPANDED">Expanded</button><button type="button" role="radio" data-k="COMPACT">Compact</button><button type="button" role="radio" data-k="AUTO_HIDE">Auto-hide</button></div>
+      <div class="rows" id="tabmore" style="margin-top:8px" hidden>
+        <div class="rw" id="tabhover-row"><div class="t"><b>Open on hover</b><small>Side tabs widen when the pointer is over them</small></div><button type="button" class="sw" role="switch" id="sw-tabhover" aria-label="Open side tabs on hover"><i></i></button></div>
+        <button type="button" class="rw" id="tabwidth"><div class="t"><b>Reset the side width</b><small id="tabwidth-s"></small></div><span class="mv chev"></span></button>
+      </div>
+      <p class="fine" id="tabnote" hidden></p>
+    </div>
     <h4>Theme</h4>
     <div class="sgm" id="modes" role="radiogroup" aria-label="Mack theme"><button type="button" role="radio" data-m="system">System</button><button type="button" role="radio" data-m="light">Light</button><button type="button" role="radio" data-m="dark">Dark</button></div>
     <h4>Browser</h4>
@@ -521,8 +534,8 @@
   var WALL_ORDER=['clean','gradient','dusk','ribbon','aurora','dawn','tide','image'], WALL_NAME={clean:'Clean',gradient:'Gradient',image:'Your picture'};
   var GRADS={l:[['#e6efff','#f7e8f6'],['#e3f6ee','#e8f0ff'],['#fff0e0','#ffe4ec'],['#ece8ff','#dff3ff'],['#eef1f6','#dfe6f1'],['#fff7d9','#e6f6e9']],d:[['#17213d','#2a1b36'],['#112a22','#172238'],['#33200f','#341826'],['#241d44','#14283a'],['#1c2129','#262e3b'],['#2e2a10','#14281c']]};
   /* the widget shelf: the same names as StartLayout.WIDGETS. A task-list widget is left out on purpose: Classic has no task store, and a widget is never faked. */
-  var WDEF={ shields:{name:'Shields',desc:'Today and the last 7 days',icon:'shield'}, turbo:{name:'Turbo downloads',desc:'Connections per file',icon:'turbo'},
-    clock:{name:'Clock',desc:'Time and date',icon:'clock'}, share:{name:'Screen sharing',desc:'No app needed',icon:'share'}, proj:{name:'Dynamic Mack',desc:'The developer\u2019s projects',icon:'heart'} };
+  var WDEF={ shields:{name:'Shields',desc:'Blocked today',icon:'shield'}, turbo:{name:'Turbo downloads',desc:'Connections per file',icon:'turbo'},
+    clock:{name:'Clock',desc:'Time and date',icon:'clock'}, share:{name:'Screen sharing',desc:'No app needed',icon:'share'}, proj:{name:'Dynamic Mack',desc:'More projects',icon:'heart'} };
 
   /* ---------- state: everything drawn comes from the last payload (NT); a part is redrawn only when what it shows changed, so a push never flickers ---------- */
   var NT=null, ICONS={}, FAVS=[], TABSEL=null, FORM='', SIG={}, DOTS='\u2022\u2022\u2022', FIRST=true;
@@ -745,9 +758,10 @@
     radios('rowsel','data-v',rowNow(n),function(v){ if(v!=='fav'&&p.meetings===false) send('meetings:show'); send('row:'+v) });
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){ var o=x.getAttribute('data-m').toUpperCase()===n.mode; x.className=o?'on':''; x.setAttribute('aria-checked',o) });
     [['styles','style'],['bars','bar'],['abars','abar']].forEach(function(g){ Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){ var o=x.getAttribute('data-k')===n[g[1]]; x.className=o?'on':''; x.setAttribute('aria-checked',o) }) });
-    (function(){ var ab=$('abars'), t=n.touch!==false; ab.style.opacity=t?'':'.4'; ab.style.pointerEvents=t?'':'none'; $('abnote').hidden=t })();
+    (function(){ var t=n.touch!==false; Array.prototype.forEach.call($('abars').querySelectorAll('button'),function(x){ x.disabled=!t }); $('abnote').hidden=t })();
     var bn={ALWAYS:'always shown',NEW_TAB:'only on New Tab',HIDE:'hidden'}[n.bar], sn=(document.querySelector('#styles button.on')||{}).textContent;
     $('more-sum').textContent=(sn?sn+' style':'Set once')+(bn?' \u00b7 bookmarks bar '+bn:'');
+    tabsDraw(n.tabs);
     // widgets: one switch each, and up / down buttons to reorder (never drag only)
     $('wcount').textContent=cnt+' of '+order.length+' on'; $('busy').hidden=cnt<=busyAt();
     if(changed('wlist',JSON.stringify([order,on]))) keepFocus(function(){ var wl=$('wlist'); wl.textContent='';
@@ -760,6 +774,17 @@
         r.appendChild(up); r.appendChild(dn); r.appendChild(s); wl.appendChild(r) }) });
     if(MVFOCUS){ var f=document.querySelector('[data-fk="'+MVFOCUS[1]+MVFOCUS[0]+'"]'); if(f&&f.disabled) f=document.querySelector('[data-fk="'+(MVFOCUS[1]==='wu'?'wd':'wu')+MVFOCUS[0]+'"]'); if(f&&document.activeElement!==f&&openName==='cust') f.focus({preventScroll:true}); MVFOCUS=null } }
   var MVFOCUS=null;
+  // Tab layout (top strip, or a side bar on the left or right): drawn only from n.tabs, which the browser sends when it has that feature.
+  // Without it, or when it says the choice is not available here, the whole block is hidden: never a dead control. The page only sends the choice.
+  function tabsDraw(t){ var ok=!!t&&typeof t==='object'&&t.available!==false&&typeof t.position==='string'; $('tabsblk').hidden=!ok; if(!ok) return;
+    var side=t.position!=='TOP', lab=(t.labels&&typeof t.labels==='object')?t.labels:{}, modes=Array.isArray(t.modes)?t.modes.map(function(m){ return typeof m==='string'?m:(m&&(m.k||m.id||m.mode)) }):null;
+    function fill(id,cur,msg){ Array.prototype.forEach.call($(id).querySelectorAll('button'),function(x){ var k=x.getAttribute('data-k'), o=k===cur; x.className=o?'on':''; x.setAttribute('aria-checked',o);
+      if(typeof lab[k]==='string'&&lab[k]) x.textContent=lab[k]; if(id==='tabmode') x.hidden=!!(modes&&modes.length&&modes.indexOf(k)<0); x.onclick=function(){ send(msg+k) } }) }
+    fill('tabpos',t.position,'tabs:'); fill('tabmode',t.mode,'tabmode:'); $('tabmode').hidden=!side;
+    var hov=typeof t.hover==='boolean', wid=typeof t.width==='number'&&t.width>0; $('tabmore').hidden=!side||(!hov&&!wid); $('tabhover-row').hidden=!hov; $('tabwidth').hidden=!wid;
+    if(hov) sw('sw-tabhover',t.hover,function(){ send('tabhover:'+(t.hover?'off':'on')) });
+    if(wid){ $('tabwidth-s').textContent='Now '+Math.round(t.width)+' dp wide'; $('tabwidth').onclick=function(){ send('tabwidth:reset') } }
+    var note=typeof t.note==='string'?t.note:''; $('tabnote').hidden=!note; $('tabnote').textContent=note }
   /* Start Page layout switch (Classic | Material You): only the buttons' state lives here; the Material You page itself is bundled separately. */
   function myApply(on){ Array.prototype.forEach.call(document.querySelectorAll('#mys button'),function(x){ var o=(x.getAttribute('data-k')==='on')===!!on; x.className=o?'on':''; x.setAttribute('aria-checked',o) }) }
   Array.prototype.forEach.call(document.querySelectorAll('#mys button'),function(x){ x.onclick=function(){ send('my:'+x.getAttribute('data-k')) } });

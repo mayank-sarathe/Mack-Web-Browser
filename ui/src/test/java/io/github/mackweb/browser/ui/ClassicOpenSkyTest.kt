@@ -149,6 +149,15 @@ class ClassicOpenSkyTest {
         assertTrue(controller.contains("configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS"))
     }
 
+    // ---- tab layout: offered only when the browser says it can be chosen here
+    @Test fun theTabsBlockIsDrawnFromThePayloadAndHiddenWithoutIt() {
+        assertTrue(home.contains("<div id=\"tabsblk\" hidden>") && home.contains("tabsDraw(n.tabs);"))
+        assertTrue(home.contains("var ok=!!t&&typeof t==='object'&&t.available!==false&&typeof t.position==='string'; $('tabsblk').hidden=!ok; if(!ok) return;"))
+        for (k in listOf("TOP", "SIDE_START", "SIDE_END", "EXPANDED", "COMPACT", "AUTO_HIDE")) assertTrue(k, home.contains("data-k=\"$k\""))
+        for (m in listOf("fill('tabpos',t.position,'tabs:')", "fill('tabmode',t.mode,'tabmode:')", "send('tabhover:'+(t.hover?'off':'on'))", "send('tabwidth:reset')")) assertTrue(m, home.contains(m))
+        assertTrue("the note is shown as text when present", home.contains("$('tabnote').hidden=!note; $('tabnote').textContent=note"))
+    }
+
     // ---- favorites
     @Test fun favoritesShowRealIconsAndTheAddPathIsARealBookmark() {
         val fav = home.substring(home.indexOf("function favDraw()"), home.indexOf("function rowNow(n)"))

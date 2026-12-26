@@ -19,6 +19,19 @@ object TabOrder {
         val i = ids.indexOf(id); if (i < 0) return emptyList()
         return ids.drop(i + 1).filter { it !in pinned }
     }
+
+    /**
+     * [ids] with [id] moved by [step] places (-1 = up or left, +1 = down or right). A tab never crosses the edge of the pinned block:
+     * pinning and unpinning are the only ways in and out of it. Returns [ids] itself when nothing can move.
+     */
+    fun move(ids: List<Int>, pinned: Set<Int>, id: Int, step: Int): List<Int> {
+        val from = ids.indexOf(id); if (from < 0 || step == 0) return ids
+        val pinnedCount = ids.count { it in pinned }
+        val range = if (id in pinned) 0 until pinnedCount else pinnedCount until ids.size
+        val to = (from + step).coerceIn(range.first, range.last)
+        if (to == from) return ids
+        return ids.toMutableList().apply { removeAt(from); add(to, id) }
+    }
 }
 
 /** Saves per-tab booleans (pinned, muted) next to the saved tab URLs, in the same order. */

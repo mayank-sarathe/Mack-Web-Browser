@@ -25,6 +25,7 @@ object MyState {
             .put("engine", defaultId)
             .put("helper", helper)
             .put("chips", newtab.optJSONObject("chips") ?: JSONObject())
+            .put(TabLayoutBridge.STATE_KEY, newtab.optJSONObject(TabLayoutBridge.STATE_KEY) ?: JSONObject()) // the tab layout, for the Customize panel's "Tabs" row
             .put("hero", newtab.optBoolean("hero", true))
             .put("projects", newtab.optBoolean("projects", true))
             .put("projectList", newtab.optJSONArray("projectList") ?: JSONArray())

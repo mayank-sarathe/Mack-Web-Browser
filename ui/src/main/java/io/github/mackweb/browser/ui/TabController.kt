@@ -122,6 +122,14 @@ class TabController(
     }
 
     fun togglePin(tab: EngineTab) { if (model.isPinned(tab)) model.unpin(tab) else model.pin(tab); signals.refreshStrip() }
+    /** Moves a tab one place in the strip or the side list. The new order is saved with the session at once. */
+    fun move(tab: EngineTab, step: Int) {
+        // Grouped tabs are drawn together wherever they sit in the list, so one place in the list is not always one place on screen: keep going until the shown order changes.
+        fun shown() = io.github.mackweb.browser.engine.TabGroupLogic.order(model.tabs.map { it.id }) { model.groups.groupOf(it) }
+        val before = shown(); var moved = false
+        while (model.move(tab, step)) { moved = true; if (shown() != before) break }
+        if (moved) { signals.refreshStrip(); signals.sessionChanged() }
+    }
     fun toggleMute(tab: EngineTab) { tab.setMuted(!tab.isMuted); signals.refreshStrip() }
 
     fun closeOthers(tab: EngineTab) { TabOrder.others(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }

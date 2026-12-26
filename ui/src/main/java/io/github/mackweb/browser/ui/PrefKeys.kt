@@ -15,8 +15,21 @@ internal object PrefKeys {
     const val MUTED = "session_muted"
     const val MODE = "layout_mode"
     const val STYLE = "layout_style"
-    const val VTABS = "vertical_tabs"
-    const val VTAB_COLLAPSED = "vertical_tabs_collapsed"
+    /** The retired "Vertical tabs" switch and its collapsed flag: read once by [LayoutPrefs] to fill the tab layout keys, then removed. */
+    const val LEGACY_VTABS = "vertical_tabs"
+    const val LEGACY_VTAB_COLLAPSED = "vertical_tabs_collapsed"
+    /** Where the tabs are: TOP, SIDE_START or SIDE_END ([io.github.mackweb.browser.engine.TabBarPosition]). */
+    const val TAB_LAYOUT = "tab_layout"
+    /** How the side panel behaves: EXPANDED, COMPACT or AUTO_HIDE ([io.github.mackweb.browser.engine.TabPanelMode]). */
+    const val TAB_PANEL_MODE = "tab_panel_mode"
+    /** The expanded side panel's width, 200 to 400 dp. */
+    const val TAB_PANEL_WIDTH = "tab_panel_width_dp"
+    /** A compact or hidden panel opens over the page when the mouse pointer rests on it. On by default. */
+    const val TAB_PANEL_HOVER = "tab_panel_hover_open"
+    /** The side used last, which the top-or-side shortcut returns to. */
+    const val TAB_LAYOUT_LAST_SIDE = "tab_layout_last_side"
+    /** Names of the automatic-layout hints already shown once ("Tabs compacted to keep the page wide"). */
+    const val TAB_LAYOUT_HINTS = "tab_layout_hints_shown"
     const val BOOKMARKS_BAR = "bookmarks_bar"
     const val ADDRESS_BAR = "address_bar_position"
     const val DOCK_CLEARANCE = "dock_clearance"

@@ -194,7 +194,7 @@ Both pages have a **smart search button** that changes as you type: **Join** for
 
 ### Everyday browsing
 
-- Tab groups, pinned tabs, **vertical tabs**, **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
+- Tab groups, pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
@@ -216,6 +216,9 @@ Both pages have a **smart search button** that changes as you type: **Join** for
 | `Ctrl+D` | Bookmark this page |
 | `Ctrl+B` | Sidebar |
 | `Ctrl+\` | Split view |
+| `Ctrl+Shift+,` | Tabs on top or on the side |
+| `Ctrl+Alt+B` | Side tab panel: expanded or compact |
+| `F6` | Move between address bar, tabs and page |
 | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Zoom |
 | `Ctrl+P` | Print / Save as PDF |
 | `Ctrl+Shift+S` | Screenshot |

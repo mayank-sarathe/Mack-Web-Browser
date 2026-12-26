@@ -37,6 +37,11 @@ interface TabsModel {
     fun isPinned(tab: EngineTab) = tab.id in pinned
     /** Moves [tab] by [step] places (see [TabOrder.move]: it never crosses the edge of the pinned block). True when the order changed. */
     fun move(tab: EngineTab, step: Int): Boolean
+    /**
+     * Puts the tabs in the order of [ids] (after a drag). Refused unless [ids] is every open tab exactly once with the pinned ones still
+     * first: a wrong list must never lose a tab. True when the order changed.
+     */
+    fun reorder(ids: List<Int>): Boolean
     /** Removes [tab] and everything attached to it; returns its former index, or -1 if it was not open. */
     fun remove(tab: EngineTab): Int
     fun clear()
@@ -79,6 +84,16 @@ class DefaultTabsModel(override val groups: TabGroups = TabGroups()) : TabsModel
         if (next === ids) return false
         val byId = list.associateBy { it.id }
         list.clear(); next.forEach { list += byId.getValue(it) }
+        return true
+    }
+
+    override fun reorder(ids: List<Int>): Boolean {
+        val now = list.map { it.id }
+        if (ids == now || ids.size != now.size || ids.toSet() != now.toSet()) return false
+        val pinnedCount = now.count { it in pinned }
+        if (ids.take(pinnedCount).any { it !in pinned }) return false
+        val byId = list.associateBy { it.id }
+        list.clear(); ids.forEach { list += byId.getValue(it) }
         return true
     }
 

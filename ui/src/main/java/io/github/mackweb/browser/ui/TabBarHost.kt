@@ -74,7 +74,7 @@ class TabBarHost(
     private var floatByHover = false
     private var floatAnim: ValueAnimator? = null
     private val hoverOpen = Runnable { showFloating(byHover = true) }
-    private val hoverClose = Runnable { if (floatByHover) closeFloating() }
+    private val hoverClose = Runnable { if (floatByHover && !floating.dragging) closeFloating() }
     /** Catches the tap outside a floating panel. Not shown for a panel the pointer opened: that one closes when the pointer leaves. */
     private val scrim = View(context).apply { isVisible = false; contentDescription = "Close tab panel"; setOnClickListener { closeFloating() } }
     /** Auto-hide: the pointer resting on the window edge shows the panel. It takes no clicks, so the page under it still works. */
@@ -227,7 +227,7 @@ class TabBarHost(
     /** Theme or MackDex look changed. */
     fun restyle() {
         val k = theme.kit
-        docked.restyle(); floating.restyle()
+        strip.restyle(); docked.restyle(); floating.restyle()
         guide.setBackgroundColor(k.accent)
         guideLabel.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(k.surfacePopover); setStroke(1, k.line) }
         guideLabel.setTextColor(k.ink); guideLabel.elevation = dp(6).toFloat()
@@ -418,6 +418,7 @@ class TabBarHost(
 
     /** Esc: clear the filter, then close the panel over the page, then give the focus back to the page. */
     fun onEscape(): Boolean {
+        if (strip.cancelDrag() || docked.cancelDrag() || floating.cancelDrag()) return true // a tab being dragged goes back to its place first
         if (floatOpen) { if (!floating.onEscape()) closeFloating(); return true }
         if (docked.hasFocus || grip.isFocused) { if (!docked.onEscape()) focusPage(); return true }
         return false

@@ -68,7 +68,7 @@ object TabLayoutPolicy {
     /** Why the result differs from the saved choice. [message] is what Settings and the one-time hint say, in plain English. */
     enum class Reason(val message: String?) {
         NONE(null),
-        PHONE_LAYOUT("Applies in landscape. In portrait, tabs open as cards."),
+        PHONE_LAYOUT("Applies in landscape. In portrait, tabs open as cards or a list."),
         WINDOW_TOO_NARROW("Side tabs need a wider window. Using the top strip for now."),
         COMPACTED_FOR_PAGE("Tabs compacted to keep the page wide."),
         HIDDEN_FOR_PAGE("Tabs hidden to keep the page wide. The tab button in the toolbar shows them."),

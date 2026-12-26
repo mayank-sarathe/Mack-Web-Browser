@@ -145,6 +145,8 @@ class ChromeStyle(
     val sidePanelBg: Int get() = stripBg
     /** ChromeOS has no line between panel and page: the tone change is the edge. */
     val sidePanelLine: Boolean get() = kind != LayoutStyle.CHROMEOS
+    /** The selected side row carries a 3 dp accent bar on its start edge (Windows 11 and 10): a group's colour bar steps aside for it. */
+    val sideAccentBar: Boolean get() = kind == LayoutStyle.WIN11 || kind == LayoutStyle.WIN10
     private val sideSelectedFill: Int get() = if (kind == LayoutStyle.CHROMEOS) androidx.core.graphics.ColorUtils.blendARGB(stripBg, accent, if (dark) .30f else .20f) else tabSelected
     private val sideHoverFill: Int get() = (ink and 0x00FFFFFF) or (if (dark) 0x14000000 else 0x0F000000)
 
@@ -154,7 +156,7 @@ class ChromeStyle(
      * Windows 10: square, a 1 dp line under every row, accent stripe down the start edge. ChromeOS: a tonal pill, no outline.
      */
     fun sideTab(v: View, selected: Boolean): Drawable = sideSurface(v, if (selected) sideSelectedFill else Color.TRANSPARENT, sideRowRadiusDp,
-        outline = selected && kind == LayoutStyle.MACOS, accentBar = selected && (kind == LayoutStyle.WIN11 || kind == LayoutStyle.WIN10), underline = kind == LayoutStyle.WIN10)
+        outline = selected && kind == LayoutStyle.MACOS, accentBar = selected && sideAccentBar, underline = kind == LayoutStyle.WIN10)
 
     /** A pinned tab's tile in the panel's grid: a tonal square, ringed in the accent when it is the tab in use. */
     fun sideTile(v: View, selected: Boolean): Drawable = sideSurface(v, if (selected) sideSelectedFill else pill, minOf(sideRowRadiusDp, 12f), ring = selected)

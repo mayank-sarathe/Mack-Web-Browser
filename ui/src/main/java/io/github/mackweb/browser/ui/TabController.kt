@@ -130,6 +130,21 @@ class TabController(
         while (model.move(tab, step)) { moved = true; if (shown() != before) break }
         if (moved) { signals.refreshStrip(); signals.sessionChanged() }
     }
+    /**
+     * A tab was dragged and dropped: [entries] is what the strip, the side panel or the phone's list was showing, [over] the entry under
+     * the pointer and [after] its later half ([io.github.mackweb.browser.engine.TabReorder] holds the rules). The tab in use and a split-view
+     * pair are kept by tab, so neither changes. The new order and group are saved with the session at once. False when nothing changed.
+     */
+    fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean {
+        val plan = io.github.mackweb.browser.engine.TabReorder.drop(entries, model.tabs.map { it.id }, model.pinned, { model.groups.groupOf(it) }, tab.id, over, after) ?: return false
+        model.reorder(plan.ids)
+        if (!model.isPinned(tab) && plan.groupId != model.groups.groupOf(tab.id)) {
+            model.groups.ungroup(tab.id) // also drops a group this tab was the last of
+            plan.groupId?.let { model.groups.assign(tab.id, it) }
+        }
+        signals.refreshStrip(); signals.sessionChanged()
+        return true
+    }
     fun toggleMute(tab: EngineTab) { tab.setMuted(!tab.isMuted); signals.refreshStrip() }
 
     fun closeOthers(tab: EngineTab) { TabOrder.others(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }

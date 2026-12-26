@@ -53,11 +53,26 @@ class TabSwitcher(
     val isVisible get() = root.isVisible
 
     fun restyle() { root.setBackgroundColor(kit.surfaceCanvas); mobile?.restyle(); if (root.isVisible) render() }
-    fun hide() { root.isVisible = false }
+
+    private var shownMobile = false
+    /**
+     * The tabs changed, or the window did, while the switcher is open. Turning the device swaps the phone switcher and the desktop grid;
+     * otherwise the phone's list follows the change row by row.
+     */
+    fun tabsChanged() {
+        if (!root.isVisible) return
+        val m = mobile
+        if ((m != null && touchMode()) != shownMobile) render() else if (shownMobile) m?.tabsChanged()
+    }
+    /** One tab started or finished loading. */
+    fun tabChanged(tab: EngineTab) { if (root.isVisible && shownMobile) mobile?.tabChanged(tab) }
+    /** Esc or Back: a row being dragged in the phone's list goes back, or its filter is cleared, before the switcher closes. */
+    fun onEscape(): Boolean = root.isVisible && shownMobile && mobile?.onEscape() == true
+    fun hide() { if (root.isVisible) mobile?.closed(); root.isVisible = false }
 
     /** Opens or closes the grid. [onShow] runs first when opening (the shell hides the sidebar). */
     fun toggle(onShow: () -> Unit) {
-        if (root.isVisible) { root.isVisible = false; return }
+        if (root.isVisible) { hide(); return }
         onShow()
         val c = model.current
         val show = { root.isVisible = true; render() }
@@ -66,7 +81,8 @@ class TabSwitcher(
 
     fun render() {
         val m = mobile
-        if (m != null && touchMode()) { scroll.isVisible = false; m.view.isVisible = true; m.render(); return }
+        shownMobile = m != null && touchMode()
+        if (m != null && shownMobile) { scroll.isVisible = false; m.view.isVisible = true; m.render(); return }
         m?.view?.isVisible = false; scroll.isVisible = true
         body.removeAllViews()
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -77,7 +93,7 @@ class TabSwitcher(
         bar.addView(chip("+ Private") { actions.open(null, private = true) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(6) })
         bar.addView(chips.groupChip(), LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)))
         bar.addView(View(context), LayoutParams(0, 1, 1f))
-        bar.addView(chip("Done") { root.isVisible = false }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)))
+        bar.addView(chip("Done") { hide() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)))
         body.addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val cols = (contentWidth() / dp(170)).coerceIn(2, 6)
         val cardW = (contentWidth() - dp(20) - dp(8) * cols) / cols

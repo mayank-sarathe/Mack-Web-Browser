@@ -67,6 +67,12 @@ interface TabPanelHost {
 class TabPanelView(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel,
     private val chips: TabChips, private val actions: TabActions, private val host: TabPanelHost, val floating: Boolean,
+    /**
+     * The phone's tab switcher shows this same list ([MobileTabGrid], "List"): no header and no footer (the switcher has its own), the
+     * search field under the list where the thumb is, rows with the site under the title, and a sideways swipe that closes a tab.
+     */
+    private val phone: Boolean = false,
+    private val toast: (String) -> Unit = {},
 ) {
     private val kit get() = theme.kit
     private val style get() = theme.style
@@ -86,6 +92,8 @@ class TabPanelView(
     var onPointer: (inside: Boolean) -> Unit = {}
     /** A finger or a mouse was just used on the panel. */
     var onInput: (touch: Boolean) -> Unit = {}
+    /** How a tab is closed from here (the close button, a swipe, Delete, middle-click, TalkBack). The phone's list closes with an Undo. */
+    var closeTab: (EngineTab) -> Unit = { actions.close(it) }
 
     private var query = ""
     private var searchAsked = false
@@ -152,7 +160,7 @@ class TabPanelView(
     private val tabsLabel = sectionLabel("Tabs")
     private val grid = TileGrid(context)
     private val emptyNote = TextView(context).apply { text = "No tabs match"; textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(8), dp(20), dp(8), dp(20)) }
-    private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipToPadding = false } // a lifted row is a little larger than its slot and must not be cut at the padding
     private val pressAnchor = View(context)
     private val scroll = ScrollView(context).apply {
         isFillViewport = true; isVerticalScrollBarEnabled = false
@@ -160,7 +168,7 @@ class TabPanelView(
         // The panel's background: a long press or a right-click opens the tab layout menu; a mouse double-click opens a new tab.
         val press = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean { pressX = e.x; pressY = e.y; return false }
-            override fun onLongPress(e: MotionEvent) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); actions.layoutMenu(anchorAtPress()) }
+            override fun onLongPress(e: MotionEvent) { if (!phone) { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); actions.layoutMenu(anchorAtPress()) } }
             override fun onDoubleTap(e: MotionEvent): Boolean { if (e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) actions.open(null); return true }
         })
         setOnTouchListener { _, e -> press.onTouchEvent(e); false }
@@ -193,12 +201,18 @@ class TabPanelView(
     private val footLine = View(context)
     private val column = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
-        addView(searchBox, LayoutParams(LayoutParams.MATCH_PARENT, dp(36)))
-        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(footLine, LayoutParams(LayoutParams.MATCH_PARENT, 1))
-        addView(newTab, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)))
-        addView(footer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        if (!phone) {
+            addView(header, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+            addView(searchBox, LayoutParams(LayoutParams.MATCH_PARENT, dp(36)))
+            addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(footLine, LayoutParams(LayoutParams.MATCH_PARENT, 1))
+            addView(newTab, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)))
+            addView(footer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        } else {
+            // The phone's list: the rows first and the search field under them, within reach of the thumb and right above the keyboard when it is up.
+            addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(searchBox, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
+        }
     }
     /** The line between panel and page (none in ChromeOS, where the tone change is the edge). */
     private val edge = View(context)
@@ -212,7 +226,15 @@ class TabPanelView(
             return super.dispatchHoverEvent(e)
         }
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-            if (e.actionMasked == MotionEvent.ACTION_DOWN) onInput(e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    onInput(e.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE)
+                    // A mouse button going down ends the hover, which used to start the "pointer left" countdown: a panel the pointer had
+                    // opened then closed under a long press or a drag. A press is the pointer being here.
+                    if (floating) onPointer(true)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (floating && e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE && (e.x < 0 || e.y < 0 || e.x > width || e.y > height)) onPointer(false) // let go outside: it has left
+            }
             return super.dispatchTouchEvent(e)
         }
         override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean { pressX = e.x - scroll.left; pressY = e.y - scroll.top; return super.dispatchGenericMotionEvent(e) }
@@ -221,7 +243,7 @@ class TabPanelView(
         addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         addView(edge, FrameLayout.LayoutParams(1, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         addView(pressAnchor, FrameLayout.LayoutParams(1, 1))
-        setOnContextClickListener { actions.layoutMenu(anchorAtPress()); true } // right-click on the background (a row takes its own first)
+        if (!phone) setOnContextClickListener { actions.layoutMenu(anchorAtPress()); true } // right-click on the background (a row takes its own first)
         ViewCompat.setAccessibilityPaneTitle(this, "Tabs")
         if (floating) elevation = dp(8).toFloat()
     }
@@ -236,6 +258,33 @@ class TabPanelView(
         restyle()
     }
 
+    // ---- drag to reorder (and, on the phone, swipe a row away) ----
+    private val drag = TabDragController(context, model, actions, object : TabDragSurface {
+        override val vertical = true
+        override val container: ViewGroup get() = list
+        override val grid: ViewGroup get() = this@TabPanelView.grid
+        override val scroller: View get() = scroll
+        override val bounds: View get() = root
+        override val rtl: Boolean get() = host.rtl
+        override fun entries() = entries
+        override fun viewOf(index: Int): View? = when (val e = entries.getOrNull(index)) {
+            is TabPanelList.Entry.Pinned -> tiles[e.tabId]?.view
+            is TabPanelList.Entry.Group -> headers[e.groupId]?.view
+            is TabPanelList.Entry.Tab -> rows[e.tabId]?.view
+            null -> null
+        }
+        // A filter hides tabs, so "between these two rows" would not say where the tab really goes: no dragging while one is on.
+        override fun canDrag(tabId: Int) = query.isEmpty()
+        override fun menu(tabId: Int, anchor: View) { model.byId(tabId)?.let { chips.tabMenu(it, anchor, vertical = true) } }
+        override fun dragEnded() {}
+        override val swipeClose: ((Int) -> Unit)? get() = if (phone) ({ id: Int -> model.byId(id)?.let { closeTab(it) }; Unit }) else null
+    }, { kit.accent }, toast)
+
+    /** A tab is lifted or being dragged here. */
+    val dragging: Boolean get() = drag.active
+    /** Esc while dragging: the tab goes back. False when nothing was being dragged. */
+    fun cancelDrag(): Boolean = drag.cancel()
+
     private fun sectionLabel(label: String) = TextView(context).apply { text = label; textSize = 11f; letterSpacing = .04f; setTypeface(typeface, Typeface.BOLD); setPadding(dp(6), dp(8), dp(6), dp(4)); ViewCompat.setAccessibilityHeading(this, true) }
     private fun anchorAtPress(): View { pressAnchor.translationX = pressX + scroll.left; pressAnchor.translationY = pressY + scroll.top; return pressAnchor }
     private fun setTextIfChanged(t: TextView, s: String) { if (t.text.toString() != s) t.text = s }
@@ -246,7 +295,8 @@ class TabPanelView(
     fun restyle() {
         styleGen++; chromeSig = null
         val k = kit; val s = style
-        root.setBackgroundColor(s.sidePanelBg)
+        if (phone) root.background = GradientDrawable().apply { val r = dp(18).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setColor(s.sidePanelBg) }
+        else root.setBackgroundColor(s.sidePanelBg)
         edge.setBackgroundColor(s.hairline); footLine.setBackgroundColor(k.line)
         workspace.background = kit.ripple(GradientDrawable().apply { cornerRadius = dp(s.sideRowRadiusDp.toInt().coerceAtMost(17)).toFloat(); setColor(s.pill) }, dp(s.sideRowRadiusDp.toInt().coerceAtMost(17)))
         wsText.setTextColor(k.ink); wsChevron.setImageDrawable(Icons.get("chevron", k.mute))
@@ -263,6 +313,17 @@ class TabPanelView(
 
     /** Sizes, visibility and wording that depend on the mode (rail or full), the input (finger or mouse) and the edge. Runs only when one of them changed. */
     private fun applyChrome(touch: Boolean) {
+        if (phone) {
+            val sig = listOf(styleGen, host.rtl)
+            if (sig == chromeSig) return
+            chromeSig = sig
+            edge.isVisible = false; searchBox.isVisible = true
+            (searchBox.layoutParams as LayoutParams).let { it.height = dp(48); it.setMargins(dp(12), dp(6), dp(12), dp(8)); searchBox.layoutParams = it }
+            (searchClear.layoutParams as LayoutParams).let { it.width = dp(48); searchClear.layoutParams = it }
+            list.setPadding(dp(8), dp(8), dp(8), dp(8))
+            grid.cell = dp(48); grid.gap = dp(8); grid.requestLayout()
+            return
+        }
         val showSearch = !compact && TabPanelList.showsSearch(model.size, searchAsked, query)
         val sig = listOf(compact, touch, atEnd, styleGen, showSearch, extraBottomPx, host.rtl, handleLabel, handleOpens)
         if (sig == chromeSig) return
@@ -439,7 +500,7 @@ class TabPanelView(
                 true
             }
             tab != null && (code == KeyEvent.KEYCODE_FORWARD_DEL || code == KeyEvent.KEYCODE_DEL) -> {
-                if (!model.isPinned(tab)) { val next = all.getOrNull(i + 1) ?: all.getOrNull(i - 1); actions.close(tab); next?.takeIf { it.parent != null }?.requestFocus() }
+                if (!model.isPinned(tab)) { val next = all.getOrNull(i + 1) ?: all.getOrNull(i - 1); closeTab(tab); next?.takeIf { it.parent != null }?.requestFocus() }
                 true
             }
             // Any letter or digit starts filtering: the focus jumps to the field with that character already in it.
@@ -511,9 +572,9 @@ class TabPanelView(
         fun tab() = model.byId(tabId)
         v.isClickable = true; v.isFocusable = true
         v.setOnClickListener { tab()?.let { clearSearch(); actions.select(it) } }
-        v.setOnLongClickListener { tab()?.let { t -> chips.tabMenu(t, v, vertical = true) }; true }
+        drag.attach(v, tabId) // a long press lifts the tab: let go and its menu opens, move and it is dragged to a new place
         v.setOnContextClickListener { tab()?.let { t -> chips.tabMenu(t, v, vertical = true) }; true } // mouse right-click
-        v.setOnGenericMotionListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_BUTTON_PRESS && e.actionButton == MotionEvent.BUTTON_TERTIARY) { tab()?.takeIf { !model.isPinned(it) }?.let { actions.close(it) }; true } else false }
+        v.setOnGenericMotionListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_BUTTON_PRESS && e.actionButton == MotionEvent.BUTTON_TERTIARY) { tab()?.takeIf { !model.isPinned(it) }?.let { closeTab(it) }; true } else false }
         v.setOnKeyListener(navKeys(tabId, null))
         ViewCompat.setAccessibilityDelegate(v, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(h: View, info: AccessibilityNodeInfoCompat) {
@@ -522,7 +583,7 @@ class TabPanelView(
                 info.isSelected = selected()
             }
         })
-        ViewCompat.addAccessibilityAction(v, "Close tab") { _, _ -> tab()?.let { actions.close(it) }; true }
+        ViewCompat.addAccessibilityAction(v, "Close tab") { _, _ -> tab()?.let { closeTab(it) }; true }
         ViewCompat.addAccessibilityAction(v, "Pin or unpin tab") { _, _ -> tab()?.let { actions.togglePin(it) }; true }
         ViewCompat.addAccessibilityAction(v, "Mute or unmute tab") { _, _ -> tab()?.let { actions.toggleMute(it) }; true }
         ViewCompat.addAccessibilityAction(v, "Move tab up") { _, _ -> tab()?.let { actions.move(it, -1) }; true }
@@ -539,13 +600,16 @@ class TabPanelView(
         private val barPaint = Paint()
         private var barOn = false
         private val box = IconBox(18)
-        private val title = TextView(context).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f }
+        private val title = TextView(context).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = if (phone) 14f else 13f }
+        /** The site, under the title: only in the phone's list, where a row has the height for two lines. */
+        private val site = TextView(context).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 11.5f; isVisible = false }
+        private val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(site) }
         private val audio = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; setOnClickListener { model.byId(tabId)?.let { actions.toggleMute(it) } } }
         private val moon = ImageView(context).apply { contentDescription = "Sleeping" }
         private val glasses = ImageView(context).apply { contentDescription = "Private" }
         private val close = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = false; contentDescription = "Close tab"
-            setOnClickListener { model.byId(tabId)?.let { actions.close(it) } }
+            setOnClickListener { model.byId(tabId)?.let { closeTab(it) } }
         }
         val view: LinearLayout = object : LinearLayout(context) {
             // The group's colour runs down the start edge of its rows.
@@ -553,7 +617,9 @@ class TabPanelView(
                 super.dispatchDraw(c)
                 if (!barOn) return
                 val w = dp(3).toFloat(); val inset = dp(5).toFloat()
-                if (layoutDirection == View.LAYOUT_DIRECTION_RTL) c.drawRoundRect(width - w, inset, width.toFloat(), height - inset, w / 2, w / 2, barPaint) else c.drawRoundRect(0f, inset, w, height - inset, w / 2, w / 2, barPaint)
+                // In the Windows looks the selected row has its accent bar on this same edge: the group's colour sits just inside it, so both are seen.
+                val x = if (selected && style.sideAccentBar) dp(5).toFloat() else 0f
+                if (layoutDirection == View.LAYOUT_DIRECTION_RTL) c.drawRoundRect(width - x - w, inset, width - x, height - inset, w / 2, w / 2, barPaint) else c.drawRoundRect(x, inset, x + w, height - inset, w / 2, w / 2, barPaint)
             }
             // Hover is watched for the whole row, close button included, so the button does not blink when the pointer moves onto it.
             override fun dispatchHoverEvent(e: MotionEvent): Boolean {
@@ -563,7 +629,7 @@ class TabPanelView(
         }.apply {
             setWillNotDraw(false); gravity = Gravity.CENTER_VERTICAL
             addView(box.view, LayoutParams(dp(18), dp(18)))
-            addView(title, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10) })
+            addView(texts, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10) })
             addView(audio, LayoutParams(dp(28), LayoutParams.MATCH_PARENT))
             addView(moon, LayoutParams(dp(15), dp(15)).apply { marginStart = dp(4) })
             addView(glasses, LayoutParams(dp(16), dp(16)).apply { marginStart = dp(4) })
@@ -586,14 +652,17 @@ class TabPanelView(
             if (now == sig) return
             sig = now; selected = sel; closable = !model.isPinned(tab)
             val k = kit; val s = style
-            (view.layoutParams as? LayoutParams ?: LayoutParams(LayoutParams.MATCH_PARENT, 0)).let { lp -> lp.height = dp(if (touch) 48 else 40); lp.bottomMargin = dp(s.sideGapDp); view.layoutParams = lp }
+            (view.layoutParams as? LayoutParams ?: LayoutParams(LayoutParams.MATCH_PARENT, 0)).let { lp -> lp.height = dp(if (touch) 48 else 40) + (if (phone) dp(8) else 0); lp.bottomMargin = dp(s.sideGapDp); view.layoutParams = lp }
             view.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
             view.setPadding(if (compact) 0 else dp(if (g != null) 14 else 10), 0, 0, 0)
             view.background = s.sideTab(view, sel); view.isSelected = sel
             barOn = g != null; if (g != null) barPaint.color = model.groups.color(g)
             box.bind(tab, loading, soundMark = compact)
-            setTextIfChanged(title, chips.tabTitle(tab)); title.isVisible = !compact
+            setTextIfChanged(title, chips.tabTitle(tab)); texts.isVisible = !compact
             title.setTextColor(if (sel) s.tabText else s.tabTextDim); title.alpha = if (tab.isSleeping) .55f else 1f
+            val siteName = if (!phone) null else if (tab.url == UrlPolicy.BLANK) "Start Page" else ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
+            site.isVisible = siteName != null
+            if (siteName != null) { setTextIfChanged(site, siteName); site.setTextColor(k.faint); site.alpha = title.alpha }
             val sound = !compact && (tab.isMuted || tab.isAudible)
             audio.isVisible = sound
             if (sound) {
@@ -608,7 +677,7 @@ class TabPanelView(
             (close.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 48 else 32); close.layoutParams = lp }
             val pad = dp(if (touch) 16 else 9); close.setPadding(pad, 0, pad, 0)
             showClose()
-            if (close.visibility == View.GONE) (title.layoutParams as LayoutParams).let { lp -> lp.marginEnd = dp(8); title.layoutParams = lp } else (title.layoutParams as LayoutParams).let { lp -> lp.marginEnd = 0; title.layoutParams = lp }
+            (texts.layoutParams as LayoutParams).let { lp -> val m = if (close.visibility == View.GONE) dp(8) else 0; if (lp.marginEnd != m) { lp.marginEnd = m; texts.layoutParams = lp } }
             view.contentDescription = describe(tab, sel, false, g?.name)
             view.tooltipText = if (compact) chips.tabTitle(tab) else null // in the rail the icon is all there is: the title is one hover away
             view.invalidate()

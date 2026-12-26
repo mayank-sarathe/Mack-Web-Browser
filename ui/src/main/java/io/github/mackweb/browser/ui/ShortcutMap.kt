@@ -11,6 +11,8 @@ enum class Command {
     TAB_PANEL,
     /** F6 / Shift+F6 : the focus moves between the address bar, the tab list and the page. */
     FOCUS_NEXT_REGION, FOCUS_PREVIOUS_REGION,
+    /** Ctrl+Shift+PageUp / PageDown, or Alt+Shift+Up / Down : the tab in use moves one place (the keyboard's drag to reorder). */
+    MOVE_TAB_BACK, MOVE_TAB_FORWARD,
     RELOAD, FIND, BOOKMARK, BOOKMARKS_BAR, HISTORY, DOWNLOADS, FOCUS_OMNIBOX, COPY_COORDINATES, SHIELDS,
     PRINT, SCREENSHOT, PICTURE_IN_PICTURE, REOPEN_TAB, DUPLICATE_TAB, PIN_TAB, MUTE_TAB, CONTEXT_MENU, DEVTOOLS, ELEMENT_PICKER, DEVICE_MODE, TASK_MANAGER, SETTINGS, CLEAR_DATA,
     ZOOM_IN, ZOOM_OUT, ZOOM_RESET, BACK, FORWARD, HOME, ESCAPE,
@@ -50,12 +52,16 @@ object ShortcutMap {
             KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> Command.ZOOM_OUT
             KeyEvent.KEYCODE_0, KeyEvent.KEYCODE_NUMPAD_0 -> Command.ZOOM_RESET
             KeyEvent.KEYCODE_TAB -> if (shift) Command.PREVIOUS_TAB else Command.NEXT_TAB
+            KeyEvent.KEYCODE_PAGE_UP -> if (shift && !alt) Command.MOVE_TAB_BACK else null
+            KeyEvent.KEYCODE_PAGE_DOWN -> if (shift && !alt) Command.MOVE_TAB_FORWARD else null
             else -> null
         }
         if (alt) return when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> Command.BACK
             KeyEvent.KEYCODE_DPAD_RIGHT -> Command.FORWARD
             KeyEvent.KEYCODE_HOME -> Command.HOME
+            KeyEvent.KEYCODE_DPAD_UP -> if (shift) Command.MOVE_TAB_BACK else null
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (shift) Command.MOVE_TAB_FORWARD else null
             else -> null
         }
         return null

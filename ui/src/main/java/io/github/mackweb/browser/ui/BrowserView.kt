@@ -640,7 +640,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             val last = c.prefs.getLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, 0L)
             val installed = runCatching { context.packageManager.getPackageInfo("io.github.mackdex", 0); true }.getOrDefault(false)
             val px = context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, st.mode == ChromeMode.TOUCH, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE))
-            overlays.guide.extraBottomPx = px; overlays.cardExtraBottomPx = px + if (st.mode == ChromeMode.TOUCH) dp(64) else 0 // the guide's buttons and the card clear the dock (and the phone's bottom bar)
+            // The dock floats over the bottom edge in the desktop layout too (seen on a tablet: it covered the guide's Back button and the
+            // "New in this update" card's buttons), so the guide and the card get the same clearance the side tab panel's footer gets.
+            val floatPx = if (st.mode == ChromeMode.DESKTOP) context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, true, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE)) else px
+            overlays.guide.extraBottomPx = floatPx; overlays.cardExtraBottomPx = floatPx + if (st.mode == ChromeMode.TOUCH) dp(64) else 0 // the guide's buttons and the card clear the dock (and the phone's bottom bar)
             navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px; c.switcher.mobile?.extraBottomPx = if (st.mode == ChromeMode.TOUCH) px else 0
             // The side tab panel's footer (New tab, the handle) gets the same clearance in the desktop layout, where the dock floats over the same edge.
             c.tabBar.setExtraBottom(if (st.mode == ChromeMode.DESKTOP) context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, true, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE)) else 0)

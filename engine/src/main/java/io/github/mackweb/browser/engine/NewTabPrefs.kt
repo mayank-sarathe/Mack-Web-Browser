@@ -28,7 +28,8 @@ object Palettes {
 }
 
 /** Which backdrop the New Tab page uses. */
-enum class NewTabBackground { CLEAN, GRADIENT, IMAGE }
+/** [WALL] is one of the built-in wallpapers ([StartLayout.WALLS]); which one is kept beside it. */
+enum class NewTabBackground { CLEAN, GRADIENT, IMAGE, WALL }
 
 /** One tile of the shortcuts grid. */
 data class Shortcut(val name: String, val url: String)
@@ -41,13 +42,34 @@ class NewTabPrefs(private val kv: KeyValue) {
     private fun key(profile: String, what: String) = "nt_${what}_$profile"
 
     /** Removes every appearance and shortcut key of [profile] (used when the profile is deleted). */
-    fun forget(profile: String) { listOf("palette", "bg", "grad", "shortcuts", "shortcut_times", "shortcut_tombs").forEach { kv.put(key(profile, it), null) } }
+    fun forget(profile: String) { listOf("palette", "bg", "grad", "shortcuts", "shortcut_times", "shortcut_tombs", "wall", "tone", "head", "row", "tab", "widgets").forEach { kv.put(key(profile, it), null) } }
 
     fun palette(profile: String): Palette = Palettes.byId(kv.get(key(profile, "palette")))
     fun setPalette(profile: String, id: String) = kv.put(key(profile, "palette"), Palettes.byId(id).id)
 
     fun background(profile: String): NewTabBackground = NewTabBackground.entries.firstOrNull { it.name == kv.get(key(profile, "bg")) } ?: NewTabBackground.CLEAN
     fun setBackground(profile: String, b: NewTabBackground) = kv.put(key(profile, "bg"), b.name)
+
+    /** False until the user picks a backdrop: the Classic page then shows its default wallpaper for the theme. */
+    fun backgroundChosen(profile: String): Boolean = kv.get(key(profile, "bg")) != null
+    /** The built-in wallpaper's name, or "" for the default of the current theme. */
+    fun wall(profile: String): String = kv.get(key(profile, "wall")).orEmpty().takeIf { it in StartLayout.WALLS }.orEmpty()
+    fun setWall(profile: String, name: String) { if (name in StartLayout.WALLS) { kv.put(key(profile, "wall"), name); setBackground(profile, NewTabBackground.WALL) } }
+    /** What was measured on the user's picture when it was chosen ([WallpaperTone]); null until measured. */
+    fun imageTone(profile: String): WallpaperTone.Result? = WallpaperTone.decode(kv.get(key(profile, "tone")))
+    fun setImageTone(profile: String, t: WallpaperTone.Result?) = kv.put(key(profile, "tone"), t?.let(WallpaperTone::encode))
+
+    // ---- the Classic Start Page ("Open Sky"): what stands at the top, the shortcut row and the widget shelf ----
+    fun head(profile: String): String = kv.get(key(profile, "head")).takeIf { it in StartLayout.HEADS } ?: StartLayout.HEADS.first()
+    fun setHead(profile: String, v: String) { if (v in StartLayout.HEADS) kv.put(key(profile, "head"), v) }
+    fun row(profile: String): String = kv.get(key(profile, "row")).takeIf { it in StartLayout.ROWS } ?: StartLayout.ROWS.first()
+    fun setRow(profile: String, v: String) { if (v in StartLayout.ROWS) kv.put(key(profile, "row"), v) }
+    /** The tab of the shortcut row used last ("fav" or "meet"), or "" on a new install (the page then opens on Meetings while there are no favorites). */
+    fun tab(profile: String): String = kv.get(key(profile, "tab")).takeIf { it in StartLayout.TABS }.orEmpty()
+    fun setTab(profile: String, v: String) { if (v in StartLayout.TABS) kv.put(key(profile, "tab"), v) }
+    /** Every widget in the user's order, each on or off. Unknown names are dropped and new ones are added at the end, off. */
+    fun widgets(profile: String): List<StartLayout.Widget> = StartLayout.decode(kv.get(key(profile, "widgets")))
+    fun setWidgets(profile: String, list: List<StartLayout.Widget>) = kv.put(key(profile, "widgets"), StartLayout.encode(list))
 
     /** Which of the built-in gradients, 0-based. */
     fun gradient(profile: String): Int = kv.get(key(profile, "grad"))?.toIntOrNull()?.coerceIn(0, GRADIENTS - 1) ?: 0

@@ -191,6 +191,7 @@ class BrowserComponent(
     }
     private val dlPrefs = DownloadPrefs(prefs)
     init { newTab.downloadThreads = { dlPrefs.threads }; newTab.setDownloadThreads = { dlPrefs.threads = it } }
+    init { newTab.favorites = StoreBookmarkBackend { profileSession.store } }   // the Classic page's Favorites row: the active profile's real bookmarks
     /** Settings > Downloads, the Start Pages and the Customize toggles all write the same prefs: any change redraws every open Start Page. */
     private val prefWatch = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PrefKeys.START_PROJECTS) projectsManager.wanted = layoutPrefs.startProjects

@@ -123,4 +123,17 @@
             root.classList.add('black-theme');
         }
     }
+
+    // --- Mack layer: the resolved theme, the dark form and the page form, all before first paint (my-mackdex.css reads them) ---
+    try {
+        var mackDark = resolvedPreference === 'dark' || (resolvedPreference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var trueDark = localStorage.getItem('mdxTrueDark') === '1';   // true Dark, stage 1: a preview switch, off by default
+        root.setAttribute('data-mack-theme', mackDark ? 'dark' : 'light');
+        root.classList.toggle('mdx-td', trueDark);
+        // the upstream invert filter is what draws Dark unless true Dark is on (or the pure-black colour plate, which never inverts)
+        root.classList.toggle('mdx-inv', mackDark && !trueDark && storedTheme !== 'dark');
+        var pw = window.innerWidth, ph = window.innerHeight;
+        root.classList.add(pw < 600 ? 'mdx-phone' : (ph > pw || pw < 880) ? 'mdx-col' : 'mdx-wide');
+        if (localStorage.getItem('mdxMotion') === '0') root.classList.add('mdx-rm');
+    } catch (e) { /* storage blocked: the Mack layer sets these again when it starts */ }
 })();

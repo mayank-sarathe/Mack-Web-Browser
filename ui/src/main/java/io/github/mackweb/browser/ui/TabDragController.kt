@@ -167,7 +167,7 @@ class TabDragController(
         val parent = v.parent as? ViewGroup ?: return
         val at = IntArray(2); parent.getLocationOnScreen(at)
         grabX = lastX - at[0] - v.left; grabY = lastY - at[1] - v.top
-        v.animate().scaleX(1.04f).scaleY(1.04f).alpha(.94f).translationZ(dp(10).toFloat()).setDuration(120).start()
+        v.animate().scaleX(1.03f).scaleY(1.03f).alpha(.94f).translationZ(dp(10).toFloat()).setDuration(120).start()
         phase = Phase.LIFTED
     }
 
@@ -254,16 +254,21 @@ class TabDragController(
         if (was != Phase.LIFTED && was != Phase.DRAGGING) return
         v?.isPressed = false
         v?.parent?.requestDisallowInterceptTouchEvent(false)
-        // The model changes first, with the controller already idle, so the redraw it causes is not held back.
-        val tab = model.byId(id)
-        val moved = commit && was == Phase.DRAGGING && !outside && h != null && p != null && tab != null && actions.drop(tab, entries, h.over, h.after)
-        v?.animate()?.cancel()
-        if (v != null) {
-            if (moved) { v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.translationZ = 0f }
-            else v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).translationZ(0f).setDuration(140).start()
+        val wanted = commit && was == Phase.DRAGGING && !outside && h != null && p != null
+        val settle = {
+            // The controller is already idle here, so the redraw the drop causes is not held back.
+            val tab = model.byId(id)
+            val moved = wanted && tab != null && h != null && actions.drop(tab, entries, h.over, h.after)
+            v?.animate()?.cancel()
+            if (v != null) {
+                if (moved) { v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.translationZ = 0f }
+                else v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).translationZ(0f).setDuration(140).start()
+            }
+            surface.dragEnded()
+            if (moved) surface.bounds.announceForAccessibility("Tab moved")
         }
-        surface.dragEnded()
-        if (moved) surface.bounds.announceForAccessibility("Tab moved")
+        // A drop moves or rebuilds the very view this touch is being delivered to, so it runs right after the touch, not inside it.
+        if (wanted) surface.bounds.post { settle() } else settle()
     }
 
     /** Esc: puts a lifted or dragged tab back where it was. The rest of that touch is ignored. False when nothing was being dragged. */

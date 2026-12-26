@@ -160,7 +160,7 @@ class TabPanelView(
     private val tabsLabel = sectionLabel("Tabs")
     private val grid = TileGrid(context)
     private val emptyNote = TextView(context).apply { text = "No tabs match"; textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(8), dp(20), dp(8), dp(20)) }
-    private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipToPadding = false } // a lifted row is a little larger than its slot and must not be cut at the padding
     private val pressAnchor = View(context)
     private val scroll = ScrollView(context).apply {
         isFillViewport = true; isVerticalScrollBarEnabled = false

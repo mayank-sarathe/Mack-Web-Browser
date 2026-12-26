@@ -11,6 +11,7 @@ import io.github.mackweb.browser.engine.NewTabPrefs
 import io.github.mackweb.browser.engine.Palettes
 import io.github.mackweb.browser.engine.Shortcut
 import io.github.mackweb.browser.engine.StartLayout
+import io.github.mackweb.browser.engine.TodoList
 import io.github.mackweb.browser.engine.WallpaperTone
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
@@ -80,6 +81,54 @@ object TabLayoutBridge {
 }
 
 /**
+ * To-Do over the Start Page bridge. The list is the profile's ([NewTabPrefs.todo]); the rules are [TodoList]'s. The page only draws the
+ * state and sends a wish; every wish is checked here (a well-formed message, an id the list really has, text made plain and capped).
+ *
+ * **Page to browser**: `todo:add:<text>`, `todo:edit:<id>:<text>`, `todo:done:<id>:1|0`, `todo:del:<id>`, `todo:order:<id>,<id>,…`,
+ * `todo:clear` (the completed ones), `todo:undo` (the last delete or clear) and `todo:forget` (the Undo offer ran out).
+ *
+ * **Browser to page**: the object `todo` inside the `newtab` state message, and by itself as `{"type":"todo","todo":{…}}` to every open
+ * Start Page whenever the list changes, so a list open in two tabs never differs:
+ * ```
+ * "todo": { "available": true, "items": [ { "id": "t1766830000000", "text": "Renew the domain", "done": false } ],
+ *           "left": 1, "max": 100, "full": false, "undo": 0 }   // undo: how many tasks Undo would put back (0: nothing to undo)
+ * ```
+ * In a Guest session and in a private tab `available` is false, the list is empty, and every message is refused: nothing is read or kept.
+ */
+class TodoBridge(private val prefs: NewTabPrefs) {
+    /** What the last delete or clear took out, per profile. Kept in memory only: Undo is an offer of the moment, not something stored. */
+    private val undo = HashMap<String, TodoList.Removed>()
+
+    /** [toast]: a message the user must see (the list is full). [changed]: the stored list or the Undo offer is different now. */
+    data class Outcome(val changed: Boolean, val toast: String? = null)
+
+    fun owns(message: String) = message.startsWith(TodoList.PREFIX)
+
+    fun handle(profile: String, allowed: Boolean, message: String, now: Long = System.currentTimeMillis()): Outcome {
+        if (!allowed) return Outcome(false)
+        val op = TodoList.parse(message) ?: return Outcome(false)
+        val had = undo[profile]
+        val r = TodoList.apply(prefs.todo(profile), op, now, had)
+        if (r.changed) prefs.setTodo(profile, r.list)
+        when {
+            r.removed != null -> undo[profile] = r.removed!!
+            op is TodoList.Undo || op is TodoList.Forget -> undo.remove(profile)
+        }
+        return Outcome(r.changed || had != undo[profile], r.message)
+    }
+
+    fun json(profile: String, allowed: Boolean): JSONObject {
+        val list = if (allowed) prefs.todo(profile) else emptyList()
+        return JSONObject().put("available", allowed)
+            .put("items", JSONArray().also { a -> list.forEach { a.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) } })
+            .put("left", TodoList.left(list)).put("max", TodoList.MAX_ITEMS).put("full", list.size >= TodoList.MAX_ITEMS)
+            .put("undo", if (allowed) undo[profile]?.items?.size ?: 0 else 0)
+    }
+
+    companion object { const val STATE_KEY = "todo" }
+}
+
+/**
  * The Customize drawer's native half: colour theme, New Tab backdrop (a gradient, or a picture the user picked, copied into app storage
  * for this profile) and the shortcuts grid. The start page asks through its bridge; this class answers and keeps everything per profile.
  */
@@ -101,8 +150,21 @@ class NewTabController(
     private fun imageFile() = File(dir, "bg_${activeProfile().filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.jpg")
     private fun hex(c: Int) = String.format("#%06x", c and 0xFFFFFF)
 
-    /** The start page's customisable state, as sent with its status message. */
-    fun json(): JSONObject {
+    // ---- To-Do: the profile's list, never for the Guest session or a private tab ([TodoBridge]) ----
+    private val todo by lazy { TodoBridge(data) }
+    /** The open tabs, so a change to the list reaches every open Start Page; set by the composition root. */
+    var openTabs: () -> List<EngineTab> = { emptyList() }
+    private fun todoAllowed(tab: EngineTab?) = TodoList.allowed(guest = activeProfile() == ProfileRepository.GUEST, privateTab = tab?.isPrivate == true)
+    private fun todoMessage(tab: EngineTab, profile: String, message: String) {
+        val out = todo.handle(profile, todoAllowed(tab), message)
+        out.toast?.let { signals.toast(it) }
+        // the asking page always gets an answer (so it can never wait on a refused wish); the others only when something changed
+        val others = if (out.changed) openTabs().filter { it !== tab && it.url == UrlPolicy.BLANK } else emptyList()
+        (others + tab).forEach { t -> t.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", TodoBridge.STATE_KEY).put(TodoBridge.STATE_KEY, todo.json(profile, todoAllowed(t))).toString()) }
+    }
+
+    /** The start page's customisable state, as sent with its status message. [tab] is the page asking: a private tab is told it has no To-Do. */
+    fun json(tab: EngineTab? = null): JSONObject {
         val profile = activeProfile(); val dark = theme.dark
         val base = theme.untinted()
         val o = JSONObject()
@@ -141,6 +203,7 @@ class NewTabController(
             .put("tone", when { kind == NewTabBackground.WALL -> StartLayout.WALLS[wall]; tone != null -> if (tone.light) "l" else "d"; else -> JSONObject.NULL })
             .put("pool", tone?.pool ?: 0.0))
         o.put("start", startJson(profile))
+        o.put(TodoBridge.STATE_KEY, todo.json(profile, todoAllowed(tab)))
         o.put("kbd", hardKeyboard())
         val favs = favorites?.list().orEmpty().take(MAX_FAVORITES)
         o.put("favorites", JSONArray().also { a -> favs.forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
@@ -232,6 +295,7 @@ class NewTabController(
             message.startsWith("widgets:order:") -> data.setWidgets(profile, StartLayout.reorder(data.widgets(profile), message.removePrefix("widgets:order:").take(200).split(',')))
             message.startsWith("bg:wall:") -> data.setWall(profile, message.removePrefix("bg:wall:"))
             message.startsWith("favorite:add:") -> addFavorite(message.removePrefix("favorite:add:"))
+            todo.owns(message) -> { todoMessage(tab, profile, message); return true } // answered with the list alone: nothing else on the page is redrawn
             message == "panel:open" -> { openPanels += tab; return true }
             message == "panel:closed" -> { openPanels -= tab; return true }
             message.startsWith("palette:") -> { palettes.choose(message.removePrefix("palette:")); signals.applyLayout() }
@@ -295,7 +359,7 @@ class NewTabController(
     /** Set by the composition root: builds the full `my` message ([MyState.build]). */
     var myState: () -> JSONObject = { JSONObject().put("type", "my") }
 
-    private fun push(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, json().put("type", "newtab").toString())
+    private fun push(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, json(tab).put("type", "newtab").toString())
 
     private fun shortcut(profile: String, payload: String) {
         val j = try { JSONObject(payload) } catch (_: Exception) { return }

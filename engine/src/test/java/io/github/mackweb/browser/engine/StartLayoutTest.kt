@@ -22,14 +22,26 @@ class StartLayoutTest {
     @Test fun minimalHasNoLineNoLinkNoWidgetAndEverythingTurnsOnRealWidgetsOnly() {
         val min = StartLayout.preset("minimal")!!; val all = StartLayout.preset("everything")!!
         assertFalse(min.line); assertFalse(min.proj); assertTrue(min.on.isEmpty())
-        assertTrue(all.line && all.proj); assertEquals(setOf("shields", "turbo", "clock"), all.on)
+        assertTrue(all.line && all.proj); assertEquals(setOf("shields", "turbo", "todo", "clock"), all.on)
         assertTrue(StartLayout.WIDGETS.containsAll(all.on))
         assertNull(StartLayout.preset("bogus"))
     }
-    @Test fun noToDoWidgetIsOfferedBecauseClassicHasNoTaskStore() {
-        assertEquals(listOf("shields", "turbo", "clock", "share", "proj"), StartLayout.WIDGETS)
-        assertFalse("todo" in StartLayout.WIDGETS)
-        assertTrue(StartLayout.decode("todo:1,shields:1").none { it.id == "todo" })
+    @Test fun theToDoWidgetIsOfferedNowThatClassicHasATaskStore() {
+        assertEquals(listOf("shields", "turbo", "todo", "clock", "share", "proj"), StartLayout.WIDGETS)
+        assertTrue(StartLayout.decode("todo:1,shields:1").first { it.id == "todo" }.on)
+        assertFalse("a new install starts with it off (Balanced has no widgets)", StartLayout.decode(null).first { it.id == "todo" }.on)
+    }
+    @Test fun aShelfSavedBeforeToDoExisted() {
+        // exactly the old Everything preset: it stays Everything, with To-Do after Turbo; the user's order is kept
+        val old = StartLayout.decode("clock:1,shields:1,turbo:1,share:0,proj:0")
+        assertEquals(listOf("clock", "shields", "turbo", "todo", "share", "proj"), old.map { it.id })
+        assertEquals("everything", StartLayout.presetOf("logo", true, true, old))
+        // any other saved shelf: To-Do is added at the end, off, and nothing else moves
+        val custom = StartLayout.decode("clock:1,shields:0,turbo:1,share:0,proj:0")
+        assertEquals(listOf("clock", "shields", "turbo", "share", "proj", "todo"), custom.map { it.id }); assertFalse(custom.last().on)
+        // once To-Do is part of what was saved, its switch is the user's and is never turned back on
+        val off = StartLayout.decode(StartLayout.encode(StartLayout.toggle(old, "todo", false)))
+        assertFalse(off.first { it.id == "todo" }.on); assertEquals("custom", StartLayout.presetOf("logo", true, true, off))
     }
     @Test fun anyLaterChangeReadsAsCustomAndPickingAPresetResetsToIt() {
         var w = StartLayout.decode(null)
@@ -47,20 +59,20 @@ class StartLayoutTest {
     @Test fun widgetOrderAndSwitchesSurviveTheStore() {
         val p = NewTabPrefs(Mem())
         assertEquals(StartLayout.WIDGETS, p.widgets("a").map { it.id }); assertTrue(p.widgets("a").none { it.on })
-        p.setWidgets("a", StartLayout.reorder(StartLayout.toggle(p.widgets("a"), "clock", true), listOf("clock", "proj", "shields", "turbo", "share")))
-        assertEquals(listOf("clock", "proj", "shields", "turbo", "share"), p.widgets("a").map { it.id })
+        p.setWidgets("a", StartLayout.reorder(StartLayout.toggle(p.widgets("a"), "clock", true), listOf("clock", "proj", "shields", "turbo", "share", "todo")))
+        assertEquals(listOf("clock", "proj", "shields", "turbo", "share", "todo"), p.widgets("a").map { it.id })
         assertEquals(listOf("clock"), p.widgets("a").filter { it.on }.map { it.id })
         assertTrue("profiles never share them", p.widgets("b").none { it.on })
     }
     @Test fun aPresetKeepsTheUsersOrder() {
-        val mine = StartLayout.reorder(StartLayout.decode(null), listOf("proj", "clock", "turbo", "share", "shields"))
+        val mine = StartLayout.reorder(StartLayout.decode(null), listOf("proj", "clock", "turbo", "share", "shields", "todo"))
         val out = StartLayout.apply(StartLayout.preset("everything")!!, mine)
-        assertEquals(listOf("proj", "clock", "turbo", "share", "shields"), out.map { it.id })
-        assertEquals(setOf("shields", "turbo", "clock"), out.filter { it.on }.map { it.id }.toSet())
+        assertEquals(listOf("proj", "clock", "turbo", "share", "shields", "todo"), out.map { it.id })
+        assertEquals(setOf("shields", "turbo", "todo", "clock"), out.filter { it.on }.map { it.id }.toSet())
     }
     @Test fun aBadOrderFromThePageCannotLoseOrInventAWidget() {
-        val out = StartLayout.reorder(StartLayout.decode("shields:1"), listOf("clock", "clock", "<script>", "todo"))
-        assertEquals(StartLayout.WIDGETS.toSet(), out.map { it.id }.toSet()); assertEquals(5, out.size)
+        val out = StartLayout.reorder(StartLayout.decode("shields:1"), listOf("clock", "clock", "<script>", "notes"))
+        assertEquals(StartLayout.WIDGETS.toSet(), out.map { it.id }.toSet()); assertEquals(6, out.size)
         assertEquals("clock", out.first().id); assertTrue(out.first { it.id == "shields" }.on)
         assertEquals(StartLayout.WIDGETS.size, StartLayout.decode("shields:1,shields:0,nope:1,,:").size)
     }

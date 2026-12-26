@@ -184,6 +184,7 @@ class BrowserComponent(
     }
     init { newTab.chips = { startChips.stateJson() } }
     init { newTab.tabLayoutNow = { tabBar.decision } }
+    init { newTab.openTabs = { model.tabs } }   // a To-Do change reaches every open Start Page
     private val projectsManager = io.github.mackweb.browser.shields.ProjectsManager.of(context)
     init {
         newTab.projects = { projectsManager.current() }

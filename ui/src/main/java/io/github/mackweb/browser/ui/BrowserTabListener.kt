@@ -133,7 +133,7 @@ class BrowserTabListener(
                     .put("helper", helper)
                     .put("blockedToday", shields.blockedToday())
                     .put("engine", omnibox.engineJson())
-                    .put("newtab", newTab.json())
+                    .put("newtab", newTab.json(tab))
                     .put("bookmarks", JSONArray().also { a -> session.store.bookmarks().take(12).forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
                     .put("icons", favicons.iconsJson(session.store.bookmarks().take(12).mapNotNull { favicons.hostOf(it.url) }))
                     .toString())

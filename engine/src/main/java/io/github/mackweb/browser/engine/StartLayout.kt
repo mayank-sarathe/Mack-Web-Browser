@@ -2,7 +2,7 @@ package io.github.mackweb.browser.engine
 
 /**
  * The Classic Start Page ("Open Sky"): the names of its choices, the widget shelf and the three presets. Pure data, so the page, the
- * store ([NewTabPrefs]) and the tests agree on one list. There is no To-Do widget: Classic has no task store, and a widget is never faked.
+ * store ([NewTabPrefs]) and the tests agree on one list. The To-Do widget draws the profile's real task list ([TodoList]).
  */
 object StartLayout {
     /** What stands at the top of the page. */
@@ -15,7 +15,7 @@ object StartLayout {
     fun defaultWall(dark: Boolean) = if (dark) "dusk" else "dawn"
 
     /** The widget shelf, in its default order. */
-    val WIDGETS = listOf("shields", "turbo", "clock", "share", "proj")
+    val WIDGETS = listOf("shields", "turbo", "todo", "clock", "share", "proj")
     data class Widget(val id: String, val on: Boolean)
 
     /** A preset is a starting point: it sets the top, the status line, the Dynamic Mack link and which widgets are on. */
@@ -23,8 +23,9 @@ object StartLayout {
     val PRESETS = listOf(
         Preset("minimal", "logo", line = false, proj = false, on = emptySet()),
         Preset("balanced", "logo", line = true, proj = true, on = emptySet()),
-        Preset("everything", "logo", line = true, proj = true, on = setOf("shields", "turbo", "clock")),
+        Preset("everything", "logo", line = true, proj = true, on = setOf("shields", "turbo", "todo", "clock")),
     )
+    private val EVERYTHING_BEFORE_TODO = setOf("shields", "turbo", "clock")
     const val DEFAULT_PRESET = "balanced"
     const val CUSTOM = "custom"
     fun preset(id: String): Preset? = PRESETS.firstOrNull { it.id == id }
@@ -53,6 +54,11 @@ object StartLayout {
     fun encode(list: List<Widget>): String = list.filter { it.id in WIDGETS }.distinctBy { it.id }.joinToString(",") { it.id + ":" + if (it.on) 1 else 0 }
     fun decode(s: String?): List<Widget> {
         val got = s.orEmpty().split(',').mapNotNull { part -> part.split(':').takeIf { it.size == 2 && it[0] in WIDGETS }?.let { Widget(it[0], it[1] == "1") } }.distinctBy { it.id }
+        // A shelf saved before To-Do existed that is exactly the old Everything preset stays Everything: To-Do joins it, after Turbo as in the default order.
+        if (got.isNotEmpty() && got.none { it.id == "todo" } && got.filter { it.on }.map { it.id }.toSet() == EVERYTHING_BEFORE_TODO) {
+            val at = got.indexOfFirst { it.id == "turbo" } + 1
+            return got.toMutableList().apply { add(at, Widget("todo", true)) } + WIDGETS.filter { id -> id != "todo" && got.none { it.id == id } }.map { Widget(it, false) }
+        }
         return got + WIDGETS.filter { id -> got.none { it.id == id } }.map { Widget(it, false) }
     }
 }

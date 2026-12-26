@@ -42,16 +42,31 @@ class NewTabPrefs(private val kv: KeyValue) {
     private fun key(profile: String, what: String) = "nt_${what}_$profile"
 
     /** Removes every appearance and shortcut key of [profile] (used when the profile is deleted). */
-    fun forget(profile: String) { listOf("palette", "bg", "grad", "shortcuts", "shortcut_times", "shortcut_tombs", "wall", "tone", "head", "row", "tab", "widgets").forEach { kv.put(key(profile, it), null) } }
+    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "head", "row", "tab", "widgets").forEach { kv.put(key(profile, it), null) } }
 
     fun palette(profile: String): Palette = Palettes.byId(kv.get(key(profile, "palette")))
     fun setPalette(profile: String, id: String) = kv.put(key(profile, "palette"), Palettes.byId(id).id)
 
     fun background(profile: String): NewTabBackground = NewTabBackground.entries.firstOrNull { it.name == kv.get(key(profile, "bg")) } ?: NewTabBackground.CLEAN
-    fun setBackground(profile: String, b: NewTabBackground) = kv.put(key(profile, "bg"), b.name)
+    /** Every backdrop picked from now on is stamped ([BG_STAMP]), so it can be told from one stored before the wallpapers existed. */
+    fun setBackground(profile: String, b: NewTabBackground) { kv.put(key(profile, "bg"), b.name); kv.put(key(profile, "bgv"), BG_STAMP) }
 
-    /** False until the user picks a backdrop: the Classic page then shows its default wallpaper for the theme. */
-    fun backgroundChosen(profile: String): Boolean = kv.get(key(profile, "bg")) != null
+    /**
+     * False until the user picks a backdrop: the Classic page then shows its default wallpaper for the theme.
+     *
+     * The rule for someone upgrading from the page that had no wallpapers (only Clean, Gradient and a picture):
+     * - nothing stored: never chose, so the wallpaper shows;
+     * - Gradient with the first swatch, stored before the wallpapers existed: that is what one tap on "Gradient" gave by itself, no colour
+     *   was ever picked, and at the time there was no wallpaper to prefer. It is not counted as a choice, so the wallpaper shows. The
+     *   stored value is left alone and Gradient is still one tap away in Customize;
+     * - Clean, a Gradient swatch the user picked (2 to 6), or their own picture: a deliberate choice, kept;
+     * - anything picked after the wallpapers arrived (stamped), the first Gradient swatch included: kept.
+     */
+    fun backgroundChosen(profile: String): Boolean {
+        val bg = kv.get(key(profile, "bg")) ?: return false
+        val stamped = kv.get(key(profile, "bgv")) != null
+        return stamped || !(bg == NewTabBackground.GRADIENT.name && gradient(profile) == 0)
+    }
     /** The built-in wallpaper's name, or "" for the default of the current theme. */
     fun wall(profile: String): String = kv.get(key(profile, "wall")).orEmpty().takeIf { it in StartLayout.WALLS }.orEmpty()
     fun setWall(profile: String, name: String) { if (name in StartLayout.WALLS) { kv.put(key(profile, "wall"), name); setBackground(profile, NewTabBackground.WALL) } }
@@ -70,6 +85,10 @@ class NewTabPrefs(private val kv: KeyValue) {
     /** Every widget in the user's order, each on or off. Unknown names are dropped and new ones are added at the end, off. */
     fun widgets(profile: String): List<StartLayout.Widget> = StartLayout.decode(kv.get(key(profile, "widgets")))
     fun setWidgets(profile: String, list: List<StartLayout.Widget>) = kv.put(key(profile, "widgets"), StartLayout.encode(list))
+
+    // ---- To-Do: the profile's task list ([TodoList] holds the rules). Dropped with the profile; never written for Guest or a private tab. ----
+    fun todo(profile: String): List<TodoList.Item> = TodoList.decode(kv.get(key(profile, "todo")))
+    fun setTodo(profile: String, list: List<TodoList.Item>) = kv.put(key(profile, "todo"), TodoList.encode(list).ifEmpty { null })
 
     /** Which of the built-in gradients, 0-based. */
     fun gradient(profile: String): Int = kv.get(key(profile, "grad"))?.toIntOrNull()?.coerceIn(0, GRADIENTS - 1) ?: 0
@@ -107,6 +126,8 @@ class NewTabPrefs(private val kv: KeyValue) {
 
     companion object {
         const val GRADIENTS = 6
+        /** The mark on a backdrop picked since the built-in wallpapers exist. */
+        const val BG_STAMP = "2"
         const val MAX_SHORTCUTS = 24
         private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ').trim()
         fun encode(list: List<Shortcut>): String = list.take(MAX_SHORTCUTS).joinToString("\n") { clean(it.name) + "\t" + clean(it.url) }

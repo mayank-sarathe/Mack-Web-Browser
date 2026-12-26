@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meetings home</title>
+<title>New Tab</title>
 <style>
   /* Mack Classic "Open Sky": the wallpaper is the page; one centred column (logo, search, one shortcut row, one quiet status line); two corner pills.
      Every text and control sits on its own plate, so the picture is never dimmed as a whole. Light is the default, :root.dk is Dark. No remote assets. */
@@ -123,6 +123,25 @@
   .w-proj .who{display:flex;align-items:center;gap:10px;margin-top:10px;min-width:0}
   .w-proj .who img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
   .w-proj .who b{display:block;font-weight:600}
+  /* To-Do widget: the plate itself opens the list; the tick and the quick-add row sit above it, each a 48 dp target of its own */
+  .w-todo{padding:0}
+  .w-todo .open{position:absolute;inset:0;border-radius:20px;text-align:left;padding:12px 14px;display:flex;flex-direction:column;color:inherit;min-width:0}
+  .w-todo .open:hover{background:var(--hover)}
+  .w-todo .nx{display:block;margin:10px 0 0 34px;font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .w-todo .nx.none{margin-left:0;font-size:13px;font-weight:400;color:var(--mute)}
+  .w-todo h3 svg{color:var(--acc)}
+  .ck{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:14px}
+  .ck i{width:22px;height:22px;border-radius:7px;border:2px solid var(--strong);display:flex;align-items:center;justify-content:center;color:var(--onacc,#fff)}
+  .ck i svg{width:16px;height:16px;stroke-width:2.6;opacity:0}
+  .ck[aria-checked=true] i{background:var(--acc);border-color:var(--acc)} .ck[aria-checked=true] i svg{opacity:1}
+  .ck:hover i{border-color:var(--acc)}
+  .w-todo .ck{position:absolute;left:1px;top:24px}
+  .qa{position:absolute;left:14px;right:2px;bottom:0;height:48px;display:flex;align-items:center;margin:0}
+  .qa input{flex:1;min-width:0;height:34px;border-radius:10px;border:1px solid var(--strong);background:transparent;color:var(--ink);padding:0 10px;font-size:14px;outline:none}
+  .qa input::placeholder,.tdadd input::placeholder{color:var(--mute);opacity:1}
+  .qa input:focus,.tdadd input:focus,.td input:focus{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+  .qb{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:14px;color:var(--ink)}
+  .qb:hover{background:var(--hover)} .qb:disabled,.qa input:disabled,.tdadd input:disabled,.tdadd .btn:disabled{opacity:.45;cursor:default}
 
   /* corner pills */
   .corner{position:absolute;bottom:16px;height:40px;border-radius:20px;padding:0 16px 0 12px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink)}
@@ -146,6 +165,7 @@
   :root[data-form=phone] #clock b{font-size:60px;line-height:64px}
   :root[data-form=phone] #shelf{order:0;margin:0 0 12px;gap:10px;max-width:none;justify-content:flex-start}
   :root[data-form=phone] .wg{flex:0 0 calc(50% - 5px);height:112px;padding:10px 12px}
+  :root[data-form=phone] .w-todo .open{padding:10px 12px} :root[data-form=phone] .w-todo .ck{left:-1px;top:22px}
   :root[data-form=phone] .w-shields .rowx{gap:6px} :root[data-form=phone] .bars{gap:3px} :root[data-form=phone] .bars i{width:4px}
   :root[data-form=phone] form.search{order:1;height:52px;margin-bottom:10px;max-width:none}
   :root[data-form=phone] #rowwrap{order:2;max-width:none}
@@ -244,6 +264,25 @@
   .steps{margin:0;padding:12px 14px 12px 34px;font-size:13px;line-height:20px;color:var(--ink)}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;margin-right:-2px}
   .s-untrusted .dot{background:var(--warn)} .s-missing .dot{background:var(--acc)} .s-off .dot{background:var(--warn)}
+  /* To-Do: the full list. Add, tick, tap a task to edit it in place, delete (with Undo), reorder with buttons, clear the completed ones. */
+  .tdadd{display:flex;gap:8px;margin-top:12px}
+  .tdadd input,.td input{flex:1;min-width:0;height:48px;border-radius:12px;border:1px solid var(--strong);background:var(--surface);color:var(--ink);padding:0 14px;font-size:16px;outline:none}
+  .tdacts{display:flex;gap:2px;margin:-7px -4px -7px 0}
+  .tlink{height:32px;padding:0 10px;border-radius:10px;font-size:13px;font-weight:600;color:var(--ink);position:relative;white-space:nowrap}
+  .tlink::before{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px}
+  .tlink:hover{background:var(--hover)} .tlink[aria-pressed=true]{background:var(--sel)}
+  .td{min-height:56px;display:flex;align-items:center;padding:4px 2px}
+  .td+.td{border-top:1px solid var(--line)}
+  .td .tx{flex:1;min-width:0;min-height:48px;text-align:left;padding:6px;font-size:14px;line-height:20px;font-weight:600;overflow-wrap:anywhere;border-radius:10px;display:flex;align-items:center}
+  button.tx:hover{background:var(--hover)}
+  .td.done .tx{color:var(--mute);text-decoration:line-through;font-weight:400}
+  .td.sort .tx{padding-left:14px} .td.ed{padding-left:8px;gap:2px}
+  .tdempty{padding:26px 16px 28px;text-align:center;color:var(--mute);font-size:13px;line-height:18px;background:var(--pill);border-radius:16px;margin-top:18px}
+  .tdempty svg.i{width:30px;height:30px;margin:0 auto 10px;display:block;color:var(--strong)}
+  .tdempty b{display:block;color:var(--ink);font-size:15px;line-height:22px;font-weight:600}
+  .tdundo{flex:none;display:flex;align-items:center;gap:8px;min-height:60px;padding:6px 12px 6px 20px;border-top:1px solid var(--line);font-size:13px;line-height:18px;font-weight:600}
+  .tdundo span{flex:1;min-width:0}
+  .sw:disabled{opacity:.4;cursor:default}
   /* "More from Dynamic Mack": the developer's own projects, in the same panel shell. Bundled art only (inline SVG): nothing is fetched until a button is tapped. */
   .pwrap .plead{margin:14px 4px 4px;font-size:13px;line-height:18px;color:var(--mute)}
   .pj{padding:14px;margin-top:10px;border-radius:16px;background:var(--pill)}
@@ -450,6 +489,20 @@
   </div>
 </aside>
 
+<!-- To-Do: this profile's task list, kept by the browser (never in a Guest session or a private tab). Drawn only from the state the app sends. -->
+<aside id="todo" class="panel" role="dialog" aria-modal="true" aria-labelledby="h-todo" aria-hidden="true">
+  <header><h2 id="h-todo">To-Do</h2><button type="button" class="x" aria-label="Close To-Do" data-close></button></header>
+  <div class="body">
+    <form class="tdadd" id="td-form"><input id="td-in" type="text" placeholder="Add a task" aria-label="Add a task" maxlength="200" autocomplete="off" enterkeyhint="done"><button type="submit" class="btn pri" id="td-add">Add</button></form>
+    <p class="fine" id="td-note" role="status" hidden></p>
+    <h4 id="td-head" hidden><span id="td-count"></span><span class="tdacts"><button type="button" class="tlink" id="td-clear">Clear completed</button><button type="button" class="tlink" id="td-sort" aria-pressed="false">Reorder</button></span></h4>
+    <div class="rows" id="td-list" role="list" aria-label="Tasks" hidden></div>
+    <div class="tdempty" id="td-empty" hidden><b>Nothing to do</b>Add a task above. Your list is kept on this device, for this profile only.</div>
+    <p class="fine" id="td-two">This is the Classic Start Page's list. The Material You Start Page keeps a separate one.</p>
+  </div>
+  <div class="tdundo" id="td-undo" role="status" hidden><span id="td-undo-t"></span><button type="button" class="btn" id="td-undo-b">Undo</button></div>
+</aside>
+
 <!-- Add a favorite: saved as a real bookmark of this profile. -->
 <aside id="favadd" class="panel dlg" role="dialog" aria-modal="true" aria-labelledby="h-fav" aria-hidden="true">
   <header><h2 id="h-fav">Add a favorite</h2><button type="button" class="x" aria-label="Close Add a favorite" data-close></button></header>
@@ -473,7 +526,8 @@
     share:'<rect x="3" y="4.500" width="18" height="12" rx="2"/><path d="M12 13.500V8M9.500 10.200L12 7.800l2.500 2.400M8 20h8"/>',
     heart:'<path d="M12 20s-7-4.400-7-9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7 2.400C19 15.600 12 20 12 20z"/>',
     close:'<path d="M6 6l12 12M18 6L6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>', chev:'<path d="M9 6l6 6-6 6"/>', up:'<path d="M6 14l6-6 6 6"/>', down:'<path d="M6 10l6 6 6-6"/>',
-    back:'<path d="M19 12H5M11 6l-6 6 6 6"/>', clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
+    back:'<path d="M19 12H5M11 6l-6 6 6 6"/>', check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>', trash:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/>',
+    todo:'<path d="M10 7h10M10 12h10M10 17h10M4 7l1.200 1.200L7.200 6M4 12l1.200 1.200 2-2.200M4 17l1.200 1.200 2-2.200"/>', clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
     image:'<rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 4 3 3-2.500 4 3.500"/>',
     globe:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.600 2.400 3.900 5.200 3.900 8.500s-1.300 6.100-3.900 8.500c-2.600-2.400-3.900-5.200-3.900-8.500S9.400 5.900 12 3.500z"/>',
     box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
@@ -538,8 +592,9 @@
   };
   var WALL_ORDER=['clean','gradient','dusk','ribbon','aurora','dawn','tide','image'], WALL_NAME={clean:'Clean',gradient:'Gradient',image:'Your picture'};
   var GRADS={l:[['#e6efff','#f7e8f6'],['#e3f6ee','#e8f0ff'],['#fff0e0','#ffe4ec'],['#ece8ff','#dff3ff'],['#eef1f6','#dfe6f1'],['#fff7d9','#e6f6e9']],d:[['#17213d','#2a1b36'],['#112a22','#172238'],['#33200f','#341826'],['#241d44','#14283a'],['#1c2129','#262e3b'],['#2e2a10','#14281c']]};
-  /* the widget shelf: the same names as StartLayout.WIDGETS. A task-list widget is left out on purpose: Classic has no task store, and a widget is never faked. */
+  /* the widget shelf: the same names as StartLayout.WIDGETS. To-Do draws the profile's real task list, kept by the browser (n.todo). */
   var WDEF={ shields:{name:'Shields',desc:'Blocked today',icon:'shield'}, turbo:{name:'Turbo downloads',desc:'Connections per file',icon:'turbo'},
+    todo:{name:'To-Do',desc:'Your next task',icon:'todo'},
     clock:{name:'Clock',desc:'Time and date',icon:'clock'}, share:{name:'Screen sharing',desc:'No app needed',icon:'share'}, proj:{name:'Dynamic Mack',desc:'More projects',icon:'heart'} };
 
   /* ---------- state: everything drawn comes from the last payload (NT); a part is redrawn only when what it shows changed, so a push never flickers ---------- */
@@ -548,7 +603,9 @@
   // A rebuilt control keeps the keyboard focus: the focused element's data-fk names its replacement.
   function keepFocus(fn){ var a=document.activeElement, k=a&&a.getAttribute&&a.getAttribute('data-fk'); fn();
     if(k&&!document.body.contains(a)){ var e=document.querySelector('[data-fk="'+k+'"]'); if(e&&!e.disabled) e.focus({preventScroll:true}) } }
-  function wOn(n){ var o={}; ((n.start||{}).widgets||[]).forEach(function(w){ if(w.on&&WDEF[w.id]&&(w.id!=='proj'||n.projects!==false)) o[w.id]=true }); return o }
+  function td(n){ return (n&&n.todo)||{} }
+  function tdOk(n){ return td(n).available===true }   // false in a Guest session and in a private tab: no list is kept there, so no widget is shown
+  function wOn(n){ var o={}; ((n.start||{}).widgets||[]).forEach(function(w){ if(w.on&&WDEF[w.id]&&(w.id!=='proj'||n.projects!==false)&&(w.id!=='todo'||tdOk(n))) o[w.id]=true }); return o }
   function wOrder(n){ return ((n.start||{}).widgets||[]).map(function(w){return w.id}).filter(function(k){return WDEF[k]}) }
   function busyAt(){ return (FORM==='phone'&&window.innerHeight<700)?2:4 }
 
@@ -566,16 +623,19 @@
   $('q').addEventListener('input',goDraw); $('q').addEventListener('paste',function(){setTimeout(goDraw,0)});
 
   /* ---------- panels: one open at a time. Close button, a tap outside, Escape, and Android Back (the app sends {type:'back'}) ---------- */
-  var PANELS={cust:'drawer',today:'today',proj:'pside',fav:'favadd'}, openName=null, opener=null;
-  function openPanel(n,section,still){ var p=$(PANELS[n]); if(!p) return;
+  var PANELS={cust:'drawer',today:'today',proj:'pside',todo:'todo',fav:'favadd'}, openName=null, opener=null;
+  function openPanel(n,section,still){ var p=$(PANELS[n]); if(!p||(n==='todo'&&!tdOk(NT))) return;
     if(openName!==n){ if(openName) closePanel(true); else opener=document.activeElement;
       openName=n; p.classList.toggle('still',!!still); p.classList.add('on'); p.setAttribute('aria-hidden','false');
       $('scrim').classList.add('on'); $('scrim').classList.toggle('dim',n==='fav'); R.classList.toggle('shift',n==='cust');
       try{sessionStorage.setItem('mdxpanel',n==='fav'?'':n)}catch(x){} send('panel:open'); dlWatch();
-      (n==='fav'?$('fav-u'):p.querySelector('.x')).focus({preventScroll:true}) }
+      // the caret goes straight into a field only where that is what the panel is for; To-Do does it with a hardware keyboard (on touch it would raise the soft keyboard over the list)
+      (n==='fav'?$('fav-u'):(n==='todo'&&NT.kbd&&!$('td-in').disabled)?$('td-in'):p.querySelector('.x')).focus({preventScroll:true}) }
     var s=section&&$(section); if(s&&s.scrollIntoView) s.scrollIntoView({block:'start'}); else if(!section) p.querySelector('.body').scrollTop=0 }
   function closePanel(keep){ if(!openName) return; var p=$(PANELS[openName]); p.classList.remove('on'); p.setAttribute('aria-hidden','true'); p.style.transform='';
-    if(openName==='proj'){ $('pdetail').hidden=true; $('pcard').hidden=false } openName=null; if(keep) return;
+    if(openName==='proj'){ $('pdetail').hidden=true; $('pcard').hidden=false }
+    if(openName==='todo'){ TDED=null; TDSORT=false; if(NT) todoDraw(NT) }   // an unfinished edit is dropped, never saved by accident
+    openName=null; if(keep) return;
     $('scrim').classList.remove('on'); R.classList.remove('shift'); try{sessionStorage.setItem('mdxpanel','')}catch(x){} send('panel:closed'); dlWatch();
     if(opener&&opener.focus&&document.body.contains(opener)) opener.focus({preventScroll:true}); opener=null }
   $('scrim').onclick=function(){ closePanel() };
@@ -635,7 +695,8 @@
     var rest=PJ.filter(function(o){ return o.id!==p.id });
     if(rest.length){ side.appendChild(el('h4',null,'Other projects')); var os=el('div','others'); rest.forEach(function(o){ var bt=el('button','btn',o.name); bt.type='button'; bt.onclick=function(){ pside(o.id) }; os.appendChild(bt) }); side.appendChild(os) }
     list.hidden=true; side.hidden=false; if(openName!=='proj') openPanel('proj'); $('pside').querySelector('.body').scrollTop=0; back.focus({preventScroll:true}) }
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&openName){ e.preventDefault(); closePanel(); return }
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&openName==='todo'&&TDED){ e.preventDefault(); tdCancel(); return }   // Escape leaves the edit first, the panel second
+    if(e.key==='Escape'&&openName){ e.preventDefault(); closePanel(); return }
     if(e.key==='Tab'&&openName){ var f=Array.prototype.filter.call($(PANELS[openName]).querySelectorAll('button:not([disabled]),input,a[href]'),function(x){ return x.offsetParent!==null }); if(!f.length) return; var a=f[0], z=f[f.length-1];
       if(e.shiftKey&&document.activeElement===a){ e.preventDefault(); z.focus() } else if(!e.shiftKey&&document.activeElement===z){ e.preventDefault(); a.focus() } }
     if(e.key==='/'&&!openName&&document.activeElement.tagName!=='INPUT'){ e.preventDefault(); $('q').focus() } });
@@ -725,11 +786,10 @@
   function drawClock(){ var t=now(); $('ck-t').textContent=t[0]; $('ck-d').textContent=t[1];
     var c=document.querySelector('[data-clock]'); if(c) c.textContent=t[0]; c=document.querySelector('[data-date]'); if(c) c.textContent=t[2] }
   function wHead(icon,txt){ var h=el('h3'); h.appendChild(I(icon)); h.appendChild(el('span',null,txt)); return h }
-  function drawShelf(n){ var sh=$('shelf'), on=wOn(n), list=wOrder(n).filter(function(k){ return on[k] }), p=n.privacy||{}, t=n.turbo||{}, vis=p.visible!==false, days=(p.days||[]).length>=2?p.days:[];
-    if(list.length>=3) R.setAttribute('data-busy','1'); else R.removeAttribute('data-busy');
-    var names=(n.projectList||[]).map(function(x){ return x.name }).slice(0,3).join(', ');
-    if(!changed('shelf',JSON.stringify([FORM,list,vis,on.shields&&[p.today,p.all,p.protected,days],on.turbo&&[t.threads,t.mode,t.speedup],on.proj&&names]))) return;
-    keepFocus(function(){ sh.textContent=''; list.forEach(function(k){ var w, x, r;
+  // The shelf keeps one node per widget and rebuilds a widget only when what it shows changed: a new Shields count never touches the others,
+  // so nothing flickers and a task being typed is never lost. The To-Do widget is built once and then only filled in.
+  var WN={};
+  function wBuild(k,n,v){ var w, x, r, p=n.privacy||{}, t=n.turbo||{}, vis=v.vis, days=v.days;
       if(k==='shields'){ w=el('button','wg plate w-shields'); w.type='button'; w.appendChild(wHead('shield',p.protected===false?'Shields \u00b7 off for now':'Shields'));
         r=el('div','rowx'); x=el('div'); x.appendChild(el('div','big',vis?fmtN(p.today||0):DOTS)); x.appendChild(el('div','cap','blocked today')); r.appendChild(x); if(days.length) r.appendChild(barsNode(days)); w.appendChild(r);
         w.appendChild(el('div','grow')); w.appendChild(el('div','cap',days.length?'Bars: last '+days.length+' days':(vis?fmtN(p.all||0):DOTS)+' blocked all-time'));
@@ -742,9 +802,78 @@
         w.appendChild(el('div','grow')); w.appendChild(el('span','linkish','How it works')); w.setAttribute('aria-label','Screen sharing, no app needed. How it works'); w.onclick=function(){ openPanel('today','t-sc') } }
       else if(k==='clock'){ w=el('div','wg plate w-clock'); x=wHead('clock',''); x.lastChild.setAttribute('data-date',''); w.appendChild(x); x=el('div','big'); x.setAttribute('data-clock',''); w.appendChild(x) }
       else if(k==='proj'){ w=el('button','wg plate w-proj'); w.type='button'; w.appendChild(wHead('heart','Dynamic Mack')); r=el('div','who'); var face=document.querySelector('.pdev img.face');
-        if(face){ var im=document.createElement('img'); im.alt=''; im.src=face.src; r.appendChild(im) } x=el('div'); x.style.minWidth='0'; x.appendChild(el('b',null,'More projects')); if(names) x.appendChild(el('div','cap',names)); r.appendChild(x); w.appendChild(r);
+        if(face){ var im=document.createElement('img'); im.alt=''; im.src=face.src; r.appendChild(im) } x=el('div'); x.style.minWidth='0'; x.appendChild(el('b',null,'More projects')); if(v.names) x.appendChild(el('div','cap',v.names)); r.appendChild(x); w.appendChild(r);
         w.setAttribute('aria-label','More from Dynamic Mack: the developer\u2019s other projects'); w.onclick=function(){ openPanel('proj') } }
-      if(w){ w.setAttribute('data-fk','wg'+k); sh.appendChild(w) } }) }); drawClock() }
+      else if(k==='todo') w=todoBuild();
+      return w }
+  function drawShelf(n){ var sh=$('shelf'), on=wOn(n), list=wOrder(n).filter(function(k){ return on[k] }), p=n.privacy||{}, t=n.turbo||{}, vis=p.visible!==false, days=(p.days||[]).length>=2?p.days:[];
+    if(list.length>=3) R.setAttribute('data-busy','1'); else R.removeAttribute('data-busy');
+    var v={vis:vis,days:days,names:(n.projectList||[]).map(function(x){ return x.name }).slice(0,3).join(', ')};
+    var sig={shields:[vis,p.today,p.all,p.protected,days],turbo:[t.threads,t.mode,t.pill,t.speedup,t.choices],share:0,clock:0,proj:v.names,todo:0};
+    keepFocus(function(){
+      Object.keys(WN).forEach(function(k){ if(!on[k]){ if(WN[k].node.parentNode===sh) sh.removeChild(WN[k].node); delete WN[k] } });
+      list.forEach(function(k,i){ var s=FORM+JSON.stringify(sig[k]), cur=WN[k], w=cur&&cur.node;
+        if(!cur||cur.sig!==s){ w=wBuild(k,n,v); if(!w) return; w.setAttribute('data-fk','wg'+k); if(cur&&cur.node.parentNode===sh) sh.replaceChild(w,cur.node); WN[k]={node:w,sig:s} }
+        if(sh.children[i]!==w) sh.insertBefore(w,sh.children[i]||null) }) });
+    todoFill(n); drawClock() }
+
+  /* ---------- To-Do: the profile's task list. The page only draws n.todo and sends a wish (todo:add:, todo:done:, ...); the browser checks and stores it,
+     then sends the list back to every open Start Page. Task text always goes in with textContent, never as HTML. ---------- */
+  function ckBtn(done){ var c=el('button','ck'), i=el('i'); c.type='button'; c.setAttribute('role','checkbox'); c.setAttribute('aria-checked',!!done); i.appendChild(I('check')); c.appendChild(i); return c }
+  function icBtn(cls,icon,label,fk){ var x=el('button',cls); x.type='button'; x.appendChild(I(icon)); x.setAttribute('aria-label',label); x.setAttribute('data-fk',fk); return x }
+  // The shelf widget: the next open task with its tick; on a tablet a quick-add field as well. A phone slot is too small for a field, so the plate opens the list (as Turbo does).
+  function todoBuild(){ var w=el('div','wg plate w-todo'), o=el('button','open'), c=ckBtn(false); o.type='button'; o.setAttribute('data-fk','tdopen');
+    o.appendChild(wHead('todo','To-Do')); o.appendChild(el('span','nx')); o.onclick=function(){ openPanel('todo') }; w.appendChild(o); c.setAttribute('data-fk','tdnext'); w.appendChild(c);
+    if(FORM==='phone'){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }
+    else { var f=el('form','qa'), q=document.createElement('input'), a=icBtn('qb','plus','Add the task','tdqb'); a.type='submit'; q.type='text'; q.maxLength=200; q.autocomplete='off'; q.setAttribute('enterkeyhint','done'); q.setAttribute('aria-label','Add a task'); q.setAttribute('data-fk','tdq');
+      f.appendChild(q); f.appendChild(a); f.onclick=function(e){ if(e.target===f) q.focus() };
+      f.addEventListener('submit',function(e){ e.preventDefault(); var val=q.value.trim(); if(val){ send('todo:add:'+val); q.value='' } q.focus() }); w.appendChild(f) }
+    return w }
+  function todoFill(n){ var w=WN.todo&&WN.todo.node; if(!w) return; var t=td(n), items=t.items||[], open=items.filter(function(x){ return !x.done }), nx=open[0], tx=w.querySelector('.nx'), c=w.querySelector('.ck'), q=w.querySelector('.qa input');
+    w.querySelector('h3 span').textContent='To-Do'+(open.length?' \u00b7 '+open.length+' left':'');
+    tx.textContent=nx?nx.text:(items.length?'All done':'Nothing to do yet'); tx.classList.toggle('none',!nx);
+    c.hidden=!nx; if(nx){ c.setAttribute('aria-label','Mark done: '+nx.text); c.onclick=function(){ send('todo:done:'+nx.id+':1') } }
+    w.querySelector('.open').setAttribute('aria-label','To-Do: '+(items.length?open.length+' left':'no tasks yet')+(nx?'. Next: '+nx.text:'')+'. Open the list');
+    if(q){ q.disabled=!!t.full; q.placeholder=t.full?'List is full':'Add a task'; w.querySelector('.qb').disabled=!!t.full } }
+  // The panel. TDED: the task being edited in place ({id, v}); TDSORT: reorder mode (up and down buttons instead of tick and delete); TDFOCUS: where the keyboard focus goes once the answer is drawn.
+  var TDED=null, TDSORT=false, TDFOCUS=null, TDT=null;
+  function tdEdit(x){ if(TDED) tdSave(true); TDED={id:x.id,v:x.text,was:x.text}; todoDraw(NT); var i=document.querySelector('[data-fk="te'+x.id+'"]'); if(i){ i.focus({preventScroll:true}); i.select() } }
+  function tdSave(quiet){ var e=TDED; if(!e) return; TDED=null; var val=e.v.trim(); if(val&&val!==e.was) send('todo:edit:'+e.id+':'+val); if(!quiet){ TDFOCUS='tx'+e.id; todoDraw(NT) } }   // emptied: the old text stays
+  function tdCancel(){ var e=TDED; if(!e) return; TDED=null; TDFOCUS='tx'+e.id; todoDraw(NT) }
+  function todoDraw(n){ var t=td(n), ok=t.available===true, items=t.items||[], left=items.filter(function(x){ return !x.done }).length, done=items.length-left, full=!!t.full;
+    if(!ok&&openName==='todo'){ closePanel(); return }
+    $('td-in').disabled=!ok||full; $('td-add').disabled=!ok||full; $('td-in').placeholder=full?'List is full':'Add a task';
+    $('td-note').hidden=!full; $('td-note').textContent=full?'The list is full ('+(t.max||items.length)+' tasks). Complete or delete one to add more.':'';
+    if(items.length<2) TDSORT=false; if(TDED&&(TDSORT||!items.some(function(x){ return x.id===TDED.id }))) TDED=null;
+    $('td-head').hidden=!items.length; $('td-list').hidden=!items.length; $('td-empty').hidden=!!items.length||!ok;
+    $('td-count').textContent=(left?left+' left':'All done')+(done&&left?' \u00b7 '+done+' done':'');
+    $('td-sort').hidden=items.length<2; $('td-sort').setAttribute('aria-pressed',TDSORT); $('td-sort').textContent=TDSORT?'Done reordering':'Reorder'; $('td-sort').setAttribute('aria-label',TDSORT?'Finish reordering':'Reorder the tasks');
+    $('td-clear').hidden=!done||TDSORT;
+    if(changed('tdlist',JSON.stringify([items,TDSORT,TDED&&TDED.id]))) keepFocus(function(){ var L=$('td-list'); L.textContent='';
+      items.forEach(function(x,i){ var r=el('div','td'+(x.done?' done':'')), a, z; r.setAttribute('role','listitem');
+        if(TDED&&TDED.id===x.id){ r.className='td ed'; var inp=document.createElement('input'); inp.type='text'; inp.value=TDED.v; inp.maxLength=200; inp.autocomplete='off'; inp.setAttribute('enterkeyhint','done'); inp.setAttribute('aria-label','Edit the task'); inp.setAttribute('data-fk','te'+x.id);
+          inp.oninput=function(){ if(TDED) TDED.v=inp.value };
+          inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); tdSave() } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); tdCancel() } };
+          a=icBtn('mv','check','Save the task','ts'+x.id); a.onclick=function(){ tdSave() }; z=icBtn('mv','close','Cancel the edit','tn'+x.id); z.onclick=tdCancel; r.appendChild(inp); r.appendChild(a); r.appendChild(z) }
+        else if(TDSORT){ r.className+=' sort'; r.appendChild(el('div','tx',x.text));
+          a=icBtn('mv','up','Move up: '+x.text,'tu'+x.id); a.disabled=i===0; z=icBtn('mv','down','Move down: '+x.text,'tw'+x.id); z.disabled=i===items.length-1;
+          var mv=function(to,fk){ var o=items.map(function(y){ return y.id }); o.splice(to,0,o.splice(i,1)[0]); TDFOCUS=fk+x.id; send('todo:order:'+o.join(',')) };
+          a.onclick=function(){ mv(i-1,'tu') }; z.onclick=function(){ mv(i+1,'tw') }; r.appendChild(a); r.appendChild(z) }
+        else { a=ckBtn(x.done); a.setAttribute('aria-label',(x.done?'Mark not done: ':'Mark done: ')+x.text); a.setAttribute('data-fk','tc'+x.id); a.onclick=function(){ send('todo:done:'+x.id+':'+(x.done?0:1)) };
+          var b2=el('button','tx',x.text); b2.type='button'; b2.setAttribute('aria-label','Edit: '+x.text); b2.setAttribute('data-fk','tx'+x.id); b2.onclick=function(){ tdEdit(x) };
+          z=icBtn('mv','trash','Delete: '+x.text,'tdl'+x.id); z.onclick=function(){ TDFOCUS='undo'; send('todo:del:'+x.id) }; r.appendChild(a); r.appendChild(b2); r.appendChild(z) }
+        L.appendChild(r) }) });
+    // Undo: offered for a few seconds after a delete or a clear. The offer is the browser's (t.undo), so it shows wherever the list is open.
+    var cnt=ok?(t.undo||0):0; $('td-undo').hidden=!cnt; if(cnt) $('td-undo-t').textContent=cnt===1?'Task deleted':cnt+' completed tasks cleared';
+    if(changed('tdundo',cnt+'|'+items.length)){ clearTimeout(TDT); if(cnt) TDT=setTimeout(function(){ send('todo:forget') },8000) }
+    if(TDFOCUS&&openName==='todo'){ var f=TDFOCUS==='undo'?(cnt?$('td-undo-b'):null):document.querySelector('[data-fk="'+TDFOCUS+'"]');
+      if(f&&f.disabled) f=document.querySelector('[data-fk="'+(TDFOCUS.slice(0,2)==='tu'?'tw':'tu')+TDFOCUS.slice(2)+'"]');
+      if(f){ if(document.activeElement!==f) f.focus({preventScroll:true}); TDFOCUS=null } } }
+  $('td-form').addEventListener('submit',function(e){ e.preventDefault(); var q=$('td-in'), val=q.value.trim(); if(val){ send('todo:add:'+val); q.value='' } q.focus() });
+  $('td-sort').onclick=function(){ TDSORT=!TDSORT; TDED=null; todoDraw(NT) };
+  $('td-clear').onclick=function(){ TDFOCUS='undo'; send('todo:clear') };
+  $('td-undo-b').onclick=function(){ send('todo:undo'); $('todo').querySelector('.x').focus({preventScroll:true}) };
+  $('td-empty').insertBefore(I('todo'),$('td-empty').firstChild);
 
   /* ---------- wallpaper: Clean, Gradient, five built-in, the user's picture. Plates carry the text; the picture itself is never dimmed. ---------- */
   function drawWall(bg,dark){ var kind=bg.kind||'CLEAN', L=$('bgl'), img=kind==='IMAGE'&&bg.image, wall=kind==='WALL'&&WALLS[bg.wall]?bg.wall:null;
@@ -791,12 +920,13 @@
     tabsDraw(n.tabs);
     // widgets: one switch each, and up / down buttons to reorder (never drag only)
     $('wcount').textContent=cnt+' of '+order.length+' on'; $('busy').hidden=cnt<=busyAt();
-    if(changed('wlist',JSON.stringify([order,on]))) keepFocus(function(){ var wl=$('wlist'); wl.textContent='';
-      order.forEach(function(k,i){ var d=WDEF[k], r=el('div','rw'), t=el('div','t'); r.appendChild(I(d.icon)); t.appendChild(el('b',null,d.name)); t.appendChild(el('small',null,d.desc)); r.appendChild(t);
+    var noTd=!tdOk(n);   // a Guest session or a private tab keeps no list: the To-Do switch says so and cannot be turned on
+    if(changed('wlist',JSON.stringify([order,on,noTd]))) keepFocus(function(){ var wl=$('wlist'); wl.textContent='';
+      order.forEach(function(k,i){ var d=WDEF[k], r=el('div','rw'), t=el('div','t'), na=k==='todo'&&noTd; r.appendChild(I(d.icon)); t.appendChild(el('b',null,d.name)); t.appendChild(el('small',null,na?'Not kept in Guest or private tabs':d.desc)); r.appendChild(t);
         function move(to,fk){ var o=order.slice(); o.splice(to,0,o.splice(i,1)[0]); send('widgets:order:'+o.join(',')); MVFOCUS=[k,fk] }
         var up=el('button','mv'); up.type='button'; up.appendChild(I('up')); up.setAttribute('aria-label','Move '+d.name+' earlier'); up.setAttribute('data-fk','wu'+k); up.disabled=i===0; up.onclick=function(){ move(i-1,'wu') };
         var dn=el('button','mv'); dn.type='button'; dn.appendChild(I('down')); dn.setAttribute('aria-label','Move '+d.name+' later'); dn.setAttribute('data-fk','wd'+k); dn.disabled=i===order.length-1; dn.onclick=function(){ move(i+1,'wd') };
-        var s=el('button','sw'); s.type='button'; s.appendChild(el('i')); s.setAttribute('role','switch'); s.setAttribute('aria-checked',!!on[k]); s.setAttribute('aria-label',d.name+' widget'); s.setAttribute('data-fk','ws'+k);
+        var s=el('button','sw'); s.type='button'; s.appendChild(el('i')); s.setAttribute('role','switch'); s.setAttribute('aria-checked',!!on[k]); s.setAttribute('aria-label',d.name+' widget'); s.setAttribute('data-fk','ws'+k); s.disabled=na;
         s.onclick=function(){ if(k==='proj'&&!on[k]&&n.projects===false) send('projects:show'); send('widget:'+k+':'+(on[k]?'off':'on')) };
         r.appendChild(up); r.appendChild(dn); r.appendChild(s); wl.appendChild(r) }) });
     if(MVFOCUS){ var f=document.querySelector('[data-fk="'+MVFOCUS[1]+MVFOCUS[0]+'"]'); if(f&&f.disabled) f=document.querySelector('[data-fk="'+(MVFOCUS[1]==='wu'?'wd':'wu')+MVFOCUS[0]+'"]'); if(f&&document.activeElement!==f&&openName==='cust') f.focus({preventScroll:true}); MVFOCUS=null } }
@@ -842,7 +972,7 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
     // what the next load paints first, before its state arrives: the same wallpaper and top (the picture itself is too large to keep here)
     var seen=drawWall(n.bg||{kind:'CLEAN'},dark); seen.head=(n.start||{}).head||'logo'; if(changed('seen',JSON.stringify(seen))){ try{ localStorage.setItem('mdxwall',SIG.seen) }catch(x){} }
     chipsDraw(n.chips); myApply(n.my); privacy(n.privacy); turbo(n.turbo,n.hero); projects(n.projects); projectsDraw(n.projectList);
-    favDraw(); rowDraw(n); drawLine(n); drawShelf(n); drawClock(); drawCustomize(n); goDraw();
+    favDraw(); rowDraw(n); drawLine(n); drawShelf(n); todoDraw(n); drawClock(); drawCustomize(n); goDraw();
     if(FIRST){ FIRST=false; R.classList.remove('boot'); var r=''; try{ r=sessionStorage.getItem('mdxpanel')||'' }catch(x){}
       if(PANELS[r]) openPanel(r,null,true);   // the page was reloaded (a theme change) with a panel open: it stays open
       // A hardware keyboard: the caret goes to the search box when the page itself has the focus. On touch nothing is focused, so the soft keyboard never pops up.
@@ -863,6 +993,7 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
         setEngine(m.engine); applyNT(m.newtab);
       } else if (m.type === 'icons') { for(k in m.icons) ICONS[k]=m.icons[k]; favDraw();
       } else if (m.type === 'newtab') { applyNT(m);
+      } else if (m.type === 'todo') { if(NT&&m.todo){ NT.todo=m.todo; todoFill(NT); todoDraw(NT) }   // the list alone changed (here or in another tab): only To-Do is redrawn
       } else if (m.type === 'engine') { setEngine(m.engine);
       } else if (m.type === 'dl') { dlDraw(m.downloads);
       } else if (m.type === 'back') { closePanel();

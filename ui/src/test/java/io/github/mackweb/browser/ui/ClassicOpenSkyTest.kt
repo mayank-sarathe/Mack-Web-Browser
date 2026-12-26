@@ -27,12 +27,12 @@ class ClassicOpenSkyTest {
     }
 
     // ---- widgets
-    @Test fun theShelfHasExactlyTheWidgetsTheEngineKnowsAndNoToDo() {
+    @Test fun theShelfHasExactlyTheWidgetsTheEngineKnowsAndNothingIsASample() {
         val inPage = Regex("""var WDEF=\{(.*?)\};""", RegexOption.DOT_MATCHES_ALL).find(home)!!.groupValues[1]
         val names = Regex("""(\w+):\{name:""").findAll(inPage).map { it.groupValues[1] }.toList()
         assertEquals(StartLayout.WIDGETS, names)
-        // To-Do is left out until Classic has a native task store: never a dead or sample widget
-        for (dead in listOf("todo", "To-Do", "Add a task", "sample")) assertFalse(dead, home.contains(dead, ignoreCase = dead == "sample"))
+        // To-Do is on the shelf now that the browser keeps the list (see ClassicTodoTest); no widget shows sample content
+        assertTrue(names.contains("todo")); assertFalse(home.contains("sample", ignoreCase = true))
     }
     @Test fun widgetSwitchesAndOrderAreStoredNativelyAndValidated() {
         assertTrue(home.contains("send('widget:'+k+':'+(on[k]?'off':'on'))") && home.contains("send('widgets:order:'+o.join(','))"))
@@ -115,8 +115,10 @@ class ClassicOpenSkyTest {
     // ---- state aware: redrawn only when what a part shows changed
     @Test fun aPushRedrawsOnlyWhatChangedAndKeepsTheFocus() {
         assertTrue(home.contains("function changed(k,v){ if(SIG[k]===v) return false; SIG[k]=v; return true }"))
-        for (part in listOf("changed('fav',", "changed('line',", "changed('shelf',", "changed('wall',", "changed('wlist',", "changed('days',", "changed('pj',", "changed('tseg',")) assertTrue(part, home.contains(part))
+        for (part in listOf("changed('fav',", "changed('line',", "changed('wall',", "changed('wlist',", "changed('days',", "changed('pj',", "changed('tseg',")) assertTrue(part, home.contains(part))
         assertTrue(home.contains("function keepFocus(fn)"))
+        // the shelf keeps one node per widget and rebuilds a widget only when what that widget shows changed
+        assertTrue(home.contains("var WN={};") && home.contains("if(!cur||cur.sig!==s){ w=wBuild(k,n,v);") && home.contains("if(sh.children[i]!==w) sh.insertBefore(w,sh.children[i]||null)"))
         assertTrue("coming back to the tab asks for fresh state", home.contains("document.addEventListener('visibilitychange',again)"))
     }
 
@@ -126,7 +128,7 @@ class ClassicOpenSkyTest {
         assertTrue(File(src + "BrowserView.kt").readText().contains("if (c.newTab.closePanel(model.current)) return true"))
         assertTrue(home.contains("} else if (m.type === 'back') { closePanel();"))
         assertTrue(home.contains("if(openName!==n){ if(openName) closePanel(true); else opener=document.activeElement;"))   // opening one closes the other; focus returns to the opener
-        assertEquals("every panel is a labelled dialog", 4, Regex("""<aside id="[a-z]+" (?:role="dialog" class="panel"|class="panel(?: dlg)?" role="dialog") aria-modal="true" aria-labelledby=""").findAll(home).count())
+        assertEquals("every panel is a labelled dialog", 5, Regex("""<aside id="[a-z]+" (?:role="dialog" class="panel"|class="panel(?: dlg)?" role="dialog") aria-modal="true" aria-labelledby=""").findAll(home).count())
     }
 
     // ---- wallpapers and readability

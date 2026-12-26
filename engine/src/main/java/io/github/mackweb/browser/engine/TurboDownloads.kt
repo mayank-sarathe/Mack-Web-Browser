@@ -9,6 +9,12 @@ object TurboDownloads {
     /** What the selector offers, in order: the stored value and its label. */
     val CHOICES: List<Pair<Int, String>> = listOf(1 to "1\u00D7", 4 to "4\u00D7", 0 to "Auto 8\u00D7", 16 to "16\u00D7")
 
+    /**
+     * The measurement behind every claim here: seconds to fetch 100 MiB from a server limited to 500 KB/s per connection, by number of
+     * connections. The setup guide draws its chart from this map and nothing else.
+     */
+    val MEASURED_SECONDS: Map<Int, Double> = linkedMapOf(1 to 210.2, 4 to 53.3, 8 to 27.4, 16 to 14.7)
+
     data class View(val threads: Int, val mode: String, val connections: Int, val pill: String, val subtitle: String, val speedup: String?)
 
     fun normalize(threads: Int): Int = if (threads == 0 || threads in ThreadPolicy.choices) threads else 0

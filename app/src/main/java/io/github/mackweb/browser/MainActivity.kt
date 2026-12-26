@@ -47,6 +47,28 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         capturer.launch(intent)
     }
 
+    private val roles get() = getSystemService(android.app.role.RoleManager::class.java)
+
+    override fun browserRole(): Pair<Boolean, Boolean> {
+        val rm = roles ?: return false to false
+        val available = rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)
+        return available to (available && rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER))
+    }
+
+    /** Android's own question, never a dialog of ours. Reached only from the button the user taps (the setup guide's extras, Settings > About). */
+    override fun requestBrowserRole(done: (Boolean) -> Unit) {
+        val rm = roles
+        if (rm == null || !rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) { done(false); return }
+        if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)) { done(true); return }
+        val asked = android.os.SystemClock.elapsedRealtime()
+        startForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER)) { code, _ ->
+            val held = code == RESULT_OK || rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)
+            // After earlier refusals Android answers at once without showing its question: its Default apps screen is then the way that is left.
+            if (!held && android.os.SystemClock.elapsedRealtime() - asked < 400) try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } catch (_: Exception) {}
+            done(held)
+        }
+    }
+
     private var filesDone: ((List<String>?) -> Unit)? = null
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         filesDone?.invoke(if (uris.isNullOrEmpty()) null else uris.map { it.toString() }); filesDone = null

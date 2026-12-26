@@ -7,6 +7,13 @@
 Repo: `mayank-sarathe/MackDex-Browser`, branch `main`. Package `io.github.mackdex.browser`, GPL-3.
 Companion repo: `MackDex` (`io.github.mackdex`). **Never mix browser code into MackDex or the reverse.**
 
+## Unreleased: pages freeze or go blank after a graphics driver failure
+- **Seen (26 Dec 2026, `99c68969`, 2.0.3, WebView 159):** on easy.razorpay.com, continuing to DigiLocker left a dialog spinning and the page area blank/flickering.
+- **Cause (from that process's log and the stuck screen):** the Adreno driver refused one command on the GPU thread (`IOCTL_KGSL_GPU_COMMAND failed: errno 35`), 6 ms after the first DigiLocker sub-resource request. A burst of `Failed to create EGLImage` / invalid mailbox errors followed. The UI thread stayed alive but no pixel changed for 3 s, and the errors returned after background + resume. Not a popup (no tab was created), not a reload loop (each blocked request appears once or twice).
+- **Not known:** what made the driver refuse the command. It was not reproduced on demand, and it is not tied to DigiLocker's content by any evidence.
+- **Change:** `GpuWatch` follows this process's own Chromium error log; three EGLImage failures within 10 s show "Pages stopped drawing" with **Restart Mack** (saves tabs, new process). This recovers; it does not prevent.
+- **Checked:** unit tests, debug and release build, and on an emulator (API 34, WebView 113) with a temporary uncommitted hook writing the error line: dialog appears, restart gives a new process and keeps 3 tabs and the front tab. **Not checked:** the release build on the tablet, or a real driver failure with this build.
+
 ## v2.0.3 (versionCode 20300): Meet no longer crash-loops its tab
 - **Cause (found live on `99c68969`, 2.0.2):** `https://meet.google.com/new` (and any Meet room) asks for `media.mojom.OnDeviceSpeechRecognition`, which Android System WebView has no binder for. The browser process kills the renderer ("bad Mojo message ... No binder found") about every 2.3 s. 2.0.2 (`4b39e88`) kept the app alive, but `BrowserTabListener` then closed the dead tab and reopened the same URL, so a handed-off Meet link looked swallowed (Start Page or "New tab" in its place) and kept crashing.
 - **Fix 1, `MeetSpeechShim` (`engine/MeetCrashFix.kt`):** a document-start script, registered for the origin `https://meet.google.com` only (iframes of that origin included; zoom.us, Teams, Jitsi, Webex and every other site are untouched), deletes `SpeechRecognition` and `webkitSpeechRecognition` from `window`, falling back to defining them as `undefined` only when a delete fails. Registered under the same `WebViewFeature.DOCUMENT_START_SCRIPT` check as the GPC and scriptlet scripts; a WebView without that feature simply skips it (no fallback).

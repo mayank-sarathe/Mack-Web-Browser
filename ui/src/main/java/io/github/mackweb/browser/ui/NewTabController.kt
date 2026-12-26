@@ -212,7 +212,8 @@ class NewTabController(
             message.startsWith("hero:") -> layout.startHero = message.removePrefix("hero:") == "show"
             message.startsWith("trio:") -> layout.startTrio = message.removePrefix("trio:")
             message.startsWith("clock:") -> layout.startClock = message.removePrefix("clock:").let { it == "show" || it == "1" }
-            message.startsWith("panel:") -> { pagePanels.onMessage(tab, message); return true } // nothing to redraw
+            // Classic says panel:open / panel:closed (handled further down); every other panel:<id> is the Material You page's.
+            message.startsWith("panel:") && message != "panel:open" && message != "panel:closed" -> { pagePanels.onMessage(tab, message); return true } // nothing to redraw
             message == "share:stop" -> stopSharing()
             message == "share:fix" -> Unit // no "needs" state is reported yet, so there is nothing to fix; the page gets a fresh state below
             message.startsWith("projects:") -> layout.startProjects = message.removePrefix("projects:") == "show"

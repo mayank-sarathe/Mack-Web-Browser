@@ -51,6 +51,18 @@ class AuditPass2WiringTest {
         assertTrue("the count is the whole history, not the search result", s.contains("store.history().size.let { n -> \"All \$n visited"))
         assertTrue(s.contains("not only the ones this search shows"))
     }
+    @Test fun theTwoStartPagesPanelMessagesDoNotSwallowEachOther() {
+        // found when the Classic and Material You branches were merged: Material You's `panel:<id>` handler came first and took
+        // Classic's `panel:closed` for a panel named "closed", so the next Back press on Classic did nothing
+        val c = read("NewTabController.kt")
+        assertTrue(c.contains("message.startsWith(\"panel:\") && message != \"panel:open\" && message != \"panel:closed\" ->"))
+        assertTrue(c.contains("message == \"panel:open\" -> { openPanels += tab; return true }") && c.contains("message == \"panel:closed\" -> { openPanels -= tab; return true }"))
+        val p = MyState.PagePanels<String>()
+        p.onMessage("t", "panel:todo"); assertTrue(p.isOpen("t")); p.onMessage("t", "panel:none"); assertFalse(p.isOpen("t"))
+        val b = read("BrowserView.kt")
+        assertTrue(b.indexOf("c.newTab.closePanel(model.current)") in 1 until b.indexOf("tab.canGoBack"))
+        assertTrue(b.indexOf("c.newTab.consumeBack(tab)") in 1 until b.indexOf("tab.canGoBack"))
+    }
     @Test fun deletingARunningDownloadLetsTheQueueMoveOn() {
         assertTrue(read("DownloadController.kt").contains("val lv = live[id] ?: run { startNext(); signals.renderPanel(); return }"))
     }

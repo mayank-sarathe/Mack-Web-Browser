@@ -85,6 +85,11 @@ object TabLayoutPolicy {
         /** A library panel that wants to dock beside the page (it floats over the page when there is no room). */
         val libraryOpen: Boolean = false,
         val split: Boolean = false,
+        /**
+         * What the page needs for two panes in this window, when that is more than [PAGE_MIN_SPLIT_DP]: each pane must keep three quarters of
+         * the window's height, so a tall window needs a wider page. The panel gives way (rail, then hidden) rather than making split view impossible.
+         */
+        val splitPageMinDp: Int = PAGE_MIN_SPLIT_DP,
     )
 
     data class Decision(
@@ -120,7 +125,7 @@ object TabLayoutPolicy {
         val w = r.windowWidthDp
         val open = clampWidth(r.userWidthDp, w)
         if (!r.desktop) return Decision(TabBarPosition.TOP, r.mode, 0, open, w, false, if (r.position.isSide) Reason.PHONE_LAYOUT else Reason.NONE, strip = false)
-        val pageMin = if (r.split) PAGE_MIN_SPLIT_DP else PAGE_MIN_DP
+        val pageMin = if (r.split) maxOf(PAGE_MIN_SPLIT_DP, r.splitPageMinDp) else PAGE_MIN_DP
         var libDock = r.libraryOpen && w >= LIBRARY_DOCK_MIN_WINDOW_DP
         val wasRefused = previous?.reason == Reason.WINDOW_TOO_NARROW
         if (r.position == TabBarPosition.TOP || w < MIN_WINDOW_DP + (if (wasRefused) HYSTERESIS_DP else 0)) {

@@ -46,6 +46,9 @@ data class LayoutState(
     /** Two pages side by side: only in desktop chrome, wider than tall, and each pane keeps at least 3/4 of the window height in width. */
     val canSplit: Boolean get() = canSplitAt(widthDp)
 
+    /** The page width two panes need in this window (each keeps three quarters of the height): the side tab panel gives way to leave it. */
+    val splitPageMinDp: Int get() = Math.ceil(heightDp * 1.5).toInt()
+
     /** The same rule for a page area of [pageWidthDp]: what is left of the window beside a side tab panel. */
     fun canSplitAt(pageWidthDp: Float): Boolean = mode == ChromeMode.DESKTOP && heightDp > 0f && pageWidthDp / heightDp >= 1.2f && pageWidthDp / 2f >= heightDp * 0.75f
 }

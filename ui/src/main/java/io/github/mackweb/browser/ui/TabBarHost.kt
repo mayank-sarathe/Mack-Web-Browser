@@ -148,9 +148,9 @@ class TabBarHost(
     // ---- layout ----
 
     private fun requestFor(st: LayoutState, split: Boolean) =
-        TabLayoutPolicy.Request(st.mode == ChromeMode.DESKTOP, st.widthDp.toInt(), prefs.tabLayout, prefs.tabPanelMode, prefs.tabPanelWidthDp, libraryOpen = false, split = split)
+        TabLayoutPolicy.Request(st.mode == ChromeMode.DESKTOP, st.widthDp.toInt(), prefs.tabLayout, prefs.tabPanelMode, prefs.tabPanelWidthDp, libraryOpen = false, split = split, splitPageMinDp = st.splitPageMinDp)
 
-    /** The width the page would keep if split view were on: the panel gives way first (800 dp rule), and split view is judged on what is left. */
+    /** The width the page would have if split view were on. The panel gives way first (to a rail, then hidden), and split view is judged on what that leaves. */
     fun pageWidthDpForSplit(st: LayoutState): Float = TabLayoutPolicy.resolve(requestFor(st, split = true)).pageWidthDp.toFloat()
 
     /**

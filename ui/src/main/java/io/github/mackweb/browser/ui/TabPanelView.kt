@@ -599,7 +599,8 @@ class TabPanelView(
             if (sound) {
                 audio.setImageDrawable(Icons.get(if (tab.isMuted) "mute" else "volume", if (tab.isMuted) k.warn else k.accent))
                 audio.contentDescription = if (tab.isMuted) "Tab is muted. Tap to unmute" else "Tab is playing sound. Tap to mute"
-                audio.background = s.sideControl(audio, 14f); val p = dp(6); audio.setPadding(p, 0, p, 0)
+                audio.background = s.sideControl(audio, 14f); val p = dp(if (touch) 12 else 6); audio.setPadding(p, 0, p, 0)
+                (audio.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 40 else 28); audio.layoutParams = lp }
             }
             moon.isVisible = !compact && tab.isSleeping; if (moon.isVisible) moon.setImageDrawable(Icons.get("moon", k.mute))
             glasses.isVisible = !compact && tab.isPrivate; if (glasses.isVisible) glasses.setImageDrawable(Icons.get("private", k.mute))

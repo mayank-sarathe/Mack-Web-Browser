@@ -68,6 +68,18 @@ class TabLayoutPolicyTest {
         assertEquals(TabPanelMode.EXPANDED, side(1039).mode)                               // without split the same window is fine
     }
 
+    @Test fun inATallWindowThePanelGivesWaySoTwoPanesStillFit() {
+        // 1280 x 800: each pane needs 600 (three quarters of the height), so the page needs 1200. Beside a 240 dp panel it has 1040.
+        val d = TabLayoutPolicy.resolve(Request(true, 1280, TabBarPosition.SIDE_START, split = true, splitPageMinDp = 1200))
+        assertEquals(TabPanelMode.COMPACT, d.mode); assertEquals(1224, d.pageWidthDp); assertEquals(Reason.COMPACTED_FOR_PAGE, d.reason)
+        // when even the rail leaves too little, the panel hides and the whole window is the page
+        val h = TabLayoutPolicy.resolve(Request(true, 1280, TabBarPosition.SIDE_START, split = true, splitPageMinDp = 1260))
+        assertEquals(TabPanelMode.AUTO_HIDE, h.mode); assertEquals(1280, h.pageWidthDp)
+        // the need is only read in split view, and never lowers the 800 floor
+        assertEquals(TabPanelMode.EXPANDED, TabLayoutPolicy.resolve(Request(true, 1280, TabBarPosition.SIDE_START, split = false, splitPageMinDp = 1200)).mode)
+        assertEquals(TabPanelMode.COMPACT, TabLayoutPolicy.resolve(Request(true, 1000, TabBarPosition.SIDE_START, split = true, splitPageMinDp = 300)).mode)
+    }
+
     // ---- the library (Bookmarks / History / Downloads) beside the tabs ----
     @Test fun tabsAndADockedLibraryBothFitOnTheOwnersTablet() { val d = side(1280, lib = true); assertTrue(d.libraryDocks); assertEquals(TabPanelMode.EXPANDED, d.mode); assertEquals(660, d.pageWidthDp) }
     @Test fun theMockupsLibraryCases() {

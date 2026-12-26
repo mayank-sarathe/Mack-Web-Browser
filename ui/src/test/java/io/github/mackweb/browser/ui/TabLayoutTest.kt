@@ -192,12 +192,24 @@ class TabLayoutSplitTest {
         assertFalse("with a 240 dp panel each pane would be 520 dp", s.canSplitAt(1040f))
     }
     @Test fun thePanelGivesWayBeforeSplitViewIsRefused() {
-        // 1280 x 800, tabs on the side at 240 dp: in split view the page must keep 800, which 1040 does; but panes of 520 fail the 3/4 rule.
+        // The owner's tablet, 1280 x 800, tabs on the side at 240 dp: two panes of 520 dp would fail the 3/4 rule, so the panel
+        // becomes a rail while split view is on (panes of 612 dp) instead of split view being greyed out.
         val s = st(1280f, 800f)
-        val page = TabLayoutPolicy.resolve(TabLayoutPolicy.Request(true, 1280, TabBarPosition.SIDE_START, split = true)).pageWidthDp
-        assertEquals(1040, page); assertFalse(s.canSplitAt(page.toFloat()))
-        // a shorter window (a tablet with the keyboard up, a freeform window) splits fine beside the panel
-        assertTrue(st(1280f, 600f).canSplitAt(page.toFloat()))
+        assertEquals(1200, s.splitPageMinDp)
+        val d = TabLayoutPolicy.resolve(TabLayoutPolicy.Request(true, 1280, TabBarPosition.SIDE_START, split = true, splitPageMinDp = s.splitPageMinDp))
+        assertEquals(TabPanelMode.COMPACT, d.mode); assertEquals(1224, d.pageWidthDp); assertTrue(s.canSplitAt(d.pageWidthDp.toFloat()))
+        // a shorter window (a freeform window, the keyboard up) splits beside the full panel
+        val low = st(1280f, 600f)
+        val e = TabLayoutPolicy.resolve(TabLayoutPolicy.Request(true, 1280, TabBarPosition.SIDE_START, split = true, splitPageMinDp = low.splitPageMinDp))
+        assertEquals(TabPanelMode.EXPANDED, e.mode); assertTrue(low.canSplitAt(e.pageWidthDp.toFloat()))
+        assertTrue("the host passes the window's need on", File("src/main/java/io/github/mackweb/browser/ui/TabBarHost.kt").readText().contains("split = split, splitPageMinDp = st.splitPageMinDp)"))
+    }
+    @Test fun withTheTabsOnTopOrThePanelHiddenSplitViewIsExactlyTheOldRule() {
+        for ((w, h) in listOf(1280f to 800f, 900f to 800f, 640f to 360f, 700f to 700f)) {
+            val s = st(w, h)
+            val page = TabLayoutPolicy.resolve(TabLayoutPolicy.Request(true, w.toInt(), TabBarPosition.SIDE_END, split = true, splitPageMinDp = s.splitPageMinDp)).pageWidthDp
+            assertEquals("$w x $h: a side panel never costs the user split view", s.canSplit, s.canSplitAt(page.toFloat()))
+        }
     }
     @Test fun thePhoneLayoutStillNeverSplits() { assertFalse(st(412f, 915f).canSplitAt(412f)); assertFalse(st(1280f, 0f).canSplitAt(1280f)) }
 }

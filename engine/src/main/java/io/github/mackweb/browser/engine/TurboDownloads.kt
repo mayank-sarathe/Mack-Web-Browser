@@ -11,7 +11,7 @@ object TurboDownloads {
 
     /**
      * The measurement behind every claim here: seconds to fetch 100 MiB from a server limited to 500 KB/s per connection, by number of
-     * connections. The setup guide draws its chart from this map and nothing else.
+     * connections. The setup guide draws its chart from this map, and the Turbo panel builds its sentence from it.
      */
     val MEASURED_SECONDS: Map<Int, Double> = linkedMapOf(1 to 210.2, 4 to 53.3, 8 to 27.4, 16 to 14.7)
 
@@ -26,9 +26,6 @@ object TurboDownloads {
         16 -> "Up to 14\u00D7 faster on capped mirrors"
         else -> null
     }
-
-    /** The reference download behind every claim: 100 MiB from a mirror capped at 500 KB/s per connection, in seconds, by connections. */
-    val MEASURED_SECONDS: Map<Int, Double> = mapOf(1 to 210.2, 4 to 53.3, 8 to 27.4, 16 to 14.7)
 
     /** One plain sentence for the selected setting, using only the measured figures. Real speed depends on the network and the server. */
     fun measuredLine(threads: Int): String {

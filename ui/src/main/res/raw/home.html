@@ -228,6 +228,10 @@
   .busy{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--acc-cont);font-size:13px;line-height:18px;display:flex;align-items:center;gap:10px}
   .busy svg{color:var(--warn)} .busy span{flex:1} .busy .btn{height:36px;padding:0 12px;border-radius:10px;background:var(--surface);position:relative} .busy .btn::before{content:"";position:absolute;left:0;right:0;top:-6px;bottom:-6px}
   .fine{font-size:12px;line-height:16px;color:var(--mute);margin:8px 4px 0}
+  /* Mack today > Turbo: the downloads that are running now (read here, controlled on the Downloads page) */
+  .dlr{padding:8px 14px 10px;border-top:1px solid var(--line)} .dlr b{display:block;font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dlr .bar{height:6px;border-radius:3px;margin:5px 0;background:color-mix(in srgb,var(--strong) 28%,transparent);overflow:hidden} .dlr .bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--turbo)}
+  .dlr[data-held] .bar i{background:var(--strong)} .dlr small{display:block;font-size:12px;line-height:16px;color:var(--mute)}
   #more{padding:0 0 4px} #more h4{margin-top:14px}
   /* Mack today */
   .stats{display:flex;gap:16px;align-items:flex-end;padding:14px 14px 6px;white-space:nowrap}
@@ -395,7 +399,8 @@
     <div class="rows">
       <div style="padding:12px 12px 10px"><div class="seg" id="tseg" role="radiogroup" aria-label="Connections per download" style="margin:0"></div>
       <p class="fine" id="tsub"></p></div>
-      <button type="button" class="rw" id="tu-dl" data-page="page:downloads"><div class="t"><b>Downloads</b><small>Open the downloads list</small></div><span class="mv chev"></span></button>
+      <div id="tu-live" role="list" aria-label="Downloads in progress" hidden></div>
+      <button type="button" class="rw" id="tu-dl" data-page="page:downloads"><div class="t"><b>Downloads</b><small id="tu-dls">Open the downloads list</small></div><span class="mv chev"></span></button>
     </div>
     <h4 id="t-sc">Screen sharing &#xB7; no app needed</h4>
     <div class="rows">
@@ -566,12 +571,12 @@
     if(openName!==n){ if(openName) closePanel(true); else opener=document.activeElement;
       openName=n; p.classList.toggle('still',!!still); p.classList.add('on'); p.setAttribute('aria-hidden','false');
       $('scrim').classList.add('on'); $('scrim').classList.toggle('dim',n==='fav'); R.classList.toggle('shift',n==='cust');
-      try{sessionStorage.setItem('mdxpanel',n==='fav'?'':n)}catch(x){} send('panel:open');
+      try{sessionStorage.setItem('mdxpanel',n==='fav'?'':n)}catch(x){} send('panel:open'); dlWatch();
       (n==='fav'?$('fav-u'):p.querySelector('.x')).focus({preventScroll:true}) }
     var s=section&&$(section); if(s&&s.scrollIntoView) s.scrollIntoView({block:'start'}); else if(!section) p.querySelector('.body').scrollTop=0 }
   function closePanel(keep){ if(!openName) return; var p=$(PANELS[openName]); p.classList.remove('on'); p.setAttribute('aria-hidden','true'); p.style.transform='';
     if(openName==='proj'){ $('pdetail').hidden=true; $('pcard').hidden=false } openName=null; if(keep) return;
-    $('scrim').classList.remove('on'); R.classList.remove('shift'); try{sessionStorage.setItem('mdxpanel','')}catch(x){} send('panel:closed');
+    $('scrim').classList.remove('on'); R.classList.remove('shift'); try{sessionStorage.setItem('mdxpanel','')}catch(x){} send('panel:closed'); dlWatch();
     if(opener&&opener.focus&&document.body.contains(opener)) opener.focus({preventScroll:true}); opener=null }
   $('scrim').onclick=function(){ closePanel() };
   Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(x){ x.onclick=function(){ closePanel() } });
@@ -654,6 +659,28 @@
     if(!t||!t.choices) return;
     $('tsub').textContent=(t.pill||t.mode||'')+'. '+(t.speedup||'Single stream, no speedup claimed')+'.';
     if(changed('tseg',JSON.stringify([t.threads,t.choices]))) keepFocus(function(){ segFill($('tseg'),t,'pt',false) }) }
+
+  // Live downloads in Mack today: the same `downloads` state the Material You page's Turbo panel shows (the `dl` message). The browser
+  // sends live numbers only while this panel is open and the page is on screen. Rows are reused; names go in as text.
+  var DLW=false, DLR={};
+  function dlWatch(){ var want=openName==='today'&&document.visibilityState==='visible'; if(want===DLW) return; DLW=want; send('dl:watch:'+(want?'on':'off')) }
+  document.addEventListener('visibilitychange',dlWatch);
+  function dlLine(a){ var size=a.total?a.done+' of '+a.total:a.done+' so far', o;
+    switch(a.stage){ case 'downloading': o=[typeof a.pct==='number'?a.pct+'%':size,a.speed,a.left]; break; case 'connecting': o=['Checking the file']; break; case 'queued': o=['Waiting for its turn']; break;
+      case 'saving': o=['Saving to your folder']; break; case 'waiting': o=[a.note||'Waiting',size]; break; default: o=['Paused',size] }
+    return o.filter(Boolean).join(' \u00b7 ') }
+  function dlDraw(d){ var box=$('tu-live'); if(!box||!d||!d.active) return; var seen={}, at=box.firstChild, run=d.running|0, n=d.active.length+(d.more|0);
+    d.active.slice(0,4).forEach(function(a){ var id=String(a.id), r=DLR[id]; seen[id]=1;
+      if(!r){ r=DLR[id]=el('div','dlr'); r.setAttribute('role','listitem'); r.appendChild(el('b')); var bar=el('div','bar'); bar.setAttribute('role','progressbar'); bar.setAttribute('aria-valuemin','0'); bar.setAttribute('aria-valuemax','100'); bar.appendChild(el('i')); r.appendChild(bar); r.appendChild(el('small')) }
+      if(r!==at) box.insertBefore(r,at); else at=at.nextSibling;
+      var known=typeof a.pct==='number', b=r.children[1], line=dlLine(a);
+      if(r.firstChild.textContent!==a.name) r.firstChild.textContent=a.name; if(r.lastChild.textContent!==line) r.lastChild.textContent=line;
+      b.setAttribute('aria-label',a.name); if(known){ b.setAttribute('aria-valuenow',a.pct); b.removeAttribute('aria-valuetext') } else { b.removeAttribute('aria-valuenow'); b.setAttribute('aria-valuetext',line) }
+      b.firstChild.style.width=(known?Math.max(0,Math.min(100,+a.pct||0)):0)+'%';
+      if(/paused|waiting|queued/.test(a.stage)) r.setAttribute('data-held','1'); else r.removeAttribute('data-held') });
+    Object.keys(DLR).forEach(function(id){ if(!seen[id]){ if(DLR[id].parentNode) DLR[id].parentNode.removeChild(DLR[id]); delete DLR[id] } });
+    box.hidden=!d.active.length;
+    $('tu-dls').textContent=run?run+' downloading. Pause or cancel in the list':n?n+' waiting or paused. Open the list':'Open the downloads list' }
 
   /* ---------- the shortcut row: Favorites | Meetings ---------- */
   function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,'') }catch(x){ return '' } }
@@ -837,6 +864,7 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
       } else if (m.type === 'icons') { for(k in m.icons) ICONS[k]=m.icons[k]; favDraw();
       } else if (m.type === 'newtab') { applyNT(m);
       } else if (m.type === 'engine') { setEngine(m.engine);
+      } else if (m.type === 'dl') { dlDraw(m.downloads);
       } else if (m.type === 'back') { closePanel();
       } else if (m.type === 'paste') { if(m.text){ $('q').value=String(m.text).trim().slice(0,2000); goDraw() } $('q').focus();
       }

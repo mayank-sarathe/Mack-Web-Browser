@@ -77,7 +77,7 @@ class ScreenShareController(private val context: Context, private val presenter:
             message == "stop" -> if (session?.tab === tab) pageStopped()
             message == "keyframe" -> if (session?.tab === tab) session?.source?.requestKeyFrame()
             message.startsWith("live:") -> onCapture(tab, message)
-            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(1500)}")
+            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(200)}")
         }
     }
 

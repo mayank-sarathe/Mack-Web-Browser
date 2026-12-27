@@ -107,11 +107,7 @@ object ScreenShareShim {
     var realSettings = t.getSettings.bind(t), realApply = t.applyConstraints.bind(t), realClone = t.clone.bind(t), realStop = t.stop.bind(t);
     t.__mdxShare = s;
     try { t.contentHint = 'detail'; } catch (e) {} // a screen: senders should keep it sharp rather than shrink it
-    t.stop = function () {
-      dbg('page called stop vis=' + document.visibilityState + ' focus=' + document.hasFocus() + ' frames=' + s.total + ' at ' +
-        String(new Error().stack).split('at ').slice(2, 18).join('< ').replace(/https?:[^ )]*\//g, '').replace(/\(m=[^)]*\)?/g, '').slice(0, 1200));
-      finish(s, true);
-    };
+    t.stop = function () { dbg('page called stop'); finish(s, true); };
     t.getSettings = function () {
       var o = realSettings(); o.displaySurface = 'monitor'; o.logicalSurface = true; o.cursor = 'always'; return o;
     };
@@ -197,15 +193,6 @@ object ScreenShareShim {
       return p;
     };
   });
-
-  ['error', 'warn'].forEach(function (n) {
-    var f = console[n];
-    console[n] = function () {
-      try { if (S) { var m = Array.prototype.join.call(arguments, ' '); if (/shar|screen|captur|track|display|media/i.test(m)) dbg(n + ' ' + m.replace(/https?:\S+|[\w.+-]+@[\w.-]+/g, '-').slice(0, 200)); } } catch (e) {}
-      return f.apply(console, arguments);
-    };
-  });
-  ['visibilitychange', 'blur', 'focus'].forEach(function (n) { window.addEventListener(n, function (e) { if (S && (e.target === window || e.target === document)) dbg('event ' + n); }, true); });
 
   navigator.mediaDevices.getDisplayMedia = function (options) {
     dbg('getDisplayMedia ' + Object.keys(options || {}).join(','));

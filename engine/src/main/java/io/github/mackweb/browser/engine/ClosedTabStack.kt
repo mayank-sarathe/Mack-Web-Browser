@@ -19,6 +19,7 @@ class ClosedTabStack(private val limit: Int = LIMIT) {
     fun pop(): ClosedTab? = items.removeFirstOrNull()
     fun peek(): ClosedTab? = items.firstOrNull()
     fun clear() = items.clear()
+    fun removeIf(gone: (ClosedTab) -> Boolean) { items.removeAll(gone) }
     fun snapshot(): List<ClosedTab> = items.toList()
 
     companion object { const val LIMIT = 20 }

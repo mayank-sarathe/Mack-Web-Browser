@@ -433,6 +433,9 @@ class OverlayHost(
         }
         override fun confirmClearData() = shell.confirmClearData()
         override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
+        private val closeCleaner = CloseCleaner(prefs, session.profiles)
+        override var clearHistoryOnClose: Boolean get() = closeCleaner.choice().history; set(v) { closeCleaner.set(closeCleaner.choice().copy(history = v)) }
+        override var clearTabsOnClose: Boolean get() = closeCleaner.choice().tabs; set(v) { closeCleaner.set(closeCleaner.choice().copy(tabs = v)) }
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
             layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.resetTabLayout() // top strip, expanded, 240 dp

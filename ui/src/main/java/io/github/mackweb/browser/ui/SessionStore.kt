@@ -79,4 +79,5 @@ class SaveCoalescer(private val delayMs: Long, private val post: (Runnable, Long
     private val job = Runnable { save() }
     fun touch() { cancel(job); post(job, delayMs) }
     fun flush() { cancel(job); save() }
+    fun drop() { cancel(job) }
 }

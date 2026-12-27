@@ -353,10 +353,14 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (graphicsDialog?.isShowing == true) return
         graphicsDialog = StyledDialog.show(context, c.theme.kit, "Pages stopped drawing",
             "The device's graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.",
-            positive = "Restart Mack", negative = "Not now") { onStop(); restart() }
+            positive = "Restart Mack", negative = "Not now") { onStop(); c.closeCleaner.keepForRestart(); restart() }
     }
 
-    fun destroy() { c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
+    fun destroy() {
+        c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
+        sessionSaver.drop() // nothing may write the tabs back after this
+        c.closeCleaner.onDestroy(GoogleProfileAuth.activityOf(context)?.isFinishing != false) { c.profileSession.store.clearHistory() }
+    }
 
     fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
 

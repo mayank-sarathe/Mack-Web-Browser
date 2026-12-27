@@ -25,6 +25,16 @@ can end the call or share without the passcode.
 **Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
 what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
 
+## Removing what is stored
+
+- **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
+  profile (its private tabs included), and that site's history, saved site choices and open tabs. Bookmarks, downloads and the small
+  site icons Mack has saved stay. Private tabs that are locked at that moment are not closed.
+- **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or both. It runs when Mack is closed
+  and again at its next start, because Android can end an app without telling it. It does not sign you out of websites.
+
+Neither sends anything anywhere.
+
 ## Speed features that touch the network
 
 - **Early connections (preconnect):** only when you act. Focusing the address bar on the Start Page opens a connection to your

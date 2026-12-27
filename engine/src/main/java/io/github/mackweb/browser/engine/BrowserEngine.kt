@@ -14,6 +14,15 @@ interface BrowserEngine {
     /** False when the WebView cannot keep separate cookie jars per profile; then extra profiles must not be created. */
     val supportsProfiles: Boolean get() = true
 
+    /** True when this WebView can delete one site's data ([forgetSite]). */
+    val canForgetSite: Boolean get() = false
+
+    /**
+     * Deletes cache, cookies and storage of the whole site [host] belongs to, in [profile] only. [done] runs on the main thread.
+     * Returns the domain being deleted, or null when nothing could be started for that profile (then [done] does not run).
+     */
+    fun forgetSite(profile: String, host: String, done: () -> Unit): String? = null
+
     /** Cookie header to send with a download for [url], or null. */
     fun cookiesFor(url: String, profile: String = Profiles.DEFAULT): String?
 

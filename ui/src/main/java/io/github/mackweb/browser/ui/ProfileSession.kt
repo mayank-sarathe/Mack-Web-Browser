@@ -104,10 +104,14 @@ class ProfileSession(
     /** A profile was deleted or its data cleared: what the lock kept for it goes too. */
     var forgetPrivate: (String) -> Unit = {}
 
+    /** Runs before the first tabs are restored: "Clear when Mack closes" for a close that had no chance to run it. */
+    var clearOnStart: () -> Unit = {}
+
     /** Restores the active profile's tabs (or one home tab). */
     fun start(openIntent: () -> Boolean) {
         avatars.retryMissing()
         scopeStores()
+        clearOnStart()
         restoreTabs()
         if (!openIntent() && model.tabs.isEmpty()) tabsCtl.openTab(null)
         signals.ui.postDelayed({ autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }, 3000) // after the first page is on screen
@@ -295,6 +299,7 @@ class ProfileSession(
                 prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
+                CloseCleaner(prefs, profiles).forget(id)
                 forgetPrivate(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")

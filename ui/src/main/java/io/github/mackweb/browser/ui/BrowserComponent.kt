@@ -230,6 +230,7 @@ class BrowserComponent(
     var rootView: android.view.View? = null
     val capture = CaptureController(context, model, mediaSaver, signals, theme)
     val media = MediaController(model, host, signals)
+    init { media.sharingScreen = { share.isSharing } }
     val pill = ActionPill(context, theme, signals.ui) { rootView }
     val dlPrompt = DownloadPrompt(context, theme, host, downloadPrefs, mediaSaver)
     val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults })

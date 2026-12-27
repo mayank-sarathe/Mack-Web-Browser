@@ -68,6 +68,11 @@ object ScreenShareShim {
   function draw(s) {
    try {
     var f = s.latest;
+    if (!f && s.early) { // keeps the placeholder track alive until the first frame of the screen
+      s.ctx.fillStyle = '#000'; s.ctx.fillRect(0, 0, s.canvas.width, s.canvas.height);
+      s.ctx.fillStyle = '#888'; s.ctx.font = '28px sans-serif'; s.ctx.textAlign = 'center';
+      s.ctx.fillText('Starting screen share', s.canvas.width / 2, s.canvas.height / 2);
+    }
     s.lastDraw = performance.now();
     if (f) {
       var w = f.displayWidth, h = f.displayHeight;
@@ -104,7 +109,7 @@ object ScreenShareShim {
     try { t.contentHint = 'detail'; } catch (e) {} // a screen: senders should keep it sharp rather than shrink it
     t.stop = function () {
       dbg('page called stop vis=' + document.visibilityState + ' focus=' + document.hasFocus() + ' frames=' + s.total + ' at ' +
-        String(new Error().stack).split('at ').slice(2, 6).join('< ').replace(/https?:[^ )]*\//g, '').slice(0, 220));
+        String(new Error().stack).split('at ').slice(2, 18).join('< ').replace(/https?:[^ )]*\//g, '').replace(/\(m=[^)]*\)?/g, '').slice(0, 1200));
       finish(s, true);
     };
     t.getSettings = function () {
@@ -166,10 +171,12 @@ object ScreenShareShim {
     var d = ev.data;
     if (typeof d === 'string') {
       var p = d.split(':');
-      if (p[0] === 'opened') start(+p[1], +p[2]);
+      if (p[0] === 'granted') { start(+p[1], +p[2]); if (S) { S.early = true; draw(S); ready(S); } }
+      else if (p[0] === 'opened') { if (!(S && S.early && !pending)) start(+p[1], +p[2]); }
       else if (p[0] === 'config') { dbg('config ' + p[1] + ' S=' + !!S); if (S) configure(S, p[1], false); }
       else if (p[0] === 'denied') {
-        if (pending) { var c = +p[1]; var r = pending; pending = null; r.reject(err(c === 9 ? 'NotReadableError' : 'NotAllowedError', REASON[c] || 'Denied')); }
+        if (!pending && S && S.early) finish(S, false); // Android's prompt was cancelled after the hand-over: the track ends
+        else if (pending) { var c = +p[1]; var r = pending; pending = null; r.reject(err(c === 9 ? 'NotReadableError' : 'NotAllowedError', REASON[c] || 'Denied')); }
       }
       else if (p[0] === 'ended' || p[0] === 'stop') {
         if (pending) { var r2 = pending; pending = null; r2.reject(err('NotAllowedError', REASON[0])); }
@@ -204,7 +211,12 @@ object ScreenShareShim {
     dbg('getDisplayMedia ' + Object.keys(options || {}).join(','));
     return new Promise(function (resolve, reject) {
       // Native only answers the top page: without this an embedded frame would wait for ever.
-      if (window.top !== window) { reject(err('NotAllowedError', 'Screen sharing is only available to the page itself, not to an embedded frame')); return; }
+      if (window.top !== window) {
+        // A meeting client in a frame of its own site (Zoom) asks through the top page; other sites' frames are refused.
+        try { window.top.navigator.mediaDevices.getDisplayMedia(options).then(resolve, reject); }
+        catch (e) { reject(err('NotAllowedError', 'Screen sharing is not available to an embedded frame of another site')); }
+        return;
+      }
       if (typeof VideoDecoder === 'undefined' || !bridge()) { reject(err('NotSupportedError', 'Screen sharing is not available in this browser')); return; }
       if (pending) { reject(err('InvalidStateError', 'A screen share is already in progress')); return; }
       pending = { resolve: resolve, reject: reject };

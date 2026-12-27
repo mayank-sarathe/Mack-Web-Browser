@@ -5,7 +5,9 @@ import java.net.URLDecoder
 
 /** Meeting services that send phones to their native app. They are always asked for as a desktop site, so the meeting opens in the browser. */
 object MeetingSites {
-    private val DESKTOP_HOSTS = setOf("meet.google.com", "teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft")
+    private val DESKTOP_HOSTS = setOf("meet.google.com", "teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft", "web.whatsapp.com", "discord.com")
+
+    private val DESKTOP_DOMAINS = listOf("zoom.us", "webex.com")
 
     private fun hostOf(url: String): String? = try {
         val u = URI(url.trim().substringBefore('?').substringBefore('#'))
@@ -14,7 +16,7 @@ object MeetingSites {
 
     fun needsDesktop(url: String): Boolean {
         val host = hostOf(url) ?: return false
-        return host in DESKTOP_HOSTS || host == "zoom.us" || host.endsWith(".zoom.us") // Zoom hands out regional hosts
+        return host in DESKTOP_HOSTS || DESKTOP_DOMAINS.any { host == it || host.endsWith(".$it") } // Zoom and Webex hand out their own hosts
     }
 
     /** Google's retired "open in the Meet app" hop (meet.app.goo.gl/?link=...): the meeting it wraps, or [url] unchanged. */

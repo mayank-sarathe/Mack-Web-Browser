@@ -42,11 +42,14 @@ object MediaPermissionShim {
     try { window.mdxScreen.postMessage('live:' + now); } catch (e) {}
   }
   function watch(t) {
+    // Native only hears the top page: a same-site frame hands its tracks up, so the call still counts.
+    if (window.top !== window) { try { if (window.top.__mdxWatch) { window.top.__mdxWatch(t); return; } } catch (e) {} }
     live.push(t);
     var clone = t.clone.bind(t);
     t.clone = function () { var c = clone(); watch(c); return c; };
   }
   setInterval(report, 1000); // track.stop() fires no event
+  window.__mdxWatch = function (t) { watch(t); report(); };
   media.getUserMedia = function (c) {
     function mark(s) { if (c && c.video) status.camera.set(s); if (c && c.audio) status.microphone.set(s); }
     return ask(c).then(function (stream) { mark('granted'); if (stream && stream.getTracks) { stream.getTracks().forEach(watch); report(); } return stream; },

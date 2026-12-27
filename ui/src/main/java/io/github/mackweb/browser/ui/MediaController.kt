@@ -35,8 +35,11 @@ class MediaController(private val model: TabsModel, private val host: BrowserHos
         return host.enterPictureInPicture(width, height).also { if (!it) signals.toast("Picture-in-picture is not available") }
     }
 
+    /** A floating window would be captured along with everything else, so none opens while the screen is shared. */
+    var sharingScreen: () -> Boolean = { false }
+
     /** Activity.onUserLeaveHint: Home or app switch while a video plays. */
-    fun onUserLeaveHint() { if (state.shouldAutoEnter || (state.fullscreenVideo && state.videoPlaying)) host.enterPictureInPicture(width, height) }
+    fun onUserLeaveHint() { if (!sharingScreen() && (state.shouldAutoEnter || (state.fullscreenVideo && state.videoPlaying))) host.enterPictureInPicture(width, height) }
 
     fun onPipChanged(on: Boolean) {
         state.onPipChanged(on)

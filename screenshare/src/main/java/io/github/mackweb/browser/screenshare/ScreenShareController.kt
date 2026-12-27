@@ -67,7 +67,7 @@ class ScreenShareController(private val context: Context, private val presenter:
             message == "stop" -> if (session?.tab === tab) pageStopped()
             message == "keyframe" -> if (session?.tab === tab) session?.source?.requestKeyFrame()
             message.startsWith("live:") -> onCapture(tab, message)
-            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(600)}")
+            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(1500)}")
         }
     }
 
@@ -108,7 +108,16 @@ class ScreenShareController(private val context: Context, private val presenter:
             tab.setSharing(true) // before Android's prompt: picking another app sends this one to the background at once
             val src = MediaProjectionFrameSource(context, presenter::requestProjection, Events(s))
             s.source = src
-            src.open()
+            // Teams drops a track it receives while another app is in front, as happens when one app is picked. So it gets the
+            // track now, showing a placeholder, and Android's prompt follows. A swap keeps the running share until the new one.
+            if (old == null && startsEarly(origin)) {
+                val screen = context.resources.displayMetrics
+                val (w, h) = ProjectionService.fit(screen.widthPixels, screen.heightPixels,
+                    if (screen.heightPixels > screen.widthPixels) 800 else 1280, if (screen.heightPixels > screen.widthPixels) 1280 else 800)
+                Log.i(TAG, "handing $origin the track before Android's prompt")
+                reply(tab, "granted:$w:$h")
+                main.postDelayed({ if (session === s) src.open() }, EARLY_HANDOVER_MS)
+            } else src.open()
         }
     }
 
@@ -197,6 +206,13 @@ class ScreenShareController(private val context: Context, private val presenter:
     companion object {
         private const val TAG = "MackShare"
         private const val DENY_BUSY = 4
+        private const val EARLY_HANDOVER_MS = 1500L
+
+        /** Pages that must hold the track before Android's capture prompt opens. */
+        fun startsEarly(origin: String): Boolean {
+            val host = try { URI(origin).host.orEmpty().lowercase() } catch (_: Exception) { "" }
+            return host == "teams.live.com" || host == "teams.microsoft.com" || host == "teams.cloud.microsoft"
+        }
         private const val DENY_UNAVAILABLE = 9
         const val BRIDGE = ScreenShareShim.BRIDGE
 

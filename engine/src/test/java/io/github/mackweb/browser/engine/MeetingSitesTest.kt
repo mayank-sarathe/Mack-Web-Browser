@@ -7,12 +7,12 @@ import org.junit.Test
 
 class MeetingSitesTest {
     @Test fun meetAndTeamsNeedTheDesktopSite() {
-        listOf("https://meet.google.com/abc-defg-hij?hs=1", "https://TEAMS.microsoft.com/l/meetup-join/19%3a", "https://teams.live.com/meet/1", "https://zoom.us/j/1", "https://us05web.zoom.us/wc/join/1")
+        listOf("https://meet.google.com/abc-defg-hij?hs=1", "https://TEAMS.microsoft.com/l/meetup-join/19%3a", "https://teams.live.com/meet/1", "https://zoom.us/j/1", "https://us05web.zoom.us/wc/join/1", "https://acme.webex.com/meet/x", "https://web.whatsapp.com/", "https://discord.com/app")
             .forEach { assertTrue(it, MeetingSites.needsDesktop(it)) }
     }
 
     @Test fun otherSitesAreLeftAlone() {
-        listOf("https://zoom.us.example.org/j/1", "https://meet.google.com.example.org/", "https://example.org/?u=https://meet.google.com", "mack://history", "not a url")
+        listOf("https://zoom.us.example.org/j/1", "https://notwebex.com/", "https://www.whatsapp.com/", "https://meet.google.com.example.org/", "https://example.org/?u=https://meet.google.com", "mack://history", "not a url")
             .forEach { assertFalse(it, MeetingSites.needsDesktop(it)) }
     }
 

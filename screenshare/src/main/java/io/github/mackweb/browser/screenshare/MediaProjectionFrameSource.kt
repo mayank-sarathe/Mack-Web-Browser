@@ -23,6 +23,7 @@ class MediaProjectionFrameSource(
         private set
 
     override fun open(width: Int, height: Int, bitrate: Int) {
+        if (closed) return
         val mpm = context.getSystemService(MediaProjectionManager::class.java)
         if (mpm == null) { listener.onUnavailable("This device cannot capture the screen"); return }
         // Android's own prompt, unrestricted: on Android 14 and newer it offers both a single app and the entire screen.

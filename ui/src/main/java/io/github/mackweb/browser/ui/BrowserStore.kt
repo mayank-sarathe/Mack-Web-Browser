@@ -70,6 +70,9 @@ class BrowserStore(context: Context, suffix: String = "") {
 
     fun clearHistory() { history.clear(); saveHistory() }
 
+    /** Drops the visits [gone] answers true for ("Forget this site"). */
+    fun removeHistory(gone: (String) -> Boolean) { if (history.removeAll { gone(it.url) }) saveHistory() }
+
     /** Removes the entries visited in the last hour; older and undated ones stay. */
     fun clearLastHour(now: Long = System.currentTimeMillis()): Int {
         val keep = io.github.mackweb.browser.engine.HistoryLogic.keepAfterClearHour(history, { it.time }, now)

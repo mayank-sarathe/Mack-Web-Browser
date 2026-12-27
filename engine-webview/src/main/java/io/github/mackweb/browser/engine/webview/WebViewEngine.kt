@@ -5,6 +5,7 @@ import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import androidx.webkit.ProfileStore
+import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.mackweb.browser.engine.SslExceptionStore
@@ -147,6 +148,16 @@ class WebViewEngine(
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
         ProfileStore.getInstance().getProfile(profile)?.let { p -> p.cookieManager.removeAllCookies(null); p.cookieManager.flush(); p.webStorage.deleteAllData() }
         liveTabs.filter { it.profile == profile }.forEach { it.clearCache() }
+    }
+
+    override val canForgetSite: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)
+
+    override fun forgetSite(profile: String, host: String, done: () -> Unit): String? {
+        if (!canForgetSite) return null
+        // A profile that does not exist holds nothing; getProfile does not create it.
+        val storage = (if (supportsProfiles) ProfileStore.getInstance().getProfile(profile)?.webStorage else android.webkit.WebStorage.getInstance()) ?: return null
+        return try { WebStorageCompat.deleteBrowsingDataForSite(storage, host) { flushCookies(profile.takeIf { supportsProfiles }); done() } }
+        catch (e: IllegalArgumentException) { null }
     }
 
     override fun cookiesFor(url: String, profile: String): String? =

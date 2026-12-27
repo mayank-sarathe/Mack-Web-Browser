@@ -44,6 +44,9 @@ class SiteStore(private val context: Context) {
         prefs.edit().putString("sites", j.toString()).apply()
     }
 
+    /** Drops every saved and in-memory choice of the hosts [gone] answers true for. */
+    fun forget(gone: (String) -> Boolean) { (persisted.keys + memory.keys).filter(gone).toList().forEach { clearHost(it) } }
+
     fun clearAll() { persisted.clear(); memory.clear(); prefs.edit().remove("sites").apply() }
 
     private fun put(host: String, key: String, value: String?, private: Boolean) {

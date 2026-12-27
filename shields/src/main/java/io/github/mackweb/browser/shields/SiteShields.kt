@@ -50,6 +50,9 @@ class SiteShields(private val context: Context) {
     /** Forget everything in the currently loaded profile scope (used for the guest session). */
     fun clearAll() { modes.clear(); def = ShieldsMode.STANDARD; prefs.edit().clear().apply() }
 
+    /** Drops the per-site modes of the hosts [gone] answers true for. */
+    fun forget(gone: (String) -> Boolean) { modes.keys.filter(gone).toList().forEach { setMode(it, defaultMode) } }
+
     fun setMode(host: String, mode: ShieldsMode) {
         val h = host.lowercase()
         if (mode == defaultMode) modes.remove(h) else modes[h] = mode

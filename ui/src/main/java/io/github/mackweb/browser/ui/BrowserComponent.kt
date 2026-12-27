@@ -102,6 +102,7 @@ class BrowserComponent(
     init { overlays.privateLock = privateLock }
     val sitePanels = SitePanels(context, theme, sites, shields, policy, defaults, model, signals) { overlays.openSettings(it) }
     val findBar = FindBar(context, theme, model)
+    init { sitePanels.forgetSite = SiteForgetter(context, theme, engine, model, tabs, profileSession, sites, shields, policy, signals)::ask }
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {

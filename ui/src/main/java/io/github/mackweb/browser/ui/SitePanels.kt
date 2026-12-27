@@ -50,6 +50,7 @@ import io.github.mackweb.browser.userscripts.UserscriptStore
 import io.github.mackweb.browser.screenshare.MackDexPresence
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.SiteForget
 import io.github.mackweb.browser.engine.TabGroupLogic
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
@@ -74,6 +75,8 @@ class SitePanels(
     private val VERTICAL = LinearLayout.VERTICAL
 
     private val reloadAfterShields = Runnable { current?.reload() }
+    /** Set by the composition root: "Forget this site" for the site of this host. */
+    var forgetSite: (host: String) -> Unit = {}
 
     fun showShields() {
         val tab = current ?: return
@@ -137,8 +140,9 @@ class SitePanels(
         }
         val k = kit
         val title = if (insecure) "Not secure" else "Site settings"
-        if (insecure) StyledDialog.choices(context, k, title, content = form, buttons = listOf(
+        val forget = StyledDialog.Btn(SiteForget.ACTION, StyledDialog.Btn.Kind.DANGER) { forgetSite(h) }
+        if (insecure) StyledDialog.choices(context, k, title, content = form, buttons = listOf(forget,
             StyledDialog.Btn("Try HTTPS") { tab.loadUrl("https://" + tab.url.substring(7)) }, StyledDialog.Btn("Continue on HTTP", StyledDialog.Btn.Kind.DANGER)))
-        else StyledDialog.choices(context, k, title, content = form, buttons = listOf(StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
+        else StyledDialog.choices(context, k, title, content = form, buttons = listOf(forget, StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
     }
 }

@@ -239,4 +239,29 @@ class ClassicScrollTest {
         assertEquals("#123456", GoogleApps.parse(menu(item("https://mail.google.com/", good)), ".icon-item .menuicon { color: #4285F4; }\n.icon-item[href*=\"mail.google\"] .menuicon { color: #123456; }").single().color)
         assertTrue(GoogleApps.parse("<p>no menu here</p>", "").isEmpty())
     }
+    // ---- the tablet layouts: one column on its side, clock hero upright, two columns only when chosen
+    @Test fun theTabletLayoutsNeverTouchAPhoneAndTwoColumnsIsAStoredChoice() {
+        val controller = File("src/main/java/io/github/mackweb/browser/ui/NewTabController.kt").readText()
+        assertTrue(controller.contains("message.startsWith(\"layout:\") -> data.setStartLayout(profile, message.removePrefix(\"layout:\"))"))
+        assertTrue(controller.contains(".put(\"layout\", data.startLayout(profile))"))
+        assertTrue(home.contains("radios('laysel','data-v',st.layout||'centred',function(v){ send('layout:'+v) })"))
+        assertTrue(home.contains("Two columns applies when the tablet is on its side. Portrait and phone stay centred."))
+        assertTrue("a phone and a short window get no tablet layout", home.contains("var l=f==='phone'||h<=480?'':f==='land'?'a':'b'"))
+        assertTrue("on its side is one column, upright the clock hero, by the shape of the page", home.contains("(h>480?(w>h?'land':'tabp'):(w<1000?'tabp':'land'))"))
+        // every rule of the new layouts is keyed on data-lay, and two columns only while there are cards
+        val block = home.substringAfter("the Start Page layouts of a tablet").substringBefore("a phone upright, clock hero").substringAfter("*/")
+        assertFalse(block.contains("data-form"))
+        assertTrue(Regex("""[^\n]*data-layout=two[^\n{]*\{""").findAll(block).all { it.value.contains("[data-lay=a]") && it.value.contains(":has(#shelf .wg)") })
+    }
+    @Test fun thePhoneClockHeroIsKeptOnlyWhereItFits() {
+        assertTrue(home.contains("function fitPhone(){ if(FORM!=='phone'||LH<=480){ R.removeAttribute('data-ph'); return }"))
+        assertTrue("normal, then tighter, else the earlier phone layout", home.contains("var steps=['b','t'];") && home.contains("if(low<=$('cust').getBoundingClientRect().top) return }\n    R.removeAttribute('data-ph') }"))
+        assertTrue("the long date in the hero, the short one only beside the logo", home.contains("&&!R.hasAttribute('data-ph'))?t[2]:t[1]"))
+    }
+    @Test fun cardsThatAreOnAreFullCardsAndWithEveryCardOffTheyAreTheSlimStatusLine() {
+        assertTrue("a card that is on leaves the line, so with none on the line carries all three", listOf("if(!on.shields){", "if(!on.turbo&&t.mode){", "if(!on.share)").all { home.contains(it) })
+        assertTrue(home.contains("L.hidden=n.hero===false||!segs.length"))
+        assertTrue("no card, no card row", home.contains("#shelf:empty{display:none}"))
+        assertTrue("one rule on every screen: the line is never hidden by a layout", !Regex("""data-(lay|ph)[^{}\n]*#line[^{}\n]*\{[^}]*display:none""").containsMatchIn(home))
+    }
 }

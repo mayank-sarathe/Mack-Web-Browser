@@ -16,7 +16,7 @@ class StartLayoutTest {
         assertEquals(listOf("minimal", "balanced", "everything"), StartLayout.PRESETS.map { it.id })
         assertEquals("balanced", StartLayout.DEFAULT_PRESET)
         val p = NewTabPrefs(Mem())
-        // a new profile is Balanced: logo, tabs, no widget (the status line and the link are on by default in LayoutPrefs)
+        // a new profile is Balanced: logo and clock, tabs, no widget (the status line and the link are on by default in LayoutPrefs)
         assertEquals("balanced", StartLayout.presetOf(p.head("a"), line = true, proj = true, widgets = p.widgets("a")))
     }
     @Test fun minimalHasNoLineNoLinkNoWidgetAndEverythingTurnsOnTheFourCardsWithTheClockBesideTheLogo() {
@@ -77,15 +77,15 @@ class StartLayoutTest {
         // the first thing asked can also be the row, or a write
         kv.put("nt_widgets_b", "clock:1"); assertTrue(p.widgets("b").none { it.on }); assertEquals("both", p.head("b"))
         kv.put("nt_widgets_c", "clock:1,todo:0"); p.setWidgets("c", StartLayout.toggle(p.widgets("c"), "todo", true)); assertEquals("both", p.head("c")); assertTrue(p.widgets("c").first { it.id == "todo" }.on)
-        assertEquals("a profile with nothing saved is not touched", "logo", p.head("d")); assertNull(kv.get("nt_head_d")); assertNull(kv.get("nt_widgets_d"))
+        assertEquals("a profile with nothing saved is not touched", "both", p.head("d")); assertNull(kv.get("nt_head_d")); assertNull(kv.get("nt_widgets_d"))
     }
     @Test fun anyLaterChangeReadsAsCustomAndPickingAPresetResetsToIt() {
         var w = StartLayout.decode(null)
-        assertEquals("balanced", StartLayout.presetOf("logo", true, true, w))
+        assertEquals("balanced", StartLayout.presetOf("both", true, true, w))
         w = StartLayout.toggle(w, "share", true)
-        assertEquals("custom", StartLayout.presetOf("logo", true, true, w))
+        assertEquals("custom", StartLayout.presetOf("both", true, true, w))
         assertEquals("custom", StartLayout.presetOf("clock", true, true, StartLayout.decode(null)))
-        assertEquals("the clock beside the logo is a change too", "custom", StartLayout.presetOf("both", true, true, StartLayout.decode(null)))
+        assertEquals("taking the clock away is a change too", "custom", StartLayout.presetOf("logo", true, true, StartLayout.decode(null)))
         w = StartLayout.apply(StartLayout.preset("everything")!!, w)
         assertEquals("everything", StartLayout.presetOf("both", true, true, w))
         w = StartLayout.apply(StartLayout.preset("minimal")!!, w)
@@ -138,17 +138,29 @@ class StartLayoutTest {
     }
 
     // ---- stored choices
+    @Test fun theTopIsLogoAndClockUntilTheUserChoosesAndEveryStoredChoiceIsKept() {
+        assertEquals("both", StartLayout.DEFAULT_HEAD)
+        for (h in StartLayout.HEADS) { val kv = Mem(); kv.put("nt_head_a", h); assertEquals(h, NewTabPrefs(kv).head("a")) }
+        val off = NewTabPrefs(Mem()); off.setClock("a", false); assertEquals("the clock switched off stays off", "logo", off.head("a"))
+        val my = NewTabPrefs(Mem()); my.adoptClock("a", materialYouClock = false, materialYouInUse = true); assertEquals("logo", my.head("a"))
+    }
+    @Test fun theStartPageLayoutIsCentredUntilChosenPerProfileAndValidated() {
+        val p = NewTabPrefs(Mem())
+        assertEquals(listOf("centred", "two"), StartLayout.LAYOUTS); assertEquals("centred", p.startLayout("a"))
+        p.setStartLayout("a", "two"); p.setStartLayout("a", "<b>"); assertEquals("two", p.startLayout("a")); assertEquals("centred", p.startLayout("b"))
+        p.forget("a"); assertEquals("centred", p.startLayout("a"))
+    }
     @Test fun headRowTabAndWallAreValidatedAndPerProfile() {
         val p = NewTabPrefs(Mem())
-        assertEquals("logo", p.head("a")); assertEquals("both", p.row("a")); assertEquals("", p.tab("a")); assertEquals("", p.wall("a"))
+        assertEquals("both", p.head("a")); assertEquals("both", p.row("a")); assertEquals("", p.tab("a")); assertEquals("", p.wall("a"))
         p.setHead("a", "clock"); p.setRow("a", "meet"); p.setTab("a", "fav")
         p.setHead("a", "<b>"); p.setRow("a", "nope"); p.setTab("a", "x")
         assertEquals("clock", p.head("a")); assertEquals("meet", p.row("a")); assertEquals("fav", p.tab("a"))
-        assertEquals("logo", p.head("b"))
+        assertEquals("both", p.head("b"))
         assertFalse(p.backgroundChosen("a"))
         p.setWall("a", "../etc"); assertFalse(p.backgroundChosen("a"))
         p.setWall("a", "tide"); assertEquals("tide", p.wall("a")); assertEquals(NewTabBackground.WALL, p.background("a")); assertTrue(p.backgroundChosen("a"))
-        p.forget("a"); assertEquals("logo", p.head("a")); assertEquals("", p.wall("a")); assertFalse(p.backgroundChosen("a"))
+        p.forget("a"); assertEquals("both", p.head("a")); assertEquals("", p.wall("a")); assertFalse(p.backgroundChosen("a"))
     }
     @Test fun fiveBuiltInWallpapersEachCarryATone() {
         assertEquals(listOf("dusk", "ribbon", "aurora", "dawn", "tide"), StartLayout.WALLS.keys.toList())

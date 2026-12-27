@@ -7,6 +7,10 @@ package io.github.mackweb.browser.engine
 object StartLayout {
     /** What stands at the top of the page: the logo, the logo with the clock beside it, the clock alone, or nothing. */
     val HEADS = listOf("logo", "both", "clock", "none")
+    /** The top while the user has never chosen one: the logo with the clock beside it. */
+    const val DEFAULT_HEAD = "both"
+    /** How a tablet on its side lays the page out: one centred column, or two columns. Upright and on a phone the page is always centred. */
+    val LAYOUTS = listOf("centred", "two")
     /** The shortcut row: both as tabs, favorites only, meetings only. */
     val ROWS = listOf("both", "fav", "meet")
     val TABS = listOf("fav", "meet")
@@ -27,7 +31,7 @@ object StartLayout {
     data class Preset(val id: String, val head: String, val line: Boolean, val proj: Boolean, val on: Set<String>)
     val PRESETS = listOf(
         Preset("minimal", "logo", line = false, proj = false, on = emptySet()),
-        Preset("balanced", "logo", line = true, proj = true, on = emptySet()),
+        Preset("balanced", DEFAULT_HEAD, line = true, proj = true, on = emptySet()),
         Preset("everything", "both", line = true, proj = true, on = WIDGETS.toSet()),
     )
     const val DEFAULT_PRESET = "balanced"

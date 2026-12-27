@@ -70,7 +70,7 @@ class PrivacyTodayStripTest {
         assertTrue(home.contains(".sw{width:56px;height:48px") && home.contains(".mv{width:48px;height:48px") && home.contains("form.search button.eng{width:48px;height:48px") && home.contains(".panel header .x{width:48px;height:48px"))
     }
     @Test fun classicHasPhoneTabletPortraitLandscapeAndShortWindowLayers() {
-        assertTrue(home.contains("var w=window.innerWidth, f=w<600?'phone':(w<1000?'tabp':'land')"))                                   // by the width the page really has
+        assertTrue(home.contains("var f=w<600?'phone':(h>480?(w>h?'land':'tabp'):(w<1000?'tabp':'land'))"))                                   // by the size the page really has
         assertTrue(home.contains(":root[data-form=tabp] #shelf{max-width:660px;grid-template-columns:repeat(2,minmax(0,1fr))}"))         // tablet portrait: cards two by two
         assertTrue(home.contains(":root[data-form=phone] #stage{") && home.contains("justify-content:flex-end;align-items:stretch}"))   // phone: anchored to the bottom, under the thumb
         assertTrue(home.contains("@media (max-height:700px){") && home.contains("@media (max-height:480px)"))                            // small phone; phone on its side

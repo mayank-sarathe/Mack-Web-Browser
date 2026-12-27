@@ -32,7 +32,7 @@ class ClockRuleTest {
     @Test fun unchosenKeepsEachPagesDefault() {
         val p = NewTabPrefs(Mem())
         p.adoptClock("a", materialYouClock = true, materialYouInUse = false)
-        assertNull("Material You then shows its clock", p.clock("a")); assertEquals("the Classic top stays the logo alone", "logo", p.head("a"))
+        assertNull("Material You then shows its clock", p.clock("a")); assertEquals("the Classic top is the default: logo and clock", "both", p.head("a"))
     }
 
     @Test fun aChoiceOnEitherPageAppliesToBothAndKeepsTheLogo() {

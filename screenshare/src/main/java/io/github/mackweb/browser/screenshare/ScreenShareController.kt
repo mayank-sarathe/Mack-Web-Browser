@@ -58,6 +58,7 @@ class ScreenShareController(private val context: Context, private val presenter:
     }
 
     private fun updateCall(tab: EngineTab) {
+        CaptureService.onEndCall = if (calls.isEmpty()) null else ({ endCalls() })
         CaptureService.update(context, calls.values.any { it.first }, calls.values.any { it.second })
         keepAwake(tab)
     }
@@ -73,6 +74,33 @@ class ScreenShareController(private val context: Context, private val presenter:
     var onLiveChanged: () -> Unit = {}
 
     private fun endCall(tab: EngineTab) { if (calls.remove(tab) != null) updateCall(tab) }
+
+    /** True while [tab] holds the camera or microphone. */
+    fun inCall(tab: EngineTab): Boolean = calls.containsKey(tab)
+    /** Set by the chrome: true for a tab under the private-tab lock. */
+    var isLocked: (EngineTab) -> Boolean = { false }
+
+    /**
+     * "End call", from the lock screen or the notification. The page is not asked to hang up, it is taken away: a locked tab is
+     * unloaded, so that nothing of it runs or loads until it is unlocked; any other is reloaded. Its screen share ends with it.
+     */
+    fun endCalls(which: (EngineTab) -> Boolean = { true }) {
+        for (tab in calls.keys.filter(which)) {
+            if (session?.tab === tab) end(notifyPage = true)
+            calls.remove(tab)
+            updateCall(tab) // first: a tab still marked as sharing refuses to sleep
+            if (isLocked(tab)) tab.sleep() else tab.reload()
+        }
+    }
+
+    /** The browser is going: the share ends, and the calls' notification with it. */
+    fun close() {
+        stop()
+        if (calls.isEmpty()) return
+        calls.clear()
+        CaptureService.onEndCall = null
+        CaptureService.update(context, false, false)
+    }
 
     val isSharing: Boolean get() = session != null
     val sharingTab: EngineTab? get() = session?.tab
@@ -122,6 +150,7 @@ class ScreenShareController(private val context: Context, private val presenter:
             if (session !== s && next !== s) { reply(tab, "denied:0"); return@askConsent } // the request was ended meanwhile: always answer the page
             s.asking = false
             if (!ok) { forget(s); reply(tab, "denied:0"); return@askConsent }
+            ProjectionService.onStopRequested = { stop() }
             tab.setSharing(true) // before Android's prompt: picking another app sends this one to the background at once
             onLiveChanged()
             val src = MediaProjectionFrameSource(context, presenter::requestProjection, Events(s))
@@ -225,7 +254,7 @@ class ScreenShareController(private val context: Context, private val presenter:
         if (next === s) next = null
         drop(s, taken = false)
         keepAwake(s.tab)
-        if (session == null) { sharesOneApp = false; presenter.hideBanner() }
+        if (session == null) { sharesOneApp = false; ProjectionService.onStopRequested = null; presenter.hideBanner() }
     }
 
     /** Releases what [s] holds. [taken]: a newer source runs the capture service now, so leave it running. */

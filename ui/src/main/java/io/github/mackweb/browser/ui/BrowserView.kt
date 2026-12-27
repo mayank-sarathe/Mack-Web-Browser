@@ -355,7 +355,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             positive = "Restart Mack", negative = "Not now") { onStop(); restart() }
     }
 
-    fun destroy() { c.share.stop(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
+    fun destroy() { c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
 
     fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
 

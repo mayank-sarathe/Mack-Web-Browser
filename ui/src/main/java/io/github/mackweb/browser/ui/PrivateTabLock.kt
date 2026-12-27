@@ -134,6 +134,13 @@ class PrivateTabLock(
      */
     fun hidesPage(tab: EngineTab): Boolean = !profiles.isGuest && session.hidesPage(tab.isPrivate, inCall(tab))
 
+    /** Set by the composition root: this tab holds the camera or microphone, and ends the calls of the tabs it is given. */
+    var onCall: (EngineTab) -> Boolean = { false }
+    var endCalls: ((EngineTab) -> Boolean) -> Unit = {}
+    /** Set by the composition root: the tab sharing the screen, and ends that share. */
+    var sharingTab: () -> EngineTab? = { null }
+    var stopSharing: () -> Unit = {}
+
     /** A call or a screen share began or ended: a locked tab whose call is over is hidden like the rest. */
     fun liveChanged() {
         if (session.locked) { hold(); signals.layoutPanes() }
@@ -439,7 +446,8 @@ class PrivateTabLock(
         val k = kit
         val ui = PrivateUi(context, k)
         val running = model.current?.let(::keepsRunning) == true
-        val wanted: List<Any> = listOf(theme.dark, ui.size, context.resources.configuration.fontScale, running)
+        val live = PrivateLock.liveActions(model.tabs.any { hides(it) && onCall(it) }, sharingTab()?.let(::hides) == true)
+        val wanted: List<Any> = listOf(theme.dark, ui.size, context.resources.configuration.fontScale, running, live)
         if (cover?.parent != null && coverFor == wanted) return
         hideCover()
         val short = ui.size == PrivateUi.Size.SHORT
@@ -452,12 +460,15 @@ class PrivateTabLock(
         }
         val actions = column()
         val unlock = ui.button(PrivateLock.UNLOCK, "lock", PrivateUi.Tone.PRIMARY) { unlock {} }
-        listOf(
-            unlock,
+        // No passcode: these only end a locked tab's call or share, and show nothing of it.
+        val enders = live.map { label ->
+            ui.button(label, tone = PrivateUi.Tone.DANGER) { if (label == PrivateLock.END_CALL) endCalls(::hides) else stopSharing() }
+        }
+        (listOf(unlock) + enders + listOf(
             ui.button(PrivateLock.OTHER_TABS) { otherTabs() },
             ui.button(PrivateLock.CLOSE_ALL, tone = PrivateUi.Tone.DANGER) { confirmCloseAll {} },
             ui.button(PrivateLock.FORGOT, tone = PrivateUi.Tone.TEXT) { reset {} },
-        ).forEachIndexed { i, b -> actions.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = ui.gap }) }
+        )).forEachIndexed { i, b -> actions.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = ui.gap }) }
         val box: View = if (short) LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(0, k.dp(12), 0, k.dp(12))
             addView(about, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = k.dp(24) })

@@ -330,6 +330,11 @@ object GuideLaunch {
 /** What changed, by the version that brought it. Ships inside the app: nothing is fetched. */
 object WhatsNewItems {
     val BY_VERSION: Map<Int, List<String>> = mapOf(
+        20700 to listOf(
+            "Share your screen in Meet and Teams: one app or the whole screen.",
+            "Camera and mic stay on while another app is in front.",
+            "Meetings open in the browser on phones, not the app download page.",
+        ),
         20600 to listOf(
             "Tabs on top or down the side. Your choice.",
             "A new Classic Start Page.",

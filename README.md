@@ -321,7 +321,7 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.6 is `14,549,217` bytes with SHA-256 `6e196277ecc285c84fdac76e5a40c5df6611f1c7e2266ed66c1c19a08955ecaa`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.7 is `14,984,930` bytes with SHA-256 `ece8d7d3c6bde16a416439268aef7e8a1f1a8e032bfad695ece04900b328f7cd`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
@@ -392,7 +392,7 @@ tools/build-rust.sh
 
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release.
 - Copy `oauth.properties.example` to `oauth.properties` and add your own Android OAuth client for `io.github.mackweb.browser` if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.6 release has **715** Debug tests, **715** Release tests and **10** Rust tests, all passing.
+- The 2.0.7 release has **1,171** Debug tests, **1,171** Release tests and **10** Rust tests, all passing.
 
 **Project layout**
 

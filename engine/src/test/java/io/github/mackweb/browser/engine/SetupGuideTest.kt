@@ -230,7 +230,7 @@ class SetupGuideTest {
     }
     @Test fun whatsNewItemsAreKeyedByVersion() {
         assertEquals(3, WhatsNewItems.since(0, 20600).size); assertTrue(WhatsNewItems.since(20600, 20600).isEmpty()); assertTrue(WhatsNewItems.since(0, 20599).isEmpty())
-        assertEquals(WhatsNewItems.BY_VERSION.getValue(20600), WhatsNewItems.latest(20600)); assertEquals(WhatsNewItems.latest(20600), WhatsNewItems.latest(99999)); assertTrue(WhatsNewItems.latest(100).isEmpty())
+        assertEquals(WhatsNewItems.BY_VERSION.getValue(20600), WhatsNewItems.latest(20600)); assertEquals(WhatsNewItems.BY_VERSION.getValue(20700), WhatsNewItems.latest(99999)); assertTrue(WhatsNewItems.latest(100).isEmpty())
         WhatsNewItems.BY_VERSION.values.flatten().forEach { assertTrue(it, it.length <= 70 && it.endsWith(".") && !it.contains("!")) }
     }
 

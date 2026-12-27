@@ -74,6 +74,10 @@ Ad-blocking scriptlets, resources and filter lists (v1.2.0)
 - HaGeZi Multi PRO (hagezi/dns-blocklists): GPL-3.0. Downloaded only, and only when Maximum mode is used; not bundled.
 - adblock-rust 0.14.0 (brave/adblock-rust): MPL-2.0.
 
+Mozilla Readability (reader view)
+- ui/src/main/assets/reader/Readability.js is Readability.js from the @mozilla/readability 0.6.0 npm package (https://github.com/mozilla/readability),
+  unmodified. Copyright (c) 2010 Arc90 Inc. Apache License 2.0; the licence text is in ui/src/main/assets/reader/LICENSE.
+
 SponsorBlock
 - The skip-segment lookup uses the SponsorBlock API (https://sponsor.ajay.app). The client idea is from the SponsorBlock project (GPL-3.0); this code is
   an original implementation. Segment data is (c) the SponsorBlock contributors, licensed CC BY-NC-SA 4.0 (https://sponsor.ajay.app/database). Used only

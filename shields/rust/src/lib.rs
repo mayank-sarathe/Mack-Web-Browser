@@ -46,6 +46,41 @@ pub unsafe extern "C" fn mdx_cosmetic(h: *mut Handle, url: *const c_char) -> *mu
     CString::new(joined.replace('\0', "")).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
 }
 
+/// Newline-joined generic selectors that apply to a page of `url` carrying these `classes` and `ids` (newline separated).
+/// Generic `##.class` / `###id` rules are only handed out against what a page really has; the page's exceptions and
+/// `$generichide` are honoured. Free with `mdx_str_free`.
+#[no_mangle]
+pub unsafe extern "C" fn mdx_class_id(h: *mut Handle, url: *const c_char, classes: *const c_char, ids: *const c_char) -> *mut c_char {
+    if h.is_null() { return std::ptr::null_mut(); }
+    let Ok(e) = (*h).0.lock() else { return std::ptr::null_mut() };
+    let r = e.url_cosmetic_resources(s(url));
+    if r.generichide { return std::ptr::null_mut(); }
+    let mut v = e.hidden_class_id_selectors(s(classes).lines(), s(ids).lines(), &r.exceptions);
+    v.sort();
+    CString::new(v.join("\n").replace('\0', "")).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
+/// The `##selector:style(...)` rules of `url`, one `selector<TAB>style` per line. The caller decides which styles it applies.
+/// Free with `mdx_str_free`.
+#[no_mangle]
+pub unsafe extern "C" fn mdx_style_rules(h: *mut Handle, url: *const c_char) -> *mut c_char {
+    if h.is_null() { return std::ptr::null_mut(); }
+    let Ok(e) = (*h).0.lock() else { return std::ptr::null_mut() };
+    let mut v: Vec<String> = e.url_cosmetic_resources(s(url)).procedural_actions.iter().filter_map(|j| style_rule(j)).collect();
+    v.sort();
+    CString::new(v.join("\n").replace('\0', "")).map(CString::into_raw).unwrap_or(std::ptr::null_mut())
+}
+
+/// A plain CSS selector with a `style` action, from the engine's JSON; `None` for anything procedural.
+fn style_rule(json: &str) -> Option<String> {
+    let j: serde_json::Value = serde_json::from_str(json).ok()?;
+    let [op] = j["selector"].as_array()?.as_slice() else { return None };
+    if op["type"] != "css-selector" || j["action"]["type"] != "style" { return None; }
+    let (selector, style) = (op["arg"].as_str()?, j["action"]["arg"].as_str()?);
+    if selector.contains(['\t', '\n', '\r']) || style.contains(['\t', '\n', '\r']) { return None; }
+    Some(format!("{selector}\t{style}"))
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn mdx_str_free(p: *mut c_char) {
     if !p.is_null() { drop(CString::from_raw(p)); }

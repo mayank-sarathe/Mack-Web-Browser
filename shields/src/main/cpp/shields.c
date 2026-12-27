@@ -14,6 +14,8 @@ extern void *mdx_deserialize(const unsigned char *p, size_t len);
 extern int mdx_use_resources(void *h, const char *json);
 extern int mdx_check_ex(void *h, const char *url, const char *source, const char *rtype, char **out);
 extern char *mdx_scriptlets(void *h, const char *url);
+extern char *mdx_class_id(void *h, const char *url, const char *classes, const char *ids);
+extern char *mdx_style_rules(void *h, const char *url);
 
 JNIEXPORT jstring JNICALL
 Java_io_github_mackweb_browser_shields_NativeShields_nativeVersion(JNIEnv *env, jobject thiz) {
@@ -103,6 +105,32 @@ JNIEXPORT jstring JNICALL
 Java_io_github_mackweb_browser_shields_NativeShields_nativeScriptlets(JNIEnv *env, jobject thiz, jlong h, jstring url) {
     const char *u = (*env)->GetStringUTFChars(env, url, NULL);
     char *out = mdx_scriptlets((void *)(intptr_t)h, u);
+    (*env)->ReleaseStringUTFChars(env, url, u);
+    if (!out) return (*env)->NewStringUTF(env, "");
+    jstring js = (*env)->NewStringUTF(env, out);
+    mdx_str_free(out);
+    return js;
+}
+
+JNIEXPORT jstring JNICALL
+Java_io_github_mackweb_browser_shields_NativeShields_nativeClassId(JNIEnv *env, jobject thiz, jlong h, jstring url, jstring classes, jstring ids) {
+    const char *u = (*env)->GetStringUTFChars(env, url, NULL);
+    const char *c = (*env)->GetStringUTFChars(env, classes, NULL);
+    const char *i = (*env)->GetStringUTFChars(env, ids, NULL);
+    char *out = mdx_class_id((void *)(intptr_t)h, u, c, i);
+    (*env)->ReleaseStringUTFChars(env, url, u);
+    (*env)->ReleaseStringUTFChars(env, classes, c);
+    (*env)->ReleaseStringUTFChars(env, ids, i);
+    if (!out) return (*env)->NewStringUTF(env, "");
+    jstring js = (*env)->NewStringUTF(env, out);
+    mdx_str_free(out);
+    return js;
+}
+
+JNIEXPORT jstring JNICALL
+Java_io_github_mackweb_browser_shields_NativeShields_nativeStyleRules(JNIEnv *env, jobject thiz, jlong h, jstring url) {
+    const char *u = (*env)->GetStringUTFChars(env, url, NULL);
+    char *out = mdx_style_rules((void *)(intptr_t)h, u);
     (*env)->ReleaseStringUTFChars(env, url, u);
     if (!out) return (*env)->NewStringUTF(env, "");
     jstring js = (*env)->NewStringUTF(env, out);

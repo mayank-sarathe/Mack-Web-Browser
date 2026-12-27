@@ -21,7 +21,7 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
      * Handles to query for each mode. A mode matches if any of its handles blocks. [max] is null until the aggressive Maximum list has
      * been compiled (it is only built once somebody picks Maximum), meanwhile Maximum behaves as Strict.
      */
-    class State(val std: List<Long>, val strict: List<Long>, val max: List<Long>?, val ruleCount: Int, val genericStd: List<String>, val genericStrict: List<String>, val full: Boolean)
+    class State(val std: List<Long>, val strict: List<Long>, val max: List<Long>?, val ruleCount: Int, val genericStd: List<String>, val genericStrict: List<String>, val full: Boolean, val cookie: Long = 0L)
 
     @Volatile private var state = initial
     /** Queries hold the read lock; swapping in a rebuilt engine takes the write lock so old handles are never freed under a running check. */
@@ -34,6 +34,10 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
     /** True once any site (or the default) uses Maximum; only then is the aggressive list compiled and downloaded. */
     @Volatile var maximumWanted = false
     private var appContext: Context? = null
+    /** True while some setting hides cookie banners; only then are the cookie lists compiled and downloaded. */
+    @Volatile var cookiesWanted = false
+    /** True once the cookie engine is compiled, which needs its lists downloaded. */
+    val cookiesReady: Boolean get() = state.cookie != 0L
     private fun awaitFull() { if (loading && !state.full) try { loaded.await(2, java.util.concurrent.TimeUnit.SECONDS) } catch (_: InterruptedException) {} }
     /** True once the full engine has replaced the small built-in one. */
     val isFull: Boolean get() = state.full
@@ -104,9 +108,29 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
         } finally { lock.readLock().unlock() }
     }
 
+    // The cookie-banner engine is separate from the ad engines: its exceptions and theirs do not reach each other. Callers decide
+    // whether the page wants it (see CookieBanners). None of these wait for a load: with no engine yet there is nothing to hide.
+    private fun <T> cookie(none: T, query: (Long) -> T): T {
+        lock.readLock().lock()
+        try { val h = state.cookie; return if (h == 0L) none else query(h) } finally { lock.readLock().unlock() }
+    }
+
+    /** null = not on the cookie lists, "!" = block, otherwise a `data:` replacement body. */
+    fun cookieVerdict(url: String, pageHost: String): String? = cookie(null) { NativeShields.nativeCheckEx(it, url, "https://$pageHost/", typeOf(url)) }
+
+    /** The cookie lists' selectors for [url] that do not depend on the page's classes and ids. */
+    fun cookieSelectors(url: String): List<String> = cookie(emptyList()) { h -> NativeShields.nativeCosmetic(h, url).split('\n').filter { it.isNotEmpty() } }
+
+    /** Generic cookie-list selectors for the classes and ids a page of [url] has. */
+    fun cookieClassIdSelectors(url: String, classes: List<String>, ids: List<String>): List<String> =
+        cookie(emptyList()) { h -> NativeShields.nativeClassId(h, url, classes.joinToString("\n"), ids.joinToString("\n")).split('\n').filter { it.isNotEmpty() } }
+
+    /** `selector<TAB>style` lines of the cookie lists' `:style()` rules for [url]. */
+    fun cookieStyleRules(url: String): String = cookie("") { NativeShields.nativeStyleRules(it, url) }
+
     /** What is loaded, for Settings: one row per list with its source and rule count. */
     class ListInfo(val list: FilterList, val source: String, val rules: Int?, val active: Boolean)
-    fun breakdown(): List<ListInfo> = lists.breakdown(maxBuilt = state.max != null)
+    fun breakdown(): List<ListInfo> = lists.breakdown(maxBuilt = state.max != null, cookiesBuilt = cookiesReady)
 
     /** Rebuilds the engines from the current list files off the main thread (after a download). No-op before the first load. */
     fun reload() {
@@ -165,18 +189,24 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
                         val m = compiled(cache, "maximum", maxIn) { val text = StringBuilder(); var n = 0; for (inp in maxIn) n += lists.appendRules(inp, text); text.toString() to n }
                         maxHandle = m.handle; if (maxHandle != 0L) { fresh += maxHandle; res(maxHandle) }
                     }
+                    var cookieHandle = 0L
+                    val cookieIn = lists.cookieInputs()
+                    if ((cookiesWanted || state.cookie != 0L) && cookieIn.isNotEmpty()) {
+                        val c = compiled(cache, "cookies", cookieIn) { val text = StringBuilder(); var n = 0; for (inp in cookieIn) n += lists.appendRules(inp, text); text.toString() to n }
+                        cookieHandle = c.handle; if (cookieHandle != 0L) { fresh += cookieHandle; res(cookieHandle) }
+                    }
                     loadedFromCache = big.fromSnapshot
                     val core1 = listOfNotNull(big.handle, quick?.handle?.takeIf { it != 0L })
                     val strictL = core1 + strictExtra.handle
                     val cur = state
                     val total = big.count + (quick?.count ?: 0)
-                    val next = State(core1, strictL, if (maxHandle != 0L) strictL + maxHandle else null, total, cur.genericStd, cur.genericStrict, true)
+                    val next = State(core1, strictL, if (maxHandle != 0L) strictL + maxHandle else null, total, cur.genericStd, cur.genericStrict, true, cookieHandle)
                     val old: State
                     lock.writeLock().lock()
                     try { old = state; state = next; generation++ } finally { lock.writeLock().unlock() }
                     if (old.full) { // free the engines this one replaced (the small boot engines stay: they are shared and tiny)
-                        val keep = (next.std + next.strict + (next.max ?: emptyList())).toSet()
-                        (old.std + old.strict + (old.max ?: emptyList())).toSet().filter { it !in keep }.forEach { NativeShields.nativeFree(it) }
+                        val keep = (next.std + next.strict + (next.max ?: emptyList()) + next.cookie).toSet()
+                        (old.std + old.strict + (old.max ?: emptyList()) + old.cookie).toSet().filter { it != 0L && it !in keep }.forEach { NativeShields.nativeFree(it) }
                     }
                     loadFailure = null
                 } catch (e: Throwable) { loadFailure = e.toString() }
@@ -224,7 +254,7 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
         }
 
         internal fun cacheOf(context: Context): ShieldCache = ShieldCache(java.io.File(context.filesDir, "shields_cache")).also { c ->
-            c.sweep(setOf("standard", "quickfix", "strict", "maximum", "boot-standard", "boot-strict"))
+            c.sweep(setOf("standard", "quickfix", "strict", "maximum", "cookies", "boot-standard", "boot-strict"))
             context.cacheDir.listFiles { f -> f.name.startsWith("filters-") }?.forEach { it.delete() } // the pre-1.2 cache location
         }
 

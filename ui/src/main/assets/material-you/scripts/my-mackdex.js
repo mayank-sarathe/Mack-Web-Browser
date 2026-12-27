@@ -672,7 +672,7 @@
 
     // ---- Projects: the developer, then "More from Dynamic Mack". Built from the validated list the app hands over; every string goes in as
     // text, and a link is only used when it points at the developer's GitHub account.
-    var PJL = [], PJ_OK = /^https:\/\/github\.com\/mayank-sarathe(\/(?!\.{1,2}(?:[\/#]|$))[A-Za-z0-9._~-]+)*\/?(#[A-Za-z0-9._~-]*)?$/, PJ_ART = { mackdex: "images/proj_mackdex.webp", visionpath: "images/proj_visionpath.webp" };
+    var PJL = [], PJ_OK = /^https:\/\/github\.com\/mayank-sarathe(\/(?!\.{1,2}(?:[\/#]|$))[A-Za-z0-9._~-]+)*\/?(#[A-Za-z0-9._~-]*)?$/, PJ_ART = { mackdex: "images/proj_mackdex.webp", mack: "images/proj_mack.webp", vantage: "images/proj_vantage.webp", visionpath: "images/proj_visionpath.webp" };
     function renderProjects(s) {
         var sig = JSON.stringify(PJL); if (s.getAttribute("data-sig") === sig) return; s.setAttribute("data-sig", sig);
         s.textContent = "";
@@ -693,7 +693,7 @@
             if (p.points && p.points.length) { var ul = tx("ul", ""); p.points.forEach(function (q) { ul.appendChild(tx("li", "", q)); }); card.appendChild(ul); }
             if (p.note) card.appendChild(tx("div", "mdx-pj-note", p.note));
             var links = tx("div", "mdx-pj-links");
-            (p.links || []).forEach(function (l, i) { if (!PJ_OK.test(l.url)) return; var a = tx("a", i ? "sec" : "pri", l.label); a.href = l.url; links.appendChild(a); });
+            (p.links || []).forEach(function (l, i) { if (!PJ_OK.test(l.url)) return; var a = tx("a", (i || p.installed) ? "sec" : "pri", l.label); a.href = l.url; links.appendChild(a); });
             card.appendChild(links); body.appendChild(card);
         });
         if (!PJL.length) body.appendChild(tx("p", "mdx-note", "The list has not been fetched yet. It arrives with the filter lists, on Wi-Fi only."));
@@ -955,7 +955,7 @@
     function mountCustomize(s) {
         var body = scroller(s); body.id = "mdxCustomize";
         function seg(label, key, opts) { var l = sub(label); body.appendChild(l); var w = tx("div", "mdx-segrow"); w.appendChild(segEl(key, opts, label)); body.appendChild(w); return [l, w]; }
-        seg("Start Page", "page", [["classic", "Classic"], ["my", "Material You"]]);
+        seg("Start Page", "page", [["classic", "Classic"], ["my", "Material Mack"]]);
         seg("Theme", "mode", [["SYSTEM", "System"], ["LIGHT", "Light"], ["DARK", "Dark"]]);
         seg("Shields, Turbo and sharing", "trio", [["compact", "Compact"], ["expanded", "Expanded"]]);
         var tn = tx("p", "mdx-note", "Compact is used while the page is this narrow. Your choice comes back when there is room."); tn.id = "mdxTrioNote"; tn.hidden = true; body.appendChild(tn);

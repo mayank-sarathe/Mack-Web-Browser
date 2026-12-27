@@ -19,7 +19,8 @@ object ProjectsCatalog {
     const val MAX_PROJECTS = 8
     const val REFRESH_MS = 24 * 3600_000L
     /** Drawings bundled with the app; a project names one in `art`. Any other project gets a plain tile with its first letter. */
-    val KNOWN_ART = setOf("mackdex", "visionpath")
+    val KNOWN_ART = setOf("mackdex", "mack", "vantage", "visionpath")
+    const val THIS_APP = "mack-web-browser"
     private val ACCENTS = setOf("blue", "coral")
     /** Links may only go to the developer's own public GitHub pages. */
     // No `%` and no `.` / `..` path segments: `mayank-sarathe/../someone-else/x` is read by a browser as someone else's page.
@@ -28,10 +29,16 @@ object ProjectsCatalog {
 
     class Link(val label: String, val url: String)
     class Project(val id: String, val name: String, val tag: String, val accent: String, val art: String?, val headline: String, val body: String,
-                  val points: List<String>, val note: String?, val links: List<Link>)
+                  val points: List<String>, val note: String?, val links: List<Link>) {
+        /** This browser itself: it is marked as installed instead of offering to get it. Decided here by id, never by what a list claims. */
+        val installed: Boolean get() = id == THIS_APP
+    }
 
     /** Plain text only: control characters go, runs of white space collapse, and the length is capped. */
     private fun text(v: Any?, max: Int): String = (v as? String).orEmpty().replace(Regex("\\s+"), " ").filter { it >= ' ' && it != '\u007f' }.trim().take(max)
+
+    /** How new a list is (`revision`, 0 when it has none). A downloaded list that is older than the shipped one must not hide it. */
+    fun revision(json: String): Int = ((try { MiniJson.parse(json.takeIf { it.length <= MAX_BYTES }.orEmpty()) } catch (_: Throwable) { null } as? Map<*, *>)?.get("revision") as? Number)?.toInt() ?: 0
 
     /** The valid projects in [json], or null when it is not a usable list at all (bad JSON, wrong version, nothing valid). */
     fun parse(json: String): List<Project>? {
@@ -78,10 +85,10 @@ class ProjectsUpdater(private val dir: File, private val http: FilterHttp, priva
     /** Never checked yet, or last checked a day or more ago. */
     fun due(): Boolean { val at = meta().getProperty("checked")?.toLongOrNull() ?: return true; return clock() - at >= ProjectsCatalog.REFRESH_MS }
 
-    /** The projects to show: the downloaded list when it is still valid, else the copy that ships with the app ([bundled]). */
+    /** The projects to show: the downloaded list when it is still valid and not older than the shipped one, else the copy that ships with the app ([bundled]). */
     fun current(bundled: String): List<ProjectsCatalog.Project> =
-        (try { file.takeIf { it.isFile && it.length() in 1..ProjectsCatalog.MAX_BYTES }?.readText() } catch (_: IOException) { null })?.let { ProjectsCatalog.parse(it) }
-            ?: ProjectsCatalog.parse(bundled).orEmpty()
+        (try { file.takeIf { it.isFile && it.length() in 1..ProjectsCatalog.MAX_BYTES }?.readText() } catch (_: IOException) { null })?.takeIf { ProjectsCatalog.revision(it) >= ProjectsCatalog.revision(bundled) }
+            ?.let { ProjectsCatalog.parse(it) } ?: ProjectsCatalog.parse(bundled).orEmpty()
 
     fun update(force: Boolean = false): UpdateOutcome {
         if (!force && !due()) return UpdateOutcome.SKIPPED

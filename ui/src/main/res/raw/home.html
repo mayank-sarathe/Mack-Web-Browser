@@ -525,7 +525,7 @@
   .pdev .who b{display:block;font-size:16px;font-weight:700} .pdev .who span{font-size:12px;color:var(--mute)}
   .pdev .acts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%} .pdev .acts button{flex:1 1 auto}
   .pnote{margin:10px 4px 0;font-size:12px;line-height:16px;color:var(--mute)}
-  #pdetail .pbtn{flex-direction:column;align-items:stretch} #pdetail .pbtn a{width:100%}
+  #pdetail .pbtn{flex-direction:column;align-items:stretch} #pdetail .pbtn a{width:100%} #pdetail .pbtn a.sec{box-shadow:0 0 0 1px var(--line)}
   #pdetail .pn{font-size:22px;margin-top:4px} #pdetail .back{margin:10px 0 12px}
   #pdetail .others{display:flex;flex-wrap:wrap;gap:8px}
   /* "Add a favorite": a small dialog, part of the same one-at-a-time panel manager */
@@ -697,7 +697,7 @@
 <!-- Customize: how much is on the page, the wallpaper, the top, the row, the widgets, the theme. Every choice is stored natively through the bridge. -->
 <aside id="drawer" class="panel" role="dialog" aria-modal="true" aria-labelledby="h-cust" aria-hidden="true">
   <header><h2 id="h-cust">Customize</h2>
-    <div class="sgm" id="mys" role="radiogroup" aria-label="Start Page layout"><button type="button" role="radio" data-k="off">Classic</button><button type="button" role="radio" data-k="on">Material You</button></div>
+    <div class="sgm" id="mys" role="radiogroup" aria-label="Start Page layout"><button type="button" role="radio" data-k="off">Classic</button><button type="button" role="radio" data-k="on">Material Mack</button></div>
     <button type="button" class="x" id="dclose" aria-label="Close Customize" data-close></button></header>
   <div class="body">
     <h4>How much on the page <span id="pcap"></span></h4>
@@ -794,7 +794,7 @@
   <div class="body">
   <div id="pdetail" hidden></div>
   <section class="pwrap" id="pcard" aria-label="More projects from the developer of Mack">
-  <p class="plead">Mack is one of several projects by the same developer. Here are the others.</p>
+  <p class="plead">Mack is one of several projects by the same developer. Here they are.</p>
 
   <div id="plist"></div>
   <!-- Bundled drawings, picked by a project's "art" name. A project without one gets a tile with its first letter. -->
@@ -807,6 +807,14 @@
       <rect x="150" y="76" width="130" height="84" rx="9" fill="#101828" opacity=".92"/><rect x="150" y="76" width="130" height="16" rx="8" fill="#1f2a44"/><circle cx="160" cy="84" r="2.6" fill="#ff5f57"/><circle cx="169" cy="84" r="2.6" fill="#febc2e"/><circle cx="178" cy="84" r="2.6" fill="#28c840"/>
       <path d="M162 106l8 6-8 6" fill="none" stroke="#49d17d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="176" y="116" width="26" height="3" rx="1.5" fill="#49d17d"/><rect x="162" y="128" width="70" height="4" rx="2" fill="#7f8db3"/><rect x="162" y="138" width="96" height="4" rx="2" fill="#5a678c"/><rect x="162" y="148" width="50" height="4" rx="2" fill="#5a678c"/>
       <rect x="84" y="170" width="132" height="24" rx="12" fill="#fff" opacity=".26"/><rect x="94" y="175" width="14" height="14" rx="4.5" fill="#fff"/><rect x="114" y="175" width="14" height="14" rx="4.5" fill="#ffd2cc"/><rect x="134" y="175" width="14" height="14" rx="4.5" fill="#101828"/><rect x="154" y="175" width="14" height="14" rx="4.5" fill="#cfe0ff"/><rect x="174" y="175" width="14" height="14" rx="4.5" fill="#fff"/><rect x="194" y="175" width="14" height="14" rx="4.5" fill="#ffe9a8"/></svg></template>
+  <template id="art-mack"><svg class="art" id="artMack" viewBox="0 0 300 200" role="img" aria-label="The Mack logo above a browser tab strip and address bar"><defs><linearGradient id="pg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101c44"/><stop offset="1" stop-color="#2b3a78"/></linearGradient></defs>
+      <rect width="300" height="200" rx="16" fill="url(#pg3)"/>
+      <rect x="18" y="14" width="66" height="14" rx="7" fill="#fff" opacity=".85"/><rect x="90" y="14" width="56" height="14" rx="7" fill="#fff" opacity=".22"/><rect x="152" y="14" width="56" height="14" rx="7" fill="#fff" opacity=".22"/>
+      <circle cx="150" cy="96" r="58" fill="#fff" opacity=".96"/><image href="{{logo}}" x="103" y="49" width="94" height="94"/>
+      <rect x="50" y="166" width="200" height="20" rx="10" fill="#fff" opacity=".22"/><circle cx="64" cy="176" r="4" fill="#7aa7ff"/><rect x="76" y="173.5" width="96" height="5" rx="2.5" fill="#fff" opacity=".65"/></svg></template>
+  <template id="art-vantage"><svg class="art" id="artVantage" viewBox="0 0 300 200" role="img" aria-label="The Vantage logo: a pulse line on a blue and teal tile"><defs><linearGradient id="pg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#1e293b"/></linearGradient><linearGradient id="pg5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B82F6"/><stop offset="1" stop-color="#14B8A6"/></linearGradient></defs>
+      <rect width="300" height="200" rx="16" fill="url(#pg4)"/>
+      <g transform="translate(86 36) scale(.5)"><rect x="16" y="16" width="224" height="224" rx="56" fill="url(#pg5)"/><path d="M50 132 H90 L114 182 L150 74 L172 132 H206" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g></svg></template>
   <template id="art-visionpath"><svg class="art" id="artVisionpath" viewBox="0 0 300 200" role="img" aria-label="A drawing of the VisionPath cane sensing ahead at head, knee and ground level"><defs><linearGradient id="pg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#221535"/><stop offset=".6" stop-color="#6b2440"/><stop offset="1" stop-color="#d8402f"/></linearGradient></defs>
       <rect width="300" height="200" rx="16" fill="url(#pg2)"/><rect x="0" y="176" width="300" height="24" fill="#000" opacity=".22"/>
       <path d="M96 52 L262 22 L262 62 Z" fill="#fff" opacity=".16"/><path d="M84 96 L262 86 L262 122 Z" fill="#fff" opacity=".24"/><path d="M70 146 L262 142 L262 174 Z" fill="#fff" opacity=".34"/>
@@ -1054,7 +1062,7 @@
     side.appendChild(el('div','ph',p.headline)); if(p.body) side.appendChild(el('p',null,p.body));
     if(p.points&&p.points.length){ var ul=el('ul'); p.points.forEach(function(q){ ul.appendChild(el('li',null,q)) }); side.appendChild(ul) }
     if(p.note) side.appendChild(el('div','note',p.note));
-    var row=el('div','pbtn'); (p.links||[]).forEach(function(l,i){ if(!PJ_OK.test(l.url)) return; var a=el('a',i?'sec':'pri',l.label); a.href=l.url; row.appendChild(a) }); side.appendChild(row);
+    var row=el('div','pbtn'); (p.links||[]).forEach(function(l,i){ if(!PJ_OK.test(l.url)) return; var a=el('a',(i||p.installed)?'sec':'pri',l.label); a.href=l.url; row.appendChild(a) }); side.appendChild(row);
     var rest=PJ.filter(function(o){ return o.id!==p.id });
     if(rest.length){ side.appendChild(el('h4',null,'Other projects')); var os=el('div','others'); rest.forEach(function(o){ var bt=el('button','btn',o.name); bt.type='button'; bt.onclick=function(){ pside(o.id) }; os.appendChild(bt) }); side.appendChild(os) }
     list.hidden=true; side.hidden=false; if(openName!=='proj') openPanel('proj'); $('pside').querySelector('.body').scrollTop=0; back.focus({preventScroll:true}) }
@@ -1070,7 +1078,7 @@
     tx.appendChild(el('div','ph',p.headline)); if(p.body) tx.appendChild(el('p',null,p.body));
     if(p.points&&p.points.length){ var ul=el('ul'); p.points.forEach(function(q){ ul.appendChild(el('li',null,q)) }); tx.appendChild(ul) }
     if(p.note) tx.appendChild(el('div','note',p.note));
-    var row=el('div','pbtn'); (p.links||[]).forEach(function(l,i){ if(!PJ_OK.test(l.url)) return; var k=el('a',i?'sec':'pri',l.label); k.href=l.url; row.appendChild(k) }); if(row.firstChild) tx.appendChild(row);
+    var row=el('div','pbtn'); (p.links||[]).forEach(function(l,i){ if(!PJ_OK.test(l.url)) return; var k=el('a',(i||p.installed)?'sec':'pri',l.label); k.href=l.url; row.appendChild(k) }); if(row.firstChild) tx.appendChild(row);
     a.appendChild(tx); return a }
   function projectsDraw(list){ list=list||[]; if(!changed('pj',JSON.stringify(list))) return; PJ=list; var host=$('plist'); if(!host) return; host.textContent='';
     var band=$('b-plist'); band.textContent=''; list.forEach(function(p){ band.appendChild(story(p)) });

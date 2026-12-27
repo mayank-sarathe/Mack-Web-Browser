@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "revision": 2,
   "projects": [
     {
       "id": "mackdex",
@@ -16,8 +17,59 @@
         "Works with Mack: launched from MackDex, Mack takes on the same look and can share your screen in a web meeting."
       ],
       "links": [
-        { "label": "Get MackDex on GitHub", "url": "https://github.com/mayank-sarathe/MackDex" },
-        { "label": "Download MackDex", "url": "https://github.com/mayank-sarathe/MackDex/releases" }
+        {
+          "label": "Get MackDex on GitHub",
+          "url": "https://github.com/mayank-sarathe/MackDex"
+        },
+        {
+          "label": "Download MackDex",
+          "url": "https://github.com/mayank-sarathe/MackDex/releases"
+        }
+      ]
+    },
+    {
+      "id": "mack-web-browser",
+      "name": "Mack Web Browser",
+      "tag": "On this device",
+      "accent": "blue",
+      "art": "mack",
+      "headline": "The browser you are using now.",
+      "body": "A free, open source Android browser for tablets and phones, built the desktop way, with a proper phone layout too.",
+      "points": [
+        "Ads and trackers are blocked by a real filter engine.",
+        "Turbo downloads and screen sharing in web meetings.",
+        "The developer runs no server for Mack and receives nothing."
+      ],
+      "links": [
+        {
+          "label": "See the code on GitHub",
+          "url": "https://github.com/mayank-sarathe/Mack-Web-Browser"
+        }
+      ]
+    },
+    {
+      "id": "vantage-monitor",
+      "name": "Vantage",
+      "tag": "Linux · open source",
+      "accent": "blue",
+      "art": "vantage",
+      "headline": "See and control everything running on your Linux machine.",
+      "body": "A native GTK4 app written in Rust that groups dev servers, Docker containers and open ports by the project they belong to.",
+      "points": [
+        "CPU and memory for each project, with start and stop.",
+        "Listening ports, systemd services and up to 24 hours of history.",
+        "No network use, no background daemon and no root."
+      ],
+      "note": "An early release: it has been used on one real desktop. Other supported releases are tested in containers.",
+      "links": [
+        {
+          "label": "See vantage-monitor on GitHub",
+          "url": "https://github.com/mayank-sarathe/vantage-monitor"
+        },
+        {
+          "label": "Download Vantage",
+          "url": "https://github.com/mayank-sarathe/vantage-monitor/releases/latest"
+        }
       ]
     },
     {
@@ -35,7 +87,10 @@
       ],
       "note": "Honest status: it is a prototype, not a product or a medical device, and it has not been tested with blind or low-vision people yet. It does not detect drops such as steps down, kerbs and holes.",
       "links": [
-        { "label": "See the showcase", "url": "https://github.com/mayank-sarathe/VisionPath-Showcase" }
+        {
+          "label": "See the showcase",
+          "url": "https://github.com/mayank-sarathe/VisionPath-Showcase"
+        }
       ]
     }
   ]

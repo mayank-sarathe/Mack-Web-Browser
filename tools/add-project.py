@@ -9,7 +9,8 @@ to main, browsers pick the new list up with their next filter-list update; no ap
 docs/projects.json if you want more than the repository description (headline, body, points, note), then run this tool with --sync.
 
 Rules the app enforces, so the tool enforces them too: the repository must be public and owned by mayank-sarathe, at most 8 projects,
-plain text only. A project gets a letter tile unless it names a drawing that is bundled in the app ("art": "mackdex" or "visionpath").
+plain text only. A project gets a letter tile unless it names a drawing that is bundled in the app ("art": "mackdex", "mack", "vantage" or "visionpath").
+When you edit the list by hand, raise its "revision" number.
 """
 import argparse, json, os, re, shutil, subprocess, sys
 
@@ -48,6 +49,7 @@ def main():
         "headline": desc[:140], "body": "", "points": [],
         "links": [{"label": "See %s on GitHub" % info["name"][:20], "url": info["html_url"]}],
     })
+    data["revision"] = data.get("revision", 0) + 1  # an app whose shipped list is newer than its downloaded one shows the shipped one
     with open(SRC, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2); f.write("\n")
     print("added", info["name"], "to docs/projects.json")

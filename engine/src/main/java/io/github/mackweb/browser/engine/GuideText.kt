@@ -43,7 +43,7 @@ object GuideText {
     const val LOOK_BODY = "It opens with every new tab. You can switch any time."
     const val LOOK_CLASSIC = "Classic"
     const val LOOK_CLASSIC_SUB = "Search, your sites and a wallpaper."
-    const val LOOK_MY = "Material You"
+    const val LOOK_MY = "Material Mack"
     const val LOOK_MY_SUB = "A clock, a calm canvas, tools in the corners."
     const val LOOK_THEME = "Theme"
     const val THEME_SYSTEM = "System"

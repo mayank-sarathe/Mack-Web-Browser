@@ -20,7 +20,7 @@ class StartProjectsTest {
         assertTrue(home.indexOf("id=\"pcard\"") > home.indexOf("<aside id=\"pside\""))
         assertTrue(home.contains("id=\"proj\" class=\"corner plate\"") && home.contains("${'$'}('proj').onclick=function(){ if(!toBand('b-proj')) openPanel('proj') }"))   // the band while the page scrolls, the panel when it does not
         assertTrue(section.contains("id=\"plist\"") && home.contains("projectsDraw(n.projectList)"))
-        assertFalse("no project link is hard-coded in the page any more", section.contains("href="))
+        assertFalse("no project link is hard-coded in the page any more", section.contains("href=\"http") || section.contains("<a "))
     }
     @Test fun listTextGoesInAsTextAndLinksAreCheckedAgainInThePage() {
         val draw = home.substring(home.indexOf("function projectsDraw"), home.indexOf("Array.prototype.forEach.call(document.querySelectorAll('#pcard [data-page]')"))
@@ -30,7 +30,14 @@ class StartProjectsTest {
     @Test fun theArtIsBundledSoNothingButTheListIsEverFetched() {
         assertFalse(section.contains("<img")); assertFalse(section.contains("url(http")); assertFalse(section.contains("src=\"http"))
         assertTrue(section.contains("<template id=\"art-mackdex\">") && section.contains("id=\"artMackdex\"") && section.contains("<template id=\"art-visionpath\">"))
-        assertTrue(about.contains("\"mackdex\" -> R.drawable.proj_mackdex") && about.contains("\"visionpath\" -> R.drawable.proj_visionpath"))
+        for (a in listOf("mackdex", "mack", "vantage", "visionpath")) {
+            assertTrue(a, about.contains("\"$a\" -> R.drawable.proj_$a") && section.contains("<template id=\"art-$a\">") && my.contains("$a: \"images/proj_$a.webp\""))
+        }
+    }
+    @Test fun thisBrowserIsNeverOfferedAsSomethingToGet() {
+        assertTrue(File(src + "NewTabController.kt").readText().contains(".put(\"installed\", p.installed)"))
+        assertEquals("band and detail view: no primary button for it", 2, Regex.escape("(i||p.installed)?'sec':'pri'").toRegex().findAll(home).count())
+        assertTrue(my.contains("(i || p.installed) ? \"sec\" : \"pri\""))
     }
     @Test fun learnMoreOpensASidebarOnThePageBuiltFromTextOnly() {
         assertTrue(home.contains("<aside id=\"pside\" role=\"dialog\""))
@@ -98,7 +105,7 @@ class StartProjectsTest {
         assertTrue(my.contains("ev.key === \"Escape\"") && my.contains("scrim.addEventListener(\"click\""))
         assertTrue(my.contains("PJL = s.projectList || []") && File(src + "MyState.kt").readText().contains(".put(\"projectList\", newtab.optJSONArray(\"projectList\") ?: JSONArray())"))
         // the drawings are bundled next to the page, and are the same files the app's Projects tab uses
-        for (n in listOf("proj_mackdex.webp", "proj_visionpath.webp"))
+        for (n in listOf("proj_mackdex.webp", "proj_mack.webp", "proj_vantage.webp", "proj_visionpath.webp"))
             assertArrayEquals(File("src/main/res/drawable-nodpi/$n").readBytes(), File("src/main/assets/material-you/images/$n").readBytes())
     }
     @Test fun oneSwitchHidesItOnBothPagesAndTheChoiceIsStoredOnByDefault() {

@@ -321,7 +321,7 @@ class SetupGuideTest {
         v[GuideSetting.START_PAGE] = "my"; v[GuideSetting.THEME] = "DARK"; v[GuideSetting.TAB_LAYOUT] = "SIDE_END"; v[GuideSetting.SHIELDS] = "MAXIMUM"; v[GuideSetting.TURBO] = "16"
         val d = SetupGuide.summary(desktop.copy(roleAvailable = true, roleHeld = true), { v.getValue(it) })
         assertEquals(listOf("Start Page", "Theme", "Tabs", "Shields", "Turbo", "Default browser"), d.map { it.label })
-        assertEquals(listOf("Material You", "Dark", "Side panel, right", "Maximum", "16\u00D7", "Mack"), d.map { it.value })
+        assertEquals(listOf("Material Mack", "Dark", "Side panel, right", "Maximum", "16\u00D7", "Mack"), d.map { it.value })
         assertEquals("Side panel, left", SetupGuide.summary(desktop.copy(rtl = true), { v.getValue(it) })[2].value)
     }
     @Test fun summaryIsHonestAboutValuesTheGuideDoesNotOffer() {

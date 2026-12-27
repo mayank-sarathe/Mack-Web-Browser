@@ -44,7 +44,7 @@
 
 <p align="center">
   <img src="docs/screenshots/v202-redesign-classic-dark.png" alt="Mack Web Browser Start Page in the Classic style, dark" width="49%">
-  <img src="docs/screenshots/v202-redesign-material-you-dark.png" alt="Mack Web Browser Start Page in the Material You style, dark" width="49%">
+  <img src="docs/screenshots/v202-redesign-material-you-dark.png" alt="Mack Web Browser Start Page in the Material Mack style, dark" width="49%">
 </p>
 
 <p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no analytics, no server</sub></p>
@@ -86,6 +86,13 @@ Mack Web Browser and its companion [MackDex](https://github.com/mayank-sarathe/M
 </td>
 </tr>
 </table>
+
+### More from Dynamic Mack
+
+- **[Mack Web Browser](https://github.com/mayank-sarathe/Mack-Web-Browser)**: this browser.
+- **[MackDex](https://github.com/mayank-sarathe/MackDex)**: turns an Android phone or tablet into a desktop computer.
+- **[Vantage](https://github.com/mayank-sarathe/vantage-monitor)** (vantage-monitor): see and control everything running on your Linux machine.
+- **[VisionPath](https://github.com/mayank-sarathe/VisionPath-Showcase)**: a prototype smart white cane that senses at head, knee and ground level.
 
 If you use Mack in a video, a post or a project, a mention of **Mayank Sarathe (Dynamic_Mack)** and a link back to this page is the credit that helps most.
 
@@ -180,7 +187,7 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 Pick one under **Settings, Appearance & Layout**, or from the Customize panel on the page itself.
 
 - **Classic.** A Brave-style page: plain numbers for trackers blocked today, data saved and time saved, a search box, status chips (**GPC**, **MackDex**, **Turbo**), a single row of meeting services and your favourites.
-- **Material You.** A softer page with a clock, a Shields card and a Turbo card, the same chips, a search box and a meetings dock. It is a modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) with its weather, location and web-font requests removed so it runs fully offline.
+- **Material Mack.** A softer page with a clock, a Shields card and a Turbo card, the same chips, a search box and a meetings dock. It is a modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) with its weather, location and web-font requests removed so it runs fully offline.
 
 Both pages have a **smart search button** that changes as you type: **Join** for a meeting link, **Open** for an address, **Search** for anything else. The numbers can be hidden behind dots with **Show numbers**. The **Meetings** row has Meet, Teams, Zoom, Discord, Zoho, Webex and Jitsi. Dark, light and system themes are supported.
 
@@ -245,7 +252,7 @@ The full list is in the app: menu, **Help & shortcuts**.
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/v202-redesign-classic-light.png" alt="Classic Start Page, light theme"><br><sub><b>Classic, light.</b> Plain numbers, GPC, MackDex and Turbo chips, and one row of meetings.</sub></td>
-<td width="50%"><img src="docs/screenshots/v202-redesign-material-you-light.png" alt="Material You Start Page, light theme"><br><sub><b>Material You, light.</b> Clock, Shields and Turbo cards, smart search and a meetings dock.</sub></td>
+<td width="50%"><img src="docs/screenshots/v202-redesign-material-you-light.png" alt="Material Mack Start Page, light theme"><br><sub><b>Material Mack, light.</b> Clock, Shields and Turbo cards, smart search and a meetings dock.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/v202-shields-history.png" alt="Shields history page"><br><sub><b>Shields history.</b> Today, 7 days and all-time, estimated savings, and top blocked sites.</sub></td>
@@ -380,10 +387,10 @@ Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 Mack Web Browser is created by **Mayank Sarathe (Dynamic_Mack)** and licensed under the [GNU GPL v3](LICENSE). See [NOTICE](NOTICE) for every credit and licence text. It builds on:
 
 - [adblock-rust](https://github.com/brave/adblock-rust) by Brave Software (MPL-2.0) for filtering, with filter lists from EasyList, EasyPrivacy, uBlock Origin and AdGuard.
-- [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material You Start Page.
+- [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material Mack Start Page.
 - [SponsorBlock](https://sponsor.ajay.app) by Ajay Ramachandran for the optional sponsor-skipping data (CC BY-NC-SA 4.0).
 - Android System WebView for rendering.
-- [Poppins](https://github.com/itfoundry/Poppins) (SIL OFL 1.1) for the Material You page and the Classic clock.
+- [Poppins](https://github.com/itfoundry/Poppins) (SIL OFL 1.1) for the Material Mack page and the Classic clock.
 
 The Google product icons in the Apps panels are trademarks of Google LLC, used only to link to those services; they are not covered by the GPL.
 

@@ -179,7 +179,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
     }
 
     /** A bundled drawing for a project that names one; any other project gets a plain tile with its first letter. */
-    private fun artOf(p: io.github.mackweb.browser.engine.ProjectsCatalog.Project): Int? = when (p.art) { "mackdex" -> R.drawable.proj_mackdex; "visionpath" -> R.drawable.proj_visionpath; else -> null }
+    private fun artOf(p: io.github.mackweb.browser.engine.ProjectsCatalog.Project): Int? = when (p.art) { "mackdex" -> R.drawable.proj_mackdex; "mack" -> R.drawable.proj_mack; "vantage" -> R.drawable.proj_vantage; "visionpath" -> R.drawable.proj_visionpath; else -> null }
 
     /** One project: its drawing, name, status tag, what it is, what it does, an optional honest note, and where to go. All text is shown as plain text. */
     private fun project(c: LinearLayout, p: io.github.mackweb.browser.engine.ProjectsCatalog.Project) {

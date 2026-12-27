@@ -366,7 +366,7 @@ class MaterialYouTest {
     @Test fun customizeHasEveryControlOfTheDesignAndNoDeadButtons() {
         val js = text("scripts/my-mackdex.js"); val shim = text("scripts/my-shim.js")
         val c = js.substring(js.indexOf("function mountCustomize(s)"), js.indexOf("var PANELS = {"))
-        assertTrue(c.contains("seg(\"Start Page\", \"page\", [[\"classic\", \"Classic\"], [\"my\", \"Material You\"]]);") && shim.contains("window.mackdexStartPage = function (materialYou) { send(\"my:\" + (materialYou ? \"on\" : \"off\")); };"))
+        assertTrue(c.contains("seg(\"Start Page\", \"page\", [[\"classic\", \"Classic\"], [\"my\", \"Material Mack\"]]);") && shim.contains("window.mackdexStartPage = function (materialYou) { send(\"my:\" + (materialYou ? \"on\" : \"off\")); };"))
         assertTrue(c.contains("seg(\"Theme\", \"mode\", [[\"SYSTEM\", \"System\"], [\"LIGHT\", \"Light\"], [\"DARK\", \"Dark\"]]);"))
         assertTrue(c.contains("seg(\"Shields, Turbo and sharing\", \"trio\", [[\"compact\", \"Compact\"], [\"expanded\", \"Expanded\"]]);"))
         assertTrue(c.contains("[\"hero\", \"clock\", \"meet\", \"nums\", \"proj\", \"motion\"].forEach(function (k) { g.appendChild(switchRow(k)); });"))

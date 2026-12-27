@@ -451,9 +451,9 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
         )
         Section.APPEARANCE -> listOf(
-            Entry("start page classic material you new tab clock to-do bookmarks home") {
-                block("Start page", kit.segmented(listOf("Classic", "Material You"), if (host.materialYou) 1 else 0) { host.materialYou = it == 1 }).also { b ->
-                    b.addView(kit.text("Classic: the Mack start page with Privacy stats, Turbo and meetings. Material You: Material You New Tab \u00B7 local, offline (wavy clock, To-Do, bookmarks, Google apps, AI tools). It applies to every new tab and to the Start Pages that are open now. The same switch is in each Start Page's Customize menu.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+            Entry("start page classic material mack material you new tab clock to-do bookmarks home") {
+                block("Start page", kit.segmented(listOf("Classic", "Material Mack"), if (host.materialYou) 1 else 0) { host.materialYou = it == 1 }).also { b ->
+                    b.addView(kit.text("Classic: the Mack start page with Privacy stats, Turbo and meetings. Material Mack: built on Material You New Tab \u00B7 local, offline (wavy clock, To-Do, bookmarks, Google apps, AI tools). It applies to every new tab and to the Start Pages that are open now. The same switch is in each Start Page's Customize menu.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("theme light dark system night mode appearance") {

@@ -47,6 +47,10 @@ icons now come from the browser. The upstream README, manifests, docs and build 
 Layout slots #mackdexStatsSlot and #mackdexMeetingsSlot are left empty for later parts.
 Because this code is GPL-3.0 and so is Mack Web Browser, the combined work stays GPL-3.0.
 
+Vantage logo (project list)
+The Vantage drawing (the art-vantage template in ui/src/main/res/raw/home.html and the proj_vantage.webp files) uses the developer's own logo,
+assets/vantage.svg from https://github.com/mayank-sarathe/vantage-monitor (GPL-3.0-or-later).
+
 Google service marks (profile card)
 The 14 icons in the profile card's "Google services" grid (ui/src/main/res/drawable-nodpi/gsvc_*.png) are the services' brand marks, rendered from the
 publicly distributed SVG logos (Wikimedia Commons). They are trademarks of Google LLC, used only to identify the services they open (nominative use);

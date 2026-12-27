@@ -73,7 +73,8 @@ class ProjectionService : Service() {
         mp.registerCallback(object : MediaProjection.Callback() { // required before createVirtualDisplay on Android 14+
             override fun onStop() { if (projection === mp) teardown(FrameSource.END_CLOSED) }
             // Rotation, or a single shared app that is not the shape of the screen.
-            override fun onCapturedContentResize(width: Int, height: Int) { if (projection === mp) resize(width, height) }
+            override fun onCapturedContentResize(width: Int, height: Int) { Log.i(TAG, "captured size ${width}x$height"); if (projection === mp) resize(width, height) }
+            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) { Log.i(TAG, "captured content visible=$isVisible") } // tells one app from the whole screen
         }, main)
         val bounds = screenBounds()
         val (w, h) = size(bounds.width(), bounds.height())

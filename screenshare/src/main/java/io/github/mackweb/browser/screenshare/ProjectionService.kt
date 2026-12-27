@@ -3,6 +3,7 @@ package io.github.mackweb.browser.screenshare
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import io.github.mackweb.browser.engine.PrivateLock
 
 /**
  * Foreground service (type mediaProjection) that mirrors the screen into a hardware H.264 encoder and hands on its
@@ -52,6 +54,10 @@ class ProjectionService : Service() {
     override fun onCreate() { super.onCreate(); instance = this }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) { // the notification's "Stop sharing"
+            onStopRequested?.invoke() ?: teardown(null)
+            return START_NOT_STICKY
+        }
         val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
         @Suppress("DEPRECATION") val data = intent?.getParcelableExtra<Intent>(EXTRA_DATA)
         if (intent == null || data == null) { fail("No screen-capture permission"); return START_NOT_STICKY }
@@ -189,14 +195,19 @@ class ProjectionService : Service() {
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Screen sharing", NotificationManager.IMPORTANCE_LOW))
+        val stop = PendingIntent.getService(this, 0, Intent(this, ProjectionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle("Mack is sharing your screen").setOngoing(true).build()
+            .setContentTitle("Mack is sharing your screen").setOngoing(true)
+            .addAction(Notification.Action.Builder(null, PrivateLock.STOP_SHARING, stop).build()).build()
     }
 
     companion object {
         private const val TAG = "MackShare"
         private const val CHANNEL = "screen_share"
         private const val NOTE_ID = 4711
+        private const val ACTION_STOP = "io.github.mackweb.browser.STOP_SHARING"
+        /** Set while a share is allowed: ends it. */
+        var onStopRequested: (() -> Unit)? = null
         private const val EXTRA_CODE = "code"; private const val EXTRA_DATA = "data"
         private const val EXTRA_W = "w"; private const val EXTRA_H = "h"; private const val EXTRA_BR = "br"
         @Volatile private var current: Callback? = null

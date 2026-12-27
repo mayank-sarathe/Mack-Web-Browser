@@ -126,3 +126,32 @@ object WallpaperTone {
         return Result(p[0] == "l", p[1].toDoubleOrNull()?.coerceIn(0.0, MAX_POOL) ?: return null)
     }
 }
+
+/**
+ * "Show the clock" is one setting for both Start Pages. While the user has never chosen, each page keeps its own default (Classic: the logo
+ * alone; Material You: the clock shown). The logo choice of the Classic page is kept apart from it and never changes with the clock.
+ */
+object ClockRule {
+    fun hasClock(head: String): Boolean = head == "both" || head == "clock"
+
+    /** [head] with the clock as [choice] says (null: as stored); whether the logo shows is left alone. */
+    fun head(head: String, choice: Boolean?): String {
+        if (choice == null) return head
+        val logo = head == "logo" || head == "both"
+        return if (choice) { if (logo) "both" else "clock" } else { if (logo) "logo" else "none" }
+    }
+
+    /**
+     * What a user had chosen before there was one setting: only a value that differs from that page's default shows a choice (a Classic top
+     * with a clock, or Material You's clock switched off). When both do, they contradict each other and the page in use wins.
+     */
+    fun earlierChoice(classicHead: String, materialYouClock: Boolean, materialYouInUse: Boolean): Boolean? {
+        val classicOn = hasClock(classicHead); val materialYouOff = !materialYouClock
+        return when {
+            classicOn && materialYouOff -> !materialYouInUse
+            classicOn -> true
+            materialYouOff -> false
+            else -> null
+        }
+    }
+}

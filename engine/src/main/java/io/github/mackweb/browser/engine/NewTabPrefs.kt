@@ -42,7 +42,7 @@ class NewTabPrefs(private val kv: KeyValue) {
     private fun key(profile: String, what: String) = "nt_${what}_$profile"
 
     /** Removes every appearance and shortcut key of [profile] (used when the profile is deleted). */
-    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "todopins", "todomy", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "head", "row", "tab", "widgets", "scroll", "below").forEach { kv.put(key(profile, it), null) } }
+    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "todopins", "todomy", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "clock", "head", "row", "tab", "widgets", "scroll", "below").forEach { kv.put(key(profile, it), null) } }
 
     fun palette(profile: String): Palette = Palettes.byId(kv.get(key(profile, "palette")))
     fun setPalette(profile: String, id: String) = kv.put(key(profile, "palette"), Palettes.byId(id).id)
@@ -81,8 +81,21 @@ class NewTabPrefs(private val kv: KeyValue) {
         m.head?.let { kv.put(key(profile, "head"), it) }
         kv.put(key(profile, "widgets"), StartLayout.encode(m.widgets))
     }
-    fun head(profile: String): String { migrate(profile); return kv.get(key(profile, "head")).takeIf { it in StartLayout.HEADS } ?: StartLayout.HEADS.first() }
-    fun setHead(profile: String, v: String) { migrate(profile); if (v in StartLayout.HEADS) kv.put(key(profile, "head"), v) }
+    /** What stands at the top of the Classic page: the stored logo choice, with the clock as [clock] says. */
+    fun head(profile: String): String { migrate(profile); return ClockRule.head(storedHead(profile), clock(profile)) }
+    /** Picking a top (directly or through a preset) is also a choice about the clock, for both Start Pages. */
+    fun setHead(profile: String, v: String) { migrate(profile); if (v in StartLayout.HEADS) { kv.put(key(profile, "head"), v); setClock(profile, ClockRule.hasClock(v)) } }
+    private fun storedHead(profile: String): String = kv.get(key(profile, "head")).takeIf { it in StartLayout.HEADS } ?: StartLayout.HEADS.first()
+
+    /** The clock on or off, one choice for both Start Pages ([ClockRule]); null while the user has never chosen. */
+    fun clock(profile: String): Boolean? = when (kv.get(key(profile, "clock"))) { "1" -> true; "0" -> false; else -> null }
+    fun setClock(profile: String, on: Boolean) = kv.put(key(profile, "clock"), if (on) "1" else "0")
+    /** Takes over a choice made before the two pages shared one. Does nothing once a shared choice is stored. */
+    fun adoptClock(profile: String, materialYouClock: Boolean, materialYouInUse: Boolean) {
+        if (clock(profile) != null) return
+        migrate(profile)
+        ClockRule.earlierChoice(storedHead(profile), materialYouClock, materialYouInUse)?.let { setClock(profile, it) }
+    }
     fun row(profile: String): String = kv.get(key(profile, "row")).takeIf { it in StartLayout.ROWS } ?: StartLayout.ROWS.first()
     fun setRow(profile: String, v: String) { if (v in StartLayout.ROWS) kv.put(key(profile, "row"), v) }
     /** The tab of the shortcut row used last ("fav" or "meet"), or "" on a new install (the page then opens on Meetings while there are no favorites). */

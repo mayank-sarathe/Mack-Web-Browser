@@ -17,6 +17,8 @@
   :root.wl{--onwall:#1c2030;--onwall-shadow:0 1px 12px rgba(255,255,255,.6);--logo-shadow:drop-shadow(0 1px 3px rgba(28,32,48,.28))}
   :root{--sel:color-mix(in srgb,var(--acc) 16%,transparent);--acc-cont:color-mix(in srgb,var(--acc) 14%,var(--surface))}
   :root.dk{--sel:color-mix(in srgb,var(--acc) 24%,transparent);--acc-cont:color-mix(in srgb,var(--acc) 22%,var(--surface))}
+  /* the clock's own face: the Poppins the app already bundles (SIL OFL 1.1), written in by the app; nothing is fetched */
+  @font-face{font-family:MackClock;src:url("{{clockfont}}") format("truetype");font-display:block}
   *{box-sizing:border-box} html{-webkit-tap-highlight-color:transparent;background:var(--bg)}
   body{font:14px/20px system-ui,-apple-system,Roboto,sans-serif;margin:0;background:transparent;color:var(--ink);-webkit-font-smoothing:antialiased}
   button,input{font:inherit;color:inherit} button{cursor:pointer;border:0;background:none;padding:0;margin:0}
@@ -37,6 +39,8 @@
   .plate{background:var(--surface);box-shadow:0 0 0 1px var(--line),var(--lift)}
   :root.ov .plate{background:var(--plate);box-shadow:var(--lift)}
 
+  /* one spacing scale for the column (8 · 12 · 16 · 24 · 32 · 40): under the head, under the search box, under the tabs, above the cards, between them */
+  :root{--sp-head:24px;--sp-search:24px;--sp-tabs:12px;--sp-shelf:32px;--sp-cards:16px;--sp-line:24px}
   main{position:relative;min-height:100vh;min-height:100dvh}
   #stage{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px 84px}
   /* Nothing is drawn before the first state arrives: no placeholder numbers, no jump. Only the wallpaper shows. */
@@ -46,27 +50,31 @@
   :root.lock,:root.lock body{overflow:hidden}
 
   /* head: the logo, the clock, or both side by side. The only things that sit straight on the wallpaper: text only, no plate, no border. */
-  #head{position:relative;z-index:0;display:flex;align-items:center;justify-content:center;max-width:100%;min-height:64px;margin-bottom:22px;color:var(--onwall);text-shadow:var(--onwall-shadow)}
+  #head{position:relative;z-index:0;display:flex;align-items:center;justify-content:center;max-width:100%;min-height:72px;margin-bottom:var(--sp-head);color:var(--onwall);text-shadow:var(--onwall-shadow)}
   :root:not(.ov) #head{color:var(--ink);text-shadow:none}
   /* local pool: only for the user's own picture, only as strong as that picture needs (measured natively), never a page-wide veil */
   #head::before{content:"";position:absolute;left:50%;top:50%;width:520px;max-width:100%;height:170%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,var(--pool,transparent) 40%,transparent);z-index:-1;pointer-events:none}
-  #logo{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 10px;border-radius:16px;color:inherit;text-shadow:inherit;flex:none}
-  #logo img{width:56px;height:56px;display:block;filter:var(--logo-shadow)}
-  #logo b{font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.02em}
-  #clock{text-align:center;min-width:0}
-  #clock b{display:block;font-size:76px;line-height:80px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
-  #clock span{display:block;font-size:15px;line-height:22px;font-weight:600;margin-top:2px;white-space:nowrap}
+  #logo{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 10px;border-radius:16px;color:inherit;text-shadow:inherit;flex:none}
+  #logo img{width:64px;height:64px;display:block;filter:var(--logo-shadow)}
+  #logo b{font-size:36px;line-height:44px;font-weight:700;letter-spacing:-.02em}
+  /* text only, on the wallpaper. Poppins has no tabular figures of its own, so every digit sits in its own box of one width: the time never shifts */
+  #clock{text-align:center;min-width:0;font-family:MackClock,system-ui,Roboto,sans-serif}
+  #clock b{display:block;font-size:88px;line-height:96px;font-weight:400;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #clock b i{display:inline-block;width:.64em;text-align:center;font-style:normal} #clock b i.c{width:.3em}
+  #clock b small{font-size:.4em;font-weight:400;margin-inline-start:.45em;letter-spacing:.02em}
+  #clock span{display:block;font-size:20px;line-height:28px;font-weight:400;white-space:nowrap}
+  #clock .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   /* Logo + clock: the logo and "Mack", a thin divider, then the time over the date; the whole group is centred above the search box */
-  #hdiv{display:none;flex:none;width:1px;height:44px;margin-inline:8px 18px;background:currentColor;opacity:.45;box-shadow:var(--onwall-shadow)}
+  #hdiv{display:none;flex:none;width:1px;height:64px;margin-inline:12px 24px;background:currentColor;opacity:.45;box-shadow:var(--onwall-shadow)}
   :root:not(.ov) #hdiv{box-shadow:none}
   :root[data-head=both] #hdiv{display:block}
   :root[data-head=both] #clock{text-align:start}
-  :root[data-head=both] #clock b{font-size:34px;line-height:36px;font-weight:400;letter-spacing:-.02em}
-  :root[data-head=both] #clock span{font-size:13px;line-height:18px;margin-top:1px}
+  :root[data-head=both] #clock b{font-size:56px;line-height:60px}
+  :root[data-head=both] #clock span{font-size:18px;line-height:26px}
   :root[data-head=logo] #clock,:root[data-head=clock] #logo,:root[data-head=none] #head{display:none}
 
   /* search: one squared field; the button says what will happen (arrow, Open, Join) */
-  form.search{width:100%;max-width:660px;height:56px;border-radius:16px;display:flex;align-items:center;padding:0 4px;gap:2px;position:relative;margin:0 0 18px}
+  form.search{width:100%;max-width:660px;height:56px;border-radius:16px;display:flex;align-items:center;padding:0 4px;gap:2px;position:relative;margin:0 0 var(--sp-search)}
   form.search .lead{width:44px;height:48px;display:inline-flex;align-items:center;justify-content:center;color:var(--mute);flex:none}
   form.search button.eng{width:48px;height:48px;display:none;align-items:center;justify-content:center;flex:none;border-radius:12px}
   form.search button.eng img{width:26px;height:26px;border-radius:7px;display:block;box-shadow:0 0 0 1px var(--line)}
@@ -84,8 +92,8 @@
   /* one row, two tabs: Favorites | Meetings. The row is always centred: three tiles sit in the middle and more grow outward. Past the
      widest the row may be, it scrolls sideways in ONE line (never a second row): it snaps to tiles, shows no scrollbar, and fades at the
      edge that has more. Every tile is a link or a button in page order, so the keyboard and TalkBack reach each one and scroll it in. */
-  #rowwrap{width:100%;max-width:916px;min-width:0;display:flex;flex-direction:column;align-items:center}
-  #tabs{display:inline-flex;height:36px;border-radius:18px;padding:3px;margin-bottom:10px}
+  #rowwrap{width:100%;max-width:928px;min-width:0;display:flex;flex-direction:column;align-items:center}
+  #tabs{display:inline-flex;height:36px;border-radius:18px;padding:3px;margin-bottom:var(--sp-tabs)}
   #tabs button{height:30px;padding:0 14px;border-radius:15px;font-size:13px;font-weight:600;color:var(--mute);position:relative}
   #tabs button::before{content:"";position:absolute;left:0;right:0;top:-9px;bottom:-9px}
   #tabs button[aria-selected=true]{background:var(--sel);color:var(--ink)}
@@ -106,7 +114,7 @@
   .tiles .empty b{display:block;color:var(--ink);font-weight:600}
 
   /* the one quiet line: Mack's three selling points as live status */
-  #line{display:inline-flex;align-items:center;height:40px;border-radius:20px;margin-top:16px;padding:0 6px;max-width:100%}
+  #line{display:inline-flex;align-items:center;height:40px;border-radius:20px;margin-top:var(--sp-line);padding:0 6px;max-width:100%}
   #line button{height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;position:relative;border-radius:20px;min-width:0}
   #line button::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
   #line button span{color:var(--mute);font-weight:400}
@@ -118,7 +126,7 @@
 
   /* the card row: four cards (Shields, Turbo downloads, To-Do, Screen sharing). Every card is the same size and reads the same way:
      a header, one primary line, one caption, on the same padding. One row on a wide page; two by two on a tablet upright and on a phone. */
-  #shelf{display:grid;grid-template-columns:repeat(var(--wn,4),minmax(0,220px));justify-content:center;gap:12px;margin-top:20px;width:100%;max-width:916px}
+  #shelf{display:grid;grid-template-columns:repeat(var(--wn,4),minmax(0,220px));justify-content:center;gap:var(--sp-cards);margin-top:var(--sp-shelf);width:100%;max-width:928px}
   #shelf:empty{display:none}
   .wg{height:128px;border-radius:20px;padding:14px 16px;text-align:start;display:flex;flex-direction:column;color:var(--ink);min-width:0;position:relative}
   .wg h3{margin:0;height:16px;font-size:12px;line-height:16px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px;letter-spacing:0;text-transform:none;white-space:nowrap;min-width:0}
@@ -175,8 +183,8 @@
   :root.sc #float .plate{background:var(--surface);box-shadow:0 0 0 1px var(--line),var(--lift)}   /* over the solid sheet a button needs its own edge */
 
   /* ---------- tablet portrait ---------- */
+  :root[data-form=tabp]{--sp-head:40px;--sp-search:32px;--sp-shelf:40px;--sp-line:32px}
   :root[data-form=tabp] #stage{padding:40px 32px 96px}
-  :root[data-form=tabp] #head{margin-bottom:28px}
   :root[data-form=tabp] #shelf{max-width:660px;grid-template-columns:repeat(2,minmax(0,1fr))}
   :root[data-form=tabp] #shelf[data-n="1"]{grid-template-columns:minmax(0,324px)}
   :root:not([data-form=land]) #shelf[data-n="3"] .wg:last-child{grid-column:1/-1}
@@ -185,14 +193,15 @@
 
   /* ---------- phone: the column is anchored to the bottom, under the thumb; cards sit above the search box. The top band is kept for
      the two round buttons, the bottom band for the two pills. ---------- */
+  :root[data-form=phone]{--sp-search:16px;--sp-tabs:12px;--sp-shelf:16px;--sp-cards:12px;--sp-line:16px}
   :root[data-form=phone] #stage{padding:66px 16px calc(64px + env(safe-area-inset-bottom));justify-content:flex-end;align-items:stretch}
-  :root[data-form=phone] #head{flex:1 1 auto;min-height:60px;margin:0 0 8px;order:-1}
-  :root[data-form=phone] #logo img{width:44px;height:44px} :root[data-form=phone] #logo b{font-size:26px;line-height:32px}
-  :root[data-form=phone] #clock b{font-size:60px;line-height:64px}
-  :root[data-form=phone][data-head=both] #logo{gap:8px;padding:0 6px} :root[data-form=phone][data-head=both] #logo img{width:38px;height:38px} :root[data-form=phone][data-head=both] #logo b{font-size:23px;line-height:28px}
-  :root[data-form=phone][data-head=both] #hdiv{height:34px;margin-inline:6px 12px}
-  :root[data-form=phone][data-head=both] #clock b{font-size:23px;line-height:26px;font-weight:500} :root[data-form=phone][data-head=both] #clock span{font-size:12px;line-height:16px;margin-top:0}
-  :root[data-form=phone] #shelf{order:0;margin:0 0 12px;gap:10px;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-form=phone] #head{flex:1 1 auto;min-height:64px;margin:0 0 16px;order:-1}
+  :root[data-form=phone] #logo img{width:48px;height:48px} :root[data-form=phone] #logo b{font-size:28px;line-height:34px}
+  :root[data-form=phone] #clock b{font-size:64px;line-height:72px} :root[data-form=phone] #clock span{font-size:17px;line-height:24px}
+  :root[data-form=phone][data-head=both] #logo{gap:8px;padding:0 4px} :root[data-form=phone][data-head=both] #logo img{width:40px;height:40px} :root[data-form=phone][data-head=both] #logo b{font-size:24px;line-height:30px}
+  :root[data-form=phone][data-head=both] #hdiv{height:40px;margin-inline:6px 12px}
+  :root[data-form=phone][data-head=both] #clock b{font-size:32px;line-height:36px} :root[data-form=phone][data-head=both] #clock span{font-size:14px;line-height:20px}
+  :root[data-form=phone] #shelf{order:0;margin:0 0 var(--sp-shelf);max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}
   :root[data-form=phone] #shelf[data-n="1"]{grid-template-columns:minmax(0,1fr)}
   :root[data-form=phone] .wg{height:112px;padding:10px 12px}
   :root[data-form=phone] .wg .pl{margin-top:8px;font-size:19px;line-height:26px}
@@ -200,16 +209,15 @@
   :root[data-form=phone] .w-todo .open{padding:10px 12px} :root[data-form=phone] .w-todo .ck{inset-inline-start:-1px;top:23px}
   :root[data-form=phone] .w-todo .nx{margin-block-start:8px;margin-inline-start:32px;font-size:14px;line-height:26px} :root[data-form=phone] .w-todo .nx.none{margin-inline-start:0;font-size:13px}
   :root[data-form=phone] .w-shields .rowx{gap:6px} :root[data-form=phone] .bars{gap:3px;height:24px} :root[data-form=phone] .bars i{width:4px}
-  :root[data-form=phone] form.search{order:1;height:52px;margin-bottom:10px;max-width:none}
+  :root[data-form=phone] form.search{order:1;height:52px;max-width:none}
   :root[data-form=phone] #rowwrap{order:2;max-width:none}
-  :root[data-form=phone] #tabs{margin-bottom:8px}
   /* four tiles and the start of a fifth, so it is plain that the row goes on; four or fewer fill the row */
   :root[data-form=phone] .tiles{gap:8px;padding-inline:0;scroll-padding-inline:28px} :root[data-form=phone] .tiles::before{margin-inline-end:-8px} :root[data-form=phone] .tiles::after{margin-inline-start:-8px}
   :root[data-form=phone] .tile{flex:0 0 calc((100% - 32px)/4.4);height:74px;gap:6px;border-radius:16px}
   :root[data-form=phone] .tiles[data-fit] .tile{flex-basis:calc((100% - 24px)/4)}
   :root[data-form=phone] .bi{width:32px;height:32px;border-radius:9px}
   :root[data-form=phone] .tiles .empty{flex:1 1 0px;padding:8px 12px}
-  :root[data-form=phone] #line{order:3;margin-top:10px;display:flex;height:44px;border-radius:14px;padding:0 2px}
+  :root[data-form=phone] #line{order:3;display:flex;height:44px;border-radius:14px;padding:0 2px}
   :root[data-form=phone] #line button{flex:1 1 auto;justify-content:center;padding:0 6px;gap:6px;height:44px;font-size:12.5px}
   :root[data-form=phone] #line button::before{top:-2px;bottom:-2px}
   :root[data-form=phone] #line button span.x{display:none}
@@ -218,15 +226,19 @@
   :root[data-form=phone] #proj,:root[data-form=phone] #tdbtn{inset-inline-start:12px} :root[data-form=phone] #cust,:root[data-form=phone] #appbtn{inset-inline-end:12px}
   :root:not([data-form=phone]) #pl{display:none}
   @media (max-height:700px){
-    :root[data-form=phone] #head{min-height:48px} :root[data-form=phone] #logo img{width:36px;height:36px} :root[data-form=phone] #logo b{font-size:22px}
-    :root[data-form=phone] #clock b{font-size:44px;line-height:48px} :root[data-form=phone] #clock span{font-size:13px;line-height:18px}
-    :root[data-form=phone][data-head=both] #clock b{font-size:22px;line-height:26px} :root[data-form=phone][data-head=both] #clock span{font-size:12px;line-height:16px}
+    :root[data-form=phone]{--sp-search:12px;--sp-tabs:8px;--sp-shelf:12px;--sp-cards:10px;--sp-line:12px}
+    :root[data-form=phone] #head{min-height:48px;margin-bottom:8px} :root[data-form=phone] #logo img{width:36px;height:36px} :root[data-form=phone] #logo b{font-size:22px}
+    :root[data-form=phone] #clock b{font-size:48px;line-height:52px} :root[data-form=phone] #clock span{font-size:15px;line-height:20px}
+    :root[data-form=phone][data-head=both] #clock b{font-size:28px;line-height:30px} :root[data-form=phone][data-head=both] #clock span{font-size:13px;line-height:18px}
     :root[data-form=phone] .tile{height:68px}
-    :root[data-form=phone][data-busy] #head{display:none}
+    :root[data-form=phone][data-busy][data-head=logo] #head{display:none}   /* a full shelf: the logo alone steps aside, a head with the clock stays */
   }
+  /* a tablet on its side with about 640 dp of page: one step tighter on the same scale, so the cards stay clear of the dock and the pills */
+  @media (max-height:700px){ :root[data-form=land]{--sp-head:20px;--sp-search:20px;--sp-shelf:28px;--sp-line:12px}
+    :root[data-form=land] #stage{padding-top:16px} :root[data-form=land][data-head=clock] #clock b{font-size:72px;line-height:80px} }
   /* a phone on its side, or a short window: tighter, and the page scrolls */
-  @media (max-height:480px){ #stage{padding-top:12px;padding-bottom:72px;justify-content:flex-start} #head{min-height:44px;margin-bottom:10px} #logo img{width:36px;height:36px} #logo b{font-size:22px;line-height:28px}
-    #clock b{font-size:40px;line-height:44px} form.search{height:52px;margin-bottom:12px} }
+  @media (max-height:480px){ #stage{padding-top:12px;padding-bottom:72px;justify-content:flex-start} :root{--sp-shelf:20px} #head{min-height:52px;margin-bottom:12px} #logo img{width:40px;height:40px} #logo b{font-size:24px;line-height:30px}
+    #clock b,:root[data-head=both] #clock b{font-size:36px;line-height:40px} #clock span,:root[data-head=both] #clock span{font-size:14px;line-height:18px} #hdiv{height:44px} form.search{height:52px;margin-bottom:12px} }
 
   /* ---------- panels: one shell, one open at a time (Customize, Mack today, More from Dynamic Mack, To-Do, Apps). Every panel lies OVER
      the page: none pushes it aside. All share one scrim, one width rule and the same ways to close (the close button, a tap outside,
@@ -366,7 +378,8 @@
   .ap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;min-width:0;padding:8px 4px;border-radius:18px;background:var(--pill);color:var(--ink);font-size:12px;line-height:16px;font-weight:600;text-align:center;text-decoration:none}
   .ap:hover{background:var(--hover)}
   .ap .ai{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--c,#4285f4)} .ap .ai svg{width:32px;height:32px;display:block;fill:currentColor}
-  :root.dk .ap .ai{filter:brightness(1.25) saturate(.9)}
+  .ap .ai img{width:36px;height:36px;display:block;object-fit:contain} .ap .ai b{font-size:20px;line-height:36px}
+  :root.dk .ap .ai svg{filter:brightness(1.25) saturate(.9)}
   .ap .an{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 
   /* ---------- below the first screen, only while "Page scrolls" is on. One solid sheet rises over the wallpaper, so long text never
@@ -979,7 +992,11 @@
   /* ---------- widget shelf ---------- */
   function now(){ var d=new Date(); return [d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}), d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}), d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})] }
   function drawClock(){ var t=now(), d=(FORM==='phone'&&R.getAttribute('data-head')==='both')?t[2]:t[1];   // beside the logo on a phone: the short date
-    if($('ck-t').textContent!==t[0]) $('ck-t').textContent=t[0]; if($('ck-d').textContent!==d) $('ck-d').textContent=d }
+    if(changed('ckt',t[0])) timeDraw(t[0]); if($('ck-d').textContent!==d) $('ck-d').textContent=d }
+  // every digit and colon in a box of its own width (tabular time); AM/PM small. A screen reader gets the time once, as plain text.
+  function timeDraw(s){ var T=$('ck-t'), v=el('bdi'), h=el('span','vh',s); v.dir='ltr'; v.setAttribute('aria-hidden','true'); T.textContent=''
+    s.split(/(\d|:)/).forEach(function(c){ if(!c) return; if(/^\d$/.test(c)) v.appendChild(el('i',null,c)); else if(c===':') v.appendChild(el('i','c',c)); else if(c.trim()) v.appendChild(el('small',null,c.trim())) })
+    T.appendChild(v); T.appendChild(h) }
   function wHead(icon,txt){ var h=el('h3'); h.appendChild(I(icon)); h.appendChild(el('span',null,txt)); return h }
   // The row keeps one node per card and rebuilds a card only when what it shows changed: a new Shields count never touches the others,
   // so nothing flickers and a task being typed is never lost. The To-Do card is built once and then only filled in.

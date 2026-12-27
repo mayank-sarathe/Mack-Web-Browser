@@ -51,7 +51,9 @@ class PrivacyTodayStripTest {
     }
     @Test fun thePageUsesNoRemoteAssets() {
         // wallpapers, icons and art are all in the file; the only http(s) addresses are the seven meeting links the user taps
-        assertFalse(Regex("src=\"https?://|url\\(\\s*[\"']?https?:|@import|@font-face").containsMatchIn(home))
+        assertFalse(Regex("src=\"https?://|url\\(\\s*[\"']?https?:|@import").containsMatchIn(home))
+        // the one font is the bundled Poppins, written into the page by the app
+        assertEquals(1, Regex("@font-face").findAll(home).count()); assertTrue(home.contains("src:url(\"{{clockfont}}\")"))
         assertEquals(7, Regex("href=\"https?://").findAll(home).count())
         assertTrue(home.contains("prefers-reduced-motion"))
     }
@@ -72,7 +74,7 @@ class PrivacyTodayStripTest {
         assertTrue(home.contains(":root[data-form=tabp] #shelf{max-width:660px;grid-template-columns:repeat(2,minmax(0,1fr))}"))         // tablet portrait: cards two by two
         assertTrue(home.contains(":root[data-form=phone] #stage{") && home.contains("justify-content:flex-end;align-items:stretch}"))   // phone: anchored to the bottom, under the thumb
         assertTrue(home.contains("@media (max-height:700px){") && home.contains("@media (max-height:480px)"))                            // small phone; phone on its side
-        assertTrue(home.contains("#rowwrap{width:100%;max-width:916px;min-width:0;"))                                                    // rows can never widen the page
+        assertTrue(home.contains("#rowwrap{width:100%;max-width:928px;min-width:0;"))                                                    // rows can never widen the page
     }
     @Test fun materialYouHasTabletAndShortLandscapeLayers() {
         val css = File("src/main/assets/material-you/my-mackdex.css").readText(); val js = File("src/main/assets/material-you/scripts/my-mackdex.js").readText()

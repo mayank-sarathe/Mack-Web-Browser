@@ -222,8 +222,8 @@ class MaterialYouTest {
         assertEquals(listOf("auto", "compact", "expanded"), MyState.TRIO); assertEquals("compact", MyState.trio(" Compact ")); assertEquals("auto", MyState.trio(null))
         val controller = File("src/main/java/io/github/mackweb/browser/ui/NewTabController.kt").readText()
         assertTrue(controller.contains("message.startsWith(\"trio:\") -> layout.startTrio = message.removePrefix(\"trio:\")"))
-        assertTrue(controller.contains("message.startsWith(\"clock:\") -> layout.startClock"))
-        assertTrue(controller.contains("o.put(\"trio\", layout.startTrio).put(\"clock\", layout.startClock)"))
+        assertTrue(controller.contains("message.startsWith(\"clock:\") -> data.setClock("))   // one setting for both Start Pages now
+        assertTrue(controller.contains("o.put(\"trio\", layout.startTrio).put(\"clock\", data.clock(profile) ?: true)"))
         assertTrue(js.contains("send(\"trio:\" + v)") && js.contains("show(\"clock\", on)"))
         assertTrue(File("src/main/java/io/github/mackweb/browser/ui/BrowserComponent.kt").readText().contains("key == PrefKeys.START_TRIO || key == PrefKeys.START_CLOCK"))
         val out = MyState.build(JSONObject().put("trio", "expanded").put("clock", false), emptyList(), "", { null }, "ready")
@@ -290,7 +290,7 @@ class MaterialYouTest {
             assertArrayEquals(n, File("src/main/res/drawable-nodpi/$n").readBytes(), File(assets, "images/$n").readBytes())
         val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
         assertTrue(js.contains("var LOGO = \"images/brand_logo_clear.webp\";") && js.contains("if (c[0] === \"projects\") o.appendChild(logoImg());"))
-        assertTrue("it keeps its colours while the invert filter draws Dark", css.contains("html.mdx-inv :is(.mdx-logo, .mdx-ico img, .mdx-eng img, .mdx-pj-art, .mdx-dev img, .mdx-letter, .menuicon svg) { filter: invert(1) hue-rotate(180deg);"))
+        assertTrue("it keeps its colours while the invert filter draws Dark", css.contains("html.mdx-inv :is(.mdx-logo, .mdx-ico img, .mdx-eng img, .mdx-pj-art, .mdx-dev img, .mdx-letter, .menuicon svg, .menuicon img) { filter: invert(1) hue-rotate(180deg);"))
         assertFalse("never a drawn or lettered M", js.contains("stroke=\"url(#lg") || js.contains(">M</") || js.contains("\"M\""))
     }
     @Test fun gpcSitsInTheShieldsHeaderMackDexInTheSharingPanelAndMeetingsStayOnOneScrollingRow() {

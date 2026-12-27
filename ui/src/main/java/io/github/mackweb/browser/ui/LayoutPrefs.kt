@@ -77,7 +77,10 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Material You: the style of the Shields, Turbo and sharing row. `auto` (the page picks by its size) until the user chooses. */
     var startTrio: String = MyState.trio(prefs.getString(PrefKeys.START_TRIO, null))
         set(v) { val t = MyState.trio(v); field = t; prefs.edit { putString(PrefKeys.START_TRIO, t) } }
-    /** Material You: show the clock, greeting and date (tablet clock and phone clock). On by default. */
+    /**
+     * Material You's clock switch from before the clock became one setting for both Start Pages. Only read now, to carry an earlier "off"
+     * over ([io.github.mackweb.browser.engine.NewTabPrefs.adoptClock]); the choice itself is stored per profile there.
+     */
     var startClock: Boolean = prefs.getBoolean(PrefKeys.START_CLOCK, true)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.START_CLOCK, v) } }
     /** Optional "Material You" Start Page layout (clock, greeting, shortcuts, Google apps). The classic layout is the default. */

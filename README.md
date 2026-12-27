@@ -43,8 +43,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/v202-redesign-classic-dark.png" alt="Mack Web Browser Start Page in the Classic style, dark" width="49%">
-  <img src="docs/screenshots/v202-redesign-material-you-dark.png" alt="Mack Web Browser Start Page in the Material Mack style, dark" width="49%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/screenshots/2026-12/phone-classic.webp">
+    <img src="docs/screenshots/2026-12/classic-landscape.webp" alt="Mack's Start Page: logo, clock, search, meeting apps and four cards" width="100%">
+  </picture>
 </p>
 
 <p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no analytics, no server</sub></p>
@@ -184,12 +186,29 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 
 ### Two Start Pages
 
-Pick one under **Settings, Appearance & Layout**, or from the Customize panel on the page itself.
+Pick one from **Customize** on the page itself, or under **Settings, Appearance & Layout**.
 
-- **Classic.** A Brave-style page: plain numbers for trackers blocked today, data saved and time saved, a search box, status chips (**GPC**, **MackDex**, **Turbo**), a single row of meeting services and your favourites.
-- **Material Mack.** A softer page with a clock, a Shields card and a Turbo card, the same chips, a search box and a meetings dock. It is a modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) with its weather, location and web-font requests removed so it runs fully offline.
+- **Classic.** Wallpaper first: the Mack logo and a clock, one search box, a sideways row of Favorites or Meetings, and four cards (**Shields, Turbo downloads, To-Do, Screen sharing**). Turn a card off and it moves into a slim status line. Scroll down for **More from Dynamic Mack**.
+- **Material Mack.** A softer page with a large clock, Shields, Turbo and screen sharing cards, search and a meetings dock. It is a modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) with its weather, location and web-font requests removed so it runs fully offline.
 
-Both pages have a **smart search button** that changes as you type: **Join** for a meeting link, **Open** for an address, **Search** for anything else. The numbers can be hidden behind dots with **Show numbers**. The **Meetings** row has Meet, Teams, Zoom, Discord, Zoho, Webex and Jitsi. Dark, light and system themes are supported.
+Both pages share one To-Do list, have a button for Google apps, and have a search button that changes as you type: **Join** for a meeting link, **Open** for an address, **Search** for anything else.
+
+**Classic adapts to the screen**
+
+| Screen | Layout |
+|---|---|
+| Tablet on its side | One centred column, or **Two columns** if you choose it |
+| Tablet upright | A large clock above everything else |
+| Phone | The same large clock, with cards two by two |
+
+**Make it yours:** choose the wallpaper, what sits at the top (logo, clock, both or neither) and a **clock style**: digital, bold, analog, or analog with numbers.
+
+### To-Do with reminders
+
+- Add a task from the card or the panel, with an optional date and time.
+- The most urgent task shows on the card.
+- Android notifies you at the deadline, even with Mack closed. No server is involved.
+- For delivery on the exact minute, allow **Alarms & reminders** when Mack asks; otherwise it can be a few minutes late. A **Force stop** cancels reminders until you open Mack again.
 
 ### Built for developers
 
@@ -249,22 +268,42 @@ The full list is in the app: menu, **Help & shortcuts**.
 
 ## Screenshots
 
+### Tablet, landscape
+
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/v202-redesign-classic-light.png" alt="Classic Start Page, light theme"><br><sub><b>Classic, light.</b> Plain numbers, GPC, MackDex and Turbo chips, and one row of meetings.</sub></td>
-<td width="50%"><img src="docs/screenshots/v202-redesign-material-you-light.png" alt="Material Mack Start Page, light theme"><br><sub><b>Material Mack, light.</b> Clock, Shields and Turbo cards, smart search and a meetings dock.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/classic-two-columns.webp" alt="Classic in two columns" width="100%"><br><sub><b>Two columns.</b> A big clock and search on one side, apps and cards on the other.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/classic-analog-clock.webp" alt="Classic with an analog clock" width="100%"><br><sub><b>Analog clock.</b> One of four clock styles.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/v202-shields-history.png" alt="Shields history page"><br><sub><b>Shields history.</b> Today, 7 days and all-time, estimated savings, and top blocked sites.</sub></td>
-<td width="50%"><img src="docs/screenshots/v201-shields-popup-collapsed-dark.png" alt="Shields popup on a news site"><br><sub><b>Shields popup.</b> What was blocked on this page, with advanced options and a per-site switch.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/material-mack-landscape.webp" alt="Material Mack Start Page" width="100%"><br><sub><b>Material Mack.</b> Clock, cards, search and the meetings dock.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/customize.webp" alt="The Customize panel" width="100%"><br><sub><b>Customize.</b> Wallpaper, top of the page, clock style and layout.</sub></td>
+</tr>
+</table>
+
+### Tablet, portrait, and phone
+
+<table>
+<tr>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/classic-portrait.webp" alt="Classic on an upright tablet" width="100%"><br><sub><b>Tablet upright.</b></sub></td>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/material-mack-portrait.webp" alt="Material Mack on an upright tablet" width="100%"><br><sub><b>Material Mack upright.</b></sub></td>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/phone-classic.webp" alt="Classic on a phone" width="100%"><br><sub><b>Phone.</b></sub></td>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/phone-customize.webp" alt="Customize on a phone" width="100%"><br><sub><b>Phone, Customize.</b></sub></td>
+</tr>
+</table>
+
+<sub>Landscape pictures are from a Redmi Pad Pro. Portrait and phone pictures are the same app on an Android 14 emulator.</sub>
+
+### Browser tools
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/v202-shields-history.png" alt="Shields history page" width="100%"><br><sub><b>Shields history.</b> Today, 7 days and all-time, estimated savings, and top blocked sites.</sub></td>
+<td width="50%"><img src="docs/screenshots/v201-shields-popup-collapsed-dark.png" alt="Shields popup on a news site" width="100%"><br><sub><b>Shields popup.</b> What was blocked on this page, with a per-site switch.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/v131-edge-downloads-flyout-desktop-dark.png" alt="Downloads flyout with live progress"><br><sub><b>Downloads flyout.</b> Live stages, speed and time left, with Pause and Cancel.</sub></td>
-<td width="50%"><img src="docs/screenshots/devtools.png" alt="Developer tools console open under a page"><br><sub><b>Developer tools.</b> Console, Network and Inspect docked under the page.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/v201-bookmarks-sidebar-dark.png" alt="Bookmarks sidebar"><br><sub><b>Bookmarks sidebar.</b> Open it with <code>Ctrl+B</code> next to the page.</sub></td>
-<td width="50%"><img src="docs/screenshots/v202-redesign-portrait-393dp.png" alt="Phone layout, 393 dp portrait (mocked render)"><br><sub><b>Phone layout.</b> A 393 dp portrait render made from the real HTML and CSS, not a photo of a phone.</sub></td>
+<td width="50%"><img src="docs/screenshots/v131-edge-downloads-flyout-desktop-dark.png" alt="Downloads flyout with live progress" width="100%"><br><sub><b>Downloads flyout.</b> Live stages, speed and time left.</sub></td>
+<td width="50%"><img src="docs/screenshots/devtools.png" alt="Developer tools console" width="100%"><br><sub><b>Developer tools.</b> Console, Network and Inspect docked under the page.</sub></td>
 </tr>
 </table>
 

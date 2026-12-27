@@ -97,6 +97,13 @@ class ProfileSession(
     fun scopeStores() { sites.load(profiles.suffix()); shields.sites.load(profiles.suffix()) }
     private fun wipeGuestScope() { sites.load("_guest"); sites.clearAll(); shields.sites.load("_guest"); shields.sites.clearAll() }
 
+    /** Brings back the saved private tabs, locked and unloaded. Set by the composition root. */
+    var restorePrivate: () -> Unit = {}
+    /** Runs after the session is saved and before a profile's tabs close: the lock sets its private tabs aside, so they are not wiped. */
+    var leavePrivate: () -> Unit = {}
+    /** A profile was deleted or its data cleared: what the lock kept for it goes too. */
+    var forgetPrivate: (String) -> Unit = {}
+
     /** Restores the active profile's tabs (or one home tab). */
     fun start(openIntent: () -> Boolean) {
         avatars.retryMissing()
@@ -108,7 +115,9 @@ class ProfileSession(
 
     private fun restoreTabs() {
         session.restore { u -> tabsCtl.openTab(u, select = false) }
-        if (model.tabs.isNotEmpty()) tabsCtl.select(model.tabs[session.savedIndex(model.tabs.size)])
+        val front = session.savedIndex(model.tabs.size)
+        restorePrivate()
+        if (model.tabs.isNotEmpty()) tabsCtl.select(model.tabs[front.coerceAtMost(model.tabs.lastIndex)])
     }
 
     /** Leaves the current profile (its open tabs are saved first) and opens [id] with its own cookies, history, bookmarks and tabs. */
@@ -118,7 +127,7 @@ class ProfileSession(
         val wasGuest = profiles.isGuest
         onProfileLeft()
         engine.releaseWarm() // a spare view built for the old profile must never serve the new one
-        engine.flushCookies(); session.save(); tabsCtl.closeAll()
+        engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()
         if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
         profiles.activate(id); scopeStores()
         store = BrowserStore(context, profiles.suffix())
@@ -133,7 +142,7 @@ class ProfileSession(
         if (profiles.isGuest) return
         onProfileLeft()
         engine.releaseWarm()
-        engine.flushCookies(); session.save(); tabsCtl.closeAll()
+        engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()
         engine.deletePrivateData()
         store = BrowserStore(context, "_guest").also { it.wipe() }
         profiles.activate(ProfileRepository.GUEST); wipeGuestScope()
@@ -286,6 +295,7 @@ class ProfileSession(
                 prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
+                forgetPrivate(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
             }
@@ -298,6 +308,7 @@ class ProfileSession(
                 BrowserStore(context, profiles.suffix(id)).wipe()
                 engine.clearProfileData(profiles.engineProfile(id))
                 accounts.forget(id)
+                if (id == profiles.activeId) tabsCtl.clearLockedPrivate() else forgetPrivate(id)
                 if (id == profiles.activeId) store = BrowserStore(context, profiles.suffix())
                 listener.profileChanged(); listener.refreshSettings(); toast("Data cleared for ${p.name}")
             }

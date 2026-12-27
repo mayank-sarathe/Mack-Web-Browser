@@ -37,8 +37,8 @@ class HomePage(private val context: Context, private val theme: ChromeTheme, pri
     } catch (_: Exception) { "" })
     /** `{{clockfont}}`: the bundled Poppins (SIL OFL 1.1) for the clock beside the logo, inlined: no font is ever fetched. */
     private val withFont: String = withDue.replace("{{clockfont}}", assetDataUrl("material-you/fonts/Poppins-Regular.ttf", "font/ttf").orEmpty())
-    /** The Classic page as HTML, or the marker that makes the tab load the bundled Material You page when that choice is on. */
-    fun html(): String = if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withFont.replaceFirst("<html", "<html class=\"dk\"") else withFont
+    /** A private tab's own page whichever Start Page is chosen; otherwise the Classic page as HTML, or the marker that makes the tab load the bundled Material You page when that choice is on. */
+    fun html(private: Boolean = false): String = if (private) PrivateHome.html(PrivateUi(context, theme.kit)) else if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withFont.replaceFirst("<html", "<html class=\"dk\"") else withFont
 
     private fun assetDataUrl(path: String, mime: String): String? = try {
         "data:$mime;base64," + android.util.Base64.encodeToString(context.assets.open(path).use { it.readBytes() }, android.util.Base64.NO_WRAP)

@@ -320,7 +320,13 @@ internal class WebViewTab(
     override var isAudible: Boolean = false
         private set
 
-    override fun setMuted(muted: Boolean) { isMuted = muted; if (!isSleeping && !destroyed) webView.evaluateJavascript(MuteScript.js(muted), null); isAudible = isAudible && !muted }
+    override val silencesFully: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)
+    override fun setMuted(muted: Boolean) { isMuted = muted; if (!isSleeping && !destroyed) applyMute(webView); isAudible = isAudible && !muted }
+    /** The WebView's own mute where it has one (it reaches frames and audio the script cannot), and the script everywhere. */
+    private fun applyMute(view: WebView) {
+        if (silencesFully) WebViewCompat.setAudioMuted(view, isMuted)
+        view.evaluateJavascript(MuteScript.js(isMuted), null)
+    }
 
     override fun refreshAudio() {
         if (isSleeping || destroyed) return
@@ -526,6 +532,12 @@ internal class WebViewTab(
         isSleeping = true
     }
 
+    override fun restoreAsleep(url: String, title: String) {
+        if (destroyed || isSleeping) return
+        currentUrl = url; currentTitle = title
+        sleep(); sleepState = null // the empty new view has no state worth bringing back: wake loads the address
+    }
+
     override fun wake() {
         if (destroyed || !isSleeping) return
         webView = ShareAwareWebView(ctx)
@@ -705,7 +717,7 @@ internal class WebViewTab(
     private inner class Chrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress = newProgress
-            if (newProgress == 25 || newProgress == 60 || newProgress == 100) view.evaluateJavascript(MuteScript.js(isMuted), null)
+            if (newProgress == 25 || newProgress == 60 || newProgress == 100) applyMute(view)
             listener.onProgressChanged(this@WebViewTab, newProgress)
         }
 

@@ -279,8 +279,10 @@ class OverlayHost(
         override fun close() { router.close(io.github.mackweb.browser.engine.InternalPage.ABOUT) }
     })
 
-    /** "Lock private tabs", set by the composition root: Settings > Privacy changes it and the task manager hides what it locks. */
+    /** "Lock private tabs", set by the composition root: the task manager hides what it locks. */
     var privateLock: PrivateTabLock? = null
+    /** Set by the shell: opens the private area (Settings has only a button for it). */
+    var openPrivateTabs: (() -> Unit)? = null
     /** Set by the shell: true while the phone (Touch) chrome is applied. */
     var touchProbe: () -> Boolean = { false }
     /** What this window gets from the saved tab layout right now ([TabBarHost.decision]); set by the composition root. */
@@ -288,7 +290,7 @@ class OverlayHost(
 
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
         override val touchChrome get() = touchProbe()
-        override val privateLock: PrivateLockSettings? get() = this@OverlayHost.privateLock
+        override val openPrivateTabs: (() -> Unit)? get() = this@OverlayHost.openPrivateTabs.takeUnless { session.profiles.isGuest } // a Guest has no private area
         override fun toggleLayout() { shell.toggleOrientation() }
         override fun sectionShown(fragment: String?) { if (router.setFragment(io.github.mackweb.browser.engine.InternalPage.SETTINGS, fragment)) signals.refreshToolbar(true) }
         override val profiles get() = session.profiles

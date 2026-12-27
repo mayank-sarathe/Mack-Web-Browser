@@ -1,6 +1,6 @@
 # Mack Web Browser – Privacy Policy
 
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-28_
 
 Mack Web Browser is a free, open-source (GPL-3) Android browser. The developer
 does not operate any server for it and does not collect, receive, sell or share
@@ -11,6 +11,11 @@ your data.
 Browsing history, bookmarks, tabs, downloads, site permissions, settings,
 profiles and cookies are stored only on your device, inside the app's private
 storage. Nothing is uploaded to the developer.
+
+**Private tabs.** With "Lock private tabs" on, private tabs can be kept on your device. Mack encrypts its list of those tabs with a key held
+by Android. Cookies and site data of websites you signed in to are not encrypted by Mack; Android's app storage protects them. You choose
+whether, when Mack closes, private tabs stay signed in, sign out or are deleted. The passcode is stored only as a salted hash, and
+fingerprint or face matching is done by Android: Mack never receives your biometric data.
 
 ## Speed features that touch the network
 

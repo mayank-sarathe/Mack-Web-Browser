@@ -16,17 +16,74 @@ object PrivateLock {
     const val MAX_LENGTH = 128
 
     const val SETTING = "Lock private tabs"
-    const val SETTING_NOTE = "Private tabs are hidden behind your passcode whenever you leave Mack. While a private tab is in front, Mack is " +
-        "also kept out of screenshots and the Recents screen. Closing all private tabs never needs the passcode: their data is deleted anyway."
+    const val SETTING_NOTE = "Your passcode hides private tabs inside Mack. Mack encrypts its saved list of tabs, but not websites\u2019 data. " +
+        "If you stay signed in, cookies, site data and cached files stay on this phone, protected by Android\u2019s app isolation and device encryption. " +
+        "Someone with root access or forensic tools could read them. To leave less behind, choose \u2018Keep tabs, sign out\u2019 or \u2018Delete\u2019; " +
+        "clearing finishes at the latest when Mack next starts."
     const val BIOMETRIC = "Also unlock with fingerprint or face"
     const val LOCKED_TITLE = "Private tabs are locked"
     const val LOCKED_BODY = "Unlock to see your private tabs. Your other tabs are not locked."
     const val UNLOCK = "Unlock"
     const val OTHER_TABS = "Go to other tabs"
     const val CLOSE_ALL = "Close all private tabs"
-    const val CLOSE_ALL_NOTE = "Forgot it? Closing all private tabs needs no passcode. Their data is deleted."
+    const val FORGOT = "Forgot passcode?"
+    const val SETTINGS_TITLE = "Private settings"
+    const val LOCK_NOW_MENU = "Lock private tabs now"
+    const val CLOSE_ALL_AREA = "Close all private tabs"
+    /** All that the browser's Settings says about private tabs: not whether there is a lock, nor how it is set. */
+    const val AREA_TITLE = "Private tabs"
+    const val AREA_NOTE = "Set up and manage them inside Private tabs"
+
+    /**
+     * Whether the passcode is asked for before the private tabs or their settings are shown. Not when they are unlocked and there
+     * are some (it was just given), nor again while the user is still in the private area ([inArea]). With no private tab nothing
+     * is "locked", so without this anyone could read how the lock is set.
+     */
+    fun asksPasscode(on: Boolean, locked: Boolean, privateTabs: Int, inArea: Boolean) = on && (locked || (privateTabs == 0 && !inArea))
+    const val TURN_OFF_NOTE = "Turning it off closes all private tabs and deletes their data."
     /** What a hidden tab is called in the strip, the side panel and the tab grid. */
     const val HIDDEN_TITLE = "Private tab (locked)"
+
+    // ---- the user's choices ----
+
+    const val WHEN_TITLE = "Lock when"
+    const val CLOSE_TITLE = "When you close Mack"
+    const val CLOSE_NOTE = "Switching to another app keeps everything, locked. Clearing happens when Mack is closed, at the latest when it next starts."
+    const val CHOOSE_ON_CLOSE = "Choose what happens when you close Mack."
+    const val LOCK_NOW = "Lock now"
+
+    /** When open private tabs lock. A Mack that was closed or restarted is always locked, whatever this says. */
+    enum class LockWhen(val label: String, val minutes: Int = 0) {
+        LEAVE("When you leave Mack"), SCREEN_OFF("When the screen turns off"),
+        AFTER_1("After 1 minute away", 1), AFTER_5("After 5 minutes away", 5), AFTER_15("After 15 minutes away", 15);
+        companion object { fun of(name: String?) = entries.firstOrNull { it.name == name } ?: LEAVE }
+    }
+
+    /** Mack's window went out of sight (not for a screen Mack opened itself, see [Away]). */
+    fun locksOnLeaving(w: LockWhen) = w == LockWhen.LEAVE
+    fun locksOnScreenOff(w: LockWhen) = w == LockWhen.LEAVE || w == LockWhen.SCREEN_OFF
+    /** Back after [awayMs] by the time since the device started. A time that makes no sense locks. */
+    fun locksOnReturn(w: LockWhen, awayMs: Long) = w.minutes > 0 && awayMs !in 0 until w.minutes * 60_000L
+    /** A screen Mack opened was left behind or stayed open too long ([Away]): nobody knows when the user went. */
+    fun locksOnLateReturn(w: LockWhen) = w != LockWhen.SCREEN_OFF
+
+    /** What stays on the phone when Mack is closed or killed, from the least strict to the strictest. The user picks; nothing is assumed. */
+    enum class OnClose(val label: String, val note: String) {
+        KEEP_SIGNED_IN("Keep tabs and stay signed in", "Stays on this phone: your private tabs, their sign-ins and site data."),
+        KEEP_SIGNED_OUT("Keep tabs, sign out", "Stays on this phone: the encrypted list of your private tabs. Cookies and site data are cleared."),
+        DELETE("Delete tabs and sign-ins", "Nothing stays: private tabs, cookies and site data are cleared.");
+
+        val savesTabs: Boolean get() = this != DELETE
+        val keepsSignIns: Boolean get() = this == KEEP_SIGNED_IN
+        /** Changing from [old] to this removes something at once. */
+        fun stricterThan(old: OnClose) = ordinal > old.ordinal
+        companion object {
+            /** The stored choice, or null when the user never made one. */
+            fun chosen(name: String?) = entries.firstOrNull { it.name == name }
+            /** With no choice on record nothing is kept. */
+            fun of(name: String?) = chosen(name) ?: DELETE
+        }
+    }
 
     enum class Problem(val text: String) {
         TOO_SHORT("Use at least $MIN_LENGTH characters."),
@@ -106,8 +163,8 @@ object PrivateLock {
     fun hidesPage(tabIsPrivate: Boolean, locked: Boolean, inCallOrSharing: Boolean): Boolean = locked && tabIsPrivate && !inCallOrSharing
 
     /**
-     * The state of one running browser. Private tabs are never restored after the process ends, so a start has nothing to lock:
-     * [locked] begins false and turns true only when Mack is left with the lock on and private tabs open.
+     * The state of one running browser. [locked] begins false; it turns true when Mack is left with the lock on and private tabs
+     * open, and at a start that brings saved private tabs back ([PrivateSession]).
      */
     class Session {
         var locked = false
@@ -115,6 +172,8 @@ object PrivateLock {
 
         /** Mack went to the background (Activity.onStop), or came up with private tabs already there. */
         fun onLeave(enabled: Boolean, guest: Boolean, privateTabs: Int) { if (enabled && !guest && privateTabs > 0) locked = true }
+        /** Saved private tabs were brought back at a start: they are locked until the passcode. */
+        fun onRestored(privateTabs: Int) { if (privateTabs > 0) locked = true }
         /** The passcode or a fingerprint was accepted: every private tab is shown until the next [onLeave]. */
         fun onUnlocked() { locked = false }
         /** The lock was turned off or reset in Settings. */
@@ -141,8 +200,10 @@ object PrivateLock {
          * [sharing]: the user is sharing the screen. The flag would black out their own share, so it is not set while the private
          * tabs are unlocked: showing the screen was their choice ([warnsShare] tells them once). Locked, the flag stays.
          */
-        fun secureWindow(enabled: Boolean, guest: Boolean, privateInFront: Boolean, gridOpen: Boolean, privateTabs: Int, sharing: Boolean = false): Boolean =
-            wantsSecure(enabled, guest, privateInFront, gridOpen, privateTabs) && !(sharing && !locked)
+        fun secureWindow(enabled: Boolean, guest: Boolean, privateInFront: Boolean, gridOpen: Boolean, privateTabs: Int, sharing: Boolean = false,
+            /** True where the flag is the only way to keep titles out of Recents (before Android 13): it then stays up while private tabs are unlocked. */
+            recentsByFlag: Boolean = false): Boolean =
+            (wantsSecure(enabled, guest, privateInFront, gridOpen, privateTabs) || (recentsByFlag && enabled && !guest && !locked && privateTabs > 0)) && !(sharing && !locked)
 
         private fun wantsSecure(enabled: Boolean, guest: Boolean, privateInFront: Boolean, gridOpen: Boolean, privateTabs: Int) =
             enabled && !guest && privateTabs > 0 && (privateInFront || (gridOpen && !locked))

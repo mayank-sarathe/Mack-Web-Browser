@@ -141,7 +141,8 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val shields = ShieldsRequestFilter(this)
-        val engine = WebViewEngine(this, shields, BrowserComponent.bridges(), io.github.mackweb.browser.ui.earlyPageScripts(this))
+        val engine = WebViewEngine(this, shields, BrowserComponent.bridges(), io.github.mackweb.browser.ui.earlyPageScripts(this),
+            keepPrivate = io.github.mackweb.browser.ui.PrivateSessionStore.keepsData(this))
         browser = BrowserComponent(this, engine, this, shields, UserscriptStore(this)).build()
         browser.setGoogleWebClientId(BuildConfig.OAUTH_GOOGLE_WEB_CLIENT_ID)
         setContentView(browser)

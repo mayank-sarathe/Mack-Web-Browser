@@ -99,7 +99,11 @@ class OmniboxController(
         val blank = tab.url == UrlPolicy.BLANK
         settingText = true; omnibox.setText(if (blank) "" else io.github.mackweb.browser.engine.AddressDisplay.text(tab.url, compactUnfocused, omniFocused)); settingText = false
     }
-    private fun defaultHint() = if (engineLeading) "Search ${search.default.name} or type URL" else "Search or enter address"
+    private fun defaultHint(tab: EngineTab? = host.currentTab): String {
+        val private = tab?.isPrivate == true
+        return if (engineLeading) "Search ${search.default.name}${if (private) " privately" else ""} or type URL"
+            else if (private) "Search privately or enter address" else "Search or enter address"
+    }
     private var chipEngine: SearchEngine? = null
     private val engineChip = TextView(context).apply {
         visibility = View.GONE; textSize = 12f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER
@@ -206,6 +210,7 @@ class OmniboxController(
         star.imageTintList = ColorStateList.valueOf(if (bookmarked) kit.accent else kit.ink)
         star.isEnabled = !blank && !internal && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
         if (force || !userEditing) { if (chipEngine != null) setChip(null); showAddress(tab); userEditing = false }
+        if (chipEngine == null) defaultHint(tab).let { if (omnibox.hint?.toString() != it) omnibox.hint = it }
     }
 
     /**
@@ -221,6 +226,7 @@ class OmniboxController(
         if (engineLeading) { applyPhoneLeading(tab, searching); return }
         val kind = io.github.mackweb.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
         security.isVisible = searching || kind != io.github.mackweb.browser.engine.ConnectionSecurity.NONE
+        if (blank && tab.isPrivate) { showPrivateMark(); engineButton.isVisible = true; return }
         if (searching && engineLeading) {
             val d = search.default
             security.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search engine: ${d.name}. Tap to change."
@@ -241,9 +247,16 @@ class OmniboxController(
         val kind = io.github.mackweb.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
         security.setPadding(dp(6), 0, dp(1), 0)
         security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(24) }
+        if (tab.url == UrlPolicy.BLANK && tab.isPrivate) { showPrivateMark(); return }
         if (searching || kind == io.github.mackweb.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
         security.isVisible = true
         drawSecurity(kind)
+    }
+
+    /** A new private tab's address bar says so. */
+    private fun showPrivateMark() {
+        security.isVisible = true; security.clearColorFilter()
+        security.setImageDrawable(Icons.get("private", kit.mute)); security.contentDescription = "Private tab"
     }
 
     /** The icon for [kind]: a lock for valid https, a red open lock for a certificate problem, a circled (i) for http and for neutral or Mack pages (never a lock there). */

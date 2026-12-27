@@ -360,12 +360,15 @@ class TabPanelView(
 
     // ---- drawing the live state ----
 
+    /** When set, only these tabs are listed (the phone grid's private view), whatever the workspace. */
+    var only: ((EngineTab) -> Boolean)? = null
+
     /** Brings the panel in line with the tabs model. Cheap when little changed; skipped while the panel is not shown. */
     fun render() {
         if (!root.isVisible) return
         val touch = host.touchInput
         if (compact && (query.isNotEmpty() || searchAsked)) { searchAsked = false; query = ""; searchEdit.setText("") } // the rail has no field: a filter must not hide tabs there
-        val vis = model.visible()
+        val vis = only?.let { model.tabs.filter(it) } ?: model.visible()
         val cur = model.current
         entries = TabPanelList.build(vis.map { it.id }, model.pinned, { model.groups.groupOf(it) }, { model.groups.get(it)?.collapsed == true }, cur?.id, query) { id ->
             model.byId(id)?.let { TabListFilter.matches(chips.tabTitle(it), chips.shownUrl(it), query) } == true
@@ -606,7 +609,7 @@ class TabPanelView(
         private val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(site) }
         private val audio = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; setOnClickListener { model.byId(tabId)?.let { actions.toggleMute(it) } } }
         private val moon = ImageView(context).apply { contentDescription = "Sleeping" }
-        private val glasses = ImageView(context).apply { contentDescription = "Private" }
+        private val glasses = ImageView(context).apply { contentDescription = "Private tab" }
         private val close = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = false; contentDescription = "Close tab"
             setOnClickListener { model.byId(tabId)?.let { closeTab(it) } }
@@ -648,7 +651,7 @@ class TabPanelView(
             val g = model.groups.get(groupId)
             val loading = isLoading(tab)
             val now = listOf(chips.tabTitle(tab), System.identityHashCode(tab.favicon), tab.url == UrlPolicy.BLANK, sel, tab === model.current, tab.isAudible, tab.isMuted, tab.isSleeping, tab.isPrivate, loading,
-                g?.name, g?.let { model.groups.color(it) }, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(chips.shownUrl(tab)))
+                g?.name, g?.let { model.groups.color(it) }, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(chips.shownUrl(tab)), only == null)
             if (now == sig) return
             sig = now; selected = sel; closable = !model.isPinned(tab)
             val k = kit; val s = style
@@ -672,7 +675,7 @@ class TabPanelView(
                 (audio.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 40 else 28); audio.layoutParams = lp }
             }
             moon.isVisible = !compact && tab.isSleeping; if (moon.isVisible) moon.setImageDrawable(Icons.get("moon", k.mute))
-            glasses.isVisible = !compact && tab.isPrivate; if (glasses.isVisible) glasses.setImageDrawable(Icons.get("private", k.mute))
+            glasses.isVisible = !compact && tab.isPrivate && only == null; if (glasses.isVisible) glasses.setImageDrawable(Icons.get("private", k.accent)) // in the private-only list every row is one
             close.setImageDrawable(Icons.get("close", k.mute)); close.background = s.sideControl(close, 14f)
             (close.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 48 else 32); close.layoutParams = lp }
             val pad = dp(if (touch) 16 else 9); close.setPadding(pad, 0, pad, 0)

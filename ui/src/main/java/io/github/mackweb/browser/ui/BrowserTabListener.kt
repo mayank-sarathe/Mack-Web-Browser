@@ -90,6 +90,7 @@ class BrowserTabListener(
         if (error == LoadError.CRASHED) {
             // The dead WebView cannot be reused. Replace it in the same place by a tab that says what happened and offers Reload.
             // Never reopen the URL automatically: Meet crashed every 2 seconds, so that was an endless loop that looked like a swallowed link.
+            if (tab !in model.tabs) { tabs.hiddenCrashed(tab); return }   // held by the private-tab lock: it loads again after unlock
             val url = failingUrl ?: tab.url
             val at = model.tabs.indexOf(tab)
             val ok = UrlPolicy.isNavigable(url) && url != UrlPolicy.BLANK
@@ -100,13 +101,16 @@ class BrowserTabListener(
         }
     }
 
-    override fun onCreateTab(opener: EngineTab): EngineTab? = tabs.openTab(null, private = opener.isPrivate, popup = true)
+    /** A locked private tab is out of the model: its page may open no window and ask for nothing. */
+    private fun heldByLock(tab: EngineTab) = tab.isPrivate && tab !in model.tabs
+    override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true)
     override fun onCloseRequested(tab: EngineTab) = tabs.closeTab(tab)
     override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast("Upgraded to https") }
     /** Only the tab in front may ask: a background tab cannot raise a dialog over the page the user is looking at. */
     override fun onExternalLink(tab: EngineTab, link: io.github.mackweb.browser.engine.ExternalLinks.Link) { if (tab === current) overlays.externalLinks.ask(tab, link) }
 
     override fun onPageMessage(tab: EngineTab, bridge: String, origin: String, message: String) {
+        if (heldByLock(tab)) return
         when (bridge) {
             ScreenShareController.BRIDGE -> share.onPageMessage(tab, origin, message)
             PrefKeys.HOME_BRIDGE -> onHomeMessage(tab, message)
@@ -146,17 +150,17 @@ class BrowserTabListener(
 
     override fun onFindResult(tab: EngineTab, activeIndex: Int, total: Int) = findBar.onResult(tab, activeIndex, total)
 
-    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = policy.onMediaPermissionRequest(tab, origin, kinds, decision)
+    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds, decision)
 
     override fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) =
         downloads.request(tab, url, userAgent, contentDisposition, mimeType, contentLength)
 
-    override fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) = host.pickFiles(acceptTypes, multiple, result)
+    override fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) = if (heldByLock(tab)) result(null) else host.pickFiles(acceptTypes, multiple, result)
 
-    override fun onShowCustomView(tab: EngineTab, view: View, onHidden: () -> Unit) = shell().showCustomView(view, onHidden)
+    override fun onShowCustomView(tab: EngineTab, view: View, onHidden: () -> Unit) = if (heldByLock(tab)) onHidden() else shell().showCustomView(view, onHidden)
     override fun onHideCustomView(tab: EngineTab) = shell().hideCustomView(callEngine = false)
 
-    override fun onGeolocationRequest(tab: EngineTab, origin: String, decision: (Boolean) -> Unit) = policy.onGeolocationRequest(tab, origin, decision)
+    override fun onGeolocationRequest(tab: EngineTab, origin: String, decision: (Boolean) -> Unit) = if (heldByLock(tab)) decision(false) else policy.onGeolocationRequest(tab, origin, decision)
 
     override fun onPopupBlocked(tab: EngineTab) { toast("Popup blocked. Allow popups for this site in Site settings.") }
 }

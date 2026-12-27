@@ -53,7 +53,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     // ---- views the shell owns ----
     private val toolbar = ToolbarView(context, theme, c.omnibox, this)
     private val menu = MainMenu(context, theme, c.engine, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, signals, { this }, { this }, this, c.capture, c.media)
-    init { menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs) } }
+    init {
+        menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs); c.privateLock.onDataCleared() }
+        menu.clearNote = { c.privateLock.clearNote() }
+    }
     private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val body = FrameLayout(context)
     private val customHost = FrameLayout(context).apply { setBackgroundColor(Color.BLACK); isVisible = false } // video letterbox: black in both themes
@@ -103,6 +106,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         overlays.blockBrowser = { blockForGuide(it) }
         overlays.peekShield = { markShield(it) }
         c.privateLock.chromeRoot = { this }
+        c.privateLock.onHidden = { overlays.devTools.forget(it) }
+        c.switcher.private.area = c.privateLock; c.switcher.private.guest = { c.profiles.isGuest }
+        menu.privateRows = c.privateLock::menuRows; mobileMenu.privateRows = c.privateLock::menuRows
+        c.privateLock.areaChanged = { c.switcher.refreshPrivate() }
+        overlays.openPrivateTabs = { c.privateLock.enter { closeOverlays(); c.switcher.openPrivate { c.sidebar.hide() } } }
         c.privateLock.gridOpen = { c.switcher.isVisible }
         c.privateLock.closeOverlays = {
             // Whatever could be showing a private tab goes; with a private tab in front, everything that sits over the page goes too.
@@ -288,16 +296,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** Called from Activity.onStop: the process may be killed any time after this. */
     fun onStop() {
-        model.current?.onPause(); c.engine.flushCookies(); sessionSaver.flush()
+        model.current?.onPause()
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
-        if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeave()
+        if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
+        c.engine.flushCookies(); sessionSaver.flush()
     }
 
     /** A screen Mack opened itself reported back (see [io.github.mackweb.browser.engine.PrivateLock.Away]). */
-    fun onOwnScreenResult() { if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResult(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeave() }
+    fun onOwnScreenResult() { if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResult(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeftLate() }
 
     /** The screen went dark: whoever picks the device up next is not known, whatever screen was open. */
-    fun onScreenOff() { io.github.mackweb.browser.engine.PrivateLock.away.left(); c.privateLock.onLeave() }
+    fun onScreenOff() { io.github.mackweb.browser.engine.PrivateLock.away.left(); c.privateLock.onScreenOff() }
 
     private val sessionSaver by lazy { SaveCoalescer(400, { r, d -> ui.postDelayed(r, d) }, { r -> ui.removeCallbacks(r) }) { c.sessionStore.save() } }
 
@@ -313,7 +322,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     fun onResume() {
-        if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResume(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeave()
+        c.privateLock.onReturn()
+        if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResume(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeftLate()
         post { resumeReminders() }
         val link = openedByLink; openedByLink = false
         post { overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
@@ -345,12 +355,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             positive = "Restart Mack", negative = "Not now") { onStop(); restart() }
     }
 
-    fun destroy() { c.share.stop(); c.avatars.close(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
+    fun destroy() { c.share.stop(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear() }
 
     fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
 
     /** Frees the WebView of every background tab (called on low memory). They wake when selected. */
-    fun sleepBackgroundTabs(): Int = tabs.sleepBackground(c.share.sharingTab).also { if (it > 0) Log.i(TAG, "slept $it background tabs") }
+    fun sleepBackgroundTabs(): Int = (tabs.sleepBackground(c.share.sharingTab) + c.privateLock.sleepHidden()).also { if (it > 0) Log.i(TAG, "slept $it background tabs") }
 
     // ---- the setup guide beside the live browser ----
 
@@ -629,7 +639,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle(); c.tabBar.restyle()
         model.tabs.forEach { it.setDarkTheme(theme.dark) }
         // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
-        if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html()) }
+        if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html(it.isPrivate && !c.profiles.isGuest)) }
         lastDark = theme.dark
         applyStyleViews()
         refreshStrip(); refreshToolbar(true)

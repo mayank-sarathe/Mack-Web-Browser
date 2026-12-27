@@ -330,6 +330,12 @@ object GuideLaunch {
 /** What changed, by the version that brought it. Ships inside the app: nothing is fetched. */
 object WhatsNewItems {
     val BY_VERSION: Map<Int, List<String>> = mapOf(
+        21000 to listOf(
+            "Lock private tabs with a passcode, fingerprint or face.",
+            "Locked tabs can stay signed in, sign out, or be deleted on close.",
+            "Lock now and private settings live inside the Private tabs view.",
+            "Phones: Start Pages fit better, one row of shortcuts.",
+        ),
         20900 to listOf(
             "Fixed: Mack could close when a sign-in page asked for a passkey.",
             "The search engine list opens upward on phones.",

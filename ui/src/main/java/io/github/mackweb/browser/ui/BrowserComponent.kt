@@ -71,14 +71,15 @@ class BrowserComponent(
     }
     val pages = PagesLayout(context)
     val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
-    /** "Lock private tabs": hides private tabs behind the user's passcode whenever Mack is left. Off until a passcode is set in Settings > Privacy. */
+    /** "Lock private tabs": hides private tabs behind the user's passcode whenever Mack is left. Off until a passcode is set inside the private tabs. */
     val privateLock = PrivateTabLock(context, theme, prefs, model, tabs, profiles, signals).also { l ->
         thumbs.hidden = l::hides; tabs.privateGate = l::gate; tabs.privateHidden = l::hidesPage
     }
-    val sessionStore = SessionStore(prefs, model, profiles)
+    val sessionStore = SessionStore(prefs, model, profiles).also { s -> s.alsoSave = privateLock::persist; s.front = privateLock::frontForSession }
     val accounts = AccountSessionManager(context.getSharedPreferences("web_accounts", Context.MODE_PRIVATE), engine, profiles)
     val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme, accounts, avatars)
     val pageActions = PageActions(model, profileSession, home, signals)
+    init { profileSession.restorePrivate = privateLock::restore; profileSession.leavePrivate = privateLock::leaveProfile; profileSession.forgetPrivate = privateLock::forgetProfile }
 
     // ---- screen sharing ----
     val sharePresenter = SharePresenter(context, theme)
@@ -274,7 +275,7 @@ class BrowserComponent(
             val helper = if (!MackDexPresence.isMackDexInstalled(context)) "missing" else if (!MackDexPresence.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)
         }
-        layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html()) } } }
+        layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html(it.isPrivate && !profiles.isGuest)) } } }
         tabs.hooks = view
         profileSession.listener = view
         overlays.shell = view

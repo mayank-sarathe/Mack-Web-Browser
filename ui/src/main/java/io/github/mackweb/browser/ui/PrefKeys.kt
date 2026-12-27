@@ -72,6 +72,7 @@ internal object PrefKeys {
     const val TODO_REMINDERS = "todo_reminders"
     const val TODO_NOTIF_ASKED = "todo_notif_asked"
     /** "Lock private tabs": the salted PBKDF2 record of the passcode (never the passcode), whether a fingerprint or face may unlock too, and the wrong tries in a row with the time the next one is allowed. The lock is on exactly when the record is there. */
+    const val PRIVATE_LOCK_WHEN = "private_lock_when"; const val PRIVATE_LOCK_ON_CLOSE = "private_lock_on_close"
     const val PRIVATE_LOCK_HASH = "private_lock_hash"
     const val PRIVATE_LOCK_BIOMETRIC = "private_lock_biometric"
     const val PRIVATE_LOCK_FAILS = "private_lock_fails"

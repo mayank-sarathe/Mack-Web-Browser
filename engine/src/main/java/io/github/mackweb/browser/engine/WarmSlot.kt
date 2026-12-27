@@ -15,7 +15,7 @@ class WarmSlot<T : Any>(private val create: (profile: String) -> T, private val 
 
     /** Builds the warm view for [profile] unless one is already held for it. Returns true when a view is held afterwards. */
     fun fill(profile: String): Boolean {
-        if (profile == Profiles.PRIVATE || profile.isBlank() || !allowed()) { clear(); return false }
+        if (Profiles.isPrivate(profile) || profile.isBlank() || !allowed()) { clear(); return false }
         if (held != null && heldProfile == profile) return true
         clear()
         held = create(profile); heldProfile = profile
@@ -25,7 +25,7 @@ class WarmSlot<T : Any>(private val create: (profile: String) -> T, private val 
     /** The warm view if it was built for exactly [profile]; otherwise null (and a view for another profile is destroyed). */
     fun take(profile: String): T? {
         val h = held ?: return null
-        if (heldProfile != profile || profile == Profiles.PRIVATE) { clear(); return null }
+        if (heldProfile != profile || Profiles.isPrivate(profile)) { clear(); return null }
         held = null; heldProfile = null
         return h
     }

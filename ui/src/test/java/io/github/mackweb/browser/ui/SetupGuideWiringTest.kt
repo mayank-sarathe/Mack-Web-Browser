@@ -87,7 +87,7 @@ class SetupGuideWiringTest {
         val env = overlay.substringAfter("override fun env(): GuideEnv {").substringBefore("\n        }")
         assertTrue(env.contains("SetupGuide.sideTabsAvailable(!touch, windowWidthDp())")); assertTrue(env.contains("val touch = touchProbe()"))
         assertTrue(env.contains("if (layoutPrefs.tabLayout.isSide) layoutPrefs.tabLayout else layoutPrefs.tabLayoutLastSide"))
-        assertTrue(env.contains("HelperState.of(io.github.mackweb.browser.screenshare.FrameClient.isMackDexInstalled(context), io.github.mackweb.browser.screenshare.FrameClient.isMackDexTrusted(context))"))
+        assertTrue(env.contains("HelperState.of(io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexInstalled(context), io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexTrusted(context))"))
         assertTrue(env.contains("host.browserRole()"))
         assertTrue(browser.contains("overlays.windowWidthDp = { (width / resources.displayMetrics.density).toInt() }"))
     }

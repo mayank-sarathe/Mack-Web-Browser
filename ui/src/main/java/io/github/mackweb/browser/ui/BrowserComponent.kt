@@ -8,7 +8,7 @@ import io.github.mackweb.browser.engine.OpenTab
 import io.github.mackweb.browser.engine.OpenTabsSource
 import io.github.mackweb.browser.engine.PageEntry
 import io.github.mackweb.browser.engine.HomePageTarget
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import io.github.mackweb.browser.engine.UrlPolicy
 import android.content.Context
 import android.view.View
@@ -179,7 +179,7 @@ class BrowserComponent(
     @Volatile var fromMackDex = false
     val startChips: ChipsController by lazy {
         ChipsController(context, { theme.kit },
-            { io.github.mackweb.browser.engine.HelperState.of(FrameClient.isMackDexInstalled(context), FrameClient.isMackDexTrusted(context)) },
+            { io.github.mackweb.browser.engine.HelperState.of(MackDexPresence.isMackDexInstalled(context), MackDexPresence.isMackDexTrusted(context)) },
             { fromMackDex }, { page, section -> internal.open(page, section) }, { tabs.openTab(it) })
     }
     init { newTab.chips = { startChips.stateJson() } }
@@ -255,7 +255,7 @@ class BrowserComponent(
         newTab.sharingUrl = { share.sharingTab?.url }; newTab.stopSharing = { share.stop() }
         sharePresenter.onLiveChange = { signals.ui.post { newTab.pushAll(model.tabs) } }   // the sharing ring on open Start Pages follows at once
         newTab.myState = {
-            val helper = if (!FrameClient.isMackDexInstalled(context)) "missing" else if (!FrameClient.isMackDexTrusted(context)) "untrusted" else "ready"
+            val helper = if (!MackDexPresence.isMackDexInstalled(context)) "missing" else if (!MackDexPresence.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)
         }
         layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html()) } } }

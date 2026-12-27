@@ -13,7 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import io.github.mackweb.browser.engine.webview.WebViewEngine
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import io.github.mackweb.browser.shields.NativeShields
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 import io.github.mackweb.browser.userscripts.UserscriptStore
@@ -134,7 +134,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         browser.start(if (savedInstanceState == null) intent else null)
         // reopening from Recents replays the old intent: that is not a tap on a reminder
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openReminder(intent)
-        Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${FrameClient.isMackDexTrusted(this)}")
+        Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${MackDexPresence.isMackDexTrusted(this)}")
     }
 
     override fun onNewIntent(intent: Intent) {

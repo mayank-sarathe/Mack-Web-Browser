@@ -3,13 +3,15 @@ package io.github.mackweb.browser.screenshare
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 
 /**
- * The standalone source: Android's own screen-capture prompt, then [ProjectionService] encodes the screen to H.264 into a pipe.
+ * Android's own screen-capture prompt, then [ProjectionService] encodes the screen to H.264 into a pipe.
  * Needs no other app. [ask] launches the system consent intent from the activity and returns its result.
  */
 class MediaProjectionFrameSource(
@@ -25,9 +27,12 @@ class MediaProjectionFrameSource(
     override fun open(width: Int, height: Int, bitrate: Int) {
         val mpm = context.getSystemService(MediaProjectionManager::class.java)
         if (mpm == null) { listener.onUnavailable("This device cannot capture the screen"); return }
-        ask(mpm.createScreenCaptureIntent()) { code, data ->
+        // Android 14 offers "a single app" by default, which captures nothing while that app is not on screen: ask for the whole screen.
+        val consent = if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+        else mpm.createScreenCaptureIntent()
+        ask(consent) { code, data ->
             if (closed) return@ask
-            if (code != Activity.RESULT_OK || data == null) { listener.onDenied(0); return@ask } // the user dismissed Android's prompt
+            if (code != Activity.RESULT_OK || data == null) { listener.onDenied(); return@ask } // the user dismissed Android's prompt
             started = true
             ProjectionService.start(context, code, data, width, height, bitrate, object : ProjectionService.Callback {
                 override fun onReady(pipe: ParcelFileDescriptor, width: Int, height: Int) {

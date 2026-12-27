@@ -140,7 +140,7 @@ class OverlayHost(
             return GuideEnv(touch, SetupGuide.sideTabsAvailable(!touch, windowWidthDp()), if (layoutPrefs.tabLayout.isSide) layoutPrefs.tabLayout else layoutPrefs.tabLayoutLastSide,
                 context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
                 // the real MackDex state, the same reading the Start Pages' chip uses
-                io.github.mackweb.browser.engine.HelperState.of(io.github.mackweb.browser.screenshare.FrameClient.isMackDexInstalled(context), io.github.mackweb.browser.screenshare.FrameClient.isMackDexTrusted(context)),
+                io.github.mackweb.browser.engine.HelperState.of(io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexInstalled(context), io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexTrusted(context)),
                 available, held)
         }
         override var savedStep: String?

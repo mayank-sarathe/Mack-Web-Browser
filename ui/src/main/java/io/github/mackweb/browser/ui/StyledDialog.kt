@@ -36,8 +36,8 @@ object StyledDialog {
         if (no != null) buttons.addView(no, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)))
         buttons.addView(kit.smallButton(positive, primary = !danger, danger = danger) {
             val age = android.os.SystemClock.uptimeMillis() - shownAt
-            if (guardMs > 0 && age < guardMs) { android.util.Log.i("MackDexShare", "consent tap ignored by guard at $age ms"); return@smallButton }
-            if (guardMs > 0) android.util.Log.i("MackDexShare", "consent tap accepted at $age ms")
+            if (guardMs > 0 && age < guardMs) { android.util.Log.i("MackShare", "consent tap ignored by guard at $age ms"); return@smallButton }
+            if (guardMs > 0) android.util.Log.i("MackShare", "consent tap accepted at $age ms")
             accepted = true; if (autoClose) dialog.dismiss(); onPositive()
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)).apply { marginStart = kit.dp(10) })
         box.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(18) })

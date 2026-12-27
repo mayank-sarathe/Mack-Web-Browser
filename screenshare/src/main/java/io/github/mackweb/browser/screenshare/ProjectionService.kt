@@ -60,9 +60,10 @@ class ProjectionService : Service() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         val mp = mpm.getMediaProjection(code, data) ?: throw IllegalStateException("no projection")
         projection = mp
-        mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { teardown(FrameClient.END_CLOSED) } }, main) // required before createVirtualDisplay on Android 14+
+        mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { teardown(FrameSource.END_CLOSED) } }, main) // required before createVirtualDisplay on Android 14+
         val bounds = getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
-        val (w, h) = fit(bounds.width(), bounds.height(), maxW, maxH)
+        val upright = bounds.height() > bounds.width() // the limit is given for a screen on its side: turn it with the screen
+        val (w, h) = fit(bounds.width(), bounds.height(), if (upright) maxH else maxW, if (upright) maxW else maxH)
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate.coerceIn(500_000, 8_000_000))
@@ -85,7 +86,7 @@ class ProjectionService : Service() {
 
     private fun drain(enc: MediaCodec) {
         val info = MediaCodec.BufferInfo()
-        var reason = FrameClient.END_CLOSED
+        var reason = FrameSource.END_CLOSED
         try {
             while (running) {
                 val i = enc.dequeueOutputBuffer(info, 100_000L)
@@ -100,7 +101,7 @@ class ProjectionService : Service() {
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
         } catch (_: java.io.IOException) { // the reader closed its end: the share is over
-        } catch (e: Exception) { reason = FrameClient.END_CAPTURE_FAILED; Log.w(TAG, "encoder stopped: ${e.javaClass.simpleName}") }
+        } catch (e: Exception) { reason = FrameSource.END_CAPTURE_FAILED; Log.w(TAG, "encoder stopped: ${e.javaClass.simpleName}") }
         main.post { teardown(reason) }
     }
 
@@ -130,7 +131,7 @@ class ProjectionService : Service() {
     }
 
     companion object {
-        private const val TAG = "MackDexShare"
+        private const val TAG = "MackShare"
         private const val CHANNEL = "screen_share"
         private const val NOTE_ID = 4711
         private const val EXTRA_CODE = "code"; private const val EXTRA_DATA = "data"

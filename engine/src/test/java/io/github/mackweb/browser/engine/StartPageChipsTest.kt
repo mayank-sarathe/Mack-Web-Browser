@@ -17,7 +17,7 @@ class StartPageChipsTest {
     }
     @Test fun installedAndTrustedModalIsHonestAboutWorkMode() {
         val idle = MackDexChip.modal(HelperState.READY, workModeActive = false)
-        assertEquals("Installed & trusted \u00b7 Work Mode IPC ready \u00b7 FrameService screen sharing ready", idle.status)
+        assertEquals("Installed & trusted \u00b7 Work Mode IPC ready", idle.status)
         assertTrue(idle.headline!!.contains("not opened from it") && idle.headline!!.contains("Nothing is being streamed"))
         assertEquals("Open MackDex", idle.primary); assertEquals("Close", idle.secondary); assertEquals(MackDexModal.Action.OPEN_MACKDEX, idle.primaryAction)
         assertTrue(idle.bullets.size in 3..4)
@@ -32,7 +32,7 @@ class StartPageChipsTest {
         assertEquals("Download MackDex", m.primary); assertEquals("Maybe later", m.secondary); assertEquals(MackDexModal.Action.DOWNLOAD, m.primaryAction)
         assertEquals(4, m.bullets.size)
         assertTrue(m.bullets[0].contains("desktop workspace and taskbar")); assertTrue(m.bullets[1].contains("Work Mode"))
-        assertTrue(m.bullets[2].contains("FrameService") && m.bullets[2].contains("consent")); assertTrue(m.bullets[3].contains("freeform"))
+        assertTrue(m.bullets[2].contains("Screen sharing") && m.bullets[2].contains("Android")); assertTrue(m.bullets[3].contains("freeform"))
         assertEquals("https://github.com/mayank-sarathe/MackDex/releases", MackDexChip.DOWNLOAD_URL)
         assertEquals("io.github.mackdex", MackDexChip.PACKAGE)
     }

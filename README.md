@@ -336,10 +336,10 @@ Each release page shows the APK's size and SHA-256 so you can check the file. Fo
 [MackDex](https://github.com/mayank-sarathe/MackDex) is an Android app that gives a phone or tablet a macOS, Windows 11, Windows 10 or ChromeOS desktop. Together they make a small laptop replacement:
 
 - **Same look.** Launched from MackDex, Mack takes on MackDex's layout.
-- **Work Mode.** MackDex can send the screen to a web page in Mack through a signed, permission-protected channel, for example in a meeting. Nothing starts until you tap **Share screen** in a consent dialog. Turn it on in MackDex, **Settings, Work Mode, Let Mack share the screen**. Without MackDex, Mack falls back to Android's own screen-capture prompt.
+- **Meeting links.** Links opened from MackDex Work Mode land in Mack. Screen sharing does not depend on MackDex: Mack uses Android's own screen capture.
 - **A chip on the Start Page.** The **MackDex** chip shows whether MackDex is installed and opens it, or explains how to install it.
 
-Work Mode needs MackDex `1b128a7` or newer. The details are in [docs/BROWSER_IPC.md](docs/BROWSER_IPC.md) and [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
+The details are in [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
 
 ---
 

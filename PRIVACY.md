@@ -61,9 +61,8 @@ any third party. Passwords, history, cookies and downloads are never synced. You
 
 ## Screen sharing (optional, asked every time)
 
-A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Frames then come
-either from the MackDex app on your device (only if you turned on "Let Mack share the screen" there and both apps are
-signed with the same key), or from Android's own screen-capture prompt, which you must accept. Frames go only to the page you
+A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Then
+Android shows its own screen-capture prompt, which you must accept. Your whole screen is captured, including notifications. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 
 ## Privacy stats on the Start Page

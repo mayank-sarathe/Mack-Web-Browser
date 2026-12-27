@@ -1,10 +1,10 @@
 package io.github.mackweb.browser.screenshare
 
-/** Where screen frames come from. Both sources hand the page the same thing: a pipe of H.264 Annex-B bytes. */
+/** Where screen frames come from: a pipe of H.264 Annex-B bytes. */
 interface FrameSource {
     interface Listener {
         fun onOpened(pipe: android.os.ParcelFileDescriptor, width: Int, height: Int)
-        fun onDenied(reason: Int)
+        fun onDenied()
         fun onEnded(reason: Int)
         fun onUnavailable(reason: String)
     }
@@ -13,6 +13,9 @@ interface FrameSource {
     fun open(width: Int = 1280, height: Int = 800, bitrate: Int = 3_000_000)
     /** Stops the source and releases everything it holds. Safe to call at any time, and more than once. */
     fun close()
-}
 
-enum class SourceKind { MACKDEX, STANDALONE }
+    companion object {
+        const val END_CLOSED = 1
+        const val END_CAPTURE_FAILED = 2
+    }
+}

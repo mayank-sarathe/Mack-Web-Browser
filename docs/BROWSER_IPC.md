@@ -1,3 +1,5 @@
+> **Not used any more.** Mack no longer takes screen frames from MackDex; it uses Android's screen capture. This page is kept as history.
+
 # Mack Web Browser <-> MackDex helper: screen-frame contract (v1)
 
 The standalone **Mack Web Browser** (`io.github.mackweb.browser`) can ask MackDex's MDX helper for screen frames, so a meeting

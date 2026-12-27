@@ -19,9 +19,7 @@ object ScreenShareShim {
   if (window.__mdxScreenShim || !navigator.mediaDevices) return;
   window.__mdxScreenShim = true;
   var FPS = 15, FRAME_US = Math.round(1e6 / FPS);
-  var REASON = {0: 'Permission denied by the user', 1: 'MackDex does not trust this browser',
-    2: 'Screen sharing is switched off in MackDex settings', 3: 'The MackDex screen helper is unavailable',
-    4: 'Another screen share is already open', 5: 'MackDex rejected the request', 9: 'MackDex is not available'};
+  var REASON = {0: 'Permission denied by the user', 4: 'Another screen share is already open', 9: 'This device cannot capture the screen'};
   var S = null, pending = null;
 
   function err(name, msg) { try { return new DOMException(msg, name); } catch (e) { var x = new Error(msg); x.name = name; return x; } }
@@ -62,6 +60,17 @@ object ScreenShareShim {
     } catch (e) { dbg('decode threw ' + e); s.needKey = true; }
   }
 
+  // Share of the picture that is not black, from a 16x16 thumbnail: tells an empty capture from a working one.
+  function lit(s) {
+    try {
+      var c = document.createElement('canvas'); c.width = c.height = 16;
+      var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(s.canvas, 0, 0, 16, 16);
+      var d = x.getImageData(0, 0, 16, 16).data, n = 0;
+      for (var i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 24) n++;
+      return Math.round(n * 100 / 256);
+    } catch (e) { return -1; }
+  }
+
   function draw(s) {
    try {
     var f = s.latest;
@@ -72,7 +81,7 @@ object ScreenShareShim {
     }
     var now = performance.now();
     if (now - s.lastStat > 2000) {
-      send('stats:' + (s.decoded * 1000 / (now - s.lastStat)).toFixed(1) + ':' + s.canvas.width + ':' + s.canvas.height);
+      send('stats:' + (s.decoded * 1000 / (now - s.lastStat)).toFixed(1) + ':' + s.canvas.width + ':' + s.canvas.height + ':lit ' + lit(s) + '%');
       s.decoded = 0; s.lastStat = now;
     }
    } catch (e) { dbg('draw threw ' + e); }
@@ -96,6 +105,7 @@ object ScreenShareShim {
   function dress(s, t) {
     var realSettings = t.getSettings.bind(t), realApply = t.applyConstraints.bind(t), realClone = t.clone.bind(t), realStop = t.stop.bind(t);
     t.__mdxShare = s;
+    try { t.contentHint = 'detail'; } catch (e) {} // a screen: senders should keep it sharp rather than shrink it
     t.stop = function () { dbg('page called stop'); finish(s, true); };
     t.getSettings = function () {
       var o = realSettings(); o.displaySurface = 'monitor'; o.logicalSurface = true; o.cursor = 'always'; return o;

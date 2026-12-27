@@ -48,7 +48,7 @@ import android.view.inputmethod.EditorInfo
 import io.github.mackweb.browser.engine.BookmarkIO
 import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.userscripts.UserscriptStore
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.TabGroupLogic

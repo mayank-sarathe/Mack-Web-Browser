@@ -38,7 +38,7 @@ import android.view.inputmethod.EditorInfo
 import io.github.mackweb.browser.engine.BookmarkIO
 import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.userscripts.UserscriptStore
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.ByteFormat
@@ -70,7 +70,7 @@ class MeetingsPanel(private val env: PanelEnv) : SidebarPanel {
         val go = { val u = UrlPolicy.resolveInput(input.text.toString())
             if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) { openTab(u); env.sidebar().hide() } else toast("Not a valid link") }
         join.addView(kit.smallButton("Join", primary = true) { go() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(8) })
-        val helper = FrameClient.isMackDexTrusted(context)
+        val helper = MackDexPresence.isMackDexTrusted(context)
         join.addView(kit.text(if (helper) "Screen sharing is ready through MackDex. Pages always ask first." else "Screen sharing needs MackDex installed and trusted.", 12f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
         panelBody.addView(join, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
         panelBody.addView(kit.section("Open a service"))

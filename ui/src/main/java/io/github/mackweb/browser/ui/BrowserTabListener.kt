@@ -8,7 +8,7 @@ import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.LoadError
 import io.github.mackweb.browser.engine.TabListener
 import io.github.mackweb.browser.engine.UrlPolicy
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import io.github.mackweb.browser.screenshare.ScreenShareController
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 import io.github.mackweb.browser.userscripts.UserscriptStore
@@ -126,8 +126,8 @@ class BrowserTabListener(
             }
             message == "status" -> {
                 val helper = when {
-                    !FrameClient.isMackDexInstalled(context) -> "missing"
-                    !FrameClient.isMackDexTrusted(context) -> "untrusted"
+                    !MackDexPresence.isMackDexInstalled(context) -> "missing"
+                    !MackDexPresence.isMackDexTrusted(context) -> "untrusted"
                     else -> "ready"
                 }
                 tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "status")

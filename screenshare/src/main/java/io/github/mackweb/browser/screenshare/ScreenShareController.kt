@@ -214,7 +214,7 @@ class ScreenShareController(private val context: Context, private val presenter:
         private fun idleLoop() {
             while (running) {
                 try { Thread.sleep(20) } catch (_: InterruptedException) { return }
-                if (System.nanoTime() - lastReadNs > 40_000_000L) synchronized(lock) { if (parser.hasBufferedData) parser.flushIdle() }
+                if (System.nanoTime() - lastReadNs > 120_000_000L) synchronized(lock) { if (parser.hasBufferedData) parser.flushIdle() }
             }
         }
     }
@@ -236,7 +236,7 @@ class ScreenShareController(private val context: Context, private val presenter:
         fun pageBridge(): PageBridge = PageBridge(
             name = BRIDGE,
             allowedOrigins = setOf("*"),
-            documentStartScript = ScreenShareShim.SCRIPT,
+            documentStartScript = ScreenShareShim.SCRIPT + MediaPermissionShim.SCRIPT,
             acceptOrigin = ::originAllowed,
         )
     }

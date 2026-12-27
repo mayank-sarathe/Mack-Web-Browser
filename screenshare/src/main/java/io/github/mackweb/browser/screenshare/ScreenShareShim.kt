@@ -52,23 +52,13 @@ object ScreenShareShim {
     if (!s || !s.decoder || s.decoder.state !== 'configured') return;
     var v = new Uint8Array(buf), key = v[0] === 1;
     if (s.needKey && !key) return;
-    if (s.decoder.decodeQueueSize > 6 && !key) return;
+    // Skipping one delta frame smears every frame after it, so when far behind, wait for the next key frame instead.
+    if (s.decoder.decodeQueueSize > 30 && !key) { s.needKey = true; return; }
     try {
       s.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: s.ts, data: v.subarray(1) }));
       s.ts += FRAME_US;
       if (key) s.needKey = false;
     } catch (e) { dbg('decode threw ' + e); s.needKey = true; }
-  }
-
-  // Share of the picture that is not black, from a 16x16 thumbnail: tells an empty capture from a working one.
-  function lit(s) {
-    try {
-      var c = document.createElement('canvas'); c.width = c.height = 16;
-      var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(s.canvas, 0, 0, 16, 16);
-      var d = x.getImageData(0, 0, 16, 16).data, n = 0;
-      for (var i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 24) n++;
-      return Math.round(n * 100 / 256);
-    } catch (e) { return -1; }
   }
 
   function draw(s) {
@@ -81,7 +71,7 @@ object ScreenShareShim {
     }
     var now = performance.now();
     if (now - s.lastStat > 2000) {
-      send('stats:' + (s.decoded * 1000 / (now - s.lastStat)).toFixed(1) + ':' + s.canvas.width + ':' + s.canvas.height + ':lit ' + lit(s) + '%');
+      send('stats:' + (s.decoded * 1000 / (now - s.lastStat)).toFixed(1) + ':' + s.canvas.width + ':' + s.canvas.height);
       s.decoded = 0; s.lastStat = now;
     }
    } catch (e) { dbg('draw threw ' + e); }

@@ -69,6 +69,7 @@ class ProjectionService : Service() {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, bitrate.coerceIn(500_000, 8_000_000))
             setInteger(MediaFormat.KEY_FRAME_RATE, 15)
+            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, 15f) // a surface input otherwise encodes at the screen's 60 fps or more
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 200_000L) // a still screen keeps producing frames
         }

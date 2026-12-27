@@ -47,6 +47,13 @@ interface OmniboxHost {
     fun switchToTab(id: Int)
     /** A typed `mack://` address: open (or reuse) that internal page's tab. */
     fun openInternal(page: io.github.mackweb.browser.engine.InternalPage, section: String?)
+    /** "Voice search" is switched on. */
+    val voiceSearchOn: Boolean get() = false
+    /** The mic was tapped; [engine] is the one picked for this search, if any. */
+    fun startVoiceSearch(engine: SearchEngine?) {}
+    /** The device has a camera for the QR scanner. */
+    val canScan: Boolean get() = false
+    fun scanQr() {}
 }
 
 /** The address bar: text field, security icon, search-engine chip and picker, bookmark star, and the suggestion drop-down. */
@@ -114,6 +121,8 @@ class OmniboxController(
         contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }
     }
     val star = toolButton(context, kit, R.drawable.ic_star_outline, "Bookmark this page") { host.toggleBookmark() }
+    private val micButton = entryButton("Voice search") { val engine = chipEngine; setChip(null); dismissEdit(); host.startVoiceSearch(engine) }
+    private val scanButton = entryButton("Scan a QR code") { dismissEdit(); host.scanQr() }
     private var suggestPop: PopupWindow? = null
     private var suggestJob: Runnable? = null
     var userEditing = false
@@ -129,6 +138,8 @@ class OmniboxController(
         addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(6) })
         addView(omnibox, LayoutParams(0, dp(40), 1f))
         addView(engineButton, LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(4) })
+        addView(micButton, LayoutParams(dp(36), dp(36)))
+        addView(scanButton, LayoutParams(dp(36), dp(36)))
         addView(star, LayoutParams(dp(36), dp(36)))
     }
 
@@ -138,6 +149,7 @@ class OmniboxController(
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
+                showEntryButtons()
                 if (settingText) return
                 userEditing = true; host.currentTab?.let { applyLeading(it) }
                 SearchEngines.chipTrigger(s?.toString().orEmpty(), search.all())?.let { e ->
@@ -163,6 +175,7 @@ class OmniboxController(
             if (focused) io.github.mackweb.browser.engine.Preconnect.target(io.github.mackweb.browser.engine.Preconnect.Trigger.OMNIBOX_FOCUS, null, search.default.template)?.let { host.currentTab?.preconnect(it) }
             if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it); if (focused) omnibox.post { omnibox.selectAll() } }
             refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
+            showEntryButtons()
         }
         restyle()
     }
@@ -173,6 +186,7 @@ class OmniboxController(
     fun restyle() {
         omnibox.setTextColor(kit.ink); omnibox.setHintTextColor(kit.faint)
         tintToolButton(star, kit)
+        micButton.setImageDrawable(Icons.get("mic", kit.ink)); scanButton.setImageDrawable(Icons.get("qr", kit.ink))
         applyBackground()
     }
 
@@ -211,6 +225,19 @@ class OmniboxController(
         star.isEnabled = !blank && !internal && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
         if (force || !userEditing) { if (chipEngine != null) setChip(null); showAddress(tab); userEditing = false }
         if (chipEngine == null) defaultHint(tab).let { if (omnibox.hint?.toString() != it) omnibox.hint = it }
+        showEntryButtons()
+    }
+
+    private fun entryButton(description: String, onClick: () -> Unit) = ImageView(context).apply {
+        contentDescription = description; background = pressFeedback(context); isFocusable = true; visibility = View.GONE
+        setPadding(dp(8), dp(8), dp(8), dp(8)); setOnClickListener { onClick() }
+    }
+
+    /** The mic and the QR scanner: only while the bar is focused and empty. No mic in a private tab. */
+    private fun showEntryButtons() {
+        val empty = omnibox.text.isNullOrEmpty()
+        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, omniFocused, empty, host.currentTab?.isPrivate != false)
+        scanButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.scanOffered(omniFocused, empty, host.canScan)
     }
 
     /**

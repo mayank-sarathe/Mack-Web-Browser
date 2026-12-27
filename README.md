@@ -228,6 +228,8 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - **From other apps:** share a link or text into Mack, pick **Search with Mack** on selected text, or use it for web search. It always opens in a normal tab.
 - **Show QR for this page**, and **Add to Home screen** for a page (not offered for private or guest tabs).
+- **Scan a QR code** from the empty address bar. The camera is on only while the scanner is open; you see what was read, with the site's name in bold, and nothing opens until you press **Open**.
+- **Voice search** (off by default, under Settings, Search): a mic in the empty address bar, not in private tabs. Your device's speech service turns your voice into text.
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
 - **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page or Mack.
 - **Translate with Google** (menu → More tools, or the menu sheet on a phone): translates the text of the page you are on, on your device, with Google's ML Kit; **Original** shows it as it was. Each language is a model of about 30 MB, downloaded once, on Wi-Fi unless you allow mobile data, and deletable in Settings → Privacy & Shields → Translate pages. You can switch it off per site. Not in private tabs. ML Kit is closed source and reports usage to Google ([what it reports](PRIVACY.md#translating-pages-optional-google-ml-kit)). Translations are powered by [Google Translate](https://cloud.google.com/translate).
@@ -336,7 +338,7 @@ Each release page shows the APK's size and SHA-256 so you can check the file. Fo
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
-**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it. Both camera and microphone stay denied until then. To-Do deadline reminders are local notifications; Android asks to show them the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
+**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it (both camera and microphone stay denied to sites until then), and for the camera when you first use its QR scanner. Voice search uses your device's speech screen and needs no microphone permission for Mack. To-Do deadline reminders are local notifications; Android asks to show them the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
 
 ---
 

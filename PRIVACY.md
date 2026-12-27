@@ -184,6 +184,16 @@ anything else is sent to your chosen search engine as a search. It opens in a no
 clear browsing data. It is not offered for private or guest tabs. **Show QR for this page** builds the code on your device; **Copy
 link** in that window puts the address on the clipboard.
 
+**Scan a QR code** uses the camera only while the scanner is on screen, and reads the picture on your device. No picture is saved or
+sent. What the code says is shown to you first; a web address is loaded only if you press **Open**, and **Copy** puts the text on the
+clipboard.
+
+## Voice search
+Voice search is off until you switch it on in Settings, and is not offered in private tabs. Tapping the mic opens your device's own
+speech screen. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers under its
+own privacy policy. Mack receives only the text, and opens it as a web address or searches it with your chosen search engine, so it is
+kept in history like any page.
+
 ## Privacy stats on the Start Page
 The Start Page shows how many trackers and ads Shields blocked, with an estimate of the data and time saved. These counters are kept per profile in the browser's private storage on your device. They are never sent anywhere, and clearing the profile's data resets them.
 

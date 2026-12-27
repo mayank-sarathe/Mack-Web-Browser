@@ -375,6 +375,9 @@ class OverlayHost(
         override var dataSaver: Boolean
             get() = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackweb.browser.engine.DataSaver.DEFAULT_ON)
             set(v) { prefs.edit().putBoolean(PrefKeys.DATA_SAVER, v).apply(); engine.dataSaver = v }
+        override var voiceSearch: Boolean
+            get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
+            set(v) { prefs.edit().putBoolean(PrefKeys.VOICE_SEARCH, v).apply() }
         override var iconService: Boolean
             get() = prefs.getBoolean(PrefKeys.FAVICON_SERVICE, true)
             set(v) { prefs.edit().putBoolean(PrefKeys.FAVICON_SERVICE, v).apply() }

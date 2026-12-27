@@ -36,7 +36,7 @@ html.mdx-td, html.mdx-td body > *, html.mdx-td :is(.menuCont, .bookmark-sidebar,
     --mdx-surface: var(--surface); --mdx-edge: var(--outline); --mdx-seal-fill: var(--accent);
 }
 /* pictures keep their true colours under the invert filter: it is cancelled on the images themselves */
-html.mdx-inv :is(.mdx-logo, .mdx-ico img, .mdx-eng img, .mdx-pj-art, .mdx-dev img, .mdx-letter, .menuicon svg) { filter: invert(1) hue-rotate(180deg); -webkit-filter: invert(1) hue-rotate(180deg); }
+html.mdx-inv :is(.mdx-logo, .mdx-ico img, .mdx-eng img, .mdx-pj-art, .mdx-dev img, .mdx-letter, .menuicon svg, .menuicon img) { filter: invert(1) hue-rotate(180deg); -webkit-filter: invert(1) hue-rotate(180deg); }
 html.mdx-inv :is(.mdx-letter, .menuicon svg) { filter: invert(1) hue-rotate(180deg) saturate(1.4) brightness(1.12); }
 
 /* ===================================================================== 2. Page frame =====================================================================
@@ -418,7 +418,9 @@ html.mdx-phone #mdxPanel #todoullist { margin-top: 8px; margin-bottom: 4px; }
 #mdxPanel #iconContainer .icon-item .label { font-size: 12px; line-height: 16px; color: var(--ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #mdxPanel #iconContainer .icon-item .label.full { display: none !important; } #mdxPanel #iconContainer .icon-item .label.short { display: block !important; }
 html.mdx-phone #mdxPanel #iconContainer { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
-/* every service in its own brand colour (the page draws them with currentColor) */
+/* Google's product icons (images/gapps, see NOTICE.txt there). Where Google serves none (Saved) the drawing keeps its own colour below. */
+.icon-item .menuicon img { display: block; width: 40px; height: 40px; object-fit: contain; }
+#mdxPanel #iconContainer .icon-item .menuicon img { width: 36px; height: 36px; }
 .icon-item .menuicon { color: #4285F4; }
 .icon-item[href*="myaccount"] .menuicon { color: #4285F4; }
 .icon-item[href$="google.com/"] .menuicon { color: #4285F4; }

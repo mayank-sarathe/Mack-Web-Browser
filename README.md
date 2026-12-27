@@ -383,5 +383,8 @@ Mack Web Browser is created by **Mayank Sarathe (Dynamic_Mack)** and licensed un
 - [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material You Start Page.
 - [SponsorBlock](https://sponsor.ajay.app) by Ajay Ramachandran for the optional sponsor-skipping data (CC BY-NC-SA 4.0).
 - Android System WebView for rendering.
+- [Poppins](https://github.com/itfoundry/Poppins) (SIL OFL 1.1) for the Material You page and the Classic clock.
+
+The Google product icons in the Apps panels are trademarks of Google LLC, used only to link to those services; they are not covered by the GPL.
 
 Chrome, Google, Meet, macOS, Windows and ChromeOS are trademarks of their owners. Mack Web Browser is not affiliated with or endorsed by Google, Apple, Microsoft or Brave.

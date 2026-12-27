@@ -133,7 +133,7 @@ class ClassicScrollTest {
     @Test fun theCardRowIsFourEqualCardsInOneRowOrTwoByTwo() {
         assertTrue(rule("#shelf").contains("display:grid;grid-template-columns:repeat(var(--wn,4),minmax(0,220px));justify-content:center"))
         assertTrue(home.contains("sh.setAttribute('data-n',list.length); sh.style.setProperty('--wn',list.length||1);"))
-        assertTrue(css.contains(":root[data-form=tabp] #shelf{max-width:660px;grid-template-columns:repeat(2,minmax(0,1fr))}") && css.contains(":root[data-form=phone] #shelf{order:0;margin:0 0 12px;gap:10px;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}"))
+        assertTrue(css.contains(":root[data-form=tabp] #shelf{max-width:660px;grid-template-columns:repeat(2,minmax(0,1fr))}") && css.contains(":root[data-form=phone] #shelf{order:0;margin:0 0 var(--sp-shelf);max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}"))
         assertTrue("one height and one padding for every card", rule(".wg").contains("height:128px") && rule(".wg").contains("padding:14px 16px") && rule(".w-todo .open").contains("padding:14px 16px"))
         // a header, one primary line, one caption
         val build = home.substring(home.indexOf("function wBuild("), home.indexOf("function drawShelf("))
@@ -142,7 +142,7 @@ class ClassicScrollTest {
         assertTrue("the Turbo card says what is downloading now", build.contains("v.run?v.run+' downloading':(t.mode||'')") && home.contains("if(NT&&was!==dlRun()){ drawShelf(NT); bandsDraw(NT) }"))
     }
     @Test fun theStatusLineIsUntouched() {
-        assertEquals("display:inline-flex;align-items:center;height:40px;border-radius:20px;margin-top:16px;padding:0 6px;max-width:100%", rule("#line"))
+        assertEquals("display:inline-flex;align-items:center;height:40px;border-radius:20px;margin-top:var(--sp-line);padding:0 6px;max-width:100%", rule("#line"))
         assertTrue(home.contains("L.hidden=n.hero===false||!segs.length"))
     }
 
@@ -158,7 +158,10 @@ class ClassicScrollTest {
             assertFalse(sel, Regex("background|border|box-shadow").containsMatchIn(rule(sel)))
         assertTrue(rule("#head").contains("justify-content:center") && rule("#head").contains("text-shadow:var(--onwall-shadow)"))
         assertTrue(css.contains(":root[data-head=both] #hdiv{display:block}") && css.contains(":root[data-head=logo] #clock,:root[data-head=clock] #logo,:root[data-head=none] #head{display:none}"))
-        assertTrue("it shrinks on a phone", css.contains(":root[data-form=phone][data-head=both] #clock b{font-size:23px"))
+        assertTrue("it shrinks on a phone", css.contains(":root[data-form=phone][data-head=both] #clock b{font-size:32px"))
+        // larger than before, in the bundled font, with every digit in a box of its own so the time never shifts
+        assertTrue(rule(":root[data-head=both] #clock b").contains("font-size:56px") && rule("#clock").contains("font-family:MackClock"))
+        assertTrue(css.contains("@font-face{font-family:MackClock;src:url(\"{{clockfont}}\")") && rule("#clock b i").contains("width:.64em"))
     }
 
     // ---- the shortcut row
@@ -196,7 +199,18 @@ class ClassicScrollTest {
         val menu = index.substring(index.indexOf("id=\"iconContainer\""))
         assertEquals("every app of the Material You menu, in its order", Regex("""<a href="([^"]+)" class="icon-item">""").findAll(menu).map { it.groupValues[1] }.toList(), apps.map { it.url })
         assertEquals(36, apps.size); assertEquals(apps.size, apps.map { it.url }.toSet().size)
-        assertTrue(apps.all { it.url.startsWith("https://") && it.name.isNotBlank() && it.icon.startsWith("<svg viewBox=\"") && it.icon.endsWith("</svg>") })
+        assertTrue(apps.all { it.url.startsWith("https://") && it.name.isNotBlank() })
+        // every app draws Google's bundled product icon; only Saved, for which Google serves none, keeps the menu's own drawing
+        assertEquals(listOf("https://google.com/save/"), apps.filter { it.image.isEmpty() }.map { it.url })
+        assertTrue(apps.single { it.image.isEmpty() }.icon.startsWith("<svg viewBox=\""))
+        for (x in apps.filter { it.image.isNotEmpty() }) assertTrue(x.image, x.icon.isEmpty() && File(assets, x.image).isFile)
+        val sources = File(assets, "images/gapps/SOURCES.json").readText()
+        for (x in apps.filter { it.image.isNotEmpty() }) assertTrue(x.image, sources.contains("\"" + x.image.substringAfterLast('/') + "\""))
+        assertTrue("only Google's own hosts", Regex(""""source": "([^"]+)\"""").findAll(sources).all { it.groupValues[1].startsWith("https://www.gstatic.com/") })
+        val drawn = GoogleApps.html(apps) { "data:image/webp;base64,AA==" }
+        assertFalse("nothing is fetched for an icon", Regex("""src="https?:""").containsMatchIn(drawn))
+        assertEquals(35, Regex("""<img alt="" src="data:""").findAll(drawn).count())
+        assertTrue("an icon that cannot be read leaves a letter", GoogleApps.html(apps).contains("<b>A</b>"))
         assertEquals("Account", apps.first().name); assertEquals("https://myaccount.google.com/", apps.first().url)
         assertEquals("the full name where the menu also keeps a cut-off one", "My Ad Center", apps.first { it.url.contains("myadcenter") }.name)
         assertFalse(apps.any { it.name.contains("...") || it.name.contains("<") })

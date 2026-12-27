@@ -1,0 +1,216 @@
+{
+ "fetched": "2026-12-27",
+ "processing": "scaled to 96 x 96 px (SVG sources rendered at that size) and saved as WebP; arts.webp also has rounded corners",
+ "icons": [
+  {
+   "file": "account.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/avatar_circle_blue_48dp.png",
+   "bytes": 1930,
+   "sourceSha256": "8dfb07953e72008f0fd2d9aa94bc24aabe290ed1152d29dec7a3b3bfcfe1aa4d"
+  },
+  {
+   "file": "search.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/googleg_gradient/v1/192px.svg",
+   "bytes": 2072,
+   "sourceSha256": "3a31eb76bfc73ec197048f745b7f7a88a522828a6282a17814883a91ebcc1585"
+  },
+  {
+   "file": "youtube.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/youtube_48dp.png",
+   "bytes": 1140,
+   "sourceSha256": "4489a824b529de727255939e4e1aeaf03e15bed2ad3a56e183fe1c7eccd1870b"
+  },
+  {
+   "file": "gmail.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/gmail_2026/v1/192px.svg",
+   "bytes": 1678,
+   "sourceSha256": "0a242131424b796a26247a8edd41d66fa294da6d177897526a19b7e81aedfdb8"
+  },
+  {
+   "file": "ytmusic.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/youtube_music_48dp.png",
+   "bytes": 2700,
+   "sourceSha256": "618479d6530bfbb93b2e5cf2b9de518a73ed5c1dbc8bd7c1271dfed7a2ba9aff"
+  },
+  {
+   "file": "maps.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/maps_2025_48dp.png",
+   "bytes": 2030,
+   "sourceSha256": "05d1c18147013f2b655f4a317cb1508ca7b56c956e5f322461eed5ca1b79c153"
+  },
+  {
+   "file": "play.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/play_prism_48dp.png",
+   "bytes": 1742,
+   "sourceSha256": "1c9b207b2e8d1b5a9a2957f8faa0aa42f259f1d9355e040bc00d8eacbc3f7d68"
+  },
+  {
+   "file": "drive.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/drive_2026/v1/192px.svg",
+   "bytes": 2008,
+   "sourceSha256": "60a6496d705d8bf010ce126469be89889db331622b14d8ae1645a38c2aaa23f5"
+  },
+  {
+   "file": "photos.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/photos_2025/v1/192px.svg",
+   "bytes": 1558,
+   "sourceSha256": "17955da29d40c41398a6272bb0af3f1735cae405d0a23ff5dce57079ade3785f"
+  },
+  {
+   "file": "translate.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/translate_2026/v1/192px.svg",
+   "bytes": 2138,
+   "sourceSha256": "002e314f79fb7c5f1d31bc42417cdbe0871e4e0d277a1af1f12c550939daf07e"
+  },
+  {
+   "file": "calendar.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/calendar_2026/v1/192px.svg",
+   "bytes": 2172,
+   "sourceSha256": "7f55cd877b2261948168db3d2e9468c0cf3f07766789489e853a0f9931dff8ea"
+  },
+  {
+   "file": "meet.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/meet_2026/v1/192px.svg",
+   "bytes": 1382,
+   "sourceSha256": "ae2e86aa009fd7e1952082bff7d4fa9eca8f45ff46d0298800d53c5d6bdcb3b4"
+  },
+  {
+   "file": "chat.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/chat_2026/v1/192px.svg",
+   "bytes": 1740,
+   "sourceSha256": "6bae711bb69ac5e615007572c733e68c9d0f61a8098d5fa3f5075920df963c5b"
+  },
+  {
+   "file": "news.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/google_news_48dp.png",
+   "bytes": 2214,
+   "sourceSha256": "031aabd6e22ee306678123b95fe867c33e572e18d89a2da60002157505fc4eed"
+  },
+  {
+   "file": "contacts.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/contacts_2026/v1/192px.svg",
+   "bytes": 1412,
+   "sourceSha256": "64f9d22c4eca1cec006f3f43ad558981ee9572142f3ed5ee1baed5513376349e"
+  },
+  {
+   "file": "adcenter.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/my_ad_center_48dp.png",
+   "bytes": 1524,
+   "sourceSha256": "eab40a92551920ea77e7978a1e6b66489eb3aa147c2ae967b301199a6cb02147"
+  },
+  {
+   "file": "business.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/google_my_business_48dp.png",
+   "bytes": 1738,
+   "sourceSha256": "a3501128abaa0e8e35dd3da67c6180b887931c0e3dd3195002f469959e4cf3b3"
+  },
+  {
+   "file": "shopping.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/shopping_48dp.png",
+   "bytes": 2042,
+   "sourceSha256": "14ec8900f918da5a0f526371e8922e808eda898fee92b0df74f890b6a3ac958a"
+  },
+  {
+   "file": "docs.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/docs_2026/v1/192px.svg",
+   "bytes": 1184,
+   "sourceSha256": "2bb529bae5125af70bbb14e1f005756d90af9e7607298a16436683ef728442d0"
+  },
+  {
+   "file": "sheets.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/sheets_2026/v1/192px.svg",
+   "bytes": 1222,
+   "sourceSha256": "359fd2a4237e2d3526fe7a95e44d0505e6321b2356698512bbb8873b786598f5"
+  },
+  {
+   "file": "slides.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/slides_2026/v1/192px.svg",
+   "bytes": 1624,
+   "sourceSha256": "3ad971447ab6fc537eb8bb5eae651a0473b137ee70acbbb073a231b84235c0e6"
+  },
+  {
+   "file": "forms.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/forms_2026/v1/192px.svg",
+   "bytes": 1996,
+   "sourceSha256": "48603f2f1dda56b19e2235d9da22c66d53e6be0c855ccf134d277696bdb1390e"
+  },
+  {
+   "file": "keep.webp",
+   "source": "https://www.gstatic.com/images/branding/productlogos/keep_2026/v1/192px.svg",
+   "bytes": 1730,
+   "sourceSha256": "e61844731d298e5acf4e10280fbc2f051ba8b8fccf2ee172ddaa32005c88e004"
+  },
+  {
+   "file": "finance.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/finance_48dp.png",
+   "bytes": 1160,
+   "sourceSha256": "ecdda3b30c2b6aa6297dbb4e0a15aa1a9f1a10197bf883a1218f95392a0e76e3"
+  },
+  {
+   "file": "ads.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/ads_48dp.png",
+   "bytes": 1930,
+   "sourceSha256": "f492b6de4d52c5cda1e693e441758af9ca7961d4c9a4b79737f4392ebcd6792d"
+  },
+  {
+   "file": "analytics.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/analytics_48dp.png",
+   "bytes": 1524,
+   "sourceSha256": "6c09d894cde81b5ca10eaa47fb4b5dbc7ddf1ab2e5d4713bb7686a0ed7c25393"
+  },
+  {
+   "file": "passwords.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/password_manager_48dp.png",
+   "bytes": 1252,
+   "sourceSha256": "61291d7e57c7fefc8cd0e3e74b93badb9a864508aae3091bd8fa1296e21255a3"
+  },
+  {
+   "file": "one.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/one_48dp.png",
+   "bytes": 1388,
+   "sourceSha256": "21a698ba8ddbe1c29f09fe1a3962a0d5af5f70f73d55cd3e1b7a395e84ce9444"
+  },
+  {
+   "file": "travel.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/travel_48dp.png",
+   "bytes": 2000,
+   "sourceSha256": "cf7e298810cda36aa7ac407fa71bd8a3fea0ffd1f0e3124a25bcfb23d8b171a0"
+  },
+  {
+   "file": "classroom.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/classroom_48dp.png",
+   "bytes": 1336,
+   "sourceSha256": "869a235554dd4e72c5e848d5f55d90094f647e3775d6cb4f7c662be1f4f22864"
+  },
+  {
+   "file": "books.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/play_books_48dp.png",
+   "bytes": 1550,
+   "sourceSha256": "90b6482370049f072b49fb79fd73c3c03d64154efc5bebb7456ae4878b91908e"
+  },
+  {
+   "file": "blogger.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/blogger_48dp.png",
+   "bytes": 1654,
+   "sourceSha256": "59c2681bcafc7c93b649568e672df8cb7de77dec7f1c5cc98457560f4c71f7cf"
+  },
+  {
+   "file": "earth.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/earth_48dp.png",
+   "bytes": 2298,
+   "sourceSha256": "393f41ef048e0c7da97dcb8b55cb0ff61390a5265d25e71d0173c5a160e6d850"
+  },
+  {
+   "file": "arts.webp",
+   "source": "https://www.gstatic.com/culturalinstitute/stella/apple-touch-icon-180x180-v1.png",
+   "bytes": 1904,
+   "sourceSha256": "dbec9a6412ab873cae56b3389a1f774194076f0578c7ce7503f43ba2bc8015e7"
+  },
+  {
+   "file": "webstore.webp",
+   "source": "https://www.gstatic.com/images/branding/product/2x/chrome_store_48dp.png",
+   "bytes": 1244,
+   "sourceSha256": "78fcb36613fe939a9851baae19ac5a28357d68668582e91de9e89c677321578b"
+  }
+ ]
+}

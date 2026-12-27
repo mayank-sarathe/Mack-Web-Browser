@@ -1,0 +1,5 @@
+Google product icons
+
+Google and the product names and icons in this folder are trademarks of Google LLC. They are used here only to link to those services
+(nominative use). They are NOT covered by this project's GPL-3 licence, and no affiliation or endorsement is implied.
+The source of every file is in SOURCES.json.

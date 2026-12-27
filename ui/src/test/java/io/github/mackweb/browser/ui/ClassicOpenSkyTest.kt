@@ -61,7 +61,7 @@ class ClassicOpenSkyTest {
         assertFalse(home.contains("send('tab:"))
         // the choices live in the per-profile store, next to the wallpaper, and are dropped with the profile
         val prefs = File("../engine/src/main/java/io/github/mackweb/browser/engine/NewTabPrefs.kt").readText()
-        assertTrue(prefs.contains("\"wall\", \"tone\", \"head\", \"row\", \"tab\", \"widgets\", \"scroll\", \"below\")"))
+        assertTrue(prefs.contains("\"wall\", \"tone\", \"clock\", \"head\", \"row\", \"tab\", \"widgets\", \"scroll\", \"below\")"))
     }
 
     // ---- payload additions

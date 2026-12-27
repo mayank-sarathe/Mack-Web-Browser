@@ -9,10 +9,13 @@ package io.github.mackweb.browser.ui
  * plain attributes ([safeIcon]); the name is written as text.
  */
 object GoogleApps {
-    data class App(val name: String, val url: String, val color: String, val icon: String)
+    /** [icon] is the rebuilt inline drawing, or "" when the app has a bundled product icon, whose asset path (under `material-you/`) is [image]. */
+    data class App(val name: String, val url: String, val color: String, val icon: String, val image: String = "")
 
     const val INDEX = "material-you/index.html"
     const val STYLE = "material-you/my-mackdex.css"
+    /** A product icon bundled beside the menu: only this folder, only a plain file name, so nothing remote can ever be drawn. */
+    private val IMG = Regex("""<img src="(images/gapps/[a-z0-9_]+\.webp)" """)
     private const val DEFAULT_COLOR = "#4285F4"
 
     private val ITEM = Regex("""<a href="([^"]+)" class="icon-item">(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
@@ -66,6 +69,8 @@ object GoogleApps {
             // the menu keeps a cut-off short name ("My Ad Ce...") beside the full one for the long names: the full one is used
             val name = (labels.firstOrNull { it.first.contains("full") } ?: labels.firstOrNull())?.second
                 ?.replace(Regex("<br\\s*/?>"), " ")?.replace(Regex("<[^>]*>"), "")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 } ?: return@mapNotNull null
+            val image = IMG.find(m.groupValues[2])
+            if (image != null) return@mapNotNull App(name, url, colorOf(url), "", image.groupValues[1])
             val svg = SVG.find(m.groupValues[2]) ?: return@mapNotNull null
             App(name, url, colorOf(url), safeIcon(svg.groupValues[1], svg.groupValues[2]) ?: return@mapNotNull null)
         }.toList()
@@ -73,8 +78,12 @@ object GoogleApps {
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    /** The Classic page's markup for [apps]: `{{apps}}` in home.html. Plain links, as in the Material You panel. */
-    fun html(apps: List<App>): String = apps.joinToString("") { a ->
-        "<a class=\"ap\" href=\"${esc(a.url)}\" style=\"--c:${a.color}\"><span class=\"ai\">${a.icon}</span><span class=\"an\">${esc(a.name)}</span></a>"
+    /**
+     * The Classic page's markup for [apps]: `{{apps}}` in home.html. Plain links, as in the Material You panel. [imageData] turns a bundled
+     * icon's path into a `data:` URL, so the page asks the network for nothing; an icon that cannot be read leaves the app's first letter.
+     */
+    fun html(apps: List<App>, imageData: (String) -> String? = { null }): String = apps.joinToString("") { a ->
+        val art = if (a.image.isEmpty()) a.icon else imageData(a.image)?.let { "<img alt=\"\" src=\"$it\">" } ?: "<b>${esc(a.name.take(1))}</b>"
+        "<a class=\"ap\" href=\"${esc(a.url)}\" style=\"--c:${a.color}\"><span class=\"ai\">$art</span><span class=\"an\">${esc(a.name)}</span></a>"
     }
 }

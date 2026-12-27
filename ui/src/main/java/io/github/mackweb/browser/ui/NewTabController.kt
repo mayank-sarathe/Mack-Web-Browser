@@ -210,6 +210,7 @@ class NewTabController(
     /** The start page's customisable state, as sent with its status message. [tab] is the page asking: a private tab is told it has no To-Do. */
     fun json(tab: EngineTab? = null): JSONObject {
         val profile = activeProfile(); val dark = theme.dark
+        data.adoptClock(profile, layout.startClock, layout.materialYou)   // one clock setting for both Start Pages; read before the pages' state is built
         val base = theme.untinted()
         val o = JSONObject()
         val p = data.palette(profile)
@@ -232,7 +233,7 @@ class NewTabController(
         o.put("meetHosts", org.json.JSONArray(io.github.mackweb.browser.engine.MeetingServices.HOSTS))
         o.put("turbo", turboJson())
         // Material You only: the trio style, the clock switch, real daily Shields totals (oldest first; short or empty on a new install), sharing and the tour
-        o.put("trio", layout.startTrio).put("clock", layout.startClock)
+        o.put("trio", layout.startTrio).put("clock", data.clock(profile) ?: true)   // unchosen: Material You shows its clock
         o.put("shieldDays", JSONArray(history.dailyCounts(7)))
         o.put("share", MyState.share(sharingUrl()))
         o.put("tour", tourAvailable())
@@ -321,7 +322,7 @@ class NewTabController(
             message.startsWith("privacy:") -> stats.setVisible(profile, message.removePrefix("privacy:") == "show")
             message.startsWith("hero:") -> layout.startHero = message.removePrefix("hero:") == "show"
             message.startsWith("trio:") -> layout.startTrio = message.removePrefix("trio:")
-            message.startsWith("clock:") -> layout.startClock = message.removePrefix("clock:").let { it == "show" || it == "1" }
+            message.startsWith("clock:") -> data.setClock(profile, message.removePrefix("clock:").let { it == "show" || it == "1" })
             // Classic says panel:open / panel:closed (handled further down); every other panel:<id> is the Material You page's.
             message.startsWith("panel:") && message != "panel:open" && message != "panel:closed" -> { pagePanels.onMessage(tab, message); return true } // nothing to redraw
             message == "share:stop" -> stopSharing()

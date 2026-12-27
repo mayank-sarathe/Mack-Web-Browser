@@ -38,7 +38,7 @@ import android.view.inputmethod.EditorInfo
 import io.github.mackweb.browser.engine.BookmarkIO
 import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.userscripts.UserscriptStore
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.ByteFormat
@@ -70,7 +70,7 @@ class MeetingsPanel(private val env: PanelEnv) : SidebarPanel {
         val go = { val u = UrlPolicy.resolveInput(input.text.toString())
             if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) { openTab(u); env.sidebar().hide() } else toast("Not a valid link") }
         join.addView(kit.smallButton("Join", primary = true) { go() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(8) })
-        val helper = FrameClient.isMackDexTrusted(context)
+        val helper = MackDexPresence.isMackDexTrusted(context)
         join.addView(kit.text(if (helper) "Screen sharing is ready through MackDex. Pages always ask first." else "Screen sharing needs MackDex installed and trusted.", 12f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
         panelBody.addView(join, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
         panelBody.addView(kit.section("Open a service"))
@@ -99,24 +99,15 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
         else k.listCard(body, list) { e -> k.pageRow(e.title, e.url, "Remove bookmark") { store.removeBookmark(e.url); env.sidebar().renderBody(); env.refreshToolbar() } }
     }
 
-    /** At most 8 MB: a bookmarks file is a few hundred kilobytes, and a wrong file must not exhaust memory. */
-    private fun readCapped(input: java.io.InputStream): String {
-        val buf = ByteArray(8_000_000); var n = 0
-        while (n < buf.size) { val r = input.read(buf, n, buf.size - n); if (r < 0) break; n += r }
-        return String(buf, 0, n, Charsets.UTF_8)
-    }
-
+    /** The same importer the setup guide uses ([BookmarkImporter]); here the result is a toast and the list redraws. */
     private fun importBookmarks() {
-        env.host.pickFiles(listOf("text/html", "application/xhtml+xml", "text/plain"), false) { uris ->
-            val u = uris?.firstOrNull() ?: return@pickFiles
-            Thread {
-                val marks = try { context.contentResolver.openInputStream(Uri.parse(u))?.use { BookmarkIO.parse(readCapped(it)) } } catch (_: Exception) { null }
-                env.ui.post {
-                    if (marks == null) env.toast("Could not read that file")
-                    else if (marks.isEmpty()) env.toast("No bookmarks found in that file")
-                    else { val n = store.importBookmarks(marks.map { BrowserStore.Entry(it.title, it.url) }); env.toast("Imported $n new ${if (n == 1) "bookmark" else "bookmarks"}" + if (n < marks.size) " (${marks.size - n} already saved)" else ""); env.sidebar().render(); env.refreshToolbar() }
-                }
-            }.start()
+        BookmarkImporter(context, env.host, env.ui) { store }.pick { r ->
+            when (r) {
+                BookmarkImporter.Result.Cancelled -> Unit
+                BookmarkImporter.Result.Unreadable -> env.toast("Could not read that file")
+                BookmarkImporter.Result.Empty -> env.toast("No bookmarks found in that file")
+                is BookmarkImporter.Result.Done -> { env.toast("Imported ${r.added} new ${if (r.added == 1) "bookmark" else "bookmarks"}" + if (r.added < r.total) " (${r.total - r.added} already saved)" else ""); env.sidebar().render(); env.refreshToolbar() }
+            }
         }
     }
 

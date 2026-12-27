@@ -8,7 +8,7 @@ import io.github.mackweb.browser.engine.OpenTab
 import io.github.mackweb.browser.engine.OpenTabsSource
 import io.github.mackweb.browser.engine.PageEntry
 import io.github.mackweb.browser.engine.HomePageTarget
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import io.github.mackweb.browser.engine.UrlPolicy
 import android.content.Context
 import android.view.View
@@ -107,13 +107,17 @@ class BrowserComponent(
         override fun hasClosed() = !tabs.closed.of(profiles.activeId).isEmpty()
         override fun showInSplit(tab: EngineTab) = split.showInSplit(tab)
         override fun about() = overlays.openAbout()
+        override fun move(tab: EngineTab, step: Int) = tabs.move(tab, step)
+        override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
+        override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
     }
     val chips = TabChips(context, theme, model, tabActions)
-    val strip = TabStripView(context, theme, model, chips, tabActions)
-    val verticalTabs = VerticalTabsView(context, theme, model, chips, tabActions, layoutPrefs)
+    /** The top strip and the side panel, and the one place that knows which of them this window shows. */
+    val tabBar: TabBarHost = TabBarHost(context, theme, model, chips, tabActions, layoutPrefs, signals) { overlays.openSettings(SettingsPage.Section.APPEARANCE) }
+    init { overlays.tabLayoutNow = { tabBar.decision } }
     val switcher = TabSwitcher(context, theme, model, chips, thumbs, tabActions) { pages.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels }
 
-    init { switcher.mobile = MobileTabGrid(context, theme, model, chips, thumbs, tabActions, tabs, profileSession, signals) { switcher.hide() } }
+    init { switcher.mobile = MobileTabGrid(context, theme, model, chips, thumbs, tabActions, tabs, profileSession, signals, layoutPrefs) { switcher.hide() } }
 
     // ---- address bar, toolbar, sidebar ----
     val suggestions = OmniboxSuggestionProvider(
@@ -169,16 +173,19 @@ class BrowserComponent(
     })
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
-    init { profileSession.newTabData = palettes.data }
+    init { profileSession.newTabData = palettes.data; profileSession.onProfileLeft = { policy.forgetMediaChoices() } }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
     /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */
     @Volatile var fromMackDex = false
     val startChips: ChipsController by lazy {
         ChipsController(context, { theme.kit },
-            { io.github.mackweb.browser.engine.HelperState.of(FrameClient.isMackDexInstalled(context), FrameClient.isMackDexTrusted(context)) },
+            { io.github.mackweb.browser.engine.HelperState.of(MackDexPresence.isMackDexInstalled(context), MackDexPresence.isMackDexTrusted(context)) },
             { fromMackDex }, { page, section -> internal.open(page, section) }, { tabs.openTab(it) })
     }
     init { newTab.chips = { startChips.stateJson() } }
+    init { newTab.tabLayoutNow = { tabBar.decision } }
+    init { newTab.openTabs = { model.tabs } }   // a To-Do change reaches every open Start Page
+    init { TodoReminderCenter.onChanged = { signals.ui.post { newTab.pushAll(model.tabs) } } }   // "Done" on a reminder
     private val projectsManager = io.github.mackweb.browser.shields.ProjectsManager.of(context)
     init {
         newTab.projects = { projectsManager.current() }
@@ -187,10 +194,11 @@ class BrowserComponent(
     }
     private val dlPrefs = DownloadPrefs(prefs)
     init { newTab.downloadThreads = { dlPrefs.threads }; newTab.setDownloadThreads = { dlPrefs.threads = it } }
+    init { newTab.favorites = StoreBookmarkBackend { profileSession.store } }   // the Classic page's Favorites row: the active profile's real bookmarks
     /** Settings > Downloads, the Start Pages and the Customize toggles all write the same prefs: any change redraws every open Start Page. */
     private val prefWatch = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PrefKeys.START_PROJECTS) projectsManager.wanted = layoutPrefs.startProjects
-        if (key == PrefKeys.DL_THREADS || key == PrefKeys.START_HERO || key == PrefKeys.START_PROJECTS) signals.ui.post { newTab.pushAll(model.tabs) }
+        if (key == PrefKeys.DL_THREADS || key == PrefKeys.DL_WIFI_ONLY || key == PrefKeys.DL_ASK_WHERE || key == PrefKeys.DL_MAX_CONCURRENT || key == PrefKeys.START_HERO || key == PrefKeys.START_PROJECTS || key == PrefKeys.START_TRIO || key == PrefKeys.START_CLOCK || key == PrefKeys.TODO_REMINDERS) signals.ui.post { newTab.pushAll(model.tabs) }
     }
     init { prefs.registerOnSharedPreferenceChangeListener(prefWatch) }
     init { newTab.protectionOn = { shields.sites.defaultMode != io.github.mackweb.browser.shields.ShieldsMode.OFF } }
@@ -210,6 +218,10 @@ class BrowserComponent(
         }
     }
     val downloadBadge = DownloadBadge(downloads, signals) { info, fin -> badgeSink(info, fin) }
+    /** The Start Pages' Turbo panel: live downloads and the Downloads settings, sent only to a Start Page that is on screen. */
+    val downloadsBridge = DownloadsBridge(downloads, dlPrefs, signals) {
+        listOfNotNull(model.current, model.split).filter { it.url == UrlPolicy.BLANK && !it.isSleeping && rootView?.let { v -> v.isShown && v.windowVisibility == android.view.View.VISIBLE } == true }
+    }.also { newTab.downloadsBridge = it }
     /** Filled in by the chrome: the toolbar's Downloads button. */
     var badgeSink: (DownloadIconInfo, Boolean) -> Unit = { _, _ -> }
 
@@ -218,6 +230,10 @@ class BrowserComponent(
     var rootView: android.view.View? = null
     val capture = CaptureController(context, model, mediaSaver, signals, theme)
     val media = MediaController(model, host, signals)
+    init {
+        media.sharingScreen = { share.isSharing }; media.sharingOneApp = { share.sharesOneApp }
+        sharePresenter.inFront = host::isInFront; sharePresenter.float = media::floatOverSharedApp
+    }
     val pill = ActionPill(context, theme, signals.ui) { rootView }
     val dlPrompt = DownloadPrompt(context, theme, host, downloadPrefs, mediaSaver)
     val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults })
@@ -236,9 +252,14 @@ class BrowserComponent(
             .also { view.tabListener = it }
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips)
+            { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })
+        newTab.tourAvailable = { true }
+        newTab.whatsNew = { overlays.whatsNewState() }
+        overlays.pushStartPages = { newTab.pushAll(model.tabs) }
+        newTab.sharingUrl = { share.sharingTab?.url }; newTab.stopSharing = { share.stop() }
+        sharePresenter.onLiveChange = { signals.ui.post { newTab.pushAll(model.tabs) } }   // the sharing ring on open Start Pages follows at once
         newTab.myState = {
-            val helper = if (!FrameClient.isMackDexInstalled(context)) "missing" else if (!FrameClient.isMackDexTrusted(context)) "untrusted" else "ready"
+            val helper = if (!MackDexPresence.isMackDexInstalled(context)) "missing" else if (!MackDexPresence.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)
         }
         layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html()) } } }

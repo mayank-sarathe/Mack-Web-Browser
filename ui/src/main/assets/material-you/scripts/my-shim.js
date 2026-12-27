@@ -60,7 +60,7 @@
         var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.type === "bm" && pending[m.id]) { var d = pending[m.id]; delete pending[m.id]; m.ok ? d(null, m.result) : d(m.error || "Failed"); }
         else if (m.type === "suggest" && suggestWait && suggestWait.q === m.q) { var w = suggestWait; suggestWait = null; w.ok(m.items || []); }
-        else if (m.type === "my" || m.type === "newtab") { listeners.forEach(function (fn) { try { fn(m); } catch (e) { console.error(e); } }); }
+        else if (m.type === "openTodo" || m.type === "my" || m.type === "newtab" || m.type === "back" || m.type === "dl" || m.type === "todo") { listeners.forEach(function (fn) { try { fn(m); } catch (e) { console.error(e); } }); }
         else if (m.type === "icons" && m.icons) {
             Object.keys(m.icons).forEach(function (h) {
                 iconCache[h] = m.icons[h];
@@ -125,18 +125,6 @@
         return "";
     };
 
-    // ---- Classic / Material You switch: the compact sticky header of the page's Customize menu ----
-    document.addEventListener("DOMContentLoaded", function () {
-        var cont = document.querySelector(".menuBar .menuCont");
-        if (!cont) return;
-        var bar = document.createElement("div");
-        bar.id = "mackdexLayoutSwitch"; bar.className = "mdx-head";
-        bar.innerHTML = '<div class="mdx-seg mdx-seg2" role="radiogroup" aria-label="Start page"><button type="button" role="radio" aria-checked="false" data-k="off">Classic</button>' +
-            '<button type="button" role="radio" aria-checked="true" data-k="on" class="on">Material You</button></div><button type="button" class="mdx-x" aria-label="Close customize">\u00d7</button>';
-        Array.prototype.forEach.call(bar.querySelectorAll(".mdx-seg button"), function (b) {
-            b.onclick = function () { send("my:" + b.getAttribute("data-k")); };
-        });
-        bar.querySelector(".mdx-x").onclick = function () { var m = document.getElementById("menuButton"); if (m) m.click(); };
-        cont.insertBefore(bar, cont.firstChild);
-    });
+    // ---- Classic / Material You switch: Customize > Start Page asks through this ----
+    window.mackdexStartPage = function (materialYou) { send("my:" + (materialYou ? "on" : "off")); };
 })();

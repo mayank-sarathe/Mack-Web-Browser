@@ -13,6 +13,8 @@ import android.widget.Toast
 class UiSignals(private val context: Context) {
     val ui = Handler(Looper.getMainLooper())
     var refreshStrip: () -> Unit = {}
+    /** One tab's own state changed without the strip changing (it started or finished loading): only the side panel's row for it is redrawn. */
+    var tabChanged: (io.github.mackweb.browser.engine.EngineTab) -> Unit = {}
     /** The open tabs, their order or their addresses changed: the session should be saved soon. */
     var sessionChanged: () -> Unit = {}
     var refreshToolbar: (force: Boolean) -> Unit = {}

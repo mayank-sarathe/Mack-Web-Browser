@@ -37,19 +37,19 @@ object MackDexChip {
     fun modal(state: HelperState, workModeActive: Boolean): MackDexModal = when (state) {
         HelperState.READY -> MackDexModal(
             title = "MackDex",
-            status = "Installed & trusted \u00b7 Work Mode IPC ready \u00b7 FrameService screen sharing ready",
+            status = "Installed & trusted \u00b7 Work Mode IPC ready",
             headline = if (workModeActive) "This window was opened from MackDex Work Mode." else "Work Mode is ready, but this window was not opened from it. Nothing is being streamed.",
             bullets = listOf(
                 "Meeting links opened from MackDex land straight in Mack.",
-                "Screen sharing is offered through FrameService and always asks for your consent first.",
+                "Screen sharing uses Android's own screen capture and always asks you first.",
                 "Mack runs as a freeform window next to your other apps on the MackDex desktop.",
-                "The same signature check protects both channels: only the MackDex you installed can talk to Mack.",
+                "A signature check means only the MackDex you installed is trusted.",
             ),
             primary = "Open MackDex", secondary = "Close", primaryAction = MackDexModal.Action.OPEN_MACKDEX)
         HelperState.UNTRUSTED -> MackDexModal(
             title = "MackDex is not trusted",
             status = "Installed, but not signed with the same key as Mack",
-            headline = "Mack refuses to share frames or accept Work Mode handoffs from it, so meetings open in this browser only.",
+            headline = "Mack refuses Work Mode handoffs from it, so meetings open in this browser only.",
             bullets = listOf(
                 "Install a MackDex build from the official Releases page, signed with the same key.",
                 "Until then Mack works as a normal standalone browser.",
@@ -62,7 +62,7 @@ object MackDexChip {
             bullets = listOf(
                 "A real desktop workspace and taskbar on Android tablets and phones.",
                 "Work Mode hands meeting links straight into Mack.",
-                "FrameService screen sharing, behind an explicit consent guard.",
+                "Screen sharing in meetings works with or without it, using Android's own capture.",
                 "Dock and freeform window integration, so Mack sits beside your other apps.",
             ),
             primary = "Download MackDex", secondary = "Maybe later", primaryAction = MackDexModal.Action.DOWNLOAD)

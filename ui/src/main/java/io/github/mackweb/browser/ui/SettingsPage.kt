@@ -11,14 +11,29 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.mackweb.browser.engine.GuideText
 import io.github.mackweb.browser.shields.ShieldsMode
 
 class FilterRow(val title: String, val source: String, val rules: Int?, val license: String, val active: Boolean, val note: String)
 
 /** Everything the settings page reads or changes. Implemented by the browser view. */
 interface SettingsHost {
+    /** To-Do deadline reminders, on by default. */
+    var deadlineReminders: Boolean
+    /** False when Android only lets a reminder arrive roughly on time ("Alarms & reminders" is off for Mack). */
+    val exactReminders: Boolean get() = true
+    fun openExactReminderSettings() {}
+    /** True on Xiaomi's system, where Autostart decides whether reminders survive the app being swiped away. */
+    val autostartHint: Boolean get() = false
+    fun openAppDetails() {}
     /** The single-column page moved to [fragment] (a section) or back to the list (null): the tab address follows. */
     fun sectionShown(fragment: String?) {}
+    /** Opens the setup guide again, from its first choice. */
+    fun openSetupGuide() {}
+    /** Android's default-browser role: (this device has it, Mack holds it). */
+    fun browserRole(): Pair<Boolean, Boolean> = false to false
+    /** Android's own question; asked only from the button's tap. */
+    fun requestBrowserRole(done: (Boolean) -> Unit) = done(false)
     val profiles: ProfileRepository
     val sites: SiteStore
     val search: SearchBook
@@ -49,7 +64,16 @@ interface SettingsHost {
     var styleChoice: LayoutStyle
     var materialYou: Boolean
     var addressBar: io.github.mackweb.browser.engine.AddressBarPosition
-    var verticalTabs: Boolean
+    /** The saved tab layout: top strip, or a panel on the start or end edge. */
+    var tabLayout: io.github.mackweb.browser.engine.TabBarPosition
+    var tabPanelMode: io.github.mackweb.browser.engine.TabPanelMode
+    var tabPanelHoverOpen: Boolean
+    val tabPanelWidthDp: Int
+    fun resetTabPanelWidth()
+    /** Why this window does not show the saved tab layout right now ("Side tabs need a wider window..."), or null when it does. */
+    val tabLayoutNote: String?
+    /** Right-to-left layout: the side labels swap so "Left" is always the left of the screen. */
+    val rtl: Boolean
     var dockClearance: io.github.mackweb.browser.engine.DockClearance
     var hideSystemBars: Boolean
     var bookmarksBar: io.github.mackweb.browser.engine.BookmarksBarMode
@@ -301,6 +325,21 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
+    /** The switch, and under it only what can still make a reminder late or lost on this device. */
+    private fun reminderSettings() = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(kit.toggleRow("Deadline reminders", "A notification on this device when a To-Do task is due: at its time, or at 9:00 for a date. Nothing is sent anywhere.",
+            host.deadlineReminders, { host.deadlineReminders = it; refresh() }, kit.icon("check", kit.mute)))
+        fun hint(text: String, button: String, onClick: () -> Unit) = addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(kit.dp(48), 0, kit.dp(14), kit.dp(10))
+            addView(kit.text(text, 12f, kit.mute).apply { setPadding(0, 0, 0, kit.dp(6)) })
+            addView(kit.smallButton(button, onClick = onClick))
+        })
+        if (!host.deadlineReminders) return@apply
+        if (!host.exactReminders) hint("Reminders may arrive a few minutes late.", "Allow exact time") { host.openExactReminderSettings() }
+        if (host.autostartHint) hint("If reminders stop after you swipe Mack away, turn on Autostart for Mack.", "Open app info") { host.openAppDetails() }
+    }
+
     private fun note(t: String) = kit.text(t, 12.5f, kit.mute).apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
     private fun block(title: String, body: View) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14))
@@ -412,9 +451,9 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
         )
         Section.APPEARANCE -> listOf(
-            Entry("start page classic material you new tab clock to-do bookmarks home") {
-                block("Start page", kit.segmented(listOf("Classic", "Material You"), if (host.materialYou) 1 else 0) { host.materialYou = it == 1 }).also { b ->
-                    b.addView(kit.text("Classic: the Mack start page with Privacy stats, Turbo and meetings. Material You: Material You New Tab \u00B7 local, offline (wavy clock, To-Do, bookmarks, Google apps, AI tools). It applies to every new tab and to the Start Pages that are open now. The same switch is in each Start Page's Customize menu.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+            Entry("start page classic material mack material you new tab clock to-do bookmarks home") {
+                block("Start page", kit.segmented(listOf("Classic", "Material Mack"), if (host.materialYou) 1 else 0) { host.materialYou = it == 1 }).also { b ->
+                    b.addView(kit.text("Classic: the Mack start page with Privacy stats, Turbo and meetings. Material Mack: built on Material You New Tab \u00B7 local, offline (wavy clock, To-Do, bookmarks, Google apps, AI tools). It applies to every new tab and to the Start Pages that are open now. The same switch is in each Start Page's Customize menu.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("theme light dark system night mode appearance") {
@@ -425,6 +464,24 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("layout style macos windows chromeos bar_dock centered classic shelf theme") {
                 block("Layout style", kit.segmented(listOf("Auto", "macOS", "Win 11", "Win 10", "ChromeOS"), host.styleChoice.ordinal) { host.styleChoice = LayoutStyle.entries[it]; refresh() }).also { b ->
                     b.addView(kit.text("Matches your MackDex desktop layout: macOS, Windows 11, Windows 10 or ChromeOS. Automatic follows MackDex when it launches the browser.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("tab layout tabs top strip side panel sidebar tabs vertical tabs left right expanded compact auto-hide autohide tab bar") {
+                val positions = io.github.mackweb.browser.engine.TabBarPosition.entries; val modes = io.github.mackweb.browser.engine.TabPanelMode.entries
+                val seg = kit.segmented(positions.map { it.label(host.rtl) }, host.tabLayout.ordinal) { host.tabLayout = positions[it]; refresh() }
+                if (host.touchChrome) { seg.alpha = 0.4f; seg.isEnabled = false; disableTree(seg) }   // the phone layout has no tab bar: shown, but inert
+                block("Tab layout", seg).also { b ->
+                    b.addView(kit.text("Where your tabs are. Top strip is what most browsers do and suits a few tabs. Left and Right list them beside the page with full titles and groups, which suits many tabs.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    // The browser never changes the saved choice; when this window cannot show it, it says so here.
+                    (host.tabLayoutNote ?: if (host.touchChrome) io.github.mackweb.browser.engine.TabLayoutPolicy.Reason.PHONE_LAYOUT.message else null)?.let { b.addView(kit.text(it, 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) }) }
+                    if (host.tabLayout.isSide && !host.touchChrome) {
+                        b.addView(kit.text("Side panel", 13f, kit.ink, true).apply { setPadding(0, kit.dp(14), 0, kit.dp(8)) })
+                        b.addView(kit.segmented(modes.map { it.label }, host.tabPanelMode.ordinal) { host.tabPanelMode = modes[it]; refresh() })
+                        b.addView(kit.text(host.tabPanelMode.hint + " Ctrl+Alt+B switches between Expanded and Compact.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                        b.addView(kit.toggleRow("Open when the pointer rests on it", "With a mouse, a compact or hidden panel opens over the page. Touch never triggers it.", host.tabPanelHoverOpen, { host.tabPanelHoverOpen = it }).apply { setPadding(0, kit.dp(8), 0, 0) })
+                        b.addView(kit.row(null, "Panel width", "${host.tabPanelWidthDp} dp. Drag the panel's inner edge to change it.", kit.smallButton("Reset width") { host.resetTabPanelWidth(); refresh() }).apply { setPadding(0, kit.dp(4), 0, 0) })
+                    }
+                    b.addView(kit.text("Also in the menu (Tabs on the side, Ctrl+Shift+,) and by right-clicking or long-pressing the tab bar.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("address bar position bottom top phone touch thumb") {
@@ -448,8 +505,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text("A row of your bookmarks under the address bar in the desktop layout. Ctrl+Shift+B shows or hides it.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("to-do todo deadline reminders notifications tasks exact time late alarms autostart") { reminderSettings() },
             Entry("full screen hide system navigation buttons status bar immersive") { kit.toggleRow("Full-screen", "Hide Android's navigation buttons and status bar. Swipe from the screen edge to show them for a moment.", host.hideSystemBars, { host.hideSystemBars = it }, kit.icon("fullscreen", kit.mute)) },
-            Entry("vertical tabs") { kit.toggleRow("Vertical tabs", "Tabs down the left side in the desktop layout", host.verticalTabs, { host.verticalTabs = it }, kit.icon("tab", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
             Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Automatic layout: portrait uses mobile sites, landscape desktop sites, switched on each rotation. Your toggle holds until the next rotation or restart.", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },
             Entry("layout readout window size aspect pointer keyboard") {
@@ -482,10 +539,16 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         Section.RESET -> listOf(
             Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
             Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
-            Entry("reset appearance layout vertical tabs style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, horizontal tabs", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
+            Entry("reset appearance layout vertical tabs side tabs tab layout style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, tabs on top", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },
         )
-        Section.ABOUT -> listOf(
+        Section.ABOUT -> listOfNotNull(
+            Entry("setup guide tour welcome first run onboarding get started") { kit.row(kit.icon("play", kit.accent), GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB, chevron()) { host.openSetupGuide() } },
+            // Only where Android has the role. The button is the one place that asks; it is gone once Mack holds the role.
+            host.browserRole().takeIf { it.first }?.let { (_, held) -> Entry("default browser open links role") {
+                kit.row(kit.icon("external", kit.mute), GuideText.SETTINGS_DEFAULT, if (held) GuideText.SETTINGS_DEFAULT_YES else GuideText.SETTINGS_DEFAULT_NO,
+                    if (held) null else kit.smallButton(GuideText.DEFAULT_BUTTON) { host.requestBrowserRole { refresh() } })
+            } },
             Entry("version") { kit.row(kit.icon("info", kit.accent), "Mack Web Browser", "Version ${host.appVersion()} · GPL-3") },
             Entry("about support heart donate star discord feedback contact credits developer") { kit.row(kit.icon("heart", kit.heart), "About & Support", "The developer, ways to help, contact and credits", chevron()) { host.openAbout() } },
             Entry("engine webview chromium") { kit.row(kit.icon("tools", kit.mute), "Engine", host.engineName()) },

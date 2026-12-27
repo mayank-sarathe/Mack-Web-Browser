@@ -3,19 +3,17 @@ package io.github.mackweb.browser.screenshare
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.util.Log
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.PageBridge
 import io.github.mackweb.browser.engine.UrlPolicy
-import java.io.InputStream
 import java.net.URI
 
 /**
- * Connects a page's `getDisplayMedia` (the [ScreenShareShim]) to MackDex's frame service ([FrameClient]).
- * One share at a time. The user is asked in the browser's own UI before every request, and a banner stays up while sharing.
+ * Connects a page's `getDisplayMedia` (the [ScreenShareShim]) to Android's screen capture ([MediaProjectionFrameSource]).
+ * One share at a time; the sharing page may ask again to swap what it shows. The user is asked in the browser's own UI before every request, and a banner stays up while sharing.
  */
-class ScreenShareController(private val context: Context, private val presenter: Presenter) : FrameSource.Listener {
+class ScreenShareController(private val context: Context, private val presenter: Presenter) {
     interface Presenter {
         /** Ask the user. [decision] must be called exactly once; false means "Not now". */
         fun askConsent(origin: String, decision: (Boolean) -> Unit)
@@ -26,18 +24,48 @@ class ScreenShareController(private val context: Context, private val presenter:
         fun notify(message: String)
         /** Launch Android's screen-capture consent screen; [result] gets its result code and data (cancel gives RESULT_CANCELED). */
         fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit)
+        /** Whether the browser is the app in front. */
+        fun isInFront(): Boolean = true
+        /** Float the meeting over other apps. Only called when a single other app is shared, so viewers never see it. */
+        fun floatWindow() {}
     }
 
     private class Session(val tab: EngineTab, val origin: String) {
         var source: FrameSource? = null
-        val flow = ShareFlow()
-        var pipe: ParcelFileDescriptor? = null
-        var reader: Reader? = null
+        var parser: AnnexBParser? = null
         var asking = true
     }
 
     private val main = Handler(Looper.getMainLooper())
     private var session: Session? = null
+    /** A second request from the sharing tab ("present something else"), until Android hands over the new capture. */
+    private var next: Session? = null
+    /**
+     * True once the share is known to be one app and not the whole screen. Android reports no mode, so it is learnt from
+     * the browser being left as the capture starts (the picked app was opened), or from the captured app going out of view.
+     */
+    var sharesOneApp = false
+        private set
+    /** What each calling tab has captured: camera to microphone. Kinds stay until the tab captures nothing at all. */
+    private val calls = HashMap<EngineTab, Pair<Boolean, Boolean>>()
+
+    private fun onCapture(tab: EngineTab, message: String) {
+        val camera = message.split(':').getOrNull(1) == "1"
+        val mic = message.split(':').getOrNull(2) == "1"
+        val had = calls[tab]
+        if (camera || mic) calls[tab] = Pair(camera || had?.first == true, mic || had?.second == true) else calls.remove(tab)
+        updateCall(tab)
+    }
+
+    private fun updateCall(tab: EngineTab) {
+        CaptureService.update(context, calls.values.any { it.first }, calls.values.any { it.second })
+        keepAwake(tab)
+    }
+
+    /** A tab in a call or a share keeps running behind other apps. */
+    private fun keepAwake(tab: EngineTab) = tab.setSharing(calls.containsKey(tab) || session?.tab === tab || next?.tab === tab)
+
+    private fun endCall(tab: EngineTab) { if (calls.remove(tab) != null) updateCall(tab) }
 
     val isSharing: Boolean get() = session != null
     val sharingTab: EngineTab? get() = session?.tab
@@ -46,14 +74,28 @@ class ScreenShareController(private val context: Context, private val presenter:
     fun onPageMessage(tab: EngineTab, origin: String, message: String) {
         when {
             message == "request" -> request(tab, origin)
-            message == "stop" -> if (session?.tab === tab) end(notifyPage = false)
+            message == "stop" -> if (session?.tab === tab) pageStopped()
+            message == "keyframe" -> if (session?.tab === tab) session?.source?.requestKeyFrame()
+            message.startsWith("live:") -> onCapture(tab, message)
             message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(200)}")
         }
     }
 
+    /** The page stopped its track. If it is waiting for a replacement, only the old capture goes. */
+    private fun pageStopped() {
+        val s = session ?: return
+        val n = next ?: return end(notifyPage = false)
+        next = null
+        session = n
+        drop(s, taken = n.source?.started == true)
+    }
+
     /** The tab was closed or navigated: the share cannot outlive its page. */
-    fun onTabGone(tab: EngineTab) { if (session?.tab === tab) end(notifyPage = false) }
-    fun onTabNavigated(tab: EngineTab) { if (session?.tab === tab) { Log.i(TAG, "page navigated: ending share"); end(notifyPage = true) } }
+    fun onTabGone(tab: EngineTab) { if (session?.tab === tab) end(notifyPage = false); endCall(tab) }
+    fun onTabNavigated(tab: EngineTab) {
+        if (session?.tab === tab) { Log.i(TAG, "page navigated: ending share"); end(notifyPage = true) }
+        endCall(tab)
+    }
 
     /** The banner's Stop button. */
     fun stop() = end(notifyPage = true)
@@ -64,162 +106,139 @@ class ScreenShareController(private val context: Context, private val presenter:
     private fun request(tab: EngineTab, origin: String) {
         Log.i(TAG, "request from $origin")
         onRequested()
-        if (session != null) { reply(tab, "denied:${FrameClient.DENY_BUSY}"); return }
+        val old = session
+        if (old != null && (old.tab !== tab || old.asking || next != null)) { reply(tab, "denied:$DENY_BUSY"); return }
         val s = Session(tab, origin)
-        s.flow.asked()
-        session = s
+        if (old == null) session = s else next = s
         presenter.askConsent(origin) { ok ->
             Log.i(TAG, "consent=${ok}")
-            if (session !== s) { reply(tab, "denied:0"); return@askConsent } // the request was ended meanwhile: always answer the page
+            if (session !== s && next !== s) { reply(tab, "denied:0"); return@askConsent } // the request was ended meanwhile: always answer the page
             s.asking = false
-            if (!ok) { s.flow.declined(); session = null; reply(tab, "denied:0"); return@askConsent }
-            startSource(s, s.flow.consented(FrameClient.isMackDexInstalled(context), FrameClient.isMackDexTrusted(context)))
+            if (!ok) { forget(s); reply(tab, "denied:0"); return@askConsent }
+            tab.setSharing(true) // before Android's prompt: picking another app sends this one to the background at once
+            val src = MediaProjectionFrameSource(context, presenter::requestProjection, Events(s))
+            s.source = src
+            // Teams drops a track it receives while another app is in front, as happens when one app is picked. So it gets the
+            // track now, showing a placeholder, and Android's prompt follows. A swap keeps the running share until the new one.
+            if (old == null && startsEarly(origin)) {
+                val screen = context.resources.displayMetrics
+                val (w, h) = ProjectionService.fit(screen.widthPixels, screen.heightPixels,
+                    if (screen.heightPixels > screen.widthPixels) 800 else 1280, if (screen.heightPixels > screen.widthPixels) 1280 else 800)
+                Log.i(TAG, "handing $origin the track before Android's prompt")
+                reply(tab, "granted:$w:$h")
+                main.postDelayed({ if (session === s) src.open() }, EARLY_HANDOVER_MS)
+            } else src.open()
         }
     }
 
-    /** MackDex when it is installed and trusted; otherwise (or when it refuses) Android's own screen capture. */
-    private fun startSource(s: Session, kind: SourceKind) {
-        Log.i(TAG, "source=$kind")
-        val src: FrameSource = when (kind) {
-            SourceKind.MACKDEX -> FrameClient(context, this)
-            SourceKind.STANDALONE -> MediaProjectionFrameSource(context, presenter::requestProjection, this)
+    private inner class Events(private val s: Session) : FrameSource.Listener {
+        override fun onOpened(width: Int, height: Int) {
+            if (next === s) { // the service already swapped captures: retire the old session only
+                val old = session
+                next = null
+                session = s
+                if (old != null) drop(old, taken = true)
+            }
+            if (session !== s) return
+            Log.i(TAG, "opened ${width}x$height from ${s.origin}")
+            presenter.showBanner(s.origin)
+            reply(s.tab, "opened:$width:$height")
         }
-        s.source = src
-        src.open()
-    }
 
-    private fun fallBack(s: Session, why: String) {
-        s.source?.close()
-        presenter.notify("$why Using Android's screen capture instead.")
-        startSource(s, SourceKind.STANDALONE)
-    }
+        /** On the encoder's thread. */
+        override fun onData(bytes: ByteArray) {
+            val parser = s.parser ?: AnnexBParser(
+                onConfig = { codec -> main.post { if (session === s) s.tab.postToPage(BRIDGE, "config:$codec") } },
+                onAccessUnit = { au ->
+                    val out = ByteArray(au.data.size + 1)
+                    out[0] = if (au.isKey) 1 else 0
+                    System.arraycopy(au.data, 0, out, 1, au.data.size)
+                    main.post { if (session === s) s.tab.postToPage(BRIDGE, out) }
+                },
+            ).also { s.parser = it }
+            parser.feed(bytes, 0, bytes.size)
+            parser.flushIdle() // the encoder delivers whole frames
+        }
 
-    override fun onOpened(pipe: ParcelFileDescriptor, width: Int, height: Int) {
-        val s = session
-        if (s == null) { try { pipe.close() } catch (_: Exception) {} ; return }
-        s.pipe = pipe
-        s.flow.opened()
-        Log.i(TAG, "opened ${width}x$height from ${s.origin}")
-        s.reader = Reader(s, ParcelFileDescriptor.AutoCloseInputStream(pipe)).also { it.start() }
-        presenter.showBanner(s.origin)
-        reply(s.tab, "opened:$width:$height")
-    }
+        override fun onGranted() {
+            sharesOneApp = false
+            // Picking another app opens it at once; picking the whole screen leaves the browser in front.
+            main.postDelayed({
+                if ((session === s || next === s) && !presenter.isInFront()) {
+                    Log.i(TAG, "one app shared: floating the meeting")
+                    sharesOneApp = true
+                    presenter.floatWindow()
+                }
+            }, APP_OPENS_MS)
+        }
 
-    override fun onDenied(reason: Int) {
-        val s = session ?: return
-        Log.i(TAG, "denied $reason")
-        if (s.flow.onDenied(reason) == ShareFlow.Next.FALLBACK) { fallBack(s, denyText(reason)); return }
-        presenter.notify(denyText(reason))
-        reply(s.tab, "denied:$reason")
-        cleanup(s)
-    }
+        override fun onContentHidden() { if (session === s) sharesOneApp = true }
 
-    override fun onEnded(reason: Int) {
-        val s = session ?: return
-        Log.i(TAG, "ended $reason")
-        if (reason == FrameClient.END_CAPTURE_FAILED) presenter.notify("The screen capture stopped unexpectedly.")
-        reply(s.tab, "ended:$reason")
-        cleanup(s)
-    }
+        override fun onDenied() {
+            if (session !== s && next !== s) return
+            Log.i(TAG, "denied")
+            presenter.notify("Screen sharing was cancelled.")
+            reply(s.tab, "denied:0")
+            forget(s)
+        }
 
-    override fun onUnavailable(reason: String) {
-        val s = session ?: return
-        Log.i(TAG, "unavailable: $reason")
-        if (s.flow.onUnavailable() == ShareFlow.Next.FALLBACK) { fallBack(s, "MackDex is not available."); return }
-        presenter.notify(reason)
-        reply(s.tab, "denied:9")
-        cleanup(s)
+        override fun onEnded(reason: Int) {
+            if (session !== s) return
+            Log.i(TAG, "ended $reason")
+            if (reason == FrameSource.END_CAPTURE_FAILED) presenter.notify("The screen capture stopped unexpectedly.")
+            if (next != null) return end(notifyPage = true)
+            reply(s.tab, "ended:$reason")
+            forget(s)
+        }
+
+        override fun onUnavailable(reason: String) {
+            if (session !== s && next !== s) return
+            Log.i(TAG, "unavailable: $reason")
+            presenter.notify(reason)
+            if (next === s) return end(notifyPage = true) // the old capture was already let go for this one
+            reply(s.tab, "denied:$DENY_UNAVAILABLE")
+            forget(s)
+        }
     }
 
     private fun end(notifyPage: Boolean) {
         val s = session ?: return
-        if (s.asking) presenter.dismissConsent()
-        s.source?.close()                 // MackDex: MSG_CLOSE and it closes its end of the pipe; standalone: stops the projection service
+        val n = next
+        if (s.asking || n?.asking == true) presenter.dismissConsent()
+        next = null
+        if (n != null) drop(n, taken = false)
         if (notifyPage) reply(s.tab, if (s.asking) "denied:0" else "stop")
-        cleanup(s)
+        forget(s)
     }
 
-    private fun cleanup(s: Session) {
+    /** [s] is over. The banner and the page stay awake only while another share remains. */
+    private fun forget(s: Session) {
         if (session === s) session = null
-        s.flow.end()
-        s.source?.close()
-        s.reader?.stop()
-        try { s.pipe?.close() } catch (_: Exception) {}
-        s.pipe = null
-        presenter.hideBanner()
+        if (next === s) next = null
+        drop(s, taken = false)
+        keepAwake(s.tab)
+        if (session == null) { sharesOneApp = false; presenter.hideBanner() }
+    }
+
+    /** Releases what [s] holds. [taken]: a newer source runs the capture service now, so leave it running. */
+    private fun drop(s: Session, taken: Boolean) {
+        if (taken) s.source?.detach() else s.source?.close()
     }
 
     private fun reply(tab: EngineTab, text: String) = tab.postToPage(BRIDGE, text)
 
-    private fun denyText(reason: Int) = when (reason) {
-        FrameClient.DENY_CALLER -> "MackDex does not trust this browser (signing key mismatch)."
-        FrameClient.DENY_SWITCH_OFF -> "Screen sharing is off. Turn on \"Let Mack share the screen\" in MackDex, Settings > Work Mode."
-        FrameClient.DENY_HELPER -> "MackDex's screen helper is not available. Check it in MackDex."
-        FrameClient.DENY_BUSY -> "Another screen share is already running."
-        0 -> "Screen sharing was cancelled."
-        else -> "The screen share request was rejected."
-    }
-
-    /** Reads the pipe on its own thread, cuts it into frames and forwards them to the page in order. */
-    private inner class Reader(private val s: Session, private val input: InputStream) {
-        private val lock = Any()
-        @Volatile private var running = true
-        @Volatile private var lastReadNs = System.nanoTime()
-        private var frames = 0L
-        private var bytes = 0L
-        private var lastLogNs = System.nanoTime()
-        private val parser = AnnexBParser(
-            onConfig = { codec -> main.post { if (session === s) s.tab.postToPage(BRIDGE, "config:$codec") } },
-            onAccessUnit = { au ->
-                frames++
-                val out = ByteArray(au.data.size + 1)
-                out[0] = if (au.isKey) 1 else 0
-                System.arraycopy(au.data, 0, out, 1, au.data.size)
-                main.post { if (session === s) s.tab.postToPage(BRIDGE, out) }
-            },
-        )
-
-        fun start() {
-            Thread({ readLoop() }, "mdx-frames").apply { isDaemon = true }.start()
-            Thread({ idleLoop() }, "mdx-frames-idle").apply { isDaemon = true }.start()
-        }
-
-        fun stop() { running = false }
-
-        private fun readLoop() {
-            val chunk = ByteArray(32 * 1024)
-            try {
-                while (running) {
-                    val n = input.read(chunk)
-                    if (n < 0) break
-                    lastReadNs = System.nanoTime()
-                    bytes += n
-                    synchronized(lock) { parser.feed(chunk, 0, n) }
-                    val now = System.nanoTime()
-                    if (now - lastLogNs > 5_000_000_000L) {
-                        val secs = (now - lastLogNs) / 1e9
-                        Log.i(TAG, "stream %.1f frames/s %.0f kB/s".format(frames / secs, bytes / 1024 / secs))
-                        frames = 0; bytes = 0; lastLogNs = now
-                    }
-                }
-            } catch (_: Exception) {
-            }
-            running = false
-            // Normally MackDex's MSG_ENDED arrives first; if it never does, do not leave the banner up forever.
-            main.postDelayed({ if (session === s) end(notifyPage = true) }, 1500)
-        }
-
-        /** A static screen sends nothing, so a finished frame must not wait for the next one to be released. */
-        private fun idleLoop() {
-            while (running) {
-                try { Thread.sleep(20) } catch (_: InterruptedException) { return }
-                if (System.nanoTime() - lastReadNs > 40_000_000L) synchronized(lock) { if (parser.hasBufferedData) parser.flushIdle() }
-            }
-        }
-    }
-
     companion object {
-        private const val TAG = "MackDexShare"
+        private const val TAG = "MackShare"
+        private const val DENY_BUSY = 4
+        private const val EARLY_HANDOVER_MS = 1500L
+        private const val APP_OPENS_MS = 450L
+
+        /** Pages that must hold the track before Android's capture prompt opens. */
+        fun startsEarly(origin: String): Boolean {
+            val host = try { URI(origin).host.orEmpty().lowercase() } catch (_: Exception) { "" }
+            return host == "teams.live.com" || host == "teams.microsoft.com" || host == "teams.cloud.microsoft"
+        }
+        private const val DENY_UNAVAILABLE = 9
         const val BRIDGE = ScreenShareShim.BRIDGE
 
         /** https pages, and plain http only on loopback (local test pages). Everything else is refused in native code. */
@@ -233,7 +252,7 @@ class ScreenShareController(private val context: Context, private val presenter:
         fun pageBridge(): PageBridge = PageBridge(
             name = BRIDGE,
             allowedOrigins = setOf("*"),
-            documentStartScript = ScreenShareShim.SCRIPT,
+            documentStartScript = ScreenShareShim.SCRIPT + MediaPermissionShim.SCRIPT,
             acceptOrigin = ::originAllowed,
         )
     }

@@ -77,7 +77,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private var splitLayout = false
     private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.omnibox.omniWrap.findFocus() != null })
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackweb.browser.engine.DownloadState.RUNNING || it.state == io.github.mackweb.browser.engine.DownloadState.QUEUED } }
-    init { mobileMenu.openDownloads = { c.dlFlyout.toggle() } }
+    init { mobileMenu.openDownloads = { c.dlFlyout.toggle() }; mobileMenu.openHelp = { menu.showHelp() } }
     private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } })
     private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
 
@@ -97,21 +97,26 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
         c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
         overlays.touchProbe = { appliedMode == ChromeMode.TOUCH }
+        overlays.windowWidthDp = { (width / resources.displayMetrics.density).toInt() }
+        overlays.reserveForGuide = { setGuideReserve(it) }
+        overlays.blockBrowser = { blockForGuide(it) }
+        overlays.peekShield = { markShield(it) }
         c.orientation.start()
     }
 
     /** Second half of construction, after the composition root has closed its cycles. */
     internal fun wire() {
         signals.refreshStrip = { refreshStrip() }
+        signals.tabChanged = { c.tabBar.renderTab(it); c.switcher.tabChanged(it) }
         signals.sessionChanged = { sessionSaver.touch() }
         signals.refreshToolbar = { force -> refreshToolbar(force) }
         c.badgeSink = { info, fin -> toolbar.setDownloads(info, fin); navBar.setDownloads(info, fin) }
-        signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick() }
+        signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick(); c.downloadsBridge.kick() }
         signals.showPill = { t, a -> c.pill.show(t, a) }
         signals.desktopHint = { sharing ->
             val tab = model.current
             val real = tab != null && !io.github.mackweb.browser.engine.InternalPage.isInternal(tab.url)
-            val reason = if (sharing || real) io.github.mackweb.browser.engine.DesktopBannerPolicy.reasonFor(sharing, fromMackDex, appliedMode == ChromeMode.DESKTOP) else null
+            val reason = if ((sharing || real) && !io.github.mackweb.browser.engine.MeetingSites.needsDesktop(tab?.url.orEmpty())) io.github.mackweb.browser.engine.DesktopBannerPolicy.reasonFor(sharing, fromMackDex, appliedMode == ChromeMode.DESKTOP) else null
             c.banners.maybeShowDesktop(reason, c.defaults.desktopMode)
         }
         signals.applyLayout = { applyLayout() }
@@ -119,7 +124,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         signals.layoutPanes = { c.split.layout() }
         c.profiles.avatarChanged = { refreshProfileButton() }
         c.media.onChromeVisible = { setPipChrome(it) }
-        c.split.canSplit = { layout?.canSplit == true }
+        c.split.canSplit = { canSplit }
         c.search.onChange = { c.omnibox.refreshEngineUi() }
         theme.onChange { restyleAll() }
 
@@ -133,8 +138,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         body.addView(exitFullscreen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(12) })
         body.addView(customHost, fill())
         body.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (b - t != ob - ot || r - l != or - ol) post { overlays.devTools.onResize(); signals.applyPagesFrame() } }
-        bodyRow.addView(c.verticalTabs.scroll, LayoutParams(0, LayoutParams.MATCH_PARENT))
         bodyRow.addView(body, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        // The tab bar puts its side panel into the body row (first or last, by the chosen edge) and floats the open-over-the-page panel above it.
+        c.tabBar.attach(bodyRow)
+        c.tabBar.frame.addView(bodyRow, 0, fill())
+        c.tabBar.focusPage = { focusPage() }
 
         c.palettes.apply()
         c.omnibox.restyle(); restyleAll(); refreshProfileButton(); c.downloadBadge.kick()
@@ -161,7 +169,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Restore the last session, or open a home tab. Call once. */
     fun start(launchIntent: Intent?) {
         c.profileSession.start { handleIntent(launchIntent) }
-        if (!c.prefs.getBoolean(PrefKeys.ONBOARDED, false)) ui.postDelayed({ overlays.onboarding.show() }, 700)
+        TodoReminderCenter.sync(context)   // the alarm is set again at every start, and anything missed is said now
+        // The first page is opened first and loads on its own; the guide comes after it and never in its place. A launch that carries a link shows the link.
+        val link = launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK } == true
+        ui.postDelayed({ overlays.launch(launchHasLink = link) }, 700)
         ui.postDelayed({ c.thumbs.pruneThumbs() }, 3000)
     }
 
@@ -173,11 +184,25 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         return true
     }
 
+    /** A To-Do reminder was tapped: the Start Page of the task's profile, with the To-Do panel open. */
+    fun openTodo(profile: String) {
+        if (c.profiles.isGuest) { signals.toast("Leave the Guest session to open To-Do"); return }   // never end a Guest session by itself
+        closeOverlays()
+        if (profile != c.profiles.activeId && c.profiles.get(profile) != null) c.profileSession.switchProfile(profile)
+        fun start(t: io.github.mackweb.browser.engine.EngineTab) = t.url == UrlPolicy.BLANK && !t.isPrivate
+        val open = model.current?.takeIf(::start) ?: model.tabs.firstOrNull(::start)
+        if (open != null) tabs.select(open) else tabs.openTab(null)
+        model.current?.takeIf(::start)?.let { c.newTab.openTodo(it) }
+    }
+
     /** Returns true if the back press was consumed (overlay, panel, find bar, page history or tab close). */
     fun handleBack(): Boolean {
+        if (overlays.guide.isOpen) return overlays.closeTop() // the guide's own Back, before anything of the browser beside it
         if (closeOverlays()) return true
+        if (c.newTab.closePanel(model.current)) return true   // a Start Page side panel (Customize, Mack today, projects) closes first
         if (tabs.consumeCapToast()) return true
         val tab = model.current ?: return false
+        if (c.newTab.consumeBack(tab)) return true // a panel or sheet of the Material You Start Page closes first
         if (tab.canGoBack) { c.pageActions.navigate { it.goBack() }; return true }
         if (model.size > 1) { tabs.closeTab(tab); return true }
         return false
@@ -185,6 +210,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun handleKey(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
+        // While the setup guide is open the keyboard belongs to it (Escape, Alt+Left, Enter); Tab and the arrows move its focus, and no browser shortcut fires behind it.
+        if (overlays.guide.isOpen) return overlays.guide.onKey(event)
         val tab = model.current
         return when (ShortcutMap.resolve(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed) ?: return false) {
             Command.ESCAPE -> closeOverlays()
@@ -197,11 +224,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             Command.REOPEN_TAB -> { tabs.reopenClosed(); true }
             Command.DUPLICATE_TAB -> { tab?.let { tabs.duplicate(it) }; true }
             Command.PIN_TAB -> { tab?.let { tabs.togglePin(it) }; true }
+            Command.MOVE_TAB_BACK -> { tab?.let { tabs.move(it, -1) }; true }
+            Command.MOVE_TAB_FORWARD -> { tab?.let { tabs.move(it, 1) }; true }
             Command.MUTE_TAB -> { tab?.let { tabs.toggleMute(it) }; true }
-            Command.CONTEXT_MENU -> { tab?.requestContextMenuAtLastPoint(); true }
+            Command.CONTEXT_MENU -> { if (!c.tabBar.menuForFocus()) tab?.requestContextMenuAtLastPoint(); true }
             Command.NEW_PRIVATE_TAB -> { tabs.openTab(null, private = true); true }
             Command.SHIELDS -> { c.sitePanels.showShields(); true }
-            Command.TAB_SWITCHER -> { toggleSwitcher(); true }
+            Command.TAB_SWITCHER -> { if (!c.tabBar.focusSearch()) toggleSwitcher(); true } // side tabs: "Search tabs"; top strip and phone: the tab grid
+            Command.TAB_LAYOUT -> { toggleTabLayout(); true }
+            Command.TAB_PANEL -> { c.tabBar.togglePanel(); true }
+            Command.FOCUS_NEXT_REGION -> { focusRegion(1); true }
+            Command.FOCUS_PREVIOUS_REGION -> { focusRegion(-1); true }
             Command.SIDEBAR -> { toggleSidebar(); true }
             Command.SPLIT_VIEW -> { toggleSplit(); true }
             Command.CLOSE_TAB -> { tab?.let { tabs.closeTab(it) }; true }
@@ -242,7 +275,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private fun hasHardwareKeyboard() = context.resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS
 
+    /** What Android allows reminders to do, as last seen: the user may have changed it in Android's settings. */
+    private var reminderAccess: Pair<Boolean, Boolean>? = null
+    private fun resumeReminders() {
+        TodoReminderCenter.sync(context)
+        val now = TodoReminderCenter.blocked(context) to TodoReminderCenter.exactAllowed(context)
+        if (reminderAccess != null && reminderAccess != now) { overlays.settings.refresh(); c.newTab.pushAll(model.tabs) }
+        reminderAccess = now
+    }
+
     fun onResume() {
+        post { resumeReminders() }
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
@@ -277,6 +320,37 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Frees the WebView of every background tab (called on low memory). They wake when selected. */
     fun sleepBackgroundTabs(): Int = tabs.sleepBackground(c.share.sharingTab).also { if (it > 0) Log.i(TAG, "slept $it background tabs") }
 
+    // ---- the setup guide beside the live browser ----
+
+    private var guideReserve = 0
+    private val basePadding: IntArray? = IntArray(4)
+    /** The window insets set the padding; the guide's panel adds its width at the end edge, so the tabs, the toolbar and the page all sit beside it. */
+    override fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {
+        val base = basePadding ?: return super.setPadding(left, top, right, bottom) // a call from the superclass constructor, before this class has its fields
+        base[0] = left; base[1] = top; base[2] = right; base[3] = bottom
+        val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        super.setPadding(left + (if (rtl) guideReserve else 0), top, right + (if (rtl) 0 else guideReserve), bottom)
+    }
+    /** The layout itself (phone or desktop, side tabs or not) is still decided from the whole window, so nothing flips while the guide is open. */
+    private fun setGuideReserve(px: Int) {
+        if (px == guideReserve) return
+        guideReserve = px; basePadding?.let { setPadding(it[0], it[1], it[2], it[3]) }
+        post { applyLayout() }
+    }
+    /** While the guide is open the browser takes no keyboard focus and the screen reader does not wander into it. */
+    private fun blockForGuide(on: Boolean) {
+        descendantFocusability = if (on) FOCUS_BLOCK_DESCENDANTS else FOCUS_BEFORE_DESCENDANTS
+        importantForAccessibility = if (on) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        if (on) { c.omnibox.dismissEdit(); hideTransients(); clearFocus() }
+    }
+    /** "Show me the shield": a ring on the real button. False when the button is not on screen (phone layout, a toolbar with no room for it). */
+    private fun markShield(on: Boolean): Boolean {
+        val b = toolbar.shieldButton
+        if (!on || appliedMode != ChromeMode.DESKTOP || !b.isShown || "shield" in toolbar.hiddenSlots) { b.foreground = null; return false }
+        b.foreground = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(dp(2), style.accent) }
+        return true
+    }
+
     // ---- overlays and back ----
 
     private fun closeOverlays(): Boolean {
@@ -284,8 +358,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (c.omnibox.dismissIfShowing()) return true
         if (customView != null) { hideCustomView(callEngine = true); return true }
         if (chromeFs) { setChromeFullscreen(false); return true }
+        if (c.tabBar.onEscape()) return true // clears the tab filter, then closes the panel over the page, then hands the focus back to the page
         if (overlays.closeTop()) return true
         if (overlays.settings.onBack()) return true
+        if (c.switcher.onEscape()) return true // a row being dragged in the phone's tab list goes back first
         if (c.switcher.isVisible) { c.switcher.hide(); return true }
         if (c.sidebar.isVisible) { c.sidebar.hide(); return true }
         if (c.findBar.isVisible) { c.findBar.close(); return true }
@@ -294,16 +370,32 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
 
     // ---- ShellOps ----
-    override val canSplit get() = layout?.canSplit == true
+    /** Judged on the page area, not the window: a side tab panel takes its width first (and gives way to keep 800 dp while split view is on). */
+    override val canSplit get() = layout?.let { it.canSplitAt(c.tabBar.pageWidthDpForSplit(it)) } == true
+    override val tabsOnSide get() = layoutPrefs.tabLayout.isSide
+    override fun toggleTabLayout() { c.tabBar.togglePosition(); overlays.settings.refresh() }
+
+    /** F6 and Shift+F6: the keyboard focus moves between the address bar, the tab list and the page. */
+    private fun focusRegion(step: Int) {
+        val at = when { c.omnibox.hasFocus -> 0; c.tabBar.hasFocus -> 1; else -> 2 }
+        for (i in 1..3) when ((at + step * i + 6) % 3) {
+            0 -> { c.omnibox.focus(); return }
+            1 -> if (c.tabBar.focusList()) { c.omnibox.blur(); return }
+            else -> if (model.current != null) { c.omnibox.blur(); c.tabBar.closeFloating(); focusPage(); return }
+        }
+    }
     override val splitOn get() = model.split != null
     override fun toggleSplit() = c.split.toggle()
     override fun layoutReadout(): String {
         val st = layout ?: return "No layout yet"
         val hidden = toolbar.hiddenSlots
-        return "window  %.0f x %.0f dp  aspect %.2f  %s\nmulti-window %s  external display %s\npointer %s  keyboard %s  from MackDex %s\nchrome %s  style %s  theme %s  split %s\ntoolbar overflow: %s".format(
+        val t = c.tabBar.decision
+        val tabsNow = if (t.panel) "${t.position.label(layoutDirection == View.LAYOUT_DIRECTION_RTL).lowercase()} side, ${t.mode.label.lowercase()}, ${t.panelWidthDp} dp" else if (t.strip) "top strip" else "phone switcher"
+        return "window  %.0f x %.0f dp  aspect %.2f  %s\nmulti-window %s  external display %s\npointer %s  keyboard %s  from MackDex %s\nchrome %s  style %s  theme %s  split %s\ntabs %s  page %d dp%s\ntoolbar overflow: %s".format(
             st.widthDp, st.heightDp, st.aspect, if (st.isPortrait) "portrait" else "landscape", st.multiWindow, st.externalDisplay,
             st.hasPointer, st.hasKeyboard, st.fromMackDex, st.mode, theme.layout.name, if (theme.dark) "dark" else "light",
-            if (st.canSplit) "possible" else "no room", if (hidden.isEmpty()) "none" else hidden.joinToString())
+            if (canSplit) "possible" else "no room", tabsNow, t.pageWidthDp, if (t.overridden) "  (saved choice: ${layoutPrefs.tabLayout.label().lowercase()}, ${layoutPrefs.tabPanelMode.label.lowercase()})" else "",
+            if (hidden.isEmpty()) "none" else hidden.joinToString())
     }
     override fun showPanel(id: String) {
         c.switcher.hide()
@@ -321,7 +413,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         customHost.addView(pipButton, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { topMargin = dp(56); marginEnd = dp(16) })
         customHost.isVisible = true
         c.media.setFullscreenVideo(true)
-        strip.scroll.isVisible = false; toolbar.bar.isVisible = false; c.findBar.view.isVisible = false
+        c.tabBar.setCovered(true) // the strip and the side panel: a video owns the whole window, not just the page area beside a panel
+        toolbar.bar.isVisible = false; c.findBar.view.isVisible = false
         updateBookmarksBar(false) // full-screen video owns the whole window: no bookmarks bar either
         host.setFullscreen(true)
         fullscreenDone = onHidden
@@ -333,7 +426,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         customView = null
         c.media.setFullscreenVideo(false)
         customHost.isVisible = false
-        strip.scroll.isVisible = layout?.mode == ChromeMode.DESKTOP && !layoutPrefs.verticalTabs && !chromeFs; toolbar.bar.isVisible = !chromeFs
+        toolbar.bar.isVisible = !chromeFs
+        layout?.let { applyTabBar(it) }; refreshStrip() // the tabs come back exactly as they were
         host.setFullscreen(false)
         refreshToolbar(false)
         val done = fullscreenDone; fullscreenDone = null
@@ -348,7 +442,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         applyLayout()
     }
 
-    private val strip get() = c.strip
+    /** The one call that shows or hides the tabs: nothing else in this class touches the strip's or the panel's visibility. */
+    private fun applyTabBar(st: LayoutState) = c.tabBar.apply(st, split = model.split != null, cover = chromeFs || customView != null)
 
     // ---- ToolbarActions ----
     override fun back() { c.pageActions.navigate { it.goBack() } }
@@ -367,7 +462,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         e.requestFocus()
         post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }
     }
-    override fun toggleSwitcher() { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } }
+    override fun toggleSwitcher() {
+        // Auto-hide: the toolbar's tab-count button shows the side panel over the page instead of the tab grid.
+        if (appliedMode == ChromeMode.DESKTOP && c.tabBar.autoHidden) { c.omnibox.dismissEdit(); c.tabBar.toggleFloating(); return }
+        c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() }
+    }
     override fun toggleSidebar() { c.switcher.hide(); c.sidebar.toggle() }
     override fun about() { overlays.openAbout() }
     override fun downloads() { c.dlFlyout.toggle() }
@@ -414,12 +513,14 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun closingAll() { overlays.closeAll(); closeOverlays() }
     override fun selected(tab: EngineTab) {
         if (c.findBar.isVisible) c.findBar.close()
-        c.switcher.hide()
+        c.switcher.hide(); c.tabBar.closeFloating() // choosing a tab closes the panel that was open over the page
         refreshStrip(); refreshToolbar(true)
         // An empty tab that is not loading anything gets the address bar; otherwise the page gets the keyboard.
         // Without a physical keyboard focusing the bar would raise the soft keyboard (notably when the app comes back to the front): it opens only when the user taps the bar.
-        if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id) && hasHardwareKeyboard()) c.omnibox.focus()
+        if (overlays.guide.isOpen) c.omnibox.blur() // the guide keeps the keyboard until it closes
+        else if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id) && hasHardwareKeyboard()) c.omnibox.focus()
         else { c.omnibox.blur(); tab.view.requestFocus() }
+        if (tab.url == UrlPolicy.BLANK) post { overlays.offerWhatsNew() } // unseen "New in this update" notes wait for a Start Page
     }
 
     // ---- ProfileListener ----
@@ -483,15 +584,16 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun refreshStrip() {
         sessionSaver.touch()
         toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
-        c.strip.clear(); c.verticalTabs.clear()
-        if (layoutPrefs.verticalTabs && appliedMode == ChromeMode.DESKTOP) c.verticalTabs.render() else c.strip.render(width)
+        c.tabBar.render(width); c.switcher.tabsChanged() // the phone's tab list is open: it follows the change too
+        // Split view opened or closed: the page now has to keep 800 dp instead of 600 (or the reverse), so the tab panel is laid out again.
+        if ((model.split != null) != appliedSplit && layout != null) post { applyLayout() }
     }
 
     /** Re-skins every piece after a theme or layout change. */
     private fun restyleAll() {
         val k = kit
         c.pages.setBackgroundColor(style.pageBg); body.setBackgroundColor(style.pageBg)
-        toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle()
+        toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle(); c.tabBar.restyle()
         model.tabs.forEach { it.setDarkTheme(theme.dark) }
         // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
         if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html()) }
@@ -502,6 +604,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private var lastDark: Boolean? = null
+    private var lastTabs: io.github.mackweb.browser.engine.TabLayoutPolicy.Decision? = null
+    private var appliedSplit = false
 
     private fun applyStyleViews() {
         c.omnibox.applyBackground()
@@ -512,7 +616,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private fun applyStripColour(priv: Boolean) {
         val bg = if (priv) style.privateStripBg else style.stripBg
-        setBackgroundColor(bg); c.strip.scroll.setBackgroundColor(bg); c.verticalTabs.scroll.setBackgroundColor(bg)
+        setBackgroundColor(bg); c.tabBar.setStripColour(bg)
     }
 
     // ---- responsive layout ----
@@ -525,7 +629,14 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         override fun onInputDeviceRemoved(deviceId: Int) { post { applyLayout() } }
         override fun onInputDeviceChanged(deviceId: Int) { post { applyLayout() } }
     }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); (context.getSystemService(Context.INPUT_SERVICE) as InputManager).registerInputDeviceListener(inputListener, ui) }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // The guide and the "New in this update" card live in a layer of their own, above the whole chrome, in the same window.
+        val top = overlays.topLayer
+        if (top.parent == null) (parent as? android.view.ViewGroup)?.let { p -> post { if (top.parent == null) { p.addView(top, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)); top.requestApplyInsets() } } }
+        attachInput()
+    }
+    private fun attachInput() { (context.getSystemService(Context.INPUT_SERVICE) as InputManager).registerInputDeviceListener(inputListener, ui) }
     override fun onDetachedFromWindow() { c.orientation.stop(); (context.getSystemService(Context.INPUT_SERVICE) as InputManager).unregisterInputDeviceListener(inputListener); super.onDetachedFromWindow() }
 
     override fun applyLayout() {
@@ -551,7 +662,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             val last = c.prefs.getLong(PrefKeys.LAST_MACKDEX_LAUNCH_MS, 0L)
             val installed = runCatching { context.packageManager.getPackageInfo("io.github.mackdex", 0); true }.getOrDefault(false)
             val px = context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, st.mode == ChromeMode.TOUCH, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE))
+            // The dock floats over the bottom edge in the desktop layout too (seen on a tablet: it covered the guide's Back button and the
+            // "New in this update" card's buttons), so the guide and the card get the same clearance the side tab panel's footer gets.
+            val floatPx = if (st.mode == ChromeMode.DESKTOP) context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, true, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE)) else px
+            overlays.guide.extraBottomPx = floatPx; overlays.cardExtraBottomPx = floatPx + if (st.mode == ChromeMode.TOUCH) dp(64) else 0 // the guide's buttons and the card clear the dock (and the phone's bottom bar)
             navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px; c.switcher.mobile?.extraBottomPx = if (st.mode == ChromeMode.TOUCH) px else 0
+            // The side tab panel's footer (New tab, the handle) gets the same clearance in the desktop layout, where the dock floats over the same edge.
+            c.tabBar.setExtraBottom(if (st.mode == ChromeMode.DESKTOP) context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, true, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE)) else 0)
             toolbar.setExtraBottom(if (st.mode == ChromeMode.TOUCH && !barTop) px else 0)
         }
         (context as? android.app.Activity)?.window?.let { w ->
@@ -559,25 +676,26 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             if (layoutPrefs.hideSystemBars) { ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; ctl.hide(WindowInsetsCompat.Type.systemBars()) }
             else ctl.show(WindowInsetsCompat.Type.systemBars())
         }
-        if (model.split != null && !st.canSplit) model.split = null
+        if (model.split != null && !st.canSplitAt(c.tabBar.pageWidthDpForSplit(st))) model.split = null
+        val tabsNow = applyTabBar(st); appliedSplit = model.split != null
+        // The window's answer to the saved tab layout changed (resized, split, rotated): Settings and the Start Pages' Customize panels say what is shown now.
+        if (tabsNow != lastTabs) { val first = lastTabs == null; lastTabs = tabsNow; if (!first) { overlays.settings.refresh(); c.newTab.pushAll(model.tabs) } }
+        toolbar.tabPanelHidden = c.tabBar.autoHidden
         toolbar.budget(toolbar.bar.width.takeIf { it > 0 } ?: (width - paddingLeft - paddingRight), st.mode == ChromeMode.TOUCH, split)
         applyStyleViews()
-        c.verticalTabs.lastState = st
-        val vw = c.verticalTabs.widthPx(st)
-        (c.verticalTabs.scroll.layoutParams as LayoutParams).width = vw
-        c.verticalTabs.scroll.isVisible = vw > 0 && !chromeFs
-        c.strip.scroll.isVisible = st.mode == ChromeMode.DESKTOP && !layoutPrefs.verticalTabs && !chromeFs
-        (c.sidebar.root.layoutParams as FrameLayout.LayoutParams).width = if (st.widthDp < 360f * 1.5f) FrameLayout.LayoutParams.MATCH_PARENT else dp(360)
+        // The library sidebar (Bookmarks, History, Downloads) opens on the edge opposite the tabs, so the two never stack on one edge.
+        (c.sidebar.root.layoutParams as FrameLayout.LayoutParams).let { lp -> lp.width = if (st.widthDp < 360f * 1.5f) FrameLayout.LayoutParams.MATCH_PARENT else dp(360); lp.gravity = if (tabsNow.libraryAtStart) Gravity.START else Gravity.END }
         bodyRow.requestLayout(); c.sidebar.root.requestLayout()
         refreshStrip(); c.split.layout(); refreshToolbar(false)
         if (c.media.state.inPip) hidePipChrome()
         updateBookmarksBar(false)
-        if (customView != null) { strip.scroll.isVisible = false; toolbar.bar.isVisible = false; navBar.bar.isVisible = false; c.findBar.view.isVisible = false } // full-screen video owns the window
+        if (customView != null) { toolbar.bar.isVisible = false; navBar.bar.isVisible = false; c.findBar.view.isVisible = false } // full-screen video owns the window (the tabs are already covered by applyTabBar)
+        overlays.guide.layoutChanged() // phone and desktop layout swapped, or the window changed: the guide's steps and form follow
     }
 
     // ---- Picture-in-Picture: only the video is left, then the chrome comes back ----
     private val pipSaved = HashMap<View, Int>()
-    private val pipChromeViews get() = listOf(c.strip.scroll, toolbar.bar, c.verticalTabs.scroll, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton) + overlays.views.map { it.first }
+    private val pipChromeViews get() = c.tabBar.views + listOf(toolbar.bar, c.sidebar.root, c.switcher.root, c.findBar.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton, overlays.topLayer) + overlays.views.map { it.first }
 
     private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
 
@@ -588,7 +706,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     /** Where the page area starts, measured from the top of this view: the floating pills sit just below it. */
-    fun pageTopPx(): Int = bodyRow.top
+    fun pageTopPx(): Int = c.tabBar.frame.top
 
     /** Activity.onUserLeaveHint. */
     fun onUserLeaveHint() = c.media.onUserLeaveHint()
@@ -609,17 +727,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         removeAllViews()
         val mp = LayoutParams.MATCH_PARENT
         if (mode == ChromeMode.DESKTOP) {
-            addView(c.strip.scroll, LayoutParams(mp, dp(style.tabHeightDp + style.tabBottomGapDp + 6)))
+            addView(c.tabBar.strip.scroll, LayoutParams(mp, dp(style.tabHeightDp + style.tabBottomGapDp + 6)))
             addView(toolbar.bar, LayoutParams(mp, dp(52)))
             addView(c.bookmarksBar.view, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
             addView(c.findBar.view, LayoutParams(mp, dp(44)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
-            addView(bodyRow, LayoutParams(mp, 0, 1f))
+            addView(c.tabBar.frame, LayoutParams(mp, 0, 1f))
         } else {
             if (toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
             addView(c.findBar.view, LayoutParams(mp, dp(44)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
-            addView(bodyRow, LayoutParams(mp, 0, 1f))
+            addView(c.tabBar.frame, LayoutParams(mp, 0, 1f))
             if (splitLayout) addView(navBar.bar, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
             else if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52) + toolbar.extraBottom))
         }

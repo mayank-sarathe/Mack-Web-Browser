@@ -61,16 +61,15 @@ any third party. Passwords, history, cookies and downloads are never synced. You
 
 ## Screen sharing (optional, asked every time)
 
-A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Frames then come
-either from the MackDex app on your device (only if you turned on "Let Mack share the screen" there and both apps are
-signed with the same key), or from Android's own screen-capture prompt, which you must accept. Frames go only to the page you
+A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Then
+Android shows its own screen-capture prompt, which you must accept. You choose one app or the entire screen; the entire screen includes notifications. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 
 ## Privacy stats on the Start Page
 The Start Page shows how many trackers and ads Shields blocked, with an estimate of the data and time saved. These counters are kept per profile in the browser's private storage on your device. They are never sent anywhere, and clearing the profile's data resets them.
 
-## Material You Start Page (optional)
-The optional Material You Start Page runs entirely from files bundled in the app. Its original weather, location lookup, proxy, stock
+## Material Mack Start Page (optional)
+The optional Material Mack Start Page runs entirely from files bundled in the app. Its original weather, location lookup, proxy, stock
 wallpaper and Google Fonts requests were removed, so it contacts no server of its own (`api.weatherapi.com`, `ipinfo.io`,
 `mynt-proxy.rhythmcorehq.com`, `picsum.photos` and `fonts.googleapis.com` are never called). Its Shields counters, the To-Do list,
 wallpaper and settings stay in the page's local storage on your device. The **MDX IPC** / **Local** chip is a local check of whether the

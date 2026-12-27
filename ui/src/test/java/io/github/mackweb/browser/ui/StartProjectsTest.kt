@@ -15,10 +15,12 @@ class StartProjectsTest {
     private val about = File(src + "AboutPage.kt").readText()
     private val section = home.substring(home.indexOf("<section class=\"pwrap\""), home.indexOf("</section>", home.indexOf("<section class=\"pwrap\"")))
 
-    @Test fun showcaseSitsBelowFavoritesAndIsDrawnFromTheListNotWrittenIntoThePage() {
-        assertTrue(home.indexOf("id=\"pcard\"") > home.indexOf("id=\"fav\""))
+    @Test fun showcaseLivesInItsOwnPanelBehindTheCornerLinkAndIsDrawnFromTheListNotWrittenIntoThePage() {
+        // "Open Sky": the showcase left the canvas; the corner pill (and the phone's link row) open it as a side panel
+        assertTrue(home.indexOf("id=\"pcard\"") > home.indexOf("<aside id=\"pside\""))
+        assertTrue(home.contains("id=\"proj\" class=\"corner plate\"") && home.contains("${'$'}('proj').onclick=function(){ if(!toBand('b-proj')) openPanel('proj') }"))   // the band while the page scrolls, the panel when it does not
         assertTrue(section.contains("id=\"plist\"") && home.contains("projectsDraw(n.projectList)"))
-        assertFalse("no project link is hard-coded in the page any more", section.contains("href="))
+        assertFalse("no project link is hard-coded in the page any more", section.contains("href=\"http") || section.contains("<a "))
     }
     @Test fun listTextGoesInAsTextAndLinksAreCheckedAgainInThePage() {
         val draw = home.substring(home.indexOf("function projectsDraw"), home.indexOf("Array.prototype.forEach.call(document.querySelectorAll('#pcard [data-page]')"))
@@ -28,7 +30,14 @@ class StartProjectsTest {
     @Test fun theArtIsBundledSoNothingButTheListIsEverFetched() {
         assertFalse(section.contains("<img")); assertFalse(section.contains("url(http")); assertFalse(section.contains("src=\"http"))
         assertTrue(section.contains("<template id=\"art-mackdex\">") && section.contains("id=\"artMackdex\"") && section.contains("<template id=\"art-visionpath\">"))
-        assertTrue(about.contains("\"mackdex\" -> R.drawable.proj_mackdex") && about.contains("\"visionpath\" -> R.drawable.proj_visionpath"))
+        for (a in listOf("mackdex", "mack", "vantage", "visionpath")) {
+            assertTrue(a, about.contains("\"$a\" -> R.drawable.proj_$a") && section.contains("<template id=\"art-$a\">") && my.contains("$a: \"images/proj_$a.webp\""))
+        }
+    }
+    @Test fun thisBrowserIsNeverOfferedAsSomethingToGet() {
+        assertTrue(File(src + "NewTabController.kt").readText().contains(".put(\"installed\", p.installed)"))
+        assertEquals("band and detail view: no primary button for it", 2, Regex.escape("(i||p.installed)?'sec':'pri'").toRegex().findAll(home).count())
+        assertTrue(my.contains("(i || p.installed) ? \"sec\" : \"pri\""))
     }
     @Test fun learnMoreOpensASidebarOnThePageBuiltFromTextOnly() {
         assertTrue(home.contains("<aside id=\"pside\" role=\"dialog\""))
@@ -36,8 +45,8 @@ class StartProjectsTest {
         assertFalse("never innerHTML for list content", side.contains("innerHTML"))
         assertTrue(side.contains("if(!PJ_OK.test(l.url)) return"))                       // links are checked here too
         assertTrue(side.contains("'Other projects'") && side.contains("e.key==='Escape'"))
-        assertTrue(home.contains("document.getElementById('scrim').onclick=function(){drawer(false); pside(null)}"))
-        assertTrue(":root.m #pside is a sheet from the bottom on a phone", home.contains(":root.m #pside{top:auto;left:0;right:0;bottom:0;width:100%"))
+        assertTrue(home.contains("${'$'}('scrim').onclick=function(){ closePanel() }"))                 // a tap outside closes whichever panel is open
+        assertTrue("a panel is a sheet from the bottom on a phone", home.contains(":root[data-form=phone] .panel{top:auto;left:0;right:0;bottom:0;width:100%"))
     }
     @Test fun theDeveloperStripShowsTheReadmePhotoInlined() {
         assertTrue(section.contains("<div class=\"pdev\">{{devphoto}}"))
@@ -76,32 +85,33 @@ class StartProjectsTest {
         assertTrue(about.contains("PROJECTS(\"Projects\")") && about.contains("Tab.PROJECTS -> projects(c)"))
         assertTrue(File(src + "InternalPageViews.kt").readText().contains("AboutPage.Tab.entries.firstOrNull { it.name.equals(section, true) }"))
     }
-    @Test fun materialYouGetsOneQuietButtonBesideToDoAndASlotOnThePhoneBar() {
-        assertTrue(my.contains("b.id = \"mdxProjects\"") && my.contains("mdx-util-proj"))
-        assertTrue(myCss.contains(".mdxProjectsCont") && myCss.contains("inset-inline-start: calc(var(--gap) + 52px)"))
+    @Test fun materialYouGetsOneLabelledButtonBesideToDoOnTabletsAndPhones() {
+        assertTrue(my.contains("[\"projects\", \"Projects\", \"tl2\", \"l\"]") && myCss.contains(".mdx-cb[data-pos=\"tl2\"] { left: 82px; top: 14px; }"))
+        assertTrue("the button carries the real logo", my.contains("if (c[0] === \"projects\") o.appendChild(logoImg());"))
     }
-    @Test fun onMaterialYouTheButtonOpensASidebarFromTheLeftNotAnotherPage() {
-        assertTrue(my.contains("var go = function () { projSide(!projSide.open); };"))
-        assertTrue(my.contains("closeAll(null); projSide(!projSide.open);"))                       // the phone bar's Projects slot too
-        assertFalse("the rocket no longer leaves the Start Page", my.contains("send(\"page:about:projects\")"))
-        assertTrue(myCss.contains("#mdxProjSide { position: fixed; top: 0; bottom: 0; inset-inline-start: 0;") && myCss.contains("transform: translateX(-105%)"))
-        assertTrue("a sheet above the tool bar on a phone", myCss.contains("#mdxProjSide { top: auto; bottom: var(--mdx-util-h, 56px); width: 100%;"))
-        assertTrue("the drawing keeps its colours under the Dark invert filter", myCss.contains("html.mdx-inv .mdx-pj-art { filter: invert(1) hue-rotate(180deg);"))
+    @Test fun onMaterialYouTheButtonOpensAPanelFromTheLeftNotAnotherPage() {
+        assertTrue(my.contains("projects: { title: \"Projects\", side: \"l\", sib: LEFT,"))
+        assertTrue(my.contains("b.addEventListener(\"click\", function (ev) { ev.stopPropagation(); openPanel(c[0], b); });"))
+        assertFalse("the button no longer leaves the Start Page", my.contains("send(\"page:about:projects\")"))
+        assertTrue(myCss.contains("#mdxPanel[data-side=\"l\"] { left: 12px; transform: translateX(calc(-100% - 24px)); }"))
+        assertTrue("a sheet from the bottom on a phone", myCss.contains("html.mdx-phone #mdxPanel, html.mdx-phone #mdxPanel[data-side] { left: 0; right: 0; top: auto; bottom: 0;"))
+        assertTrue("the drawing keeps its colours under the Dark invert filter", myCss.contains("html.mdx-inv :is(.mdx-logo, .mdx-ico img, .mdx-eng img, .mdx-pj-art,"))
     }
-    @Test fun theMaterialYouSidebarIsBuiltFromTextAndChecksLinks() {
-        val side = my.substring(my.indexOf("function projSide(on)"), my.indexOf("var PROJ_ICO"))
+    @Test fun theMaterialYouPanelIsBuiltFromTextAndChecksLinks() {
+        val side = my.substring(my.indexOf("function renderProjects(s)"), my.indexOf("// PROJECTS-END"))
         assertFalse("never innerHTML for list content", side.contains("innerHTML"))
         assertTrue(side.contains("if (!PJ_OK.test(l.url)) return") && my.contains("github\\.com\\/mayank-sarathe"))
-        assertTrue(side.contains("e.key === \"Escape\"") && side.contains("scrim.addEventListener(\"click\""))
+        assertTrue(side.contains("\"Mayank Sarathe\"") && side.contains("\"Developer of Mack\"") && side.contains("send(\"page:about:support\")") && side.contains("send(\"page:about\")"))
+        assertTrue(my.contains("ev.key === \"Escape\"") && my.contains("scrim.addEventListener(\"click\""))
         assertTrue(my.contains("PJL = s.projectList || []") && File(src + "MyState.kt").readText().contains(".put(\"projectList\", newtab.optJSONArray(\"projectList\") ?: JSONArray())"))
         // the drawings are bundled next to the page, and are the same files the app's Projects tab uses
-        for (n in listOf("proj_mackdex.webp", "proj_visionpath.webp"))
+        for (n in listOf("proj_mackdex.webp", "proj_mack.webp", "proj_vantage.webp", "proj_visionpath.webp"))
             assertArrayEquals(File("src/main/res/drawable-nodpi/$n").readBytes(), File("src/main/assets/material-you/images/$n").readBytes())
     }
     @Test fun oneSwitchHidesItOnBothPagesAndTheChoiceIsStoredOnByDefault() {
-        assertTrue(home.contains("id=\"jtog\"") && home.contains("'projects:'+(on?'hide':'show')") && home.contains("projects(n.projects)"))
-        assertTrue(my.contains("send(\"projects:\" + (this.checked ? \"show\" : \"hide\"))") && my.contains("s.projects === false"))
-        assertTrue(myCss.contains("body.mdx-no-projects .mdxProjectsCont"))
+        assertTrue(home.contains("id=\"sw-proj\"") && home.contains("'projects:'+(on?'hide':'show')") && home.contains("projects(n.projects)"))
+        assertTrue(my.contains("show(\"projects\", on)") && my.contains("s.projects === false"))
+        assertTrue("the switch removes the button, the panel and the switcher entry", my.contains("if (id === \"projects\") return !(state && state.projects === false);") && my.contains("sibs = (d.sib || []).filter(offered)"))
         assertEquals("start_projects", PrefKeys.START_PROJECTS)
         assertTrue(File(src + "LayoutPrefs.kt").readText().contains("prefs.getBoolean(PrefKeys.START_PROJECTS, true)"))
         val controller = File(src + "NewTabController.kt").readText()

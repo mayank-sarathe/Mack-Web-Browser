@@ -35,8 +35,20 @@ class MediaController(private val model: TabsModel, private val host: BrowserHos
         return host.enterPictureInPicture(width, height).also { if (!it) signals.toast("Picture-in-picture is not available") }
     }
 
+    /**
+     * While the whole screen is shared a floating window would be in the picture, so none opens. While a single other app
+     * is shared, Android captures only that app, so the meeting floats for the user and viewers never see it.
+     */
+    var sharingScreen: () -> Boolean = { false }
+    var sharingOneApp: () -> Boolean = { false }
+
+    fun floatOverSharedApp() { host.enterPictureInPicture(width, height) }
+
     /** Activity.onUserLeaveHint: Home or app switch while a video plays. */
-    fun onUserLeaveHint() { if (state.shouldAutoEnter || (state.fullscreenVideo && state.videoPlaying)) host.enterPictureInPicture(width, height) }
+    fun onUserLeaveHint() {
+        val float = if (sharingScreen()) sharingOneApp() else state.shouldAutoEnter || (state.fullscreenVideo && state.videoPlaying)
+        if (float) host.enterPictureInPicture(width, height)
+    }
 
     fun onPipChanged(on: Boolean) {
         state.onPipChanged(on)

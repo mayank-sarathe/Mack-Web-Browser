@@ -116,6 +116,19 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     var barOnTop = false
         set(v) { field = v; bar.background = style.toolbar(bar, hairlineOnTop = touchChrome && !v) }
     private var lastWidth = -1
+    /**
+     * Desktop chrome with the side tab panel on Auto-hide: the tab-count button is shown, at the start of the bar, and opens the panel
+     * over the page. It goes back to its usual place (and to the phone layout's rule) when the panel is no longer hidden.
+     */
+    var tabPanelHidden = false
+        set(v) {
+            if (field == v) return
+            field = v
+            (tabsButton.parent as? ViewGroup)?.removeView(tabsButton)
+            bar.addView(tabsButton, if (v) 0 else bar.indexOfChild(sidebarButton))
+            tabsButton.contentDescription = if (v) "Show tabs" else "Tabs"; tabsButton.tooltipText = if (v) "Show tabs (Ctrl+Alt+B)" else null
+            lastWidth = -1
+        }
     /** The location pin belongs to map pages only; when this flips the toolbar budget is recomputed. */
     private var coordsVisible = false
 
@@ -138,7 +151,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     init {
         slots = listOf(
             Slot("desktop", modeSwitch) { true }, // first: the top-right switch must stay reachable at any width
-            Slot("tabs", tabsButton) { touchChrome && !split },
+            Slot("tabs", tabsButton) { (touchChrome && !split) || tabPanelHidden },
             Slot("reload", reload) { !touchChrome }, Slot("back", back) { !touchChrome },
             Slot("shield", shieldWrap) { !touchChrome }, Slot("star", omnibox.star) { !touchChrome }, Slot("coords", coordButton) { coordsVisible && !touchChrome },
             Slot("downloads", downloadsButton) { !touchChrome }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
@@ -232,7 +245,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
         } else {
             // Desktop: the pin, the star and Shields all sit inside the right end of the pill, in that order.
-            bar.addView(reload, 2)
+            bar.addView(reload, bar.indexOfChild(forward) + 1) // after Forward wherever that is: the tab-count button may sit at the start of the bar
             wrap.addView(coordButton, wrap.indexOfChild(omnibox.star), LayoutParams(dp(36), dp(40)))
             wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
             omnibox.star.isVisible = true

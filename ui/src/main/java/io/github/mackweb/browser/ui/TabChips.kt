@@ -49,9 +49,15 @@ interface TabActions {
     fun showInSplit(tab: EngineTab)
     /** Opens About & Support (the heart at the start of the tab strip). */
     fun about()
+    /** Moves a tab one place: -1 is up in the side panel and towards the start in the strip. */
+    fun move(tab: EngineTab, step: Int)
+    /** A dragged tab was dropped on entry [over] of [entries] (its later half when [after]). False when that changes nothing. */
+    fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean
+    /** The tab layout menu (top, left, right; expanded, compact, auto-hide), opened from the empty strip, the panel background or its gear. */
+    fun layoutMenu(anchor: View)
 }
 
-/** Draws the pieces a tab strip is made of (tab chips, group headers, the group picker) and their menus. Shared by the horizontal and vertical strips. */
+/** Draws the pieces the top tab strip is made of (tab chips, group headers, the workspace picker) and the tab and group menus, which the side panel ([TabPanelView]) shares. */
 class TabChips(private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val actions: TabActions) {
     private val kit get() = theme.kit
     private val style get() = theme.style
@@ -86,21 +92,34 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             clipToOutline = true
             layoutParams = LayoutParams(size, size)
         }
+        // The Start Page is Mack's own page: its tab carries the real Mack logo (transparent background), never a drawn mark or a letter.
+        if (tab.url == UrlPolicy.BLANK) return ImageView(context).apply {
+            setImageResource(R.drawable.brand_logo_clear); scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LayoutParams(size, size)
+        }
         val host = hostOf(tab.url) ?: ""
         return TextView(context).apply {
-            text = if (tab.url == UrlPolicy.BLANK) "\u2726" else host.removePrefix("www.").take(1).uppercase().ifEmpty { "?" }
+            text = host.removePrefix("www.").take(1).uppercase().ifEmpty { "?" }
             gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = sizeDp * 0.45f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            background = GradientDrawable().apply { cornerRadius = size * 0.28f; setColor(if (tab.url == UrlPolicy.BLANK) kit.accent else iconColor(host)) }
+            background = GradientDrawable().apply { cornerRadius = size * 0.28f; setColor(iconColor(host)) }
             layoutParams = LayoutParams(size, size)
         }
     }
 
     fun tabLabel(tab: EngineTab): String =
         (if (tab.isPrivate) "\uD83D\uDD76 " else "") + (if (tab.isSleeping) "\uD83D\uDCA4 " else "") +
-            tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) "New tab" else tab.url }
+            tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
 
-    fun tabChip(tab: EngineTab, vertical: Boolean, widthPx: Int = 0, collapsed: Boolean = false): View {
+    /** The title alone, without the emoji marks of [tabLabel]: the side panel shows private and sleeping as icons. */
+    fun tabTitle(tab: EngineTab): String = tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
+
+    /** A mouse middle-click on [v] closes [tab], as in every desktop browser. Pinned tabs are spared: they have no close button either. */
+    fun closeOnMiddleClick(v: View, tab: EngineTab) = v.setOnGenericMotionListener { _, e ->
+        if (e.actionMasked == android.view.MotionEvent.ACTION_BUTTON_PRESS && e.actionButton == android.view.MotionEvent.BUTTON_TERTIARY && !model.isPinned(tab)) { closeTab(tab); true } else false
+    }
+
+    fun tabChip(tab: EngineTab, widthPx: Int): View {
         val selected = tab === current || tab === splitTab
         val label = TextView(context).apply {
             text = tabLabel(tab)
@@ -124,17 +143,16 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         val grp = tgroups.get(tgroups.groupOf(tab.id))
         return object : LinearLayout(context) {
             private val bar = Paint().apply { color = grp?.let { tgroups.color(it) } ?: 0 }
-            override fun dispatchDraw(c: Canvas) { super.dispatchDraw(c); if (grp != null) { if (vertical) c.drawRect(0f, dp(4).toFloat(), dp(3).toFloat(), height - dp(4).toFloat(), bar) else c.drawRect(dp(6).toFloat(), height - dp(3).toFloat(), width - dp(6).toFloat(), height.toFloat(), bar) } }
+            override fun dispatchDraw(c: Canvas) { super.dispatchDraw(c); if (grp != null) c.drawRect(dp(6).toFloat(), height - dp(3).toFloat(), width - dp(6).toFloat(), height.toFloat(), bar) }
         }.apply {
             tag = tab; setWillNotDraw(false)
-            gravity = Gravity.CENTER_VERTICAL; setPadding(dp((if (vertical && collapsed) 14 else 12) + (if (vertical) 0 else style.tabContentInsetDp())), 0, dp(2 + (if (vertical) 0 else style.tabContentInsetDp())), 0)
+            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12 + style.tabContentInsetDp()), 0, dp(2 + style.tabContentInsetDp()), 0)
             background = style.tab(this, tab === current)
             if (tab === current) elevation = 0f
-            addView(faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = if (pinned || vertical && collapsed) 0 else dp(8) })
-            if (pinned || vertical && collapsed) {
+            addView(faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = if (pinned) 0 else dp(8) })
+            if (pinned) {
                 // Pinned tabs are a favicon-only pill with no close button; a mute badge sits beside the icon when there is one.
                 audio?.let { addView(it, LayoutParams(dp(15), dp(15)).apply { marginStart = dp(3) }) }
-                if (!pinned) addView(dot, LayoutParams(dp(7), dp(7)))
             } else {
                 addView(label, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 audio?.let { addView(it, LayoutParams(dp(18), dp(18)).apply { marginStart = dp(4) }) }
@@ -144,16 +162,22 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             setOnClickListener { select(tab) }
             setOnLongClickListener { tabMenu(tab, this); true }
             setOnContextClickListener { tabMenu(tab, this); true } // mouse right-click
+            closeOnMiddleClick(this, tab)
+            // Nothing is drag-only: TalkBack can move a tab too, and hears which tab is the one in use.
+            androidx.core.view.ViewCompat.addAccessibilityAction(this, "Move tab towards the start") { _, _ -> actions.move(tab, -1); true }
+            androidx.core.view.ViewCompat.addAccessibilityAction(this, "Move tab towards the end") { _, _ -> actions.move(tab, 1); true }
+            androidx.core.view.ViewCompat.setAccessibilityDelegate(this, object : androidx.core.view.AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(h: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) { super.onInitializeAccessibilityNodeInfo(h, info); info.isSelected = selected }
+            })
             if (pinned) { setPadding(dp(11), 0, dp(if (audio != null) 8 else 11), 0); contentDescription = "Pinned tab: ${tabLabel(tab)}" }
-            layoutParams = if (vertical) LayoutParams(LayoutParams.MATCH_PARENT, dp(36)).apply { bottomMargin = dp(style.tabGapDp) }
-                else LayoutParams(widthPx, dp(style.tabHeightDp)).apply { marginEnd = dp(style.tabGapDp); bottomMargin = dp(style.tabBottomGapDp) }
+            layoutParams = LayoutParams(widthPx, dp(style.tabHeightDp)).apply { marginEnd = dp(style.tabGapDp); bottomMargin = dp(style.tabBottomGapDp) }
         }
     }
 
     fun arrangeTabs(vis: List<EngineTab>) = TabGroupLogic.arrange(vis.map { it.id }, { tgroups.groupOf(it) }, { tgroups.get(it)?.collapsed == true }, current?.id)
 
     /** The coloured name pill that starts a group. Tap collapses or expands; long-press edits. */
-    fun groupHeader(item: TabGroupLogic.Item, vertical: Boolean): View {
+    fun groupHeader(item: TabGroupLogic.Item): View {
         val g = tgroups.get(item.groupId) ?: return View(context)
         val col = tgroups.color(g)
         return TextView(context).apply {
@@ -164,14 +188,19 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             contentDescription = "Tab group ${g.name}, ${if (g.collapsed) "collapsed" else "expanded"}"
             setOnClickListener { tgroups.toggle(g.id); if (g.collapsed && current?.let { tgroups.groupOf(it.id) } == g.id) { /* the tab in use stays visible */ }; refreshStrip() }
             setOnLongClickListener { groupMenu(g, this); true }
-            layoutParams = if (vertical) LayoutParams(LayoutParams.MATCH_PARENT, dp(26)).apply { bottomMargin = dp(style.tabGapDp + 2); topMargin = dp(4) } else LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(3); gravity = Gravity.CENTER_VERTICAL; bottomMargin = dp(4) }
+            setOnContextClickListener { groupMenu(g, this); true } // mouse right-click
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(3); gravity = Gravity.CENTER_VERTICAL; bottomMargin = dp(4) }
         }
     }
 
-    fun tabMenu(tab: EngineTab, anchor: View) {
+    /** [vertical]: opened from the side panel, where the next tabs are below, not to the right. */
+    fun tabMenu(tab: EngineTab, anchor: View, vertical: Boolean = false) {
         PopupMenu(context, anchor).apply {
             val cur = tgroups.groupOf(tab.id)
             val idx = tabs.indexOf(tab)
+            val block = tabs.filter { model.isPinned(it) == model.isPinned(tab) }
+            menu.add(0, 20, 40, if (vertical) "Move up" else "Move left").isEnabled = block.firstOrNull() !== tab
+            menu.add(0, 21, 41, if (vertical) "Move down" else "Move right").isEnabled = block.lastOrNull() !== tab
             menu.add(0, 10, 0, "Duplicate tab")
             menu.add(0, 11, 1, if (model.isPinned(tab)) "Unpin tab" else "Pin tab")
             menu.add(0, 12, 2, if (tab.isMuted) "Unmute tab" else "Mute tab")
@@ -181,7 +210,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             menu.add(0, 3, 50, "Move to workspace…")
             menu.add(0, 13, 51, "Move to Split View").isEnabled = tabs.size > 1
             menu.add(0, 14, 52, "Close other tabs").isEnabled = tabs.any { it !== tab && !model.isPinned(it) }
-            menu.add(0, 15, 53, "Close tabs to the right").isEnabled = tabs.drop(idx + 1).any { !model.isPinned(it) }
+            menu.add(0, 15, 53, if (vertical) "Close tabs below" else "Close tabs to the right").isEnabled = tabs.drop(idx + 1).any { !model.isPinned(it) }
             menu.add(0, 16, 54, "Reopen closed tab").isEnabled = actions.hasClosed()
             menu.add(0, 17, 55, "Close tab")
             setOnMenuItemClickListener { m ->
@@ -194,6 +223,8 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
                     m.itemId == 15 -> actions.closeToTheRight(tab)
                     m.itemId == 16 -> actions.reopenClosed()
                     m.itemId == 17 -> actions.close(tab)
+                    m.itemId == 20 -> actions.move(tab, -1)
+                    m.itemId == 21 -> actions.move(tab, 1)
                     m.itemId == 1 -> { val g = tgroups.create(tab.id); refreshStrip(); renameGroup(g) }
                     m.itemId == 2 -> { tgroups.ungroup(tab.id); refreshStrip() }
                     m.itemId == 3 -> chooseGroup(tab)
@@ -204,7 +235,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         }.show()
     }
 
-    private fun groupMenu(g: TabGroups.Group, anchor: View) {
+    fun groupMenu(g: TabGroups.Group, anchor: View) {
         PopupMenu(context, anchor).apply {
             menu.add(0, 1, 1, "Rename group…"); menu.add(0, 2, 2, "Change colour…"); menu.add(0, 3, 3, "Ungroup"); menu.add(0, 4, 4, "Close group")
             setOnMenuItemClickListener { m ->
@@ -261,17 +292,21 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         text = (activeGroup ?: "All tabs") + " \u25BE"; textSize = 12f; gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
         setTextColor(GROUP_COLORS[activeGroup]?.let { Color.parseColor(it) } ?: kit.ink); contentDescription = "Tab group"
         background = style.omnibox(this)
-        setOnClickListener { v ->
-            PopupMenu(context, v).apply {
-                menu.add(0, 0, 0, "All tabs"); GROUPS.forEachIndexed { i, g -> menu.add(0, i + 1, i + 1, g) }
-                setOnMenuItemClickListener { m ->
-                    activeGroup = if (m.itemId == 0) null else GROUPS[m.itemId - 1]
-                    val vis = visibleTabs()
-                    if (current != null && current !in vis && vis.isNotEmpty()) select(vis.first()) else refreshStrip()
-                    true
-                }
-            }.show()
-        }
+        setOnClickListener { v -> workspaceMenu(v) }
     }
+
+    /** The workspace picker: All tabs, Work, Meetings, Personal. Choosing one filters the strip or the side panel to it. */
+    fun workspaceMenu(anchor: View) {
+        PopupMenu(context, anchor).apply {
+            menu.add(0, 0, 0, "All tabs"); GROUPS.forEachIndexed { i, g -> menu.add(0, i + 1, i + 1, g) }
+            setOnMenuItemClickListener { m ->
+                activeGroup = if (m.itemId == 0) null else GROUPS[m.itemId - 1]
+                val vis = visibleTabs()
+                if (current != null && current !in vis && vis.isNotEmpty()) select(vis.first()) else refreshStrip()
+                true
+            }
+        }.show()
+    }
+    fun workspaceColor(name: String?): Int? = GROUP_COLORS[name]?.let { Color.parseColor(it) }
 
 }

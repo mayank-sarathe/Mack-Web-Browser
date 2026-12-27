@@ -13,7 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import io.github.mackweb.browser.engine.webview.WebViewEngine
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import io.github.mackweb.browser.shields.NativeShields
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 import io.github.mackweb.browser.userscripts.UserscriptStore
@@ -23,17 +23,24 @@ import io.github.mackweb.browser.ui.BrowserHost
 import io.github.mackweb.browser.ui.GpuWatch
 import io.github.mackweb.browser.ui.BrowserComponent
 import io.github.mackweb.browser.ui.BrowserView
+import io.github.mackweb.browser.ui.TodoReminderCenter
 
 class MainActivity : AppCompatActivity(), BrowserHost {
     private lateinit var browser: BrowserView
     private var permissionDone: ((Boolean) -> Unit)? = null
+    private val waiting = ArrayDeque<Pair<Array<String>, (Boolean) -> Unit>>() // a page may ask for camera and mic separately
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        permissionDone?.invoke(result.values.all { it }); permissionDone = null
+        val done = permissionDone; permissionDone = null
+        done?.invoke(result.values.all { it })
+        if (permissionDone == null) waiting.removeFirstOrNull()?.let { requestPermissions(it.first, it.second) }
     }
+
+    override fun isInFront() = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
 
     override fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     override fun requestPermissions(permissions: Array<String>, done: (Boolean) -> Unit) {
+        if (permissionDone != null) { waiting.add(Pair(permissions, done)); return }
         permissionDone = done
         permissionLauncher.launch(permissions)
     }
@@ -45,6 +52,28 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         captureDone?.invoke(RESULT_CANCELED, null) // a second request replaces the first
         captureDone = result
         capturer.launch(intent)
+    }
+
+    private val roles get() = getSystemService(android.app.role.RoleManager::class.java)
+
+    override fun browserRole(): Pair<Boolean, Boolean> {
+        val rm = roles ?: return false to false
+        val available = rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)
+        return available to (available && rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER))
+    }
+
+    /** Android's own question, never a dialog of ours. Reached only from the button the user taps (the setup guide's extras, Settings > About). */
+    override fun requestBrowserRole(done: (Boolean) -> Unit) {
+        val rm = roles
+        if (rm == null || !rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) { done(false); return }
+        if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)) { done(true); return }
+        val asked = android.os.SystemClock.elapsedRealtime()
+        startForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_BROWSER)) { code, _ ->
+            val held = code == RESULT_OK || rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)
+            // After earlier refusals Android answers at once without showing its question: its Default apps screen is then the way that is left.
+            if (!held && android.os.SystemClock.elapsedRealtime() - asked < 400) try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } catch (_: Exception) {}
+            done(held)
+        }
     }
 
     private var filesDone: ((List<String>?) -> Unit)? = null
@@ -109,13 +138,22 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         })
         browser.setLaunchContext(referrer?.host == "io.github.mackdex", intent.getStringExtra(EXTRA_LAYOUT))
         browser.start(if (savedInstanceState == null) intent else null)
-        Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${FrameClient.isMackDexTrusted(this)}")
+        // reopening from Recents replays the old intent: that is not a tap on a reminder
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openReminder(intent)
+        Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${MackDexPresence.isMackDexTrusted(this)}")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (referrer?.host == "io.github.mackdex" || intent.hasExtra(EXTRA_LAYOUT)) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
-        browser.handleIntent(intent)
+        if (!openReminder(intent)) browser.handleIntent(intent)
+    }
+
+    /** A tap on a To-Do reminder, which can only come through the non-exported alias. */
+    private fun openReminder(intent: Intent): Boolean {
+        if (intent.component?.className != TodoReminderCenter.ENTRY) return false
+        browser.openTodo(intent.getStringExtra(TodoReminderCenter.EXTRA_PROFILE) ?: return false)
+        return true
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = browser.handleKey(event) || super.dispatchKeyEvent(event)

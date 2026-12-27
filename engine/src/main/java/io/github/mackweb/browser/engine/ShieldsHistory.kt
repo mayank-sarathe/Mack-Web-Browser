@@ -36,7 +36,7 @@ class ShieldsHistory(
 
     init { load() }
 
-    private fun dayKey(ms: Long = clock()): String = LocalDate.ofInstant(Instant.ofEpochMilli(ms), zone).toString()
+    private fun dayKey(ms: Long = clock()): String = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toString()
 
     /** The hostname of a blocked request, or null. Strips scheme, credentials, port, path, query and fragment; lower-cases. */
     fun cleanHost(raw: String?): String? {
@@ -78,6 +78,19 @@ class ShieldsHistory(
     @Synchronized fun hasPerDomainData(): Boolean = days.values.any { d -> d.hosts.isNotEmpty() }
     /** The first day with a recorded hostname (yyyy-MM-dd), or null while none has been recorded. */
     @Synchronized fun domainsSince(): String? = since
+
+    /**
+     * The total of each of the last [n] days, oldest first, ending today: `yyyy-MM-dd` to count. A day with no record after the first
+     * recorded day is a real zero; days before the first record this store holds are left out, never shown as zero.
+     */
+    @Synchronized fun dailyTotals(n: Int = 7): List<Pair<String, Long>> {
+        val today = LocalDate.parse(dayKey()); val from = today.minusDays((n - 1).toLong())
+        val first = days.keys.map { LocalDate.parse(it) }.filter { it <= today }.minOrNull() ?: return emptyList()
+        return generateSequence(maxOf(first, from)) { it.plusDays(1) }.takeWhile { it <= today }.map { it.toString() to (days[it.toString()]?.total ?: 0L) }.toList()
+    }
+
+    /** The same days as [dailyTotals], counts only (oldest first, today last): what the Material You ribbon draws. */
+    @Synchronized fun dailyCounts(n: Int): List<Long> = dailyTotals(n).map { it.second }
 
     private fun sum(n: Int): Long {
         val from = LocalDate.parse(dayKey()).minusDays((n - 1).toLong())
@@ -142,12 +155,14 @@ data class PrivacyStatsSnapshot(
     val estimatedBytesSavedToday: Long, val estimatedBytesSavedAllTime: Long,
     val estimatedMsSavedToday: Long, val estimatedMsSavedAllTime: Long,
     val showNumbers: Boolean, val gpcEnabled: Boolean,
+    /** Blocked per day for the last seven days, oldest first ([ShieldsHistory.dailyTotals]); empty or one entry while there is too little to chart. */
+    val daily: List<Pair<String, Long>> = emptyList(),
 ) {
     companion object {
         fun of(history: ShieldsHistory, showNumbers: Boolean, gpcEnabled: Boolean = true): PrivacyStatsSnapshot {
             val t = history.today(); val a = history.allTime()
             return PrivacyStatsSnapshot(t, history.last7Days(), a,
-                PrivacyEstimates.bytesSaved(t), PrivacyEstimates.bytesSaved(a), PrivacyEstimates.millisSaved(t), PrivacyEstimates.millisSaved(a), showNumbers, gpcEnabled)
+                PrivacyEstimates.bytesSaved(t), PrivacyEstimates.bytesSaved(a), PrivacyEstimates.millisSaved(t), PrivacyEstimates.millisSaved(a), showNumbers, gpcEnabled, history.dailyTotals(7))
         }
     }
     val dataToday get() = PrivacyEstimates.formatBytes(estimatedBytesSavedToday)

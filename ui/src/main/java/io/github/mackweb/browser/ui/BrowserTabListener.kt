@@ -8,7 +8,7 @@ import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.LoadError
 import io.github.mackweb.browser.engine.TabListener
 import io.github.mackweb.browser.engine.UrlPolicy
-import io.github.mackweb.browser.screenshare.FrameClient
+import io.github.mackweb.browser.screenshare.MackDexPresence
 import io.github.mackweb.browser.screenshare.ScreenShareController
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 import io.github.mackweb.browser.userscripts.UserscriptStore
@@ -37,6 +37,7 @@ class BrowserTabListener(
 
     override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackweb.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
+    override fun allowsMeetingDesktop(tab: EngineTab, url: String) = policy.allowsMeetingDesktop(tab, url)
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
     // A private tab leaves nothing on disk, so its site icon is not saved (the strip still shows it from the live tab).
     override fun onFaviconChanged(tab: EngineTab) { if (!tab.isPrivate) favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }
@@ -54,6 +55,7 @@ class BrowserTabListener(
         }
         if (progress in 1..99 || progress == 100) ui.removeCallbacks(badgeTick).also { if (progress < 100 && tab === current) ui.postDelayed(badgeTick, 800) }
         if (tab === current) signals.refreshToolbar()
+        signals.tabChanged(tab) // the side panel's row shows a spinner while the page loads
     }
 
     private val badgeTick = object : Runnable { override fun run() { signals.refreshToolbar(); if ((current?.progress ?: 100) < 100) ui.postDelayed(this, 800) } }
@@ -72,6 +74,7 @@ class BrowserTabListener(
     override fun onPageStarted(tab: EngineTab, url: String) {
         if (url.startsWith("data:")) return
         scriptsRan.remove(tab.id)
+        signals.tabChanged(tab)
         overlays.devTools.onNavigation(tab)
         policy.apply(tab, url)
         share.onTabNavigated(tab) // a new page load ends a share: the shim lived in the old page
@@ -123,18 +126,19 @@ class BrowserTabListener(
             }
             message == "status" -> {
                 val helper = when {
-                    !FrameClient.isMackDexInstalled(context) -> "missing"
-                    !FrameClient.isMackDexTrusted(context) -> "untrusted"
+                    !MackDexPresence.isMackDexInstalled(context) -> "missing"
+                    !MackDexPresence.isMackDexTrusted(context) -> "untrusted"
                     else -> "ready"
                 }
                 tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "status")
                     .put("helper", helper)
                     .put("blockedToday", shields.blockedToday())
                     .put("engine", omnibox.engineJson())
-                    .put("newtab", newTab.json())
+                    .put("newtab", newTab.json(tab))
                     .put("bookmarks", JSONArray().also { a -> session.store.bookmarks().take(12).forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
                     .put("icons", favicons.iconsJson(session.store.bookmarks().take(12).mapNotNull { favicons.hostOf(it.url) }))
                     .toString())
+                newTab.nudgeTodo(tab)
             }
         }
     }

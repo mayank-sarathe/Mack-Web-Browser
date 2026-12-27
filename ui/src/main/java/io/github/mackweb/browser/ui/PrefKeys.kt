@@ -7,7 +7,14 @@ internal object PrefKeys {
     const val SESSION = "session_urls"
     const val INDEX = "session_index"
     const val GROUPS = "session_groups"
+    /** The old three-step tour was finished or skipped. Only read now: whoever has it gets the "New in this update" card, never the whole setup guide. */
     const val ONBOARDED = "onboarded_v1"
+    /** The setup guide was finished, skipped or closed. It never opens by itself again. */
+    const val ONBOARDED_V2 = "onboarded_v2"
+    /** The id of the step the setup guide is showing; removed when it closes, so a run the system interrupted comes back to its step. */
+    const val SETUP_STEP = "setup_step"
+    /** The versionCode whose "New in this update" notes were seen or dismissed. */
+    const val WHATS_NEW_SEEN = "whats_new_seen"
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"
@@ -15,8 +22,23 @@ internal object PrefKeys {
     const val MUTED = "session_muted"
     const val MODE = "layout_mode"
     const val STYLE = "layout_style"
-    const val VTABS = "vertical_tabs"
-    const val VTAB_COLLAPSED = "vertical_tabs_collapsed"
+    /** The retired "Vertical tabs" switch and its collapsed flag: read once by [LayoutPrefs] to fill the tab layout keys, then removed. */
+    const val LEGACY_VTABS = "vertical_tabs"
+    const val LEGACY_VTAB_COLLAPSED = "vertical_tabs_collapsed"
+    /** Where the tabs are: TOP, SIDE_START or SIDE_END ([io.github.mackweb.browser.engine.TabBarPosition]). */
+    const val TAB_LAYOUT = "tab_layout"
+    /** How the side panel behaves: EXPANDED, COMPACT or AUTO_HIDE ([io.github.mackweb.browser.engine.TabPanelMode]). */
+    const val TAB_PANEL_MODE = "tab_panel_mode"
+    /** The expanded side panel's width, 200 to 400 dp. */
+    const val TAB_PANEL_WIDTH = "tab_panel_width_dp"
+    /** A compact or hidden panel opens over the page when the mouse pointer rests on it. On by default. */
+    const val TAB_PANEL_HOVER = "tab_panel_hover_open"
+    /** The side used last, which the top-or-side shortcut returns to. */
+    const val TAB_LAYOUT_LAST_SIDE = "tab_layout_last_side"
+    /** Names of the automatic-layout hints already shown once ("Tabs compacted to keep the page wide"). */
+    const val TAB_LAYOUT_HINTS = "tab_layout_hints_shown"
+    /** How the phone's tab switcher shows the tabs: CARDS or LIST ([io.github.mackweb.browser.engine.PhoneTabView]). */
+    const val PHONE_TAB_VIEW = "phone_tab_view"
     const val BOOKMARKS_BAR = "bookmarks_bar"
     const val ADDRESS_BAR = "address_bar_position"
     const val DOCK_CLEARANCE = "dock_clearance"
@@ -26,6 +48,9 @@ internal object PrefKeys {
     /** Start Page privacy + Turbo Downloads hero (both Start Pages). On by default. */
     const val START_HERO = "start_hero"
     const val START_PROJECTS = "start_projects"
+    /** Material You: the Shields / Turbo / sharing row style (auto, compact or expanded) and the clock-and-date switch. */
+    const val START_TRIO = "start_trio"
+    const val START_CLOCK = "start_clock"
     const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = io.github.mackweb.browser.engine.TabLimit.MAX_TABS
     const val DATA_SAVER = "data_saver"
@@ -36,6 +61,9 @@ internal object PrefKeys {
     const val DL_ASK_WHERE = "dl_ask_where"
     const val DL_TARGET = "dl_target"
     const val DL_TARGET_PREFIX = "dl_target_"
+    /** To-Do deadline reminders (on by default), and whether Android was asked once for the permission because of them. */
+    const val TODO_REMINDERS = "todo_reminders"
+    const val TODO_NOTIF_ASKED = "todo_notif_asked"
     /** Name of the page bridge the Meetings home page talks through. */
     const val HOME_BRIDGE = "mackdexHome"
 }

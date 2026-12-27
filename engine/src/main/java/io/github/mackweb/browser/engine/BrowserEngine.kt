@@ -114,6 +114,8 @@ interface TabListener {
 
     /** A new page load began in the main frame (not fired for same-document navigation such as pushState). */
     fun onPageStarted(tab: EngineTab, url: String) {}
+    /** False when the user turned "Desktop site" off for this site, so a meeting site keeps the phone user agent after all. */
+    fun allowsMeetingDesktop(tab: EngineTab, url: String): Boolean = true
 
     /** A plain-http navigation was rewritten to https. */
     fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) {}
@@ -190,7 +192,7 @@ interface EngineTab {
     /** Shows [CrashRecovery]'s "This page stopped unexpectedly" page for [url] (a tab opened to replace one whose renderer died). Never reloads by itself. Default: nothing. */
     fun showCrashed(url: String) {}
 
-    /** The built-in new-tab page. Reported as about:blank with the title "Meetings home". */
+    /** The built-in new-tab page. Reported as about:blank with the title [HomePageTarget.TITLE] ("New Tab"). */
     fun loadHomePage(html: String)
     fun goBack()
     fun goForward()
@@ -256,6 +258,8 @@ interface EngineTab {
     fun restoreState(state: Bundle)
     fun onPause()
     fun onResume()
+    /** The page is sharing the screen: it must keep running while another app is in front. */
+    fun setSharing(sharing: Boolean) {}
     fun destroy()
 }
 

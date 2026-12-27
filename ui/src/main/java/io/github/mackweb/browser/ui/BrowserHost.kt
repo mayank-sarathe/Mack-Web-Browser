@@ -19,9 +19,18 @@ interface BrowserHost {
     /** Starts any Android screen and returns its result (used for the folder picker). Same plumbing as [requestScreenCapture]. */
     fun startForResult(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = requestScreenCapture(intent, result)
 
+    /** Android's default-browser role: whether this device has it, and whether Mack holds it. */
+    fun browserRole(): Pair<Boolean, Boolean> = false to false
+
+    /** Shows Android's own "set as default browser" question. Only ever called from the user's tap on that button. [done] gets whether Mack holds the role afterwards. */
+    fun requestBrowserRole(done: (Boolean) -> Unit) = done(false)
+
     /** Hides or shows the system bars for full-screen video. */
     fun setFullscreen(on: Boolean)
 
     /** Floats the window as Picture-in-Picture with this aspect ratio. False when the system refuses. */
     fun enterPictureInPicture(width: Int, height: Int): Boolean = false
+
+    /** Whether this window is the one in use (resumed). */
+    fun isInFront(): Boolean = true
 }

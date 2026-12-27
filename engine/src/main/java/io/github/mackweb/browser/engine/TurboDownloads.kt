@@ -9,6 +9,12 @@ object TurboDownloads {
     /** What the selector offers, in order: the stored value and its label. */
     val CHOICES: List<Pair<Int, String>> = listOf(1 to "1\u00D7", 4 to "4\u00D7", 0 to "Auto 8\u00D7", 16 to "16\u00D7")
 
+    /**
+     * The measurement behind every claim here: seconds to fetch 100 MiB from a server limited to 500 KB/s per connection, by number of
+     * connections. The setup guide draws its chart from this map, and the Turbo panel builds its sentence from it.
+     */
+    val MEASURED_SECONDS: Map<Int, Double> = linkedMapOf(1 to 210.2, 4 to 53.3, 8 to 27.4, 16 to 14.7)
+
     data class View(val threads: Int, val mode: String, val connections: Int, val pill: String, val subtitle: String, val speedup: String?)
 
     fun normalize(threads: Int): Int = if (threads == 0 || threads in ThreadPolicy.choices) threads else 0
@@ -19,6 +25,15 @@ object TurboDownloads {
         8 -> "Up to 7\u00D7 faster on capped mirrors"
         16 -> "Up to 14\u00D7 faster on capped mirrors"
         else -> null
+    }
+
+    /** One plain sentence for the selected setting, using only the measured figures. Real speed depends on the network and the server. */
+    fun measuredLine(threads: Int): String {
+        val t = normalize(threads); val n = if (t == 0) ThreadPolicy.AUTO else t
+        val one = MEASURED_SECONDS.getValue(1); val own = MEASURED_SECONDS[n] ?: return ""
+        fun s(v: Double) = "%.1f s".format(java.util.Locale.US, v)
+        return if (n == 1) "Measured: a 100 MiB file from a server capped at 500 KB/s per connection took ${s(one)} with 1 connection."
+        else "Measured: a 100 MiB file from a server capped at 500 KB/s per connection took ${s(own)} with $n connections, and ${s(one)} with 1."
     }
 
     fun view(threads: Int): View {

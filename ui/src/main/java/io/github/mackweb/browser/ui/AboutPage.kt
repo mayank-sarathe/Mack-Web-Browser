@@ -35,6 +35,8 @@ object AboutLinks {
     const val GPL3 = "https://www.gnu.org/licenses/gpl-3.0.html"
     /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Sponsor row. Empty means hidden. */
     const val DONATE_URL = "https://github.com/sponsors/mayank-sarathe"
+    /** UPI and card donations in India. */
+    const val RAZORPAY_URL = "https://razorpay.me/@imayanksarathe"
 }
 
 /** What the About page reads from the app. */
@@ -177,7 +179,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
     }
 
     /** A bundled drawing for a project that names one; any other project gets a plain tile with its first letter. */
-    private fun artOf(p: io.github.mackweb.browser.engine.ProjectsCatalog.Project): Int? = when (p.art) { "mackdex" -> R.drawable.proj_mackdex; "visionpath" -> R.drawable.proj_visionpath; else -> null }
+    private fun artOf(p: io.github.mackweb.browser.engine.ProjectsCatalog.Project): Int? = when (p.art) { "mackdex" -> R.drawable.proj_mackdex; "mack" -> R.drawable.proj_mack; "vantage" -> R.drawable.proj_vantage; "visionpath" -> R.drawable.proj_visionpath; else -> null }
 
     /** One project: its drawing, name, status tag, what it is, what it does, an optional honest note, and where to go. All text is shown as plain text. */
     private fun project(c: LinearLayout, p: io.github.mackweb.browser.engine.ProjectsCatalog.Project) {
@@ -241,7 +243,10 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         ))
         if (AboutLinks.DONATE_URL.isNotBlank()) {
             c.addView(label("Sponsor the project"))
-            c.addView(group(linkRow(R.drawable.ic_heart_small, Brand.HEART, "Sponsor / Donate", "Help fund the work. Always optional.") { open(AboutLinks.DONATE_URL) }))
+            c.addView(group(
+                linkRow(R.drawable.ic_heart_small, Brand.HEART, "Sponsor / Donate", "GitHub Sponsors. Always optional.") { open(AboutLinks.DONATE_URL) },
+                linkRow(R.drawable.ic_heart_small, Brand.HEART, "Donate by UPI or card", "Razorpay, for India. Always optional.") { open(AboutLinks.RAZORPAY_URL) },
+            ))
         }
         c.addView(label("Follow the developer"))
         c.addView(group(

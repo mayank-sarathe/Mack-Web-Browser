@@ -28,4 +28,11 @@ class TurboDownloadsTest {
         assertEquals(0, TurboDownloads.view(7).threads); assertEquals("Auto 8\u00D7", TurboDownloads.view(-3).mode)
         assertEquals(8, TurboDownloads.view(0).connections)
     }
+    @Test fun theMeasuredLineQuotesOnlyTheFiguresThatWereMeasured() {
+        assertEquals("Measured: a 100 MiB file from a server capped at 500 KB/s per connection took 27.4 s with 8 connections, and 210.2 s with 1.", TurboDownloads.measuredLine(0))
+        assertTrue(TurboDownloads.measuredLine(4).contains("53.3 s with 4 connections")); assertTrue(TurboDownloads.measuredLine(16).contains("14.7 s with 16 connections"))
+        assertEquals("Measured: a 100 MiB file from a server capped at 500 KB/s per connection took 210.2 s with 1 connection.", TurboDownloads.measuredLine(1))
+        assertEquals(TurboDownloads.measuredLine(0), TurboDownloads.measuredLine(7))   // an unknown stored value is Auto
+        listOf(0, 1, 4, 16).forEach { assertFalse(TurboDownloads.measuredLine(it).contains("faster")) }
+    }
 }

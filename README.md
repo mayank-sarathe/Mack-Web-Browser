@@ -43,8 +43,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/v202-redesign-classic-dark.png" alt="Mack Web Browser Start Page in the Classic style, dark" width="49%">
-  <img src="docs/screenshots/v202-redesign-material-you-dark.png" alt="Mack Web Browser Start Page in the Material You style, dark" width="49%">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/screenshots/2026-12/phone-classic.webp">
+    <img src="docs/screenshots/2026-12/classic-landscape.webp" alt="Mack's Start Page: logo, clock, search, meeting apps and four cards" width="100%">
+  </picture>
 </p>
 
 <p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no analytics, no server</sub></p>
@@ -86,6 +88,13 @@ Mack Web Browser and its companion [MackDex](https://github.com/mayank-sarathe/M
 </td>
 </tr>
 </table>
+
+### More from Dynamic Mack
+
+- **[Mack Web Browser](https://github.com/mayank-sarathe/Mack-Web-Browser)**: this browser.
+- **[MackDex](https://github.com/mayank-sarathe/MackDex)**: turns an Android phone or tablet into a desktop computer.
+- **[Vantage](https://github.com/mayank-sarathe/vantage-monitor)** (vantage-monitor): see and control everything running on your Linux machine.
+- **[VisionPath](https://github.com/mayank-sarathe/VisionPath-Showcase)**: a prototype smart white cane that senses at head, knee and ground level.
 
 If you use Mack in a video, a post or a project, a mention of **Mayank Sarathe (Dynamic_Mack)** and a link back to this page is the credit that helps most.
 
@@ -177,12 +186,29 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 
 ### Two Start Pages
 
-Pick one under **Settings, Appearance & Layout**, or from the Customize panel on the page itself.
+Pick one from **Customize** on the page itself, or under **Settings, Appearance & Layout**.
 
-- **Classic.** A Brave-style page: plain numbers for trackers blocked today, data saved and time saved, a search box, status chips (**GPC**, **MackDex**, **Turbo**), a single row of meeting services and your favourites.
-- **Material You.** A softer page with a clock, a Shields card and a Turbo card, the same chips, a search box and a meetings dock. It is a modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) with its weather, location and web-font requests removed so it runs fully offline.
+- **Classic.** Wallpaper first: the Mack logo and a clock, one search box, a sideways row of Favorites or Meetings, and four cards (**Shields, Turbo downloads, To-Do, Screen sharing**). Turn a card off and it moves into a slim status line. Scroll down for **More from Dynamic Mack**.
+- **Material Mack.** A softer page with a large clock, Shields, Turbo and screen sharing cards, search and a meetings dock. It is a modified copy of [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) with its weather, location and web-font requests removed so it runs fully offline.
 
-Both pages have a **smart search button** that changes as you type: **Join** for a meeting link, **Open** for an address, **Search** for anything else. The numbers can be hidden behind dots with **Show numbers**. The **Meetings** row has Meet, Teams, Zoom, Discord, Zoho, Webex and Jitsi. Dark, light and system themes are supported.
+Both pages share one To-Do list, have a button for Google apps, and have a search button that changes as you type: **Join** for a meeting link, **Open** for an address, **Search** for anything else.
+
+**Classic adapts to the screen**
+
+| Screen | Layout |
+|---|---|
+| Tablet on its side | One centred column, or **Two columns** if you choose it |
+| Tablet upright | A large clock above everything else |
+| Phone | The same large clock, with cards two by two |
+
+**Make it yours:** choose the wallpaper, what sits at the top (logo, clock, both or neither) and a **clock style**: digital, bold, analog, or analog with numbers.
+
+### To-Do with reminders
+
+- Add a task from the card or the panel, with an optional date and time.
+- The most urgent task shows on the card.
+- Android notifies you at the deadline, even with Mack closed. No server is involved.
+- For delivery on the exact minute, allow **Alarms & reminders** when Mack asks; otherwise it can be a few minutes late. A **Force stop** cancels reminders until you open Mack again.
 
 ### Built for developers
 
@@ -194,7 +220,7 @@ Both pages have a **smart search button** that changes as you type: **Join** for
 
 ### Everyday browsing
 
-- Tab groups, pinned tabs, **vertical tabs**, **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
+- Tab groups, pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
@@ -216,6 +242,9 @@ Both pages have a **smart search button** that changes as you type: **Join** for
 | `Ctrl+D` | Bookmark this page |
 | `Ctrl+B` | Sidebar |
 | `Ctrl+\` | Split view |
+| `Ctrl+Shift+,` | Tabs on top or on the side |
+| `Ctrl+Alt+B` | Side tab panel: expanded or compact |
+| `F6` | Move between address bar, tabs and page |
 | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` | Zoom |
 | `Ctrl+P` | Print / Save as PDF |
 | `Ctrl+Shift+S` | Screenshot |
@@ -239,22 +268,42 @@ The full list is in the app: menu, **Help & shortcuts**.
 
 ## Screenshots
 
+### Tablet, landscape
+
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/v202-redesign-classic-light.png" alt="Classic Start Page, light theme"><br><sub><b>Classic, light.</b> Plain numbers, GPC, MackDex and Turbo chips, and one row of meetings.</sub></td>
-<td width="50%"><img src="docs/screenshots/v202-redesign-material-you-light.png" alt="Material You Start Page, light theme"><br><sub><b>Material You, light.</b> Clock, Shields and Turbo cards, smart search and a meetings dock.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/classic-two-columns.webp" alt="Classic in two columns" width="100%"><br><sub><b>Two columns.</b> A big clock and search on one side, apps and cards on the other.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/classic-analog-clock.webp" alt="Classic with an analog clock" width="100%"><br><sub><b>Analog clock.</b> One of four clock styles.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/v202-shields-history.png" alt="Shields history page"><br><sub><b>Shields history.</b> Today, 7 days and all-time, estimated savings, and top blocked sites.</sub></td>
-<td width="50%"><img src="docs/screenshots/v201-shields-popup-collapsed-dark.png" alt="Shields popup on a news site"><br><sub><b>Shields popup.</b> What was blocked on this page, with advanced options and a per-site switch.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/material-mack-landscape.webp" alt="Material Mack Start Page" width="100%"><br><sub><b>Material Mack.</b> Clock, cards, search and the meetings dock.</sub></td>
+<td width="50%"><img src="docs/screenshots/2026-12/customize.webp" alt="The Customize panel" width="100%"><br><sub><b>Customize.</b> Wallpaper, top of the page, clock style and layout.</sub></td>
+</tr>
+</table>
+
+### Tablet, portrait, and phone
+
+<table>
+<tr>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/classic-portrait.webp" alt="Classic on an upright tablet" width="100%"><br><sub><b>Tablet upright.</b></sub></td>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/material-mack-portrait.webp" alt="Material Mack on an upright tablet" width="100%"><br><sub><b>Material Mack upright.</b></sub></td>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/phone-classic.webp" alt="Classic on a phone" width="100%"><br><sub><b>Phone.</b></sub></td>
+<td width="25%" valign="top"><img src="docs/screenshots/2026-12/phone-customize.webp" alt="Customize on a phone" width="100%"><br><sub><b>Phone, Customize.</b></sub></td>
+</tr>
+</table>
+
+<sub>Landscape pictures are from a Redmi Pad Pro. Portrait and phone pictures are the same app on an Android 14 emulator.</sub>
+
+### Browser tools
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/v202-shields-history.png" alt="Shields history page" width="100%"><br><sub><b>Shields history.</b> Today, 7 days and all-time, estimated savings, and top blocked sites.</sub></td>
+<td width="50%"><img src="docs/screenshots/v201-shields-popup-collapsed-dark.png" alt="Shields popup on a news site" width="100%"><br><sub><b>Shields popup.</b> What was blocked on this page, with a per-site switch.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/v131-edge-downloads-flyout-desktop-dark.png" alt="Downloads flyout with live progress"><br><sub><b>Downloads flyout.</b> Live stages, speed and time left, with Pause and Cancel.</sub></td>
-<td width="50%"><img src="docs/screenshots/devtools.png" alt="Developer tools console open under a page"><br><sub><b>Developer tools.</b> Console, Network and Inspect docked under the page.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/v201-bookmarks-sidebar-dark.png" alt="Bookmarks sidebar"><br><sub><b>Bookmarks sidebar.</b> Open it with <code>Ctrl+B</code> next to the page.</sub></td>
-<td width="50%"><img src="docs/screenshots/v202-redesign-portrait-393dp.png" alt="Phone layout, 393 dp portrait (mocked render)"><br><sub><b>Phone layout.</b> A 393 dp portrait render made from the real HTML and CSS, not a photo of a phone.</sub></td>
+<td width="50%"><img src="docs/screenshots/v131-edge-downloads-flyout-desktop-dark.png" alt="Downloads flyout with live progress" width="100%"><br><sub><b>Downloads flyout.</b> Live stages, speed and time left.</sub></td>
+<td width="50%"><img src="docs/screenshots/devtools.png" alt="Developer tools console" width="100%"><br><sub><b>Developer tools.</b> Console, Network and Inspect docked under the page.</sub></td>
 </tr>
 </table>
 
@@ -272,11 +321,11 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.6 is `14,549,217` bytes with SHA-256 `6e196277ecc285c84fdac76e5a40c5df6611f1c7e2266ed66c1c19a08955ecaa`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.7 is `14,984,930` bytes with SHA-256 `ece8d7d3c6bde16a416439268aef7e8a1f1a8e032bfad695ece04900b328f7cd`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
-**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it. Both camera and microphone stay denied until then.
+**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it. Both camera and microphone stay denied until then. To-Do deadline reminders are local notifications; Android asks to show them the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
 
 ---
 
@@ -287,10 +336,10 @@ Each release page shows the APK's size and SHA-256 so you can check the file. Fo
 [MackDex](https://github.com/mayank-sarathe/MackDex) is an Android app that gives a phone or tablet a macOS, Windows 11, Windows 10 or ChromeOS desktop. Together they make a small laptop replacement:
 
 - **Same look.** Launched from MackDex, Mack takes on MackDex's layout.
-- **Work Mode.** MackDex can send the screen to a web page in Mack through a signed, permission-protected channel, for example in a meeting. Nothing starts until you tap **Share screen** in a consent dialog. Turn it on in MackDex, **Settings, Work Mode, Let Mack share the screen**. Without MackDex, Mack falls back to Android's own screen-capture prompt.
+- **Meeting links.** Links opened from MackDex Work Mode land in Mack. Screen sharing does not depend on MackDex: Mack uses Android's own screen capture.
 - **A chip on the Start Page.** The **MackDex** chip shows whether MackDex is installed and opens it, or explains how to install it.
 
-Work Mode needs MackDex `1b128a7` or newer. The details are in [docs/BROWSER_IPC.md](docs/BROWSER_IPC.md) and [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
+The details are in [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
 
 ---
 
@@ -343,7 +392,7 @@ tools/build-rust.sh
 
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release.
 - Copy `oauth.properties.example` to `oauth.properties` and add your own Android OAuth client for `io.github.mackweb.browser` if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.6 release has **715** Debug tests, **715** Release tests and **10** Rust tests, all passing.
+- The 2.0.7 release has **1,171** Debug tests, **1,171** Release tests and **10** Rust tests, all passing.
 
 **Project layout**
 
@@ -377,8 +426,11 @@ Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 Mack Web Browser is created by **Mayank Sarathe (Dynamic_Mack)** and licensed under the [GNU GPL v3](LICENSE). See [NOTICE](NOTICE) for every credit and licence text. It builds on:
 
 - [adblock-rust](https://github.com/brave/adblock-rust) by Brave Software (MPL-2.0) for filtering, with filter lists from EasyList, EasyPrivacy, uBlock Origin and AdGuard.
-- [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material You Start Page.
+- [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material Mack Start Page.
 - [SponsorBlock](https://sponsor.ajay.app) by Ajay Ramachandran for the optional sponsor-skipping data (CC BY-NC-SA 4.0).
 - Android System WebView for rendering.
+- [Poppins](https://github.com/itfoundry/Poppins) (SIL OFL 1.1) for the Material Mack page and the Classic clock.
+
+The Google product icons in the Apps panels are trademarks of Google LLC, used only to link to those services; they are not covered by the GPL.
 
 Chrome, Google, Meet, macOS, Windows and ChromeOS are trademarks of their owners. Mack Web Browser is not affiliated with or endorsed by Google, Apple, Microsoft or Brave.

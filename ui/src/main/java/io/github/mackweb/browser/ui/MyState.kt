@@ -9,6 +9,8 @@ import org.json.JSONObject
 /**
  * The one message the Material You page asks for (`my`) and gets back as `{"type":"my", ...}`: live Privacy Stats, the Meetings catalog,
  * the search engines, the shortcuts and the theme. Built from the same sources the Classic page reads, so both stay in step.
+ * One more object is added per tab when the message is sent: `downloads` (the Turbo panel's live list and the Downloads settings,
+ * see [DownloadsPayload]); it also travels by itself as `{"type":"dl","downloads":{...}}` while a page is watching.
  */
 object MyState {
     /** `helper` is "ready", "untrusted" or "missing" (the MackDex desktop shell); the page words it as "MackDex IPC ready" or "Standalone mode". */
@@ -25,11 +27,50 @@ object MyState {
             .put("engine", defaultId)
             .put("helper", helper)
             .put("chips", newtab.optJSONObject("chips") ?: JSONObject())
+            .put(TabLayoutBridge.STATE_KEY, newtab.optJSONObject(TabLayoutBridge.STATE_KEY) ?: JSONObject()) // the tab layout, for the Customize panel's "Tabs" row
             .put("hero", newtab.optBoolean("hero", true))
             .put("projects", newtab.optBoolean("projects", true))
             .put("projectList", newtab.optJSONArray("projectList") ?: JSONArray())
             .put("meetHosts", newtab.optJSONArray("meetHosts") ?: org.json.JSONArray())
             .put("turbo", newtab.optJSONObject("turbo") ?: JSONObject())
+            .put("trio", trio(newtab.optString("trio")))
+            .put("clock", newtab.optBoolean("clock", true))
+            .put("shieldDays", newtab.optJSONArray("shieldDays") ?: JSONArray())
+            .put("share", newtab.optJSONObject("share") ?: share(null))
+            .put("tour", newtab.optBoolean("tour", false))
+            // `whatsNew` is passed on only when the browser has version notes: true while they are unseen, false once seen. Absent means no row.
+            .also { o -> if (newtab.has("whatsNew")) o.put("whatsNew", newtab.optBoolean("whatsNew", false)) }
+    }
+
+    val TRIO = listOf("auto", "compact", "expanded")
+    /** The stored trio style, or `auto` for anything unknown (a missing value, an old install, a bad message). */
+    fun trio(raw: String?): String = raw?.trim()?.lowercase()?.takeIf { it in TRIO } ?: "auto"
+
+    /**
+     * What the page may say about screen sharing. The only thing the browser can vouch for today is a share that is running
+     * ([liveUrl] = the address of the tab being shared): then `{state:"live", host}`. Otherwise `{state:"label"}`, which the page words as
+     * "No app needed" and never as "Available" or "Ready": nothing has checked that.
+     */
+    fun share(liveUrl: String?): JSONObject {
+        if (liveUrl == null) return JSONObject().put("state", "label")
+        val host = liveUrl.substringAfter("://", liveUrl).substringBefore('/').substringBefore('?').substringBefore('#').substringAfterLast('@').substringBefore(':').removePrefix("www.").take(80)
+        return JSONObject().put("state", "live").put("host", host)
+    }
+
+    /** A page panel (a side panel or bottom sheet of the Material You page) is open in a tab: Android Back closes it before anything else. */
+    class PagePanels<K> {
+        private val open = java.util.WeakHashMap<K, String>()
+        /** `panel:<id>` marks one open, `panel:none` (or an empty id) clears it. Returns false for any other message. */
+        fun onMessage(key: K, message: String): Boolean {
+            if (!message.startsWith("panel:")) return false
+            val id = message.removePrefix("panel:").trim().take(24)
+            if (id.isEmpty() || id == "none" || !id.all { it.isLetterOrDigit() }) open.remove(key) else open[key] = id
+            return true
+        }
+        fun isOpen(key: K?): Boolean = key != null && open.containsKey(key)
+        /** True when Back should go to the page instead of the browser; the mark is cleared so a page that never answers cannot trap Back. */
+        fun consume(key: K?): Boolean = key != null && open.remove(key) != null
+        fun forget(key: K) { open.remove(key) }
     }
 
     /** `{mode: light|dark|system, accent: "#rrggbb"|null, palette: id}` from the Classic page's `newtab` state. */

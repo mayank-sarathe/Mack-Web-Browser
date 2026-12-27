@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.ScrollView
 import io.github.mackweb.browser.engine.BrowserEngine
+import io.github.mackweb.browser.engine.GuideText
 import io.github.mackweb.browser.engine.UrlPolicy
 
 /** Where the menu sits: the chrome tells it the window and toolbar geometry. */
@@ -21,7 +22,7 @@ interface MenuAnchor {
     val hiddenToolbarSlots: Set<String>
 }
 
-/** The ⋮ menu, the shortcuts help sheet, Clear browsing data and "Open in another browser". */
+/** The ⋮ menu, the Help sheet (setup guide, keyboard shortcuts, what is new), Clear browsing data and "Open in another browser". */
 class MainMenu(
     private val context: Context, private val theme: ChromeTheme, private val engine: BrowserEngine, private val model: TabsModel,
     private val tabs: TabController, private val session: ProfileSession, private val defaults: PageDefaults, private val overlays: OverlayHost,
@@ -68,6 +69,8 @@ class MainMenu(
         m.item("key", "Passwords & autofill") { overlays.openSettings(SettingsPage.Section.PASSWORDS) }
         m.divider()
         m.item("split", "Split view", "Ctrl+\\", enabled = shell().canSplit, checked = model.split != null) { shell().toggleSplit() }
+        // One row, not three: left, right, compact and auto-hide are in the tab bar's own right-click menu and in Settings.
+        m.item("tabsSide", "Tabs on the side", "Ctrl+Shift+,", checked = shell().tabsOnSide) { shell().toggleTabLayout() }
         m.item("find", "Find in page", "Ctrl+F") { find.open() }
         m.item("print", "Print / Save as PDF", "Ctrl+P") { capture.print() }
         m.item("camera", "Screenshot", "Ctrl+Shift+S") { capture.screenshot() }
@@ -98,11 +101,24 @@ class MainMenu(
         m.show(root, anchor, touch, room.coerceAtLeast(dp(240)), (root.height - info.toolbarTop).coerceAtLeast(0))
     }
 
+    /** Help: the setup guide, the keyboard shortcuts and this version's notes. The same sheet on a tablet and on a phone. */
     fun showHelp() {
+        var dialog: android.app.Dialog? = null
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fun entry(icon: String, title: String, sub: String, action: () -> Unit) = col.addView(kit.row(kit.icon(icon, kit.accent), title, sub, kit.icon("chevron", kit.faint, 18)) { dialog?.dismiss(); action() })
+        entry("play", GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB) { overlays.openGuide() }
+        entry("key", GuideText.HELP_SHORTCUTS, GuideText.HELP_SHORTCUTS_SUB) { showShortcuts() }
+        entry("star", GuideText.HELP_NEW, GuideText.HELP_NEW_SUB) { overlays.showWhatsNew() }
+        dialog = StyledDialog.choices(context, kit, GuideText.HELP_TITLE, content = col, buttons = listOf(StyledDialog.Btn("Close")))
+    }
+
+    fun showShortcuts() {
         val rows = listOf("Ctrl+T" to "New tab", "Ctrl+Shift+N" to "New private tab", "Ctrl+W" to "Close tab", "Ctrl+Tab" to "Next tab", "Ctrl+L" to "Address bar",
             "Ctrl+F" to "Find in page", "Ctrl+P" to "Print / Save as PDF", "Ctrl+Shift+S" to "Screenshot", "Ctrl+Alt+P" to "Picture-in-picture", "Ctrl+D" to "Bookmark page", "Ctrl+B" to "Sidebar", "Ctrl+Shift+B" to "Bookmarks bar", "Ctrl+H" to "History", "Ctrl+J" to "Downloads", "Ctrl+K" to "Shields",
-            "Ctrl+\\" to "Split view", "Ctrl+Shift+A" to "Tab switcher", "Ctrl+Plus / Minus / 0" to "Zoom", "Ctrl+Shift+I" to "Developer tools", "Shift+Esc" to "Task manager",
-            "Ctrl+," to "Settings", "Alt+Left / Right" to "Back / Forward", "Alt+Home" to "Home", "F5, Ctrl+R" to "Reload", "Esc" to "Close panel or full screen")
+            "Ctrl+\\" to "Split view", "Ctrl+Shift+A" to "Tab switcher (side tabs: search tabs)", "Ctrl+Shift+," to "Tabs on top or on the side", "Ctrl+Alt+B" to "Side tab panel: expanded or compact",
+            "F6" to "Move between address bar, tabs and page", "Ctrl+Plus / Minus / 0" to "Zoom", "Ctrl+Shift+I" to "Developer tools", "Shift+Esc" to "Task manager",
+            "Ctrl+," to "Settings", "Alt+Left / Right" to "Back / Forward", "Alt+Home" to "Home", "F5, Ctrl+R" to "Reload", "Esc" to "Close panel or full screen") +
+            listOf("Ctrl+Shift+PgUp / PgDn" to "Move the tab one place (or drag it)")
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
         rows.forEach { (k, v) -> col.addView(LinearLayout(context).apply { setPadding(0, dp(5), 0, dp(5))
             addView(kit.text(v, 13.5f, kit.ink), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)); addView(kit.text(k, 12.5f, kit.mute).apply { typeface = android.graphics.Typeface.MONOSPACE }) }) }

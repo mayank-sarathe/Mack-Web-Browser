@@ -1,7 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Keeps an ongoing call's camera and microphone working while another app is in front. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <application>
+        <service android:name=".CaptureService" android:exported="false" android:foregroundServiceType="camera|microphone" />
         <!-- Only runs while a standalone screen share is active, started after Android's own capture prompt. -->
         <service android:name=".ProjectionService" android:exported="false" android:foregroundServiceType="mediaProjection" />
     </application>

@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Rasterises the two project drawings on the Classic Start Page (the inline <svg id="artMackdex"> and <svg id="artVisionpath"> in
+"""Rasterises the project drawings on the Classic Start Page (the inline <svg id="art..."> templates in
 ui/src/main/res/raw/home.html) to PNGs for the native About & Support > Projects tab, so both places show the same art.
 Needs Brave or Chromium, and ImageMagick to write WebP. Usage: tools/make-project-art.py [path-to-browser]"""
-import os, re, shutil, subprocess, sys, tempfile
+import base64, os, re, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BROWSER = sys.argv[1] if len(sys.argv) > 1 else "brave-browser"
 home = open(os.path.join(ROOT, "ui/src/main/res/raw/home.html")).read()
 W, H, SCALE = 300, 200, 3
 with tempfile.TemporaryDirectory() as tmp:
-    for svg_id, out in (("artMackdex", "proj_mackdex.webp"), ("artVisionpath", "proj_visionpath.webp")):
+    for svg_id, out in (("artMackdex", "proj_mackdex.webp"), ("artVisionpath", "proj_visionpath.webp"), ("artMack", "proj_mack.webp"), ("artVantage", "proj_vantage.webp")):
         m = re.search(r'<svg class="art" id="%s".*?</svg>' % svg_id, home, re.S)
         if not m: sys.exit("missing " + svg_id)
         svg = m.group(0).replace('<svg class="art"', '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"' % (W, H), 1)
+        if "{{logo}}" in svg:  # the Mack logo, inlined as HomePage.kt does
+            logo = open(os.path.join(ROOT, "ui/src/main/res/drawable-nodpi/brand_logo_clear.webp"), "rb").read()
+            svg = svg.replace("{{logo}}", "data:image/webp;base64," + base64.b64encode(logo).decode())
         html = os.path.join(tmp, svg_id + ".html")
         open(html, "w").write('<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style>' + svg)
         dst = os.path.join(ROOT, "ui/src/main/res/drawable-nodpi", out)

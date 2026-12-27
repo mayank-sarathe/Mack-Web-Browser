@@ -13,11 +13,24 @@ class ProjectsCatalogTest {
     @Test fun theListThatShipsWithTheAppIsValid() {
         val shipped = File("../docs/projects.json").readText()
         val list = ProjectsCatalog.parse(shipped)!!
-        assertEquals(listOf("mackdex", "visionpath"), list.map { it.id })
-        assertEquals(listOf("mackdex", "visionpath"), list.map { it.art })
-        assertTrue(list[1].note!!.contains("not been tested with blind or low-vision people"))
-        assertEquals("https://github.com/mayank-sarathe/VisionPath-Showcase", list[1].links[0].url)   // the public showcase, never the private repository
+        assertEquals(listOf("mackdex", "mack-web-browser", "vantage-monitor", "visionpath"), list.map { it.id })
+        assertEquals(listOf("mackdex", "mack", "vantage", "visionpath"), list.map { it.art })
+        assertEquals("only this browser is marked installed", listOf("mack-web-browser"), list.filter { it.installed }.map { it.id })
+        assertEquals("On this device", list[1].tag)
+        assertTrue(list[3].note!!.contains("not been tested with blind or low-vision people"))
+        assertEquals("https://github.com/mayank-sarathe/VisionPath-Showcase", list[3].links[0].url)   // the public showcase, never the private repository
         assertEquals("the copy inside the app must be the same file", shipped, File("../ui/src/main/assets/projects.json").readText())
+    }
+    @Test fun aDownloadedListOlderThanTheShippedOneDoesNotHideIt() {
+        val dir = createTempDir()
+        fun list(id: String, rev: String) = one(id = id).replace("\"version\":1,", "\"version\":1,$rev")
+        val u = ProjectsUpdater(dir, { _, _, _ -> throw IOException() })
+        val shipped = list("shipped", "\"revision\":2,")
+        File(dir, "projects.json").writeText(list("old", ""))
+        assertEquals("shipped", u.current(shipped).single().id)
+        File(dir, "projects.json").writeText(list("newer", "\"revision\":3,"))
+        assertEquals("newer", u.current(shipped).single().id)
+        dir.deleteRecursively()
     }
     @Test fun linksMayOnlyGoToTheDevelopersOwnGitHub() {
         assertNotNull(ProjectsCatalog.parse(one()))

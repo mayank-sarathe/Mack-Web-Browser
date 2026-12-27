@@ -19,9 +19,7 @@ object ScreenShareShim {
   if (window.__mdxScreenShim || !navigator.mediaDevices) return;
   window.__mdxScreenShim = true;
   var FPS = 15, FRAME_US = Math.round(1e6 / FPS);
-  var REASON = {0: 'Permission denied by the user', 1: 'MackDex does not trust this browser',
-    2: 'Screen sharing is switched off in MackDex settings', 3: 'The MackDex screen helper is unavailable',
-    4: 'Another screen share is already open', 5: 'MackDex rejected the request', 9: 'MackDex is not available'};
+  var REASON = {0: 'Permission denied by the user', 4: 'Another screen share is already open', 9: 'This device cannot capture the screen'};
   var S = null, pending = null;
 
   function err(name, msg) { try { return new DOMException(msg, name); } catch (e) { var x = new Error(msg); x.name = name; return x; } }
@@ -31,11 +29,15 @@ object ScreenShareShim {
 
   function newDecoder(s) {
     return new VideoDecoder({
-      output: function (f) { s.decoded++; if (s.latest) s.latest.close(); s.latest = f; },
+      output: function (f) {
+        s.decoded++; s.total++; if (s.latest) s.latest.close(); s.latest = f;
+        if (!s.ready) ready(s);
+        else if (performance.now() - s.lastDraw > 60) draw(s); // timers slow to a crawl in a hidden tab, decoding does not
+      },
       error: function (e) {
         dbg('decoder error ' + (e && e.message));
         // Corrupt data (for example the cut-off frame when screenrecord restarts): rebuild and wait for a key frame.
-        s.needKey = true; s.decoder = null;
+        s.needKey = true; s.decoder = null; send('keyframe');
         if (!s.done && s.codec) configure(s, s.codec, true);
       }
     });
@@ -54,7 +56,8 @@ object ScreenShareShim {
     if (!s || !s.decoder || s.decoder.state !== 'configured') return;
     var v = new Uint8Array(buf), key = v[0] === 1;
     if (s.needKey && !key) return;
-    if (s.decoder.decodeQueueSize > 6 && !key) return;
+    // Skipping one delta frame smears every frame after it, so when far behind, wait for the next key frame instead.
+    if (s.decoder.decodeQueueSize > 8 && !key) { s.needKey = true; send('keyframe'); return; }
     try {
       s.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: s.ts, data: v.subarray(1) }));
       s.ts += FRAME_US;
@@ -65,6 +68,12 @@ object ScreenShareShim {
   function draw(s) {
    try {
     var f = s.latest;
+    if (!f && s.early) { // keeps the placeholder track alive until the first frame of the screen
+      s.ctx.fillStyle = '#000'; s.ctx.fillRect(0, 0, s.canvas.width, s.canvas.height);
+      s.ctx.fillStyle = '#888'; s.ctx.font = '28px sans-serif'; s.ctx.textAlign = 'center';
+      s.ctx.fillText('Starting screen share', s.canvas.width / 2, s.canvas.height / 2);
+    }
+    s.lastDraw = performance.now();
     if (f) {
       var w = f.displayWidth, h = f.displayHeight;
       if (w && (s.canvas.width !== w || s.canvas.height !== h)) { s.canvas.width = w; s.canvas.height = h; }
@@ -81,42 +90,89 @@ object ScreenShareShim {
   function finish(s, notifyNative) {
     if (!s || s.done) return;
     s.done = true;
+    if (!s.ready && !s.retired && pending) { var p = pending; pending = null; p.reject(err('NotReadableError', 'Screen capture stopped before it started')); }
     clearInterval(s.timer);
     try { if (s.decoder) s.decoder.close(); } catch (e) {}
     if (s.latest) { try { s.latest.close(); } catch (e) {} s.latest = null; }
-    if (notifyNative) send('stop');
+    if (notifyNative && !s.retired) send('stop');
     try { s.realStop(); } catch (e) {}
+    s.clones.forEach(function (c) { try { MediaStreamTrack.prototype.stop.call(c); } catch (e) {} });
     try { s.track.dispatchEvent(new Event('ended')); } catch (e) {}
     try { s.stream.dispatchEvent(new Event('inactive')); } catch (e) {}
     if (S === s) S = null;
   }
 
+  // Makes a canvas track answer like a screen track, and logs what the page does with it (method names and error names only).
+  function dress(s, t) {
+    var realSettings = t.getSettings.bind(t), realApply = t.applyConstraints.bind(t), realClone = t.clone.bind(t), realStop = t.stop.bind(t);
+    t.__mdxShare = s;
+    try { t.contentHint = 'detail'; } catch (e) {} // a screen: senders should keep it sharp rather than shrink it
+    t.stop = function () { dbg('page called stop'); finish(s, true); };
+    t.getSettings = function () {
+      var o = realSettings(); o.displaySurface = 'monitor'; o.logicalSurface = true; o.cursor = 'always'; return o;
+    };
+    t.applyConstraints = function (c) {
+      dbg('applyConstraints ' + Object.keys(c || {}).join(','));
+      return realApply(c).catch(function (e) { dbg('applyConstraints refused ' + e.name + ', ignored'); });
+    };
+    t.clone = function () {
+      dbg('page cloned the track');
+      var copy = realClone(); dress(s, copy);
+      copy.stop = function () { realStop.call(copy); };
+      s.clones.push(copy); return copy;
+    };
+    try { Object.defineProperty(t, 'label', { configurable: true, get: function () { return 'screen:0:0'; } }); } catch (e) {}
+  }
+
+  // A page can stop a track without calling the property set above (MediaStreamTrack.prototype.stop.call): the capture must end then too.
+  setInterval(function () { if (S && !S.done && S.track && S.track.readyState === 'ended') { dbg('track ended by the page'); finish(S, true); } }, 500);
+
+  // A newer share took over ("present something else"). The old track stays live briefly so the page can swap it out itself.
+  function retire(s) {
+    s.retired = true;
+    clearInterval(s.timer);
+    try { if (s.decoder) s.decoder.close(); } catch (e) {}
+    s.decoder = null;
+    setTimeout(function () { finish(s, false); }, 3000);
+  }
+
   function start(w, h) {
-    if (!pending) { send('stop'); return; }
+    if (!pending || (S && !S.ready)) { send('stop'); return; }
     var s = { canvas: document.createElement('canvas'), latest: null, decoder: null, codec: null, needKey: true,
-              decoded: 0, ts: 0, done: false, lastStat: performance.now() };
+              decoded: 0, total: 0, lastDraw: 0, ready: false, ts: 0, done: false, clones: [], lastStat: performance.now() };
     s.canvas.width = w || 1280; s.canvas.height = h || 800;
     s.ctx = s.canvas.getContext('2d', { alpha: false });
     s.ctx.fillStyle = '#000'; s.ctx.fillRect(0, 0, s.canvas.width, s.canvas.height);
     s.stream = s.canvas.captureStream(FPS);
     s.track = s.stream.getVideoTracks()[0];
     s.realStop = s.track.stop.bind(s.track);
-    var realSettings = s.track.getSettings.bind(s.track);
-    s.track.stop = function () { finish(s, true); };
-    s.track.getSettings = function () { var o = realSettings(); o.displaySurface = 'monitor'; return o; };
+    dress(s, s.track);
     s.timer = setInterval(function () { draw(s); }, Math.round(1000 / FPS));
+    if (S) retire(S);
     S = s;
-    var p = pending; pending = null; p.resolve(s.stream);
+    // Hand the track over once it shows the screen, not a black canvas; a capture that sends nothing is handed over anyway.
+    setTimeout(function () { ready(s); }, 2500);
+  }
+
+  function ready(s) {
+    if (s.ready || s.done || !pending) return;
+    s.ready = true;
+    draw(s);
+    var p = pending; pending = null;
+    dbg('resolved after ' + s.total + ' frames');
+    p.resolve(s.stream);
   }
 
   function onNative(ev) {
     var d = ev.data;
     if (typeof d === 'string') {
       var p = d.split(':');
-      if (p[0] === 'opened') start(+p[1], +p[2]);
+      if (p[0] === 'granted') { start(+p[1], +p[2]); if (S) { S.early = true; draw(S); ready(S); } }
+      else if (p[0] === 'opened') { if (!(S && S.early && !pending)) start(+p[1], +p[2]); }
       else if (p[0] === 'config') { dbg('config ' + p[1] + ' S=' + !!S); if (S) configure(S, p[1], false); }
       else if (p[0] === 'denied') {
-        if (pending) { var c = +p[1]; var r = pending; pending = null; r.reject(err(c === 9 ? 'NotReadableError' : 'NotAllowedError', REASON[c] || 'Denied')); }
+        if (!pending && S && S.early) finish(S, false); // Android's prompt was cancelled after the hand-over: the track ends
+        else if (pending) { var c = +p[1]; var r = pending; pending = null; r.reject(err(c === 9 ? 'NotReadableError' : 'NotAllowedError', REASON[c] || 'Denied')); }
       }
       else if (p[0] === 'ended' || p[0] === 'stop') {
         if (pending) { var r2 = pending; pending = null; r2.reject(err('NotAllowedError', REASON[0])); }
@@ -127,10 +183,29 @@ object ScreenShareShim {
     }
   }
 
-  navigator.mediaDevices.getDisplayMedia = function () {
+  // Diagnostics while a share is live: which step of sending it the page finds failing.
+  if (window.RTCRtpSender) ['replaceTrack', 'setParameters'].forEach(function (name) {
+    var real = RTCRtpSender.prototype[name];
+    if (!real) return;
+    RTCRtpSender.prototype[name] = function () {
+      var p = real.apply(this, arguments);
+      if (S) p.catch(function (e) { dbg(name + ' failed ' + e.name + ' ' + String(e.message).slice(0, 80)); });
+      return p;
+    };
+  });
+
+  navigator.mediaDevices.getDisplayMedia = function (options) {
+    dbg('getDisplayMedia ' + Object.keys(options || {}).join(','));
     return new Promise(function (resolve, reject) {
+      // Native only answers the top page: without this an embedded frame would wait for ever.
+      if (window.top !== window) {
+        // A meeting client in a frame of its own site (Zoom) asks through the top page; other sites' frames are refused.
+        try { window.top.navigator.mediaDevices.getDisplayMedia(options).then(resolve, reject); }
+        catch (e) { reject(err('NotAllowedError', 'Screen sharing is not available to an embedded frame of another site')); }
+        return;
+      }
       if (typeof VideoDecoder === 'undefined' || !bridge()) { reject(err('NotSupportedError', 'Screen sharing is not available in this browser')); return; }
-      if (pending || S) { reject(err('InvalidStateError', 'A screen share is already in progress')); return; }
+      if (pending) { reject(err('InvalidStateError', 'A screen share is already in progress')); return; }
       pending = { resolve: resolve, reject: reject };
       bridge().onmessage = onNative;
       send('request');

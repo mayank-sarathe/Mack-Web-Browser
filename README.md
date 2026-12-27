@@ -216,7 +216,10 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 
 - **Developer tools** (`Ctrl+Shift+I`): Elements, Console, Network with request detail, Sources, a Lighthouse audit, responsive mode, box-model inspector, and location override.
 - **Task manager** (`Shift+Esc`).
-- **Userscripts** you add yourself, limited by URL patterns or the script's own `@match`, `@include` and `@exclude` lines. They run after the page has loaded (`@run-at` and `GM_*` are not supported), and in private tabs (Guest included) only if you switch that on for the script.
+- **Userscripts** you add yourself: paste one, or tap a link to a `.user.js` file and read the review screen (where it runs, what it can do) before installing. `@match`, `@include`, `@exclude` and `@run-at` are followed, up to 1 MB a script. Patterns for any site skip the sign-in and payment sites Mack knows. A script runs in private tabs (Guest included) only if you switch that on for it.
+  - Provided: `GM_addStyle`, `GM_info`, `GM_getValue` / `GM_setValue` / `GM_deleteValue` / `GM_listValues`, `GM_setClipboard` (not from private tabs), `GM_openInTab`, `GM_xmlhttpRequest` (only to the `@connect` hosts you approved: https, no cookies, no local network, text answers up to 2 MB) and `@require` (pinned by SHA-256 at install). Not provided: the promise-style `GM.*` forms and other `GM_*` calls.
+  - "Check for updates" runs only when you tap it; an update that adds sites or powers is reviewed again.
+  - Limit: scripts share the page's own JavaScript world, so this is weaker than a browser extension. A page can watch or change what a script does there. Scripts saved before this version keep running without any `GM_` power until you add them again.
 - **Copy coordinates** (`Ctrl+Shift+L`) for any point on a map or page.
 - Desktop-site switch and Print / Save as PDF.
 

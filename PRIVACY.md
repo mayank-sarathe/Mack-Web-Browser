@@ -22,8 +22,17 @@ fingerprint or face matching is done by Android: Mack never receives your biomet
 A call or screen share in a private tab keeps running while the tabs are locked. Its notification names no site, and it, like the lock screen,
 can end the call or share without the passcode.
 
-**Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
-what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
+**Userscripts.** Scripts you add, their libraries and what they store are kept on your device. A script runs inside the pages it matches, so
+it can read and change them and send what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that
+on for that script; what it stores from a private tab is kept in memory only and is gone when that tab is closed, and it cannot use the
+clipboard there. Userscripts add network requests only to addresses you choose:
+- installing from a `.user.js` link, and "Check for updates" (only when you tap it), download the script from its address;
+- a script's `@require` libraries are downloaded from the addresses it names, shown on the review screen, at install and update;
+- a script you approved for `GM_xmlhttpRequest` can contact the hosts listed on its review screen (and their subdomains) while it runs,
+  with whatever data the script sends.
+
+These requests are https only, carry no cookies, are refused for local network addresses, and use the generic user agent
+`MackWebBrowser-Userscript`. The servers see your IP address. The developer receives nothing.
 
 ## Removing what is stored
 

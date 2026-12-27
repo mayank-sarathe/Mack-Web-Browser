@@ -28,6 +28,7 @@ class CookieBannerWiringTest {
         assertTrue(src("BrowserTabListener.kt").contains("cookiePolls.onProgress(tab, progress)"))
         val polls = src("CookieBannerPolls.kt")
         assertTrue(polls.contains("tab.evaluate(CookieBanners.COLLECT_JS)") && polls.contains("cookieClassIdScript"))
+        assertTrue(polls.contains("shields.cookieClickScript(url, tab.isPrivate)"))
         assertFalse(polls.contains("addJavascriptInterface"))
     }
 }

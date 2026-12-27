@@ -8,6 +8,8 @@ object NativeShields {
 
     external fun nativeVersion(): String
     external fun nativeNew(rules: String): Long
+    /** As [nativeNew], with the permission the trusted click scriptlet asks for. Only for [io.github.mackweb.browser.engine.CookieClicks]. */
+    external fun nativeNewTrusted(rules: String): Long
     external fun nativeSerialize(handle: Long): ByteArray?
     external fun nativeDeserialize(bytes: ByteArray): Long
     external fun nativeFree(handle: Long)

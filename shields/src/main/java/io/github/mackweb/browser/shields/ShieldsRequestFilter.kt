@@ -119,6 +119,18 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         return "(function(){var d=document.documentElement;if(!d)return;var s=document.getElementById('mdx-cookie-found');if(!s){s=document.createElement('style');s.id='mdx-cookie-found';d.appendChild(s)}s.appendChild(document.createTextNode(${JSONObject.quote(css + "\n")}))})();"
     }
 
+    /**
+     * JS that presses the buttons uBlock's cookie list names for the page of [url]; null when banners are not hidden there or there is
+     * nothing to press. Runs once per document, and only on the host it was made for.
+     */
+    fun cookieClickScript(url: String, private: Boolean = false): String? {
+        val eng = engine as? AdblockEngine ?: return null
+        if (!hidesCookieBanners(url, private)) return null
+        val code = eng.cookieClicks(url)
+        if (code.isEmpty()) return null
+        return "(function(){if(location.hostname!==${JSONObject.quote(hostOf(url))}||window.__mdxClicks)return;window.__mdxClicks=1;\n$code\n})();"
+    }
+
     override fun onNavigation(tabId: Int, url: String) { blocked.remove(tabId) }
 
     private val pendingReplacement = ThreadLocal<Replacement?>()

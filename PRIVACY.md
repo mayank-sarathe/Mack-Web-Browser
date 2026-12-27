@@ -51,8 +51,10 @@ Neither sends anything anywhere.
   The servers see your IP address like any download. "Check for filter updates now" does the same on any network.
 - **Cookie-banner lists (only while cookie-banner hiding is on: by default in Strict and Maximum):** two more lists, the EasyList Cookie List
   and uBlock's cookie notices, download from `ublockorigin.github.io` under the same conditions; switching hiding on fetches them at once
-  on an unmetered network. Hiding happens on your device: Mack reads the class and id names of the page to match the lists, sends them
-  nowhere, and gives no consent answer to the site.
+  on an unmetered network. Hiding happens on your device: Mack reads the class and id names of the page to match the lists and sends them
+  nowhere. On sites the uBlock cookie list names, Mack also presses a button in the banner, so **the site receives that answer** and may
+  store it in a cookie. The list usually picks "reject"; Mack does not check each rule, and only skips buttons that read as a plain
+  "accept" in a few common languages. Switching "Hide cookie banners" off stops both.
 - **The developer's project list (rides with the filter-list updates):** the Start Page and About & Support show a short list of the
   developer's other projects ("More from Dynamic Mack"). A copy ships inside the app. About once a day, under the same conditions as the
   filter lists (HTTPS, Wi-Fi/unmetered only, only while "Auto-update filter lists" is on), the app downloads one small public file,

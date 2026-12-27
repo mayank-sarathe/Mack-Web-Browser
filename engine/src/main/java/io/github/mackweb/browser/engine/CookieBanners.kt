@@ -1,7 +1,7 @@
 package io.github.mackweb.browser.engine
 
 /**
- * Cookie-banner hiding: the pure policy. It hides banners and does not answer them, so no consent is given or refused.
+ * Cookie-banner hiding: the pure policy. Hiding answers nothing; the buttons Mack does press are [CookieClicks]'.
  * Off in Standard and on in Strict and Maximum, unless the profile's global switch or a site's own switch says otherwise.
  */
 object CookieBanners {

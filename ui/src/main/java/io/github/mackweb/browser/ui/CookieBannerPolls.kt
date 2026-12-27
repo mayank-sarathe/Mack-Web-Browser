@@ -19,12 +19,17 @@ class CookieBannerPolls(private val shields: ShieldsRequestFilter, private val s
         if (progress < 100) {
             scheduled.remove(tab.id)
             if (progress < 60) early.remove(tab.id)
-            else if (early[tab.id] != url && !tab.isErrorPage && shields.hidesCookieBanners(url, tab.isPrivate)) { early[tab.id] = url; poll(tab, url) }
+            else if (early[tab.id] != url && !tab.isErrorPage && shields.hidesCookieBanners(url, tab.isPrivate)) { early[tab.id] = url; poll(tab, url); click(tab, url) }
             return
         }
         if (tab.isErrorPage || scheduled[tab.id] == url || !shields.hidesCookieBanners(url, tab.isPrivate)) return
         scheduled[tab.id] = url
+        click(tab, url) // the script runs once per document, so the earlier call above does not click twice
         CookieBanners.POLL_DELAYS_MS.forEach { signals.ui.postDelayed({ poll(tab, url) }, it) }
+    }
+
+    private fun click(tab: EngineTab, url: String) {
+        shields.cookieClickScript(url, tab.isPrivate)?.let { tab.runScript(it) }
     }
 
     private fun poll(tab: EngineTab, url: String) {

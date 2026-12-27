@@ -1,7 +1,7 @@
 //! C ABI over brave/adblock-rust (MPL-2.0). JNI glue lives in ../src/main/cpp/shields.c.
 use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
-use adblock::resources::Resource;
+use adblock::resources::{PermissionMask, Resource};
 use adblock::Engine;
 use std::ffi::{c_char, CStr, CString};
 use std::sync::Mutex;
@@ -17,6 +17,15 @@ unsafe fn s<'a>(p: *const c_char) -> &'a str {
 pub unsafe extern "C" fn mdx_engine_new(rules: *const c_char) -> *mut Handle {
     let mut set = FilterSet::new(false);
     set.add_filter_list(s(rules).to_owned(), ParseOptions::default());
+    Box::into_raw(Box::new(Handle(Mutex::new(Engine::new_with_filter_set(set)))))
+}
+
+/// Like `mdx_engine_new`, but the rules carry permission bit 0, so they may use a resource that asks for it (the trusted click
+/// scriptlet). Only the click rules of uBlock's own cookie list are ever compiled this way.
+#[no_mangle]
+pub unsafe extern "C" fn mdx_engine_new_trusted(rules: *const c_char) -> *mut Handle {
+    let mut set = FilterSet::new(false);
+    set.add_filter_list(s(rules).to_owned(), ParseOptions { permissions: PermissionMask::from_bits(1), ..Default::default() });
     Box::into_raw(Box::new(Handle(Mutex::new(Engine::new_with_filter_set(set)))))
 }
 

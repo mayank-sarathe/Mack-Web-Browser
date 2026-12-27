@@ -112,7 +112,8 @@ class ClassicTodoTest {
         assertTrue(home.contains("\$('busy').hidden=cnt<=busyAt()"))
         // typing in the quick-add field is never interrupted: the widget is built once and then only filled in
         assertTrue(home.contains("else if(k==='todo') w=todoBuild();") && home.contains("todo:0};") && home.contains("function todoFill(n)"))
-        assertTrue("a phone slot has no room for a field: the plate opens the list", home.contains("if(FORM==='phone'){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }"))
+        assertTrue("a phone slot has no room for a field: the plate opens the list", home.contains("if(small()){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }")
+            && home.contains("function small(){ return FORM==='phone'||R.hasAttribute('data-sh') }"))   // a phone upright, and a phone on its side
     }
     @Test fun thePanelUsesTheSharedShellAndEveryControlHasAName() {
         assertTrue(home.contains("<aside id=\"todo\" class=\"panel ls\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"h-todo\" aria-hidden=\"true\">"))

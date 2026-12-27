@@ -48,7 +48,9 @@ class BookmarkFolderStoreTest {
     }
 
     @Test fun moreThanTheOldCapFits() {
-        store.importBookmarks((1..2100).map { BookmarkIO.Node("n$it", "https://n$it.test/") })
+        var noRoom = 0
+        store.importBookmarks((1..2100).map { BookmarkIO.Node("n$it", "https://n$it.test/") }) { noRoom = it }
+        assertTrue("what did not fit is reported", noRoom >= 100)
         assertEquals(2000, store.bookmarks().size)
     }
 

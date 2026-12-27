@@ -553,7 +553,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
                 BookmarkImporter.Result.Cancelled -> importResult
                 BookmarkImporter.Result.Unreadable -> GuideText.IMPORT_UNREADABLE
                 BookmarkImporter.Result.Empty -> GuideText.IMPORT_EMPTY
-                is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total)
+                is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total, r.noRoom)
             }
             if (isOpen) render(0, focusTitle = false)
         }

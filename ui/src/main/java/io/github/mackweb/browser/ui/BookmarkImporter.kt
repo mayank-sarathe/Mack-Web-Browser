@@ -16,8 +16,8 @@ class BookmarkImporter(private val context: Context, private val host: BrowserHo
         data object Unreadable : Result
         /** The file was read and holds no bookmark. */
         data object Empty : Result
-        /** [added] new bookmarks out of [total] in the file; the rest were saved already. */
-        data class Done(val added: Int, val total: Int) : Result
+        /** [added] new bookmarks out of [total] in the file; [noRoom] did not fit; the rest were saved already. */
+        data class Done(val added: Int, val total: Int, val noRoom: Int = 0) : Result
     }
 
     /** Opens the picker. [done] runs on the main thread, exactly once. */
@@ -30,7 +30,7 @@ class BookmarkImporter(private val context: Context, private val host: BrowserHo
                     done(when {
                         marks == null -> Result.Unreadable
                         marks.isEmpty() -> Result.Empty
-                        else -> Result.Done(store().importBookmarks(marks), marks.size)
+                        else -> { var noRoom = 0; val added = store().importBookmarks(marks) { noRoom = it }; Result.Done(added, marks.size, noRoom) }
                     })
                 }
             }.start()

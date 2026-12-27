@@ -143,10 +143,13 @@ class BrowserStore(private val prefs: SharedPreferences) {
 
     private fun saveHistory() = save("history", history) { JSONObject().put("t", it.title).put("u", it.url).put("w", it.time) }
 
-    /** Adds the bookmarks of an imported file that are not already there, into their folders; returns how many were new. */
-    fun importBookmarks(items: List<BookmarkIO.Node>): Int {
+    /** Adds the bookmarks of an imported file that are not already there, into their folders; returns how many were added.
+     *  [noRoom] is told how many more were new but did not fit under [MAX_BOOKMARKS]. */
+    fun importBookmarks(items: List<BookmarkIO.Node>, noRoom: (Int) -> Unit = {}): Int {
         val have = bookmarks.mapTo(HashSet()) { it.url }
-        val new = items.filter { have.add(it.url) }.take((MAX_BOOKMARKS - bookmarks.size).coerceAtLeast(0))
+        val fresh = items.filter { have.add(it.url) }
+        val new = fresh.take((MAX_BOOKMARKS - bookmarks.size).coerceAtLeast(0))
+        noRoom(fresh.size - new.size)
         if (new.isEmpty()) return 0
         val now = System.currentTimeMillis()
         val plan = BookmarkFolders.planImport(folders, new.map { it.folders }, ::newFolderId, now)

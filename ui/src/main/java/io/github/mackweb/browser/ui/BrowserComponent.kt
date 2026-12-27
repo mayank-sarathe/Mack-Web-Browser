@@ -111,6 +111,12 @@ class BrowserComponent(
     val closeCleaner = CloseCleaner(prefs, profiles) { BrowserStore(context, it).clearHistory() }
     init { profileSession.clearOnStart = { closeCleaner.onStart { profileSession.store.clearHistory() } } }
     val reader = ReaderBar(context, theme, model, prefs, signals)
+    /** Read aloud and "Play in background" after Mack is left, with their media notification. */
+    val playback = PlaybackController(context, signals.ui, reader) { prefs.getBoolean(PrefKeys.BACKGROUND_PLAY, false) }.also { p ->
+        reader.onSpeech = p::speechChanged
+        p.inCall = share::keepsRunning; p.locked = privateLock::hides
+        p.lockOn = { privateLock.on }; p.lockWhen = { privateLock.lockWhen }
+    }
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {

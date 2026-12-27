@@ -32,9 +32,14 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
     /** Tab id to the address an article was asked for and not yet answered. */
     private val asked = HashMap<Int, String>()
     private var speaking: Int? = null
+    /** The tab whose article is being read, or was paused in; null when nothing is. */
+    var speakingTab: EngineTab? = null
+        private set
+    /** Set by the composition root: reading started, paused or ended. */
+    var onSpeech: () -> Unit = {}
     /** Set by the chrome: a full-screen video or a Picture-in-Picture window has the screen. */
     var covered: () -> Boolean = { false }
-    private val speech = ReadAloud(context, signals.ui, signals::toast) { labels() }
+    private val speech: ReadAloud = ReadAloud(context, signals.ui, signals::toast) { labels(); onSpeech() }
     private val readability by lazy { context.assets.open("reader/Readability.js").bufferedReader().use { it.readText() } }
 
     private var pageTheme: ReaderTheme
@@ -105,6 +110,10 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
         labels()
     }
 
+    val speechState get() = speech.state
+    fun pauseSpeech() = speech.pause()
+    fun resumeSpeech() = speech.resume()
+
     private fun toggleSpeech() {
         when (speech.state) {
             ReadAloud.State.PLAYING -> speech.pause()
@@ -116,7 +125,7 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
                     if (model.current !== tab || !shows(tab)) return@evaluate
                     val article = decode(answer)
                     if (article == null) signals.toast("Nothing to read on this page")
-                    else { speaking = tab.id; speech.start(article.second, article.first, rate) }
+                    else { speaking = tab.id; speakingTab = tab; speech.start(article.second, article.first, rate) }
                 }
             }
         }
@@ -142,8 +151,8 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
         sync()
     }
 
-    /** Leaving Mack, locking the private tabs. */
-    fun stopSpeech() { speaking = null; speech.stop() }
+    /** Locking the private tab being read, the notification's Stop, closing Mack. */
+    fun stopSpeech() { speaking = null; speakingTab = null; speech.stop() }
 
     /** Called whenever the tab in front or its page may have changed. */
     fun sync() {

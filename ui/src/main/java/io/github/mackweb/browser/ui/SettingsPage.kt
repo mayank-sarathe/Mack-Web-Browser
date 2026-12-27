@@ -54,6 +54,8 @@ interface SettingsHost {
     var iconService: Boolean
     /** Data Saver / Fast Browse: Save-Data header, lazy images, no autoplay. Default off. */
     var dataSaver: Boolean
+    /** "Play in background", default off. */
+    var backgroundPlay: Boolean
     /** "Auto-update filter lists" (on by default). */
     var autoUpdateLists: Boolean
     /** One row per filter list: title, where the copy in use came from, rule count (null when not loaded) and whether it is active. */
@@ -451,6 +453,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     .apply { ((getChildAt(1) as? LinearLayout)?.getChildAt(1) as? android.widget.TextView)?.maxLines = 3 } // the line under the title is the whole explanation
             }) } ?: emptyArray()),
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow("Data Saver / Fast Browse", "Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.", host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
+            Entry("play in background audio video music sound notification") { kit.toggleRow(io.github.mackweb.browser.engine.BackgroundPlayback.TITLE, io.github.mackweb.browser.engine.BackgroundPlayback.NOTE, host.backgroundPlay, { host.backgroundPlay = it }, kit.icon("volume", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("auto update filter lists easylist ublock uassets quick fixes download") {
                 kit.toggleRow("Auto-update filter lists", "Downloads fresh EasyList, EasyPrivacy and uBlock filter lists over HTTPS from easylist.to, ublockorigin.github.io, filters.adtidy.org and (Maximum only) raw.githubusercontent.com, on Wi-Fi or other unmetered networks only. Quick fixes about every 10 hours, the rest every 4 days. The short list of the developer's other projects (one small file from raw.githubusercontent.com, about once a day) is refreshed with them unless you hid that section. Off: nothing is fetched and lists stay as they are.", host.autoUpdateLists, { host.autoUpdateLists = it }, kit.icon("shield", kit.accent))

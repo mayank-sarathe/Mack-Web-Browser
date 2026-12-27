@@ -229,7 +229,8 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **From other apps:** share a link or text into Mack, pick **Search with Mack** on selected text, or use it for web search. It always opens in a normal tab.
 - **Show QR for this page**, and **Add to Home screen** for a page (not offered for private or guest tabs).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
-- **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page or Mack.
+- **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page. It goes on after you leave Mack, with a media notification to pause or stop it.
+- **Play in background** (Settings, off by default): sound from the tab in front goes on after you leave Mack, one tab at a time, and is let go 10 minutes after a pause. A locked private tab stops; a private tab's notification shows no title.
 - **Bookmark folders**: up to 2000 bookmarks in 200 folders, eight levels deep. HTML import and export keep the folders (the file's bookmarks bar folder becomes Mack's top level). Devices still on 2.0.10 keep syncing the flat list: they show no folders and at most 300 bookmarks, newest first.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
 - **Site sign-in** (HTTP Basic and Digest, as on home routers): a name and password prompt for the tab in front, three tries per page load. Mack does not save the password.

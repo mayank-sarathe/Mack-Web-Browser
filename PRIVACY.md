@@ -30,7 +30,8 @@ what it reads elsewhere: add only scripts you trust. None runs in a private tab 
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
   profile (its private tabs included), and that site's history, saved site choices and open tabs. Bookmarks, downloads and the small
-  site icons Mack has saved stay. Private tabs that are locked at that moment are not closed.
+  site icons Mack has saved stay. Private tabs that are locked at that moment are not closed. A name and password typed into a site's
+  sign-in box (HTTP sign-in) may stay in memory until Mack closes: Android WebView offers no way to remove it for one site.
 - **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or both. It runs when Mack is closed
   and again at its next start, because Android can end an app without telling it. It does not sign you out of websites.
 

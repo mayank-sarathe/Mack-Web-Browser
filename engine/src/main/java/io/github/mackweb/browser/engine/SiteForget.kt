@@ -45,6 +45,7 @@ object SiteForget {
     const val FAILED = "This site could not be forgotten. Use Clear browsing data."
     fun title(site: String) = "Forget $site?"
     fun message(site: String) = "Cookies, site data and cache for $site and all its subdomains are deleted in this profile, with its " +
-        "history, saved site choices and open tabs. You will be signed out there. Bookmarks and downloads stay. This cannot be undone."
+        "history, saved site choices and open tabs. You will be signed out there, except that a name and password typed into its sign-in " +
+        "box may be remembered until Mack closes. Bookmarks and downloads stay. This cannot be undone."
     fun done(site: String) = "Forgot $site"
 }

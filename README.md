@@ -233,7 +233,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Bookmark folders**: up to 2000 bookmarks in 200 folders, eight levels deep. HTML import and export keep the folders (the file's bookmarks bar folder becomes Mack's top level). Devices still on 2.0.10 keep syncing the flat list: they show no folders and at most 300 bookmarks, newest first.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
 - **Site sign-in** (HTTP Basic and Digest, as on home routers): a name and password prompt for the tab in front, three tries per page load. Mack does not save the password.
-- **Forget this site** (in Site settings): deletes one site's cookies, storage and cache in the current profile, with its history, saved site choices and tabs. Needs a recent Android System WebView.
+- **Forget this site** (in Site settings): deletes one site's cookies, storage and cache in the current profile, with its history, saved site choices and tabs. A name and password typed into the site's sign-in prompt may be remembered until Mack closes. Needs a recent Android System WebView.
 - **Clear when Mack closes** (Settings → Reset & Clear data, off by default, per profile): history, open tabs, or both. Android ending Mack in the background counts as closing it.
 - Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
 - Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.

@@ -144,6 +144,14 @@ class StartLayoutTest {
         val off = NewTabPrefs(Mem()); off.setClock("a", false); assertEquals("the clock switched off stays off", "logo", off.head("a"))
         val my = NewTabPrefs(Mem()); my.adoptClock("a", materialYouClock = false, materialYouInUse = true); assertEquals("logo", my.head("a"))
     }
+    @Test fun theClockStyleIsDigitalUntilChosenAndKeptPerProfile() {
+        val kv = Mem(); val p = NewTabPrefs(kv)
+        assertEquals(listOf("digital", "bold", "analog", "numbers"), StartLayout.CLOCK_STYLES)
+        kv.put("nt_head_a", "clock"); assertEquals("an existing user keeps the digital clock", "digital", p.clockStyle("a"))
+        p.setClockStyle("a", "analog"); p.setClockStyle("a", "<b>"); assertEquals("analog", p.clockStyle("a")); assertEquals("digital", p.clockStyle("b"))
+        assertEquals("the style does not change what is at the top", "clock", p.head("a"))
+        p.forget("a"); assertEquals("digital", p.clockStyle("a"))
+    }
     @Test fun theStartPageLayoutIsCentredUntilChosenPerProfileAndValidated() {
         val p = NewTabPrefs(Mem())
         assertEquals(listOf("centred", "two"), StartLayout.LAYOUTS); assertEquals("centred", p.startLayout("a"))

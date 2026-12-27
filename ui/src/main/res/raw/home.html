@@ -64,6 +64,23 @@
   #clock b small{font-size:.4em;font-weight:400;margin-inline-start:.45em;letter-spacing:.02em}
   #clock span{display:block;font-size:20px;line-height:28px;font-weight:400;white-space:nowrap}
   #clock .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  /* Clock style (data-face): "digital" (nothing set), "bold", "analog", "numbers". The date stays text with every one. Bold thickens the
+     one bundled Poppins weight with a stroke. Analog is inline SVG in the text's own colour, with the text's shadow as a filter and no
+     plate; #ck-t stays for the screen reader. --dial is its width, set for each layout below. */
+  :root[data-face=bold] #clock b{-webkit-text-stroke:.045em currentColor}
+  #ck-a{display:none;width:var(--dial,128px);height:var(--dial,128px);vertical-align:top;overflow:visible;fill:currentColor;stroke:currentColor;stroke-linecap:round;text-shadow:none;margin-block:2px 6px;
+    filter:drop-shadow(0 1px 3px rgba(8,10,24,.6)) drop-shadow(0 0 10px rgba(8,10,24,.35))}
+  :root.wl #ck-a{filter:drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 0 10px rgba(255,255,255,.6))}
+  :root:not(.ov) #ck-a{filter:none}
+  #ck-a svg{display:block;width:100%;height:100%;overflow:visible}
+  #ck-a text{stroke:none;font-size:12.5px;text-anchor:middle;dominant-baseline:central}
+  :root:is([data-face=analog],[data-face=numbers]) #ck-a{display:inline-block}
+  :root:is([data-face=analog],[data-face=numbers]) #clock #ck-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  :root[data-head=both]{--dial:80px}
+  /* a small dial (beside the logo on a phone, the tighter phone step, a short window): only 12, 3, 6 and 9, large enough to read */
+  :root[data-form=phone]:not([data-ph])[data-head=both] #ck-a text:not(.q),:root[data-ph=t] #ck-a text:not(.q){display:none}
+  :root[data-form=phone]:not([data-ph])[data-head=both] #ck-a text.q,:root[data-ph=t] #ck-a text.q{font-size:17px}
+  @media (max-height:480px){ #stage #ck-a text:not(.q){display:none} #stage #ck-a text.q{font-size:20px} }
   /* Logo + clock: the logo and "Mack", a thin divider, then the time over the date; the whole group is centred above the search box */
   #hdiv{display:none;flex:none;width:1px;height:64px;margin-inline:12px 24px;background:currentColor;opacity:.45;box-shadow:var(--onwall-shadow)}
   :root:not(.ov) #hdiv{box-shadow:none}
@@ -236,6 +253,7 @@
   :root[data-form=phone][data-head=both] #logo{gap:8px;padding:0 4px} :root[data-form=phone][data-head=both] #logo img{width:40px;height:40px} :root[data-form=phone][data-head=both] #logo b{font-size:24px;line-height:30px}
   :root[data-form=phone][data-head=both] #hdiv{height:40px;margin-inline:6px 12px}
   :root[data-form=phone][data-head=both] #clock b{font-size:32px;line-height:36px} :root[data-form=phone][data-head=both] #clock span{font-size:14px;line-height:20px}
+  :root[data-form=phone]{--dial:116px} :root[data-form=phone][data-head=both]{--dial:64px}
   :root[data-form=phone] #shelf{order:0;margin:0 0 var(--sp-shelf);max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}
   :root[data-form=phone] #shelf[data-n="1"]{grid-template-columns:minmax(0,1fr)}
   :root[data-form=phone] .wg{height:112px;padding:10px 12px}
@@ -266,6 +284,7 @@
     :root[data-form=phone] #clock b{font-size:48px;line-height:52px} :root[data-form=phone] #clock span{font-size:15px;line-height:20px}
     :root[data-form=phone][data-head=both] #clock b{font-size:28px;line-height:30px} :root[data-form=phone][data-head=both] #clock span{font-size:13px;line-height:18px}
     :root[data-form=phone] .tile{height:68px}
+    :root[data-form=phone]{--dial:84px} :root[data-form=phone][data-head=both]{--dial:56px}
     :root[data-form=phone][data-busy][data-head=logo] #head{display:none}   /* a full shelf: the logo alone steps aside, a head with the clock stays */
   }
   /* a tablet on its side with about 640 dp of page: one step tighter on the same scale, so the cards stay clear of the dock and the pills */
@@ -273,7 +292,10 @@
     :root[data-form=land] #stage{padding-top:16px} :root[data-form=land][data-head=clock] #clock b{font-size:72px;line-height:80px} }
   /* a phone on its side, or a short window: tighter, and the page scrolls */
   @media (max-height:480px){ #stage{padding-top:12px;padding-bottom:72px;justify-content:flex-start} :root{--sp-shelf:20px} #head{min-height:52px;margin-bottom:12px} #logo img{width:40px;height:40px} #logo b{font-size:24px;line-height:30px}
-    #clock b,:root[data-head=both] #clock b{font-size:36px;line-height:40px} #clock span,:root[data-head=both] #clock span{font-size:14px;line-height:18px} #hdiv{height:44px} form.search{height:52px;margin-bottom:12px} }
+    #clock b,:root[data-head=both] #clock b{font-size:36px;line-height:40px} #clock span,:root[data-head=both] #clock span{font-size:14px;line-height:18px} #hdiv{height:44px} form.search{height:52px;margin-bottom:12px}
+    :root:root[data-head]{--dial:56px}
+    /* the date sits beside the dial, so an analog clock is no taller than the digital one and pushes nothing down */
+    :root:is([data-face=analog],[data-face=numbers]):is([data-head=both],[data-head=clock]) #clock{display:flex;align-items:center;justify-content:center;gap:12px} #stage #ck-a{margin-block:0} }
 
   /* ---------- the Start Page layouts of a tablet. data-lay is set by phone(): "a" (one column, the tablet on its side), "b" (clock hero,
      upright), or nothing (a phone, or a window 480 dp tall or less), so a phone's layout is never touched by these rules. data-layout is
@@ -333,6 +355,12 @@
   :root[data-lay=b] #head{margin-bottom:48px}
   :root[data-lay=b][data-head=logo] #head{margin-block:24px 56px}
   @media (max-height:1024px){ :root[data-lay=b] #head{margin-bottom:32px} :root[data-lay=b][data-head=logo] #head{margin-block:16px 40px} }
+  :root[data-lay=a][data-head=both]{--dial:112px}
+  :root[data-lay=a][data-head=clock]{--dial:clamp(144px,24vh,208px)}
+  :root[data-lay=b][data-head]{--dial:248px}
+  @media (max-height:1024px){ :root[data-lay=b][data-head]{--dial:184px} }
+  @media (max-height:660px){ :root[data-lay=a][data-head=both]{--dial:76px} :root[data-lay=a][data-head=clock]{--dial:112px} }
+  @media (max-height:660px){ :root[data-lay=a]:not([data-layout=two])[data-head=both] #ck-a text:not(.q){display:none} :root[data-lay=a]:not([data-layout=two])[data-head=both] #ck-a text.q{font-size:17px} }
   /* two columns, chosen in Customize, on a tablet on its side and only while there are cards: logo, clock and search on the start side,
      the shortcut row and the cards (two by two) on the other. What scrolls below stays full width. */
   :root[data-lay=a][data-layout=two]:has(#shelf .wg) #stage{display:grid;grid-template-columns:minmax(0,432fr) minmax(0,560fr);column-gap:48px;align-content:center;align-items:stretch;padding-top:72px;padding-inline:max(24px,calc((100% - 1040px)/2))}
@@ -348,6 +376,13 @@
   :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head=both] #clock{text-align:start;margin-block:auto}
   :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head] #clock b{font-size:clamp(64px,8.75vw,112px);line-height:1.05}
   :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head] #clock span{font-size:clamp(16px,1.75vw,22px);line-height:1.4}
+  :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head]{--dial:clamp(120px,min(22vw,32vh),272px)}
+  /* a logo alone takes the clock's place in the column, so it is drawn as large as the big clock */
+  :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head=logo] #logo{gap:clamp(16px,1.8vw,24px)}
+  :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head=logo] #logo img{width:clamp(112px,12.5vw,160px);height:clamp(112px,12.5vw,160px)}
+  :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head=logo] #logo b{font-size:clamp(64px,7.2vw,92px);line-height:1.1}
+  @media (max-height:660px){ :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head=logo] #logo img{width:112px;height:112px}
+    :root[data-lay=a][data-layout=two]:has(#shelf .wg)[data-head=logo] #logo b{font-size:64px} }
   :root[data-lay=a][data-layout=two]:has(#shelf .wg) #rowwrap{align-items:flex-start}
   :root[data-lay=a][data-layout=two]:has(#shelf .wg) .tile{flex-basis:max(72px,calc((100% - 72px)/6.4));flex-grow:0}
   :root[data-lay=a][data-layout=two]:has(#shelf .wg) #line{align-self:flex-start}
@@ -376,7 +411,9 @@
   :root[data-ph][data-head] #clock{text-align:center}
   :root[data-ph][data-head] #clock b{font-size:min(25vw,96px);line-height:1.05}
   :root[data-ph][data-head] #clock span{font-size:17px;line-height:24px}
+  :root[data-ph][data-head]{--dial:min(46vw,176px)}
   @media (max-height:700px){
+    :root[data-ph][data-head]{--dial:120px}
     :root[data-ph] #stage{padding-top:60px;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
     :root[data-ph] #head{margin-bottom:12px}
     :root[data-ph][data-head] #clock b{font-size:70px;line-height:70px}
@@ -388,6 +425,7 @@
     :root[data-ph] .w-todo .open{padding-block:8px}
   }
   :root[data-ph=t][data-form=phone] #stage{padding-top:58px;padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+  :root[data-ph=t][data-form=phone][data-head]{--dial:92px}
   :root[data-ph=t][data-form=phone] #head{margin-bottom:6px}
   :root[data-ph=t][data-form=phone][data-head] #clock b{font-size:44px;line-height:46px}
   :root[data-ph=t][data-form=phone][data-head] #clock span{font-size:13px;line-height:18px}
@@ -440,6 +478,8 @@
   .presets button[aria-checked=true]{border-color:var(--acc);background:var(--acc-cont)}
   .presets svg{width:100%;height:50px;border-radius:8px;display:block}
   .walls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .walls .th .dg{font:16px/20px MackClock,system-ui,sans-serif;color:var(--ink);white-space:nowrap} .walls .th .dg.bd{-webkit-text-stroke:.045em currentColor}
+  .walls .th svg.dl:not(.i){position:static;width:44px;height:44px;fill:var(--ink);stroke:var(--ink);stroke-linecap:round} .walls .th svg.dl text{stroke:none;font-size:12.5px;text-anchor:middle;dominant-baseline:central}
   .walls button{border-radius:12px;display:flex;flex-direction:column;gap:4px;align-items:stretch;font-size:11px;line-height:16px;font-weight:600;color:var(--mute);min-height:74px;text-align:center}
   .walls .th{height:52px;border-radius:12px;overflow:hidden;position:relative;border:2px solid var(--line);background:var(--bg) center/cover;display:flex;align-items:center;justify-content:center;color:var(--mute)}
   .walls .th svg:not(.i){position:absolute;inset:0;width:100%;height:100%}
@@ -608,7 +648,7 @@
     <div id="head">
       <button type="button" id="logo" aria-label="Mack today: Shields, Turbo downloads and screen sharing"><img class="mlogo" alt="" width="56" height="56"><b>Mack</b></button>
       <span id="hdiv" aria-hidden="true"></span>
-      <div id="clock" role="timer" aria-live="off"><b id="ck-t"></b><span id="ck-d"></span></div>
+      <div id="clock" role="timer" aria-live="off"><b id="ck-t"></b><div id="ck-a" aria-hidden="true"></div><span id="ck-d"></span></div>
     </div>
 
     <form class="search plate" id="sf" role="search">
@@ -708,6 +748,8 @@
     <div class="row2" id="imgrow" hidden><button type="button" class="btn" id="pick">Choose picture</button><button type="button" class="btn" id="reset">Remove picture</button></div>
     <h4>Top of the page</h4>
     <div class="sgm" id="headsel" role="radiogroup" aria-label="Top of the page"><button type="button" role="radio" data-v="logo">Logo</button><button type="button" role="radio" data-v="both">Logo + clock</button><button type="button" role="radio" data-v="clock">Clock</button><button type="button" role="radio" data-v="none">Nothing</button></div>
+    <div id="faceblk" hidden><h4>Clock style</h4>
+    <div class="walls" id="faces" role="radiogroup" aria-label="Clock style"></div></div>
     <h4>Layout</h4>
     <div class="sgm" id="laysel" role="radiogroup" aria-label="Layout" aria-describedby="laysel-s"><button type="button" role="radio" data-v="centred">Centred</button><button type="button" role="radio" data-v="two">Two columns</button></div>
     <p class="fine" id="laysel-s">Two columns applies when the tablet is on its side. Portrait and phone stay centred.</p>
@@ -1179,7 +1221,24 @@
   /* ---------- widget shelf ---------- */
   function now(){ var d=new Date(); return [d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}), d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}), d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})] }
   function drawClock(){ var t=now(), d=(FORM==='phone'&&R.getAttribute('data-head')==='both'&&!R.hasAttribute('data-ph'))?t[2]:t[1];   // beside the logo on a phone: the short date
-    if(changed('ckt',t[0])) timeDraw(t[0]); if($('ck-d').textContent!==d) $('ck-d').textContent=d }
+    if(changed('ckt',t[0])) timeDraw(t[0]); if($('ck-d').textContent!==d) $('ck-d').textContent=d; handDraw() }
+  // The analog face, in a 100 by 100 box centred on 0: hour ticks (long at 12, 3, 6, 9) or the twelve numbers, two hands. A circle is never mirrored.
+  function dialFace(nums){ var s='', i, a; for(i=0;i<12;i++){ a=i*Math.PI/6
+      if(nums) s+='<text'+(i%3===2?' class="q"':'')+' x="'+(39*Math.sin(a+Math.PI/6)).toFixed(2)+'" y="'+(-39*Math.cos(a+Math.PI/6)).toFixed(2)+'">'+(i+1)+'</text><path stroke-width="1.6" d="M0 -48V-47" transform="rotate('+i*30+')"/>'
+      else s+='<path stroke-width="'+(i%3?2:3.6)+'" d="M0 -46V'+(i%3?-41:-36)+'" transform="rotate('+i*30+')"/>' }
+    return s+'<path class="hh" stroke-width="5.4" d="M0 4V-'+(nums?21:24)+'"/><path class="mh" stroke-width="3.2" d="M0 6V-'+(nums?31:39)+'"/><circle r="3.6" stroke="none"/>' }
+  function hands(svg,h,m){ svg.querySelector('.hh').setAttribute('transform','rotate('+((h%12)*30+m*.5)+')'); svg.querySelector('.mh').setAttribute('transform','rotate('+m*6+')') }
+  function handDraw(){ var f=R.getAttribute('data-face'); if(f!=='analog'&&f!=='numbers') return; var svg=$('ck-a'), d=new Date();
+    if(changed('dial',f)){ svg.textContent=''; svg.appendChild(dialSvg('',f==='numbers')) } hands(svg,d.getHours(),d.getMinutes()) }
+  function dialSvg(cls,nums){ return art('<svg class="'+cls+'" viewBox="-50 -50 100 100" direction="ltr" aria-hidden="true" focusable="false">'+dialFace(nums)+'</svg>') }
+  function setFace(f){ if(f==='bold'||f==='analog'||f==='numbers') R.setAttribute('data-face',f); else R.removeAttribute('data-face') }
+  var FACES={digital:'Digital',bold:'Bold',analog:'Analog',numbers:'Numbers'};
+  function facesDraw(st){ var box=$('faces'), head=st.head||'both'; $('faceblk').hidden=head!=='both'&&head!=='clock'
+    if(!box.firstChild) Object.keys(FACES).forEach(function(k){ var x=el('button'), th=el('span','th'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k)
+      if(k==='digital'||k==='bold'){ var g=el('span',k==='bold'?'dg bd':'dg','10:09'); g.dir='ltr'; th.appendChild(g) }
+      else { var s=dialSvg('dl',k==='numbers'); hands(s,10,9); th.appendChild(s) }
+      th.firstChild.setAttribute('aria-hidden','true'); x.appendChild(th); x.appendChild(document.createTextNode(FACES[k])); if(k==='numbers') x.setAttribute('aria-label','Analog with numbers'); box.appendChild(x) })
+    radios('faces','data-v',st.face||'digital',function(v){ send('face:'+v) }) }
   // every digit and colon in a box of its own width (tabular time); AM/PM small. A screen reader gets the time once, as plain text.
   function timeDraw(s){ var T=$('ck-t'), v=el('bdi'), h=el('span','vh',s); v.dir='ltr'; v.setAttribute('aria-hidden','true'); T.textContent=''
     s.split(/(\d|:)/).forEach(function(c){ if(!c) return; if(/^\d$/.test(c)) v.appendChild(el('i',null,c)); else if(c===':') v.appendChild(el('i','c',c)); else if(c.trim()) v.appendChild(el('small',null,c.trim())) })
@@ -1396,6 +1455,7 @@
       x.setAttribute('data-fk','gr'+g); x.style.background='linear-gradient(135deg,'+cs[0]+','+cs[1]+')'; x.setAttribute('aria-label','Gradient '+(g+1)); x.onclick=function(){ send('bg:grad:'+g) }; gr.appendChild(x) }) });
     $('imgrow').hidden=bg.kind!=='IMAGE';
     radios('headsel','data-v',st.head||'both',function(v){ send('head:'+v) });
+    facesDraw(st);
     radios('laysel','data-v',st.layout||'centred',function(v){ send('layout:'+v) });
     radios('rowsel','data-v',rowNow(n),function(v){ if(v!=='fav'&&p.meetings===false) send('meetings:show'); send('row:'+v) });
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){ var o=x.getAttribute('data-m').toUpperCase()===n.mode; x.className=o?'on':''; x.setAttribute('aria-checked',o) });
@@ -1479,9 +1539,9 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
     if(!n) return; NT=n; if(n.meetHosts&&n.meetHosts.length) MH=n.meetHosts;
     var dark=!!(n.palette&&n.palette.dark); R.classList.toggle('dk',dark);
     if(n.icons){ for(var k in n.icons) ICONS[k]=n.icons[k] } if(n.favorites) FAVS=n.favorites;
-    phone(); tint(n.palette); R.setAttribute('data-head',(n.start||{}).head||'both'); R.setAttribute('data-layout',(n.start||{}).layout==='two'?'two':'centred');
+    phone(); tint(n.palette); R.setAttribute('data-head',(n.start||{}).head||'both'); R.setAttribute('data-layout',(n.start||{}).layout==='two'?'two':'centred'); setFace((n.start||{}).face);
     // what the next load paints first, before its state arrives: the same wallpaper and top (the picture itself is too large to keep here)
-    var seen=drawWall(n.bg||{kind:'CLEAN'},dark); seen.head=(n.start||{}).head||'both'; if(changed('seen',JSON.stringify(seen))){ try{ localStorage.setItem('mdxwall',SIG.seen) }catch(x){} }
+    var seen=drawWall(n.bg||{kind:'CLEAN'},dark); seen.head=(n.start||{}).head||'both'; seen.face=(n.start||{}).face||'digital'; if(changed('seen',JSON.stringify(seen))){ try{ localStorage.setItem('mdxwall',SIG.seen) }catch(x){} }
     chipsDraw(n.chips); myApply(n.my); privacy(n.privacy); turbo(n.turbo,n.hero); projects(n.projects); projectsDraw(n.projectList);
     favDraw(); rowDraw(n); drawLine(n); drawShelf(n); bandsDraw(n); todoDraw(n); fitPhone(); rowEdges(); drawClock(); drawCustomize(n); goDraw(); onScroll();
     if(FIRST){ FIRST=false; R.classList.remove('boot'); var r=''; try{ r=sessionStorage.getItem('mdxpanel')||'' }catch(x){}
@@ -1492,8 +1552,8 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
   /* ---------- start: nothing but the wallpaper until the first state arrives ---------- */
   R.classList.add('boot'); phone(); goDraw(); send('panel:closed');
   (function(){ var c=null, dark=R.classList.contains('dk'); try{ c=JSON.parse(localStorage.getItem('mdxwall')) }catch(x){}
-    if(c&&c.dark===dark){ R.setAttribute('data-head',c.head||'both'); drawWall(c,dark) } else R.setAttribute('data-head','both') })();
-  setInterval(drawClock,5000);
+    if(c&&c.dark===dark){ R.setAttribute('data-head',c.head||'both'); setFace(c.face); drawWall(c,dark) } else R.setAttribute('data-head','both') })();
+  setInterval(drawClock,5000); document.addEventListener('visibilitychange',drawClock);
   if (b) {
     $('eng').onclick=function(){ send('engine') };
     b.onmessage = function(ev){

@@ -240,6 +240,15 @@ class ClassicScrollTest {
         assertTrue(GoogleApps.parse("<p>no menu here</p>", "").isEmpty())
     }
     // ---- the tablet layouts: one column on its side, clock hero upright, two columns only when chosen
+    @Test fun theClockStyleIsStoredByTheBrowserAndPaintedFromTheFirstFrame() {
+        assertTrue(controller.contains("message.startsWith(\"face:\") -> data.setClockStyle(profile, message.removePrefix(\"face:\"))"))
+        assertTrue(controller.contains(".put(\"face\", data.clockStyle(profile))"))
+        assertTrue(home.contains("radios('faces','data-v',st.face||'digital',function(v){ send('face:'+v) })"))
+        for (s in StartLayout.CLOCK_STYLES) assertTrue(s, Regex("""var FACES=\{[^}]*\b$s:""").containsMatchIn(home))
+        assertTrue("first paint", home.contains("seen.face=(n.start||{}).face||'digital'") && home.contains("setFace(c.face)"))
+        assertTrue("the time stays as text for a screen reader", home.contains("<div id=\"ck-a\" aria-hidden=\"true\"></div>"))
+    }
+
     @Test fun theTabletLayoutsNeverTouchAPhoneAndTwoColumnsIsAStoredChoice() {
         val controller = File("src/main/java/io/github/mackweb/browser/ui/NewTabController.kt").readText()
         assertTrue(controller.contains("message.startsWith(\"layout:\") -> data.setStartLayout(profile, message.removePrefix(\"layout:\"))"))

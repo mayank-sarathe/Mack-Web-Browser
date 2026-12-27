@@ -305,7 +305,7 @@ class NewTabController(
     private fun startJson(profile: String): JSONObject {
         val w = data.widgets(profile)
         return JSONObject().put("preset", StartLayout.presetOf(data.head(profile), layout.startHero, layout.startProjects, w))
-            .put("head", data.head(profile)).put("layout", data.startLayout(profile)).put("row", data.row(profile)).put("tab", data.tab(profile))
+            .put("head", data.head(profile)).put("layout", data.startLayout(profile)).put("face", data.clockStyle(profile)).put("row", data.row(profile)).put("tab", data.tab(profile))
             // `scroll`: the page scrolls and shows full-width sections below the first screen; `below`: which features are sections there too
             .put("scroll", data.scroll(profile)).put("below", JSONObject().also { b -> val on = data.below(profile); StartLayout.SECTIONS.forEach { b.put(it, it in on) } })
             .put("widgets", JSONArray().also { a -> w.forEach { a.put(JSONObject().put("id", it.id).put("on", it.on)) } })
@@ -380,6 +380,7 @@ class NewTabController(
             message.startsWith("preset:") -> applyPreset(profile, message.removePrefix("preset:"))
             message.startsWith("head:") -> data.setHead(profile, message.removePrefix("head:"))
             message.startsWith("layout:") -> data.setStartLayout(profile, message.removePrefix("layout:"))
+            message.startsWith("face:") -> data.setClockStyle(profile, message.removePrefix("face:"))
             message.startsWith("row:") -> data.setRow(profile, message.removePrefix("row:"))
             message.startsWith("rowtab:") -> { data.setTab(profile, message.removePrefix("rowtab:")); return true } // the page already shows it
             message.startsWith("widget:") -> message.removePrefix("widget:").split(':').takeIf { it.size == 2 && it[0] in StartLayout.WIDGETS && (it[1] == "on" || it[1] == "off") }

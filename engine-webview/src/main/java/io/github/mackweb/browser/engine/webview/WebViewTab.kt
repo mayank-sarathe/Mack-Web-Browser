@@ -101,6 +101,9 @@ internal class WebViewTab(
     override val url: String get() = currentUrl
     override val title: String get() = currentTitle
     override val canGoBack: Boolean get() = if (isSleeping || destroyed) navBack else backSteps() > 0
+    // The start page does not count: a PDF address typed on it takes its place.
+    override val hasOwnPage: Boolean get() = isSleeping || destroyed ||
+        webView.copyBackForwardList().currentItem?.url.let { it != null && it != UrlPolicy.BLANK && !isHomeUrl(it) }
     override val canGoForward: Boolean get() = if (isSleeping || destroyed) navForward else webView.canGoForward()
     override val isErrorPage: Boolean get() = errorUrl != null
     override val securityIssue: SecurityIssue? get() = issue

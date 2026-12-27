@@ -305,6 +305,7 @@ class OverlayHost(
 
     /** "Lock private tabs", set by the composition root: the task manager hides what it locks. */
     var privateLock: PrivateTabLock? = null
+    var pdf: PdfViewerHost? = null
     /** Set by the shell: opens the private area (Settings has only a button for it). */
     var openPrivateTabs: (() -> Unit)? = null
     /** Set by the shell: true while the phone (Touch) chrome is applied. */
@@ -436,6 +437,9 @@ class OverlayHost(
         override var downloadWifiOnly: Boolean
             get() = dlPrefs.wifiOnly
             set(v) { dlPrefs.wifiOnly = v }
+        override var openPdfs: Boolean
+            get() = pdf?.enabled ?: true
+            set(v) { pdf?.enabled = v }
         override var downloadAskWhere: Boolean
             get() = dlPrefs.askWhere
             set(v) { dlPrefs.askWhere = v }

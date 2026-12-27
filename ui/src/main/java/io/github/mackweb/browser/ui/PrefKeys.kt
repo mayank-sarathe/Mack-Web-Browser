@@ -3,6 +3,7 @@ package io.github.mackweb.browser.ui
 /** Names of the values the browser keeps in its "browser" preferences file. */
 internal object PrefKeys {
     const val DESKTOP = "desktop_mode"
+    const val PDF_IN_MACK = "pdf_in_mack"
     const val READER_THEME = "reader_theme"
     const val READER_SIZE = "reader_size"
     const val READER_RATE = "reader_rate"

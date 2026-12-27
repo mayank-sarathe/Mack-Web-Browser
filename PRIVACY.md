@@ -59,6 +59,12 @@ protects them. They are not synced or sent anywhere, and viewing one loads nothi
 guest tabs. Delete a copy at `mack://saved`; deleting a profile or clearing its data deletes its copies. Forget this site, Clear when
 Mack closes and Clear browsing data keep them.
 
+**PDFs.** When a page links to a PDF, Mack fetches it from that address (with the site's cookies, the browser's user agent and, as
+referrer, only the PDF's own site) to show it, unless you turn off **Open PDFs in Mack**. No other server is involved. A normal tab's
+PDF is written to the app's cache and deleted as soon as it is open, so it is gone when the tab closes; a private or guest tab's is
+held in memory only. It is not added to Downloads or history unless you press **Download**; like any tab's, its address is kept with
+your open tabs. The file is drawn in an isolated process that has no permissions and no network access.
+
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current

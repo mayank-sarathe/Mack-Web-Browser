@@ -30,6 +30,7 @@ class BrowserTabListener(
     var myBridge: MaterialYouBridge? = null
     var reader: ReaderBar? = null
     var translate: TranslateBar? = null
+    var pdf: PdfViewerHost? = null
     private val ui get() = signals.ui
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
@@ -167,8 +168,10 @@ class BrowserTabListener(
 
     override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds, decision)
 
-    override fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) =
+    override fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {
+        if (!heldByLock(tab) && pdf?.offer(tab, url, userAgent, contentDisposition, mimeType, contentLength) == true) return
         downloads.request(tab, url, userAgent, contentDisposition, mimeType, contentLength)
+    }
 
     override fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) = if (heldByLock(tab)) result(null) else host.pickFiles(acceptTypes, multiple, result)
 

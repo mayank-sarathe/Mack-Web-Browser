@@ -51,7 +51,7 @@ class BrowserTabListener(
     override fun onFaviconChanged(tab: EngineTab) { if (!tab.isPrivate) favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
-        if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
+        if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url, tab.isPrivate)?.let { tab.runScript(it) }
         if (progress in 30..100) sponsorBlock.onPage(tab, tab.url)
         cookiePolls.onProgress(tab, progress)
         if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }

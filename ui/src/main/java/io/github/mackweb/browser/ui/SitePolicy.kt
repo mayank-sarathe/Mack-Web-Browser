@@ -72,7 +72,7 @@ class SitePolicy(
     fun forgetMediaChoices(hostName: String? = null) { if (hostName == null) mediaChoices.clear() else mediaChoices.keys.filter { hostOf(it.removePrefix("private:")) == hostName }.forEach { mediaChoices.remove(it) } }
 
     /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
-    fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h).strictLike, shields.sites.ssoCookies)
+    fun cookiesAllowed(h: String, private: Boolean) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h, private).strictLike, shields.sites.ssoCookies)
 
     /** The profile's "Always allow HTTP" list. */
     fun allowsHttp(h: String) = sites.httpAllowed(h)
@@ -85,7 +85,7 @@ class SitePolicy(
     fun apply(tab: EngineTab, url: String) {
         val h = hostOf(url) ?: return
         tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, tab.isPrivate) == Perm.ALLOW)
-        tab.setThirdPartyCookies(cookiesAllowed(h))
+        tab.setThirdPartyCookies(cookiesAllowed(h, tab.isPrivate))
         val want = sites.desktop(h, tab.isPrivate) ?: desktopMode
         if (want != tab.desktopMode) { tab.setDesktopMode(want); ui.post { tab.reload() } }
     }

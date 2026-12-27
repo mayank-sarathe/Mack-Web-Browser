@@ -354,7 +354,7 @@ object ShieldsCard {
         }
         fun buildCookieRow() {
             cookieRow.removeAllViews()
-            cookieRow.addView(kit.toggleRow("Hide cookie banners", "Hides them; does not answer them", st.cookies(mode), onCookies, kit.icon("popup", kit.mute)))
+            cookieRow.addView(kit.toggleRow("Hide cookie banners", "Hides them; may press Reject", st.cookies(mode), onCookies, kit.icon("popup", kit.mute)))
         }
         val extras = kit.card().apply {
             addView(cookieRow)

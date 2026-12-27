@@ -341,6 +341,8 @@ interface RequestFilter {
 
     /** Private data was deleted: what was kept in memory for private tabs goes with it. */
     fun onPrivateSessionEnded() {}
+    /** The same filter as a private tab has to see it: with the site switches flipped in private tabs on top. */
+    fun forPrivate(): RequestFilter = this
 
     companion object {
         val ALLOW_ALL = object : RequestFilter {

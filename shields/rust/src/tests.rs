@@ -174,3 +174,39 @@ fn style_rules_come_back_as_selector_and_style_after_a_snapshot_too() {
     assert!(take(unsafe { mdx_style_rules(h, other.as_ptr()) }).is_empty());
     unsafe { mdx_engine_free(h); mdx_engine_free(h2) };
 }
+
+/// The click scriptlet as the app registers it (CookieClicks.resourcesJson): it asks for permission bit 0.
+fn click_resources() -> CString {
+    const B64: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in include_bytes!("../../src/main/assets/filters/trusted-click-element.js").chunks(3) {
+        let n = c.iter().enumerate().fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..4 {
+            out.push(if i <= c.len() { B64[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
+        }
+    }
+    CString::new(format!(r#"[{{"name":"trusted-click-element.js","aliases":[],"kind":{{"mime":"application/javascript"}},"content":"{out}","permission":1}}]"#)).unwrap()
+}
+
+#[test]
+fn the_click_scriptlet_runs_only_for_trusted_rules_also_after_a_snapshot() {
+    let rules = CString::new("site.example##+js(trusted-click-element, button#reject\\, .second, , 500)\n").unwrap();
+    let res = click_resources();
+    let url = "https://www.site.example/";
+    let plain = unsafe { mdx_engine_new(rules.as_ptr()) };
+    let trusted = unsafe { mdx_engine_new_trusted(rules.as_ptr()) };
+    let mut len = 0usize;
+    let p = unsafe { mdx_serialize(trusted, &mut len) };
+    let restored = unsafe { mdx_deserialize(p, len) };
+    unsafe { mdx_buf_free(p, len) };
+    for h in [plain, trusted, restored] {
+        assert_eq!(unsafe { mdx_use_resources(h, res.as_ptr()) }, 1);
+    }
+    assert!(scriptlets(plain, url).is_empty(), "an ordinary list may not click");
+    for h in [trusted, restored] {
+        let js = scriptlets(h, url);
+        assert!(js.contains("function mdxTrustedClick") && js.contains("mdxTrustedClick(\"button#reject, .second\", \"\", \"500\")"), "{js}");
+        assert!(scriptlets(h, "https://other.example/").is_empty());
+    }
+    unsafe { mdx_engine_free(plain); mdx_engine_free(trusted); mdx_engine_free(restored) };
+}

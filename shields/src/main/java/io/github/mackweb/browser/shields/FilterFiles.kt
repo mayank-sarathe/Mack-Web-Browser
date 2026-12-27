@@ -1,6 +1,7 @@
 package io.github.mackweb.browser.shields
 
 import android.content.Context
+import io.github.mackweb.browser.engine.CookieClicks
 import io.github.mackweb.browser.engine.FilterHttp
 import io.github.mackweb.browser.engine.FilterInput
 import io.github.mackweb.browser.engine.FilterList
@@ -29,6 +30,9 @@ class FilterFiles(private val context: Context, val updater: FilterUpdater) {
     fun maximumInputs() = FilterLists.ALL.filter { it.tier == ListTier.MAXIMUM }.mapNotNull(::input)
 
     fun cookieInputs() = FilterLists.COOKIES.mapNotNull(::input)
+
+    /** The list whose click rules are trusted, once it has been downloaded. */
+    fun clickInputs() = FilterLists.COOKIES.filter { it.id == CookieClicks.TRUSTED_LIST }.mapNotNull(::input)
 
     /** Appends the rule lines of [inp] to [out] (comments and the `[Adblock]` header dropped); returns how many. */
     fun appendRules(inp: FilterInput, out: StringBuilder): Int {

@@ -1,6 +1,7 @@
 package io.github.mackweb.browser.shields
 
 import android.content.Context
+import io.github.mackweb.browser.engine.CookieClicks
 import io.github.mackweb.browser.engine.FilterInput
 import io.github.mackweb.browser.engine.FilterList
 import io.github.mackweb.browser.engine.RequestFilter
@@ -21,7 +22,7 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
      * Handles to query for each mode. A mode matches if any of its handles blocks. [max] is null until the aggressive Maximum list has
      * been compiled (it is only built once somebody picks Maximum), meanwhile Maximum behaves as Strict.
      */
-    class State(val std: List<Long>, val strict: List<Long>, val max: List<Long>?, val ruleCount: Int, val genericStd: List<String>, val genericStrict: List<String>, val full: Boolean, val cookie: Long = 0L)
+    class State(val std: List<Long>, val strict: List<Long>, val max: List<Long>?, val ruleCount: Int, val genericStd: List<String>, val genericStrict: List<String>, val full: Boolean, val cookie: Long = 0L, val clicks: Long = 0L)
 
     @Volatile private var state = initial
     /** Queries hold the read lock; swapping in a rebuilt engine takes the write lock so old handles are never freed under a running check. */
@@ -128,6 +129,12 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
     /** `selector<TAB>style` lines of the cookie lists' `:style()` rules for [url]. */
     fun cookieStyleRules(url: String): String = cookie("") { NativeShields.nativeStyleRules(it, url) }
 
+    /** The clicks uBlock's cookie list asks for on [url], as JavaScript; "" when none. */
+    fun cookieClicks(url: String): String {
+        lock.readLock().lock()
+        try { val h = state.clicks; return if (h == 0L) "" else NativeShields.nativeScriptlets(h, url) } finally { lock.readLock().unlock() }
+    }
+
     /** What is loaded, for Settings: one row per list with its source and rule count. */
     class ListInfo(val list: FilterList, val source: String, val rules: Int?, val active: Boolean)
     fun breakdown(): List<ListInfo> = lists.breakdown(maxBuilt = state.max != null, cookiesBuilt = cookiesReady)
@@ -195,18 +202,35 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
                         val c = compiled(cache, "cookies", cookieIn) { val text = StringBuilder(); var n = 0; for (inp in cookieIn) n += lists.appendRules(inp, text); text.toString() to n }
                         cookieHandle = c.handle; if (cookieHandle != 0L) { fresh += cookieHandle; res(cookieHandle) }
                     }
+                    // The trusted click rules get an engine of their own, holding them and the one scriptlet they call: no other
+                    // list is compiled with the permission, and no other engine is given the scriptlet.
+                    var clickHandle = 0L
+                    val clickIn = lists.clickInputs()
+                    if (cookieHandle != 0L && clickIn.isNotEmpty()) {
+                        val c = compiled(cache, "cookie-clicks", clickIn, NativeShields::nativeNewTrusted) {
+                            val all = StringBuilder(); for (inp in clickIn) lists.appendRules(inp, all)
+                            val rules = all.lineSequence().filter(CookieClicks::isClickRule).toList()
+                            rules.joinToString("\n") to rules.size
+                        }
+                        clickHandle = c.handle
+                        if (clickHandle != 0L) {
+                            fresh += clickHandle
+                            val script = context.assets.open("filters/${CookieClicks.SCRIPT}").bufferedReader().use { it.readText() }
+                            NativeShields.nativeUseResources(clickHandle, CookieClicks.resourcesJson(script))
+                        }
+                    }
                     loadedFromCache = big.fromSnapshot
                     val core1 = listOfNotNull(big.handle, quick?.handle?.takeIf { it != 0L })
                     val strictL = core1 + strictExtra.handle
                     val cur = state
                     val total = big.count + (quick?.count ?: 0)
-                    val next = State(core1, strictL, if (maxHandle != 0L) strictL + maxHandle else null, total, cur.genericStd, cur.genericStrict, true, cookieHandle)
+                    val next = State(core1, strictL, if (maxHandle != 0L) strictL + maxHandle else null, total, cur.genericStd, cur.genericStrict, true, cookieHandle, clickHandle)
                     val old: State
                     lock.writeLock().lock()
                     try { old = state; state = next; generation++ } finally { lock.writeLock().unlock() }
                     if (old.full) { // free the engines this one replaced (the small boot engines stay: they are shared and tiny)
-                        val keep = (next.std + next.strict + (next.max ?: emptyList()) + next.cookie).toSet()
-                        (old.std + old.strict + (old.max ?: emptyList()) + old.cookie).toSet().filter { it != 0L && it !in keep }.forEach { NativeShields.nativeFree(it) }
+                        val keep = (next.std + next.strict + (next.max ?: emptyList()) + next.cookie + next.clicks).toSet()
+                        (old.std + old.strict + (old.max ?: emptyList()) + old.cookie + old.clicks).toSet().filter { it != 0L && it !in keep }.forEach { NativeShields.nativeFree(it) }
                     }
                     loadFailure = null
                 } catch (e: Throwable) { loadFailure = e.toString() }
@@ -228,7 +252,9 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
          * An engine for [inputs]: from the snapshot when its key matches and it deserialises, otherwise compiled from [text] and then
          * snapshotted. Logs `snapshot load` or `fresh compile` with the exact milliseconds.
          */
-        internal fun compiled(cache: ShieldCache, slot: String, inputs: List<FilterInput>, text: () -> Pair<String, Int>): Compiled {
+        internal fun compiled(
+            cache: ShieldCache, slot: String, inputs: List<FilterInput>, build: (String) -> Long = NativeShields::nativeNew, text: () -> Pair<String, Int>,
+        ): Compiled {
             val tKey = System.nanoTime()
             val key = ShieldCacheKey.compute(NativeShields.version(), inputs)
             val keyMs = (System.nanoTime() - tKey) / 1_000_000
@@ -242,7 +268,7 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
                 cache.discard(slot, key) // deserialised badly: a snapshot from a different engine build; compile fresh below
             }
             val (rules, count) = text()
-            val h = NativeShields.nativeNew(rules)
+            val h = build(rules)
             val compileMs = (System.nanoTime() - t0) / 1_000_000
             var wrote = "no snapshot"
             if (h != 0L) NativeShields.nativeSerialize(h)?.let { b ->
@@ -254,7 +280,7 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
         }
 
         internal fun cacheOf(context: Context): ShieldCache = ShieldCache(java.io.File(context.filesDir, "shields_cache")).also { c ->
-            c.sweep(setOf("standard", "quickfix", "strict", "maximum", "cookies", "boot-standard", "boot-strict"))
+            c.sweep(setOf("standard", "quickfix", "strict", "maximum", "cookies", "cookie-clicks", "boot-standard", "boot-strict"))
             context.cacheDir.listFiles { f -> f.name.startsWith("filters-") }?.forEach { it.delete() } // the pre-1.2 cache location
         }
 

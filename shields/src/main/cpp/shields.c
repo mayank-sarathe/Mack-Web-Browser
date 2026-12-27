@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 extern void *mdx_engine_new(const char *rules);
+extern void *mdx_engine_new_trusted(const char *rules);
 extern void mdx_engine_free(void *h);
 extern int mdx_check(void *h, const char *url, const char *source, const char *rtype);
 extern char *mdx_cosmetic(void *h, const char *url);
@@ -26,6 +27,14 @@ JNIEXPORT jlong JNICALL
 Java_io_github_mackweb_browser_shields_NativeShields_nativeNew(JNIEnv *env, jobject thiz, jstring rules) {
     const char *r = (*env)->GetStringUTFChars(env, rules, NULL);
     void *h = mdx_engine_new(r);
+    (*env)->ReleaseStringUTFChars(env, rules, r);
+    return (jlong)(intptr_t)h;
+}
+
+JNIEXPORT jlong JNICALL
+Java_io_github_mackweb_browser_shields_NativeShields_nativeNewTrusted(JNIEnv *env, jobject thiz, jstring rules) {
+    const char *r = (*env)->GetStringUTFChars(env, rules, NULL);
+    void *h = mdx_engine_new_trusted(r);
     (*env)->ReleaseStringUTFChars(env, rules, r);
     return (jlong)(intptr_t)h;
 }

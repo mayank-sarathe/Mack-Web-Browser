@@ -630,7 +630,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.reader.sync(); c.translate.sync()
         val tab = model.current ?: return
         val h = ShieldsRequestFilter.hostOf(tab.url)
-        val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
+        val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h, tab.isPrivate) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
         val marked = c.profileSession.store.isBookmarked(tab.url)
         toolbar.refresh(tab, state, marked, force); navBar.setBookmarked(marked)
         mobile.onTabShown(tab.id)

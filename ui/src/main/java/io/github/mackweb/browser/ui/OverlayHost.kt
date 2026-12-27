@@ -300,6 +300,9 @@ class OverlayHost(
         override var ssoCookies: Boolean
             get() = shields.sites.ssoCookies
             set(v) { shields.sites.ssoCookies = v }
+        override var deadlineReminders: Boolean
+            get() = TodoReminderCenter.enabled(context)
+            set(v) { TodoReminderCenter.setEnabled(context, v) }
         override var dataSaver: Boolean
             get() = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackweb.browser.engine.DataSaver.DEFAULT_ON)
             set(v) { prefs.edit().putBoolean(PrefKeys.DATA_SAVER, v).apply(); engine.dataSaver = v }

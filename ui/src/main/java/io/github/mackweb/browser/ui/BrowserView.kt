@@ -169,6 +169,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Restore the last session, or open a home tab. Call once. */
     fun start(launchIntent: Intent?) {
         c.profileSession.start { handleIntent(launchIntent) }
+        TodoReminderCenter.sync(context)   // the alarm is set again at every start, and anything missed is said now
         // The first page is opened first and loads on its own; the guide comes after it and never in its place. A launch that carries a link shows the link.
         val link = launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK } == true
         ui.postDelayed({ overlays.launch(launchHasLink = link) }, 700)
@@ -181,6 +182,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (!UrlPolicy.isNavigable(uri) || uri == UrlPolicy.BLANK) return false
         tabs.openTab(uri)
         return true
+    }
+
+    /** A To-Do reminder was tapped: the Start Page of the task's profile, with the To-Do panel open. */
+    fun openTodo(profile: String) {
+        if (c.profiles.isGuest) { signals.toast("Leave the Guest session to open To-Do"); return }   // never end a Guest session by itself
+        closeOverlays()
+        if (profile != c.profiles.activeId && c.profiles.get(profile) != null) c.profileSession.switchProfile(profile)
+        fun start(t: io.github.mackweb.browser.engine.EngineTab) = t.url == UrlPolicy.BLANK && !t.isPrivate
+        val open = model.current?.takeIf(::start) ?: model.tabs.firstOrNull(::start)
+        if (open != null) tabs.select(open) else tabs.openTab(null)
+        model.current?.takeIf(::start)?.let { c.newTab.openTodo(it) }
     }
 
     /** Returns true if the back press was consumed (overlay, panel, find bar, page history or tab close). */

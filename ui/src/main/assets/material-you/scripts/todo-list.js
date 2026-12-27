@@ -38,6 +38,16 @@
     foot.appendChild(leftEl); foot.appendChild(undoBtn); foot.appendChild(sortBtn); foot.appendChild(clearBtn);
     todoContainer.insertBefore(note, todoulList); todoContainer.appendChild(empty); todoContainer.appendChild(foot);
     todoInput.maxLength = MAX_TEXT;
+    var remRow = el("p", "todoRem"), remText = el("span"), remBtn = button("todoRemBtn"); remRow.hidden = true;
+    remRow.appendChild(remText); remRow.appendChild(remBtn); todoContainer.appendChild(remRow);
+    remBtn.addEventListener("click", function () { send(remBtn.getAttribute("data-wish")); });
+    function remDraw() {
+        var r = T.rem; remRow.hidden = !T.available || !r; if (remRow.hidden) return;
+        var bad = r.on && r.blocked && T.items.some(function (x) { return !x.done && x.due; });
+        remText.textContent = bad ? "Android is not showing Mack\u2019s reminders." : r.on ? "Deadline reminders are on." : "Deadline reminders are off.";
+        remBtn.textContent = bad ? "Allow" : r.on ? "Turn off" : "Turn on";
+        remBtn.setAttribute("data-wish", bad ? "todo:remindfix" : "todo:remind:" + (r.on ? 0 : 1));
+    }
 
     // ---- deadlines (todo-due.js): a button beside the add field, and the chosen deadline under it until the task is added
     var Due = window.TodoDue, addDue = "";
@@ -108,7 +118,8 @@
         (Array.isArray(todo.items) ? todo.items : []).forEach(function (x) {
             if (x && typeof x.id === "string" && ID.test(x.id) && typeof x.text === "string") items.push({ id: x.id, text: x.text, done: x.done === true, pinned: x.pinned === true, due: Due.valid(x.due) ? x.due : "" });
         });
-        return { available: todo.available === true, items: items, max: todo.max > 0 ? todo.max : 100, full: todo.full === true, undo: todo.undo > 0 ? todo.undo : 0, imported: todo.imported === true };
+        return { available: todo.available === true, items: items, max: todo.max > 0 ? todo.max : 100, full: todo.full === true, undo: todo.undo > 0 ? todo.undo : 0, imported: todo.imported === true,
+            rem: todo.rem ? { on: todo.rem.on === true, blocked: todo.rem.blocked === true } : null };
     }
     function apply(todo, imp) {
         if (!todo || typeof todo !== "object") return;
@@ -182,6 +193,7 @@
         undoBtn.hidden = !T.undo; undoBtn.textContent = T.undo > 1 ? "Undo (" + T.undo + ")" : "Undo";
         sortBtn.hidden = n < 2; sortBtn.textContent = sorting ? "Done reordering" : "Reorder"; sortBtn.setAttribute("aria-pressed", String(sorting));
         clearBtn.hidden = !clearable || sorting;
+        remDraw();
         todoInput.disabled = !T.available; todoAdd.disabled = !T.available; dueBtn.disabled = !T.available || T.full;
     }
 

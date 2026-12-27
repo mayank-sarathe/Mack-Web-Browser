@@ -18,6 +18,8 @@ class FilterRow(val title: String, val source: String, val rules: Int?, val lice
 
 /** Everything the settings page reads or changes. Implemented by the browser view. */
 interface SettingsHost {
+    /** To-Do deadline reminders, on by default. */
+    var deadlineReminders: Boolean
     /** The single-column page moved to [fragment] (a section) or back to the list (null): the tab address follows. */
     fun sectionShown(fragment: String?) {}
     /** Opens the setup guide again, from its first choice. */
@@ -482,6 +484,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text("A row of your bookmarks under the address bar in the desktop layout. Ctrl+Shift+B shows or hides it.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("to-do todo deadline reminders notifications tasks") { kit.toggleRow("Deadline reminders", "A notification on this device when a To-Do task is due: at its time, or at 9:00 for a date. It may arrive a little late. Nothing is sent anywhere.", host.deadlineReminders, { host.deadlineReminders = it }, kit.icon("check", kit.mute)) },
             Entry("full screen hide system navigation buttons status bar immersive") { kit.toggleRow("Full-screen", "Hide Android's navigation buttons and status bar. Swipe from the screen edge to show them for a moment.", host.hideSystemBars, { host.hideSystemBars = it }, kit.icon("fullscreen", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
             Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Automatic layout: portrait uses mobile sites, landscape desktop sites, switched on each rotation. Your toggle holds until the next rotation or restart.", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },

@@ -61,6 +61,9 @@ internal object PrefKeys {
     const val DL_ASK_WHERE = "dl_ask_where"
     const val DL_TARGET = "dl_target"
     const val DL_TARGET_PREFIX = "dl_target_"
+    /** To-Do deadline reminders (on by default), and whether Android was asked once for the permission because of them. */
+    const val TODO_REMINDERS = "todo_reminders"
+    const val TODO_NOTIF_ASKED = "todo_notif_asked"
     /** Name of the page bridge the Meetings home page talks through. */
     const val HOME_BRIDGE = "mackdexHome"
 }

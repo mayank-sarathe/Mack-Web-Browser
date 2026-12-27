@@ -216,7 +216,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Task manager** (`Shift+Esc`).
 - **Userscripts** you add yourself.
 - **Copy coordinates** (`Ctrl+Shift+L`) for any point on a map or page.
-- Desktop-site switch, Reader mode and Print / Save as PDF.
+- Desktop-site switch and Print / Save as PDF.
 
 ### Everyday browsing
 
@@ -225,6 +225,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
+- **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page or Mack.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
 - Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
 - Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
@@ -431,6 +432,7 @@ Mack Web Browser is created by **Mayank Sarathe (Dynamic_Mack)** and licensed un
 - [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material Mack Start Page.
 - [SponsorBlock](https://sponsor.ajay.app) by Ajay Ramachandran for the optional sponsor-skipping data (CC BY-NC-SA 4.0).
 - Android System WebView for rendering.
+- [Readability](https://github.com/mozilla/readability) by Mozilla (Apache-2.0) for the reader view.
 - [Poppins](https://github.com/itfoundry/Poppins) (SIL OFL 1.1) for the Material Mack page and the Classic clock.
 
 The Google product icons in the Apps panels are trademarks of Google LLC, used only to link to those services; they are not covered by the GPL.

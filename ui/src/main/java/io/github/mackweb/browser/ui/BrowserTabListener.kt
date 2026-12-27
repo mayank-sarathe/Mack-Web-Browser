@@ -28,6 +28,7 @@ class BrowserTabListener(
 ) : TabListener {
     /** The Material You Start Page's `chrome.*` backend; set by the composition root. */
     var myBridge: MaterialYouBridge? = null
+    var reader: ReaderBar? = null
     private val ui get() = signals.ui
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
@@ -35,7 +36,7 @@ class BrowserTabListener(
     /** SponsorBlock (off by default; the controller does nothing until the user turns it on). */
     val sponsorBlock = SponsorBlockController.of(context)
 
-    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
+    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; reader?.onUrlChanged(tab, url); if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackweb.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun allowsMeetingDesktop(tab: EngineTab, url: String) = policy.allowsMeetingDesktop(tab, url)
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
@@ -75,6 +76,7 @@ class BrowserTabListener(
     override fun onPageStarted(tab: EngineTab, url: String) {
         if (url.startsWith("data:")) return
         scriptsRan.remove(tab.id)
+        reader?.onPageStarted(tab)
         signals.tabChanged(tab)
         overlays.devTools.onNavigation(tab)
         policy.apply(tab, url)

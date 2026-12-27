@@ -70,6 +70,13 @@ A website can ask to share your screen (for example in a meeting). The browser s
 Android shows its own screen-capture prompt, which you must accept. You choose one app or the entire screen; the entire screen includes notifications. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 
+## Reader view and read aloud
+
+The reader view runs Mozilla Readability, bundled in the app, inside the page you are on. It sends nothing anywhere itself; pictures in
+the article are loaded from the site as before. When you press **Listen**, Mack hands the article's text, also from a private tab, to
+your device's text-to-speech app, and picks only a voice that app reports as working without a network. What that speech app does with
+the text is governed by its own privacy policy.
+
 ## Privacy stats on the Start Page
 The Start Page shows how many trackers and ads Shields blocked, with an estimate of the data and time saved. These counters are kept per profile in the browser's private storage on your device. They are never sent anywhere, and clearing the profile's data resets them.
 

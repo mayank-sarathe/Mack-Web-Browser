@@ -163,8 +163,9 @@ class MobileMenuSheet(
                 MobileTile.SHIELDS -> panels.showShields()
                 MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
                 MobileTile.SETTINGS -> overlays.openSettings(null)
+                MobileTile.READER -> actions.readerMode()
             }
-        }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
+        }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS || t == MobileTile.READER) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
     }
 
     /** One icon over a label; [filled] puts a tinted rounded square behind the icon (an active toggle). */

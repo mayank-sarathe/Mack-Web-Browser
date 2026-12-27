@@ -102,6 +102,7 @@ class BrowserComponent(
     init { overlays.privateLock = privateLock }
     val sitePanels = SitePanels(context, theme, sites, shields, policy, defaults, model, signals) { overlays.openSettings(it) }
     val findBar = FindBar(context, theme, model)
+    val reader = ReaderBar(context, theme, model, prefs, signals)
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {
@@ -263,6 +264,7 @@ class BrowserComponent(
         // The cycles, closed exactly once:
         tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, newTab, favicons, pages) { view }
             .also { view.tabListener = it }
+        (tabs.listener as BrowserTabListener).reader = reader
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
             { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })

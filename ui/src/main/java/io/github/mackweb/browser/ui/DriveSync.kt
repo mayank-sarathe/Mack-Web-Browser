@@ -162,6 +162,7 @@ class DriveSync(private val activity: () -> Activity?) {
                 val token = try { client.getAuthorizationResultFromIntent(res.data).accessToken } catch (e: Exception) { android.util.Log.i(TAG, "consent result: ${code(e)}"); null }
                 got(token, if (token == null) "Permission was not granted" else "")
             }
+            io.github.mackweb.browser.engine.PrivateLock.away.started(android.os.SystemClock.elapsedRealtime(), answers = false) // Google's permission screen is Mack's own doing
             try { launcher.launch(IntentSenderRequest.Builder(pending.intentSender).build()) }
             catch (e: Exception) { launcher.unregister(); android.util.Log.i(TAG, "consent could not open: ${e.javaClass.simpleName}"); got(null, "Google's permission screen could not open. Try again.") }
         }.addOnFailureListener { e -> android.util.Log.i(TAG, "authorize failed: ${code(e)}"); got(null, "Google could not authorise Drive access on this device") }

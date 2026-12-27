@@ -92,7 +92,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     init {
         orientation = VERTICAL
-        viewTreeObserver.addOnGlobalLayoutListener { syncBottomNavVisibility() }
+        viewTreeObserver.addOnGlobalLayoutListener { syncBottomNavVisibility(); c.privateLock.sync() }
         c.omnibox.attach(this, c.pages)
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
         c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
@@ -102,6 +102,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         overlays.reserveForGuide = { setGuideReserve(it) }
         overlays.blockBrowser = { blockForGuide(it) }
         overlays.peekShield = { markShield(it) }
+        c.privateLock.chromeRoot = { this }
+        c.privateLock.gridOpen = { c.switcher.isVisible }
+        c.privateLock.closeOverlays = {
+            // Whatever could be showing a private tab goes; with a private tab in front, everything that sits over the page goes too.
+            c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
+            if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
+        }
         c.orientation.start()
     }
 
@@ -204,6 +211,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Returns true if the back press was consumed (overlay, panel, find bar, page history or tab close). */
     fun handleBack(): Boolean {
         if (overlays.guide.isOpen) return overlays.closeTop() // the guide's own Back, before anything of the browser beside it
+        if (c.privateLock.coverShown) return c.privateLock.onBack() // the lock screen: Back never reaches the page behind it
         if (closeOverlays()) return true
         if (c.newTab.closePanel(model.current)) return true   // a Start Page side panel (Customize, Mack today, projects) closes first
         if (tabs.consumeCapToast()) return true
@@ -216,6 +224,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun handleKey(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
+        if (c.privateLock.coverShown) { // the lock screen has the keyboard: no browser shortcut acts on the tab behind it
+            if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.repeatCount == 0) { c.privateLock.onBack(); return true } // Escape: to the other tabs, like Back
+            return false
+        }
         // While the setup guide is open the keyboard belongs to it (Escape, Alt+Left, Enter); Tab and the arrows move its focus, and no browser shortcut fires behind it.
         if (overlays.guide.isOpen) return overlays.guide.onKey(event)
         val tab = model.current
@@ -275,7 +287,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     /** Called from Activity.onStop: the process may be killed any time after this. */
-    fun onStop() { model.current?.onPause(); c.engine.flushCookies(); sessionSaver.flush() }
+    fun onStop() {
+        model.current?.onPause(); c.engine.flushCookies(); sessionSaver.flush()
+        // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
+        if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeave()
+    }
+
+    /** A screen Mack opened itself reported back (see [io.github.mackweb.browser.engine.PrivateLock.Away]). */
+    fun onOwnScreenResult() { if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResult(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeave() }
+
+    /** The screen went dark: whoever picks the device up next is not known, whatever screen was open. */
+    fun onScreenOff() { io.github.mackweb.browser.engine.PrivateLock.away.left(); c.privateLock.onLeave() }
 
     private val sessionSaver by lazy { SaveCoalescer(400, { r, d -> ui.postDelayed(r, d) }, { r -> ui.removeCallbacks(r) }) { c.sessionStore.save() } }
 
@@ -291,12 +313,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     fun onResume() {
+        if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResume(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeave()
         post { resumeReminders() }
         val link = openedByLink; openedByLink = false
         post { overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
         post { c.profileSession.autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
-        model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
+        model.current?.takeUnless { c.privateLock.hidesPage(it) }?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
     /** Keeps the shield badge live while requests (not page loads) are blocked. */
     private var lastAudioSig = 0
@@ -593,6 +616,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun refreshStrip() {
         sessionSaver.touch()
         toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
+        c.privateLock.sync() // before the strips are drawn: a last private tab that closed ends the lock
         c.tabBar.render(width); c.switcher.tabsChanged() // the phone's tab list is open: it follows the change too
         // Split view opened or closed: the page now has to keep 800 dp instead of 600 (or the reverse), so the tab panel is laid out again.
         if ((model.split != null) != appliedSplit && layout != null) post { applyLayout() }
@@ -720,10 +744,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     fun pageTopPx(): Int = c.tabBar.frame.top
 
     /** Activity.onUserLeaveHint. */
-    fun onUserLeaveHint() = c.media.onUserLeaveHint()
+    fun onUserLeaveHint() { if (!c.privateLock.coverShown) c.media.onUserLeaveHint() } // no floating window of a locked tab
 
     /** Activity.onPictureInPictureModeChanged. */
-    fun onPictureInPictureModeChanged(inPip: Boolean) { c.media.onPipChanged(inPip); if (inPip) model.current?.onResume() }
+    fun onPictureInPictureModeChanged(inPip: Boolean) { c.media.onPipChanged(inPip); if (inPip) model.current?.takeUnless { c.privateLock.hidesPage(it) }?.onResume() }
 
     private val pipButton by lazy {
         kit.icon("pip", Color.WHITE, 22).apply {

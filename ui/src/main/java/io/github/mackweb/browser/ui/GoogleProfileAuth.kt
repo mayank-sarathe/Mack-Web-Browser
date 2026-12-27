@@ -57,6 +57,7 @@ class GoogleProfileAuth(
         val option = GetSignInWithGoogleOption.Builder(webClientId).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         try {
+            io.github.mackweb.browser.engine.PrivateLock.away.started(android.os.SystemClock.elapsedRealtime(), answers = false) // Google's account screen is Mack's own doing
             CredentialManager.create(act).getCredentialAsync(act, request, CancellationSignal(), ContextCompat.getMainExecutor(act),
                 object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
                     override fun onResult(result: GetCredentialResponse) {

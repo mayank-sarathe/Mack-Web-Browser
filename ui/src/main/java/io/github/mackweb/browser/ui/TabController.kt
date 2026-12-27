@@ -39,6 +39,22 @@ class TabController(
     /** Creates the tab of a `mack://` page. Set once by the composition root. */
     var internal: ((InternalPage, String?) -> EngineTab)? = null
     var hooks: TabHooks = object : TabHooks {}
+    /** Private tabs are locked ([PrivateTabLock]): asks for the passcode and runs the given block after it, and answers true. False when nothing is locked. */
+    var privateGate: ((() -> Unit) -> Boolean)? = null
+    /** True while this private tab is locked and its page must stay paused when it is chosen ([PrivateTabLock.hidesPage]). */
+    var privateHidden: (EngineTab) -> Boolean = { false }
+    /**
+     * True from the moment a private tab is opened until the private cookies and site data are deleted. Every way of closing the
+     * last private tab deletes them ([wipePrivateData]); the lock reads this so that it never opens by itself while they exist.
+     */
+    var privateDataLeft = false
+        private set
+
+    /** Deletes the private tabs' cookies and site data. Twice: a WebView that was just destroyed may still write for a moment. */
+    fun wipePrivateData() {
+        engine.deletePrivateData(); privateDataLeft = false
+        signals.ui.postDelayed({ if (model.tabs.none { it.isPrivate }) engine.deletePrivateData() }, 1500)
+    }
 
     /** The tabs each profile closed most recently, for Ctrl+Shift+T. */
     val closed = ClosedTabs()
@@ -54,10 +70,13 @@ class TabController(
     fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null, popup: Boolean = false, replacing: Boolean = false): EngineTab? {
         // Without separate WebView profiles a "private" tab would share the normal cookies and storage. Refuse it instead of pretending.
         if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast("Private tabs need a newer Android System WebView. Update it in the Play Store."); return null }
+        // The user asks for another private tab while they are locked: the passcode first, then this same call again. Popups and replacements of a locked tab stay locked with the rest.
+        if (private && !profiles.isGuest && !popup && !replacing && privateGate?.invoke { openTab(url, select, private, insertAt) } == true) return null
         if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
         else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) Profiles.PRIVATE else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        if (tab.isPrivate) privateDataLeft = true
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
         if (insertAt != null) model.addAt(tab, insertAt) else model.add(tab)
@@ -79,7 +98,7 @@ class TabController(
         if (wasSplit) signals.layoutPanes()
         if (!tab.isSleeping) pages.removeView(tab.view)
         tab.destroy()
-        if (tab.isPrivate && model.tabs.none { it.isPrivate }) engine.deletePrivateData().also { signals.ui.postDelayed({ if (model.tabs.none { it.isPrivate }) engine.deletePrivateData() }, 1500) }
+        if (tab.isPrivate && model.tabs.none { it.isPrivate }) wipePrivateData()
         if (model.tabs.isEmpty()) { model.current = null; openTab(null) }
         else if (model.current === tab) select(model.tabs[minOf(i, model.tabs.lastIndex)]) else signals.refreshStrip()
         // A closed tab must be gone from the saved session at once. It used to be written only on the next address change or when the
@@ -150,8 +169,12 @@ class TabController(
     fun closeOthers(tab: EngineTab) { TabOrder.others(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }
     fun closeToTheRight(tab: EngineTab) { TabOrder.toTheRight(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }
 
-    /** Destroys every tab (profile switch). The model is cleared; the caller opens the next profile's tabs. */
+    /**
+     * Destroys every tab (profile switch, Guest, "Close all tabs"). The model is cleared; the caller opens the next tabs.
+     * Private tabs closed this way leave nothing behind, exactly as when the last one is closed by hand.
+     */
     fun closeAll() {
+        val hadPrivate = privateDataLeft || model.tabs.any { it.isPrivate }
         model.split = null
         hooks.closingAll()
         model.tabs.toList().forEach { t ->
@@ -161,6 +184,7 @@ class TabController(
             t.destroy()
         }
         model.clear()
+        if (hadPrivate) wipePrivateData()
     }
 
     fun select(tab: EngineTab) {
@@ -173,7 +197,7 @@ class TabController(
         if (model.activeWorkspace != null && g != model.activeWorkspace) model.activeWorkspace = g
         model.groups.groupOf(tab.id)?.let { model.groups.expand(it) }
         signals.layoutPanes()
-        tab.onResume()
+        if (!privateHidden(tab)) tab.onResume()
         hooks.selected(tab)
     }
 

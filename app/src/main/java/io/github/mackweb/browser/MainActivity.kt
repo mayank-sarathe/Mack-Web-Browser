@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import io.github.mackweb.browser.engine.PrivateLock
 import io.github.mackweb.browser.engine.webview.WebViewEngine
 import io.github.mackweb.browser.screenshare.MackDexPresence
 import io.github.mackweb.browser.shields.NativeShields
@@ -45,16 +46,26 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         permissionLauncher.launch(permissions)
     }
 
-    override fun requestScreenCapture(intent: Intent, result: (Int, Intent?) -> Unit) =
-        io.github.mackweb.browser.screenshare.CaptureRequestActivity.request(this, intent, result)
+    /**
+     * Mack is about to open a screen of its own that reports back (file chooser, folder picker, Android's capture or default-browser
+     * question). "Lock private tabs" does not lock for the stop this causes; [ownScreenClosed] ends it. See PrivateLock.Away.
+     */
+    private fun ownScreenOpens() = PrivateLock.away.started(android.os.SystemClock.elapsedRealtime())
+    private fun ownScreenClosed() { if (::browser.isInitialized) browser.onOwnScreenResult() }
+
+    override fun requestScreenCapture(intent: Intent, result: (Int, Intent?) -> Unit) {
+        io.github.mackweb.browser.screenshare.CaptureRequestActivity.request(this, intent) { code, data -> ownScreenClosed(); result(code, data) }
+        ownScreenOpens() // after the call: it first answers a question that was still open, which would end this one's allowance
+    }
 
     private var startedDone: ((Int, Intent?) -> Unit)? = null
-    private val starter = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> startedDone?.invoke(r.resultCode, r.data); startedDone = null }
+    private val starter = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> ownScreenClosed(); startedDone?.invoke(r.resultCode, r.data); startedDone = null }
 
     override fun startForResult(intent: Intent, result: (Int, Intent?) -> Unit) {
         startedDone?.invoke(RESULT_CANCELED, null) // a second request replaces the first
         startedDone = result
-        starter.launch(intent)
+        ownScreenOpens()
+        try { starter.launch(intent) } catch (e: Exception) { PrivateLock.away.left(); throw e }
     }
 
     private val roles get() = getSystemService(android.app.role.RoleManager::class.java)
@@ -81,6 +92,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
 
     private var filesDone: ((List<String>?) -> Unit)? = null
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        ownScreenClosed()
         filesDone?.invoke(if (uris.isNullOrEmpty()) null else uris.map { it.toString() }); filesDone = null
     }
 
@@ -88,16 +100,21 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         filesDone?.invoke(null) // a second request replaces the first
         filesDone = result
         val types = mimeTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.contains('/') }.ifEmpty { listOf("*/*") }
-        filePicker.launch(types.toTypedArray())
+        ownScreenOpens()
+        try { filePicker.launch(types.toTypedArray()) } catch (e: Exception) { PrivateLock.away.left(); throw e }
     }
 
     private var saveDone: ((String?) -> Unit)? = null
     private var saveMime = "*/*"
     private val saver = registerForActivityResult(object : ActivityResultContracts.CreateDocument("*/*") {
         override fun createIntent(context: android.content.Context, input: String) = super.createIntent(context, input).setType(saveMime)
-    }) { uri -> saveDone?.invoke(uri?.toString()); saveDone = null }
+    }) { uri -> ownScreenClosed(); saveDone?.invoke(uri?.toString()); saveDone = null }
 
-    override fun saveFile(name: String, mime: String, result: (String?) -> Unit) { saveDone?.invoke(null); saveDone = result; saveMime = mime; saver.launch(name) }
+    override fun saveFile(name: String, mime: String, result: (String?) -> Unit) {
+        saveDone?.invoke(null); saveDone = result; saveMime = mime
+        ownScreenOpens()
+        try { saver.launch(name) } catch (e: Exception) { PrivateLock.away.left(); throw e }
+    }
 
     override fun setFullscreen(on: Boolean) {
         val c = WindowInsetsControllerCompat(window, window.decorView)
@@ -139,6 +156,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
                 if (!browser.handleBack()) { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         })
+        ContextCompat.registerReceiver(this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         browser.setLaunchContext(referrer?.host == "io.github.mackdex", intent.getStringExtra(EXTRA_LAYOUT))
         browser.start(if (savedInstanceState == null) intent else null)
         // reopening from Recents replays the old intent: that is not a tap on a reminder
@@ -171,7 +189,12 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         }, 2000)
     }
     override fun onStart() { super.onStart(); GpuWatch.listen { browser.offerGraphicsRestart(::restartProcess) } }
-    override fun onDestroy() { GpuWatch.listen(null); browser.destroy(); super.onDestroy() }
+    override fun onDestroy() { try { unregisterReceiver(screenOff) } catch (_: Exception) {}; GpuWatch.listen(null); browser.destroy(); super.onDestroy() }
+
+    /** The screen going dark locks the private tabs even while a screen Mack opened itself (a file chooser, say) is still in front. */
+    private val screenOff = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) { if (::browser.isInitialized) browser.onScreenOff() }
+    }
 
     /** A new process is the only way back from a failed graphics driver: the WebView's GPU thread lives in this one. */
     private fun restartProcess() {

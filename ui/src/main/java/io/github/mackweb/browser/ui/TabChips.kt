@@ -82,10 +82,17 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
 
     fun iconColor(host: String): Int = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())[(host.hashCode() and 0x7fffffff) % 6]
 
+    /** Set by the composition root: true while this private tab is locked ([PrivateTabLock]). Its title, address, icon and picture are then not shown anywhere. */
+    var hidden: (EngineTab) -> Boolean = { false }
+    /** The tab's address, or nothing while it is locked. Every list that draws or searches a tab's site reads it through here. */
+    fun shownUrl(tab: EngineTab): String = if (hidden(tab)) "" else tab.url
+    fun shownFavicon(tab: EngineTab): android.graphics.Bitmap? = if (hidden(tab)) null else tab.favicon
+
     /** The page's icon, or a coloured letter badge until it reports one. */
     fun faviconView(tab: EngineTab, sizeDp: Int): View {
-        val icon = tab.favicon
         val size = dp(sizeDp)
+        if (hidden(tab)) return kit.icon("lock", kit.mute, sizeDp).apply { layoutParams = LayoutParams(size, size) }
+        val icon = tab.favicon
         if (icon != null) return ImageView(context).apply {
             setImageBitmap(icon); scaleType = ImageView.ScaleType.FIT_CENTER
             outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, v.width * 0.22f) } }
@@ -109,10 +116,10 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
 
     fun tabLabel(tab: EngineTab): String =
         (if (tab.isPrivate) "\uD83D\uDD76 " else "") + (if (tab.isSleeping) "\uD83D\uDCA4 " else "") +
-            tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
+            tabTitle(tab)
 
     /** The title alone, without the emoji marks of [tabLabel]: the side panel shows private and sleeping as icons. */
-    fun tabTitle(tab: EngineTab): String = tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
+    fun tabTitle(tab: EngineTab): String = if (hidden(tab)) io.github.mackweb.browser.engine.PrivateLock.HIDDEN_TITLE else tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
 
     /** A mouse middle-click on [v] closes [tab], as in every desktop browser. Pinned tabs are spared: they have no close button either. */
     fun closeOnMiddleClick(v: View, tab: EngineTab) = v.setOnGenericMotionListener { _, e ->

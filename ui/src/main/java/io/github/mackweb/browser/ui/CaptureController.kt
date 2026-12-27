@@ -29,6 +29,7 @@ class CaptureController(
         val act = activity() ?: return signals.toast("Printing needs a window")
         val name = "Mack-" + (tab.title.ifBlank { hostOf(tab.url) }).take(48)
         val adapter = tab.printAdapter(name) ?: return signals.toast("This page cannot be printed")
+        io.github.mackweb.browser.engine.PrivateLock.away.started(android.os.SystemClock.elapsedRealtime(), answers = false) // Android's print screen is Mack's own doing: it does not lock the private tabs
         (act.getSystemService(Context.PRINT_SERVICE) as PrintManager).print(name, adapter, PrintAttributes.Builder().build())
     }
 

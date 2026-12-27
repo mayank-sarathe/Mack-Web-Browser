@@ -132,12 +132,12 @@ class TabSwitcher(
             val holder = FrameLayout(context)
             holder.addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             if (thumb == null || tab.isSleeping) holder.addView(TextView(context).apply {
-                text = if (tab.isSleeping) "\uD83D\uDCA4 Sleeping" else (ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE); gravity = Gravity.CENTER; textSize = 12f
+                text = if (tab.isSleeping) "\uD83D\uDCA4 Sleeping" else (if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE); gravity = Gravity.CENTER; textSize = 12f
                 setTextColor(if (priv) style.privateTabText else kit.faint)
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             card.addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, (cardW * 0.62f).toInt()).apply { topMargin = dp(8) })
             card.addView(TextView(context).apply {
-                text = ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE; textSize = 11f; maxLines = 1; setTextColor(if (priv) style.privateTabText else kit.faint); setPadding(dp(2), dp(6), 0, 0)
+                text = if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE; textSize = 11f; maxLines = 1; setTextColor(if (priv) style.privateTabText else kit.faint); setPadding(dp(2), dp(6), 0, 0)
             })
             grid.addView(card, GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(4), dp(8), dp(4), dp(4)) })
         }

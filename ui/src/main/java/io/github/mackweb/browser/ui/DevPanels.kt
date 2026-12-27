@@ -30,6 +30,8 @@ interface TaskHost {
     fun select(tab: EngineTab)
     fun thumbnailBytes(): Int
     fun profileName(tab: EngineTab): String
+    /** True while this private tab is locked: the list then says nothing about its page. */
+    fun hidden(tab: EngineTab): Boolean = false
     fun close()
 }
 
@@ -79,12 +81,13 @@ class TaskManager(private val context: Context, private var kit: Kit, private va
         for (t in tabs) {
             val cur = t === host.currentTab
             val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), kit.dp(8), kit.dp(10), kit.dp(8)); if (cur) setBackgroundColor(kit.accentSoft) }
-            val hostName = runCatching { java.net.URI(t.url).host }.getOrNull().orEmpty().ifEmpty { "New tab" }
-            val fav = t.favicon
+            val locked = host.hidden(t)
+            val hostName = if (locked) io.github.mackweb.browser.engine.PrivateLock.HIDDEN_TITLE else runCatching { java.net.URI(t.url).host }.getOrNull().orEmpty().ifEmpty { "New tab" }
+            val fav = if (locked) null else t.favicon
             if (fav != null) row.addView(android.widget.ImageView(context).apply { setImageBitmap(fav); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; setPadding(kit.dp(3), kit.dp(3), kit.dp(3), kit.dp(3)); background = kit.shape(kit.surfacePill, kit.dp(8)) }, LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)).apply { marginEnd = kit.dp(10) })
             else row.addView(kit.siteIcon(hostName, 28), LinearLayout.LayoutParams(kit.dp(28), kit.dp(28)).apply { marginEnd = kit.dp(10) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            col.addView(kit.text(t.title.ifBlank { hostName }, 13.5f, kit.ink, true, 1))
+            col.addView(kit.text(if (locked) hostName else t.title.ifBlank { hostName }, 13.5f, kit.ink, true, 1))
             val dom = if (cur && !t.isSleeping) domCounts[t.id]?.let { " · $it DOM nodes" }.orEmpty() else ""
             col.addView(kit.text("$hostName$dom", 11.5f, kit.mute, false, 1).also { kit.tnum(it) })
             row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = kit.dp(8) })

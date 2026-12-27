@@ -18,6 +18,8 @@ class FilterRow(val title: String, val source: String, val rules: Int?, val lice
 
 /** Everything the settings page reads or changes. Implemented by the browser view. */
 interface SettingsHost {
+    /** "Lock private tabs"; null where there is no lock to set. */
+    val privateLock: PrivateLockSettings? get() = null
     /** To-Do deadline reminders, on by default. */
     var deadlineReminders: Boolean
     /** False when Android only lets a reminder arrive roughly on time ("Alarms & reminders" is off for Mack). */
@@ -341,6 +343,21 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         if (host.autostartHint) hint("If reminders stop after you swipe Mack away, turn on Autostart for Mack.", "Open app info") { host.openAppDetails() }
     }
 
+    /** The switch, and under it what only makes sense while the lock is on. A switch that was not confirmed goes back by itself: [refresh] redraws it from the real state. */
+    private fun privateLockSettings(lock: PrivateLockSettings) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(kit.toggleRow(io.github.mackweb.browser.engine.PrivateLock.SETTING, io.github.mackweb.browser.engine.PrivateLock.SETTING_NOTE, lock.on,
+            { want -> if (want) lock.turnOn { refresh() } else lock.turnOff { refresh() } }, kit.icon("lock", kit.accent)))
+        if (!lock.on) return@apply
+        if (lock.biometricAvailable) addView(kit.toggleRow(io.github.mackweb.browser.engine.PrivateLock.BIOMETRIC, "The passcode always works too. Turning this on asks for it once.", lock.biometric,
+            { want -> lock.setBiometric(want) { refresh() } }, kit.icon("key", kit.mute)))
+        addView(LinearLayout(context).apply {
+            setPadding(kit.dp(48), kit.dp(2), kit.dp(14), kit.dp(12))
+            addView(kit.smallButton("Change passcode") { lock.changePasscode { refresh() } })
+            addView(kit.smallButton("Forgot passcode") { lock.reset { refresh() } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginStart = kit.dp(8) })
+        })
+    }
+
     private fun note(t: String) = kit.text(t, 12.5f, kit.mute).apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
     private fun block(title: String, body: View) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14))
@@ -434,6 +451,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
             Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
+            *(host.privateLock?.let { arrayOf(Entry("lock private tabs incognito passcode password pin fingerprint face biometric unlock") { privateLockSettings(it) }) } ?: emptyArray()),
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow("Data Saver / Fast Browse", "Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.", host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("auto update filter lists easylist ublock uassets quick fixes download") {

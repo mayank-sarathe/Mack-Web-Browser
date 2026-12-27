@@ -290,8 +290,8 @@ class MobileTabGrid(
             holder.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 if (internal) addView(internalEmblem(tab), LayoutParams(dp(52), dp(52)))
-                else addView(TextView(context).apply { text = if (internal) "\u2726" else (ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"); textSize = 34f; setTextColor(kit.accent); gravity = Gravity.CENTER })
-                addView(kit.text(if (tab.isSleeping) "Sleeping" else if (internal) tab.title.ifBlank { "Mack" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
+                else addView(TextView(context).apply { text = if (internal) "\u2726" else if (chips.hidden(tab)) "\uD83D\uDD12" else (ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"); textSize = 34f; setTextColor(kit.accent); gravity = Gravity.CENTER })
+                addView(kit.text(if (tab.isSleeping) "Sleeping" else if (internal) tab.title.ifBlank { "Mack" } else if (chips.hidden(tab)) "Locked" else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
             }, FrameLayout.LayoutParams(-1, -1))
         }
         return holder

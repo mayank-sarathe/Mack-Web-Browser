@@ -86,24 +86,47 @@ object ScreenShareShim {
     if (s.latest) { try { s.latest.close(); } catch (e) {} s.latest = null; }
     if (notifyNative) send('stop');
     try { s.realStop(); } catch (e) {}
+    s.clones.forEach(function (c) { try { MediaStreamTrack.prototype.stop.call(c); } catch (e) {} });
     try { s.track.dispatchEvent(new Event('ended')); } catch (e) {}
     try { s.stream.dispatchEvent(new Event('inactive')); } catch (e) {}
     if (S === s) S = null;
   }
 
+  // Makes a canvas track answer like a screen track, and logs what the page does with it (method names and error names only).
+  function dress(s, t) {
+    var realSettings = t.getSettings.bind(t), realApply = t.applyConstraints.bind(t), realClone = t.clone.bind(t), realStop = t.stop.bind(t);
+    t.__mdxShare = s;
+    t.stop = function () { dbg('page called stop'); finish(s, true); };
+    t.getSettings = function () {
+      var o = realSettings(); o.displaySurface = 'monitor'; o.logicalSurface = true; o.cursor = 'always'; return o;
+    };
+    t.applyConstraints = function (c) {
+      dbg('applyConstraints ' + Object.keys(c || {}).join(','));
+      return realApply(c).catch(function (e) { dbg('applyConstraints refused ' + e.name + ', ignored'); });
+    };
+    t.clone = function () {
+      dbg('page cloned the track');
+      var copy = realClone(); dress(s, copy);
+      copy.stop = function () { realStop.call(copy); };
+      s.clones.push(copy); return copy;
+    };
+    try { Object.defineProperty(t, 'label', { configurable: true, get: function () { return 'screen:0:0'; } }); } catch (e) {}
+  }
+
+  // A page can stop a track without calling the property set above (MediaStreamTrack.prototype.stop.call): the capture must end then too.
+  setInterval(function () { if (S && !S.done && S.track && S.track.readyState === 'ended') { dbg('track ended by the page'); finish(S, true); } }, 500);
+
   function start(w, h) {
     if (!pending) { send('stop'); return; }
     var s = { canvas: document.createElement('canvas'), latest: null, decoder: null, codec: null, needKey: true,
-              decoded: 0, ts: 0, done: false, lastStat: performance.now() };
+              decoded: 0, ts: 0, done: false, clones: [], lastStat: performance.now() };
     s.canvas.width = w || 1280; s.canvas.height = h || 800;
     s.ctx = s.canvas.getContext('2d', { alpha: false });
     s.ctx.fillStyle = '#000'; s.ctx.fillRect(0, 0, s.canvas.width, s.canvas.height);
     s.stream = s.canvas.captureStream(FPS);
     s.track = s.stream.getVideoTracks()[0];
     s.realStop = s.track.stop.bind(s.track);
-    var realSettings = s.track.getSettings.bind(s.track);
-    s.track.stop = function () { finish(s, true); };
-    s.track.getSettings = function () { var o = realSettings(); o.displaySurface = 'monitor'; return o; };
+    dress(s, s.track);
     s.timer = setInterval(function () { draw(s); }, Math.round(1000 / FPS));
     S = s;
     var p = pending; pending = null; p.resolve(s.stream);
@@ -127,7 +150,19 @@ object ScreenShareShim {
     }
   }
 
-  navigator.mediaDevices.getDisplayMedia = function () {
+  // Diagnostics while a share is live: which step of sending it the page finds failing.
+  if (window.RTCRtpSender) ['replaceTrack', 'setParameters'].forEach(function (name) {
+    var real = RTCRtpSender.prototype[name];
+    if (!real) return;
+    RTCRtpSender.prototype[name] = function () {
+      var p = real.apply(this, arguments);
+      if (S) p.catch(function (e) { dbg(name + ' failed ' + e.name + ' ' + String(e.message).slice(0, 80)); });
+      return p;
+    };
+  });
+
+  navigator.mediaDevices.getDisplayMedia = function (options) {
+    dbg('getDisplayMedia ' + Object.keys(options || {}).join(','));
     return new Promise(function (resolve, reject) {
       if (typeof VideoDecoder === 'undefined' || !bridge()) { reject(err('NotSupportedError', 'Screen sharing is not available in this browser')); return; }
       if (pending || S) { reject(err('InvalidStateError', 'A screen share is already in progress')); return; }

@@ -322,7 +322,7 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.10 is `1,50,99,922` bytes with SHA-256 `bb9fb0d9726c13f3d86e6f8440a3e4b3e71daaf9514cf8145d740b95f03e970d`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.10 is `15,099,922` bytes with SHA-256 `bb9fb0d9726c13f3d86e6f8440a3e4b3e71daaf9514cf8145d740b95f03e970d`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 

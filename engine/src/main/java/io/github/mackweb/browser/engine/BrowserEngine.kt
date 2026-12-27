@@ -223,6 +223,8 @@ interface EngineTab {
     fun wake()
 
     fun loadUrl(url: String)
+    /** [url] is the https address of a host typed without a scheme: if HTTPS fails there, plain HTTP is offered. */
+    fun loadTypedHost(url: String) = loadUrl(url)
 
     /** Shows [CrashRecovery]'s "This page stopped unexpectedly" page for [url] (a tab opened to replace one whose renderer died). Never reloads by itself. Default: nothing. */
     fun showCrashed(url: String) {}

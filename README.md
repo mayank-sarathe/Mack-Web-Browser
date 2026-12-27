@@ -174,7 +174,7 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 - A Shields badge and popup on every page shows what was blocked, with an **Advanced options** section.
 - A **Shields history** page (`mack://shields`) with today, 7-day and all-time counts, estimated data and time saved, and your top blocked sites.
 - Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads.
-- **HTTPS first.** When a site cannot be opened over HTTPS, a warning page offers **Go back**, **Continue once** (that host, in that tab) or **Always allow HTTP** on it (saved per profile; not offered in private tabs).
+- **HTTPS first.** When a site cannot be opened over HTTPS, including one typed as a bare host name, a warning page offers **Go back**, **Continue once** (that host, in that tab) or **Always allow HTTP** on it (saved per profile; not offered in private tabs).
 - Optional **SponsorBlock** for YouTube (off by default).
 - Tested with [adblock-tester.com](https://adblock-tester.com): **100 / 100** on the 2.0.3 release build.
 

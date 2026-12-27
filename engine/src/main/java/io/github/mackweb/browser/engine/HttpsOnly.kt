@@ -47,6 +47,21 @@ object HttpsOnly {
     /** False for a load error that plain HTTP would hit too (offline, unknown name), so it must not be blamed on HTTPS. */
     fun isHttpsFailure(description: String?): Boolean = description.orEmpty().uppercase().let { d -> NETWORK.none { it in d } }
 
+    /** True when [typed] was a host with no scheme, so [resolved] is https only because Mack chose it. */
+    fun isBareHost(typed: String, resolved: String): Boolean = resolved == "https://" + typed.trim()
+
+    /** The same address as the engine writes it: scheme and host in any case, `/` for no path, no default port, no fragment. */
+    fun sameAddress(a: String, b: String): Boolean = a.isNotEmpty() && canonical(a) == canonical(b)
+
+    private val PARTS = Regex("^([a-zA-Z]+)://([^/?]*)(.*)$")
+    private fun canonical(url: String): String {
+        val whole = url.substringBefore('#')
+        val (scheme, host, rest) = PARTS.find(whole)?.destructured ?: return whole
+        val s = scheme.lowercase()
+        val h = host.lowercase().removeSuffix(if (s == "https") ":443" else ":80")
+        return "$s://$h" + if (rest.startsWith("/")) rest else "/$rest"
+    }
+
     /**
      * The omnibox upgrades a typed `http://` address before any tab sees it. This gives the typed address back, so the tab applies its
      * own choices to it and can offer HTTP again if the HTTPS load fails. Everything else is returned as [resolved].

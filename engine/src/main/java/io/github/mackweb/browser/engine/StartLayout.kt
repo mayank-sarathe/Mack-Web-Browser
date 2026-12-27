@@ -11,6 +11,8 @@ object StartLayout {
     const val DEFAULT_HEAD = "both"
     /** How a tablet on its side lays the page out: one centred column, or two columns. Upright and on a phone the page is always centred. */
     val LAYOUTS = listOf("centred", "two")
+    /** The clock's look: two digital, two analog (the second with numbers). Drawn by the page; the first is the default. */
+    val CLOCK_STYLES = listOf("digital", "bold", "analog", "numbers")
     /** The shortcut row: both as tabs, favorites only, meetings only. */
     val ROWS = listOf("both", "fav", "meet")
     val TABS = listOf("fav", "meet")

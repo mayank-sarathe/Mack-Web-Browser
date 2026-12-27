@@ -42,7 +42,7 @@ class NewTabPrefs(private val kv: KeyValue) {
     private fun key(profile: String, what: String) = "nt_${what}_$profile"
 
     /** Removes every appearance and shortcut key of [profile] (used when the profile is deleted). */
-    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "todopins", "todomy", "tododue", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "clock", "head", "row", "tab", "widgets", "scroll", "below", "layout").forEach { kv.put(key(profile, it), null) } }
+    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "todopins", "todomy", "tododue", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "clock", "head", "row", "tab", "widgets", "scroll", "below", "layout", "face").forEach { kv.put(key(profile, it), null) } }
 
     fun palette(profile: String): Palette = Palettes.byId(kv.get(key(profile, "palette")))
     fun setPalette(profile: String, id: String) = kv.put(key(profile, "palette"), Palettes.byId(id).id)
@@ -100,6 +100,9 @@ class NewTabPrefs(private val kv: KeyValue) {
     /** The Start Page layout ([StartLayout.LAYOUTS]); "centred" until the user chooses, so an existing install keeps it. */
     fun startLayout(profile: String): String = kv.get(key(profile, "layout")).takeIf { it in StartLayout.LAYOUTS } ?: StartLayout.LAYOUTS.first()
     fun setStartLayout(profile: String, v: String) { if (v in StartLayout.LAYOUTS) kv.put(key(profile, "layout"), v) }
+    /** The clock style ([StartLayout.CLOCK_STYLES]); "digital" until the user chooses. Kept apart from "clock", which says whether one shows. */
+    fun clockStyle(profile: String): String = kv.get(key(profile, "face")).takeIf { it in StartLayout.CLOCK_STYLES } ?: StartLayout.CLOCK_STYLES.first()
+    fun setClockStyle(profile: String, v: String) { if (v in StartLayout.CLOCK_STYLES) kv.put(key(profile, "face"), v) }
     fun row(profile: String): String = kv.get(key(profile, "row")).takeIf { it in StartLayout.ROWS } ?: StartLayout.ROWS.first()
     fun setRow(profile: String, v: String) { if (v in StartLayout.ROWS) kv.put(key(profile, "row"), v) }
     /** The tab of the shortcut row used last ("fav" or "meet"), or "" on a new install (the page then opens on Meetings while there are no favorites). */

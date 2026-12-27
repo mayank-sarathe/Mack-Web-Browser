@@ -70,6 +70,13 @@ A website can ask to share your screen (for example in a meeting). The browser s
 Android shows its own screen-capture prompt, which you must accept. You choose one app or the entire screen; the entire screen includes notifications. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 
+## Sharing into Mack, Home screen shortcuts and QR codes
+Text another app shares with Mack, or that you pick **Search with Mack** on, is used only to open it: a web address is loaded, and
+anything else is sent to your chosen search engine as a search. It opens in a normal tab, so it is kept in history like any page.
+**Add to Home screen** gives your launcher the page's name, address and icon; that shortcut stays until you remove it, also after you
+clear browsing data. It is not offered for private or guest tabs. **Show QR for this page** builds the code on your device; **Copy
+link** in that window puts the address on the clipboard.
+
 ## Privacy stats on the Start Page
 The Start Page shows how many trackers and ads Shields blocked, with an estimate of the data and time saved. These counters are kept per profile in the browser's private storage on your device. They are never sent anywhere, and clearing the profile's data resets them.
 

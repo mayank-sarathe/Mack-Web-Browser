@@ -444,6 +444,54 @@
   :root[data-ph=t][data-form=phone] .w-todo .ck{top:23px}
   :root[data-ph=t][data-form=phone] .bars{height:20px}
 
+  /* ---------- a phone upright (data-ns, set by phone()): the browser's own address bar is right above the page, so the page shows no
+     search box of its own, and no "Paste link" tile that would fill it. The form stays in the page for a phone on its side and for tablets. ---------- */
+  :root[data-ns] form.search,:root[data-ns] #pl{display:none}
+  :root[data-ns][data-ph] #rowwrap{margin-top:0}
+  /* With the search box gone the page is one composition between the round buttons and the two pills: the top (logo, clock), then the
+     tabs, the row, the cards and the status line as one group. The room left over is shared out evenly: above the clock, between the clock
+     and the group, and under the group. More cards or a taller clock leave less room, and the gaps close by themselves. */
+  :root[data-ns][data-ph] #stage::before,:root[data-ns][data-ph] #stage::after{content:"";flex:1 0 0px;min-height:0}
+  :root[data-ns][data-ph] #stage::before{order:-2;display:none} :root[data-ns][data-ph] #stage::after{order:9}
+  :root[data-ns][data-ph] #head{flex:2 0 auto}
+  /* Nothing at the top (data-nh, set by fitPhone() whenever the head is not drawn: "Nothing", or a lone logo that stepped aside): the
+     group stands in the middle of the page, between the round buttons and the two pills, with the same room above it as under it, and
+     the shortcut row is the main thing on the page, so its tiles are larger. */
+  :root[data-ns][data-ph][data-nh] #stage::before{display:block}
+  :root[data-ns][data-ph=b][data-nh] .tile{height:100px;gap:10px;font-size:13px}
+  :root[data-ns][data-ph=b][data-nh] .bi{width:44px;height:44px;border-radius:12px}
+
+  /* ---------- a phone on its side (data-sh, set by phone(): the page is 600 dp wide or more and 400 dp tall or less). The browser shows
+     its desktop chrome there, so the page is about 800 x 220: short and wide. It is a small, calm page of two things on one screen that
+     does not scroll: the search box across the page, and the shortcut row under it. Customize is one round button at the end of the search
+     box. The logo, the clock, the status line, the cards, the bands below, "Dynamic Mack", To-Do and Apps are not drawn
+     at all (display:none: nothing to focus, nothing read out). Height alone decides it, so anything taller than 400 dp (a tablet either
+     way up, or this phone showing its window on a TV or a monitor through MackDex) never gets this form and keeps its full layout.
+     --row is the height of the shortcut row with its tabs, --top the room above the search box that puts the two in the middle. ---------- */
+  :root[data-sh]{--pg:100vh;--sb:env(safe-area-inset-bottom,0px);--sg:14px;--th:clamp(72px,calc(var(--pg) - 124px - var(--sb)),104px);--row:max(94px,var(--th));
+    --top:max(10px,calc((var(--pg) - var(--sb) - 52px - var(--sg) - var(--row))/2))}
+  @supports (height:100dvh){ :root[data-sh]{--pg:100dvh} }
+  :root[data-sh]:has(#tabs[hidden]){--row:var(--th)}
+  :root[data-sh] :is(#head,#line,#shelf,#below,#proj,#tdbtn,#appbtn){display:none!important}
+  :root[data-sh] #stage{min-height:var(--pg);justify-content:flex-start;align-items:center;padding:var(--top) 16px calc(10px + var(--sb))}
+  :root[data-sh] form.search{flex:none;align-self:flex-start;height:52px;width:calc(100% - 60px);max-width:none;margin:0}
+  :root[data-sh] #cust{top:calc(var(--top) + 2px);bottom:auto;inset-inline-end:16px;width:48px;height:48px;border-radius:24px;padding:0;justify-content:center}
+  :root[data-sh] #cust::before{display:none}
+  :root[data-sh] #cust .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* still its name for a screen reader */
+  :root[data-sh] #rowwrap{flex:none;max-width:none;margin:var(--sg) 0 0;flex-direction:row;align-items:center;justify-content:center;gap:12px}
+  :root[data-sh] #tabs{flex:none;flex-direction:column;height:auto;gap:4px;margin:0;border-radius:18px}
+  :root[data-sh] #tabs button{height:42px;border-radius:15px}
+  :root[data-sh] #tabs button::before{top:-2px;bottom:-2px}
+  :root[data-sh] #tabs button:first-child::before{top:-6px} :root[data-sh] #tabs button:last-child::before{bottom:-6px}
+  :root[data-sh] .tiles{flex:1 1 0px;width:auto;gap:12px;scroll-padding-inline:8px}
+  :root[data-sh] .tile{flex:0 0 max(88px,calc(var(--th) + 8px));height:var(--th);gap:8px;font-size:13px}
+  :root[data-sh] .bi{width:clamp(34px,calc(var(--th)*.44),46px);height:clamp(34px,calc(var(--th)*.44),46px);border-radius:12px}
+  /* more height (a phone without the desktop chrome): the tabs go back above the row, as one small switch */
+  @media (min-height:300px){ :root[data-sh]{--sg:16px;--row:calc(48px + var(--th))} :root[data-sh] #rowwrap{flex-direction:column;gap:12px}
+    :root[data-sh] #tabs{flex-direction:row;height:36px;gap:0} :root[data-sh] #tabs button{height:30px}
+    :root[data-sh] #tabs button::before,:root[data-sh] #tabs button:first-child::before,:root[data-sh] #tabs button:last-child::before{top:-9px;bottom:-9px}
+    :root[data-sh] .tiles{flex:none;width:100%} }
+
   /* ---------- panels: one shell, one open at a time (Customize, Mack today, More from Dynamic Mack, To-Do, Apps). Every panel lies OVER
      the page: none pushes it aside. All share one scrim, one width rule and the same ways to close (the close button, a tap outside,
      Escape, Android Back). ---------- */
@@ -1024,7 +1072,7 @@
     for(var i=0;i<MH.length;i++) if(h===MH[i]||h.slice(-MH[i].length-1)==='.'+MH[i]) return 'm'; return 'l' }
   function goDraw(){ var k=linkKind($('q').value), g=$('go');
     g.className='go'+(k==='m'?' is-m':k==='l'?' is-l':''); $('gl').textContent=k==='m'?'Join':k==='l'?'Open':'Search'; g.setAttribute('aria-label',k==='m'?'Join meeting':k==='l'?'Open link':'Search');
-    $('q').placeholder=window.innerWidth<380?'Search or paste a link':'Search, or paste a meeting link' }
+    var fw=$('sf').clientWidth; $('q').placeholder=(window.innerWidth<380||(fw&&fw<340))?'Search or paste a link':'Search, or paste a meeting link' }
   $('q').addEventListener('input',goDraw); $('q').addEventListener('paste',function(){setTimeout(goDraw,0)});
 
   /* ---------- panels: one open at a time. Close button, a tap outside, Escape, and Android Back (the app sends {type:'back'}) ---------- */
@@ -1111,7 +1159,7 @@
     if(e.key==='Escape'&&openName){ e.preventDefault(); closePanel(); return }
     if(e.key==='Tab'&&openName){ var f=Array.prototype.filter.call($(PANELS[openName]).querySelectorAll('button:not([disabled]),input,a[href]'),function(x){ return x.offsetParent!==null }); if(!f.length) return; var a=f[0], z=f[f.length-1];
       if(e.shiftKey&&document.activeElement===a){ e.preventDefault(); z.focus() } else if(!e.shiftKey&&document.activeElement===z){ e.preventDefault(); a.focus() } }
-    if(e.key==='/'&&!openName&&document.activeElement.tagName!=='INPUT'){ e.preventDefault(); $('q').focus() } });
+    if(e.key==='/'&&!openName&&document.activeElement.tagName!=='INPUT'&&!R.hasAttribute('data-ns')){ e.preventDefault(); $('q').focus() } });
   // The band below the first screen: every project in full, like a newsletter (art, name, tagline, description, highlights, note, every link).
   // The same list, the same rules: text only, and a link only when PJ_OK passes it.
   function story(p){ var a=el('article','story'+(p.accent==='coral'?' co':'')), art=el('div','sart'), tx=el('div','stx'); art.appendChild(artNode(p)); a.appendChild(art);
@@ -1184,7 +1232,7 @@
     rowEdges() }
   // The row scrolls sideways once it is wider than the page allows. data-more says which edge has more tiles (that edge fades); on a phone
   // data-fit marks a row of four or fewer, which then fills the width. A mouse wheel turns the row when the row can still turn.
-  function edge(t){ if(t.hidden){ return } var n=t.querySelectorAll('.tile').length-(FORM!=='phone'&&t.id==='meet'?1:0);
+  function edge(t){ if(t.hidden){ return } var n=t.querySelectorAll('.tile').length-((FORM!=='phone'||R.hasAttribute('data-ns'))&&t.id==='meet'?1:0);
     if(n<=4&&!t.querySelector('.empty')) t.setAttribute('data-fit',''); else t.removeAttribute('data-fit');   // first, so the widths measured next are the final ones
     var max=t.scrollWidth-t.clientWidth, x=Math.abs(t.scrollLeft), rtl=getComputedStyle(t).direction==='rtl', a=max>2&&x>2, z=max>2&&x<max-2, m=(a?(rtl?'r':'l'):'')+(z?(rtl?'l':'r'):''); m=m==='rl'?'lr':m; if(m) t.setAttribute('data-more',m); else t.removeAttribute('data-more') }
   function rowEdges(){ edge($('fav')); edge($('meet')) }
@@ -1515,17 +1563,26 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
   // Phone, tablet portrait or tablet landscape (Touch chrome also marks :root.m). Under 600 dp wide is a phone. Otherwise the shape of the page
   // decides; a window 480 dp tall or less keeps the width rule and gets no tablet layout (data-lay), so a phone on its side is as before.
   // While a field has the caret and only the height shrinks, that is the soft keyboard: the layout does not change under the typing.
-  var LW=0, LH=0;
+  var LW=0, LH=0, NSW=0, NSH=0;
   function phone(){ var w=window.innerWidth, h=window.innerHeight, a=document.activeElement;
     R.classList.toggle('m',!!(NT&&NT.touch)||w<600);
     if(FORM&&w===LW&&h<LH&&a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)) return; LW=w; LH=h;
-    var f=w<600?'phone':(h>480?(w>h?'land':'tabp'):(w<1000?'tabp':'land')); if(f!==FORM){ FORM=f; R.setAttribute('data-form',f) }
-    var l=f==='phone'||h<=480?'':f==='land'?'a':'b'; if(l) R.setAttribute('data-lay',l); else R.removeAttribute('data-lay') }
+    // NT.big: the browser says this window is on a TV or monitor that MackDex put it on. Such a page gets the tablet / PC layout whatever
+    // its height (a 1080p screen at a phone's density is no taller than a phone), and never the short layout of a phone on its side.
+    var big=!!(NT&&NT.big===true)&&w>=600;
+    var f=w<600?'phone':(h>480?(w>h?'land':'tabp'):(w<1000?'tabp':'land')); if(big) f=w>h?'land':'tabp'; if(f!==FORM){ FORM=f; R.setAttribute('data-form',f) }
+    var l=f==='phone'||h<=480?'':f==='land'?'a':'b'; if(big) l=f==='land'?'a':'b'; if(l) R.setAttribute('data-lay',l); else R.removeAttribute('data-lay');
+    // A phone upright has the browser's address bar right above the page: the page's own search box is not shown there (data-ns).
+    // It stays hidden while only the height shrank at the same width (the keyboard, whatever has the focus). A phone on its side is short
+    // and wide: the one-screen layout (data-sh).
+    if(f==='phone'&&h>480){ NSW=w; NSH=h }
+    flag('data-ns',f==='phone'&&(h>480||(R.hasAttribute('data-ns')&&w===NSW&&h<NSH))); flag('data-sh',w>=600&&h<=400&&!big&&Math.min(screen.width,screen.height)<600) }
+  function flag(k,on){ if(on) R.setAttribute(k,''); else R.removeAttribute(k) }
   // Phone clock hero: kept only while the search box, the row, the cards and the status line all end above the pills; else one step tighter,
   // else the phone layout as it was. Left alone while the keyboard has made the page shorter.
   function fitPhone(){ if(FORM!=='phone'||LH<=480){ R.removeAttribute('data-ph'); return } if(window.innerHeight<LH) return;
     var steps=['b','t'];
-    for(var i=0;i<steps.length;i++){ R.setAttribute('data-ph',steps[i]); var low=0;
+    for(var i=0;i<steps.length;i++){ R.setAttribute('data-ph',steps[i]); flag('data-nh',getComputedStyle($('head')).display==='none'); var low=0;   // nothing at the top: the rest moves up
       ['sf','rowwrap','shelf','line'].forEach(function(id){ var r=$(id).getBoundingClientRect(); if(r.height) low=Math.max(low,r.bottom+(window.scrollY||0)) });
       if(low<=$('cust').getBoundingClientRect().top) return }
     R.removeAttribute('data-ph') }
@@ -1569,7 +1626,8 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
       } else if (m.type === 'dl') { dlDraw(m.downloads);
       } else if (m.type === 'back' && TodoDue.back()) { if(openName) send('panel:open');   // the deadline picker closes first; the panel under it keeps Back
       } else if (m.type === 'back') { closePanel();
-      } else if (m.type === 'paste') { if(m.text){ $('q').value=String(m.text).trim().slice(0,2000); goDraw() } $('q').focus();
+      } else if (m.type === 'paste') { if(R.hasAttribute('data-ns')) return;   // no search box on a phone upright: nothing to fill
+        if(m.text){ $('q').value=String(m.text).trim().slice(0,2000); goDraw() } $('q').focus();
       }
     };
     send('status');

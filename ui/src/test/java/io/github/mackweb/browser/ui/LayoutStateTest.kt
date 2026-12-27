@@ -9,6 +9,14 @@ class LayoutStateTest {
     private fun st(w: Float, h: Float, pointer: Boolean = false, keyboard: Boolean = false, mackdex: Boolean = false) =
         LayoutState(w, h, isPortrait = h > w, multiWindow = false, hasPointer = pointer, hasKeyboard = keyboard, fromMackDex = mackdex, externalDisplay = false)
 
+    @Test fun fullStartPageOnlyOnAnExternalDisplayThroughMackDex() {
+        fun big(external: Boolean, mackdex: Boolean) = LayoutState(960f, 540f, isPortrait = false, multiWindow = false, hasPointer = false, hasKeyboard = false, fromMackDex = mackdex, externalDisplay = external).bigScreen
+        assertTrue(big(external = true, mackdex = true))
+        assertFalse("the phone's own screen stays a phone, even after MackDex was used", big(external = false, mackdex = true))
+        assertFalse("another display without MackDex goes by its size", big(external = true, mackdex = false))
+        assertFalse(big(external = false, mackdex = false))
+    }
+
     @Test fun phonePortraitIsTouchAndNeverSplits() {
         val s = st(412f, 915f)
         assertEquals(ChromeMode.TOUCH, s.mode); assertFalse(s.canSplit)

@@ -58,6 +58,15 @@
     // (beside side tabs the page is narrower than the screen). phone: under 600 dp, or a short narrow page (a split screen); col: tablet
     // portrait; wide: everything else. preload.js uses the same rule before first paint.
     function formOf(w, hh) { return w < 600 || (w < 880 && hh < 560) ? "phone" : (hh > w || w < 880) ? "col" : "wide"; }
+    // One more case, decided in layout(): a page no taller than 400 dp and wider than it is tall is a phone on its side, however wide the
+    // phone is (915 and 932 dp phones too), and gets the phone form (Classic draws its own short form at the same height). It never
+    // applies while the browser says the window is on a large screen (`big` in the `my` message: an external display through MackDex), and an open
+    // keyboard, which shortens any page, cannot turn a tablet into a phone: while one is up the rule only keeps a phone a phone.
+    function bigScreen() { return !!(state && state.big === true); }
+    // The device itself must be a phone (its screen under 600 dp on the short side): a tablet whose page is made short by the keyboard of
+    // the browser's address bar, or by a split window, keeps its own layout.
+    function phoneScreen() { try { return Math.min(screen.width, screen.height) < 600; } catch (e) { return true; } }
+    function shortPhone(w, hh) { return hh <= 400 && w > hh && !bigScreen() && phoneScreen() && (!root.classList.contains("mdx-kb") || F === "phone"); }
     function trioSetting() { var t = state && state.trio; return t === "compact" || t === "expanded" ? t : "auto"; }
     // Three tiles need 660 dp of row: under 1000 dp in landscape (and under 708 dp in the column form) Compact is used whatever the setting says.
     function trioRoom() { return F === "phone" ? true : F === "wide" ? W >= 1000 : W - 48 >= 660; }
@@ -497,6 +506,9 @@
         W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return;
         // the form is decided from the whole page: on a phone the canvas ends above the floating button row, which must not change the answer
         var f = formOf(W, root.clientHeight || H);
+        if (shortPhone(W, root.clientHeight || H)) f = "phone";
+        // MackDex's TV or monitor: the tablet / PC form whatever the page measures (never the phone form of a small or dense screen).
+        if (bigScreen() && W >= 600) f = (root.clientHeight || H) > W || W < 880 ? "col" : "wide";
         if (f !== F || !layout.done) { F = f; layout.done = true; ["phone", "col", "wide"].forEach(function (k) { root.classList.toggle("mdx-" + k, k === F); }); if (P.open) retitle(); }
         buildTrio();
         var exp = trioWant() === "expanded", rc = $("rightDiv"), lc = $("leftDiv");
@@ -535,14 +547,29 @@
         // phone portrait has its own frame (corners stacked beside the clock). An open keyboard shortens the page: that must not change the answer.
         var port = F === "phone" && (root.classList.contains("mdx-kb") ? root.classList.contains("mdx-port") : root.clientWidth < 600 && root.clientHeight > root.clientWidth);
         root.classList.toggle("mdx-port", port);
+        // phone landscape: a very short, wide page (the phone on its side under the desktop bars) has its own minimal frame: the search box, Meetings and Customize. Only a page no taller than 400 dp gets it, so a tablet or a large window (a monitor) never does
+        var land = F === "phone" && !port && !bigScreen() && root.clientWidth > root.clientHeight && (root.classList.contains("mdx-kb") ? root.classList.contains("mdx-land") : root.clientHeight <= 400);
+        root.classList.toggle("mdx-land", land);
         root.classList.toggle("mdx-slim", port && root.clientWidth < 360);
-        if (!port) { root.classList.remove("mdx-tight", "mdx-noclk", "mdx-nogreet"); root.style.removeProperty("--mdx-top"); root.style.removeProperty("--mdx-port-clock"); }
+        if (!port) { root.classList.remove("mdx-tight", "mdx-noclk", "mdx-nogreet", "mdx-roomy", "mdx-cram"); root.style.removeProperty("--mdx-top"); root.style.removeProperty("--mdx-port-clock"); }
+        if (!land) { root.style.removeProperty("--mdx-land-y"); root.style.removeProperty("--mdx-land-x"); }
+        // phone portrait has no search box of its own (the address bar is right above): the capsule is not drawn and nothing in it can take focus
+        var sb = $("searchbar");
+        if (sb && sb.inert !== port) {
+            sb.inert = port;
+            if (port) {
+                var ae = document.activeElement; if (ae && sb.contains(ae) && ae.blur) ae.blur();
+                all(".dropdown-content.show", sb).forEach(function (e) { e.classList.remove("show"); });
+                var rb = $("resultBox"); if (rb) rb.classList.remove("show");
+            }
+        }
         var q = $("searchQ"), ph = placeholder(); if (q && q.placeholder !== ph) q.placeholder = ph;
         fillTrio(); zone();
     }
     // phone: the top zone shows the small clock only when it is at least 176 dp tall (it is spare room otherwise)
     function placeholder() {
         if (F !== "phone") return "Search, or paste a meeting link";
+        if (root.classList.contains("mdx-land")) { var sb = $("searchbar"), w = sb ? sb.clientWidth : 0; return !w || w >= 520 ? "Search, or paste a meeting link" : "Search or paste a link"; }
         if (root.classList.contains("mdx-port") && root.clientWidth < 340 && !root.classList.contains("mdx-no-voice")) return "Search";
         return root.classList.contains("mdx-port") && root.clientWidth < (root.classList.contains("mdx-no-voice") ? 360 : 400) ? "Search or link" : "Search or paste a link";
     }
@@ -550,33 +577,62 @@
         if (F !== "phone") return;
         var lc = $("leftDiv"); if (!lc) return;
         if (root.classList.contains("mdx-port")) { fitTop(); return; }
+        if (root.classList.contains("mdx-land")) { fitLand(); return; }
         root.classList.toggle("mdx-zone-s", lc.clientHeight < 176);
         var nav = $("mdxCorners"), cell = nav && nav.querySelector(".mdx-cb:not([hidden])");
         navRoom();
         if (cell) nav.classList.toggle("mdx-lab-clip", all(".mdx-cb .l", nav).some(function (l) { return l.scrollWidth > cell.clientWidth + 12; }));
     }
-    // phone portrait: what is left above the card decides the top. Room: two buttons stacked at each side, clock and greeting between them.
-    // Less: the four top buttons share one row and the clock, then the greeting, give way. Less still: the page scrolls and the top buttons with it.
+    // large text on a narrow card: the tab icons give way before a word is cut
+    function fitTabs() { if (trio) { trio.classList.remove("mdx-noico"); trio.classList.toggle("mdx-noico", all(".mdx-tb3 b", trio).some(function (b) { return b.scrollWidth > b.clientWidth; })); } }
+    // phone portrait: one column (clock and greeting, the card, Meetings) with the spare height shared evenly around the blocks (CSS does
+    // the sharing). What the other blocks leave decides the top. Room: two buttons stacked at each side, the clock and greeting between
+    // them, the clock as large as the room allows. Less, or no clock at all: the four top buttons share one row and the clock, then the
+    // greeting, give way. Less still: the page scrolls and the top buttons with it. A block the user has hidden simply is not counted.
     function fitTop() {
-        var nav = $("mdxCorners"), rc = $("rightDiv"), text = document.querySelector("#leftDiv .ttteexxtt");
-        if (!nav || !rc || !text || !cv) return;
-        root.classList.remove("mdx-zone-s", "mdx-tight", "mdx-noclk", "mdx-nogreet"); nav.classList.remove("mdx-lab-clip");
-        navRoom();
-        // large text on a narrow phone: the tab icons give way before a word is cut
-        if (trio) { trio.classList.remove("mdx-noico"); trio.classList.toggle("mdx-noico", all(".mdx-tb3 b", trio).some(function (b) { return b.scrollWidth > b.clientWidth; })); }
+        var nav = $("mdxCorners"), text = document.querySelector("#leftDiv .ttteexxtt");
+        if (!nav || !text || !cv) return;
+        root.classList.remove("mdx-zone-s", "mdx-tight", "mdx-noclk", "mdx-nogreet", "mdx-roomy", "mdx-cram"); nav.classList.remove("mdx-lab-clip");
+        navRoom(); fitTabs();
         if (root.classList.contains("mdx-kb")) return;
         function bottom() { return all('.mdx-cb[data-pos^="t"]:not([hidden])', nav).reduce(function (m, b) { return Math.max(m, b.offsetTop + b.offsetHeight); }, 0); }
-        var MIN = 88, MAX = Math.min(160, Math.round(root.clientWidth * .4)), avail = cv.clientHeight - rc.offsetHeight, words = text.offsetHeight, top = bottom(), clock;
-        if (avail >= Math.max(top, MIN + words + 24)) clock = Math.max(MIN, Math.min(MAX, avail - words - 40));
+        var blocks = [$("mackdexStatsSlot"), $("mackdexMeetingsSlot")].filter(function (e) { return e && e.offsetHeight > 0; });
+        var used = blocks.reduce(function (n, e) { return n + e.offsetHeight; }, 0), n = blocks.length;
+        var GAP = 14, MIN = 88, MAX = Math.max(MIN, Math.min(200, root.clientWidth - 192)), H = cv.clientHeight, top = bottom(), clock = 0;
+        if (document.body.classList.contains("mdx-no-clock")) { root.classList.add("mdx-tight"); top = bottom(); }
         else {
-            root.classList.add("mdx-tight"); top = bottom(); words = text.offsetHeight;
-            clock = Math.min(MAX, avail - top - words - 20);
-            if (clock < MIN) { root.classList.add("mdx-noclk"); if (avail < top + words + 12) root.classList.add("mdx-nogreet"); }
+            var words = text.offsetHeight, room = H - 20 - used - GAP * n;   // what the clock and greeting may take with every gap at its least
+            if (room >= Math.max(top - 6, MIN + 8 + words)) clock = Math.max(MIN, Math.min(MAX, H - used - words - 8 - 26 * (n + 2)));
+            else {
+                root.classList.add("mdx-tight"); top = bottom(); words = text.offsetHeight;
+                room = H - top - 18 - used - GAP * n; clock = Math.min(MAX, room - words - 8);
+                if (clock < MIN) { root.classList.add("mdx-noclk"); if (room < words) root.classList.add("mdx-nogreet"); }
+            }
         }
         root.style.setProperty("--mdx-top", top + "px");
         if (clock >= MIN) root.style.setProperty("--mdx-port-clock", String(Math.round(clock)));
+        // room to spare (the clock is off, or the phone is tall): Meetings stops being one row that scrolls sideways and shows every service,
+        // four to a row, as long as each gap in the column keeps 28 dp. That is what fills the place a hidden block leaves.
+        var tiles = document.querySelector("#mackdexMeetingsSlot .mdx-tiles");
+        if (tiles && tiles.offsetHeight > 0 && tiles.scrollWidth > tiles.clientWidth + 2) {
+            root.classList.add("mdx-roomy");
+            var cs = getComputedStyle(cv), col = [$("leftDiv"), $("mackdexStatsSlot"), $("mackdexMeetingsSlot")].filter(function (e) { return e && e.offsetHeight > 0; });
+            var spare = H - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - col.reduce(function (m, e) { return m + e.offsetHeight; }, 0);
+            if (spare < 28 * (col.length + 1)) root.classList.remove("mdx-roomy");
+        }
+        if (cv.scrollHeight > cv.clientHeight + 1) root.classList.add("mdx-cram");
     }
-    if (cv) cv.addEventListener("scroll", function () { var nav = $("mdxCorners"); if (nav) nav.style.setProperty("--mdx-sy", -cv.scrollTop + "px"); }, { passive: true });
+    // phone landscape: only the search box, Meetings and Customize are drawn (CSS). Customize stands level with the search box, wherever
+    // the column puts it (at the top, or centred when Meetings is off).
+    function fitLand() {
+        var nav = $("mdxCorners"), sb = $("searchbar"); if (!nav || !sb) return;
+        root.classList.remove("mdx-zone-s"); nav.classList.remove("mdx-lab-clip");
+        // its right edge is the group's right edge (the search box stops 56 dp short of it)
+        var r = sb.getBoundingClientRect(); if (r.height) { root.style.setProperty("--mdx-land-y", Math.round(r.top + r.height / 2) + "px"); root.style.setProperty("--mdx-land-x", Math.round(r.right + 56) + "px"); }
+    }
+    // the upstream "/" shortcut focuses the search box and swallows the key: where the box is not drawn (phone portrait) the key is left alone
+    window.addEventListener("keydown", function (ev) { var sb = $("searchbar"); if (ev.key === "/" && sb && sb.inert) ev.stopPropagation(); }, true);
+    if (cv) cv.addEventListener("scroll", function () { var nav = $("mdxCorners"); if (nav) nav.style.setProperty("--mdx-sy", -cv.scrollTop + "px"); if (root.classList.contains("mdx-land")) fitLand(); }, { passive: true });
     // phone: the button row floats under the canvas; the canvas is told how much room it takes (its height, 12 dp above, 10 dp below)
     function navRoom() {
         var nav = $("mdxCorners"); if (!nav || F !== "phone") return;
@@ -590,6 +646,8 @@
         new ResizeObserver(function () { layout(); }).observe(cv);
         var rcEl = $("rightDiv"); if (rcEl) new ResizeObserver(function () { if (F !== "phone") layout(); else zone(); }).observe(rcEl);
         var lcEl = $("leftDiv"); if (lcEl) new ResizeObserver(zone).observe(lcEl);
+        // phone portrait and landscape lay the card and Meetings out themselves (the column's box is not drawn there), so their sizes are watched too
+        [$("mackdexStatsSlot"), $("mackdexMeetingsSlot")].forEach(function (e) { if (e) new ResizeObserver(function () { if (root.classList.contains("mdx-port") || root.classList.contains("mdx-land")) zone(); }).observe(e); });
     } else window.addEventListener("resize", layout);
     // the upstream language script sets its own placeholder after load: the search box keeps the Mack wording
     (function () { var q = $("searchQ"); if (q && window.MutationObserver) new MutationObserver(function () { var ph = placeholder(); if (q.placeholder !== ph) q.placeholder = ph; }).observe(q, { attributes: true, attributeFilter: ["placeholder"] }); })();
@@ -1258,6 +1316,7 @@
         function set(v) {
             v = !!v; if (v === kb) return; kb = v;
             root.classList.toggle("mdx-kb", v); if (document.body) document.body.classList.toggle("mdx-kb", v);
+            layout();   // the frame kept while the keyboard was up (portrait or landscape) is decided again when it goes: a turned phone gets its own frame at once
             if (v) { var a = document.activeElement; if (a && a.scrollIntoView) setTimeout(function () { try { a.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }, 120); }
         }
         function editable(e) { return !!e && (e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.isContentEditable); }

@@ -26,6 +26,11 @@ class MyStateTest {
     private fun build(nt: JSONObject, helper: String = "ready") = MyState.build(nt, SearchEngines.BUILT_IN, "google", { if (it == "meet") "data:image/png;base64,AA" else null }, helper)
 
     // ---- Privacy Stats bridge contract
+    @Test fun bigScreenFlagIsPassedOnAndIsOffWhenAbsent() {
+        assertFalse(build(newtab(1)).getBoolean("big"))
+        assertTrue(build(newtab(1).put("big", true)).getBoolean("big"))
+    }
+
     @Test fun privacyBlockIsPassedThroughWithEveryField() {
         val p = build(newtab(4321)).getJSONObject("privacy")
         assertEquals(4321L, p.getLong("today")); assertEquals(8642L, p.getLong("all")); assertEquals("1.2 MB", p.getString("dataToday")); assertEquals("9 s", p.getString("timeToday"))

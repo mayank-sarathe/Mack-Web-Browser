@@ -96,6 +96,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.omnibox.attach(this, c.pages)
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
         c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
+        c.newTab.bigScreen = { layout?.bigScreen == true }
         overlays.touchProbe = { appliedMode == ChromeMode.TOUCH }
         overlays.windowWidthDp = { (width / resources.displayMetrics.density).toInt() }
         overlays.reserveForGuide = { setGuideReserve(it) }
@@ -650,7 +651,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun applyLayout() {
         if (width == 0 || height == 0) return
         val st = LayoutResolver.resolve(this, fromMackDex, c.orientation.lock)
+        val movedScreens = layout != null && layout?.bigScreen != st.bigScreen
         layout = st
+        if (movedScreens) post { c.newTab.pushAll(model.tabs) } // onto or off MackDex's TV or monitor: the open Start Pages change form
         theme.setLayout(if (layoutPrefs.styleChoice != LayoutStyle.AUTO) layoutPrefs.styleChoice else mackdexStyle)
         val phoneBars = io.github.mackweb.browser.engine.AddressBarPosition.bars(layoutPrefs.addressBar, st.mode == ChromeMode.TOUCH)
         val split = phoneBars.split

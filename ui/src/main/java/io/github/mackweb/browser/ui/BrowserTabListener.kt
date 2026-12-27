@@ -48,6 +48,7 @@ class BrowserTabListener(
         if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackweb.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackweb.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()
+        if (progress == 100 && !tab.isErrorPage) session.noteGoogleWeb(tab)
         if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {
             if (!tab.isPrivate) session.store.addHistory(tab.title, tab.url)
             runUserscripts(tab)

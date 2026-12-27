@@ -18,6 +18,8 @@ internal object PrefKeys {
     /** Epoch days: when the setup guide was last shown, and when Mack last asked to be the default browser. */
     const val GUIDE_DAY = "guide_day"
     const val DEFAULT_ASKED_DAY = "default_asked_day"
+    /** Per profile (the id is appended): the user answered "Don't ask" to signing the profile in after a Google web sign-in. */
+    const val LINK_OFFER_DECLINED = "link_offer_declined_"
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"

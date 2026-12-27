@@ -227,6 +227,7 @@ class BrowserComponent(
 
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
     init { split.sharingTab = { share.sharingTab } }
+    init { profileSession.linkBusy = { share.isSharing || overlays.guide.isOpen } }
     /** The chrome's root view, set by [build]; floating bits (the action pill) anchor to it. */
     var rootView: android.view.View? = null
     val capture = CaptureController(context, model, mediaSaver, signals, theme)

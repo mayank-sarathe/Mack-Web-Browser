@@ -113,6 +113,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.badgeSink = { info, fin -> toolbar.setDownloads(info, fin); navBar.setDownloads(info, fin) }
         signals.renderPanel = { c.sidebar.render(); c.internal.renderOpen(); c.downloadBadge.kick(); c.downloadsBridge.kick() }
         signals.showPill = { t, a -> c.pill.show(t, a) }
+        signals.showPillFor = { t, a, ms -> c.pill.show(t, a, ms) }
         signals.desktopHint = { sharing ->
             val tab = model.current
             val real = tab != null && !io.github.mackweb.browser.engine.InternalPage.isInternal(tab.url)

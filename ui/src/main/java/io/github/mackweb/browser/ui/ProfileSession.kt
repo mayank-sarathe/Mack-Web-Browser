@@ -117,6 +117,35 @@ class ProfileSession(
 
     val googleAvailable get() = auth?.available == true
 
+    // ---- a Google web sign-in offers the profile sign-in ----
+    /** Whether each profile had a Google web session when last looked in this run. Nothing known counts as none, so a session found on the first Google page of a run asks once too. */
+    private val webSession = HashMap<String, Boolean>()
+    private val offered = HashSet<String>()
+    /** True while a question would be in the way: a screen share, a call, the setup guide. Set by the composition root. */
+    var linkBusy: () -> Boolean = { false }
+
+    /**
+     * A page of Google's finished loading in [tab]. If a Google web session has appeared since the last look and this profile
+     * has no account, offer to sign the profile in ([io.github.mackweb.browser.engine.ProfileLinkOffer]). Only the existence of
+     * the session cookies is checked; nothing is read from the page, so the account is the one the user picks on Android's sheet.
+     */
+    fun noteGoogleWeb(tab: io.github.mackweb.browser.engine.EngineTab) {
+        if (tab.isPrivate || profiles.isGuest) return
+        if (!io.github.mackweb.browser.engine.ProfileLinkOffer.isGoogleHost(UrlPolicy.hostOf(tab.url))) return
+        val id = profiles.activeId
+        val had = webSession[id] ?: false
+        val has = accounts.hasSession(id, WebProvider.GOOGLE)
+        if (has && !had && linkBusy()) return // asked later, at the next Google page, when nothing is in the way
+        webSession[id] = has
+        val declined = prefs.getBoolean(PrefKeys.LINK_OFFER_DECLINED + id, false)
+        if (!io.github.mackweb.browser.engine.ProfileLinkOffer.shouldOffer(had, has, tab.isPrivate, profiles.isGuest, profiles.active.account != null, googleAvailable, declined, id in offered)) return
+        offered += id
+        signals.showPillFor(io.github.mackweb.browser.engine.ProfileLinkOffer.TEXT, listOf(
+            io.github.mackweb.browser.engine.ProfileLinkOffer.YES to { if (profiles.all().any { it.id == id }) signIn(id) },
+            io.github.mackweb.browser.engine.ProfileLinkOffer.NO to { prefs.edit { putBoolean(PrefKeys.LINK_OFFER_DECLINED + id, true) } },
+        ), 20_000)
+    }
+
     /** The one sign-in. [target] null creates a profile for the account. Every outcome is visible: a toast for success and failure, silence only on cancel. */
     fun signIn(target: String?) {
         val a = auth
@@ -198,7 +227,7 @@ class ProfileSession(
                 if (profiles.activeId == id) switchProfile(ProfileRepository.DEFAULT)
                 val suffix = profiles.suffix(id)
                 BrowserStore(context, suffix).wipe()
-                prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id") }
+                prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))

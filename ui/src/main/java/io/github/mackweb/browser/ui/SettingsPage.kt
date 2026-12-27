@@ -135,6 +135,7 @@ interface SettingsHost {
     fun resetSitePermissions()
     fun prompt(title: String, initial: String, ok: (String) -> Unit)
     fun openAbout()
+    fun openTranslateSettings() {}
     fun close()
 }
 
@@ -464,6 +465,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             ) else emptyArray()),
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with page loads and shown to sites as navigator.globalPrivacyControl (not added to images, scripts and other sub-requests)") },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), "Upgrade to HTTPS", "http links open securely when the site supports it") },
+            Entry("translate translation language models google ml kit") { kit.row(kit.icon("translate", kit.mute), "Translate pages", "Language, downloaded models and what Google receives", chevron()) { host.openTranslateSettings() } },
             Entry("tracking parameters clean links utm") { kit.row(kit.icon("check", kit.accent), "Clean tracking links", "Removes utm_, fbclid, gclid and similar parameters") },
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
         )
@@ -637,7 +639,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             val c = host.sites.choices(h)
             fun lab(k: String, name: String) = c[k]?.let { v -> "$name ${Perm.entries.firstOrNull { it.name == v }?.label?.lowercase() ?: v.lowercase()}" }
             val desktop = c["desktop"]?.let { if (it == "ON") "desktop site" else "mobile site" }
-            val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), lab(SiteStore.HTTP, "HTTP"), desktop).joinToString(" · ")
+            val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), lab(SiteStore.HTTP, "HTTP"), desktop, c[SiteStore.TRANSLATE]?.takeIf { it == Perm.BLOCK.name }?.let { "Never translate" }).joinToString(" · ")
             kit.row(kit.siteIcon(h, 30), h, summary, kit.smallButton("Reset") { host.sites.clearHost(h); refresh() })
         }
         return out

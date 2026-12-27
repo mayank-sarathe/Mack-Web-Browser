@@ -4,7 +4,8 @@ _Last updated: 2026-12-28_
 
 Mack Web Browser is a free, open-source (GPL-3) Android browser. The developer
 does not operate any server for it and does not collect, receive, sell or share
-your data.
+your data. One optional feature, translating pages, uses a closed-source Google
+library that reports usage to Google; it is described below.
 
 ## What stays on your device
 
@@ -105,6 +106,49 @@ The reader view runs Mozilla Readability, bundled in the app, inside the page yo
 the article are loaded from the site as before. When you press **Listen**, Mack hands the article's text, also from a private tab, to
 your device's text-to-speech app, and picks only a voice that app reports as working without a network. What that speech app does with
 the text is governed by its own privacy policy.
+
+## Translating pages (optional, Google ML Kit)
+
+**Translate with Google** uses Google's ML Kit Translation and Language Identification libraries. They are closed source. Translation and
+language identification happen on your device: the text of the page and the translation are not sent to Google or anyone else. The libraries
+do not start until you first agree to use the feature, and it is not available in private tabs.
+
+**What ML Kit sends to Google.** According to Google's [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
+(last modified May 14, 2025; read 2026-12-28), which covers the latest version of each library:
+
+- device information (manufacturer, model, OS version and build) and the available machine-learning hardware accelerators;
+- application information (Mack's package name and version);
+- per-installation identifiers that Google says are not intended to uniquely identify you or your device (for the "thin" kind of ML Kit
+  library, which Mack does not use, also a device identifier);
+- performance metrics such as latency, API configuration, input and output size, feature version, event types (such as initialisation,
+  model download, detection) and error codes;
+- the languages identified in pages, and the source and destination languages you translate between;
+- for translation, remote-configuration diagnostics through Firebase Remote Config and Firebase installations. Google's
+  [Firebase disclosure](https://firebase.google.com/docs/android/play-data-disclosure) lists for Remote Config: country code, language code,
+  time zone, platform and OS version, Firebase app ID, package name and SDK version. The library's requests also identify the app by
+  package name and signing-certificate fingerprint.
+
+Google says this is used for diagnostics and usage analytics, is encrypted in transit (HTTPS) and is not transferred to third parties.
+**There is no switch that turns this reporting off.** Google sees your IP address with these requests. Google's handling of the data is
+governed by the [Google Privacy Policy](https://policies.google.com/privacy) and the [ML Kit terms](https://developers.google.com/ml-kit/terms).
+
+**Hosts contacted** (found in the library code; Google can redirect to other servers of its own):
+
+- `dl.google.com` and `redirector.gvt1.com` (which forwards to `*.gvt1.com`): language models, about 30 MB each, only after you press
+  **Download**, on Wi-Fi unless you allow mobile data;
+- `firebaselogging.googleapis.com`: the usage reports above;
+- `firebaseinstallations.googleapis.com` and `firebaseremoteconfig.googleapis.com`: the installation identifier and remote configuration.
+
+**Stopping it.** Settings → Privacy & Shields → Translate pages → **Turn translation off** deletes the downloaded models and takes your
+agreement back. The library stays loaded until Mack is closed, and reports it has already queued may still be sent. If you never use the
+feature, the library is never started.
+
+**Kept on your device:** your agreement, the language you translate into, the Wi-Fi choice, the models, and the sites you chose never to
+translate (with the profile's site settings).
+
+THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED,
+INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT.
 
 ## Sharing into Mack, Home screen shortcuts and QR codes
 Text another app shares with Mack, or that you pick **Search with Mack** on, is used only to open it: a web address is loaded, and

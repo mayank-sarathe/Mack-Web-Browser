@@ -29,6 +29,7 @@ class BrowserTabListener(
     /** The Material You Start Page's `chrome.*` backend; set by the composition root. */
     var myBridge: MaterialYouBridge? = null
     var reader: ReaderBar? = null
+    var translate: TranslateBar? = null
     private val ui get() = signals.ui
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
@@ -38,7 +39,7 @@ class BrowserTabListener(
 
     private val cookiePolls = CookieBannerPolls(shields, signals)
 
-    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; reader?.onUrlChanged(tab, url); if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
+    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; reader?.onUrlChanged(tab, url); translate?.onUrlChanged(tab, url); if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackweb.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun allowsMeetingDesktop(tab: EngineTab, url: String) = policy.allowsMeetingDesktop(tab, url)
     // A tab the lock holds may belong to another profile than the one whose list is loaded: it gets no exception.
@@ -82,6 +83,7 @@ class BrowserTabListener(
         if (url.startsWith("data:")) return
         scriptsRan.remove(tab.id)
         reader?.onPageStarted(tab)
+        translate?.onPageStarted(tab)
         signals.tabChanged(tab)
         overlays.devTools.onNavigation(tab)
         policy.apply(tab, url)

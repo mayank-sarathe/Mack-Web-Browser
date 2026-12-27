@@ -7,7 +7,7 @@
 <p align="center">
   <b>A desktop-class browser for Android phones and tablets.</b><br>
   <b>Share your screen in any web meeting, with no app to install.</b> Fast multi-connection downloads. Ads blocked, YouTube ads included.<br>
-  No account, no analytics, no server. Everything stays on your device.
+  No account and no developer server. Your browsing stays on your device.
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@
   </picture>
 </p>
 
-<p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no analytics, no server</sub></p>
+<p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no developer server</sub></p>
 
 ---
 
@@ -230,6 +230,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Show QR for this page**, and **Add to Home screen** for a page (not offered for private or guest tabs).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
 - **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page or Mack.
+- **Translate with Google** (menu → More tools, or the menu sheet on a phone): translates the text of the page you are on, on your device, with Google's ML Kit; **Original** shows it as it was. Each language is a model of about 30 MB, downloaded once, on Wi-Fi unless you allow mobile data, and deletable in Settings → Privacy & Shields → Translate pages. You can switch it off per site. Not in private tabs. ML Kit is closed source and reports usage to Google ([what it reports](PRIVACY.md#translating-pages-optional-google-ml-kit)). Translations are powered by [Google Translate](https://cloud.google.com/translate).
 - **Bookmark folders**: up to 2000 bookmarks in 200 folders, eight levels deep. HTML import and export keep the folders (the file's bookmarks bar folder becomes Mack's top level). Devices still on 2.0.10 keep syncing the flat list: they show no folders and at most 300 bookmarks, newest first.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
 - **Site sign-in** (HTTP Basic and Digest, as on home routers): a name and password prompt for the tab in front, three tries per page load. Mack does not save the password.
@@ -357,7 +358,7 @@ The details are in [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
 
 ## Privacy
 
-- No account, no analytics and no developer server. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
+- No account, no analytics of Mack's own and no developer server. One exception to "no analytics": if you use **Translate with Google**, Google's ML Kit inside Mack sends Google usage and device information ([details](PRIVACY.md#translating-pages-optional-google-ml-kit)). It does not start until you agree. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
 - The only things Mack fetches by itself are the public filter lists and, with them, one small public file listing the developer's other projects (over HTTPS, no cookies or identifiers, Wi-Fi only, and you can turn it off) and, if you switch on SponsorBlock, a short hash prefix of the YouTube video id.
 - Early connections (preconnect) happen only when you act, never at startup or in the background.
 - With **Lock private tabs** on, private tabs can be kept on your phone. Mack encrypts its list of tabs, but not websites' own data: if you stay signed in, cookies and site data are protected only by Android. The lock hides private tabs inside Mack; it does not hide you from websites or your network.
@@ -378,6 +379,7 @@ Mack tells you what it cannot do instead of hiding it.
 - **Ads.** YouTube ad blocking was checked on YouTube's desktop site for ads that play before a video; ads in the middle of a video, on other sites' players, and YouTube's future changes are not guaranteed. Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
 - **Cookie banners.** Hiding is not answering: a site may keep asking, stay dimmed or refuse to scroll until you answer. Turn the switch off for that site. Banners drawn inside closed shadow DOM or added long after the page finished can be missed.
 - **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.
+- **Translation.** Only what is on the page when you ask: text that appears later, text inside frames, images and closed or open shadow DOM stays as it is (**Options → Translate again** picks up new text). Very long pages are translated up to about 120,000 characters. Machine translation makes mistakes. Including ML Kit makes the APK about 37 MB larger.
 - **Not built yet:** a download-link sniffer, Android TV support and automated UI tests.
 - **Tested on** a Redmi Pad Pro 5G (Android 16, HyperOS 3) and at mocked phone sizes. A real phone, 1080p screens and other brands are not verified. If you try it, please tell us on [Discord](https://discord.gg/8YBNjNqHh2) or in an [issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new).
 

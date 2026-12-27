@@ -65,7 +65,7 @@ class SiteStore(private val context: Context) {
     }
 
     companion object {
-        const val CAMERA = "camera"; const val MIC = "mic"; const val LOCATION = "location"; const val POPUPS = "popups"; const val HTTP = "http"
+        const val CAMERA = "camera"; const val MIC = "mic"; const val LOCATION = "location"; const val POPUPS = "popups"; const val HTTP = "http"; const val TRANSLATE = "translate"
         private const val KEY_DESKTOP = "desktop"
     }
 }

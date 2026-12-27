@@ -79,7 +79,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     })
     /** Split phone layout: top pill bar plus the bottom navigation bar. */
     private var splitLayout = false
-    private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.reader.isVisible || c.omnibox.omniWrap.findFocus() != null })
+    private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.reader.isVisible || c.translate.isVisible || c.omnibox.omniWrap.findFocus() != null })
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackweb.browser.engine.DownloadState.RUNNING || it.state == io.github.mackweb.browser.engine.DownloadState.QUEUED } }
     init { mobileMenu.openDownloads = { c.dlFlyout.toggle() }; mobileMenu.openHelp = { menu.showHelp() } }
     private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } })
@@ -108,18 +108,20 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         overlays.peekShield = { markShield(it) }
         c.privateLock.chromeRoot = { this }
         c.reader.covered = { customView != null || c.media.state.inPip }
+        c.translate.covered = c.reader.covered
         c.privateLock.onHidden = { overlays.devTools.forget(it) }
         c.switcher.private.area = c.privateLock; c.switcher.private.guest = { c.profiles.isGuest }
         menu.privateRows = c.privateLock::menuRows; mobileMenu.privateRows = c.privateLock::menuRows
         c.privateLock.areaChanged = { c.switcher.refreshPrivate() }
-        menu.pageRows = c.pageEntry::rows; mobileMenu.pageRows = c.pageEntry::rows
+        val pageRows = { c.pageEntry.rows() + c.translate.rows() }
+        menu.pageRows = pageRows; mobileMenu.pageRows = pageRows
         overlays.openPrivateTabs = { c.privateLock.enter { closeOverlays(); c.switcher.openPrivate { c.sidebar.hide() } } }
         c.privateLock.gridOpen = { c.switcher.isVisible }
         c.privateLock.closeOverlays = {
             overlays.httpAuth.dismissPrivate()
             // Whatever could be showing a private tab goes; with a private tab in front, everything that sits over the page goes too.
             c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
-            c.reader.stopSpeech()
+            c.reader.stopSpeech(); c.translate.dismiss()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
         }
         c.orientation.start()
@@ -309,6 +311,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     fun onStop() {
         c.reader.stopSpeech()
         model.current?.onPause()
+        c.translate.dismiss()
         c.pageEntry.dismiss() // a QR code must not be left above the lock screen
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
@@ -473,7 +476,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         customHost.isVisible = true
         c.media.setFullscreenVideo(true)
         c.tabBar.setCovered(true) // the strip and the side panel: a video owns the whole window, not just the page area beside a panel
-        toolbar.bar.isVisible = false; c.findBar.view.isVisible = false; c.reader.view.isVisible = false
+        toolbar.bar.isVisible = false; c.findBar.view.isVisible = false; c.reader.view.isVisible = false; c.translate.view.isVisible = false
         updateBookmarksBar(false) // full-screen video owns the whole window: no bookmarks bar either
         host.setFullscreen(true)
         fullscreenDone = onHidden
@@ -569,11 +572,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.share.onTabGone(tab); overlays.devTools.forget(tab)
         (tabListener as? BrowserTabListener)?.forget(tab)
         c.reader.forget(tab)
+        c.translate.forget(tab)
     }
     override fun closingAll() { overlays.closeAll(); closeOverlays() }
     override fun selected(tab: EngineTab) {
         if (c.findBar.isVisible) c.findBar.close()
-        c.reader.sync()
+        c.reader.sync(); c.translate.sync()
         c.switcher.hide(); c.tabBar.closeFloating() // choosing a tab closes the panel that was open over the page
         refreshStrip(); refreshToolbar(true)
         // An empty tab that is not loading anything gets the address bar; otherwise the page gets the keyboard.
@@ -615,7 +619,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private fun refreshToolbar(force: Boolean) {
-        c.reader.sync()
+        c.reader.sync(); c.translate.sync()
         val tab = model.current ?: return
         val h = ShieldsRequestFilter.hostOf(tab.url)
         val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
@@ -656,7 +660,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun restyleAll() {
         val k = kit
         c.pages.setBackgroundColor(style.pageBg); body.setBackgroundColor(style.pageBg)
-        toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.reader.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle(); c.tabBar.restyle()
+        toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.reader.restyle(); c.translate.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle(); c.tabBar.restyle()
         model.tabs.forEach { it.setDarkTheme(theme.dark) }
         // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
         if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html(it.isPrivate && !c.profiles.isGuest)) }
@@ -754,13 +758,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         refreshStrip(); c.split.layout(); refreshToolbar(false)
         if (c.media.state.inPip) hidePipChrome()
         updateBookmarksBar(false)
-        if (customView != null) { toolbar.bar.isVisible = false; navBar.bar.isVisible = false; c.findBar.view.isVisible = false; c.reader.view.isVisible = false } // full-screen video owns the window (the tabs are already covered by applyTabBar)
+        if (customView != null) { toolbar.bar.isVisible = false; navBar.bar.isVisible = false; c.findBar.view.isVisible = false; c.reader.view.isVisible = false; c.translate.view.isVisible = false } // full-screen video owns the window (the tabs are already covered by applyTabBar)
         overlays.guide.layoutChanged() // phone and desktop layout swapped, or the window changed: the guide's steps and form follow
     }
 
     // ---- Picture-in-Picture: only the video is left, then the chrome comes back ----
     private val pipSaved = HashMap<View, Int>()
-    private val pipChromeViews get() = c.tabBar.views + listOf(toolbar.bar, c.sidebar.root, c.switcher.root, c.findBar.view, c.reader.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton, overlays.topLayer) + overlays.views.map { it.first }
+    private val pipChromeViews get() = c.tabBar.views + listOf(toolbar.bar, c.sidebar.root, c.switcher.root, c.findBar.view, c.reader.view, c.translate.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton, overlays.topLayer) + overlays.views.map { it.first }
 
     private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
 
@@ -797,12 +801,14 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             addView(c.bookmarksBar.view, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
             addView(c.findBar.view, LayoutParams(mp, dp(44)))
             addView(c.reader.view, LayoutParams(mp, dp(48)))
+            addView(c.translate.view, LayoutParams(mp, dp(48)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
             addView(c.tabBar.frame, LayoutParams(mp, 0, 1f))
         } else {
             if (toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
             addView(c.findBar.view, LayoutParams(mp, dp(44)))
             addView(c.reader.view, LayoutParams(mp, dp(48)))
+            addView(c.translate.view, LayoutParams(mp, dp(48)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
             addView(c.tabBar.frame, LayoutParams(mp, 0, 1f))
             if (splitLayout) addView(navBar.bar, LayoutParams(mp, LayoutParams.WRAP_CONTENT))

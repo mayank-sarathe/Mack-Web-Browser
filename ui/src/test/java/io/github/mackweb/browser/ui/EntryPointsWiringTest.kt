@@ -30,7 +30,7 @@ class EntryPointsWiringTest {
 
     @Test fun bothMenusOfferThePageActions() {
         for (f in listOf("MainMenu.kt", "MobileMenuSheet.kt")) assertTrue(f, read(f).contains("pageRows().forEach"))
-        assertTrue(read("BrowserView.kt").contains("menu.pageRows = c.pageEntry::rows; mobileMenu.pageRows = c.pageEntry::rows"))
+        assertTrue(read("BrowserView.kt").contains("menu.pageRows = pageRows; mobileMenu.pageRows = pageRows"))
     }
 
     @Test fun theQrCodeDoesNotStayAboveTheLock() {

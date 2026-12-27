@@ -170,6 +170,7 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 - Powered by Brave's open-source [adblock-rust](https://github.com/brave/adblock-rust) engine with EasyList, EasyPrivacy and uBlock filters. Lists update by themselves on Wi-Fi.
 - uBlock Origin scriptlets and `$redirect` resources are injected before page scripts run, so cosmetic filters and anti-adblock scripts are handled early.
 - Three modes, set globally or per site: **Standard**, **Strict** and **Maximum**. Sign-in and UPI or payment pages are left alone so they keep working.
+- **Cookie-banner hiding** with the EasyList Cookie List and uBlock cookie notices. It hides banners; it does not answer them, so no consent is given or refused. Off in Standard, on in Strict and Maximum, with a switch for all sites (Settings) and one per site (Shields popup). The two lists are downloaded, not bundled, so nothing is hidden until they have arrived on Wi-Fi or through **Check for filter updates now**.
 - A Shields badge and popup on every page shows what was blocked, with an **Advanced options** section.
 - A **Shields history** page (`mack://shields`) with today, 7-day and all-time counts, estimated data and time saved, and your top blocked sites.
 - Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads.
@@ -367,6 +368,7 @@ Mack tells you what it cannot do instead of hiding it.
 - **`X-Requested-With`.** WebView adds a header with the app's id to requests. Newer WebViews let apps turn it off and Mack does; versions that do not offer the switch (WebView 159 included) still send it.
 - **Global Privacy Control** is sent on page loads (the main request), not on every sub-request.
 - **Ads.** YouTube ad blocking was checked on YouTube's desktop site for ads that play before a video; ads in the middle of a video, on other sites' players, and YouTube's future changes are not guaranteed. Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
+- **Cookie banners.** Hiding is not answering: a site may keep asking, stay dimmed or refuse to scroll until you answer. Turn the switch off for that site. Banners drawn inside closed shadow DOM or added long after the page finished can be missed.
 - **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.
 - **Not built yet:** bookmark folders, a download-link sniffer, Android TV support and automated UI tests.
 - **Tested on** a Redmi Pad Pro 5G (Android 16, HyperOS 3) and at mocked phone sizes. A real phone, 1080p screens and other brands are not verified. If you try it, please tell us on [Discord](https://discord.gg/8YBNjNqHh2) or in an [issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new).

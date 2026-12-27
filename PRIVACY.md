@@ -28,6 +28,10 @@ fingerprint or face matching is done by Android: Mack never receives your biomet
   lists over HTTPS from `easylist.to`, `ublockorigin.github.io` and `filters.adtidy.org`, and in Maximum mode also from `raw.githubusercontent.com`
   (HaGeZi). Each request is a plain GET that carries no cookies, no account and no identifier; the user agent is the generic `MackWebBrowser-FilterUpdate`.
   The servers see your IP address like any download. "Check for filter updates now" does the same on any network.
+- **Cookie-banner lists (only while cookie-banner hiding is on: by default in Strict and Maximum):** two more lists, the EasyList Cookie List
+  and uBlock's cookie notices, download from `ublockorigin.github.io` under the same conditions; switching hiding on fetches them at once
+  on an unmetered network. Hiding happens on your device: Mack reads the class and id names of the page to match the lists, sends them
+  nowhere, and gives no consent answer to the site.
 - **The developer's project list (rides with the filter-list updates):** the Start Page and About & Support show a short list of the
   developer's other projects ("More from Dynamic Mack"). A copy ships inside the app. About once a day, under the same conditions as the
   filter lists (HTTPS, Wi-Fi/unmetered only, only while "Auto-update filter lists" is on), the app downloads one small public file,

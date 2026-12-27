@@ -70,6 +70,8 @@ Ad-blocking scriptlets, resources and filter lists (v1.2.0)
   https://github.com/gorhill/uBlock at commit 1b6e0e075ecc3763478b8e85b8a6ab438261620f. GPL-3.0. Scriptlets that need "trusted" permission are left out.
 - uBlock filters, unbreak and quick-fixes (uBlockOrigin/uAssets): GPL-3.0. Bundled copies (fetched 2026-12-24) and optional downloads from ublockorigin.github.io.
 - EasyList and EasyPrivacy (easylist.to): GPLv3+ / CC BY-SA 3.0, as above.
+- EasyList Cookie List (the EasyList authors, GPLv3+ / CC BY-SA 3.0) and uBlock filters, cookie notices (uBlockOrigin/uAssets, GPL-3.0),
+  both from ublockorigin.github.io. Downloaded only, and only when cookie-banner hiding is on; not bundled.
 - AdGuard Mobile Ads filter (AdguardTeam/AdguardFilters, filters.adtidy.org): GPL-3.0. Downloaded only; not bundled.
 - HaGeZi Multi PRO (hagezi/dns-blocklists): GPL-3.0. Downloaded only, and only when Maximum mode is used; not bundled.
 - adblock-rust 0.14.0 (brave/adblock-rust): MPL-2.0.

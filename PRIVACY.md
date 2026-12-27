@@ -65,6 +65,11 @@ PDF is written to the app's cache and deleted as soon as it is open, so it is go
 held in memory only. It is not added to Downloads or history unless you press **Download**; like any tab's, its address is kept with
 your open tabs. The file is drawn in an isolated process that has no permissions and no network access.
 
+**Fingerprinting protection (off by default).** While on, a script inside each protected page slightly changes what the page reads
+from canvas and audio and rounds down the processor-core and memory values. The noise comes from a random number that is kept in
+memory only and is different after Mack restarts. Your switches are kept with the profile's settings on your device; a switch changed
+in a private tab is kept in memory only. It sends nothing anywhere and does not stop a site from identifying you by other means.
+
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current

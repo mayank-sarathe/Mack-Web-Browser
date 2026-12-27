@@ -221,6 +221,8 @@ internal class WebViewTab(
             WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.MeetSpeechShim.JS, io.github.mackweb.browser.engine.MeetSpeechShim.ORIGIN_RULES) // Meet only: no Web Speech API, so no on-device speech Mojo kill
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
         installScriptlets()
+        fingerprintHandler = null; fingerprintText = "" // a new WebView has no script
+        applyFingerprint()
         bridges.forEach { installBridge(it) }
         applyDataSaver(dataSaver())
     }
@@ -254,6 +256,19 @@ internal class WebViewTab(
     private fun installScriptlets() {
         webView.addJavascriptInterface(ScriptletBridge(), "__mdxsh")
         if (docStart) WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP, setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
+    }
+
+    private var fingerprintHandler: androidx.webkit.ScriptHandler? = null
+    private var fingerprintText = ""
+
+    /** Keeps the fingerprinting-protection script of this tab in step with the switches, for the documents that load from now on. */
+    private fun applyFingerprint() {
+        if (destroyed || !docStart) return
+        val js = filter.fingerprintScript(isPrivate)
+        if (js == fingerprintText) return
+        fingerprintHandler?.remove()
+        fingerprintHandler = if (js.isEmpty()) null else WebViewCompat.addDocumentStartJavaScript(webView, js, setOf("*"))
+        fingerprintText = js
     }
 
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
@@ -313,6 +328,7 @@ internal class WebViewTab(
         if (!UrlPolicy.isNavigable(url)) return
         val target = upgrade(filter.rewriteNavigation(io.github.mackweb.browser.engine.MeetingSites.unwrap(url)))
         applyUserAgentFor(target)
+        applyFingerprint()
         webView.loadUrl(target, gpcHeader() + io.github.mackweb.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
     }
 
@@ -513,6 +529,7 @@ internal class WebViewTab(
 
     override fun goBack() {
         val s = backSteps()
+        applyFingerprint()
         if (s > 0) { historyUrl(-s)?.let { applyUserAgentFor(it) }; if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
         view.post { updateNav(); listener.onNavigationStateChanged(this) }
     }
@@ -520,10 +537,11 @@ internal class WebViewTab(
     private fun historyUrl(steps: Int): String? = try { webView.copyBackForwardList().let { l -> l.getItemAtIndex(l.currentIndex + steps)?.url } } catch (_: Exception) { null }
 
     override fun goForward() {
+        applyFingerprint()
         if (webView.canGoForward()) { historyUrl(1)?.let { applyUserAgentFor(it) }; webView.goForward() }
         view.post { updateNav(); listener.onNavigationStateChanged(this) }
     }
-    override fun reload() { applyUserAgentFor(currentUrl); webView.reload() }
+    override fun reload() { applyUserAgentFor(currentUrl); applyFingerprint(); webView.reload() }
     override fun stop() = webView.stopLoading()
 
     override fun setDesktopMode(enabled: Boolean) {
@@ -653,6 +671,7 @@ internal class WebViewTab(
                 return true
             }
             if (request.isForMainFrame) {
+                applyFingerprint()
                 authPage = target // a redirect does not pass through shouldInterceptRequest
                 val rewritten = filter.rewriteNavigation(target)
                 val clean = httpsOnly.upgrade(rewritten, alwaysHttp)
@@ -706,6 +725,7 @@ internal class WebViewTab(
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
+            applyFingerprint()
             if (!docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) filter.scriptletsFor(url).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) } // older WebViews: as early as onPageStarted allows
             if (url != null && !isHomeUrl(url) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
             url?.let { updateUrl(it) }

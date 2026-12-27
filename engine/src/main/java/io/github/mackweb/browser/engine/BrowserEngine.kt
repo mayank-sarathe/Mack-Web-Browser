@@ -336,6 +336,12 @@ interface RequestFilter {
      */
     fun scriptletsFor(url: String): String = ""
 
+    /** The fingerprinting protection to run at document start in every page of a normal or private tab ([Fingerprint]), or "" for none. */
+    fun fingerprintScript(isPrivate: Boolean): String = ""
+
+    /** Private data was deleted: what was kept in memory for private tabs goes with it. */
+    fun onPrivateSessionEnded() {}
+
     companion object {
         val ALLOW_ALL = object : RequestFilter {
             override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean) = false

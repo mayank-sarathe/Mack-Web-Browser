@@ -174,6 +174,7 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 - A Shields badge and popup on every page shows what was blocked, with an **Advanced options** section.
 - A **Shields history** page (`mack://shields`) with today, 7-day and all-time counts, estimated data and time saved, and your top blocked sites.
 - Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads.
+- **Fingerprinting protection, partial and off by default.** Adds small noise to what sites read back from canvas and audio and rounds down two device values, differently for each site and each run. A switch for all sites (Settings) and one per site (Shields popup; memory only in private tabs). Never on sign-in, payment and meeting sites.
 - **HTTPS first.** When a site cannot be opened over HTTPS, a warning page offers **Go back**, **Continue once** (that host, in that tab) or **Always allow HTTP** on it (saved per profile; not offered in private tabs).
 - Optional **SponsorBlock** for YouTube (off by default).
 - Tested with [adblock-tester.com](https://adblock-tester.com): **100 / 100** on the 2.0.3 release build.
@@ -383,6 +384,7 @@ Mack tells you what it cannot do instead of hiding it.
 - **WebView, not Chrome.** No extensions, no Chrome sync, no passkeys or Credential Manager. Widevine DRM video is not verified.
 - **`X-Requested-With`.** WebView adds a header with the app's id to requests. Newer WebViews let apps turn it off and Mack does; versions that do not offer the switch (WebView 159 included) still send it.
 - **Global Privacy Control** is sent on page loads (the main request), not on every sub-request.
+- **Fingerprinting.** The protection is partial: fonts, WebGL parameters and pixel reads, screen size, web workers and the TLS connection are not covered, a page may reach unprotected functions through an empty frame it creates, or tell that protection is on, and Mack does not make you look like any other browser. Not yet checked on a phone.
 - **Ads.** YouTube ad blocking was checked on YouTube's desktop site for ads that play before a video; ads in the middle of a video, on other sites' players, and YouTube's future changes are not guaranteed. Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
 - **Cookie banners.** Hiding is not answering: a site may keep asking, stay dimmed or refuse to scroll until you answer. Turn the switch off for that site. Banners drawn inside closed shadow DOM or added long after the page finished can be missed.
 - **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.

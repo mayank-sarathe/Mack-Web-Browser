@@ -279,11 +279,11 @@ internal class WebViewTab(
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         try {
             WebViewCompat.addWebMessageListener(webView, b.name, b.allowedOrigins) { _, message, sourceOrigin, isMainFrame, reply ->
-                if (!isMainFrame) return@addWebMessageListener
                 val origin = sourceOrigin.toString().trimEnd('/')
                 if (!b.acceptOrigin(origin)) return@addWebMessageListener
                 if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
-                replyProxies[b.name] = reply
+                if (!isMainFrame && !b.acceptFromFrame(message.data.orEmpty())) return@addWebMessageListener
+                if (isMainFrame) replyProxies[b.name] = reply // replies go to the top page only
                 listener.onPageMessage(this, b.name, origin, message.data.orEmpty())
             }
             val script = b.documentStartScript

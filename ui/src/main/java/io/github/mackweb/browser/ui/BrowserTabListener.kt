@@ -163,7 +163,10 @@ class BrowserTabListener(
 
     override fun onFindResult(tab: EngineTab, activeIndex: Int, total: Int) = findBar.onResult(tab, activeIndex, total)
 
-    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds, decision)
+    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds) { allowed ->
+        if (allowed.isNotEmpty()) share.onMediaGranted(tab, io.github.mackweb.browser.engine.MediaKind.CAMERA in allowed, io.github.mackweb.browser.engine.MediaKind.MICROPHONE in allowed)
+        decision(allowed)
+    }
 
     override fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) =
         downloads.request(tab, url, userAgent, contentDisposition, mimeType, contentLength)

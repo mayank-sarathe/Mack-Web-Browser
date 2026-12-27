@@ -107,6 +107,8 @@ data class PageBridge(
     val name: String,
     val allowedOrigins: Set<String>,
     val documentStartScript: String? = null,
+    /** The messages a frame inside the page may send too; a frame gets no reply. By default only the main frame is heard. */
+    val acceptFromFrame: (String) -> Boolean = { false },
     val acceptOrigin: (String) -> Boolean = { true },
 )
 
@@ -150,7 +152,7 @@ interface TabListener {
     /** The page's own host wants a name and password (HTTP Basic or Digest). Call [answer] exactly once; null refuses. */
     fun onHttpAuthRequest(tab: EngineTab, challenge: HttpAuthPolicy.Challenge, answer: (HttpAuthPolicy.Login?) -> Unit) = answer(null)
 
-    /** A message from a [PageBridge]. Main frame only, origin already checked. */
+    /** A message from a [PageBridge]. Main frame only unless the bridge lets a frame send it, origin already checked. */
     fun onPageMessage(tab: EngineTab, bridge: String, origin: String, message: String) {}
 
     /** [activeIndex] is 1-based, 0 when nothing matched. */

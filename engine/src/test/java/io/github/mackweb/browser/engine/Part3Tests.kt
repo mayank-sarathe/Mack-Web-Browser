@@ -168,6 +168,12 @@ class SafeHostsTest {
         assertTrue(g.contains("accounts\\.google\\.com") && g.contains("window.x=1") && g.trimEnd().endsWith("}"))
         assertEquals("accounts.google.com", UrlPolicy.hostOf("https://Accounts.Google.com/v3/signin?x=1")); assertEquals("", UrlPolicy.hostOf("not a url")); assertEquals("", UrlPolicy.hostOf(null))
     }
+    @Test fun googleSignInIsAskedForAsTheRealDevice() {
+        assertTrue(SafeHosts.needsDeviceIdentity("accounts.google.com")); assertTrue(SafeHosts.needsDeviceIdentity("Accounts.YouTube.com"))
+        for (h in listOf("meet.google.com", "mail.google.com", "login.live.com", "accounts.google.com.example", "accounts.google.co.in.evil.example", "xaccounts.google.co.in", "")) assertFalse(h, SafeHosts.needsDeviceIdentity(h))
+        for (h in listOf("accounts.google.co.in", "accounts.google.de", "accounts.google.com.au", "ACCOUNTS.GOOGLE.CO.UK")) { assertTrue(h, SafeHosts.needsDeviceIdentity(h)); assertTrue(h, SafeHosts.untouched(h)) }
+        assertTrue(SafeHosts.guarded("x").contains("accounts\\.google\\.(?:com?\\.)?[a-z]{2,3}"))
+    }
     @Test fun upperCaseHostsAreMatchedToo() { assertTrue(SafeHosts.noPageEdits("ACCOUNTS.GOOGLE.COM")) }
 }
 

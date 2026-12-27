@@ -158,9 +158,13 @@ internal class WebViewTab(
 
     override fun setDisableCache(on: Boolean) { if (!isSleeping) webView.settings.cacheMode = if (on) android.webkit.WebSettings.LOAD_NO_CACHE else android.webkit.WebSettings.LOAD_DEFAULT }
 
+    /** Device mode's own user agent is in place: the tab's rules leave it alone until it is lifted. */
+    private var uaOverridden = false
+
     override fun setUserAgentOverride(ua: String?) {
         if (isSleeping) return
-        if (ua == null) Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa) else webView.settings.userAgentString = ua
+        uaOverridden = ua != null
+        if (ua == null) Hardening.applyDesktopMode(webView, sentDesktop ?: desktopMode, desktopUa, mobileUa) else webView.settings.userAgentString = ua
     }
 
     private fun kindOf(r: WebResourceRequest): String {
@@ -190,7 +194,7 @@ internal class WebViewTab(
         installContextMenu()
         webView.webViewClient = Client()
         webView.webChromeClient = Chrome()
-        webView.setDownloadListener { u, ua, cd, mime, len -> listener.onDownloadRequested(this, u, ua, cd, mime, len) }
+        webView.setDownloadListener { u, ua, cd, mime, len -> listener.onDownloadRequested(this, u, ua, cd, mime, len); webView.post { restorePageObjects() } }
         webView.setFindListener { active, total, done -> if (done) listener.onFindResult(this, if (total == 0) 0 else active + 1, total) }
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
@@ -443,6 +447,7 @@ internal class WebViewTab(
 
     override fun loadHomePage(html: String) {
         errorUrl = null
+        lastHome = html
         syncPageObjects(HOME_BASE) // the Start Page needs its bridge, whatever page the tab is leaving
         if (html == io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU) webView.loadUrl(io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU_URL)
         else webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
@@ -499,7 +504,20 @@ internal class WebViewTab(
     override fun reload() { syncPageObjects(currentUrl); webView.reload() }
 
     private fun historyUrl(steps: Int): String? = try { webView.copyBackForwardList().let { l -> l.getItemAtIndex(l.currentIndex + steps)?.url } } catch (_: Exception) { null }
-    override fun stop() = webView.stopLoading()
+    override fun stop() { webView.stopLoading(); restorePageObjects() }
+
+    /**
+     * The objects were taken away for a sign-in page that never came (the load was stopped, or it turned out to be a download):
+     * the page still on screen has lost them, and they only come back with a page load.
+     */
+    private fun restorePageObjects() {
+        if (pageObjects || destroyed || isSleeping || untouched(currentUrl)) return
+        if (currentUrl == UrlPolicy.BLANK) { lastHome?.let { loadHomePage(it) }; return }
+        syncPageObjects(currentUrl)
+        webView.reload()
+    }
+
+    private var lastHome: String? = null
 
     override fun setDesktopMode(enabled: Boolean) {
         if (enabled == desktopMode) return
@@ -511,7 +529,11 @@ internal class WebViewTab(
 
     /** The tab's own choice, except that a meeting site is asked for as a desktop site even in the phone layout. True when the user agent changed. */
     private fun applyUserAgentFor(url: String): Boolean {
-        val want = desktopMode || (io.github.mackweb.browser.engine.MeetingSites.needsDesktop(url) && listener.allowsMeetingDesktop(this, url))
+        if (uaOverridden) return false
+        // Other sign-in and payment pages keep the identity the visit arrived with: a change there would mean loading a step again.
+        if (untouched(url) && !io.github.mackweb.browser.engine.SafeHosts.needsDeviceIdentity(hostOf(url))) return false
+        val want = !io.github.mackweb.browser.engine.SafeHosts.needsDeviceIdentity(hostOf(url)) &&
+            (desktopMode || (io.github.mackweb.browser.engine.MeetingSites.needsDesktop(url) && listener.allowsMeetingDesktop(this, url)))
         if (want == sentDesktop) return false
         sentDesktop = want
         Hardening.applyDesktopMode(webView, want, desktopUa, mobileUa)
@@ -615,7 +637,11 @@ internal class WebViewTab(
             if (request.isForMainFrame) {
                 syncPageObjects(target)
                 // A step of a sign-in or a payment is never cancelled and started again by the browser: that loses where it came from, and what it posted.
-                if (untouched(target)) return false
+                if (untouched(target)) {
+                    // Arriving at Google's sign-in as a "desktop computer": start it once as the device this is. Its later steps then match, and are left alone.
+                    if (request.method == "GET" && applyUserAgentFor(target)) { view.post { if (!destroyed) webView.loadUrl(target) }; return true }
+                    return false
+                }
                 val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
                 if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { view.post { loadUrl(target) }; return true }
                 // Entering or leaving a meeting site from a link or redirect: switch the user agent first, then load it ourselves.
@@ -657,6 +683,7 @@ internal class WebViewTab(
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
             syncPageObjects(url)
+            applyUserAgentFor(url.orEmpty()) // a page reached by a form post was never asked about: the identity is right again from the next request on
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
             if (!docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) filter.scriptletsFor(url).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) } // older WebViews: as early as onPageStarted allows
             if (url != null && !isHomeUrl(url) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
@@ -731,7 +758,7 @@ internal class WebViewTab(
     private inner class Chrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress = newProgress
-            if ((newProgress == 25 || newProgress == 60 || newProgress == 100) && (isMuted || !untouched(currentUrl))) view.evaluateJavascript(MuteScript.js(isMuted), null)
+            if ((newProgress == 25 || newProgress == 60 || newProgress == 100) && !untouched(currentUrl)) view.evaluateJavascript(MuteScript.js(isMuted), null)
             listener.onProgressChanged(this@WebViewTab, newProgress)
         }
 

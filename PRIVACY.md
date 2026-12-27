@@ -188,6 +188,12 @@ translate (with the profile's site settings).
 THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED,
 INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
 NONINFRINGEMENT.
+## Sound in the background
+
+Read aloud, and with **Play in background** on (off by default) the sound of the tab in front, go on after you leave Mack. A media
+notification, which Android can also show on the lock screen and pass to connected devices such as a watch or car, then carries the
+page's title. For a private tab it says only "Reading aloud" or "Playing audio", and locking the private tabs ends it. Mack stores
+and sends nothing for this.
 
 ## Sharing into Mack, Home screen shortcuts and QR codes
 Text another app shares with Mack, or that you pick **Search with Mack** on, is used only to open it: a web address is loaded, and

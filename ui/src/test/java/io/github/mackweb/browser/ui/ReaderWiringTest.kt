@@ -15,10 +15,10 @@ class ReaderWiringTest {
         assertTrue(File("src/main/assets/reader/LICENSE").readText().contains("Version 2.0, January 2004"))
     }
 
-    @Test fun speechStopsOnLeavingMackOnLockingAndOnLeavingThePage() {
+    @Test fun speechStopsOnLockingAPrivateTabAndOnLeavingThePage() {
         val view = src("BrowserView.kt")
-        assertTrue(view.substringAfter("fun onStop()").take(200).contains("c.reader.stopSpeech()"))
-        assertTrue(view.substringAfter("c.privateLock.closeOverlays = {").substringBefore("c.orientation.start()").contains("c.reader.stopSpeech()"))
+        // Leaving Mack no longer stops it: it goes on behind other apps, under PlaybackController (see BackgroundPlayWiringTest).
+        assertTrue(view.substringAfter("c.privateLock.closeOverlays = {").substringBefore("c.orientation.start()").contains("c.playback.onPrivateLock()"))
         assertTrue(view.substringAfter("override fun selected(tab: EngineTab)").take(200).contains("c.reader.sync()"))
         assertTrue(view.substringAfter("override fun closing(tab: EngineTab)").take(250).contains("c.reader.forget(tab)"))
         val listener = src("BrowserTabListener.kt")

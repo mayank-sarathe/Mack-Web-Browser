@@ -10,6 +10,8 @@
     <!-- Segmented downloads run as a dataSync foreground service with a progress notification (Android 13+ asks before showing it). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Read aloud and "Play in background" go on behind other apps, with a media notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- To-Do deadline reminders are set again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- So a reminder can arrive on the minute. Off by default on Android 14+: the user turns it on from the To-Do panel. -->
@@ -109,5 +111,6 @@
         <!-- Draws PDFs: isolated, so a hostile file reaches no permission, app file or network. -->
         <service android:name="io.github.mackweb.browser.ui.PdfRenderService" android:exported="false" android:isolatedProcess="true" />
         <service android:name="io.github.mackweb.browser.ui.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name="io.github.mackweb.browser.ui.MediaPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

@@ -312,6 +312,8 @@ interface EngineTab {
 
     /** The page is sharing the screen: it must keep running while another app is in front. */
     fun setSharing(sharing: Boolean) {}
+    /** The page's sound goes on after Mack is left ([BackgroundPlayback]): it keeps running like a sharing one, but may still be slept or locked. */
+    fun setBackgroundPlay(on: Boolean) {}
     fun destroy()
 }
 

@@ -121,8 +121,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             overlays.httpAuth.dismissPrivate()
             // Whatever could be showing a private tab goes; with a private tab in front, everything that sits over the page goes too.
             c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
-            c.reader.stopSpeech(); c.translate.dismiss()
+            c.translate.dismiss()
             c.qrScanner.dismiss()
+            c.playback.onPrivateLock()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
         }
         c.orientation.start()
@@ -305,14 +306,14 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** [inPip]: the window shrank to Picture-in-Picture. The page keeps running there (a paused WebView would freeze the video). */
     fun onPause(inPip: Boolean = false) {
         c.qrScanner.closeCamera() // the camera is on only while the scanner can be seen
-        if (!inPip) { ui.removeCallbacks(ticker); model.current?.let { c.thumbs.captureThumb(it) }; model.current?.onPause() }
+        if (!inPip) { ui.removeCallbacks(ticker); model.current?.let { c.thumbs.captureThumb(it) }; c.playback.onLeaving(model.current); model.current?.onPause() }
         c.engine.flushCookies()
         c.sessionStore.save()
     }
 
     /** Called from Activity.onStop: the process may be killed any time after this. */
     fun onStop() {
-        c.reader.stopSpeech()
+        c.playback.onStop()
         model.current?.onPause()
         c.translate.dismiss()
         c.pageEntry.dismiss() // a QR code must not be left above the lock screen
@@ -343,6 +344,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun onResume() {
         c.privateLock.onReturn()
+        c.playback.onReturn(model.current)
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResume(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeftLate()
         post { resumeReminders() }
         val link = openedByLink; openedByLink = false
@@ -376,7 +378,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     fun destroy() {
-        c.qrScanner.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
+        c.playback.close(); c.qrScanner.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
         sessionSaver.drop() // nothing may write the tabs back after this
         c.closeCleaner.onDestroy(GoogleProfileAuth.activityOf(context)?.isFinishing != false) { c.profileSession.store.clearHistory() }
     }
@@ -577,6 +579,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         (tabListener as? BrowserTabListener)?.forget(tab)
         c.reader.forget(tab)
         c.translate.forget(tab)
+        c.playback.drop(tab)
     }
     override fun closingAll() { overlays.closeAll(); closeOverlays() }
     override fun selected(tab: EngineTab) {

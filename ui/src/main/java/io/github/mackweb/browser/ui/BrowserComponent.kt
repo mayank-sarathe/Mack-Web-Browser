@@ -115,6 +115,12 @@ class BrowserComponent(
     init { overlays.translateSettings = translate::showSettings }
     val pdf = PdfViewerHost(context, theme, model, tabs, engine, prefs, downloads, signals).also { it.hidden = privateLock::hides }
     init { overlays.pdf = pdf }
+    /** Read aloud and "Play in background" after Mack is left, with their media notification. */
+    val playback = PlaybackController(context, signals.ui, reader) { prefs.getBoolean(PrefKeys.BACKGROUND_PLAY, false) }.also { p ->
+        reader.onSpeech = p::speechChanged
+        p.inCall = share::keepsRunning; p.locked = privateLock::hides
+        p.lockOn = { privateLock.on }; p.lockWhen = { privateLock.lockWhen }
+    }
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {

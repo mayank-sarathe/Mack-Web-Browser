@@ -108,10 +108,20 @@ class DriveSync(private val activity: () -> Activity?) {
     private val main = Handler(Looper.getMainLooper())
     private val remote: SyncRemote = DriveAppDataRemote()
 
-    /** [done] runs on the main thread: (success, message). */
-    fun sync(email: String, local: () -> SyncState, apply: (SyncState) -> Unit, done: (Boolean, String) -> Unit) {
-        val act = activity() as? ComponentActivity ?: return done(false, "No window to ask Google for permission in")
-        authorize(act, email) { token, err ->
+    /** True while a sync is under way: a second one is not started on top of it. */
+    var inFlight = false
+        private set
+
+    /**
+     * [done] runs on the main thread: (success, message). With [interactive] false nothing of Google's is ever shown: if its
+     * permission question would be needed, the sync ends with [NEEDS_CONSENT] instead.
+     */
+    fun sync(email: String, local: () -> SyncState, apply: (SyncState) -> Unit, interactive: Boolean = true, done: (Boolean, String) -> Unit) {
+        if (inFlight) return done(false, "A sync is already running")
+        val act = (activity() as? ComponentActivity)?.takeUnless { it.isFinishing || it.isDestroyed } ?: return done(false, "No window to ask Google for permission in")
+        inFlight = true
+        val done = { ok: Boolean, msg: String -> inFlight = false; done(ok, msg) }
+        authorize(act, email, interactive) { token, err ->
             if (token == null) { done(false, err); return@authorize }
             val mine = local()
             Thread {
@@ -138,12 +148,13 @@ class DriveSync(private val activity: () -> Activity?) {
         else -> "Could not reach Google Drive"
     }
 
-    private fun authorize(act: ComponentActivity, email: String, got: (String?, String) -> Unit) {
+    private fun authorize(act: ComponentActivity, email: String, interactive: Boolean, got: (String?, String) -> Unit) {
         val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).setAccount(Account(email, "com.google")).build()
         val client = Identity.getAuthorizationClient(act)
         client.authorize(request).addOnSuccessListener { r ->
             val pending = r.pendingIntent
             if (!r.hasResolution() || pending == null) { got(r.accessToken, if (r.accessToken == null) "Google gave no access token" else ""); return@addOnSuccessListener }
+            if (!interactive) { got(null, NEEDS_CONSENT); return@addOnSuccessListener }
             val key = "drive-appdata-" + System.nanoTime()
             lateinit var launcher: androidx.activity.result.ActivityResultLauncher<IntentSenderRequest>
             launcher = act.activityResultRegistry.register(key, ActivityResultContracts.StartIntentSenderForResult()) { res ->
@@ -159,5 +170,9 @@ class DriveSync(private val activity: () -> Activity?) {
     /** Google's status code for the log (10 means the Cloud project does not know this package and signing key). No personal data. */
     private fun code(e: Exception) = (e as? com.google.android.gms.common.api.ApiException)?.let { "ApiException ${it.statusCode}" } ?: e.javaClass.simpleName
 
-    private companion object { const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"; const val TAG = "GoogleAuth" }
+    companion object {
+        /** The answer of a quiet sync that would have needed Google's permission question. */
+        const val NEEDS_CONSENT = "Google needs your permission for Drive. Tap Sync."
+        private const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"; private const val TAG = "GoogleAuth"
+    }
 }

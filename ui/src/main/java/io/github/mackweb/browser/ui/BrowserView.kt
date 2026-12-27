@@ -293,6 +293,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         post { resumeReminders() }
         val link = openedByLink; openedByLink = false
         post { overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
+        post { c.profileSession.autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 

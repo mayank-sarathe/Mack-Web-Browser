@@ -115,6 +115,7 @@ interface SettingsHost {
     /** Bookmark sync works for the active profile when it is signed in with Google. */
     val canSyncBookmarks: Boolean
     fun syncStatus(id: String): String
+    var autoSync: Boolean
     fun syncBookmarks(done: (String) -> Unit)
     fun browseAsGuest()
 
@@ -585,6 +586,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             else box.addView(kit.row(kit.icon("user", kit.mute), "Not signed in", if (host.googleAvailable) "Sign in to show your Google name and photo" else "Google sign-in is not set up in this build",
                 kit.smallButton("Sign in with Google", primary = true) { host.signInProfile(p.id) }))
             if (active && host.canSyncBookmarks) box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks and shortcuts", host.syncStatus(p.id), kit.smallButton("Sync now", primary = true) { host.syncBookmarks { refresh() } }))
+            if (active && host.canSyncBookmarks) box.addView(kit.toggleRow("Sync automatically", "When you open Mack and when you change a bookmark. Off: only the Sync button.", host.autoSync, { host.autoSync = it }, kit.icon("reset", kit.mute)))
             // Google on the web (cookie jar of this profile only): subtle, optional
             val web = host.googleWebActive(p.id)
             box.addView(kit.row(kit.icon("meet", kit.faint, 20), if (web) "Google on the web: signed in" else "Google on the web (Meet, Gmail, Maps)", if (web) "Stays in this profile only" else "Optional \u00b7 opens Google\u2019s sign-in page in this profile",

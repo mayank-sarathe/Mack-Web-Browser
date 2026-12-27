@@ -33,26 +33,29 @@ class BrowserStore(context: Context, suffix: String = "") {
 
     fun isBookmarked(url: String) = bookmarks.any { it.url == url }
 
+    /** The user changed bookmarks on this device (not a sync writing them): automatic sync listens here. */
+    var onLocalChange: () -> Unit = {}
+
     /** Returns true if the page is now bookmarked. */
     fun toggleBookmark(title: String, url: String): Boolean {
-        if (bookmarks.removeAll { it.url == url }) { entomb(url); saveBookmarks(); return false }
+        if (bookmarks.removeAll { it.url == url }) { entomb(url); saveBookmarks(); onLocalChange(); return false }
         tombs.removeAll { it.url == url }; saveTombs()
         bookmarks.add(0, Entry(title.ifBlank { url }, url, System.currentTimeMillis()))
         while (bookmarks.size > MAX_BOOKMARKS) bookmarks.removeAt(bookmarks.lastIndex)
-        saveBookmarks()
+        saveBookmarks(); onLocalChange()
         return true
     }
 
     fun removeBookmark(url: String) {
         if (bookmarks.removeAll { it.url == url }) entomb(url)
-        saveBookmarks()
+        saveBookmarks(); onLocalChange()
     }
 
     /** Renames a bookmark (the address stays). */
     fun renameBookmark(url: String, title: String) {
         val i = bookmarks.indexOfFirst { it.url == url }; if (i < 0) return
         bookmarks[i] = bookmarks[i].copy(title = title.ifBlank { url }, time = System.currentTimeMillis())
-        saveBookmarks()
+        saveBookmarks(); onLocalChange()
     }
 
     fun addHistory(title: String, url: String) {
@@ -79,7 +82,7 @@ class BrowserStore(context: Context, suffix: String = "") {
     fun importBookmarks(items: List<Entry>): Int {
         var n = 0
         items.forEach { e -> if (bookmarks.none { it.url == e.url } && bookmarks.size < MAX_BOOKMARKS) { bookmarks.add(Entry(e.title.ifBlank { e.url }, e.url, System.currentTimeMillis())); tombs.removeAll { it.url == e.url }; n++ } }
-        saveBookmarks(); saveTombs(); return n
+        saveBookmarks(); saveTombs(); if (n > 0) onLocalChange(); return n
     }
 
     private fun saveDownloads() = save("downloads2", downloads) {

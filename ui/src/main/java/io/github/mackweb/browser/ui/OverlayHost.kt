@@ -416,6 +416,7 @@ class OverlayHost(
         override fun disconnectGoogleWeb(id: String) = session.disconnectWeb(id)
         override val canSyncBookmarks get() = session.canSync()
         override fun syncStatus(id: String) = session.syncStatus(id)
+        override var autoSync: Boolean get() = session.autoSync; set(v) { session.autoSync = v }
         override fun syncBookmarks(done: (String) -> Unit) = session.syncBookmarks(done)
         override fun browseAsGuest() { session.browseAsGuest() }
         override fun openDownloads() { router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }

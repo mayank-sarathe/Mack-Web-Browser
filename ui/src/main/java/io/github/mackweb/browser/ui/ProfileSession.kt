@@ -30,8 +30,8 @@ class ProfileSession(
     val accounts: AccountSessionManager, private val avatars: AvatarLoader,
 ) {
     lateinit var listener: ProfileListener
-    var store = BrowserStore(context, profiles.suffix())
-        private set
+    var store = BrowserStore(context, profiles.suffix()).also { it.onLocalChange = { localChange() } }
+        private set(v) { field = v; v.onLocalChange = { localChange() } }
     var auth: GoogleProfileAuth? = null
     private fun toast(t: String) = signals.toast(t)
 
@@ -48,12 +48,47 @@ class ProfileSession(
     fun syncBookmarks(done: (String) -> Unit = {}) {
         val email = profiles.active.account?.email
         if (!canSync() || email == null) { toast("Sign in with Google on this profile to sync"); return }
+        runSync(email, interactive = true) { _, msg -> toast(msg); done(msg) }
+    }
+
+    // ---- sync by itself ----
+    private val syncFailures = HashMap<String, Int>()
+    private val syncAttempt = HashMap<String, Long>()
+    /** Profiles whose sync is waiting for Google's permission question: only the Sync button or a sign-in may show it. */
+    private val syncNeedsConsent = HashSet<String>()
+
+    var autoSync: Boolean
+        get() = prefs.getBoolean(PrefKeys.AUTO_SYNC, true)
+        set(v) { prefs.edit { putBoolean(PrefKeys.AUTO_SYNC, v) }; if (v) autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }
+
+    /** One sync of the active profile. A success, by the button or by itself, clears what was holding automatic sync back. */
+    private fun runSync(email: String, interactive: Boolean, done: (Boolean, String) -> Unit) {
         val id = profiles.activeId; val st = store
+        syncAttempt[id] = System.currentTimeMillis()
         drive.sync(email,
             local = { st.syncState().copy(shortcuts = newTabData?.shortcutSync(id) ?: io.github.mackweb.browser.engine.SyncSet.EMPTY) },
             apply = { s -> st.applySync(s); newTabData?.applyShortcutSync(id, s.shortcuts) },
-        ) { ok, msg -> if (ok) { prefs.edit { putLong("drive_sync_$id", System.currentTimeMillis()) }; listener.profileChanged() }; listener.refreshSettings(); toast(msg); done(msg) }
+            interactive = interactive,
+        ) { ok, msg ->
+            if (ok) { syncFailures.remove(id); syncNeedsConsent.remove(id); prefs.edit { putLong("drive_sync_$id", System.currentTimeMillis()) }; listener.profileChanged() }
+            else if (msg == DriveSync.NEEDS_CONSENT) syncNeedsConsent += id
+            else syncFailures[id] = (syncFailures[id] ?: 0) + 1
+            listener.refreshSettings(); done(ok, msg)
+        }
     }
+
+    /** Sync without a tap ([io.github.mackweb.browser.engine.AutoSyncPolicy] says when). Quiet: no toast; the profile card's line tells how it went. */
+    fun autoSync(reason: io.github.mackweb.browser.engine.AutoSyncPolicy.Reason) {
+        val email = profiles.active.account?.email ?: return
+        val id = profiles.activeId
+        if (!io.github.mackweb.browser.engine.AutoSyncPolicy.shouldRun(System.currentTimeMillis(), lastSyncOf(id), syncAttempt[id] ?: 0L, syncFailures[id] ?: 0,
+                canSync(), profiles.isGuest, drive.inFlight, autoSync, linkBusy(), id in syncNeedsConsent, reason)) return
+        runSync(email, interactive = reason == io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.SIGN_IN) { ok, msg -> if (!ok) android.util.Log.i("GoogleAuth", "automatic sync: ${if (msg == DriveSync.NEEDS_CONSENT) "needs permission" else "failed"}") }
+    }
+
+    private val changeSync = Runnable { autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.LOCAL_CHANGE) }
+    /** Bookmarks changed on this device: one sync a few seconds after the last change. */
+    private fun localChange() { signals.ui.removeCallbacks(changeSync); signals.ui.postDelayed(changeSync, io.github.mackweb.browser.engine.AutoSyncPolicy.DEBOUNCE_MS) }
 
     /** Answers kept in memory for the last profile (camera, microphone) must not carry over. */
     var onProfileLeft: () -> Unit = {}
@@ -68,6 +103,7 @@ class ProfileSession(
         scopeStores()
         restoreTabs()
         if (!openIntent() && model.tabs.isEmpty()) tabsCtl.openTab(null)
+        signals.ui.postDelayed({ autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }, 3000) // after the first page is on screen
     }
 
     private fun restoreTabs() {
@@ -89,6 +125,7 @@ class ProfileSession(
         restoreTabs(); if (model.tabs.isEmpty()) tabsCtl.openTab(null)
         listener.profileChanged(); listener.refreshSettings()
         toast("Profile: ${profiles.active.name}")
+        autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN)
     }
 
     /** A throwaway session on the private engine profile. Entering and leaving both wipe it. */
@@ -111,7 +148,11 @@ class ProfileSession(
     private fun lastSyncOf(id: String) = prefs.getLong("drive_sync_$id", 0L)
 
     /** "Last synced 3 min ago", or "Never synced". */
-    fun syncStatus(id: String): String = lastSyncOf(id).let { t -> if (t <= 0L) "Never synced" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+    fun syncStatus(id: String): String {
+        if (id in syncNeedsConsent) return "Sync paused · tap Sync"
+        val last = lastSyncOf(id).let { t -> if (t <= 0L) "Never synced" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+        return if ((syncFailures[id] ?: 0) > 0) "$last · will retry" else last
+    }
 
     // ---- Google identity ----
 
@@ -153,7 +194,10 @@ class ProfileSession(
         if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
         a.signIn(target) { r ->
             when (r) {
-                is SignInOutcome.Success -> { listener.profileChanged(); listener.refreshSettings(); toast(r.message); if (target == null) switchProfile(r.profileId) }
+                is SignInOutcome.Success -> {
+                    listener.profileChanged(); listener.refreshSettings(); toast(r.message); if (target == null) switchProfile(r.profileId)
+                    if (r.profileId == profiles.activeId) { autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.SIGN_IN); offerGoogleWeb(r.profileId) }
+                }
                 SignInOutcome.Cancelled -> Unit
                 is SignInOutcome.Failure -> toast(r.message)
             }
@@ -172,6 +216,16 @@ class ProfileSession(
     }
 
     // ---- Google on the web (Meet, Gmail, Maps) in the profile's own cookie jar ----
+
+    /**
+     * The profile was just signed in. Google's sites are a separate sign-in that no browser but Chrome can do from the Android
+     * account, so if this profile has no Google web session, one tap opens Google's own sign-in page.
+     */
+    private fun offerGoogleWeb(profileId: String) {
+        if (profiles.isGuest || accounts.hasSession(profileId, WebProvider.GOOGLE)) return
+        webSession[profileId] = false; offered += profileId // the web sign-in that follows must not ask about the profile again
+        signals.showPillFor("Sign in to Google sites too?", listOf("Open sign-in" to { connectWebFor(profileId) }), 20_000)
+    }
 
     fun connectWebFor(profileId: String) {
         if (profiles.all().none { it.id == profileId }) { toast("That profile no longer exists"); return }

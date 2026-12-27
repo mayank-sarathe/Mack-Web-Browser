@@ -20,6 +20,8 @@ internal object PrefKeys {
     const val DEFAULT_ASKED_DAY = "default_asked_day"
     /** Per profile (the id is appended): the user answered "Don't ask" to signing the profile in after a Google web sign-in. */
     const val LINK_OFFER_DECLINED = "link_offer_declined_"
+    /** Bookmark sync runs by itself for a signed-in profile. On unless the user turns it off. */
+    const val AUTO_SYNC = "auto_sync"
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"

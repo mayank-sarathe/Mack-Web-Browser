@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.ScrollView
 import io.github.mackweb.browser.engine.BrowserEngine
+import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.GuideText
 import io.github.mackweb.browser.engine.UrlPolicy
 
@@ -65,6 +66,7 @@ class MainMenu(
         m.item("star", "Bookmarks", "Ctrl+B") { shell().showPanel("bookmarks") }
         m.item("history", "History", "Ctrl+H") { shell().showPanel("history") }
         m.item("download", "Downloads", "Ctrl+J") { shell().showPanel("downloads") }
+        if (overlays.canBecomeDefault()) m.item("external", DefaultBrowserPrompt.MENU_ITEM) { overlays.setAsDefaultBrowser() }
         m.item("code", "Scripts") { shell().showPanel("scripts") }
         m.item("key", "Passwords & autofill") { overlays.openSettings(SettingsPage.Section.PASSWORDS) }
         m.divider()

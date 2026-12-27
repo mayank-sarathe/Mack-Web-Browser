@@ -172,7 +172,7 @@ class ScreenShareController(private val context: Context, private val presenter:
             }, APP_OPENS_MS)
         }
 
-        override fun onContentHidden() { if (session === s) sharesOneApp = true }
+        override fun onContentHidden() { if (session === s && presenter.isInFront()) sharesOneApp = true }
 
         override fun onDenied() {
             if (session !== s && next !== s) return

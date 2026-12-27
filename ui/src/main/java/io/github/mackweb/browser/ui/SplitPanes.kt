@@ -26,6 +26,8 @@ class SplitPanes(
     /** Set by the chrome on every layout pass: whether the window is wide enough for two panes. */
     var canSplit: () -> Boolean = { false }
     private var ratio = 0.5f
+    /** The tab sharing the screen stays laid out under the others, so the meeting keeps sending what the user is looking at. */
+    var sharingTab: () -> EngineTab? = { null }
 
     val divider = View(context).apply { isVisible = false }
     val marker = View(context).apply { isVisible = false }
@@ -48,9 +50,9 @@ class SplitPanes(
         val k = theme.kit
         val line = GradientDrawable().apply { setColor(k.line) }
         val grab = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setColor(k.faint) }
-        divider.background = LayerDrawable(arrayOf(line, grab)).also { ld ->
-            ld.setLayerGravity(0, Gravity.CENTER_HORIZONTAL); ld.setLayerWidth(0, 1)
-            ld.setLayerGravity(1, Gravity.CENTER); ld.setLayerWidth(1, dp(4)); ld.setLayerHeight(1, dp(40))
+        divider.background = LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(k.surfaceCanvas), line, grab)).also { ld ->
+            ld.setLayerGravity(1, Gravity.CENTER_HORIZONTAL); ld.setLayerWidth(1, 1)
+            ld.setLayerGravity(2, Gravity.CENTER); ld.setLayerWidth(2, dp(4)); ld.setLayerHeight(2, dp(40))
         }
     }
 
@@ -68,6 +70,8 @@ class SplitPanes(
             val lp = (v.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             lp.height = FrameLayout.LayoutParams.MATCH_PARENT
             lp.leftMargin = 0
+            val underneath = t === sharingTab() && t !== model.current && t !== split
+            v.translationZ = if (underneath) -1f else 0f
             when {
                 t === model.current || t === split -> {
                     val right = if (t === model.current) model.currentOnRight else !model.currentOnRight
@@ -75,6 +79,7 @@ class SplitPanes(
                     else { lp.width = if (right) rightW else leftW; lp.gravity = Gravity.START; lp.leftMargin = if (right) leftW + grip else 0 }
                     v.visibility = View.VISIBLE
                 }
+                underneath -> { lp.width = FrameLayout.LayoutParams.MATCH_PARENT; v.visibility = View.VISIBLE }
                 else -> v.visibility = View.GONE
             }
             v.layoutParams = lp

@@ -60,7 +60,7 @@ class GoogleProfileAuthTest {
 
     @Test fun everyCredentialErrorBecomesAMessageExceptCancel() {
         assertEquals(SignInOutcome.Cancelled, GoogleProfileAuth.outcomeFor(GetCredentialCancellationException("x")))
-        assertTrue((GoogleProfileAuth.outcomeFor(NoCredentialException("x")) as SignInOutcome.Failure).message.contains("No Google account"))
+        assertTrue((GoogleProfileAuth.outcomeFor(NoCredentialException("x")) as SignInOutcome.Failure).message.contains("no usable account"))
         assertTrue((GoogleProfileAuth.outcomeFor(GetCredentialProviderConfigurationException("x")) as SignInOutcome.Failure).message.contains("Play services"))
     }
 

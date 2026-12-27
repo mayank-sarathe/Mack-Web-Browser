@@ -45,13 +45,16 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         permissionLauncher.launch(permissions)
     }
 
-    private var captureDone: ((Int, Intent?) -> Unit)? = null
-    private val capturer = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> captureDone?.invoke(r.resultCode, r.data); captureDone = null }
+    override fun requestScreenCapture(intent: Intent, result: (Int, Intent?) -> Unit) =
+        io.github.mackweb.browser.screenshare.CaptureRequestActivity.request(this, intent, result)
 
-    override fun requestScreenCapture(intent: Intent, result: (Int, Intent?) -> Unit) {
-        captureDone?.invoke(RESULT_CANCELED, null) // a second request replaces the first
-        captureDone = result
-        capturer.launch(intent)
+    private var startedDone: ((Int, Intent?) -> Unit)? = null
+    private val starter = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> startedDone?.invoke(r.resultCode, r.data); startedDone = null }
+
+    override fun startForResult(intent: Intent, result: (Int, Intent?) -> Unit) {
+        startedDone?.invoke(RESULT_CANCELED, null) // a second request replaces the first
+        startedDone = result
+        starter.launch(intent)
     }
 
     private val roles get() = getSystemService(android.app.role.RoleManager::class.java)
@@ -62,7 +65,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         return available to (available && rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER))
     }
 
-    /** Android's own question, never a dialog of ours. Reached only from the button the user taps (the setup guide's extras, Settings > About). */
+    /** Android's own question. Reached only from a button the user taps (the setup guide's extras, Settings > About, the ⋮ menu, the once-a-day question). */
     override fun requestBrowserRole(done: (Boolean) -> Unit) {
         val rm = roles
         if (rm == null || !rm.isRoleAvailable(android.app.role.RoleManager.ROLE_BROWSER)) { done(false); return }
@@ -160,7 +163,13 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); browser.onTrimMemory(level) }
     override fun onPause() { browser.onPause(isInPictureInPictureMode); super.onPause() }
     override fun onStop() { browser.onStop(); super.onStop() }
-    override fun onResume() { super.onResume(); browser.onResume() }
+    override fun onResume() {
+        super.onResume(); browser.onResume()
+        // Back in the browser with the capture question left behind (Home was pressed on it): answer it, so the page is not left waiting.
+        window.decorView.postDelayed({
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) io.github.mackweb.browser.screenshare.CaptureRequestActivity.dropIfLeft()
+        }, 2000)
+    }
     override fun onStart() { super.onStart(); GpuWatch.listen { browser.offerGraphicsRestart(::restartProcess) } }
     override fun onDestroy() { GpuWatch.listen(null); browser.destroy(); super.onDestroy() }
 

@@ -14,6 +14,7 @@ import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.GuideEnv
 import io.github.mackweb.browser.engine.GuideLaunch
 import io.github.mackweb.browser.engine.GuideSetting
+import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.SetupGuide
 import io.github.mackweb.browser.engine.WhatsNew
 import io.github.mackweb.browser.engine.WhatsNewItems
@@ -147,7 +148,7 @@ class OverlayHost(
             get() = prefs.getString(PrefKeys.SETUP_STEP, null)
             set(v) { if (v != savedStep) prefs.edit { if (v == null) remove(PrefKeys.SETUP_STEP) else putString(PrefKeys.SETUP_STEP, v) } }
         override fun reachedEnd() = markGuideSeen()
-        override fun closed() { markGuideSeen(); pushStartPages(); shell.focusPage() }
+        override fun closed() { markGuideSeen(); prefs.edit { putLong(PrefKeys.GUIDE_DAY, today()) }; pushStartPages(); shell.focusPage() }
         override fun reserve(px: Int) = reserveForGuide(px)
         override fun blockBrowser(on: Boolean) = this@OverlayHost.blockBrowser(on)
         override fun peekShield(on: Boolean) = this@OverlayHost.peekShield(on)
@@ -203,6 +204,30 @@ class OverlayHost(
             GuideLaunch.Action.None -> Unit
         }
         offerWhatsNew()
+        launched = true
+        offerDefaultBrowser(launchHasLink)
+    }
+
+    // ---- the default browser ----
+    private var launched = false
+    private fun today() = java.time.LocalDate.now().toEpochDay()
+    private fun savedDay(key: String) = if (prefs.contains(key)) prefs.getLong(key, 0L) else null
+
+    /** True when this device has the role and Mack does not hold it: the menus offer it then. */
+    fun canBecomeDefault(): Boolean { val (available, held) = host.browserRole(); return available && !held }
+
+    /** Asking from the menu counts as today's question. */
+    fun setAsDefaultBrowser() { prefs.edit { putLong(PrefKeys.DEFAULT_ASKED_DAY, today()) }; host.requestBrowserRole {} }
+
+    /** The once-a-day question ([DefaultBrowserPrompt]). Does nothing until [launch] has decided about the guide. */
+    fun offerDefaultBrowser(launchHasLink: Boolean) {
+        if (!launched || !host.isInFront() || sharingTab() != null || whatsNew.isOpen) return
+        val (available, held) = host.browserRole()
+        val today = today()
+        if (!DefaultBrowserPrompt.shouldAsk(today, savedDay(PrefKeys.DEFAULT_ASKED_DAY), savedDay(PrefKeys.GUIDE_DAY), available, held,
+                guide.isOpen || !prefs.getBoolean(PrefKeys.ONBOARDED_V2, false), session.profiles.isGuest, launchHasLink)) return
+        prefs.edit { putLong(PrefKeys.DEFAULT_ASKED_DAY, today) }
+        StyledDialog.show(context, kit, DefaultBrowserPrompt.TITLE, DefaultBrowserPrompt.MESSAGE, positive = DefaultBrowserPrompt.YES, negative = DefaultBrowserPrompt.NO) { setAsDefaultBrowser() }
     }
 
     /** Help, Settings > About and both Start Pages: the guide again, from its first choice, showing what is set now. */

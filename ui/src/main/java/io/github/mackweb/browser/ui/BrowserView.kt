@@ -176,11 +176,15 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         ui.postDelayed({ c.thumbs.pruneThumbs() }, 3000)
     }
 
+    /** Set by [handleIntent] and read by the next [onResume]: coming forward to show a link is not the moment for a question. */
+    private var openedByLink = false
+
     /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
     fun handleIntent(intent: Intent?): Boolean {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
         if (!UrlPolicy.isNavigable(uri) || uri == UrlPolicy.BLANK) return false
         tabs.openTab(uri)
+        openedByLink = true
         return true
     }
 
@@ -286,6 +290,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun onResume() {
         post { resumeReminders() }
+        val link = openedByLink; openedByLink = false
+        post { overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 

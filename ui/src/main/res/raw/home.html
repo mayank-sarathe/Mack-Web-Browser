@@ -359,8 +359,7 @@
   :root[data-lay=a][data-head=clock]{--dial:clamp(144px,24vh,208px)}
   :root[data-lay=b][data-head]{--dial:248px}
   @media (max-height:1024px){ :root[data-lay=b][data-head]{--dial:184px} }
-  @media (max-height:660px){ :root[data-lay=a][data-head=both]{--dial:76px} :root[data-lay=a][data-head=clock]{--dial:112px} }
-  @media (max-height:660px){ :root[data-lay=a]:not([data-layout=two])[data-head=both] #ck-a text:not(.q){display:none} :root[data-lay=a]:not([data-layout=two])[data-head=both] #ck-a text.q{font-size:17px} }
+  @media (max-height:660px){ :root[data-lay=a][data-head=both]{--dial:108px} :root[data-lay=a][data-head=clock]{--dial:144px} }
   /* two columns, chosen in Customize, on a tablet on its side and only while there are cards: logo, clock and search on the start side,
      the shortcut row and the cards (two by two) on the other. What scrolls below stays full width. */
   :root[data-lay=a][data-layout=two]:has(#shelf .wg) #stage{display:grid;grid-template-columns:minmax(0,432fr) minmax(0,560fr);column-gap:48px;align-content:center;align-items:stretch;padding-top:72px;padding-inline:max(24px,calc((100% - 1040px)/2))}
@@ -1224,7 +1223,7 @@
     if(changed('ckt',t[0])) timeDraw(t[0]); if($('ck-d').textContent!==d) $('ck-d').textContent=d; handDraw() }
   // The analog face, in a 100 by 100 box centred on 0: hour ticks (long at 12, 3, 6, 9) or the twelve numbers, two hands. A circle is never mirrored.
   function dialFace(nums){ var s='', i, a; for(i=0;i<12;i++){ a=i*Math.PI/6
-      if(nums) s+='<text'+(i%3===2?' class="q"':'')+' x="'+(39*Math.sin(a+Math.PI/6)).toFixed(2)+'" y="'+(-39*Math.cos(a+Math.PI/6)).toFixed(2)+'">'+(i+1)+'</text><path stroke-width="1.6" d="M0 -48V-47" transform="rotate('+i*30+')"/>'
+      if(nums) s+='<text'+(i%3===2?' class="q"':'')+' x="'+(37.5*Math.sin(a+Math.PI/6)).toFixed(2)+'" y="'+(-37.5*Math.cos(a+Math.PI/6)).toFixed(2)+'">'+(i+1)+'</text><path stroke-width="2.4" d="M0 -49V-48" transform="rotate('+i*30+')"/>'
       else s+='<path stroke-width="'+(i%3?2:3.6)+'" d="M0 -46V'+(i%3?-41:-36)+'" transform="rotate('+i*30+')"/>' }
     return s+'<path class="hh" stroke-width="5.4" d="M0 4V-'+(nums?21:24)+'"/><path class="mh" stroke-width="3.2" d="M0 6V-'+(nums?31:39)+'"/><circle r="3.6" stroke="none"/>' }
   function hands(svg,h,m){ svg.querySelector('.hh').setAttribute('transform','rotate('+((h%12)*30+m*.5)+')'); svg.querySelector('.mh').setAttribute('transform','rotate('+m*6+')') }

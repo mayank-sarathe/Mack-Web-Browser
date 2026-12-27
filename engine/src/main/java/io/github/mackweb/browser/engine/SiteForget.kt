@@ -15,6 +15,9 @@ object SiteForget {
     /** Second labels that, under a two-letter country code, are not anyone's own name (`example.co.uk`). */
     private val COUNTRY_SECOND = setOf("co", "com", "net", "org", "ac", "gov", "edu")
 
+    internal val shared: Set<String> get() = SHARED
+    internal val countrySecond: Set<String> get() = COUNTRY_SECOND
+
     private fun isAddress(host: String) = host.startsWith("[") || ':' in host || host.all { it.isDigit() || it == '.' }
 
     /** The site [host] belongs to. An IP address or a single name (`localhost`) is its own site. */

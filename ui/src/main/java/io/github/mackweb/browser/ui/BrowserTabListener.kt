@@ -35,6 +35,8 @@ class BrowserTabListener(
     /** SponsorBlock (off by default; the controller does nothing until the user turns it on). */
     val sponsorBlock = SponsorBlockController.of(context)
 
+    private val cookiePolls = CookieBannerPolls(shields, signals)
+
     override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackweb.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun allowsMeetingDesktop(tab: EngineTab, url: String) = policy.allowsMeetingDesktop(tab, url)
@@ -45,6 +47,7 @@ class BrowserTabListener(
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
         if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
         if (progress in 30..100) sponsorBlock.onPage(tab, tab.url)
+        cookiePolls.onProgress(tab, progress)
         if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackweb.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackweb.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()

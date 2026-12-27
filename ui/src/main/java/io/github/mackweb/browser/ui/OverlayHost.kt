@@ -209,6 +209,9 @@ class OverlayHost(
     }
 
     // ---- the default browser ----
+    private val defaultSheet = DefaultBrowserSheet(context, { theme.kit }, onAccept = { setAsDefaultBrowser() }, onReadMore = { shell.hideTransients(); tabs.openTab(DefaultBrowserPrompt.READ_MORE_URL) })
+    /** Space kept free under the phone sheet (the MackDex dock). Set by the chrome. */
+    var sheetExtraBottomPx: Int by defaultSheet::extraBottomPx
     private var launched = false
     private fun today() = java.time.LocalDate.now().toEpochDay()
     private fun savedDay(key: String) = if (prefs.contains(key)) prefs.getLong(key, 0L) else null
@@ -227,7 +230,7 @@ class OverlayHost(
         if (!DefaultBrowserPrompt.shouldAsk(today, savedDay(PrefKeys.DEFAULT_ASKED_DAY), savedDay(PrefKeys.GUIDE_DAY), available, held,
                 guide.isOpen || !prefs.getBoolean(PrefKeys.ONBOARDED_V2, false), session.profiles.isGuest, launchHasLink)) return
         prefs.edit { putLong(PrefKeys.DEFAULT_ASKED_DAY, today) }
-        StyledDialog.show(context, kit, DefaultBrowserPrompt.TITLE, DefaultBrowserPrompt.MESSAGE, positive = DefaultBrowserPrompt.YES, negative = DefaultBrowserPrompt.NO) { setAsDefaultBrowser() }
+        defaultSheet.show()
     }
 
     /** Help, Settings > About and both Start Pages: the guide again, from its first choice, showing what is set now. */

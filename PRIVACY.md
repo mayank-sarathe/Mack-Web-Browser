@@ -17,6 +17,9 @@ by Android. Cookies and site data of websites you signed in to are not encrypted
 whether, when Mack closes, private tabs stay signed in, sign out or are deleted. The passcode is stored only as a salted hash, and
 fingerprint or face matching is done by Android: Mack never receives your biometric data.
 
+**Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
+what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
+
 ## Speed features that touch the network
 
 - **Early connections (preconnect):** only when you act. Focusing the address bar on the Start Page opens a connection to your

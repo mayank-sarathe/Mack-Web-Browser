@@ -219,12 +219,14 @@ class ProfileSession(
 
     /**
      * The profile was just signed in. Google's sites are a separate sign-in that no browser but Chrome can do from the Android
-     * account, so if this profile has no Google web session, one tap opens Google's own sign-in page.
+     * account, so if this profile has no Google web session, Google's own sign-in page is opened for it at once: Android's
+     * autofill offers the saved account there, and nothing has to be found or tapped first.
      */
     private fun offerGoogleWeb(profileId: String) {
-        if (profiles.isGuest || accounts.hasSession(profileId, WebProvider.GOOGLE)) return
+        if (profiles.isGuest || profileId != profiles.activeId || accounts.hasSession(profileId, WebProvider.GOOGLE)) return
         webSession[profileId] = false; offered += profileId // the web sign-in that follows must not ask about the profile again
-        signals.showPillFor("Sign in to Google sites too?", listOf("Open sign-in" to { connectWebFor(profileId) }), 20_000)
+        connectWebFor(profileId)
+        toast("One more step: sign in to Google’s sites here")
     }
 
     fun connectWebFor(profileId: String) {

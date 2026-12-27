@@ -181,7 +181,7 @@ class MaterialYouTest {
         // the design's table: 744 / 684 for Expanded, 540 / 520 for Compact, by the page's own width
         assertTrue(js.contains("var rcw = exp ? (W >= 1200 ? 744 : 684) : (W >= 1000 ? 540 : 520), rcr = W >= 1200 ? (exp ? 48 : 64) : (W >= 1000 ? 32 : 24)"))
         assertTrue(css.contains("html.mdx-wide #rightDiv { position: absolute; right: var(--rcr, 32px); width: var(--rcw, 540px); top: var(--rct, 96px);"))
-        assertTrue(css.contains("html.mdx-phone #mdxCanvas { display: flex; flex-direction: column; padding: 0 16px 10px;"))   // phones: one full-width column, 16 dp side padding
+        assertTrue(css.contains("html.mdx-phone #mdxCanvas { display: flex; flex-direction: column; padding: 0 16px;"))   // phones: one full-width column, 16 dp side padding
         assertTrue(js.contains("(exp ? Math.min(704, W - 48) : Math.min(560, W - 48))"))                                      // tablet portrait
     }
 
@@ -334,7 +334,7 @@ class MaterialYouTest {
     @Test fun phonesGetSixLabelledButtonsASmallClockInTheSpareRoomAndOnePanelAtATime() {
         val js = text("scripts/my-mackdex.js"); val css = text("my-mackdex.css")
         assertTrue(js.contains("var CORNERS = [[\"todo\", \"To-Do\", \"tl1\", \"l\"], [\"projects\", \"Projects\", \"tl2\", \"l\"], [\"ai\", \"AI tools\", \"bl\", \"l\"], [\"bookmarks\", \"Bookmarks\", \"tr1\", \"r\"], [\"apps\", \"Apps\", \"tr2\", \"r\"], [\"customize\", \"Customize\", \"br\", \"r\"]];"))
-        assertTrue(css.contains("html.mdx-phone #mdxCorners { flex: 0 0 auto; margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); }"))
+        assertTrue(css.contains("html.mdx-phone #mdxCorners { inset: auto 16px 10px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); }"))
         assertTrue(css.contains("html.mdx-phone .mdx-cb .o { width: 48px; height: 48px; border-radius: 17px; }") && css.contains(".mdx-cb .o { position: relative; width: 52px; height: 52px; border-radius: 18px;"))
         // labels: always there on touch, a tooltip with a pointer or the keyboard
         assertTrue(css.contains("html.mdx-ptr:not(.mdx-phone) .mdx-cb:is(:hover, :focus-visible) .l { opacity: 1; }") && js.contains("root.classList.toggle(\"mdx-ptr\", ev.pointerType === \"mouse\")"))
@@ -361,7 +361,7 @@ class MaterialYouTest {
         assertTrue(js.contains("if (Math.abs(moved) < 8) panel.classList.toggle(\"tall\"); else if (moved < -40) panel.classList.add(\"tall\"); else if (moved > 80) { if (tall) panel.classList.remove(\"tall\"); else closePanel(); }"))
         // the upstream containers keep their own scripts: they are moved into the shell, not rebuilt
         for (id in listOf("todoContainer", "iconContainer", "toolsCont", "bookmarksContainer", "menuBar")) assertTrue(id, js.contains("$(\"$id\")") && html.contains("id=\"$id\""))
-        assertTrue(css.contains("#mdxCanvas :focus-visible, #mdxPanel :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }"))   // keyboard focus stays visible
+        assertTrue(css.contains("#mdxCanvas :focus-visible, #mdxPanel :focus-visible, #mdxCorners :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }"))   // keyboard focus stays visible
     }
     @Test fun customizeHasEveryControlOfTheDesignAndNoDeadButtons() {
         val js = text("scripts/my-mackdex.js"); val shim = text("scripts/my-shim.js")

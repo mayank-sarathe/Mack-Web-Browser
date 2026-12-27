@@ -406,6 +406,7 @@
     }
     sc.rendered = hashOf(readShortcuts());
     function pushShortcuts() {
+        if (!sc.synced) return;   // never before the browser's list has been seen: an old page copy must not replace a newer list
         var list = readShortcuts(); if (!list) return;
         sc.rendered = hashOf(list);
         send("sc:" + JSON.stringify({ op: "set", list: list.filter(function (p) { return !isPlaceholder(p); }).map(function (p) { return { name: p[0], url: p[1] }; }) }));
@@ -418,6 +419,7 @@
     } catch (e) { /* storage hooks unavailable: the page still works, just without syncing */ }
     function syncShortcuts(list) {
         if (!list) return;
+        sc.synced = true;
         var native = list.map(function (s) { return [s.n, s.u]; });
         if (hashOf(native) === sc.rendered) return;
         if (document.querySelector(".shortcuts-edit-open, #shortcutEditPanel.show")) return; // never reload under an open editor
@@ -493,7 +495,8 @@
     function layout() {
         if (!cv) return;
         W = cv.clientWidth; H = cv.clientHeight; if (!W || !H) return;
-        var f = formOf(W, H);
+        // the form is decided from the whole page: on a phone the canvas ends above the floating button row, which must not change the answer
+        var f = formOf(W, root.clientHeight || H);
         if (f !== F || !layout.done) { F = f; layout.done = true; ["phone", "col", "wide"].forEach(function (k) { root.classList.toggle("mdx-" + k, k === F); }); if (P.open) retitle(); }
         buildTrio();
         var exp = trioWant() === "expanded", rc = $("rightDiv"), lc = $("leftDiv");
@@ -538,9 +541,17 @@
         var lc = $("leftDiv"); if (!lc) return;
         root.classList.toggle("mdx-zone-s", lc.clientHeight < 176);
         var nav = $("mdxCorners"), cell = nav && nav.querySelector(".mdx-cb:not([hidden])");
+        navRoom();
         if (cell) nav.classList.toggle("mdx-lab-clip", all(".mdx-cb .l", nav).some(function (l) { return l.scrollWidth > cell.clientWidth + 12; }));
     }
+    // phone: the button row floats under the canvas; the canvas is told how much room it takes (its height, 12 dp above, 10 dp below)
+    function navRoom() {
+        var nav = $("mdxCorners"); if (!nav || F !== "phone") return;
+        var want = (nav.offsetHeight ? nav.offsetHeight + 22 : 89) + "px";
+        if (root.style.getPropertyValue("--mdx-nav") !== want) root.style.setProperty("--mdx-nav", want);
+    }
     if (window.ResizeObserver && cv) {
+        var navEl = $("mdxCorners"); if (navEl) new ResizeObserver(navRoom).observe(navEl);
         new ResizeObserver(function () { layout(); }).observe(cv);
         var rcEl = $("rightDiv"); if (rcEl) new ResizeObserver(function () { if (F !== "phone") layout(); }).observe(rcEl);
         var lcEl = $("leftDiv"); if (lcEl) new ResizeObserver(zone).observe(lcEl);
@@ -576,6 +587,7 @@
     var UP = { todo: "todoListCheckbox", ai: "aiToolsCheckbox", bookmarks: "bookmarksCheckbox", apps: "googleAppsCheckbox" };
     function offered(id) {
         if (id === "projects") return !(state && state.projects === false);
+        if (id === "todo" && window.mdxTodo && window.mdxTodo.available === false) return false;   // a Guest session and a private tab have no list (the same rule as Classic)
         var c = UP[id] && $(UP[id]); return !c || c.checked !== false;
     }
     function syncCorners() {
@@ -584,6 +596,7 @@
         if (P.open && !offered(P.open) && PANELS[P.open].sib) closePanel();
     }
     Object.keys(UP).forEach(function (k) { var c = $(UP[k]); if (c) c.addEventListener("change", function () { setTimeout(syncCorners, 0); }); });
+    document.addEventListener("mdx:todo", function () { syncCorners(); });   // todo-list.js: the browser said whether this tab has a list
 
     // ------------------------------------------------------------------ The panel shell: one panel at a time. A 380 dp inset panel from the side its button
     // sits on (tablets), a bottom sheet with two stops (phones). Close: the close button, a tap outside, Escape, Android Back.
@@ -620,7 +633,7 @@
 
     // ---- To-Do, Apps, AI tools and Bookmarks keep the upstream scripts that own their contents: the containers are moved into the shell.
     function mountTodo(s) { var c = $("todoContainer"); if (!c) return; s.appendChild(c); var i = $("todoInput"); if (i) { i.placeholder = "Add a task"; i.setAttribute("aria-label", "Add a task"); } var a = $("todoAdd"); if (a) a.setAttribute("aria-label", "Add"); }
-    function todoCount() { var l = $("todoullist"); return l ? l.querySelectorAll("li:not(.checked)").length : 0; }
+    function todoCount() { return window.mdxTodo ? window.mdxTodo.left || 0 : 0; }   // the browser's count, the same number the Classic page shows
     function mountApps(s) {
         var c = $("iconContainer"); if (!c) return;
         var f = h("label", "mdx-fld", ic("search")); var inp = document.createElement("input"); inp.type = "search"; inp.placeholder = "Search apps"; inp.setAttribute("aria-label", "Search apps"); f.appendChild(inp); s.appendChild(f);
@@ -1067,6 +1080,7 @@
         if (!swap) { panel.classList.remove("tall"); void panel.offsetWidth; }
         panel.classList.add("on"); scrim.classList.add("on"); panel.setAttribute("aria-hidden", "false"); document.body.classList.add("mdx-panel-open");
         if (cv) cv.inert = true;
+        var nv = $("mdxCorners"); if (nv) nv.inert = true;   // the floating buttons are outside the canvas: they rest with it while a panel is open
         send("panel:" + id);   // Android Back now belongs to the page until the panel closes
         dlWatch();             // live download numbers are asked for only while the Turbo panel shows
         if (id === "customize") syncCorners();   // opening Customize clears the "something new" dot
@@ -1093,6 +1107,7 @@
         P.open = null; panel.classList.remove("on"); scrim.classList.remove("on"); panel.setAttribute("aria-hidden", "true"); document.body.classList.remove("mdx-panel-open");
         panel.style.removeProperty("--mdx-drag");
         if (cv) cv.inert = false;
+        var nv2 = $("mdxCorners"); if (nv2) nv2.inert = false;
         all("[data-open]").forEach(function (b) { if (b.hasAttribute("aria-expanded")) b.setAttribute("aria-expanded", "false"); });
         send("panel:none"); syncCorners(); dlWatch();
         var f = P.from; P.from = null; if (f && f.focus && document.contains(f)) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ }

@@ -950,7 +950,7 @@
     </div>
     <!-- ________________ End of Google App Menu ________________ -->
 
-    <!-- The canvas: clock column (the phone's top zone), the right column (trio, search, meetings) and the six corner buttons. Mack layer: my-mackdex.css / my-mackdex.js. -->
+    <!-- The canvas: clock column (the phone's top zone) and the right column (trio, search, meetings); the six corner buttons float over it. Mack layer: my-mackdex.css / my-mackdex.js. -->
     <main id="mdxCanvas">
         <div class="mdx-lc" id="leftDiv">
 
@@ -1214,9 +1214,10 @@
 
         </div>
         <!-- --------end of rightDiv---------------------- -->
-        <nav id="mdxCorners" aria-label="Tools"></nav>
     </main>
     <!---End of the canvas--->
+    <!-- The six corner buttons float: their own fixed layer, outside the canvas (the only part that can scroll), so they never move with the page. -->
+    <nav id="mdxCorners" aria-label="Tools"></nav>
 
     <!-- The one panel shell: an inset side panel on tablets, a two-stop bottom sheet on phones. To-Do, Projects, AI tools, Bookmarks, Apps,
          Customize, Shields and Screen sharing all open in it; the upstream containers are moved into it when their panel opens. -->
@@ -1542,7 +1543,7 @@
                                     <div class="ttcont">
                                         <div class="texts">
                                             <div class="bigText" id="todoListText">To Do List</div>
-                                            <div class="infoText" id="todoListInfo">Show a daily To Do list</div>
+                                            <div class="infoText" id="todoListInfo">Show the To-Do button</div>
                                         </div>
                                         <label class="switch">
                                             <input id="todoListCheckbox" type="checkbox">

@@ -203,7 +203,7 @@ const en = {
     "todoListHover": "ToDo List",    // Keep this short
     "todoPlaceholder": "Add task...",
     "todoListText": "To Do List",
-    "todoListInfo": "Show a daily To Do list",
+    "todoListInfo": "Show the To-Do button",
 
     // Google Apps
     "googleAppsHover": "Google Apps",    // Keep this shorter

@@ -50,13 +50,13 @@ body { background: var(--canvas) !important; color: var(--ink); display: block !
 .mdx-no-voice #micIcon { display: none !important; }
 #mdxCanvas { position: fixed; inset: 0; overflow: hidden auto; scrollbar-width: none; color: var(--ink); font-family: var(--main-font-family); }
 #mdxCanvas::-webkit-scrollbar { display: none; }
-:where(#mdxCanvas, #mdxPanel) button { font-family: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; margin: 0; }
+:where(#mdxCanvas, #mdxPanel, #mdxCorners) button { font-family: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; margin: 0; }
 /* keyboard focus is always visible (the upstream sheet removes outlines in places) */
-#mdxCanvas :focus-visible, #mdxPanel :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+#mdxCanvas :focus-visible, #mdxPanel :focus-visible, #mdxCorners :focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 #mdxPanel :is(input, [contenteditable]):focus-visible { outline-offset: 0; }
 .mdx-i { width: 24px; height: 24px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .mdx-logo { display: block; flex: 0 0 auto; object-fit: contain; }
-:where(#mdxCanvas, #mdxPanel) [hidden] { display: none !important; }
+:where(#mdxCanvas, #mdxPanel, #mdxCorners) [hidden] { display: none !important; }
 .mdx-num { font-variant-numeric: tabular-nums; letter-spacing: -.02em; font-weight: 700; }
 .c1 { color: var(--shields); } .c2 { color: var(--turbo); } .c3 { color: var(--share); } .cw { color: var(--warn); } .cok { color: var(--ok); }
 
@@ -98,7 +98,7 @@ html.mdx-col #leftDiv { flex: 0 0 auto; margin-top: var(--mdx-col-top, 140px); }
 html.mdx-col #rightDiv { flex: 0 0 auto; width: var(--rcw, 560px); max-width: calc(100% - 48px); margin-top: 40px; padding-bottom: 96px; }
 html.mdx-col body.mdx-no-clock #rightDiv { margin-top: 104px; }
 /* phone: a top zone that takes the spare height, then the block, then the six buttons */
-html.mdx-phone #mdxCanvas { display: flex; flex-direction: column; padding: 0 16px 10px; box-sizing: border-box; }
+html.mdx-phone #mdxCanvas { display: flex; flex-direction: column; padding: 0 16px; box-sizing: border-box; bottom: var(--mdx-nav, 89px); }   /* the canvas ends above the button row (its height plus 12 above and 10 below) */
 html.mdx-phone #leftDiv { flex: 1 0 0; min-height: 0; gap: 10px; padding: 8px 0; overflow: hidden; }
 html.mdx-phone #analogClock, html.mdx-phone #digitalClock { --mdx-clock: 116; }
 html.mdx-phone #mdxGreet { font-size: 17px; line-height: 24px; } html.mdx-phone #mdxDate { font-size: 13px; line-height: 18px; }
@@ -108,9 +108,11 @@ html.mdx-phone #rightDiv { flex: 0 0 auto; }
 html.mdx-phone #rightDiv #searchbar { margin-top: 12px !important; } html.mdx-phone #mackdexMeetingsSlot { margin-top: 14px; }
 
 /* ===================================================================== 3. Corner buttons ===================================================================== */
-#mdxCorners { font-family: var(--main-font-family); }
+/* The buttons float. The nav is a fixed layer of its own, outside #mdxCanvas (the only thing on the page that can scroll), so no amount
+   of content, no short window and no keyboard can scroll a button away. The layer lets taps through; only the buttons take them. */
+#mdxCorners { position: fixed; inset: 0; pointer-events: none; color: var(--ink); font-family: var(--main-font-family); }
 .mdx-cg { display: contents; }
-.mdx-cb { position: absolute; z-index: 3; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.mdx-cb { position: absolute; z-index: 3; pointer-events: auto; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--ink); -webkit-tap-highlight-color: transparent; }
 .mdx-cb .o { position: relative; width: 52px; height: 52px; border-radius: 18px; background: var(--surface); box-shadow: 0 0 0 1px var(--outline), var(--e1); display: grid; place-items: center; transition: border-radius .14s var(--move), background .1s linear, color .1s linear; }
 .mdx-cb:hover .o { border-radius: 26px; }
 .mdx-cb[aria-expanded="true"] .o { background: var(--accent); color: var(--onAccent); border-radius: 26px; }
@@ -126,7 +128,7 @@ html.mdx-ptr:not(.mdx-phone) .mdx-cb:is([data-pos="bl"], [data-pos="br"]) .l { t
 html.mdx-ptr:not(.mdx-phone) .mdx-cb:is(:hover, :focus-visible) .l { opacity: 1; }
 /* the one hint on the canvas that Customize has something new */
 .mdx-cb.mdx-news .o::after { content: ""; position: absolute; right: -2px; top: -2px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--canvas); }
-html.mdx-phone #mdxCorners { flex: 0 0 auto; margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); }
+html.mdx-phone #mdxCorners { inset: auto 16px 10px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); }
 html.mdx-phone .mdx-cg { display: flex; } html.mdx-phone .mdx-cg.r { grid-column: 3; }
 html.mdx-phone .mdx-cb { position: static; flex: 1 1 0; width: auto; min-width: 0; }
 html.mdx-phone .mdx-cb .o { width: 48px; height: 48px; border-radius: 17px; }
@@ -360,6 +362,19 @@ html[data-mack-theme="dark"]:not(.mdx-inv) #mdxPanel #todoullist li.checked::bef
 #mdxPanel #todoullist li .todoremovebtn { right: 2px; } #mdxPanel #todoullist li .todopinbtn { right: 46px; } #mdxPanel #todoullist li .todoeditbtn { right: 90px; }
 #mdxPanel #todoullist li.pinned { box-shadow: inset 3px 0 0 var(--accent); }
 #mdxPanel #todoullist li .edit-input { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 12px; background: var(--surface); color: var(--ink); padding: 0 10px; font: inherit; }
+/* One list for both Start Pages: what is left, Undo, Reorder and Clear completed under the list, and a line for anything the user must know. */
+#mdxPanel #todoFoot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 16px 12px; min-height: 48px; flex: 0 0 auto; }
+#mdxPanel :is(#todoFoot, #todoNote, #todoEmpty, #todoFoot button)[hidden] { display: none; }
+#mdxPanel #todoLeft { flex: 1 1 auto; font-size: 13px; font-weight: 600; color: var(--mute); padding-inline-start: 4px; }
+#mdxPanel #todoFoot button { min-height: 48px; padding: 0 14px; border: 0; border-radius: 24px; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+#mdxPanel #todoFoot button:hover { background: var(--hover); }
+#mdxPanel #todoFoot #todoUndo { background: var(--pill); color: var(--ink); }
+#mdxPanel #todoNote { display: grid; gap: 4px; margin: 12px 16px 0; padding: 10px 14px; border-radius: 16px; background: var(--pill); color: var(--ink); font-size: 13px; line-height: 18px; flex: 0 0 auto; }
+#mdxPanel #todoEmpty { margin: 12px 16px 16px; padding: 20px 16px; border-radius: 20px; background: var(--pill); color: var(--mute); font-size: 13px; line-height: 18px; text-align: center; flex: 0 0 auto; }
+#mdxPanel #todoullist li.sorting { padding-right: 96px; }
+#mdxPanel #todoullist li .tododownbtn { right: 2px; } #mdxPanel #todoullist li .todoupbtn { right: 46px; }
+#mdxPanel #todoullist li span[aria-disabled="true"] { opacity: .35; pointer-events: none; }
+#mdxPanel #todoullist li:focus-visible, #mdxPanel #todoullist li span:focus-visible, #mdxPanel #todoFoot button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 html.mdx-phone #mdxPanel .addTaskCont { order: 3; margin-bottom: 0; }
 html.mdx-phone #mdxPanel #todoullist { margin-top: 8px; margin-bottom: 4px; }
 

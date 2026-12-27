@@ -1,8 +1,8 @@
 package io.github.mackweb.browser.engine
 
 /**
- * The To-Do list of a profile: the rules, with no Android in them. The Classic Start Page draws this list and only ever sends a wish
- * (`todo:add:…`, `todo:done:…`); what is stored is decided here. Text is plain text: control and direction-override characters are
+ * The To-Do list of a profile: the rules, with no Android in them. Both Start Pages (Classic and Material You) draw this one list and only
+ * ever send a wish (`todo:add:…`, `todo:done:…`); what is stored is decided here. Text is plain text: control and direction-override characters are
  * stripped and the length is capped, so nothing a page sends can break the stored form or the way a row is drawn.
  *
  * The list is kept per profile by [NewTabPrefs.todo]. A Guest session and a private tab have no list at all ([allowed]).
@@ -15,8 +15,11 @@ object TodoList {
     const val FULL_MESSAGE = "The list is full ($MAX_ITEMS tasks). Complete or delete one to add more."
     const val PREFIX = "todo:"
 
-    /** One task. The order of the list is the user's order. [created] is epoch milliseconds. */
-    data class Item(val id: String, val text: String, val done: Boolean = false, val created: Long = 0L)
+    /**
+     * One task. The order of the list is the user's order. [created] is epoch milliseconds. A [pinned] task is one the user wants kept:
+     * "Clear completed" leaves it in the list (the Material You page shows and sets the pin; nothing is ever removed by the calendar).
+     */
+    data class Item(val id: String, val text: String, val done: Boolean = false, val created: Long = 0L, val pinned: Boolean = false)
 
     /** What was taken out last, so Undo can put it back where it was: each item with the index it had. */
     data class Removed(val items: List<Pair<Int, Item>>)
@@ -28,6 +31,7 @@ object TodoList {
     data class Add(val text: String) : Op
     data class Edit(val id: String, val text: String) : Op
     data class Done(val id: String, val done: Boolean) : Op
+    data class Pin(val id: String, val pinned: Boolean) : Op
     data class Delete(val id: String) : Op
     data class Order(val ids: List<String>) : Op
     object ClearDone : Op
@@ -45,10 +49,10 @@ object TodoList {
      * (which can make a row read backwards) are dropped, runs of spaces collapse, and the result is trimmed and cut at [MAX_TEXT]
      * characters without splitting a character in two. Markup is not special here: the page draws it as text, never as HTML.
      */
-    fun clean(raw: String): String {
+    fun clean(raw: String, max: Int = MAX_TEXT): String {
         val sb = StringBuilder()
         var i = 0; var count = 0; var space = true   // leading spaces are skipped
-        while (i < raw.length && count < MAX_TEXT) {
+        while (i < raw.length && count < max) {
             val cp = raw.codePointAt(i); i += Character.charCount(cp)
             val blank = cp == '\n'.code || cp == '\r'.code || cp == '\t'.code || cp == 0x2028 || cp == 0x2029 || Character.isSpaceChar(cp)
             if (blank) { if (!space) { sb.append(' '); count++; space = true }; continue }
@@ -69,6 +73,7 @@ object TodoList {
             "add" -> Add(arg.take(MAX_TEXT * 8))
             "edit" -> arg.substringBefore(':').takeIf(::validId)?.let { Edit(it, arg.substringAfter(':', "").take(MAX_TEXT * 8)) }
             "done" -> arg.split(':').takeIf { it.size == 2 && validId(it[0]) && (it[1] == "1" || it[1] == "0") }?.let { Done(it[0], it[1] == "1") }
+            "pin" -> arg.split(':').takeIf { it.size == 2 && validId(it[0]) && (it[1] == "1" || it[1] == "0") }?.let { Pin(it[0], it[1] == "1") }
             "del" -> arg.takeIf(::validId)?.let(::Delete)
             "order" -> arg.take(MAX_ITEMS * 18).split(',').takeIf { ids -> ids.size <= MAX_ITEMS && ids.all(::validId) }?.let(::Order)
             "clear" -> ClearDone.takeIf { arg.isEmpty() }
@@ -103,6 +108,10 @@ object TodoList {
             val cur = list.firstOrNull { it.id == op.id }
             if (cur == null || cur.done == op.done) Result(list, false) else Result(list.map { if (it.id == op.id) it.copy(done = op.done) else it }, true)
         }
+        is Pin -> {
+            val cur = list.firstOrNull { it.id == op.id }
+            if (cur == null || cur.pinned == op.pinned) Result(list, false) else Result(list.map { if (it.id == op.id) it.copy(pinned = op.pinned) else it }, true)
+        }
         is Delete -> {
             val i = list.indexOfFirst { it.id == op.id }
             if (i < 0) Result(list, false) else Result(list.filterIndexed { j, _ -> j != i }, true, Removed(listOf(i to list[i])))
@@ -114,8 +123,9 @@ object TodoList {
             Result(next, next != list)
         }
         ClearDone -> {
-            val gone = list.withIndex().filter { it.value.done }.map { it.index to it.value }
-            if (gone.isEmpty()) Result(list, false) else Result(list.filter { !it.done }, true, Removed(gone))
+            // a pinned task is kept: only a deliberate delete takes it out
+            val gone = list.withIndex().filter { it.value.done && !it.value.pinned }.map { it.index to it.value }
+            if (gone.isEmpty()) Result(list, false) else Result(list.filter { !it.done || it.pinned }, true, Removed(gone))
         }
         Undo -> {
             if (undo == null || undo.items.isEmpty()) Result(list, false) else {
@@ -137,5 +147,14 @@ object TodoList {
         val text = clean(p[3]); if (text.isEmpty()) null else Item(p[0], text, p[1] == "1", p[2].toLongOrNull() ?: 0L)
     }.distinctBy { it.id }.take(MAX_ITEMS)
 
+    /**
+     * The pins, kept beside the list and not inside its lines: the list keeps the form every earlier version reads, so a task is never
+     * lost to an older build that does not know about pins. A comma-separated list of ids.
+     */
+    fun encodePins(list: List<Item>): String = list.take(MAX_ITEMS).filter { it.pinned }.joinToString(",") { it.id }
+    fun decodePins(s: String?): Set<String> = s.orEmpty().take(MAX_ITEMS * 18).split(',').filter(::validId).toSet()
+
     fun left(list: List<Item>): Int = list.count { !it.done }
+    /** How many tasks "Clear completed" would take out (done and not pinned). */
+    fun clearable(list: List<Item>): Int = list.count { it.done && !it.pinned }
 }

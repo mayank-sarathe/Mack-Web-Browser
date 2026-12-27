@@ -11,6 +11,7 @@ import io.github.mackweb.browser.engine.NewTabPrefs
 import io.github.mackweb.browser.engine.Palettes
 import io.github.mackweb.browser.engine.Shortcut
 import io.github.mackweb.browser.engine.StartLayout
+import io.github.mackweb.browser.engine.TodoImport
 import io.github.mackweb.browser.engine.TodoList
 import io.github.mackweb.browser.engine.WallpaperTone
 import io.github.mackweb.browser.engine.UrlPolicy
@@ -84,15 +85,22 @@ object TabLayoutBridge {
  * To-Do over the Start Page bridge. The list is the profile's ([NewTabPrefs.todo]); the rules are [TodoList]'s. The page only draws the
  * state and sends a wish; every wish is checked here (a well-formed message, an id the list really has, text made plain and capped).
  *
- * **Page to browser**: `todo:add:<text>`, `todo:edit:<id>:<text>`, `todo:done:<id>:1|0`, `todo:del:<id>`, `todo:order:<id>,<id>,…`,
- * `todo:clear` (the completed ones), `todo:undo` (the last delete or clear) and `todo:forget` (the Undo offer ran out).
+ * Both Start Pages use it: Classic and Material You are two layouts of one list, so neither keeps a list of its own.
+ *
+ * **Page to browser**: `todo:add:<text>`, `todo:edit:<id>:<text>`, `todo:done:<id>:1|0`, `todo:pin:<id>:1|0`, `todo:del:<id>`,
+ * `todo:order:<id>,<id>,…`, `todo:clear` (the completed ones that are not pinned), `todo:undo` (the last delete or clear),
+ * `todo:forget` (the Undo offer ran out) and, once per profile, `todo:import:<json>` (the tasks the Material You page used to keep
+ * in its own storage: `{"items":[{"id":"t…","title":"…","done":false,"pinned":false}],"more":false}`, merged by [TodoImport]).
  *
  * **Browser to page**: the object `todo` inside the `newtab` state message, and by itself as `{"type":"todo","todo":{…}}` to every open
  * Start Page whenever the list changes, so a list open in two tabs never differs:
  * ```
- * "todo": { "available": true, "items": [ { "id": "t1766830000000", "text": "Renew the domain", "done": false } ],
- *           "left": 1, "max": 100, "full": false, "undo": 0 }   // undo: how many tasks Undo would put back (0: nothing to undo)
+ * "todo": { "available": true, "items": [ { "id": "t1766830000000", "text": "Renew the domain", "done": false, "pinned": false } ],
+ *           "left": 1, "max": 100, "full": false, "undo": 0,    // undo: how many tasks Undo would put back (0: nothing to undo)
+ *           "clearable": 0, "imported": true }                  // clearable: what Clear completed would take out; imported: the Material You move is finished
  * ```
+ * `pinned`, `clearable` and `imported` are additions: a page that does not know them loses nothing by ignoring them. The page that sent
+ * `todo:import:` also gets `"imp": {"done", "added", "same", "empty", "cut", "left":[positions that did not fit]}` beside `todo` in its answer.
  * In a Guest session and in a private tab `available` is false, the list is empty, and every message is refused: nothing is read or kept.
  */
 class TodoBridge(private val prefs: NewTabPrefs) {
@@ -100,12 +108,13 @@ class TodoBridge(private val prefs: NewTabPrefs) {
     private val undo = HashMap<String, TodoList.Removed>()
 
     /** [toast]: a message the user must see (the list is full). [changed]: the stored list or the Undo offer is different now. */
-    data class Outcome(val changed: Boolean, val toast: String? = null)
+    data class Outcome(val changed: Boolean, val toast: String? = null, val imp: JSONObject? = null)
 
     fun owns(message: String) = message.startsWith(TodoList.PREFIX)
 
     fun handle(profile: String, allowed: Boolean, message: String, now: Long = System.currentTimeMillis()): Outcome {
         if (!allowed) return Outcome(false)
+        if (message.startsWith(IMPORT)) return import(profile, message.removePrefix(IMPORT), now)
         val op = TodoList.parse(message) ?: return Outcome(false)
         val had = undo[profile]
         val r = TodoList.apply(prefs.todo(profile), op, now, had)
@@ -117,15 +126,47 @@ class TodoBridge(private val prefs: NewTabPrefs) {
         return Outcome(r.changed || had != undo[profile], r.message)
     }
 
+    /**
+     * The Material You page hands over the tasks it used to keep itself. Everything in the message is untrusted: the size is capped, the
+     * shape is checked, ids are only reused when well-formed and free, and titles become plain text ([TodoImport]). The profile is marked
+     * as moved only when the page says it sent everything and everything fitted; until then the page keeps what is left and asks again.
+     * Once marked, a later message changes nothing (so a task deleted here can never come back from an old page copy).
+     */
+    private fun import(profile: String, payload: String, now: Long): Outcome {
+        fun answer(done: Boolean, r: TodoImport.Result? = null) = JSONObject().put("done", done).put("added", r?.added ?: 0).put("same", r?.same ?: 0)
+            .put("empty", r?.empty ?: 0).put("cut", r?.cut ?: 0).put("left", JSONArray(r?.left ?: emptyList<Int>()))
+        if (prefs.todoImported(profile)) return Outcome(false, imp = answer(true))
+        if (payload.length > IMPORT_MAX_CHARS) return Outcome(false)
+        val j = try { JSONObject(payload) } catch (_: Exception) { return Outcome(false) }
+        val arr = j.optJSONArray("items") ?: return Outcome(false)
+        val legacy = (0 until minOf(arr.length(), TodoImport.MAX_BATCH)).map { i ->
+            val o = arr.optJSONObject(i)
+            TodoImport.Legacy((o?.opt("id") as? String)?.take(32), (o?.opt("title") as? String).orEmpty(), o?.opt("done") == true, o?.opt("pinned") == true)
+        }
+        val r = TodoImport.merge(prefs.todo(profile), legacy, now)
+        if (r.changed) prefs.setTodo(profile, r.list)
+        // more: the page has tasks it did not send (over the batch size). Positions past what was read count as left too.
+        val more = j.opt("more") == true || arr.length() > TodoImport.MAX_BATCH
+        val done = !more && r.left.isEmpty()
+        if (done) prefs.setTodoImported(profile)
+        return Outcome(r.changed || done, imp = answer(done, r))
+    }
+
     fun json(profile: String, allowed: Boolean): JSONObject {
         val list = if (allowed) prefs.todo(profile) else emptyList()
         return JSONObject().put("available", allowed)
-            .put("items", JSONArray().also { a -> list.forEach { a.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) } })
+            .put("items", JSONArray().also { a -> list.forEach { a.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done).put("pinned", it.pinned)) } })
             .put("left", TodoList.left(list)).put("max", TodoList.MAX_ITEMS).put("full", list.size >= TodoList.MAX_ITEMS)
             .put("undo", if (allowed) undo[profile]?.items?.size ?: 0 else 0)
+            .put("clearable", TodoList.clearable(list)).put("imported", allowed && prefs.todoImported(profile))
     }
 
-    companion object { const val STATE_KEY = "todo" }
+    companion object {
+        const val STATE_KEY = "todo"
+        const val IMPORT = "todo:import:"
+        /** The largest import message read: [TodoImport.MAX_BATCH] titles of [TodoImport.MAX_RAW] characters, with room for the JSON around them. */
+        const val IMPORT_MAX_CHARS = 400_000
+    }
 }
 
 /**
@@ -160,7 +201,8 @@ class NewTabController(
         out.toast?.let { signals.toast(it) }
         // the asking page always gets an answer (so it can never wait on a refused wish); the others only when something changed
         val others = if (out.changed) openTabs().filter { it !== tab && it.url == UrlPolicy.BLANK } else emptyList()
-        (others + tab).forEach { t -> t.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", TodoBridge.STATE_KEY).put(TodoBridge.STATE_KEY, todo.json(profile, todoAllowed(t))).toString()) }
+        (others + tab).forEach { t -> t.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", TodoBridge.STATE_KEY).put(TodoBridge.STATE_KEY, todo.json(profile, todoAllowed(t)))
+            .also { o -> if (t === tab) out.imp?.let { o.put("imp", it) } }.toString()) }   // the answer to an import goes only to the page that asked
     }
 
     /** The start page's customisable state, as sent with its status message. [tab] is the page asking: a private tab is told it has no To-Do. */
@@ -335,7 +377,8 @@ class NewTabController(
     fun pushAll(tabs: List<EngineTab>) = tabs.filter { it.url == UrlPolicy.BLANK }.forEach { push(it); pushMy(it) }
 
     /** The Material You page asked for its state, or something changed that it shows. */
-    override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().also { s -> downloadsBridge?.let { s.put("downloads", it.state(tab)) } }.toString())
+    override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().also { s -> downloadsBridge?.let { s.put("downloads", it.state(tab)) } }
+        .put(TodoBridge.STATE_KEY, todo.json(activeProfile(), todoAllowed(tab))).toString())   // the same list the Classic page draws, per tab: a private tab is told it has none
     /** Set by the composition root: the live downloads list and the Downloads settings for the Turbo panel (`downloads`, see [DownloadsPayload]). Per tab: a private tab's downloads stay out of normal tabs. */
     var downloadsBridge: DownloadsBridge? = null
     /** The Connections setting (0 = Auto 8x, 1, 4, 16), read and written through the same store Settings > Downloads uses. */

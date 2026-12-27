@@ -226,6 +226,8 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view. A call or screen share keeps running while locked; **End call** and **Stop sharing** on the lock screen and the notification end it without the passcode.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
+- **From other apps:** share a link or text into Mack, pick **Search with Mack** on selected text, or use it for web search. It always opens in a normal tab.
+- **Show QR for this page**, and **Add to Home screen** for a page (not offered for private or guest tabs).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
 - **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page or Mack.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
@@ -434,6 +436,7 @@ Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 
 Mack Web Browser is created by **Mayank Sarathe (Dynamic_Mack)** and licensed under the [GNU GPL v3](LICENSE). See [NOTICE](NOTICE) for every credit and licence text. It builds on:
 
+- [ZXing](https://github.com/zxing/zxing) core (Apache-2.0) for QR codes.
 - [adblock-rust](https://github.com/brave/adblock-rust) by Brave Software (MPL-2.0) for filtering, with filter lists from EasyList, EasyPrivacy, uBlock Origin and AdGuard.
 - [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material Mack Start Page.
 - [SponsorBlock](https://sponsor.ajay.app) by Ajay Ramachandran for the optional sponsor-skipping data (CC BY-NC-SA 4.0).

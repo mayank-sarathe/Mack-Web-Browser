@@ -261,6 +261,7 @@ class BrowserComponent(
     val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults })
     val dlFlyout = DownloadsFlyout(context, theme, signals.ui, downloads, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { (rootView as? BrowserView)?.downloadsAnchor() },
         { overlays.router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
+    val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage)
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */

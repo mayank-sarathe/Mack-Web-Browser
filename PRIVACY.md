@@ -104,6 +104,13 @@ the article are loaded from the site as before. When you press **Listen**, Mack 
 your device's text-to-speech app, and picks only a voice that app reports as working without a network. What that speech app does with
 the text is governed by its own privacy policy.
 
+## Sharing into Mack, Home screen shortcuts and QR codes
+Text another app shares with Mack, or that you pick **Search with Mack** on, is used only to open it: a web address is loaded, and
+anything else is sent to your chosen search engine as a search. It opens in a normal tab, so it is kept in history like any page.
+**Add to Home screen** gives your launcher the page's name, address and icon; that shortcut stays until you remove it, also after you
+clear browsing data. It is not offered for private or guest tabs. **Show QR for this page** builds the code on your device; **Copy
+link** in that window puts the address on the clipboard.
+
 ## Privacy stats on the Start Page
 The Start Page shows how many trackers and ads Shields blocked, with an estimate of the data and time saved. These counters are kept per profile in the browser's private storage on your device. They are never sent anywhere, and clearing the profile's data resets them.
 

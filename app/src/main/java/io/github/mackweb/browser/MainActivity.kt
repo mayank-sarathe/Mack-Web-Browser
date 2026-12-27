@@ -159,7 +159,9 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         })
         ContextCompat.registerReceiver(this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         browser.setLaunchContext(referrer?.host == "io.github.mackdex", intent.getStringExtra(EXTRA_LAYOUT))
-        browser.start(if (savedInstanceState == null) intent else null)
+        // Reopened from Recents, a shared text would be opened or searched again.
+        val replayed = intent.action == io.github.mackweb.browser.engine.IncomingIntent.ACTION_OPEN_TEXT && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        browser.start(if (savedInstanceState == null && !replayed) intent else null)
         // reopening from Recents replays the old intent: that is not a tap on a reminder
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openReminder(intent)
         Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${MackDexPresence.isMackDexTrusted(this)}")

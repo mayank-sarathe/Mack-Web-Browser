@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.IncomingIntent
 import io.github.mackweb.browser.engine.InternalPage
 import io.github.mackweb.browser.engine.PageBridge
 import io.github.mackweb.browser.engine.TabListener
@@ -111,12 +112,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.switcher.private.area = c.privateLock; c.switcher.private.guest = { c.profiles.isGuest }
         menu.privateRows = c.privateLock::menuRows; mobileMenu.privateRows = c.privateLock::menuRows
         c.privateLock.areaChanged = { c.switcher.refreshPrivate() }
+        menu.pageRows = c.pageEntry::rows; mobileMenu.pageRows = c.pageEntry::rows
         overlays.openPrivateTabs = { c.privateLock.enter { closeOverlays(); c.switcher.openPrivate { c.sidebar.hide() } } }
         c.privateLock.gridOpen = { c.switcher.isVisible }
         c.privateLock.closeOverlays = {
             overlays.httpAuth.dismissPrivate()
             // Whatever could be showing a private tab goes; with a private tab in front, everything that sits over the page goes too.
-            c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
+            c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
             c.reader.stopSpeech()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
         }
@@ -191,7 +193,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.profileSession.start { handleIntent(launchIntent) }
         TodoReminderCenter.sync(context)   // the alarm is set again at every start, and anything missed is said now
         // The first page is opened first and loads on its own; the guide comes after it and never in its place. A launch that carries a link shows the link.
-        val link = launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK } == true
+        val link = launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK } == true ||
+            launchIntent?.action == IncomingIntent.ACTION_OPEN_TEXT // text shared into Mack shows its page too
         ui.postDelayed({ overlays.launch(launchHasLink = link) }, 700)
         ui.postDelayed({ c.thumbs.pruneThumbs() }, 3000)
     }
@@ -199,13 +202,18 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Set by [handleIntent] and read by the next [onResume]: coming forward to show a link is not the moment for a question. */
     private var openedByLink = false
 
-    /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
+    /** A link, or text shared into Mack or searched with it, opens in a normal tab. Anything else is ignored. */
     fun handleIntent(intent: Intent?): Boolean {
-        val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
-        if (!UrlPolicy.isNavigable(uri) || uri == UrlPolicy.BLANK) return false
-        tabs.openTab(uri)
+        tabs.openTab(linkOf(intent) ?: return false)
         openedByLink = true
         return true
+    }
+
+    /** The http(s) address [intent] asks for: an ACTION_VIEW link, or the page or search for text from the entry activity. */
+    private fun linkOf(intent: Intent?): String? = when (intent?.action) {
+        Intent.ACTION_VIEW -> intent.dataString?.takeIf { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK }
+        IncomingIntent.ACTION_OPEN_TEXT -> IncomingIntent.target(intent.getStringExtra(IncomingIntent.EXTRA_SOURCE), intent.getStringExtra(IncomingIntent.EXTRA_TEXT), c.search.default, c.search.all())
+        else -> null
     }
 
     /** A To-Do reminder was tapped: the Start Page of the task's profile, with the To-Do panel open. */
@@ -301,6 +309,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     fun onStop() {
         c.reader.stopSpeech()
         model.current?.onPause()
+        c.pageEntry.dismiss() // a QR code must not be left above the lock screen
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
         c.engine.flushCookies(); sessionSaver.flush()

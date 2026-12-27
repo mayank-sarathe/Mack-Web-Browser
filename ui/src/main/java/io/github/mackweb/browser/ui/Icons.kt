@@ -110,6 +110,7 @@ object Icons {
         "check" to "M5 12.5l4.5 4.5L19 7.5",
         "home" to "M4 11l8-6.5 8 6.5 M6 10v9h4v-5h4v5h4v-9",
         "trackers" to "M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z M8.5 9l7 6 M15.5 9l-7 6",
+        "qr" to "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2 M14 20h2 M18 19h2v1",
         "external" to "M14 4h6v6 M20 4l-9 9 M18 14v5H5V6h5",
     )
 

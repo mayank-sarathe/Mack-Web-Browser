@@ -41,6 +41,8 @@ class MobileMenuSheet(
     var openHelp: (() -> Unit)? = null
     /** Private-tab actions, shown while a private page is in front. */
     var privateRows: () -> List<PrivateMenuRow> = { emptyList() }
+    /** Show QR and Add to Home screen, for a web page. */
+    var pageRows: () -> List<PageMenuRow> = { emptyList() }
     /** Space kept free under the sheet (the MackDex dock). */
     var extraBottomPx = 0
 
@@ -60,6 +62,7 @@ class MobileMenuSheet(
         MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
         sheet.addView(divider())
         sheet.addView(controls(d))
+        pageRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action).apply { isEnabled = r.enabled; alpha = if (r.enabled) 1f else .38f }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         if (overlays.canBecomeDefault()) sheet.addView(wideRow(d, "external", DefaultBrowserPrompt.MENU_ITEM) { overlays.setAsDefaultBrowser() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         openHelp?.let { help -> sheet.addView(wideRow(d, "help", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }

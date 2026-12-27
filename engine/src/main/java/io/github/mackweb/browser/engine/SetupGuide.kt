@@ -330,6 +330,11 @@ object GuideLaunch {
 /** What changed, by the version that brought it. Ships inside the app: nothing is fetched. */
 object WhatsNewItems {
     val BY_VERSION: Map<Int, List<String>> = mapOf(
+        20800 to listOf(
+            "Share Mack itself as a single app in a meeting.",
+            "Set Mack as your default browser from the menu.",
+            "A new Material Mack layout for phones held upright.",
+        ),
         20700 to listOf(
             "Share your screen in Meet and Teams: one app or the whole screen.",
             "Camera and mic stay on while another app is in front.",

@@ -277,7 +277,7 @@ class BrowserComponent(
         (tabs.listener as BrowserTabListener).reader = reader
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })
+            { io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(it, UrlPolicy.resolveInput(it, search.default, search.all())) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })
         newTab.tourAvailable = { true }
         newTab.whatsNew = { overlays.whatsNewState() }
         overlays.pushStartPages = { newTab.pushAll(model.tabs) }

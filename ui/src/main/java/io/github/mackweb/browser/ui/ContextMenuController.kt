@@ -82,7 +82,7 @@ class ContextMenuController(
             CtxAction.COPY_IMAGE_URL -> p.imageUrl?.let { copy("Image address", it) }
             CtxAction.COPY_SELECTION -> p.selection?.let { copy("Text", it) }
             CtxAction.SEARCH_SELECTION -> p.selection?.trim()?.let { tabs.openTab(search.default.urlFor(it), private = tab.isPrivate) }
-            CtxAction.OPEN_SELECTION_URL -> p.selection?.trim()?.let { tabs.openTab(UrlPolicy.resolveInput(it, search.default, search.all()), private = tab.isPrivate) }
+            CtxAction.OPEN_SELECTION_URL -> p.selection?.trim()?.let { tabs.openTab(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(it, UrlPolicy.resolveInput(it, search.default, search.all())), private = tab.isPrivate) }
             CtxAction.BACK -> pageActions.navigate { it.goBack() }
             CtxAction.FORWARD -> pageActions.navigate { it.goForward() }
             CtxAction.RELOAD -> tab.reload()

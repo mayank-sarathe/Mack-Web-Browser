@@ -76,4 +76,11 @@ class BookmarkFolderSyncTest {
         val next = BookmarkSync.plan(first.merged, SyncState(first.v1!!.bookmarks.take(10), emptyList()), first.v2!!)
         assertEquals(1000, next.merged.bookmarks.size)
     }
+
+    @Test fun devicesPickTheSameThreeHundredWhenTimesAreEqual() {
+        val many = (1..400).map { b("u$it", 5) }
+        val one = BookmarkSync.flat(SyncState(many, emptyList()))
+        val other = BookmarkSync.flat(SyncState(many.reversed(), emptyList()))
+        assertTrue(one.sameContent(other))
+    }
 }

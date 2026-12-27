@@ -74,8 +74,7 @@ class BrowserTabListener(
     private fun runUserscripts(tab: EngineTab) {
         if (!scriptsRan.add(tab.id)) return
         for (sc in scripts.scriptsFor(tab.url, tab.isPrivate)) {
-            val js = "(function(){try{\n" + sc.source + "\n}catch(e){console.error('userscript \"" + sc.name.replace("\\", "").replace("\"", "") + "\" failed',e)}})();"
-            tab.runScript(js)
+            tab.runScript(sc.injection())
         }
     }
 

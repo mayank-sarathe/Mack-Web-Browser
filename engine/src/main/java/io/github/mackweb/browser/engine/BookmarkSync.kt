@@ -59,7 +59,8 @@ object BookmarkSync {
 
     /** The state as the flat file holds it: no folders, and no more than an older version keeps. */
     fun flat(state: SyncState) = SyncState(
-        state.bookmarks.sortedByDescending { it.time }.take(V1_MAX_BOOKMARKS).map { SyncBookmark(it.title, it.url, it.time) },
+        // The address breaks ties (an import gives hundreds one time), so two devices pick the same ones and do not keep rewriting the file.
+        state.bookmarks.sortedWith(compareByDescending<SyncBookmark> { it.time }.thenBy { it.url }).take(V1_MAX_BOOKMARKS).map { SyncBookmark(it.title, it.url, it.time) },
         state.tombs.sortedByDescending { it.time }.take(V1_MAX_TOMBS), state.shortcuts,
     )
 

@@ -30,12 +30,15 @@ object IncomingIntent {
         return clean(raw)?.let { Request(source, it) }
     }
 
-    /** The address to open for [text]; [source] is a [Source] name. Null when there is no text. */
+    /**
+     * The address to open for [text]; [source] is a [Source] name. Null when there is no text. A plain `http://` address stays as it
+     * was written: the tab upgrades it itself, so it can offer HTTP again and honour "Always allow HTTP".
+     */
     fun target(source: String?, text: CharSequence?, engine: SearchEngine, engines: List<SearchEngine>): String? {
         val t = clean(text) ?: return null
         // A shared page usually arrives as "Title https://..." : the link is what was shared. Selected or searched text is taken whole.
-        if (source == Source.SHARE.name) firstLink(t)?.let { return UrlPolicy.upgradeToHttps(it) }
-        val url = UrlPolicy.resolveInput(t, engine, engines)
+        if (source == Source.SHARE.name) firstLink(t)?.let { return it }
+        val url = HttpsOnly.keepTypedHttp(t, UrlPolicy.resolveInput(t, engine, engines))
         return if (isWeb(url)) url else engine.urlFor(t.take(MAX_QUERY))
     }
 

@@ -22,7 +22,7 @@ class IncomingIntentTest {
 
     @Test fun aSharedLinkIsOpenedEvenInsideASentence() {
         assertEquals("https://example.com/a?b=1", share("Look at this https://example.com/a?b=1."))
-        assertEquals("https://example.com/x", share("Title\nhttp://example.com/x"))
+        assertEquals("http://example.com/x", share("Title\nhttp://example.com/x")) // the tab upgrades it, and can offer HTTP again
         assertEquals("https://en.wikipedia.org/wiki/Mack_(truck)", share("(see https://en.wikipedia.org/wiki/Mack_(truck))"))
         assertEquals("https://example.com", share("example.com"))
     }
@@ -48,5 +48,11 @@ class IncomingIntentTest {
 
     @Test fun anUnknownSourceTakesTheTextWhole() {
         assertEquals(ddg.urlFor("a https://example.com"), IncomingIntent.target(null, "a https://example.com", ddg, SearchEngines.BUILT_IN))
+    }
+
+    @Test fun aPlainHttpAddressReachesTheTabAsWritten() {
+        assertEquals("http://router.lan/admin", selection("http://router.lan/admin"))
+        assertEquals("http://router.lan", share("http://router.lan"))
+        assertEquals("https://example.com/", selection("https://example.com/"))
     }
 }

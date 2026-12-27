@@ -18,6 +18,15 @@ data class Userscript(
     /** Patterns that are not valid match patterns, so never match: possible only for a script saved by an older version. */
     val invalidPatterns: List<String> get() = matches.filter { MatchPattern.parse(it) == null }
 
+    /**
+     * The script as the page is given it. The name goes into a string literal of the wrapper and may come from a downloaded header, so
+     * only characters that cannot end that literal are kept: an apostrophe would otherwise stop the whole script from running.
+     */
+    fun injection(): String {
+        val label = name.filter { it.isLetterOrDigit() || it in " ._-" }
+        return "(function(){try{\n$source\n}catch(e){console.error('userscript \"$label\" failed',e)}})();"
+    }
+
     fun runsOn(url: String, privateTab: Boolean): Boolean {
         if (!enabled || (privateTab && !privateTabs)) return false
         if (patterns.none { it.matches(url) } && includes.none { UrlGlob.matches(it, url, confineHost = true) }) return false

@@ -97,4 +97,11 @@ class MatchPatternTest {
         assertNotNull(UserscriptStore.draft(1, "T", "", "x()").error)
         assertEquals(listOf("https://*b.test/*"), Userscript(1, "old", listOf("https://*b.test/*"), "x()").invalidPatterns)
     }
+
+    @Test fun aNameCannotBreakTheWrapperRoundTheScript() {
+        val script = Userscript(1, "Bob's \\ \"helper\"\u2028x", listOf("https://example.com/*"), "run() // end")
+        val js = script.injection()
+        assertTrue(js.startsWith("(function(){try{\nrun() // end\n}catch(e)"))
+        assertTrue(js.endsWith("console.error('userscript \"Bobs  helperx\" failed',e)}})();"))
+    }
 }

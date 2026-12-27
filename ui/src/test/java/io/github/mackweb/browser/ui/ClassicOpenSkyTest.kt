@@ -61,7 +61,7 @@ class ClassicOpenSkyTest {
         assertFalse(home.contains("send('tab:"))
         // the choices live in the per-profile store, next to the wallpaper, and are dropped with the profile
         val prefs = File("../engine/src/main/java/io/github/mackweb/browser/engine/NewTabPrefs.kt").readText()
-        assertTrue(prefs.contains("\"wall\", \"tone\", \"head\", \"row\", \"tab\", \"widgets\")"))
+        assertTrue(prefs.contains("\"wall\", \"tone\", \"head\", \"row\", \"tab\", \"widgets\", \"scroll\", \"below\")"))
     }
 
     // ---- payload additions
@@ -95,7 +95,7 @@ class ClassicOpenSkyTest {
     }
     @Test fun screenSharingNeverClaimsReady() {
         assertFalse(Regex("\\bReady\\b").containsMatchIn(home)); assertFalse(home.contains("IPC ready"))
-        assertTrue(home.contains("'Screen sharing','',' \\u00b7 no app needed'") && home.contains("Screen sharing &#xB7; no app needed") && home.contains("el('div','val','No app needed')"))
+        assertTrue(home.contains("'Screen sharing','',' \\u00b7 no app needed'") && home.contains("Screen sharing &#xB7; no app needed") && home.contains("el('div','pl','No app needed')"))
         // the MackDex row shows the helper's real state, worded natively (ChipStates), and its dialog is the shared one
         assertTrue(home.contains("$('helper-t').textContent=c.mackdex.label||'MackDex'") && home.contains("$('helper').className='rw s-'+s") && home.contains("send('chip:mackdex')"))
         assertEquals("Get MackDex", ChipStates { HelperState.MISSING }.json().getJSONObject("mackdex").getString("label"))
@@ -128,7 +128,7 @@ class ClassicOpenSkyTest {
         assertTrue(File(src + "BrowserView.kt").readText().contains("if (c.newTab.closePanel(model.current)) return true"))
         assertTrue(home.contains("} else if (m.type === 'back') { closePanel();"))
         assertTrue(home.contains("if(openName!==n){ if(openName) closePanel(true); else opener=document.activeElement;"))   // opening one closes the other; focus returns to the opener
-        assertEquals("every panel is a labelled dialog", 5, Regex("""<aside id="[a-z]+" (?:role="dialog" class="panel"|class="panel(?: dlg)?" role="dialog") aria-modal="true" aria-labelledby=""").findAll(home).count())
+        assertEquals("every panel is a labelled dialog", 6, Regex("""<aside id="[a-z]+" (?:role="dialog" class="panel(?: ls)?"|class="panel(?: dlg| ls)?" role="dialog") aria-modal="true" aria-labelledby=""").findAll(home).count())
     }
 
     // ---- wallpapers and readability
@@ -166,7 +166,7 @@ class ClassicOpenSkyTest {
         assertTrue(fav.contains("im.src=ICONS[host]") && fav.contains("else ic.appendChild(I('globe'))"))   // the real icon, or a plain globe until it arrives
         assertFalse(fav.contains("toUpperCase")); assertFalse(fav.contains("innerHTML"))
         assertTrue(fav.contains("'No favorites yet'") && fav.contains("add.onclick=function(){ openPanel('fav') }"))
-        assertTrue("more favorites, more rows", fav.contains("max=FORM==='phone'?7:(ok.length>6?13:6)"))
+        assertTrue("every favorite the app sends, in one line that scrolls sideways", fav.contains("list=ok.slice(0,12)"))
         assertTrue(controller.contains("if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast(\"That does not look like a web address\"); return }"))
         assertTrue(controller.contains("if (store.has(url)) { signals.toast(\"Already in Favorites\"); return }"))
     }

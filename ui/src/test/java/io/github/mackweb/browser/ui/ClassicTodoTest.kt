@@ -113,8 +113,8 @@ class ClassicTodoTest {
         assertTrue("a phone slot has no room for a field: the plate opens the list", home.contains("if(FORM==='phone'){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }"))
     }
     @Test fun thePanelUsesTheSharedShellAndEveryControlHasAName() {
-        assertTrue(home.contains("<aside id=\"todo\" class=\"panel\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"h-todo\" aria-hidden=\"true\">"))
-        assertTrue(home.contains("var PANELS={cust:'drawer',today:'today',proj:'pside',todo:'todo',fav:'favadd'}"))
+        assertTrue(home.contains("<aside id=\"todo\" class=\"panel ls\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"h-todo\" aria-hidden=\"true\">"))
+        assertTrue(home.contains("var PANELS={cust:'drawer',today:'today',proj:'pside',todo:'todo',apps:'apps',fav:'favadd'}"))
         assertTrue(home.contains("aria-label=\"Close To-Do\" data-close"))
         for (name in listOf("'Mark done: '", "'Mark not done: '", "'Edit: '+x.text", "'Delete: '+x.text", "'Move up: '+x.text", "'Move down: '+x.text", "'Save the task'", "'Cancel the edit'", "aria-label=\"Add a task\"", "'Edit the task'"))
             assertTrue(name, home.contains(name))
@@ -124,6 +124,11 @@ class ClassicTodoTest {
         assertTrue("an unfinished edit is dropped when the panel closes", home.contains("if(openName==='todo'){ TDED=null; TDSORT=false; if(NT) todoDraw(NT) }"))
         assertTrue("Undo is the browser's offer, shown from state", home.contains("var cnt=ok?(t.undo||0):0; \$('td-undo').hidden=!cnt;"))
         assertTrue("a calm empty state", home.contains("<b>Nothing to do</b>Add a task above. Your list is kept on this device, for this profile only."))
+        assertTrue("the list is the profile's, shared by both Start Pages", home.contains("This list is the same on both Start Pages.") && !home.contains("keeps a separate one"))
+        // optional fields of the shared list: a pin on each task, and how many tasks Clear completed would remove
+        assertTrue(home.contains("send('todo:pin:'+x.id+':'+(x.pinned?0:1))") && home.contains("pn.setAttribute('aria-pressed',!!x.pinned)"))
+        assertTrue("without the new fields the page works as before", home.contains("var pins=typeof t.clearable==='number'||items.some(function(x){ return typeof x.pinned==='boolean' }), cl=typeof t.clearable==='number'?t.clearable:done;") && home.contains("if(pins){ var pn=icBtn("))
+        assertTrue(home.contains("${'$'}('td-clear').disabled=!cl;"))
         // Material You draws this same list now (SharedTodoTest): it keeps none of its own
         assertFalse(File("src/main/assets/material-you/scripts/todo-list.js").readText().contains("localStorage.setItem(\"todoList\", JSON.stringify(todoList));"))
         assertTrue("reduced motion is respected by the page's one rule", home.contains("@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}"))

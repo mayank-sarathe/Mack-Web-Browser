@@ -254,11 +254,13 @@ class NewTabController(
         return o
     }
 
-    /** The Classic page's own layout choices ("Open Sky"), per profile: `{preset, head, row, tab, widgets:[{id,on}]}`. The status line is `hero`, the Dynamic Mack link is `projects`. */
+    /** The Classic page's own layout choices ("Open Sky"), per profile: `{preset, head, row, tab, scroll, below:{shields,turbo,share}, widgets:[{id,on}]}`. The status line is `hero`, the Dynamic Mack link is `projects`. */
     private fun startJson(profile: String): JSONObject {
         val w = data.widgets(profile)
         return JSONObject().put("preset", StartLayout.presetOf(data.head(profile), layout.startHero, layout.startProjects, w))
             .put("head", data.head(profile)).put("row", data.row(profile)).put("tab", data.tab(profile))
+            // `scroll`: the page scrolls and shows full-width sections below the first screen; `below`: which features are sections there too
+            .put("scroll", data.scroll(profile)).put("below", JSONObject().also { b -> val on = data.below(profile); StartLayout.SECTIONS.forEach { b.put(it, it in on) } })
             .put("widgets", JSONArray().also { a -> w.forEach { a.put(JSONObject().put("id", it.id).put("on", it.on)) } })
     }
     /** A preset is a starting point: it resets the top, the status line, the Dynamic Mack link and the widgets; wallpaper and theme are left alone. */
@@ -334,6 +336,9 @@ class NewTabController(
             message.startsWith("rowtab:") -> { data.setTab(profile, message.removePrefix("rowtab:")); return true } // the page already shows it
             message.startsWith("widget:") -> message.removePrefix("widget:").split(':').takeIf { it.size == 2 && it[0] in StartLayout.WIDGETS && (it[1] == "on" || it[1] == "off") }
                 ?.let { data.setWidgets(profile, StartLayout.toggle(data.widgets(profile), it[0], it[1] == "on")) }
+            message == "pagescroll:on" || message == "pagescroll:off" -> data.setScroll(profile, message.endsWith(":on"))
+            message.startsWith("below:") -> message.removePrefix("below:").split(':').takeIf { it.size == 2 && it[0] in StartLayout.SECTIONS && (it[1] == "on" || it[1] == "off") }
+                ?.let { data.setBelow(profile, it[0], it[1] == "on") }
             message.startsWith("widgets:order:") -> data.setWidgets(profile, StartLayout.reorder(data.widgets(profile), message.removePrefix("widgets:order:").take(200).split(',')))
             message.startsWith("bg:wall:") -> data.setWall(profile, message.removePrefix("bg:wall:"))
             message.startsWith("favorite:add:") -> addFavorite(message.removePrefix("favorite:add:"))

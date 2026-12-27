@@ -19,38 +19,75 @@ class StartLayoutTest {
         // a new profile is Balanced: logo, tabs, no widget (the status line and the link are on by default in LayoutPrefs)
         assertEquals("balanced", StartLayout.presetOf(p.head("a"), line = true, proj = true, widgets = p.widgets("a")))
     }
-    @Test fun minimalHasNoLineNoLinkNoWidgetAndEverythingTurnsOnRealWidgetsOnly() {
+    @Test fun minimalHasNoLineNoLinkNoWidgetAndEverythingTurnsOnTheFourCardsWithTheClockBesideTheLogo() {
         val min = StartLayout.preset("minimal")!!; val all = StartLayout.preset("everything")!!
         assertFalse(min.line); assertFalse(min.proj); assertTrue(min.on.isEmpty())
-        assertTrue(all.line && all.proj); assertEquals(setOf("shields", "turbo", "todo", "clock"), all.on)
+        assertTrue(all.line && all.proj); assertEquals(setOf("shields", "turbo", "todo", "share"), all.on); assertEquals("both", all.head)
         assertTrue(StartLayout.WIDGETS.containsAll(all.on))
         assertNull(StartLayout.preset("bogus"))
     }
-    @Test fun theToDoWidgetIsOfferedNowThatClassicHasATaskStore() {
-        assertEquals(listOf("shields", "turbo", "todo", "clock", "share", "proj"), StartLayout.WIDGETS)
+    @Test fun theCardRowIsFourCardsAndTheClockIsAChoiceForTheTopOfThePage() {
+        assertEquals(listOf("shields", "turbo", "todo", "share"), StartLayout.WIDGETS)
+        assertEquals(listOf("logo", "both", "clock", "none"), StartLayout.HEADS)
         assertTrue(StartLayout.decode("todo:1,shields:1").first { it.id == "todo" }.on)
         assertFalse("a new install starts with it off (Balanced has no widgets)", StartLayout.decode(null).first { it.id == "todo" }.on)
+        // the Clock and Dynamic Mack cards are gone: a saved row that names them simply loses them
+        assertEquals(listOf("shields", "turbo", "share", "todo"), StartLayout.decode("clock:1,shields:1,proj:1,turbo:0,share:0").map { it.id })
     }
-    @Test fun aShelfSavedBeforeToDoExisted() {
-        // exactly the old Everything preset: it stays Everything, with To-Do after Turbo; the user's order is kept
-        val old = StartLayout.decode("clock:1,shields:1,turbo:1,share:0,proj:0")
-        assertEquals(listOf("clock", "shields", "turbo", "todo", "share", "proj"), old.map { it.id })
-        assertEquals("everything", StartLayout.presetOf("logo", true, true, old))
-        // any other saved shelf: To-Do is added at the end, off, and nothing else moves
-        val custom = StartLayout.decode("clock:1,shields:0,turbo:1,share:0,proj:0")
-        assertEquals(listOf("clock", "shields", "turbo", "share", "proj", "todo"), custom.map { it.id }); assertFalse(custom.last().on)
-        // once To-Do is part of what was saved, its switch is the user's and is never turned back on
-        val off = StartLayout.decode(StartLayout.encode(StartLayout.toggle(old, "todo", false)))
-        assertFalse(off.first { it.id == "todo" }.on); assertEquals("custom", StartLayout.presetOf("logo", true, true, off))
+
+    // ---- a row saved while Clock and Dynamic Mack were cards
+    @Test fun aRowWithoutTheOldCardsNeedsNoMigration() {
+        assertNull(StartLayout.migrate(null, null)); assertNull(StartLayout.migrate("", "logo")); assertNull(StartLayout.migrate("shields:1,turbo:0,todo:1,share:0", "logo"))
+    }
+    @Test fun theClockCardBecomesTheClockAtTheTopOfThePage() {
+        // the top was the logo (or never chosen): the clock goes beside it
+        assertEquals("both", StartLayout.migrate("shields:0,turbo:0,todo:0,clock:1,share:0,proj:0", null)!!.head)
+        assertEquals("both", StartLayout.migrate("clock:1,shields:1", "logo")!!.head)
+        // the top was empty: the clock takes it; it already was the clock: nothing to change
+        assertEquals("clock", StartLayout.migrate("clock:1", "none")!!.head); assertNull(StartLayout.migrate("clock:1", "clock")!!.head)
+        // the Clock card was off: the top of the page is left alone, whatever it was
+        for (h in listOf(null, "logo", "clock", "none")) assertNull(StartLayout.migrate("shields:1,clock:0,proj:1", h)!!.head)
+    }
+    @Test fun theOrderAndTheSwitchesOfTheCardsThatRemainAreKept() {
+        val m = StartLayout.migrate("proj:1,share:1,clock:0,turbo:0,shields:1,todo:0", "logo")!!
+        assertEquals(listOf("share", "turbo", "shields", "todo"), m.widgets.map { it.id })
+        assertEquals(setOf("share", "shields"), m.widgets.filter { it.on }.map { it.id }.toSet())
+        // a damaged or hostile value cannot invent a card or lose one
+        val odd = StartLayout.migrate("clock:1,clock:0,<script>:1,shields:1,,:", null)!!
+        assertEquals(StartLayout.WIDGETS.toSet(), odd.widgets.map { it.id }.toSet()); assertEquals(4, odd.widgets.size)
+    }
+    @Test fun theOldEverythingPresetStaysEverything() {
+        // with To-Do, and from before To-Do existed (To-Do then goes after Turbo): all four cards on, the clock beside the logo
+        for (saved in listOf("shields:1,turbo:1,todo:1,clock:1,share:0,proj:0", "clock:1,shields:1,turbo:1,share:0,proj:0")) {
+            val m = StartLayout.migrate(saved, "logo")!!
+            assertTrue(saved, m.widgets.all { it.on }); assertEquals("both", m.head)
+            assertEquals("everything", StartLayout.presetOf(m.head!!, true, true, m.widgets))
+        }
+        assertEquals(listOf("shields", "turbo", "todo", "share"), StartLayout.migrate("clock:1,shields:1,turbo:1,share:0,proj:0", null)!!.widgets.map { it.id })
+        // anything else is not Everything: Share stays off
+        assertFalse(StartLayout.migrate("shields:1,turbo:1,todo:0,clock:1,share:0,proj:1", "logo")!!.widgets.first { it.id == "share" }.on)
+    }
+    @Test fun theStoreMigratesOnceAndKeepsWhatTheUserChoosesAfterwards() {
+        val kv = Mem(); val p = NewTabPrefs(kv)
+        kv.put("nt_widgets_a", "shields:1,turbo:0,todo:0,clock:1,share:0,proj:1")
+        assertEquals("both", p.head("a"))                                                    // reading the top is enough to migrate
+        assertEquals(listOf("shields", "turbo", "todo", "share"), p.widgets("a").map { it.id }); assertEquals(listOf("shields"), p.widgets("a").filter { it.on }.map { it.id })
+        assertEquals("shields:1,turbo:0,todo:0,share:0", kv.get("nt_widgets_a"))             // rewritten: the old cards are gone from the store
+        p.setHead("a", "logo"); assertEquals("the user's later choice is never migrated again", "logo", p.head("a"))
+        // the first thing asked can also be the row, or a write
+        kv.put("nt_widgets_b", "clock:1"); assertTrue(p.widgets("b").none { it.on }); assertEquals("both", p.head("b"))
+        kv.put("nt_widgets_c", "clock:1,todo:0"); p.setWidgets("c", StartLayout.toggle(p.widgets("c"), "todo", true)); assertEquals("both", p.head("c")); assertTrue(p.widgets("c").first { it.id == "todo" }.on)
+        assertEquals("a profile with nothing saved is not touched", "logo", p.head("d")); assertNull(kv.get("nt_head_d")); assertNull(kv.get("nt_widgets_d"))
     }
     @Test fun anyLaterChangeReadsAsCustomAndPickingAPresetResetsToIt() {
         var w = StartLayout.decode(null)
         assertEquals("balanced", StartLayout.presetOf("logo", true, true, w))
-        w = StartLayout.toggle(w, "clock", true)
+        w = StartLayout.toggle(w, "share", true)
         assertEquals("custom", StartLayout.presetOf("logo", true, true, w))
         assertEquals("custom", StartLayout.presetOf("clock", true, true, StartLayout.decode(null)))
+        assertEquals("the clock beside the logo is a change too", "custom", StartLayout.presetOf("both", true, true, StartLayout.decode(null)))
         w = StartLayout.apply(StartLayout.preset("everything")!!, w)
-        assertEquals("everything", StartLayout.presetOf("logo", true, true, w))
+        assertEquals("everything", StartLayout.presetOf("both", true, true, w))
         w = StartLayout.apply(StartLayout.preset("minimal")!!, w)
         assertEquals("minimal", StartLayout.presetOf("logo", false, false, w))
     }
@@ -59,22 +96,41 @@ class StartLayoutTest {
     @Test fun widgetOrderAndSwitchesSurviveTheStore() {
         val p = NewTabPrefs(Mem())
         assertEquals(StartLayout.WIDGETS, p.widgets("a").map { it.id }); assertTrue(p.widgets("a").none { it.on })
-        p.setWidgets("a", StartLayout.reorder(StartLayout.toggle(p.widgets("a"), "clock", true), listOf("clock", "proj", "shields", "turbo", "share", "todo")))
-        assertEquals(listOf("clock", "proj", "shields", "turbo", "share", "todo"), p.widgets("a").map { it.id })
-        assertEquals(listOf("clock"), p.widgets("a").filter { it.on }.map { it.id })
+        p.setWidgets("a", StartLayout.reorder(StartLayout.toggle(p.widgets("a"), "share", true), listOf("share", "shields", "turbo", "todo")))
+        assertEquals(listOf("share", "shields", "turbo", "todo"), p.widgets("a").map { it.id })
+        assertEquals(listOf("share"), p.widgets("a").filter { it.on }.map { it.id })
         assertTrue("profiles never share them", p.widgets("b").none { it.on })
     }
     @Test fun aPresetKeepsTheUsersOrder() {
-        val mine = StartLayout.reorder(StartLayout.decode(null), listOf("proj", "clock", "turbo", "share", "shields", "todo"))
+        val mine = StartLayout.reorder(StartLayout.decode(null), listOf("turbo", "share", "shields", "todo"))
         val out = StartLayout.apply(StartLayout.preset("everything")!!, mine)
-        assertEquals(listOf("proj", "clock", "turbo", "share", "shields", "todo"), out.map { it.id })
-        assertEquals(setOf("shields", "turbo", "todo", "clock"), out.filter { it.on }.map { it.id }.toSet())
+        assertEquals(listOf("turbo", "share", "shields", "todo"), out.map { it.id })
+        assertEquals(setOf("shields", "turbo", "todo", "share"), out.filter { it.on }.map { it.id }.toSet())
     }
     @Test fun aBadOrderFromThePageCannotLoseOrInventAWidget() {
-        val out = StartLayout.reorder(StartLayout.decode("shields:1"), listOf("clock", "clock", "<script>", "notes"))
-        assertEquals(StartLayout.WIDGETS.toSet(), out.map { it.id }.toSet()); assertEquals(6, out.size)
-        assertEquals("clock", out.first().id); assertTrue(out.first { it.id == "shields" }.on)
+        val out = StartLayout.reorder(StartLayout.decode("shields:1"), listOf("share", "share", "<script>", "notes", "clock"))
+        assertEquals(StartLayout.WIDGETS.toSet(), out.map { it.id }.toSet()); assertEquals(4, out.size)
+        assertEquals("share", out.first().id); assertTrue(out.first { it.id == "shields" }.on)
         assertEquals(StartLayout.WIDGETS.size, StartLayout.decode("shields:1,shields:0,nope:1,,:").size)
+    }
+
+    // ---- "Page scrolls" and the bands below the first screen
+    @Test fun thePageScrollsUnlessTheUserTurnedThatOffAndTheChoiceIsPerProfile() {
+        val kv = Mem(); val p = NewTabPrefs(kv)
+        assertTrue("a new profile scrolls", p.scroll("a"))
+        kv.put("nt_head_old", "clock"); assertTrue("so does one from before the choice existed", p.scroll("old"))
+        p.setScroll("a", false); assertFalse(p.scroll("a")); assertTrue(p.scroll("b"))
+        p.setScroll("a", true); assertTrue(p.scroll("a"))
+        p.setScroll("a", false); p.forget("a"); assertTrue("dropped with the profile", p.scroll("a"))
+    }
+    @Test fun aBandBelowTheFirstScreenIsOffUntilChosenAndOnlyKnownNamesAreKept() {
+        val kv = Mem(); val p = NewTabPrefs(kv)
+        assertEquals(listOf("shields", "turbo", "share"), StartLayout.SECTIONS); assertTrue(p.below("a").isEmpty())
+        p.setBelow("a", "turbo", true); p.setBelow("a", "shields", true); p.setBelow("a", "todo", true); p.setBelow("a", "<b>", true)
+        assertEquals(setOf("shields", "turbo"), p.below("a")); assertEquals("shields,turbo", kv.get("nt_below_a"))
+        p.setBelow("a", "shields", false); assertEquals(setOf("turbo"), p.below("a")); assertTrue(p.below("b").isEmpty())
+        kv.put("nt_below_a", "share,nope,,share"); assertEquals(setOf("share"), p.below("a"))
+        p.forget("a"); assertTrue(p.below("a").isEmpty())
     }
     @Test fun gettingBusyComesAtTheFifthWidgetAndAtTheThirdOnASmallPhone() {
         assertEquals(4, StartLayout.busyAbove(phone = false, heightDp = 800)); assertEquals(4, StartLayout.busyAbove(phone = true, heightDp = 852))

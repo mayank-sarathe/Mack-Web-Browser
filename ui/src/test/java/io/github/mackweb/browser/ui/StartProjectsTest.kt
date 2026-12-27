@@ -18,7 +18,7 @@ class StartProjectsTest {
     @Test fun showcaseLivesInItsOwnPanelBehindTheCornerLinkAndIsDrawnFromTheListNotWrittenIntoThePage() {
         // "Open Sky": the showcase left the canvas; the corner pill (and the phone's link row) open it as a side panel
         assertTrue(home.indexOf("id=\"pcard\"") > home.indexOf("<aside id=\"pside\""))
-        assertTrue(home.contains("id=\"proj\" class=\"corner plate\"") && home.contains("${'$'}('proj').onclick=${'$'}('proj2').onclick=function(){ openPanel('proj') }"))
+        assertTrue(home.contains("id=\"proj\" class=\"corner plate\"") && home.contains("${'$'}('proj').onclick=function(){ if(!toBand('b-proj')) openPanel('proj') }"))   // the band while the page scrolls, the panel when it does not
         assertTrue(section.contains("id=\"plist\"") && home.contains("projectsDraw(n.projectList)"))
         assertFalse("no project link is hard-coded in the page any more", section.contains("href="))
     }

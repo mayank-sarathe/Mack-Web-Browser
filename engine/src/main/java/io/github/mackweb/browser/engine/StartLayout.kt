@@ -5,8 +5,8 @@ package io.github.mackweb.browser.engine
  * store ([NewTabPrefs]) and the tests agree on one list. The To-Do widget draws the profile's real task list ([TodoList]).
  */
 object StartLayout {
-    /** What stands at the top of the page. */
-    val HEADS = listOf("logo", "clock", "none")
+    /** What stands at the top of the page: the logo, the logo with the clock beside it, the clock alone, or nothing. */
+    val HEADS = listOf("logo", "both", "clock", "none")
     /** The shortcut row: both as tabs, favorites only, meetings only. */
     val ROWS = listOf("both", "fav", "meet")
     val TABS = listOf("fav", "meet")
@@ -14,18 +14,22 @@ object StartLayout {
     val WALLS = linkedMapOf("dusk" to "d", "ribbon" to "d", "aurora" to "d", "dawn" to "l", "tide" to "l")
     fun defaultWall(dark: Boolean) = if (dark) "dusk" else "dawn"
 
-    /** The widget shelf, in its default order. */
-    val WIDGETS = listOf("shields", "turbo", "todo", "clock", "share", "proj")
+    /** The card row, in its default order: four cards. The clock stands at the top of the page ([HEADS]) and Dynamic Mack has its own link and section. */
+    val WIDGETS = listOf("shields", "turbo", "todo", "share")
+    /** Cards the row had before: the Clock and the Dynamic Mack card. Only [migrate] still knows them. */
+    private val LEGACY = setOf("clock", "proj")
     data class Widget(val id: String, val on: Boolean)
 
-    /** A preset is a starting point: it sets the top, the status line, the Dynamic Mack link and which widgets are on. */
+    /** While the page scrolls, these can also be shown as a full-width section below the first screen (each off until chosen). */
+    val SECTIONS = listOf("shields", "turbo", "share")
+
+    /** A preset is a starting point: it sets the top, the status line, the Dynamic Mack link and which cards are on. */
     data class Preset(val id: String, val head: String, val line: Boolean, val proj: Boolean, val on: Set<String>)
     val PRESETS = listOf(
         Preset("minimal", "logo", line = false, proj = false, on = emptySet()),
         Preset("balanced", "logo", line = true, proj = true, on = emptySet()),
-        Preset("everything", "logo", line = true, proj = true, on = setOf("shields", "turbo", "todo", "clock")),
+        Preset("everything", "both", line = true, proj = true, on = WIDGETS.toSet()),
     )
-    private val EVERYTHING_BEFORE_TODO = setOf("shields", "turbo", "clock")
     const val DEFAULT_PRESET = "balanced"
     const val CUSTOM = "custom"
     fun preset(id: String): Preset? = PRESETS.firstOrNull { it.id == id }
@@ -48,18 +52,37 @@ object StartLayout {
         return (known + widgets.map { it.id }.filter { it !in known }).mapNotNull { byId[it] }
     }
 
-    /** More widgets than this is "getting busy": four fit one row on a tablet, two on a phone under 700 dp tall. */
+    /** More cards than this is "getting busy": four fit one row on a tablet, two on a phone under 700 dp tall. */
     fun busyAbove(phone: Boolean, heightDp: Int): Int = if (phone && heightDp < 700) 2 else 4
 
+    private fun pairs(s: String?): List<Widget> = s.orEmpty().split(',').mapNotNull { part -> part.split(':').takeIf { it.size == 2 }?.let { Widget(it[0], it[1] == "1") } }.distinctBy { it.id }
     fun encode(list: List<Widget>): String = list.filter { it.id in WIDGETS }.distinctBy { it.id }.joinToString(",") { it.id + ":" + if (it.on) 1 else 0 }
+    /** Unknown names are dropped; a card the saved row does not have yet is added at the end, off. */
     fun decode(s: String?): List<Widget> {
-        val got = s.orEmpty().split(',').mapNotNull { part -> part.split(':').takeIf { it.size == 2 && it[0] in WIDGETS }?.let { Widget(it[0], it[1] == "1") } }.distinctBy { it.id }
-        // A shelf saved before To-Do existed that is exactly the old Everything preset stays Everything: To-Do joins it, after Turbo as in the default order.
-        if (got.isNotEmpty() && got.none { it.id == "todo" } && got.filter { it.on }.map { it.id }.toSet() == EVERYTHING_BEFORE_TODO) {
-            val at = got.indexOfFirst { it.id == "turbo" } + 1
-            return got.toMutableList().apply { add(at, Widget("todo", true)) } + WIDGETS.filter { id -> id != "todo" && got.none { it.id == id } }.map { Widget(it, false) }
-        }
+        val got = pairs(s).filter { it.id in WIDGETS }
         return got + WIDGETS.filter { id -> got.none { it.id == id } }.map { Widget(it, false) }
+    }
+
+    /** What a row saved with the old cards becomes: the four cards, and the top of the page to store ([head] null: leave the stored one alone). */
+    data class Migrated(val widgets: List<Widget>, val head: String?)
+    /**
+     * A row saved while Clock and Dynamic Mack were cards, or null when [saved] has neither (nothing to do).
+     * - The Clock card was on: the clock moves to the top of the page. Beside the logo when the top was the logo ("both"), in its place
+     *   when the top was empty; a top that already was the clock stays.
+     * - The row was exactly the old Everything preset (with or without To-Do, which came later): it stays Everything, all four cards on.
+     * - The Dynamic Mack card is dropped: its link in the corner and its section below the page are a switch of their own.
+     * The order of the cards that remain is the user's and is kept; To-Do, when the row is older than it, goes after Turbo.
+     */
+    fun migrate(saved: String?, head: String?): Migrated? {
+        val all = pairs(saved)
+        if (all.none { it.id in LEGACY }) return null
+        val on = all.filter { it.on }.map { it.id }.toSet()
+        val wasEverything = on == setOf("shields", "turbo", "clock") || on == setOf("shields", "turbo", "todo", "clock")
+        var kept = all.filter { it.id in WIDGETS }
+        if (kept.none { it.id == "todo" } && wasEverything) kept = kept.toMutableList().apply { add(indexOfFirst { it.id == "turbo" } + 1, Widget("todo", true)) }
+        val list = decode(encode(kept)).map { if (wasEverything) Widget(it.id, true) else it }
+        val top = if ("clock" !in on) null else when (head) { null, "logo" -> "both"; "none" -> "clock"; else -> null }
+        return Migrated(list, top)
     }
 }
 

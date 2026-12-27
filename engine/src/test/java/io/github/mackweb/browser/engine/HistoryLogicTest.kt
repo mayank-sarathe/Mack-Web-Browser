@@ -50,3 +50,25 @@ class HistoryLogicTest {
         assertEquals(listOf(BookmarkIO.Mark("X site", "https://x.com/"), BookmarkIO.Mark("Y", "https://y.com/p")), r)
     }
 }
+
+class BookmarkTreeIOTest {
+    @Test fun nestedFoldersRoundTrip() {
+        val marks = listOf(BookmarkIO.Node("Top", "https://t.com/"), BookmarkIO.Node("In", "https://i.com/", listOf("Work & play")),
+            BookmarkIO.Node("Deep", "https://d.com/", listOf("Work & play", "Docs")))
+        val html = BookmarkIO.exportTree(marks, listOf(listOf("Empty")))
+        assertEquals(marks.toSet(), BookmarkIO.parseTree(html).toSet())
+        assertEquals(true, html.contains("<H3>Empty</H3>"))
+    }
+
+    @Test fun chromeToolbarFolderIsTheTopLevel() {
+        val html = """<H1>Bookmarks</H1><DL><p>
+            <DT><H3 ADD_DATE="1" PERSONAL_TOOLBAR_FOLDER="true">Bookmarks bar</H3><DL><p>
+              <DT><A HREF="https://bar.com/">Bar</A>
+              <DT><H3 ADD_DATE="2">News</H3><DL><p><DT><A HREF="https://n.com/">N</A></DL><p>
+              <DT><A HREF="https://after.com/">After</A>
+            </DL><p>
+            <DT><A HREF="https://other.com/">Other</A></DL><p>"""
+        assertEquals(listOf(BookmarkIO.Node("Bar", "https://bar.com/"), BookmarkIO.Node("N", "https://n.com/", listOf("News")),
+            BookmarkIO.Node("After", "https://after.com/"), BookmarkIO.Node("Other", "https://other.com/")), BookmarkIO.parseTree(html))
+    }
+}

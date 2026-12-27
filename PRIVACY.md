@@ -25,10 +25,16 @@ can end the call or share without the passcode.
 **Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
 what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
 
+**Saved pages.** "Save page for offline" writes a copy of the page as you see it, which can include what the site shows only to you when you
+are signed in, to the app's private storage, with its address, title and date. Mack does not encrypt these copies; Android's app storage
+protects them. They are not synced or sent anywhere, and viewing one loads nothing from the network. Nothing can be saved from private or
+guest tabs. Delete a copy at `mack://saved`; deleting a profile or clearing its data deletes its copies. Forget this site, Clear when
+Mack closes and Clear browsing data keep them.
+
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
-  profile (its private tabs included), and that site's history, saved site choices and open tabs. Bookmarks, downloads and the small
+  profile (its private tabs included), and that site's history, saved site choices and open tabs. Bookmarks, downloads, saved pages and the small
   site icons Mack has saved stay. Private tabs that are locked at that moment are not closed.
 - **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or both. It runs when Mack is closed
   and again at its next start, because Android can end an app without telling it. It does not sign you out of websites.

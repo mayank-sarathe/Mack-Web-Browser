@@ -55,6 +55,8 @@ class OverlayHost(
     private val sharingTab: () -> EngineTab?, private val session: ProfileSession, private val defaults: PageDefaults,
     private val layoutPrefs: LayoutPrefs, private val signals: UiSignals, private val policy: SitePolicy,
 ) {
+    /** The usage counts' notice and viewer. Guest sessions and private tabs never count (see [usageMoment]). */
+    val usage = UsageNotice(context, { theme.kit }, ::usageState) { settings.refresh() }
     /** "Open in another app?" for tel:, upi:, intent: ... links (see [ExternalLinkPrompt]). */
     val externalLinks = ExternalLinkPrompt(context, { theme.kit }, { signals.toast(it) })
     val httpAuth = HttpAuthPrompt(context) { theme.kit }
@@ -149,7 +151,7 @@ class OverlayHost(
             get() = prefs.getString(PrefKeys.SETUP_STEP, null)
             set(v) { if (v != savedStep) prefs.edit { if (v == null) remove(PrefKeys.SETUP_STEP) else putString(PrefKeys.SETUP_STEP, v) } }
         override fun reachedEnd() = markGuideSeen()
-        override fun closed() { markGuideSeen(); prefs.edit { putLong(PrefKeys.GUIDE_DAY, today()) }; pushStartPages(); shell.focusPage() }
+        override fun closed() { markGuideSeen(); prefs.edit { putLong(PrefKeys.GUIDE_DAY, today()) }; pushStartPages(); shell.focusPage(); signals.ui.post { usageMoment() } }
         override fun reserve(px: Int) = reserveForGuide(px)
         override fun blockBrowser(on: Boolean) = this@OverlayHost.blockBrowser(on)
         override fun peekShield(on: Boolean) = this@OverlayHost.peekShield(on)
@@ -206,8 +208,29 @@ class OverlayHost(
         }
         offerWhatsNew()
         launched = true
+        usageMoment(launchHasLink)
         offerDefaultBrowser(launchHasLink)
     }
+
+    // ---- usage counts ----
+    /**
+     * Mack is being used in a normal tab: the notice if it was not answered yet (not on top of a link that was just opened), else count.
+     * Nothing while the guide is up, in a Guest session or with a private tab in front.
+     */
+    fun usageMoment(launchHasLink: Boolean = false) {
+        val tab = current ?: return
+        if (!launched || !host.isInFront() || guide.isOpen || session.profiles.isGuest || tab.isPrivate || sharingTab() != null) return
+        if (launchHasLink && !UsageReporter.of(context).store.noticed) return
+        usage.offer()
+    }
+
+    private fun usageState() = io.github.mackweb.browser.engine.UsageState(
+        io.github.mackweb.browser.engine.UsageLayout.valueOf(layoutPrefs.styleChoice.name),
+        io.github.mackweb.browser.engine.UsageShields.valueOf(shields.sites.defaultMode.name),
+        privateLock = prefs.contains(PrefKeys.PRIVATE_LOCK_HASH),
+        driveSync = prefs.all.keys.any { it.startsWith("drive_sync_") }, // some profile has synced
+        sponsorBlock = SponsorBlockController.of(context).enabled,
+    )
 
     // ---- the default browser ----
     private val defaultSheet = DefaultBrowserSheet(context, { theme.kit }, onAccept = { setAsDefaultBrowser() }, onReadMore = { shell.hideTransients(); tabs.openTab(DefaultBrowserPrompt.READ_MORE_URL) })
@@ -225,7 +248,7 @@ class OverlayHost(
 
     /** The once-a-day question ([DefaultBrowserPrompt]). Does nothing until [launch] has decided about the guide. */
     fun offerDefaultBrowser(launchHasLink: Boolean) {
-        if (!launched || !host.isInFront() || sharingTab() != null || whatsNew.isOpen) return
+        if (!launched || !host.isInFront() || sharingTab() != null || whatsNew.isOpen || usage.isOpen) return
         val (available, held) = host.browserRole()
         val today = today()
         if (!DefaultBrowserPrompt.shouldAsk(today, savedDay(PrefKeys.DEFAULT_ASKED_DAY), savedDay(PrefKeys.GUIDE_DAY), available, held,
@@ -326,6 +349,10 @@ class OverlayHost(
                 h.post { done(if (r == null) "Could not check for updates." else if (failed > 0 && changed == 0) "Could not reach $failed list(s); kept the previous copies." else if (changed > 0) "Updated $changed list(s)." else "Already up to date.") }
             }, "mdx-filter-check").start()
         }
+        override var usageCounts: Boolean
+            get() = usage.on
+            set(v) { usage.on = v }
+        override fun showUsageCounts() = usage.details()
         override var sponsorBlock: Boolean
             get() = SponsorBlockController.of(context).enabled
             set(v) { SponsorBlockController.of(context).enabled = v }

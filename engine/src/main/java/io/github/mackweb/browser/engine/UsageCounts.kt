@@ -21,7 +21,8 @@ data class UsageState(
 /**
  * The anonymous usage counts: the exact bodies of the daily ping and of each feature answer. There is no id of any kind, no device
  * model, no locale and no time of day. Each body is one request; an answer is never sent together with the ping or with another answer,
- * so they cannot be joined. The receiving side is `server/`, and `server/sample-payloads.jsonl` is checked against both.
+ * so they cannot be joined. The receiving side of these bodies is `server/`, kept for later: the app does not send them. What it sends today
+ * is in [UsageAssets]. `server/sample-payloads.jsonl` is checked against both.
  * Days are UTC epoch days. Pure logic, no I/O: nothing in here sends anything.
  */
 object UsageCounts {
@@ -30,7 +31,7 @@ object UsageCounts {
     const val MAX_DELAY_MS = 6 * 60 * 60 * 1000L
     /** A last ping at most this far in the future is a clock that was set back, so nothing is sent; further off is ignored. */
     private const val CLOCK_SLACK_DAYS = 31
-    private val VERSION = Regex("""[0-9]{1,3}(\.[0-9]{1,3}){1,3}""")
+    internal val VERSION = Regex("""[0-9]{1,3}(\.[0-9]{1,3}){1,3}""")
 
     fun epochDay(nowMillis: Long): Long = Math.floorDiv(nowMillis, 86_400_000L)
 
@@ -72,6 +73,6 @@ object UsageCounts {
 
     private fun answer(q: String, a: String) = """{"q":"$q","a":"$a"}"""
     private fun onOff(b: Boolean) = if (b) "on" else "off"
-    private fun week(day: Long) = Math.floorDiv(day + 3, 7L) // epoch day 0 was a Thursday
-    private fun month(day: Long) = LocalDate.ofEpochDay(day).let { it.year * 12 + it.monthValue }
+    internal fun week(day: Long) = Math.floorDiv(day + 3, 7L) // epoch day 0 was a Thursday
+    internal fun month(day: Long) = LocalDate.ofEpochDay(day).let { it.year * 12 + it.monthValue }
 }

@@ -3,14 +3,40 @@
 _Last updated: 2026-12-28_
 
 Mack Web Browser is a free, open-source (GPL-3) Android browser. The developer
-does not operate any server for it and does not collect, receive, sell or share
-your data.
+does not operate any server for it, does not receive your browsing data, and does
+not sell or share your data. The app does send **anonymous usage counts** to
+GitHub, on by default, which you can switch off: see below.
+
+## Anonymous usage counts (on by default)
+
+To know roughly how many people use Mack, the app fetches tiny files from one release of this project on GitHub, tagged
+`usage-counters`, and GitHub counts how often each file was downloaded. The developer sees only those totals, and so can everyone else.
+
+- **Choice:** a notice is shown to new and existing users. Nothing is sent until you answer it with "Keep on" or "Turn off" (or use the
+  switch). Later: Settings → Privacy & Shields → "Send anonymous usage counts". "See exactly what is sent" lists the requests, those
+  waiting and the last ten.
+- **What each request is:** a plain HTTPS GET of `https://github.com/mayank-sarathe/Mack-Web-Browser/releases/download/usage-counters/NAME.txt`,
+  which GitHub redirects to a host under `githubusercontent.com` (`release-assets.githubusercontent.com` at the time of writing). No body,
+  no cookies, no token, no id; the user agent is `MackWebBrowser-UsageCount`.
+- **The names:** on a day you use Mack, `daily`, the Mack version, the Android version group (11-12, 13-14, 15 and up) and `phone` or
+  `tablet`; with the first of a week, `weekly` and five settings (desktop layout, default Shields level, whether private tabs have a lock,
+  whether Drive sync has been used, SponsorBlock on or off); with the first of a month, `monthly`; the very first time, `first`
+  (which also counts existing users once).
+- **Never sent:** addresses, searches, page titles, account details, device model, language, or anything from private tabs or guest
+  sessions.
+- **Timing:** each name is its own request, after a random delay of up to six hours, tried once with a five-second timeout. One that is
+  more than three days late is dropped.
+- **What GitHub learns:** your IP address and the time of each request, like any download, so GitHub could tell that requests from one
+  address belong together. What GitHub keeps is governed by the
+  [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+- **Accuracy:** anyone can fetch these files as often as they like, so the totals can be inflated; they are estimates.
+- **On your device:** the switch, the day of the last count, the requests waiting and the last ten sent.
 
 ## What stays on your device
 
 Browsing history, bookmarks, tabs, downloads, site permissions, settings,
 profiles and cookies are stored only on your device, inside the app's private
-storage. Nothing is uploaded to the developer.
+storage. None of it is uploaded to the developer.
 If you choose "Always allow HTTP" for a site on the warning page, that site's host name is kept with the profile's site settings, on
 your device. "Continue once" is kept in memory for that tab only. Over plain HTTP, others on the network can read or change what you
 send and receive.

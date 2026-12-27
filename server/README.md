@@ -1,7 +1,7 @@
 # Mack usage counts server
 
-A small server that adds to counters. Python 3.8+ with SQLite 3.24+, standard library only. **The app does not send anything yet**, and no
-address is built into it.
+A small server that adds to counters. Python 3.8+ with SQLite 3.24+, standard library only. **The app does not send to this server**: its usage
+counts are downloads of release files on GitHub (see PRIVACY.md and `tools/make-usage-counters.py`). Kept for later.
 
 ## What it does
 
@@ -29,7 +29,7 @@ One feature answer per request, `{"q":"…","a":"…"}`:
 Ping fields are counted one at a time for each flag that is true (`daily.version`, `weekly.android`, ...), never in combination.
 Versions listed in `versions.txt` get their own counter, others count as `other`: **add each release to that file and restart.**
 
-The app side of this format is `engine/.../UsageCounts.kt`; both test suites use `sample-payloads.jsonl`.
+The format is built by `engine/.../UsageCounts.kt`; both test suites use `sample-payloads.jsonl`.
 
 ## Test
 

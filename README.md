@@ -7,7 +7,7 @@
 <p align="center">
   <b>A desktop-class browser for Android phones and tablets.</b><br>
   <b>Share your screen in any web meeting, with no app to install.</b> Fast multi-connection downloads. Ads blocked, YouTube ads included.<br>
-  No account, no analytics, no server. Everything stays on your device.
+  No account, no server of its own. Your browsing stays on your device; anonymous usage counts can be switched off.
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@
   </picture>
 </p>
 
-<p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no analytics, no server</sub></p>
+<p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no developer server</sub></p>
 
 ---
 
@@ -61,7 +61,7 @@ Most Android browsers are phone browsers stretched onto a bigger screen. Mack is
 
 - You get a **tab strip, bookmarks bar, sidebar, split view, vertical tabs and developer tools** on a tablet or on a phone connected to a monitor.
 - Ads and trackers are blocked by a real filter engine, not a list of a few hundred domains.
-- Your data is yours. The developer runs no server for Mack and receives nothing. See [PRIVACY.md](PRIVACY.md).
+- Your data is yours. The developer runs no server for Mack and receives none of your browsing. Anonymous usage counts are on by default and can be switched off. See [PRIVACY.md](PRIVACY.md).
 - It is free and open source (GPL-3.0).
 
 Mack is the companion of [MackDex](https://github.com/mayank-sarathe/MackDex), the app that turns an Android phone or tablet into a desktop. They work well together, but Mack is a full browser on its own and does not need MackDex.
@@ -102,7 +102,7 @@ If you use Mack in a video, a post or a project, a mention of **Mayank Sarathe (
 
 ## Support Mack
 
-Mack is free, open source and has no ads, no account and no tracking, so there is no company behind it. It is built and maintained by **one person**, and it only keeps growing if people use it, share it and back it. If Mack makes your phone or tablet better, here is how you can help:
+Mack is free, open source and has no ads and no account, and it does not track you, so there is no company behind it. It is built and maintained by **one person**, and it only keeps growing if people use it, share it and back it. If Mack makes your phone or tablet better, here is how you can help:
 
 - ⭐ **Star the project** on [GitHub](https://github.com/mayank-sarathe/Mack-Web-Browser). It is the simplest way for others to find it.
 - 💬 **Join the Dynamic Mack Discord** and say hello: [discord.gg/8YBNjNqHh2](https://discord.gg/8YBNjNqHh2).
@@ -357,8 +357,9 @@ The details are in [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
 
 ## Privacy
 
-- No account, no analytics and no developer server. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
-- The only things Mack fetches by itself are the public filter lists and, with them, one small public file listing the developer's other projects (over HTTPS, no cookies or identifiers, Wi-Fi only, and you can turn it off) and, if you switch on SponsorBlock, a short hash prefix of the YouTube video id.
+- No account and no developer server. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
+- **Anonymous usage counts, on by default.** Mack fetches a few tiny files from its own GitHub release page and GitHub counts the downloads: that Mack was used, its version, your Android version group, phone or tablet, and five settings. No id, no addresses or searches, nothing from private tabs or guest sessions. A notice comes first and nothing is sent until you answer it; the switch and **See exactly what is sent** are in Settings → Privacy & Shields. GitHub sees your IP address, the totals are public, and anyone can inflate them.
+- Apart from the usage counts, the only things Mack fetches by itself are the public filter lists and, with them, one small public file listing the developer's other projects (over HTTPS, no cookies or identifiers, Wi-Fi only, and you can turn it off) and, if you switch on SponsorBlock, a short hash prefix of the YouTube video id.
 - Early connections (preconnect) happen only when you act, never at startup or in the background.
 - With **Lock private tabs** on, private tabs can be kept on your phone. Mack encrypts its list of tabs, but not websites' own data: if you stay signed in, cookies and site data are protected only by Android. The lock hides private tabs inside Mack; it does not hide you from websites or your network.
 

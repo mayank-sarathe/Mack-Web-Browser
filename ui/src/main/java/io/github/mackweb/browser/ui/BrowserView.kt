@@ -339,7 +339,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResume(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeftLate()
         post { resumeReminders() }
         val link = openedByLink; openedByLink = false
-        post { overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
+        post { overlays.usageMoment(link); overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
         post { c.profileSession.autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.takeUnless { c.privateLock.hidesPage(it) }?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
@@ -582,6 +582,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         else if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id) && hasHardwareKeyboard()) c.omnibox.focus()
         else { c.omnibox.blur(); tab.view.requestFocus() }
         if (tab.url == UrlPolicy.BLANK) post { overlays.offerWhatsNew() } // unseen "New in this update" notes wait for a Start Page
+        if (!tab.isPrivate) post { overlays.usageMoment(openedByLink) }
     }
 
     // ---- ProfileListener ----

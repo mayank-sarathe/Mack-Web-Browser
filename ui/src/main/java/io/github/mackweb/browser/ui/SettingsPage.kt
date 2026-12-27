@@ -62,6 +62,9 @@ interface SettingsHost {
     fun filterLastUpdated(): String
     /** Runs a conditional download of every needed list off the UI thread; [done] gets a one-line result on the UI thread. */
     fun checkFilterUpdates(done: (String) -> Unit)
+    /** "Send anonymous usage counts", on by default. */
+    var usageCounts: Boolean get() = false; set(_) {}
+    fun showUsageCounts() {}
     /** Skip YouTube sponsor segments (SponsorBlock), default off. */
     var sponsorBlock: Boolean
     var sponsorCategories: Set<String>
@@ -462,6 +465,10 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             *(if (host.sponsorBlock) arrayOf(
                 Entry("sponsorblock intro outro self promotion categories") { sponsorCategories() },
             ) else emptyArray()),
+            Entry("anonymous usage counts analytics telemetry statistics privacy") {
+                kit.toggleRow("Send anonymous usage counts", "On by default. Mack fetches a few tiny files from its GitHub release page and GitHub counts them: no id, no addresses, nothing from private tabs or guests. GitHub sees your IP address.", host.usageCounts, { host.usageCounts = it }, kit.icon("trackers", kit.mute))
+            },
+            Entry("see exactly what is sent usage counts") { kit.row(kit.icon("info", kit.mute), UsageNotice.SEE, "The requests for usage counts, those waiting and the last ten", chevron()) { host.showUsageCounts() } },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with page loads and shown to sites as navigator.globalPrivacyControl (not added to images, scripts and other sub-requests)") },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), "Upgrade to HTTPS", "http links open securely when the site supports it") },
             Entry("tracking parameters clean links utm") { kit.row(kit.icon("check", kit.accent), "Clean tracking links", "Removes utm_, fbclid, gclid and similar parameters") },

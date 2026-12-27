@@ -116,7 +116,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         signals.desktopHint = { sharing ->
             val tab = model.current
             val real = tab != null && !io.github.mackweb.browser.engine.InternalPage.isInternal(tab.url)
-            val reason = if (sharing || real) io.github.mackweb.browser.engine.DesktopBannerPolicy.reasonFor(sharing, fromMackDex, appliedMode == ChromeMode.DESKTOP) else null
+            val reason = if ((sharing || real) && !io.github.mackweb.browser.engine.MeetingSites.needsDesktop(tab?.url.orEmpty())) io.github.mackweb.browser.engine.DesktopBannerPolicy.reasonFor(sharing, fromMackDex, appliedMode == ChromeMode.DESKTOP) else null
             c.banners.maybeShowDesktop(reason, c.defaults.desktopMode)
         }
         signals.applyLayout = { applyLayout() }

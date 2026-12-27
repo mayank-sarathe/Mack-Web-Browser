@@ -14,4 +14,9 @@ class CookieEngineWiringTest {
         assertTrue("scriptlets come from the ad engines only", e.contains("handlesFor(state, mode).map { NativeShields.nativeScriptlets"))
         assertTrue(FilterLists.COOKIES.size == 2 && src("FilterManager.kt").contains("FilterLists.COOKIES"))
     }
+
+    @Test fun forgettingASiteAlsoDropsItsCookieBannerSwitch() {
+        val forget = src("SiteShields.kt").substringAfter("fun forget(gone").substringBefore("fun setMode")
+        assertTrue(forget.contains("cookieSites.remove(it)") && forget.contains("putString(\"cookie_sites\""))
+    }
 }

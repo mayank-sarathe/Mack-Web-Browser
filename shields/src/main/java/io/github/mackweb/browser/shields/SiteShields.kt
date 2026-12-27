@@ -56,8 +56,15 @@ class SiteShields(private val context: Context) {
     /** Forget everything in the currently loaded profile scope (used for the guest session). */
     fun clearAll() { modes.clear(); def = ShieldsMode.STANDARD; cookieSites.clear(); cookieGlobal = null; prefs.edit().clear().apply() }
 
-    /** Drops the per-site modes of the hosts [gone] answers true for. */
-    fun forget(gone: (String) -> Boolean) { modes.keys.filter(gone).toList().forEach { setMode(it, defaultMode) } }
+    /** Drops the per-site modes and cookie-banner switches of the hosts [gone] answers true for. */
+    fun forget(gone: (String) -> Boolean) {
+        modes.keys.filter(gone).toList().forEach { setMode(it, defaultMode) }
+        val switched = cookieSites.keys.filter(gone)
+        if (switched.isEmpty()) return
+        switched.forEach { cookieSites.remove(it) }
+        val j = JSONObject(); cookieSites.forEach { (k, v) -> j.put(k, v) }
+        prefs.edit().putString("cookie_sites", j.toString()).apply()
+    }
 
     fun setMode(host: String, mode: ShieldsMode) {
         val h = host.lowercase()

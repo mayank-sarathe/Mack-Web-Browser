@@ -110,6 +110,7 @@ class BrowserComponent(
     /** "Clear when Mack closes" (history, open tabs), off until switched on in Settings. */
     val closeCleaner = CloseCleaner(prefs, profiles) { BrowserStore(context, it).clearHistory() }
     init { profileSession.clearOnStart = { closeCleaner.onStart { profileSession.store.clearHistory() } } }
+    val reader = ReaderBar(context, theme, model, prefs, signals)
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {
@@ -271,6 +272,7 @@ class BrowserComponent(
         // The cycles, closed exactly once:
         tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, newTab, favicons, pages) { view }
             .also { view.tabListener = it }
+        (tabs.listener as BrowserTabListener).reader = reader
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
             { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })

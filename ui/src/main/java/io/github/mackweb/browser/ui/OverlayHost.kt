@@ -57,6 +57,7 @@ class OverlayHost(
 ) {
     /** "Open in another app?" for tel:, upi:, intent: ... links (see [ExternalLinkPrompt]). */
     val externalLinks = ExternalLinkPrompt(context, { theme.kit }, { signals.toast(it) })
+    val httpAuth = HttpAuthPrompt(context) { theme.kit }
     /** Set once in the composition root, after the chrome exists. */
     lateinit var shell: ShellOps
     /** Opens the browser's own pages as tabs. Set once in the composition root. */

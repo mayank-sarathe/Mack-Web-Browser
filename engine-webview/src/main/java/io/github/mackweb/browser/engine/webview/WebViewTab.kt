@@ -349,6 +349,11 @@ internal class WebViewTab(
         webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = !isMuted && (r?.trim('"')?.toIntOrNull() ?: 0) > 0 }
     }
 
+    override fun saveArchive(path: String, done: (Boolean) -> Unit) {
+        if (isSleeping || destroyed || isErrorPage) { done(false); return }
+        webView.saveWebArchive(path, false) { saved -> done(saved != null) }
+    }
+
     override fun printAdapter(jobName: String) = if (isSleeping || destroyed) null else webView.createPrintDocumentAdapter(jobName)
 
     @Suppress("DEPRECATION")

@@ -69,8 +69,22 @@ interface BrowserEngine {
         get() = false
         set(_) {}
 
+    /** A viewer for a page saved with [EngineTab.saveArchive], or null when this engine has none. Links tapped in it go to [onLink]. */
+    fun createArchiveViewer(onLink: (String) -> Unit): ArchiveViewer? = null
+
     /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
     fun deletePrivateData(profile: String = Profiles.PRIVATE)
+}
+
+/**
+ * Shows one saved page file. It is not a tab: scripts are off, the network is cut off, and it can read no other file. Tabs never get
+ * file access, so this is the only way a saved page is shown.
+ */
+interface ArchiveViewer {
+    val view: View
+    /** [path] is an absolute file path written by [EngineTab.saveArchive]. */
+    fun show(path: String)
+    fun destroy()
 }
 
 /** Rules about creating profiles that depend on what the engine can isolate. */
@@ -291,6 +305,9 @@ interface EngineTab {
     fun restoreState(state: Bundle)
     fun onPause()
     fun onResume()
+    /** Writes the page as it is now, with its images and styles, to [path]. [done] runs on the main thread. */
+    fun saveArchive(path: String, done: (Boolean) -> Unit) = done(false)
+
     /** The page is sharing the screen: it must keep running while another app is in front. */
     fun setSharing(sharing: Boolean) {}
     fun destroy()

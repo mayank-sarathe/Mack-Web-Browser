@@ -70,6 +70,24 @@ internal object Hardening {
         }
     }
 
+    /**
+     * The one WebView that may open a file: the viewer of saved pages ([SavedPageViewer]). It is never a tab. Everything a page could
+     * act with is off (scripts, storage, network, new windows), and its own engine profile holds no sign-in.
+     */
+    fun hardenArchiveViewer(webView: WebView) {
+        harden(webView, ARCHIVE_PROFILE)
+        webView.settings.apply {
+            javaScriptEnabled = false
+            domStorageEnabled = false
+            blockNetworkLoads = true
+            setGeolocationEnabled(false)
+            setSupportMultipleWindows(false)
+            allowFileAccess = true
+        }
+    }
+
+    private const val ARCHIVE_PROFILE = "mack_saved_pages"
+
     /** Always sets an explicit, clean UA: the WebView default (`; wv)`, `Version/4.0`) is never left in place. Client hints match it. */
     fun applyDesktopMode(webView: WebView, enabled: Boolean, desktopUa: String, mobileUa: String) {
         val s = webView.settings

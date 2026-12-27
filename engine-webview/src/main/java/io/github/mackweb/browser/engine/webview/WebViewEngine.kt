@@ -9,6 +9,7 @@ import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.mackweb.browser.engine.SslExceptionStore
+import io.github.mackweb.browser.engine.ArchiveViewer
 import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.PageBridge
@@ -104,6 +105,8 @@ class WebViewEngine(
         set(v) { field = v; liveTabs.toList().forEach { it.applyDataSaver(v) } }
 
     override var gpcOnAllRequests: Boolean = false
+
+    override fun createArchiveViewer(onLink: (String) -> Unit): ArchiveViewer = SavedPageViewer(context, onLink)
 
     override fun releaseWarm() { warm.clear() }
 

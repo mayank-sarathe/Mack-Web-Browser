@@ -14,6 +14,8 @@ import android.widget.PopupMenu
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.mackweb.browser.engine.BookmarkFolder
+import io.github.mackweb.browser.engine.BookmarkFolders
 import io.github.mackweb.browser.engine.BookmarksBarBudget
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
 
@@ -26,10 +28,12 @@ interface BookmarksBarActions {
     fun allBookmarks()
     fun rename(url: String, title: String)
     fun remove(url: String)
+    /** The bar itself changed a folder or moved a bookmark: anything else showing bookmarks should redraw. */
+    fun changed() {}
 }
 
 /**
- * The bookmarks bar under the toolbar (desktop chrome): compact chips (icon + shortened title) for the active profile's bookmarks,
+ * The bookmarks bar under the toolbar (desktop chrome): compact chips for the active profile's top-level folders and bookmarks,
  * a `»` chevron with a popover for the ones that do not fit, and an All Bookmarks button on the right. How many chips fit is measured from
  * the real chip widths and the real bar width ([BookmarksBarBudget]); there is no fixed width cut-off.
  */
@@ -70,7 +74,8 @@ class BookmarksBarView(
 
     /** Rebuilds the chips when the bookmarks, the bar width or the look changed. */
     fun refresh(force: Boolean) {
-        val list = store().bookmarks().take(MAX)
+        val folders = store().folders()
+        val list: List<Any> = BookmarkFolders.children(folders, "") + store().bookmarksIn("").take(MAX)
         val s = list.hashCode() * 31 + view.width * 7 + kit.accent + (if (kit.dark) 1 else 0)
         if (!force && s == sig) return
         sig = s
@@ -78,7 +83,7 @@ class BookmarksBarView(
         chipRow.removeAllViews()
         if (view.width == 0) return
         if (list.isEmpty()) { chipRow.addView(kit.text("Bookmarks you save show up here. Press Ctrl+D on a page.", 12f, kit.faint).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END }); return }
-        val chips = list.map { chip(it) }
+        val chips = list.map { if (it is BookmarkFolder) folderChip(it) else chip(it as BrowserStore.Entry) }
         val widths = chips.map { c -> c.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); c.measuredWidth }
         allButton.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val avail = view.width - row.paddingLeft - row.paddingRight - allButton.measuredWidth - dp(8)
@@ -91,20 +96,28 @@ class BookmarksBarView(
     }
 
     /** Number of chips shown right now and how many overflowed, for the layout readout and tests on the device. */
-    val shownCount: Int get() = (0 until chipRow.childCount).count { chipRow.getChildAt(it).tag is BrowserStore.Entry }
+    val shownCount: Int get() = (0 until chipRow.childCount).count { chipRow.getChildAt(it).tag.let { t -> t is BrowserStore.Entry || t is BookmarkFolder } }
     val hasOverflow: Boolean get() = (0 until chipRow.childCount).any { chipRow.getChildAt(it).tag == OVERFLOW }
 
-    private fun chip(e: BrowserStore.Entry): View = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, dp(10), 0); tag = e
+    private fun chip(e: BrowserStore.Entry): View {
         val host = ShieldsRequestFilter.hostOf(e.url).orEmpty()
-        addView(icon(e.url, host), LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
-        addView(TextView(context).apply { text = e.title.ifBlank { host.ifEmpty { e.url } }; textSize = 12.5f; setTextColor(kit.ink); setSingleLine(); ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(150) })
-        contentDescription = e.title; tooltipText = e.title.ifBlank { e.url } + "\n" + e.url
+        return chipFrame(e, icon(e.url, host), e.title.ifBlank { host.ifEmpty { e.url } }, e.title, e.title.ifBlank { e.url } + "\n" + e.url, { actions.openHere(e.url) }, { chipMenu(it, e) }).apply {
+            setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) actions.pressed(e.url); false }
+        }
+    }
+
+    private fun folderChip(f: BookmarkFolder): View =
+        chipFrame(f, kit.icon("folder", kit.mute, 16), f.name, "Folder ${f.name}", f.name, { folderPopover(it, f.id) }, { folderMenu(it, f) })
+
+    private fun chipFrame(item: Any, lead: View, label: String, description: String, tip: String, click: (View) -> Unit, menu: (View) -> Unit) = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, dp(10), 0); tag = item
+        addView(lead, LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
+        addView(TextView(context).apply { text = label; textSize = 12.5f; setTextColor(kit.ink); setSingleLine(); ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(150) })
+        contentDescription = description; tooltipText = tip
         background = kit.ripple(null, dp(8)); isClickable = true; isFocusable = true
-        setOnClickListener { actions.openHere(e.url) }
-        setOnTouchListener { _, ev -> if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) actions.pressed(e.url); false }
-        setOnLongClickListener { chipMenu(it, e); true }
-        setOnContextClickListener { chipMenu(it, e); true }
+        setOnClickListener { click(it) }
+        setOnLongClickListener { menu(it); true }
+        setOnContextClickListener { menu(it); true }
         // Hover on a mouse or trackpad: a soft accent fill, like the other toolbar buttons.
         setOnHoverListener { v, ev ->
             when (ev.actionMasked) {
@@ -119,22 +132,41 @@ class BookmarksBarView(
         return kit.siteIcon(host.ifEmpty { url }, 16)
     }
 
-    private fun chevron(all: List<BrowserStore.Entry>, from: Int): View = TextView(context).apply {
+    private fun chevron(all: List<Any>, from: Int): View = TextView(context).apply {
         text = "\u00BB"; textSize = 16f; setTextColor(kit.ink); gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), dp(2)); tag = OVERFLOW
         contentDescription = "More bookmarks"; tooltipText = "More bookmarks"; isClickable = true; isFocusable = true; background = kit.ripple(null, dp(8))
-        setOnClickListener { overflowPopover(it, all.drop(from)) }
+        setOnClickListener { popover(it, all.drop(from)) }
     }
 
-    private fun overflowPopover(anchor: View, rest: List<BrowserStore.Entry>) {
+    /** What is inside one folder, under [anchor]; a folder inside it replaces the list, with a way back up. */
+    private fun folderPopover(anchor: View, id: String) {
+        val folders = store().folders()
+        val here = folders.firstOrNull { it.id == id } ?: return
+        val inside = store().bookmarksIn(id)
+        val items: List<Any> = BookmarkFolders.children(folders, id) + inside.take(MAX_ROWS)
+        popover(anchor, items, here, more = inside.size - MAX_ROWS)
+    }
+
+    private fun popover(anchor: View, items: List<Any>, folder: BookmarkFolder? = null, more: Int = 0) {
         popup?.dismiss()
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
         lateinit var pw: PopupWindow
-        rest.forEach { e ->
+        if (folder != null && folder.parent.isNotEmpty()) col.addView(kit.row(kit.icon("back", kit.mute, 16), "Back") { folderPopover(anchor, folder.parent) })
+        if (folder != null && items.isEmpty()) col.addView(kit.text("Empty folder", 13f, kit.faint).apply { setPadding(dp(12), dp(10), dp(12), dp(10)) })
+        items.forEach { item ->
+            if (item is BookmarkFolder) {
+                col.addView(kit.row(kit.icon("folder", kit.mute, 20), item.name) { folderPopover(anchor, item.id) }.apply {
+                    setOnLongClickListener { folderMenu(this, item); true }; setOnContextClickListener { folderMenu(this, item); true }
+                })
+                return@forEach
+            }
+            val e = item as BrowserStore.Entry
             val host = ShieldsRequestFilter.hostOf(e.url).orEmpty()
             col.addView(kit.row(icon(e.url, host).also { it.layoutParams = LayoutParams(dp(20), dp(20)) }, e.title.ifBlank { host.ifEmpty { e.url } }, host) { pw.dismiss(); actions.openHere(e.url) }.apply {
                 setOnLongClickListener { chipMenu(this, e); true }; setOnContextClickListener { chipMenu(this, e); true }
             })
         }
+        if (more > 0) col.addView(kit.row(kit.icon("star", kit.mute, 16), "$more more in All Bookmarks") { pw.dismiss(); actions.allBookmarks() })
         val scroll = ScrollView(context).apply { addView(col) }
         pw = PopupWindow(scroll, dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
             setBackgroundDrawable(GradientDrawable().apply { setColor(kit.surfacePopover); cornerRadius = kit.popRadius.toFloat(); setStroke(1, kit.line) })
@@ -150,9 +182,24 @@ class BookmarksBarView(
 
     private fun chipMenu(anchor: View, e: BrowserStore.Entry) {
         PopupMenu(context, anchor).apply {
-            menu.add(0, 1, 0, "Open in new tab"); menu.add(0, 2, 1, "Edit\u2026"); menu.add(0, 3, 2, "Remove")
+            menu.add(0, 1, 0, "Open in new tab"); menu.add(0, 2, 1, "Edit\u2026"); menu.add(0, 4, 2, "Move to\u2026"); menu.add(0, 3, 3, "Remove")
             setOnMenuItemClickListener { m ->
-                when (m.itemId) { 1 -> actions.openInNewTab(e.url); 2 -> actions.rename(e.url, e.title); 3 -> actions.remove(e.url) }
+                when (m.itemId) {
+                    1 -> actions.openInNewTab(e.url); 2 -> actions.rename(e.url, e.title); 3 -> { popup?.dismiss(); actions.remove(e.url) }
+                    4 -> { popup?.dismiss(); BookmarkDialogs.moveTo(context, kit, store().folders(), "Move to folder", e.folder, { true }) { store().moveBookmark(e.url, it); actions.changed() } }
+                }
+                true
+            }
+        }.show()
+    }
+
+    private fun folderMenu(anchor: View, f: BookmarkFolder) {
+        PopupMenu(context, anchor).apply {
+            menu.add(0, 1, 0, "Rename\u2026"); menu.add(0, 2, 1, "Delete\u2026")
+            setOnMenuItemClickListener { m ->
+                popup?.dismiss()
+                if (m.itemId == 1) BookmarkDialogs.renameFolder(context, kit, store(), f) { actions.changed() }
+                else BookmarkDialogs.deleteFolder(context, kit, store(), f) { actions.changed() }
                 true
             }
         }.show()
@@ -160,5 +207,5 @@ class BookmarksBarView(
 
     fun dismiss() { popup?.dismiss() }
 
-    private companion object { const val MAX = 80; const val OVERFLOW = "overflow" }
+    private companion object { const val MAX = 80; const val MAX_ROWS = 200; const val OVERFLOW = "overflow" }
 }

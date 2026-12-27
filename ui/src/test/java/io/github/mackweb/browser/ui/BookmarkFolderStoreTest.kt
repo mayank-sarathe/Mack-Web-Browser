@@ -70,4 +70,14 @@ class BookmarkFolderStoreTest {
         assertEquals("Renamed", other.bookmarks().single().title); assertEquals(work.id, other.bookmarks().single().folder)
         assertEquals("Work", other.folders().single().name)
     }
+    @Test fun theMaterialPageSeesTheRealTreeAndCanMoveBookmarks() {
+        val api = ChromeBookmarksApi(StoreBookmarkBackend { store })
+        val work = store.addFolder("Work")!!; store.toggleBookmark("A", "https://a.test/", work.id); store.toggleBookmark("B", "https://b.test/")
+        fun bar() = api.tree().getJSONObject(0).getJSONArray("children").getJSONObject(0).getJSONArray("children")
+        assertEquals("f:${work.id}", bar().getJSONObject(0).getString("id"))
+        assertEquals("b:https://a.test/", bar().getJSONObject(0).getJSONArray("children").getJSONObject(0).getString("id"))
+        api.call("move", org.json.JSONArray("""["b:https://b.test/",{"parentId":"f:${work.id}"}]"""))
+        assertEquals(work.id, store.bookmarks().single { it.url == "https://b.test/" }.folder); assertEquals(1, bar().length())
+    }
+
 }

@@ -28,6 +28,13 @@ class SplitPanes(
     private var ratio = 0.5f
     /** The tab sharing the screen stays laid out under the others, so the meeting keeps sending what the user is looking at. */
     var sharingTab: () -> EngineTab? = { null }
+    /** Set by the composition root: true while this private tab is locked ([PrivateTabLock]). It is then never one of the two panes. */
+    var hidden: (EngineTab) -> Boolean = { false }
+    /**
+     * Set by the composition root: this locked tab is in a call or sharing the screen ([PrivateTabLock.keepsRunning]). Its page is
+     * never taken off the screen: it stays laid out, in front under the lock screen or underneath the tab that is in front.
+     */
+    var lockedButLive: (EngineTab) -> Boolean = { false }
 
     val divider = View(context).apply { isVisible = false }
     val marker = View(context).apply { isVisible = false }
@@ -58,7 +65,7 @@ class SplitPanes(
 
     fun layout() {
         val can = canSplit()
-        val split = model.split?.takeIf { can && it !== model.current && !it.isSleeping }
+        val split = model.split?.takeIf { can && it !== model.current && !it.isSleeping && !hidden(it) }
         if (split == null && model.split != null && can && model.split === model.current) model.split = null
         val pw = pages.width
         val grip = dp(10)
@@ -70,9 +77,12 @@ class SplitPanes(
             val lp = (v.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             lp.height = FrameLayout.LayoutParams.MATCH_PARENT
             lp.leftMargin = 0
-            val underneath = t === sharingTab() && t !== model.current && t !== split
+            val locked = hidden(t)
+            val live = locked && lockedButLive(t)
+            val underneath = (t === sharingTab() || live) && t !== model.current && t !== split
             v.translationZ = if (underneath) -1f else 0f
             when {
+                locked && !live -> v.visibility = View.GONE
                 t === model.current || t === split -> {
                     val right = if (t === model.current) model.currentOnRight else !model.currentOnRight
                     if (split == null) { lp.width = FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.START }

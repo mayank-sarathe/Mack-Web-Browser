@@ -63,7 +63,14 @@ class ScreenShareController(private val context: Context, private val presenter:
     }
 
     /** A tab in a call or a share keeps running behind other apps. */
-    private fun keepAwake(tab: EngineTab) = tab.setSharing(calls.containsKey(tab) || session?.tab === tab || next?.tab === tab)
+    private fun keepAwake(tab: EngineTab) { tab.setSharing(keepsRunning(tab)); onLiveChanged() }
+
+    /** True while [tab] is in a call (camera or microphone) or is the tab sharing the screen: its page must not be hidden or paused. */
+    fun keepsRunning(tab: EngineTab): Boolean = calls.containsKey(tab) || session?.tab === tab || next?.tab === tab
+    /** True from the user's "Share screen" until the share ends: the screen is being shown to others, or is about to be. */
+    val isLive: Boolean get() = session?.asking == false
+    /** A call or a share began or ended. Set by the chrome, which redraws what depends on [keepsRunning] and [isLive]. */
+    var onLiveChanged: () -> Unit = {}
 
     private fun endCall(tab: EngineTab) { if (calls.remove(tab) != null) updateCall(tab) }
 
@@ -116,6 +123,7 @@ class ScreenShareController(private val context: Context, private val presenter:
             s.asking = false
             if (!ok) { forget(s); reply(tab, "denied:0"); return@askConsent }
             tab.setSharing(true) // before Android's prompt: picking another app sends this one to the background at once
+            onLiveChanged()
             val src = MediaProjectionFrameSource(context, presenter::requestProjection, Events(s))
             s.source = src
             // Teams drops a track it receives while another app is in front, as happens when one app is picked. So it gets the

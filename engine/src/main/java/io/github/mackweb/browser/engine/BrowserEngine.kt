@@ -53,7 +53,7 @@ interface BrowserEngine {
         set(_) {}
 
     /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
-    fun deletePrivateData()
+    fun deletePrivateData(profile: String = Profiles.PRIVATE)
 }
 
 /** Rules about creating profiles that depend on what the engine can isolate. */
@@ -65,8 +65,11 @@ object ProfilePolicy {
 
 object Profiles {
     const val DEFAULT = "default"
-    /** Incognito: a separate engine profile, deleted when the last private tab closes (and on every start). */
+    /** Incognito: a separate engine profile, deleted when the last private tab closes, and at a start unless a locked private session is kept. */
     const val PRIVATE = "private"
+    /** The private profile that goes with a Mack profile's own engine profile, so each keeps its own sign-ins. [PRIVATE] is the Guest's. */
+    fun privateFor(engineProfile: String) = "${PRIVATE}_$engineProfile"
+    fun isPrivate(profile: String) = profile == PRIVATE || profile.startsWith("${PRIVATE}_")
 }
 
 data class TabRequest(
@@ -76,7 +79,7 @@ data class TabRequest(
     val popupsAllowed: Boolean = false,
     val blockThirdPartyCookies: Boolean = false,
 ) {
-    val isPrivate: Boolean get() = profile == Profiles.PRIVATE
+    val isPrivate: Boolean get() = Profiles.isPrivate(profile)
 }
 
 /**
@@ -181,6 +184,11 @@ interface EngineTab {
 
     /** The page's icon once the page has reported one, else null. */
     val favicon: android.graphics.Bitmap?
+
+    /** True when [setMuted] silences everything the page plays; false when some sound can get past it. */
+    val silencesFully: Boolean get() = false
+    /** Makes a new tab a sleeping one for [url]: nothing is loaded until [wake]. */
+    fun restoreAsleep(url: String, title: String) {}
 
     /** A sleeping tab has no WebView running; [view] must be re-added to its parent after [wake]. */
     val isSleeping: Boolean

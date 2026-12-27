@@ -71,14 +71,24 @@ class BrowserComponent(
     }
     val pages = PagesLayout(context)
     val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
-    val sessionStore = SessionStore(prefs, model, profiles)
+    /** "Lock private tabs": hides private tabs behind the user's passcode whenever Mack is left. Off until a passcode is set inside the private tabs. */
+    val privateLock = PrivateTabLock(context, theme, prefs, model, tabs, profiles, signals).also { l ->
+        thumbs.hidden = l::hides; tabs.privateGate = l::gate; tabs.privateHidden = l::hidesPage
+    }
+    val sessionStore = SessionStore(prefs, model, profiles).also { s -> s.alsoSave = privateLock::persist; s.front = privateLock::frontForSession }
     val accounts = AccountSessionManager(context.getSharedPreferences("web_accounts", Context.MODE_PRIVATE), engine, profiles)
     val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme, accounts, avatars)
     val pageActions = PageActions(model, profileSession, home, signals)
+    init { profileSession.restorePrivate = privateLock::restore; profileSession.leavePrivate = privateLock::leaveProfile; profileSession.forgetPrivate = privateLock::forgetProfile }
 
     // ---- screen sharing ----
     val sharePresenter = SharePresenter(context, theme)
     val share = ScreenShareController(context, sharePresenter)
+    init {
+        // A private tab in a call or sharing the screen keeps running under the lock screen; the lock follows calls and shares as they begin and end.
+        privateLock.inCall = share::keepsRunning; privateLock.sharing = { share.isLive }
+        share.onLiveChanged = { signals.ui.post { privateLock.liveChanged() } }
+    }
 
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals, theme)
@@ -89,6 +99,7 @@ class BrowserComponent(
 
     // ---- full-page tools and the site cards ----
     val overlays = OverlayHost(context, theme, prefs, engine, host, shields, sites, search, model, tabs, thumbs, { share.sharingTab }, profileSession, defaults, layoutPrefs, signals, policy)
+    init { overlays.privateLock = privateLock }
     val sitePanels = SitePanels(context, theme, sites, shields, policy, defaults, model, signals) { overlays.openSettings(it) }
     val findBar = FindBar(context, theme, model)
 
@@ -111,7 +122,7 @@ class BrowserComponent(
         override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
         override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
     }
-    val chips = TabChips(context, theme, model, tabActions)
+    val chips = TabChips(context, theme, model, tabActions).also { it.hidden = privateLock::hides }
     /** The top strip and the side panel, and the one place that knows which of them this window shows. */
     val tabBar: TabBarHost = TabBarHost(context, theme, model, chips, tabActions, layoutPrefs, signals) { overlays.openSettings(SettingsPage.Section.APPEARANCE) }
     init { overlays.tabLayoutNow = { tabBar.decision } }
@@ -122,7 +133,7 @@ class BrowserComponent(
     // ---- address bar, toolbar, sidebar ----
     val suggestions = OmniboxSuggestionProvider(
         local = listOf(
-            OpenTabsSource { model.tabs.map { OpenTab(it.id, it.title, it.url) }.filter { UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK } },
+            OpenTabsSource { model.tabs.filter { !privateLock.hides(it) }.map { OpenTab(it.id, it.title, it.url) }.filter { UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK } },
             BookmarkSource { profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) } },
             HistorySource({ profileSession.store.history().map { PageEntry(it.title, it.url, it.time) } }),
         ),
@@ -226,7 +237,8 @@ class BrowserComponent(
     var badgeSink: (DownloadIconInfo, Boolean) -> Unit = { _, _ -> }
 
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
-    init { split.sharingTab = { share.sharingTab } }
+    init { split.sharingTab = { share.sharingTab }; split.hidden = privateLock::hides; split.lockedButLive = privateLock::keepsRunning }
+    init { profileSession.linkBusy = { share.isSharing || overlays.guide.isOpen } }
     /** The chrome's root view, set by [build]; floating bits (the action pill) anchor to it. */
     var rootView: android.view.View? = null
     val capture = CaptureController(context, model, mediaSaver, signals, theme)
@@ -263,7 +275,7 @@ class BrowserComponent(
             val helper = if (!MackDexPresence.isMackDexInstalled(context)) "missing" else if (!MackDexPresence.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)
         }
-        layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html()) } } }
+        layoutPrefs.onStartPageChange = { signals.ui.post { model.tabs.filter { it.url == UrlPolicy.BLANK }.forEach { it.loadHomePage(home.html(it.isPrivate && !profiles.isGuest)) } } }
         tabs.hooks = view
         profileSession.listener = view
         overlays.shell = view

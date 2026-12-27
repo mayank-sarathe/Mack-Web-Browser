@@ -74,6 +74,8 @@
   :root:not(.ov) #ck-a{filter:none}
   #ck-a svg{display:block;width:100%;height:100%;overflow:visible}
   #ck-a text{stroke:none;font-size:12.5px;text-anchor:middle;dominant-baseline:central}
+  /* the second hand: the accent, leaning to the colour of the other hands so it is seen on any picture */
+  #ck-a .sh,.walls .th svg.dl .sh{stroke:color-mix(in srgb,var(--acc) 72%,currentColor);fill:color-mix(in srgb,var(--acc) 72%,currentColor)}
   :root:is([data-face=analog],[data-face=numbers]) #ck-a{display:inline-block}
   :root:is([data-face=analog],[data-face=numbers]) #clock #ck-t{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   :root[data-head=both]{--dial:80px}
@@ -444,6 +446,91 @@
   :root[data-ph=t][data-form=phone] .w-todo .ck{top:23px}
   :root[data-ph=t][data-form=phone] .bars{height:20px}
 
+  /* ---------- a phone upright (data-ns, set by phone()): the browser's own address bar is right above the page, so the page shows no
+     search box of its own, and no "Paste link" tile that would fill it. The form stays in the page for a phone on its side and for tablets. ---------- */
+  :root[data-ns] form.search,:root[data-ns] #pl{display:none}
+  :root[data-ns][data-ph] #rowwrap{margin-top:0}
+  /* With the search box gone the page is one composition between the round buttons and the two pills: the top (logo, clock), then the
+     tabs, the row, the cards and the status line as one group. The room left over is shared out evenly: above the clock, between the clock
+     and the group, and under the group. More cards or a taller clock leave less room, and the gaps close by themselves. */
+  :root[data-ns][data-ph] #stage::before,:root[data-ns][data-ph] #stage::after{content:"";flex:1 0 0px;min-height:0}
+  :root[data-ns][data-ph] #stage::before{order:-2;display:none} :root[data-ns][data-ph] #stage::after{order:9}
+  :root[data-ns][data-ph] #head{flex:2 0 auto}
+  /* Nothing at the top (data-nh, set by fitPhone() whenever the head is not drawn: "Nothing", or a lone logo that stepped aside): the
+     group stands in the middle of the page, between the round buttons and the two pills, with the same room above it as under it, and
+     the shortcut row is the main thing on the page, so its tiles are larger. */
+  :root[data-ns][data-ph][data-nh] #stage::before{display:block}
+  :root[data-ns][data-ph=b][data-nh] .tile{height:100px;gap:10px;font-size:13px}
+  :root[data-ns][data-ph=b][data-nh] .bi{width:44px;height:44px;border-radius:12px}
+
+  /* ---------- the parts of the page on a phone (data-off, set by phone() only on a phone upright or on its side): the user's own choice
+     of what is on the page, kept for each way of holding the phone (Customize > On this phone). A part that is off is not drawn at all
+     (display:none: nothing to focus, nothing read out). Logo and clock go through data-head as everywhere else. ---------- */
+  :root[data-off~=search] form.search,:root[data-off~=search] #pl,:root[data-off~=row] #rowwrap,:root[data-off~=line] #line,:root[data-off~=cards] #shelf,
+  :root[data-off~=todo] #tdbtn,:root[data-off~=apps] #appbtn,:root[data-off~=proj] #proj,:root[data-off~=date] #ck-d{display:none!important}
+  :root[data-ph][data-head=both][data-off~=todo] #logo{inset-inline-start:12px}
+  /* neither round button at the top, and no logo in that corner: the band kept for them closes */
+  :root[data-form=phone][data-off~=todo][data-off~=apps]:not([data-ph][data-head=both]) #stage{padding-top:24px}
+
+  /* ---------- a phone on its side (data-sh, set by phone(): the page is 600 dp wide or more and 400 dp tall or less). The browser shows
+     its desktop chrome there, so the page is about 800 x 220: short and wide. Unless the user chose more, it is a small, calm page of two
+     things on one screen: a band with the search box, the Favorites | Meetings switch and Customize as one round button, and ONE row of
+     shortcuts under it. Every other part (logo, clock, status line, cards, To-Do, Apps, Dynamic Mack) can be added in Customize: the logo
+     and the clock stand at the start of the band, To-Do and Apps beside Customize, the status line and the cards (one row) under the
+     shortcuts, and the page scrolls when that is taller than the screen. #stage is a wrapping row: what does not fit in the band goes
+     to a line of its own, never over anything else. The buttons scroll with the page (#float is not fixed here), in room the band keeps
+     for them (--bw). Height alone decides it, so anything taller than 400 dp (a tablet either way up, or this phone showing its window
+     on a TV or a monitor through MackDex) never gets this form and keeps its full layout.
+     --top (set by fitSide()) is the room above the band that puts the whole composition in the middle of the screen. ---------- */
+  :root[data-sh]{--pg:100vh;--sb:env(safe-area-inset-bottom,0px);--sg:14px;--th:clamp(72px,calc(var(--pg) - 124px - var(--sb) - var(--lh,0px)),104px);--top:10px;--bo:2px;
+    --bw:calc(60px + var(--b1,0px) + var(--b2,0px))}
+  @supports (height:100dvh){ :root[data-sh]{--pg:100dvh} }
+  :root[data-sh]:not([data-off~=apps]){--b1:56px} :root[data-sh]:not([data-off~=todo]){--b2:56px} :root[data-sh]:not([data-off~=proj]){--pb:50px} :root[data-sh]:not([data-off~=line]){--lh:58px}   /* with the status line the tiles are shorter, so both still fit one screen */
+  :root[data-sh] #below{display:none!important}
+  :root[data-sh] body{position:relative} :root[data-sh] #float{position:absolute}
+  :root[data-sh] #stage{min-height:var(--pg);flex-flow:row wrap;justify-content:flex-start;align-items:center;align-content:flex-start;gap:var(--sg) 12px;
+    padding-block:var(--top) calc(10px + var(--sb) + var(--pb,0px));padding-inline:16px calc(16px + var(--bw))}
+  :root[data-sh] #rowwrap{display:contents}
+  /* the band: logo, clock, search box, the switch */
+  :root[data-sh] #head{flex:none;min-height:52px;margin:0;gap:14px}
+  :root[data-sh] #head::before,:root[data-sh] #hdiv{display:none}
+  :root[data-sh] #logo{min-height:48px;padding:0 4px;gap:8px} :root[data-sh] #logo img{width:36px;height:36px} :root[data-sh] #logo b{font-size:22px;line-height:28px}
+  :root[data-sh][data-head] #clock{text-align:start} :root[data-sh][data-head] #clock b{font-size:28px;line-height:30px} :root[data-sh][data-head] #clock span{font-size:13px;line-height:18px}
+  :root:root[data-sh][data-head]{--dial:48px}
+  :root[data-sh] form.search{order:1;flex:1 1 220px;min-width:0;width:auto;max-width:none;height:52px;margin:0}
+  :root[data-sh] #tabs{order:2;flex:none;height:48px;margin:2px 0;border-radius:16px}
+  :root[data-sh] #tabs button{height:42px;border-radius:13px;padding:0 12px}
+  :root[data-sh] #tabs button::before{top:-3px;bottom:-3px}
+  :root[data-sh][data-wr] form.search{order:2;flex-basis:calc(100% + var(--bw));margin-inline-end:calc(0px - var(--bw))} :root[data-sh][data-wr] #tabs{order:1}   /* no room for both beside the logo and the clock: the search box takes the next line */
+  /* ONE row of shortcuts, across the whole page (under the buttons too); more of them scroll sideways */
+  :root[data-sh] .tiles{order:3;flex:0 0 calc(100% + var(--bw));width:auto;margin-inline-end:calc(0px - var(--bw));gap:12px;scroll-padding-inline:8px}
+  :root[data-sh] .tile{flex:0 0 max(88px,calc(var(--th) + 8px));height:var(--th);gap:8px;font-size:13px}
+  :root[data-sh] .bi{width:clamp(34px,calc(var(--th)*.44),46px);height:clamp(34px,calc(var(--th)*.44),46px);border-radius:12px}
+  /* no logo, no clock and no search box (data-sl): the switch, the row and the buttons are one single line */
+  :root[data-sh][data-sl]{--bo:calc((var(--th) - 48px)/2)}
+  :root[data-sh][data-sl] .tiles{flex:1 1 0px;min-width:0;margin-inline-end:0}
+  /* nothing in the band and no row (data-eb): the buttons keep a line of their own above what is left */
+  :root[data-sh][data-eb] #stage::before{content:"";order:-1;flex:0 0 100%;height:52px}
+  :root[data-sh] #line{order:4;flex:0 0 calc(100% + var(--bw));margin:0;margin-inline-end:calc(0px - var(--bw));max-width:none;display:flex;height:44px;border-radius:14px;padding:0 2px}
+  :root[data-sh] #line button{flex:1 1 auto;justify-content:center;height:44px}
+  :root[data-sh] #line button::before{top:-2px;bottom:-2px}
+  :root[data-sh] #shelf{order:5;flex:0 0 calc(100% + var(--bw));margin:0;margin-inline-end:calc(0px - var(--bw));max-width:none;grid-template-columns:repeat(var(--wn,4),minmax(0,1fr));gap:10px}
+  :root[data-sh] #shelf[data-n="3"] .wg:last-child{grid-column:auto}
+  :root[data-sh] .wg{height:104px;padding:10px 12px}
+  :root[data-sh] .wg .pl{margin-top:8px;font-size:19px;line-height:26px}
+  :root[data-sh] .w-todo{padding:0} :root[data-sh] .w-todo .open{padding:10px 12px} :root[data-sh] .w-todo .ck{inset-inline-start:-1px;top:27px}
+  :root[data-sh] .w-todo .tt{margin-top:2px;height:40px} :root[data-sh] .w-todo .du{font-size:11px} :root[data-sh] .w-todo .du::before{display:none}
+  :root[data-sh] .w-todo .nx{margin-inline-start:32px;font-size:14px;line-height:20px} :root[data-sh] .w-todo .nx.none{margin-inline-start:0;font-size:13px}
+  :root[data-sh] .w-shields .rowx{gap:6px} :root[data-sh] .bars{gap:3px;height:24px} :root[data-sh] .bars i{width:4px}
+  @media (max-width:720px){ :root[data-sh] .wg .pl{font-size:16px;letter-spacing:-.03em} :root[data-sh] #line button span.x{display:none} }
+  /* the buttons: Customize at the end of the band, Apps and To-Do before it; Dynamic Mack under everything, at the start */
+  :root[data-sh] :is(#cust,.fab){top:calc(var(--top) + var(--bo));bottom:auto}
+  :root[data-sh] #cust{inset-inline-end:16px;width:48px;height:48px;border-radius:24px;padding:0;justify-content:center}
+  :root[data-sh] #cust::before{display:none}
+  :root[data-sh] #cust .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}   /* still its name for a screen reader */
+  :root[data-sh] #appbtn{inset-inline:auto 72px} :root[data-sh] #tdbtn{inset-inline:auto calc(72px + var(--b1,0px))}
+  :root[data-sh] #proj{inset-inline-start:16px;bottom:calc(10px + var(--sb))}
+
   /* ---------- panels: one shell, one open at a time (Customize, Mack today, More from Dynamic Mack, To-Do, Apps). Every panel lies OVER
      the page: none pushes it aside. All share one scrim, one width rule and the same ways to close (the close button, a tap outside,
      Escape, Android Back). ---------- */
@@ -741,6 +828,12 @@
   <div class="body">
     <h4>How much on the page <span id="pcap"></span></h4>
     <div class="presets" id="presets" role="radiogroup" aria-label="How much on the page"></div>
+    <div id="phblk" hidden>
+    <h4>On this phone <button type="button" class="tlink" id="ph-reset" hidden>Reset</button></h4>
+    <div class="sgm" id="phsel" role="radiogroup" aria-label="Which way the phone is held"><button type="button" role="radio" data-v="u">Phone upright</button><button type="button" role="radio" data-v="s">Phone on its side</button></div>
+    <div class="rows" id="phlist" style="margin-top:8px"></div>
+    <p class="fine">Each way of holding the phone keeps its own parts. Shortcuts are always one row, and Customize is always there.</p>
+    </div>
     <h4>Wallpaper</h4>
     <div class="walls" id="walls" role="radiogroup" aria-label="Wallpaper"></div>
     <div class="gr" id="gr" role="radiogroup" aria-label="Gradient" hidden></div>
@@ -1002,6 +1095,32 @@
   /* ---------- state: everything drawn comes from the last payload (NT); a part is redrawn only when what it shows changed, so a push never flickers ---------- */
   var NT=null, ICONS={}, FAVS=[], TABSEL=null, FORM='', SIG={}, DOTS='\u2022\u2022\u2022', FIRST=true;
   function changed(k,v){ if(SIG[k]===v) return false; SIG[k]=v; return true }
+  /* ---------- the parts of the page on a phone: the user's own choice for each way of holding it (u = upright, s = on its side), kept in
+     this page's own storage ('mdxparts') beside what the next load paints first; nothing about it is sent to the app. Only what the user
+     changed is stored. The rest is the default: upright, everything the browser's settings show except the search box (the address bar
+     is right above the page); on its side, only the search box and the shortcut row. ---------- */
+  var PARTS=[['logo','Logo','Opens Mack today'],['clock','Clock','The time, in the clock style chosen above'],['date','Date','With the clock'],['search','Search box','In the page, as well as the address bar'],
+    ['row','Shortcut row','Favorites and meetings, always one row'],['line','Status line','Shields, Turbo and screen sharing'],['cards','Cards','The widgets that are on, below'],
+    ['todo','To-Do button','Your task list'],['apps','Apps button','Google apps'],['proj','Dynamic Mack link','The developer\'s own projects']];
+  var PDEF={u:{date:true,search:false,row:true,line:true,cards:true,todo:true,apps:true,proj:true},s:{logo:false,clock:false,date:true,search:true,row:true,line:false,cards:false,todo:false,apps:false,proj:false}};
+  var PST={u:{},s:{}}, ORI='', PSEL='', NHEAD='';
+  try{ var ps0=JSON.parse(localStorage.getItem('mdxparts')); ['u','s'].forEach(function(o){ PARTS.forEach(function(p){ if(ps0&&ps0[o]&&typeof ps0[o][p[0]]==='boolean') PST[o][p[0]]=ps0[o][p[0]] }) }) }catch(x){}
+  function pSave(){ try{ localStorage.setItem('mdxparts',JSON.stringify(PST)) }catch(x){} }
+  function nHead(){ return (NT&&NT.start&&NT.start.head)||NHEAD||'both' }   // "Top of the page", the browser's own setting
+  // what the user wants for a part; logo and clock follow "Top of the page" upright until they are changed here
+  function pWant(o,k){ var v=PST[o][k]; if(typeof v==='boolean') return v; v=PDEF[o][k]; if(typeof v==='boolean') return v; v=nHead(); return v==='both'||v===k }
+  // whether the browser has the part at all (the status line is on, a widget is on, a list is kept in this session, ...)
+  function pHas(k){ var n=NT||{}; return k==='line'?n.hero!==false:k==='cards'?Object.keys(wOn(n)).length>0:k==='todo'?tdOk(n):k==='apps'?APPS>0:k==='proj'?n.projects!==false:true }
+  function pOn(o,k){ return pWant(o,k)&&pHas(k) }
+  function lineAny(n){ var on=wOn(n); return !on.shields||!on.share||(!on.turbo&&!!(n.turbo||{}).mode) }   // the line still has a segment: a card takes its own out of it
+  function headNow(){ if(!ORI) return nHead(); var l=pWant(ORI,'logo'), c=pWant(ORI,'clock'); return l&&c?'both':l?'logo':c?'clock':'none' }
+  function noSearch(){ return R.hasAttribute('data-ns')||(R.getAttribute('data-off')||'').split(' ').indexOf('search')>=0 }
+  // A switch here: off is kept for this way of holding the phone only. On also turns the browser's own setting on when that was off, and
+  // then the other way of holding it keeps what it showed.
+  function pSet(o,k,on){ var other=o==='u'?'s':'u', msg={line:'hero:show',proj:'projects:show'}[k];
+    if(on&&msg&&!pHas(k)){ PST[other][k]=false; send(msg) }
+    PST[o][k]=on; pSave(); phone(); if(NT) applyNT(NT) }
+  function small(){ return FORM==='phone'||R.hasAttribute('data-sh') }   // a card of a phone's size
   // A rebuilt control keeps the keyboard focus: the focused element's data-fk names its replacement.
   function keepFocus(fn){ var a=document.activeElement, k=a&&a.getAttribute&&a.getAttribute('data-fk'); fn();
     if(k&&!document.body.contains(a)){ var e=document.querySelector('[data-fk="'+k+'"]'); if(e&&!e.disabled) e.focus({preventScroll:true}) } }
@@ -1024,7 +1143,7 @@
     for(var i=0;i<MH.length;i++) if(h===MH[i]||h.slice(-MH[i].length-1)==='.'+MH[i]) return 'm'; return 'l' }
   function goDraw(){ var k=linkKind($('q').value), g=$('go');
     g.className='go'+(k==='m'?' is-m':k==='l'?' is-l':''); $('gl').textContent=k==='m'?'Join':k==='l'?'Open':'Search'; g.setAttribute('aria-label',k==='m'?'Join meeting':k==='l'?'Open link':'Search');
-    $('q').placeholder=window.innerWidth<380?'Search or paste a link':'Search, or paste a meeting link' }
+    var fw=$('sf').clientWidth; $('q').placeholder=(window.innerWidth<380||(fw&&fw<340))?'Search or paste a link':'Search, or paste a meeting link' }
   $('q').addEventListener('input',goDraw); $('q').addEventListener('paste',function(){setTimeout(goDraw,0)});
 
   /* ---------- panels: one open at a time. Close button, a tap outside, Escape, and Android Back (the app sends {type:'back'}) ---------- */
@@ -1111,7 +1230,7 @@
     if(e.key==='Escape'&&openName){ e.preventDefault(); closePanel(); return }
     if(e.key==='Tab'&&openName){ var f=Array.prototype.filter.call($(PANELS[openName]).querySelectorAll('button:not([disabled]),input,a[href]'),function(x){ return x.offsetParent!==null }); if(!f.length) return; var a=f[0], z=f[f.length-1];
       if(e.shiftKey&&document.activeElement===a){ e.preventDefault(); z.focus() } else if(!e.shiftKey&&document.activeElement===z){ e.preventDefault(); a.focus() } }
-    if(e.key==='/'&&!openName&&document.activeElement.tagName!=='INPUT'){ e.preventDefault(); $('q').focus() } });
+    if(e.key==='/'&&!openName&&document.activeElement.tagName!=='INPUT'&&!noSearch()){ e.preventDefault(); $('q').focus() } });
   // The band below the first screen: every project in full, like a newsletter (art, name, tagline, description, highlights, note, every link).
   // The same list, the same rules: text only, and a link only when PJ_OK passes it.
   function story(p){ var a=el('article','story'+(p.accent==='coral'?' co':'')), art=el('div','sart'), tx=el('div','stx'); art.appendChild(artNode(p)); a.appendChild(art);
@@ -1184,7 +1303,7 @@
     rowEdges() }
   // The row scrolls sideways once it is wider than the page allows. data-more says which edge has more tiles (that edge fades); on a phone
   // data-fit marks a row of four or fewer, which then fills the width. A mouse wheel turns the row when the row can still turn.
-  function edge(t){ if(t.hidden){ return } var n=t.querySelectorAll('.tile').length-(FORM!=='phone'&&t.id==='meet'?1:0);
+  function edge(t){ if(t.hidden){ return } var n=t.querySelectorAll('.tile').length-((FORM!=='phone'||R.hasAttribute('data-ns'))&&t.id==='meet'?1:0);
     if(n<=4&&!t.querySelector('.empty')) t.setAttribute('data-fit',''); else t.removeAttribute('data-fit');   // first, so the widths measured next are the final ones
     var max=t.scrollWidth-t.clientWidth, x=Math.abs(t.scrollLeft), rtl=getComputedStyle(t).direction==='rtl', a=max>2&&x>2, z=max>2&&x<max-2, m=(a?(rtl?'r':'l'):'')+(z?(rtl?'l':'r'):''); m=m==='rl'?'lr':m; if(m) t.setAttribute('data-more',m); else t.removeAttribute('data-more') }
   function rowEdges(){ edge($('fav')); edge($('meet')) }
@@ -1220,22 +1339,24 @@
   /* ---------- widget shelf ---------- */
   function now(){ var d=new Date(); return [d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}), d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}), d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})] }
   function drawClock(){ var t=now(), d=(FORM==='phone'&&R.getAttribute('data-head')==='both'&&!R.hasAttribute('data-ph'))?t[2]:t[1];   // beside the logo on a phone: the short date
+    if(R.hasAttribute('data-sh')) d=t[2];   // in the band of a phone on its side too
     if(changed('ckt',t[0])) timeDraw(t[0]); if($('ck-d').textContent!==d) $('ck-d').textContent=d; handDraw() }
   // The analog face, in a 100 by 100 box centred on 0: hour ticks (long at 12, 3, 6, 9) or the twelve numbers, two hands. A circle is never mirrored.
   function dialFace(nums){ var s='', i, a; for(i=0;i<12;i++){ a=i*Math.PI/6
       if(nums) s+='<text'+(i%3===2?' class="q"':'')+' x="'+(37.5*Math.sin(a+Math.PI/6)).toFixed(2)+'" y="'+(-37.5*Math.cos(a+Math.PI/6)).toFixed(2)+'">'+(i+1)+'</text><path stroke-width="2.4" d="M0 -49V-48" transform="rotate('+i*30+')"/>'
       else s+='<path stroke-width="'+(i%3?2:3.6)+'" d="M0 -46V'+(i%3?-41:-36)+'" transform="rotate('+i*30+')"/>' }
-    return s+'<path class="hh" stroke-width="5.4" d="M0 4V-'+(nums?21:24)+'"/><path class="mh" stroke-width="3.2" d="M0 6V-'+(nums?31:39)+'"/><circle r="3.6" stroke="none"/>' }
-  function hands(svg,h,m){ svg.querySelector('.hh').setAttribute('transform','rotate('+((h%12)*30+m*.5)+')'); svg.querySelector('.mh').setAttribute('transform','rotate('+m*6+')') }
+    return s+'<path class="hh" stroke-width="5.4" d="M0 4V-'+(nums?21:24)+'"/><path class="mh" stroke-width="3.2" d="M0 6V-'+(nums?31:39)+'"/><circle r="3.6" stroke="none"/><path class="sh" stroke-width="1.5" d="M0 10V-'+(nums?33:41)+'"/><circle class="sh" r="1.7"/>' }
+  // The second hand is thin and in the accent colour; it steps once a second (clockRun), with no animation of its own.
+  function hands(svg,h,m,sec){ svg.querySelector('.hh').setAttribute('transform','rotate('+((h%12)*30+m*.5)+')'); svg.querySelector('.mh').setAttribute('transform','rotate('+m*6+')'); svg.querySelector('path.sh').setAttribute('transform','rotate('+(sec||0)*6+')') }
   function handDraw(){ var f=R.getAttribute('data-face'); if(f!=='analog'&&f!=='numbers') return; var svg=$('ck-a'), d=new Date();
-    if(changed('dial',f)){ svg.textContent=''; svg.appendChild(dialSvg('',f==='numbers')) } hands(svg,d.getHours(),d.getMinutes()) }
+    if(changed('dial',f)){ svg.textContent=''; svg.appendChild(dialSvg('',f==='numbers')) } hands(svg,d.getHours(),d.getMinutes(),d.getSeconds()) }
   function dialSvg(cls,nums){ return art('<svg class="'+cls+'" viewBox="-50 -50 100 100" direction="ltr" aria-hidden="true" focusable="false">'+dialFace(nums)+'</svg>') }
   function setFace(f){ if(f==='bold'||f==='analog'||f==='numbers') R.setAttribute('data-face',f); else R.removeAttribute('data-face') }
   var FACES={digital:'Digital',bold:'Bold',analog:'Analog',numbers:'Numbers'};
-  function facesDraw(st){ var box=$('faces'), head=st.head||'both'; $('faceblk').hidden=head!=='both'&&head!=='clock'
+  function facesDraw(st){ var box=$('faces'), head=st.head||'both'; $('faceblk').hidden=head!=='both'&&head!=='clock'&&!(PST.u.clock||PST.s.clock)
     if(!box.firstChild) Object.keys(FACES).forEach(function(k){ var x=el('button'), th=el('span','th'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k)
       if(k==='digital'||k==='bold'){ var g=el('span',k==='bold'?'dg bd':'dg','10:09'); g.dir='ltr'; th.appendChild(g) }
-      else { var s=dialSvg('dl',k==='numbers'); hands(s,10,9); th.appendChild(s) }
+      else { var s=dialSvg('dl',k==='numbers'); hands(s,10,9,36); th.appendChild(s) }
       th.firstChild.setAttribute('aria-hidden','true'); x.appendChild(th); x.appendChild(document.createTextNode(FACES[k])); if(k==='numbers') x.setAttribute('aria-label','Analog with numbers'); box.appendChild(x) })
     radios('faces','data-v',st.face||'digital',function(v){ send('face:'+v) }) }
   // every digit and colon in a box of its own width (tabular time); AM/PM small. A screen reader gets the time once, as plain text.
@@ -1267,7 +1388,7 @@
     var sig={shields:[vis,p.today,p.protected,days],turbo:[t.mode,t.pill,t.speedup,v.run],share:0,todo:0};
     keepFocus(function(){
       Object.keys(WN).forEach(function(k){ if(!on[k]){ if(WN[k].node.parentNode===sh) sh.removeChild(WN[k].node); delete WN[k] } });
-      list.forEach(function(k,i){ var s=FORM+JSON.stringify(sig[k]), cur=WN[k], w=cur&&cur.node;
+      list.forEach(function(k,i){ var s=FORM+(small()?'s':'')+JSON.stringify(sig[k]), cur=WN[k], w=cur&&cur.node;
         if(!cur||cur.sig!==s){ w=wBuild(k,n,v); if(!w) return; w.setAttribute('data-fk','wg'+k); if(cur&&cur.node.parentNode===sh) sh.replaceChild(w,cur.node); WN[k]={node:w,sig:s} }
         if(sh.children[i]!==w) sh.insertBefore(w,sh.children[i]||null) }) });
     todoFill(n); drawClock() }
@@ -1343,7 +1464,7 @@
   setInterval(todoTick,20000); document.addEventListener('visibilitychange',todoTick);
   function todoBuild(){ var w=el('div','wg plate w-todo'), o=el('button','open'), c=ckBtn(false); o.type='button'; o.setAttribute('data-fk','tdopen');
     var tt=el('span','tt'); tt.appendChild(el('span','nx')); tt.appendChild(el('span','du')); o.appendChild(wHead('todo','To-Do')); o.appendChild(tt); o.onclick=function(){ openPanel('todo') }; w.appendChild(o); c.setAttribute('data-fk','tdnext'); w.appendChild(c);
-    if(FORM==='phone'){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }
+    if(small()){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }
     else { var f=el('form','qa'), q=document.createElement('input'), a=icBtn('qb','plus','Add the task','tdqb'); a.type='submit'; q.type='text'; q.maxLength=200; q.autocomplete='off'; q.setAttribute('enterkeyhint','done'); q.setAttribute('aria-label','Add a task'); q.setAttribute('data-fk','tdq');
       var dd=icBtn('qd','due','Add a deadline','tdqd'); dd.setAttribute('aria-haspopup','dialog'); q.oninput=qaDraw;
       dd.onclick=function(){ askDue(QDUE,function(v){ QDUE=v; qaDraw() },function(){ return q }) };
@@ -1453,7 +1574,8 @@
     if(bg.kind==='GRADIENT'&&changed('gr',dark+'|'+bg.gradient)) keepFocus(function(){ gr.textContent=''; GRADS[dark?'d':'l'].forEach(function(cs,g){ var x=el('button'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('aria-checked',bg.gradient===g);
       x.setAttribute('data-fk','gr'+g); x.style.background='linear-gradient(135deg,'+cs[0]+','+cs[1]+')'; x.setAttribute('aria-label','Gradient '+(g+1)); x.onclick=function(){ send('bg:grad:'+g) }; gr.appendChild(x) }) });
     $('imgrow').hidden=bg.kind!=='IMAGE';
-    radios('headsel','data-v',st.head||'both',function(v){ send('head:'+v) });
+    radios('headsel','data-v',ORI?headNow():(st.head||'both'),headPick);
+    partsDraw(n);
     facesDraw(st);
     radios('laysel','data-v',st.layout||'centred',function(v){ send('layout:'+v) });
     radios('rowsel','data-v',rowNow(n),function(v){ if(v!=='fav'&&p.meetings===false) send('meetings:show'); send('row:'+v) });
@@ -1484,6 +1606,23 @@
         r.appendChild(up); r.appendChild(dn); r.appendChild(s); wl.appendChild(r) }) });
     if(MVFOCUS){ var f=document.querySelector('[data-fk="'+MVFOCUS[1]+MVFOCUS[0]+'"]'); if(f&&f.disabled) f=document.querySelector('[data-fk="'+(MVFOCUS[1]==='wu'?'wd':'wu')+MVFOCUS[0]+'"]'); if(f&&document.activeElement!==f&&openName==='cust') f.focus({preventScroll:true}); MVFOCUS=null } }
   var MVFOCUS=null;
+  // "Top of the page" on a phone is the logo and the clock of the way it is held now: on its side that is kept in the page (the page there
+  // starts without them); upright it is the browser's own setting, as on a tablet.
+  function headPick(v){ if(ORI==='s'){ PST.s.logo=v==='both'||v==='logo'; PST.s.clock=v==='both'||v==='clock'; pSave(); phone(); applyNT(NT); return }
+    if(ORI==='u'&&(typeof PST.u.logo==='boolean'||typeof PST.u.clock==='boolean')){ delete PST.u.logo; delete PST.u.clock; pSave(); phone(); applyNT(NT) }
+    send('head:'+v) }
+  // "On this phone": one switch for each part, for the phone upright and for the phone on its side. It opens on the way the phone is held now.
+  function partsDraw(n){ var show=!!ORI||Math.min(screen.width,screen.height)<600; $('phblk').hidden=!show; if(!show) return;
+    var o=PSEL||ORI||'u', st=PARTS.map(function(p){ return [pWant(o,p[0]),pHas(p[0])] });
+    radios('phsel','data-v',o,function(v){ PSEL=v; drawCustomize(NT) });
+    $('ph-reset').hidden=!(Object.keys(PST.u).length+Object.keys(PST.s).length);
+    if(changed('phlist',o+JSON.stringify(st))) keepFocus(function(){ var bl=$('phlist'); bl.textContent='';
+      PARTS.forEach(function(p,i){ var k=p[0], has=st[i][1], on=st[i][0]&&has, fixed=!has&&k!=='line'&&k!=='proj', r=el('div','rw'), t=el('div','t'), x=el('button','sw');
+        var why=k==='cards'?'Turn a widget on below first':k==='todo'?'Not kept in Guest or private tabs':'Not available here';
+        t.appendChild(el('b',null,p[1])); t.appendChild(el('small',null,fixed?why:p[2])); r.appendChild(t);
+        x.type='button'; x.appendChild(el('i')); x.setAttribute('role','switch'); x.setAttribute('aria-checked',on); x.setAttribute('aria-label',p[1]+', '+(o==='u'?'phone upright':'phone on its side')); x.setAttribute('data-fk','ph'+k); x.disabled=fixed;
+        x.onclick=function(){ pSet(o,k,!on) }; r.appendChild(x); bl.appendChild(r) }) }) }
+  $('ph-reset').onclick=function(){ PST={u:{},s:{}}; pSave(); phone(); if(NT) applyNT(NT); $('phsel').querySelector('.on').focus({preventScroll:true}) };
   // Tab layout (top strip, or a side bar on the left or right): drawn only from n.tabs, which the browser sends when it has that feature.
   // Without it, or when it says the choice is not available here, the whole block is hidden: never a dead control. The page only sends the choice.
   function tabsDraw(t){ var ok=!!t&&typeof t==='object'&&t.available!==false&&typeof t.position==='string'; $('tabsblk').hidden=!ok; if(!ok) return;
@@ -1502,7 +1641,7 @@
   [['styles','style:'],['bars','bar:'],['abars','abar:']].forEach(function(g){ Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){ x.onclick=function(){ send(g[1]+x.getAttribute('data-k')) } }) });
   $('pick').onclick=function(){ send('bg:image') }; $('reset').onclick=function(){ send('bg:reset') }; $('tidy').onclick=function(){ send('preset:balanced') };
   $('more-btn').onclick=function(){ var m=$('more'), open=m.hidden; m.hidden=!open; this.setAttribute('aria-expanded',open); if(open&&m.scrollIntoView) m.scrollIntoView({block:'nearest'}) };
-  $('cust').onclick=function(){ openPanel('cust') }; $('logo').onclick=function(){ openPanel('today') };
+  $('cust').onclick=function(){ PSEL=''; if(NT) drawCustomize(NT); openPanel('cust') }; $('logo').onclick=function(){ openPanel('today') };
   // More from Dynamic Mack: while the page scrolls it is the band below the first screen and the pill goes there; with scrolling off it opens the side panel
   $('proj').onclick=function(){ if(!toBand('b-proj')) openPanel('proj') };
   $('sc-meet').onclick=function(){ var n=NT||{}; if((n.privacy||{}).meetings===false) send('meetings:show'); if(rowNow(n)==='fav') send('row:both'); TABSEL='meet'; send('rowtab:meet'); closePanel(); if(NT) rowDraw(NT); $('tab-meet').focus({preventScroll:true}) };
@@ -1515,17 +1654,39 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
   // Phone, tablet portrait or tablet landscape (Touch chrome also marks :root.m). Under 600 dp wide is a phone. Otherwise the shape of the page
   // decides; a window 480 dp tall or less keeps the width rule and gets no tablet layout (data-lay), so a phone on its side is as before.
   // While a field has the caret and only the height shrinks, that is the soft keyboard: the layout does not change under the typing.
-  var LW=0, LH=0;
+  var LW=0, LH=0, NSW=0, NSH=0;
   function phone(){ var w=window.innerWidth, h=window.innerHeight, a=document.activeElement;
     R.classList.toggle('m',!!(NT&&NT.touch)||w<600);
     if(FORM&&w===LW&&h<LH&&a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)) return; LW=w; LH=h;
-    var f=w<600?'phone':(h>480?(w>h?'land':'tabp'):(w<1000?'tabp':'land')); if(f!==FORM){ FORM=f; R.setAttribute('data-form',f) }
-    var l=f==='phone'||h<=480?'':f==='land'?'a':'b'; if(l) R.setAttribute('data-lay',l); else R.removeAttribute('data-lay') }
+    // NT.big: the browser says this window is on a TV or monitor that MackDex put it on. Such a page gets the tablet / PC layout whatever
+    // its height (a 1080p screen at a phone's density is no taller than a phone), and never the short layout of a phone on its side.
+    var big=!!(NT&&NT.big===true)&&w>=600;
+    var f=w<600?'phone':(h>480?(w>h?'land':'tabp'):(w<1000?'tabp':'land')); if(big) f=w>h?'land':'tabp'; if(f!==FORM){ FORM=f; R.setAttribute('data-form',f) }
+    var l=f==='phone'||h<=480?'':f==='land'?'a':'b'; if(big) l=f==='land'?'a':'b'; if(l) R.setAttribute('data-lay',l); else R.removeAttribute('data-lay');
+    // A phone upright has the browser's address bar right above the page: the page's own search box is not shown there (data-ns).
+    // It stays hidden while only the height shrank at the same width (the keyboard, whatever has the focus). A phone on its side is short
+    // and wide: the one-screen layout (data-sh).
+    if(f==='phone'&&h>480){ NSW=w; NSH=h }
+    flag('data-sh',w>=600&&h<=400&&!big&&Math.min(screen.width,screen.height)<600); ORI=f==='phone'?'u':R.hasAttribute('data-sh')?'s':'';
+    flag('data-ns',f==='phone'&&!pWant('u','search')&&(h>480||(R.hasAttribute('data-ns')&&w===NSW&&h<NSH))); partsApply() }
+  // What is on the page for this way of holding the phone: data-head for the logo and the clock, data-off for every other part that is
+  // off. On a phone on its side also the shape of the band: data-sl (the switch, the row and the buttons are one line), data-eb (nothing in it).
+  function partsApply(){ var off=[], o=ORI; R.setAttribute('data-head',headNow());
+    if(o) PARTS.forEach(function(p){ var k=p[0]; if(k!=='logo'&&k!=='clock'&&!(pOn(o,k)&&(k!=='line'||lineAny(NT||{})))) off.push(k) });
+    if(o) R.setAttribute('data-off',off.join(' ')); else R.removeAttribute('data-off');
+    var bar=o!=='s'||headNow()!=='none'||off.indexOf('search')<0, row=off.indexOf('row')<0; flag('data-sl',!bar&&row); flag('data-eb',!bar&&!row) }
+  // A phone on its side: the room above the band (--top) that puts everything chosen in the middle of the screen, or at the top when it is
+  // taller than the screen. data-wr: the search box and the switch did not fit on one line, so the search box takes the next one.
+  function fitSide(){ flag('data-wr',false); if(!R.hasAttribute('data-sh')){ R.style.removeProperty('--top'); return }
+    R.style.setProperty('--top','10px'); var a=$('sf').getBoundingClientRect(), t=$('tabs').getBoundingClientRect(); if(a.height&&t.height&&t.top>=a.bottom-1) flag('data-wr',true);
+    var st=$('stage'), y=st.getBoundingClientRect().top, low=0; ['head','sf','tabs','meet','fav','line','shelf'].forEach(function(id){ var r=$(id).getBoundingClientRect(); if(r.height) low=Math.max(low,r.bottom-y) });
+    R.style.setProperty('--top',Math.max(10,Math.floor((window.innerHeight-parseFloat(getComputedStyle(st).paddingBottom)-Math.max(low-10,52))/2))+'px') }
+  function flag(k,on){ if(on) R.setAttribute(k,''); else R.removeAttribute(k) }
   // Phone clock hero: kept only while the search box, the row, the cards and the status line all end above the pills; else one step tighter,
   // else the phone layout as it was. Left alone while the keyboard has made the page shorter.
   function fitPhone(){ if(FORM!=='phone'||LH<=480){ R.removeAttribute('data-ph'); return } if(window.innerHeight<LH) return;
     var steps=['b','t'];
-    for(var i=0;i<steps.length;i++){ R.setAttribute('data-ph',steps[i]); var low=0;
+    for(var i=0;i<steps.length;i++){ R.setAttribute('data-ph',steps[i]); flag('data-nh',getComputedStyle($('head')).display==='none'); var low=0;   // nothing at the top: the rest moves up
       ['sf','rowwrap','shelf','line'].forEach(function(id){ var r=$(id).getBoundingClientRect(); if(r.height) low=Math.max(low,r.bottom+(window.scrollY||0)) });
       if(low<=$('cust').getBoundingClientRect().top) return }
     R.removeAttribute('data-ph') }
@@ -1538,21 +1699,26 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
     if(!n) return; NT=n; if(n.meetHosts&&n.meetHosts.length) MH=n.meetHosts;
     var dark=!!(n.palette&&n.palette.dark); R.classList.toggle('dk',dark);
     if(n.icons){ for(var k in n.icons) ICONS[k]=n.icons[k] } if(n.favorites) FAVS=n.favorites;
-    phone(); tint(n.palette); R.setAttribute('data-head',(n.start||{}).head||'both'); R.setAttribute('data-layout',(n.start||{}).layout==='two'?'two':'centred'); setFace((n.start||{}).face);
+    phone(); tint(n.palette); R.setAttribute('data-layout',(n.start||{}).layout==='two'?'two':'centred'); setFace((n.start||{}).face);
     // what the next load paints first, before its state arrives: the same wallpaper and top (the picture itself is too large to keep here)
     var seen=drawWall(n.bg||{kind:'CLEAN'},dark); seen.head=(n.start||{}).head||'both'; seen.face=(n.start||{}).face||'digital'; if(changed('seen',JSON.stringify(seen))){ try{ localStorage.setItem('mdxwall',SIG.seen) }catch(x){} }
     chipsDraw(n.chips); myApply(n.my); privacy(n.privacy); turbo(n.turbo,n.hero); projects(n.projects); projectsDraw(n.projectList);
-    favDraw(); rowDraw(n); drawLine(n); drawShelf(n); bandsDraw(n); todoDraw(n); fitPhone(); rowEdges(); drawClock(); drawCustomize(n); goDraw(); onScroll();
+    favDraw(); rowDraw(n); drawLine(n); drawShelf(n); bandsDraw(n); todoDraw(n); fitPhone(); fitSide(); rowEdges(); clockRun(); drawCustomize(n); goDraw(); onScroll();
     if(FIRST){ FIRST=false; R.classList.remove('boot'); var r=''; try{ r=sessionStorage.getItem('mdxpanel')||'' }catch(x){}
       if(PANELS[r]) openPanel(r,null,true);   // the page was reloaded (a theme change) with a panel open: it stays open
       // A hardware keyboard: the caret goes to the search box when the page itself has the focus. On touch nothing is focused, so the soft keyboard never pops up.
       else if(n.kbd&&document.hasFocus()&&(!document.activeElement||document.activeElement===document.body)) $('q').focus({preventScroll:true}) } }
 
   /* ---------- start: nothing but the wallpaper until the first state arrives ---------- */
-  R.classList.add('boot'); phone(); goDraw(); send('panel:closed');
+  R.classList.add('boot'); send('panel:closed');
   (function(){ var c=null, dark=R.classList.contains('dk'); try{ c=JSON.parse(localStorage.getItem('mdxwall')) }catch(x){}
-    if(c&&c.dark===dark){ R.setAttribute('data-head',c.head||'both'); setFace(c.face); drawWall(c,dark) } else R.setAttribute('data-head','both') })();
-  setInterval(drawClock,5000); document.addEventListener('visibilitychange',drawClock);
+    if(c&&c.dark===dark){ NHEAD=c.head||'both'; setFace(c.face); drawWall(c,dark) } })();
+  phone(); fitSide(); goDraw();
+  // One timer for the clock: every five seconds, and every second only while an analog face with its second hand is drawn and the page is seen.
+  var CKT=0;
+  function clockRun(){ clearTimeout(CKT); var f=R.getAttribute('data-face'), h=R.getAttribute('data-head'), s=(f==='analog'||f==='numbers')&&(h==='both'||h==='clock')&&!document.hidden;
+    if(s&&new Date().getSeconds()%5) handDraw(); else drawClock(); CKT=setTimeout(clockRun,s?1005-Date.now()%1000:5000) }
+  clockRun(); document.addEventListener('visibilitychange',clockRun);
   if (b) {
     $('eng').onclick=function(){ send('engine') };
     b.onmessage = function(ev){
@@ -1569,7 +1735,8 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
       } else if (m.type === 'dl') { dlDraw(m.downloads);
       } else if (m.type === 'back' && TodoDue.back()) { if(openName) send('panel:open');   // the deadline picker closes first; the panel under it keeps Back
       } else if (m.type === 'back') { closePanel();
-      } else if (m.type === 'paste') { if(m.text){ $('q').value=String(m.text).trim().slice(0,2000); goDraw() } $('q').focus();
+      } else if (m.type === 'paste') { if(noSearch()) return;   // no search box in the page (a phone upright, unless the user chose one): nothing to fill
+        if(m.text){ $('q').value=String(m.text).trim().slice(0,2000); goDraw() } $('q').focus();
       }
     };
     send('status');

@@ -39,6 +39,8 @@ class MobileMenuSheet(
     private fun openDownloadsFlyout() { openDownloads?.invoke() ?: shell().showPanel("downloads") }
     /** The Help row under the tiles: the same Help sheet as the desktop menu (setup guide, keyboard shortcuts, what is new). Set by the chrome. */
     var openHelp: (() -> Unit)? = null
+    /** Private-tab actions, shown while a private page is in front. */
+    var privateRows: () -> List<PrivateMenuRow> = { emptyList() }
     /** Space kept free under the sheet (the MackDex dock). */
     var extraBottomPx = 0
 
@@ -53,6 +55,8 @@ class MobileMenuSheet(
         sheet.addView(handle(d, sheet), LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
         sheet.addView(utilityRow(d), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         sheet.addView(divider())
+        if (privateRows().isNotEmpty()) sheet.addView(kit.section("Private tabs").apply { setPadding(dp(4), dp(4), dp(4), dp(8)); isAccessibilityHeading = true })
+        privateRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }) }
         MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
         sheet.addView(divider())
         sheet.addView(controls(d))

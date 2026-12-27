@@ -360,15 +360,18 @@ class TabPanelView(
 
     // ---- drawing the live state ----
 
+    /** When set, only these tabs are listed (the phone grid's private view), whatever the workspace. */
+    var only: ((EngineTab) -> Boolean)? = null
+
     /** Brings the panel in line with the tabs model. Cheap when little changed; skipped while the panel is not shown. */
     fun render() {
         if (!root.isVisible) return
         val touch = host.touchInput
         if (compact && (query.isNotEmpty() || searchAsked)) { searchAsked = false; query = ""; searchEdit.setText("") } // the rail has no field: a filter must not hide tabs there
-        val vis = model.visible()
+        val vis = only?.let { model.tabs.filter(it) } ?: model.visible()
         val cur = model.current
         entries = TabPanelList.build(vis.map { it.id }, model.pinned, { model.groups.groupOf(it) }, { model.groups.get(it)?.collapsed == true }, cur?.id, query) { id ->
-            model.byId(id)?.let { TabListFilter.matches(chips.tabTitle(it), it.url, query) } == true
+            model.byId(id)?.let { TabListFilter.matches(chips.tabTitle(it), chips.shownUrl(it), query) } == true
         }
         applyChrome(touch)
         setTextIfChanged(wsText, model.activeWorkspace ?: "All tabs")
@@ -531,8 +534,8 @@ class TabPanelView(
 
         /** [soundMark]: show playing or muted as a dot on the icon's corner (rail rows and tiles, which have no room for the speaker). */
         fun bind(tab: EngineTab, loading: Boolean, soundMark: Boolean) {
-            val bmp = tab.favicon
-            val start = tab.url == UrlPolicy.BLANK
+            val bmp = chips.shownFavicon(tab)
+            val start = chips.shownUrl(tab) == UrlPolicy.BLANK
             spinner.isVisible = loading
             if (loading) spinner.indeterminateTintList = ColorStateList.valueOf(kit.accent)
             icon.isVisible = !loading && (bmp != null || start); letter.isVisible = !loading && bmp == null && !start
@@ -541,7 +544,7 @@ class TabPanelView(
                 // The Start Page is Mack's own page: it carries the real Mack logo (transparent background), never a drawn letter.
                 start -> { icon.setImageResource(R.drawable.brand_logo_clear); icon.clipToOutline = false }
                 else -> {
-                    val h = ShieldsRequestFilter.hostOf(tab.url) ?: ""
+                    val h = ShieldsRequestFilter.hostOf(chips.shownUrl(tab)) ?: ""
                     letter.text = h.removePrefix("www.").take(1).uppercase().ifEmpty { "?" }
                     letter.background = GradientDrawable().apply { cornerRadius = size * 0.28f; setColor(chips.iconColor(h)) }
                 }
@@ -556,7 +559,7 @@ class TabPanelView(
     /** Everything a row or tile says about its tab, for TalkBack: "Title, site, selected, playing sound, sleeping, in group Research". */
     private fun describe(tab: EngineTab, selected: Boolean, pinned: Boolean, groupName: String?): String = buildList {
         add((if (pinned) "Pinned tab: " else "") + chips.tabTitle(tab))
-        ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.takeIf { it.isNotEmpty() && !chips.tabTitle(tab).contains(it, true) }?.let { add(it) }
+        ShieldsRequestFilter.hostOf(chips.shownUrl(tab))?.removePrefix("www.")?.takeIf { it.isNotEmpty() && !chips.tabTitle(tab).contains(it, true) }?.let { add(it) }
         if (selected) add("selected")
         if (tab.progress in 1..99) add("loading")
         if (tab.isMuted) add("muted") else if (tab.isAudible) add("playing sound")
@@ -606,7 +609,7 @@ class TabPanelView(
         private val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(site) }
         private val audio = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; setOnClickListener { model.byId(tabId)?.let { actions.toggleMute(it) } } }
         private val moon = ImageView(context).apply { contentDescription = "Sleeping" }
-        private val glasses = ImageView(context).apply { contentDescription = "Private" }
+        private val glasses = ImageView(context).apply { contentDescription = "Private tab" }
         private val close = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = false; contentDescription = "Close tab"
             setOnClickListener { model.byId(tabId)?.let { closeTab(it) } }
@@ -648,7 +651,7 @@ class TabPanelView(
             val g = model.groups.get(groupId)
             val loading = isLoading(tab)
             val now = listOf(chips.tabTitle(tab), System.identityHashCode(tab.favicon), tab.url == UrlPolicy.BLANK, sel, tab === model.current, tab.isAudible, tab.isMuted, tab.isSleeping, tab.isPrivate, loading,
-                g?.name, g?.let { model.groups.color(it) }, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(tab.url))
+                g?.name, g?.let { model.groups.color(it) }, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(chips.shownUrl(tab)), only == null)
             if (now == sig) return
             sig = now; selected = sel; closable = !model.isPinned(tab)
             val k = kit; val s = style
@@ -660,7 +663,7 @@ class TabPanelView(
             box.bind(tab, loading, soundMark = compact)
             setTextIfChanged(title, chips.tabTitle(tab)); texts.isVisible = !compact
             title.setTextColor(if (sel) s.tabText else s.tabTextDim); title.alpha = if (tab.isSleeping) .55f else 1f
-            val siteName = if (!phone) null else if (tab.url == UrlPolicy.BLANK) "Start Page" else ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
+            val siteName = if (!phone) null else if (chips.shownUrl(tab) == UrlPolicy.BLANK) "Start Page" else ShieldsRequestFilter.hostOf(chips.shownUrl(tab))?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
             site.isVisible = siteName != null
             if (siteName != null) { setTextIfChanged(site, siteName); site.setTextColor(k.faint); site.alpha = title.alpha }
             val sound = !compact && (tab.isMuted || tab.isAudible)
@@ -672,7 +675,7 @@ class TabPanelView(
                 (audio.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 40 else 28); audio.layoutParams = lp }
             }
             moon.isVisible = !compact && tab.isSleeping; if (moon.isVisible) moon.setImageDrawable(Icons.get("moon", k.mute))
-            glasses.isVisible = !compact && tab.isPrivate; if (glasses.isVisible) glasses.setImageDrawable(Icons.get("private", k.mute))
+            glasses.isVisible = !compact && tab.isPrivate && only == null; if (glasses.isVisible) glasses.setImageDrawable(Icons.get("private", k.accent)) // in the private-only list every row is one
             close.setImageDrawable(Icons.get("close", k.mute)); close.background = s.sideControl(close, 14f)
             (close.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 48 else 32); close.layoutParams = lp }
             val pad = dp(if (touch) 16 else 9); close.setPadding(pad, 0, pad, 0)
@@ -698,7 +701,7 @@ class TabPanelView(
             index = position
             val sel = tab === model.current || tab === model.split
             val loading = isLoading(tab)
-            val now = listOf(chips.tabTitle(tab), System.identityHashCode(tab.favicon), tab.url == UrlPolicy.BLANK, sel, tab.isAudible, tab.isMuted, tab.isSleeping, tab.isPrivate, loading, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(tab.url))
+            val now = listOf(chips.tabTitle(tab), System.identityHashCode(tab.favicon), tab.url == UrlPolicy.BLANK, sel, tab.isAudible, tab.isMuted, tab.isSleeping, tab.isPrivate, loading, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(chips.shownUrl(tab)))
             if (now == sig) return
             sig = now; selected = sel
             view.background = style.sideTile(view, sel); view.isSelected = sel

@@ -40,9 +40,12 @@ import kotlin.math.abs
  *   field under the list, swipe a row away to close it (with the same Undo), long-press and drag to reorder. It follows every tab change
  *   live without rebuilding, so the scroll position stays.
  *
- * Cards: two-column cards with a favicon, title, pin/mute badge and a 44 dp close button over a live thumbnail
+ * Cards: two-column cards with a favicon, title, pin/mute badge and a 48 dp close button over a live thumbnail
  * (a branded placeholder for the Start Page and `mack://` tabs), a Tabs / Groups / Guest pill strip, swipe a card away to close it
  * with an Undo snackbar, and a thumb-reach bottom bar (Close all, Group, + New tab, Done). Touch chrome only; [TabSwitcher] hosts it.
+ *
+ * The private area ([PrivateUi]) has a header, its own actions, as many card columns as fit and an empty state. On a phone on its side
+ * the header is left out, the state moves into the view row and, in Cards, the actions scroll with the cards.
  */
 class MobileTabGrid(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val chips: TabChips, private val thumbs: Thumbnails,
@@ -54,6 +57,17 @@ class MobileTabGrid(
     private fun dp(v: Int) = context.dpPx(v)
 
     private var mode = GridMode.TABS
+    /** Shared with the large-screen grid ([TabSwitcher]). */
+    var private = PrivateView()
+    /** The private area: only the private tabs, with their own actions. */
+    private var privateOnly: Boolean get() = private.shown; set(v) { private.shown = v }
+    /** Above the view row: the private area's header and actions (upright windows). */
+    private val privateHead = cappedScroll()
+    /** Under the view row: the actions of the list on a phone on its side, where there is no room for the header. */
+    private val privateBar = cappedScroll()
+    private val chipSlot = FrameLayout(context)
+    /** How many private tabs the private area was last drawn with. */
+    private var shownPrivate = 0
     private val listView: Boolean get() = prefs.phoneTabView == PhoneTabView.LIST
     /** The same list the side panel shows. A phone is always touched: 48 dp targets and a close button on every row. */
     private val tabList = TabPanelView(context, theme, model, chips, actions, object : TabPanelHost {
@@ -62,11 +76,12 @@ class MobileTabGrid(
         override fun openFloating(focusSearch: Boolean) {}
         override fun handlePressed(floating: Boolean) {}
     }, floating = false, phone = true, toast = { signals.toast(it) }).also { it.closeTab = { tab -> closeWithUndo(tab) } }
-    private val countLabel = TextView(context).apply { textSize = 13f; maxLines = 1; fontFeatureSettings = "tnum"; gravity = Gravity.CENTER_VERTICAL }
+    private val countLabel = TextView(context).apply { textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum"; gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48) }
     private val viewSwitch = LinearLayout(context)
     private val viewRow = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), 0, dp(12), dp(4))
-        addView(countLabel, LayoutParams(0, dp(40), 1f))
+        addView(countLabel, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        addView(chipSlot, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         addView(viewSwitch, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
     private val pills = LinearLayout(context).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(6)) }
@@ -81,7 +96,9 @@ class MobileTabGrid(
         isVisible = false
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         col.addView(pills, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        col.addView(privateHead, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         col.addView(viewRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        col.addView(privateBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         col.addView(FrameLayout(context).apply {
             addView(scroll, FrameLayout.LayoutParams(-1, -1))
             // On a tablet held upright the list does not stretch across 800 dp: it is a centred column (see [fitList]).
@@ -95,7 +112,7 @@ class MobileTabGrid(
         // keep the bottom bar clear of the navigation bar / gesture area
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             sysBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).bottom
-            padActionBar(); insets
+            padActionBar(); if (isVisible) post { fit() }; insets
         }
     }
     private var sysBottom = 0
@@ -111,12 +128,52 @@ class MobileTabGrid(
         if (session.profiles.isGuest) mode = GridMode.GUEST else if (mode == GridMode.GUEST) mode = GridMode.TABS
         // The list shows groups as sections of its own, so the Groups pill has nothing to add there.
         if (listView && mode == GridMode.GROUPS) mode = GridMode.TABS
+        tabList.only = if (privateOnly) ({ t: EngineTab -> t.isPrivate }) else null
         view.setBackgroundColor(kit.surfaceCanvas)
-        renderPills(); renderViewRow()
-        scroll.isVisible = !listView; tabList.root.isVisible = listView
-        if (listView) { body.removeAllViews(); tabList.render() } else renderBody()
+        renderPills(); pills.isVisible = !privateOnly; renderViewRow()
+        shownPrivate = model.tabs.count { it.isPrivate }
+        // An empty private area says so in both views, in place of a blank list.
+        val list = listView && !(privateOnly && shownPrivate == 0)
+        scroll.isVisible = !list; tabList.root.isVisible = list
+        if (list) { body.removeAllViews(); tabList.render() } else renderBody()
+        renderPrivate()
         renderBottom(); fit()
     }
+
+    private fun short(ui: PrivateUi) = ui.size == PrivateUi.Size.SHORT
+
+    /** The header and actions that stay in sight; see [renderBody] for a phone on its side in Cards. */
+    private fun renderPrivate() {
+        privateHead.removeAllViews(); privateBar.removeAllViews(); chipSlot.removeAllViews()
+        if (!privateOnly) return
+        val ui = PrivateUi(context, theme.kit)
+        if (!short(ui)) {
+            val block = privateBlock(ui, header = true)
+            privateHead.addView(if (ui.size == PrivateUi.Size.COMPACT) block.apply { setPadding(ui.gap, ui.gap, ui.gap, 0) } else ui.column(block, LIST_MAX_DP))
+            return
+        }
+        private.area?.let { chipSlot.addView(ui.statusChip(ui.statusOf(it.on, it.locked)), FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = ui.gap }) }
+        // In Cards (and the empty state) the actions are part of the scrolling body, so the cards keep the height.
+        if (tabList.root.isVisible) privateBar.addView(privateBlock(ui, header = false))
+    }
+
+    private fun privateBlock(ui: PrivateUi, header: Boolean) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        val area = private.area
+        val n = model.tabs.count { it.isPrivate }
+        if (header) addView(ui.header("Private tabs", if (n == 0) "No private tabs" else privateCount(n), area?.let { ui.statusOf(it.on, it.locked) }))
+        if (area == null) return@apply
+        if (!area.on) addView(kit.text("Set a passcode to hide these tabs when you leave Mack.", 12.5f, kit.mute).apply { setPadding(ui.gap, 0, ui.gap, ui.dp(2)) })
+        addView(privateActions(context, kit, area, n) { if (view.isVisible) render() })
+    }
+
+    private fun privateCount(n: Int) = "$n private " + (if (n == 1) "tab" else "tabs")
+
+    /** Scrolls instead of pushing the tabs off the screen when the text is large. */
+    private fun cappedScroll(): ScrollView = object : ScrollView(context) {
+        override fun onMeasure(w: Int, h: Int) =
+            super.onMeasure(w, MeasureSpec.makeMeasureSpec(dp(resources.configuration.screenHeightDp * 2 / 5), MeasureSpec.AT_MOST))
+    }.apply { isVerticalScrollBarEnabled = false }
 
     /**
      * The tabs changed while the switcher is open (a title, an icon, sound, a tab opened or closed by a page). The list follows at once,
@@ -124,12 +181,14 @@ class MobileTabGrid(
      */
     fun tabsChanged() {
         if (!view.isVisible) return
+        // The header's count, "Close all" and the empty state follow the number of private tabs.
+        if (privateOnly && model.tabs.count { it.isPrivate } != shownPrivate) { render(); return }
         setCount()
         if (listView) tabList.render()
     }
 
     /** The switcher closed: a filter or a half-finished drag must not be waiting the next time it opens. */
-    fun closed() { tabList.cancelDrag(); tabList.reset() }
+    fun closed() { privateOnly = false; tabList.only = null; tabList.cancelDrag(); tabList.reset() }
 
     /** One tab started or finished loading. */
     fun tabChanged(tab: EngineTab) { if (view.isVisible && listView) tabList.renderTab(tab) }
@@ -138,26 +197,31 @@ class MobileTabGrid(
     fun onEscape(): Boolean = view.isVisible && listView && (tabList.cancelDrag() || tabList.onEscape())
 
     private fun setCount() {
-        val s = TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)
+        val n = model.tabs.count { it.isPrivate }
+        val s = if (privateOnly) privateCount(n) else TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)
         if (countLabel.text.toString() != s) countLabel.text = s
         countLabel.setTextColor(if (TabLimit.allows(null, model.size)) kit.mute else kit.warn)
+        // The private area's header already says how many: the count stays only where there is no header, and an empty area has no view to choose.
+        countLabel.visibility = if (privateOnly && (n == 0 || !short(PrivateUi(context, theme.kit)))) View.INVISIBLE else View.VISIBLE
+        viewSwitch.visibility = if (privateOnly && n == 0) View.INVISIBLE else View.VISIBLE
     }
 
     /** The count ("7 of 12 tabs") and the Cards | List choice. */
     private fun renderViewRow() {
         setCount()
         viewSwitch.removeAllViews()
-        viewSwitch.background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(kit.surfacePill) }
+        viewSwitch.background = GradientDrawable().apply { cornerRadius = dp(27).toFloat(); setColor(kit.surfacePill) }
         viewSwitch.setPadding(dp(3), dp(3), dp(3), dp(3))
         PhoneTabView.entries.forEach { v ->
             val sel = v == prefs.phoneTabView
             viewSwitch.addView(TextView(context).apply {
                 text = v.label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; setPadding(dp(16), 0, dp(16), 0)
                 setTextColor(if (sel) kit.ink else kit.mute); if (sel) setTypeface(typeface, android.graphics.Typeface.BOLD)
-                background = if (sel) GradientDrawable().apply { cornerRadius = dp(17).toFloat(); setColor(kit.surfaceCard); setStroke(dp(1), kit.line) } else null
+                background = if (sel) GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.surfaceCard); setStroke(dp(1), kit.line) } else null
                 contentDescription = "Show tabs as ${v.label.lowercase()}"; isSelected = sel; isClickable = true; isFocusable = true
+                minHeight = dp(48); minimumHeight = dp(48); minWidth = dp(48)
                 setOnClickListener { if (prefs.phoneTabView != v) { prefs.phoneTabView = v; render() } }
-            }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(42)))
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
     }
 
@@ -170,8 +234,14 @@ class MobileTabGrid(
         if (w <= 0 || h <= 0) return
         (tabList.root.layoutParams as FrameLayout.LayoutParams).let { lp -> val want = if (w > dp(LIST_MAX_DP)) dp(LIST_MAX_DP) else FrameLayout.LayoutParams.MATCH_PARENT; if (lp.width != want) { lp.width = want; tabList.root.layoutParams = lp } }
         val tight = listView && h < dp(TIGHT_DP)
-        if (pills.isVisible == tight) pills.isVisible = !tight
-        if (actionBar.isVisible == tight) actionBar.isVisible = !tight
+        val showPills = !tight && !privateOnly
+        if (pills.isVisible != showPills) pills.isVisible = showPills
+        // A phone on its side is short without any keyboard: the private area keeps "All tabs" and "Done" until one is really up.
+        val keyboard = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        val hideBar = tight && (!privateOnly || keyboard)
+        if (actionBar.isVisible == hideBar) actionBar.isVisible = !hideBar
+        val showPrivate = !(tight && keyboard)
+        if (privateHead.isVisible != showPrivate) { privateHead.isVisible = showPrivate; privateBar.isVisible = showPrivate }
     }
 
     private fun renderPills() {
@@ -181,11 +251,11 @@ class MobileTabGrid(
             val sel = m == mode
             val label = if (m == GridMode.TABS) "Tabs (${model.visible().size})" else m.label
             track.addView(TextView(context).apply {
-                text = label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; contentDescription = label
+                text = label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; contentDescription = label; minHeight = dp(44)
                 setTextColor(if (sel) kit.ink else kit.mute); if (sel) setTypeface(typeface, android.graphics.Typeface.BOLD)
-                background = if (sel) GradientDrawable().apply { cornerRadius = dp(19).toFloat(); setColor(kit.surfaceCard); setStroke(dp(1), kit.line) } else null
+                background = if (sel) GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(kit.surfaceCard); setStroke(dp(1), kit.line) } else null
                 setOnClickListener { pick(m) }
-            }, LayoutParams(0, dp(38), 1f))
+            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         }
         pills.addView(track, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
@@ -204,6 +274,16 @@ class MobileTabGrid(
 
     private fun renderBody() {
         body.removeAllViews()
+        if (privateOnly) {
+            val ui = PrivateUi(context, theme.kit)
+            val mine = model.tabs.filter { it.isPrivate }
+            if (short(ui)) body.addView(privateBlock(ui, header = false))
+            body.addView(
+                if (mine.isEmpty()) ui.emptyState("No private tabs", "Private tabs leave no history on this device.",
+                    ui.button("+ Private tab", null, PrivateUi.Tone.PRIMARY) { if (actions.open(null, private = true) != null) done() })
+                else grid(mine))
+            return
+        }
         val list = model.visible()
         if (mode == GridMode.GROUPS) {
             val groups = model.groups.all()
@@ -235,63 +315,81 @@ class MobileTabGrid(
 
     private fun grid(list: List<EngineTab>): View {
         val avail = (view.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) - dp(20)
-        val cardW = (avail - dp(8) * 2 * COLS) / COLS
-        val g = GridLayout(context).apply { columnCount = COLS }
+        val cols = if (privateOnly) PrivateUi(context, theme.kit).columns(avail) else COLS
+        val cardW = (avail - dp(8) * 2 * cols) / cols
+        val g = GridLayout(context).apply { columnCount = cols }
         list.forEach { tab -> g.addView(card(tab, cardW), GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(8), dp(8), dp(8), dp(4)) }) }
         return g
     }
 
     private fun card(tab: EngineTab, cardW: Int): View {
         val sel = tab === model.current; val priv = tab.isPrivate; val pinned = model.isPinned(tab)
-        val surface = if (priv) style.privateStripBg else kit.surfaceCard
-        val ink = if (priv) style.privateTabText else kit.ink
+        val ui = PrivateUi(context, theme.kit)
+        val muteInk = if (priv) ui.onSurfaceMute else kit.mute
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(2), dp(6), dp(8))
-            background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(surface); setStroke(if (sel) dp(2) else 1, if (sel) kit.accent else kit.line) }
-            elevation = dp(if (sel) 3 else 1).toFloat()
+            if (priv) {
+                background = ui.cardBackground(sel)
+                contentDescription = "Private tab, " + chips.tabTitle(tab) + (if (sel) ", selected" else "") + (if (tab.isSleeping) ", sleeping" else "") +
+                    (if (tab.isMuted) ", muted" else if (tab.isAudible) ", playing sound" else "") + (if (pinned) ", pinned" else "")
+                isSelected = sel
+            } else {
+                background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(kit.surfaceCard); setStroke(if (sel) dp(2) else 1, if (sel) kit.accent else kit.line) }
+                elevation = dp(if (sel) 3 else 1).toFloat()
+            }
+            isFocusable = true
             setOnClickListener { actions.select(tab); done() }
         }
-        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0) }
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0); minimumHeight = dp(48) }
         head.addView(chips.faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(6) })
-        head.addView(TextView(context).apply { text = chips.tabLabel(tab); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 12.5f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(ink) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        if (pinned) head.addView(TextView(context).apply { text = "\uD83D\uDCCC"; textSize = 12f; contentDescription = "Pinned" }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(18)))
-        if (tab.isMuted) head.addView(kit.icon("mute", kit.mute, 14).apply { contentDescription = "Muted" }, LayoutParams(dp(18), dp(18)))
+        head.addView(TextView(context).apply { text = if (priv) chips.tabTitle(tab) else chips.tabLabel(tab); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 12.5f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(if (priv) ui.onSurface else kit.ink) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        fun badge(icon: String, label: String) = head.addView(kit.icon(icon, muteInk, 14).apply { contentDescription = label }, LayoutParams(dp(18), dp(18)))
+        if (pinned) badge("pin", "Pinned")
+        if (tab.isMuted) badge("mute", "Muted") else if (priv && tab.isAudible) badge("volume", "Playing sound")
+        if (priv && tab.isSleeping) badge("moon", "Sleeping")
         head.addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab"; setPadding(dp(14), dp(14), dp(14), dp(14)); setColorFilter(if (priv) style.privateTabText else kit.mute)
+            setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab"; setPadding(dp(16), dp(16), dp(16), dp(16)); setColorFilter(muteInk)
             setOnClickListener { closeWithUndo(tab) }
-        }, LayoutParams(dp(44), dp(44)))
-        card.addView(head, LayoutParams(-1, dp(44)))
-        card.addView(preview(tab, priv), LayoutParams(-1, (cardW * 1.0f).toInt().coerceAtMost(dp(230))))
+        }, LayoutParams(dp(48), dp(48)))
+        card.addView(head, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
+        // A phone on its side: the private cards are wider than tall, so more than one row can be seen.
+        val previewH = if (privateOnly && short(ui)) (cardW * .62f).toInt().coerceAtMost(dp(130)) else cardW.coerceAtMost(dp(230))
+        card.addView(preview(tab, priv), LayoutParams(-1, previewH))
         attachSwipe(card, tab, cardW, pinned)
         return card
     }
 
     /** The same emblem the card header shows for the page (its favicon), so the preview and the header never disagree. */
-    private fun internalEmblem(tab: EngineTab): View {
+    private fun internalEmblem(tab: EngineTab, color: Int): View {
         tab.favicon?.let { bmp -> return ImageView(context).apply { setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_CENTER } }
         val name = when (io.github.mackweb.browser.engine.InternalPage.parse(tab.url)) {
             io.github.mackweb.browser.engine.InternalPage.ABOUT -> "heart"; io.github.mackweb.browser.engine.InternalPage.SETTINGS -> "settings"
             io.github.mackweb.browser.engine.InternalPage.DOWNLOADS -> "download"; io.github.mackweb.browser.engine.InternalPage.HISTORY -> "history"
             else -> "star"
         }
-        return kit.icon(name, kit.accent, 40)
+        return kit.icon(name, color, 40)
     }
 
     private fun preview(tab: EngineTab, priv: Boolean): View {
-        val thumb = thumbs.thumbFor(tab)
+        // A locked tab shows nothing of its page: no picture, icon, title or site.
+        val locked = chips.hidden(tab)
+        val thumb = if (locked) null else thumbs.thumbFor(tab)
         val holder = FrameLayout(context).apply {
             outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(10).toFloat()) } }; clipToOutline = true
         }
         if (thumb != null) {
             holder.addView(ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageBitmap(thumb); if (tab.isSleeping) alpha = .55f }, FrameLayout.LayoutParams(-1, -1))
         } else {
-            val internal = MapPages.isInternal(tab.url)
+            val internal = !locked && MapPages.isInternal(tab.url)
+            val ui = PrivateUi(context, theme.kit)
+            val accent = if (priv) ui.surfaceAccent else kit.accent
             holder.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf((kit.accent and 0x00FFFFFF) or 0x55000000, if (priv) style.privateStripBg else kit.surfacePill))
             holder.addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                if (internal) addView(internalEmblem(tab), LayoutParams(dp(52), dp(52)))
-                else addView(TextView(context).apply { text = if (internal) "\u2726" else (ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"); textSize = 34f; setTextColor(kit.accent); gravity = Gravity.CENTER })
-                addView(kit.text(if (tab.isSleeping) "Sleeping" else if (internal) tab.title.ifBlank { "Mack" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
+                if (internal) addView(internalEmblem(tab, accent), LayoutParams(dp(52), dp(52)))
+                else if (locked) addView(kit.icon("lock", accent, 34), LayoutParams(dp(34), dp(34)))
+                else addView(TextView(context).apply { text = ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"; textSize = 34f; setTextColor(accent); gravity = Gravity.CENTER })
+                addView(kit.text(if (tab.isSleeping) "Sleeping" else if (locked) "Locked" else if (internal) tab.title.ifBlank { "Mack" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, if (priv) ui.onSurfaceMute else kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
             }, FrameLayout.LayoutParams(-1, -1))
         }
         return holder
@@ -349,36 +447,58 @@ class MobileTabGrid(
     private fun renderBottom() {
         actionBar.removeAllViews()
         fun text(label: String, onClick: () -> Unit) = TextView(context).apply {
-            text = label; textSize = 13.5f; setTextColor(kit.ink); gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(10), 0, dp(10), 0)
+            text = label; textSize = 13.5f; setTextColor(kit.ink); gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(10), 0, dp(10), 0); minHeight = dp(48); minWidth = dp(48)
             background = pressFeedback(context); isClickable = true; setOnClickListener { onClick() }
         }
-        if (listView) {
-            // The list: Private and New tab under the thumb. Groups are made from a row's own menu there, and "Close all" joins in when there is room for it.
-            actionBar.addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(16), 0); isClickable = true; isFocusable = true; contentDescription = "New private tab"
-                background = kit.ripple(GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.surfacePill) }, dp(24))
-                addView(kit.icon("private", kit.ink, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
-                addView(kit.text("Private", 13.5f, kit.ink, bold = true))
-                setOnClickListener { if (actions.open(null, private = true) != null) done() }
-            }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
-            if (view.width >= dp(480)) actionBar.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginStart = dp(4) })
-        } else {
-            actionBar.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
-            actionBar.addView(text("Group") { groupCurrent() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        fun private() = LinearLayout(context).apply {
+            gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(16), 0); isClickable = true; isFocusable = true; minimumHeight = dp(48)
+            contentDescription = "New private tab"
+            if (private.area != null) contentDescription = "Private tabs"
+            background = kit.ripple(GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.surfacePill) }, dp(24))
+            addView(kit.icon("private", kit.ink, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+            addView(kit.text("Private", 13.5f, kit.ink, bold = true))
+            setOnClickListener { privatePressed() }
         }
-        actionBar.addView(View(context), LayoutParams(0, 1, 1f))
-        actionBar.addView(TextView(context).apply {
-            text = "+ New tab"; textSize = 14f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0)
-            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(kit.accent) }; isClickable = true
-            setOnClickListener { actions.open(null, private = session.profiles.isGuest); done() }
-        }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)).apply { marginStart = dp(4); marginEnd = dp(4) })
-        actionBar.addView(text("Done") { done() }.apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        fun newTab(private: Boolean) = TextView(context).apply {
+            text = "+ New tab"; if (privateOnly) { text = "+ Private tab" }
+            textSize = 14f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0); minHeight = dp(48)
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.accent) }; isClickable = true
+            setOnClickListener { if (actions.open(null, private = private) != null || !private) done() }
+        }
+        // Cards on a narrow screen: five controls do not fit one line, so Close all and Group get their own above.
+        // In the private area the same happens to "All tabs" when large text would squeeze "Done" off the line.
+        val large = context.resources.configuration.fontScale >= 1.3f
+        val stacked = (if (privateOnly) large else !listView) && view.width in 1 until dp(480)
+        actionBar.orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        val upper = if (stacked) LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }.also { actionBar.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) } else actionBar
+        val row = if (stacked) LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }.also { actionBar.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) } else actionBar
+        if (privateOnly) {
+            upper.addView(text("All tabs") { privateOnly = false; render() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        else {
+            // The list: groups are made from a row's own menu there, and "Close all" joins in when there is room for it.
+            if (!listView || view.width >= dp(480)) upper.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            if (!listView) upper.addView(text("Group") { groupCurrent() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            row.addView(private(), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
+        row.addView(View(context), LayoutParams(0, 1, 1f))
+        row.addView(
+            newTab(privateOnly || session.profiles.isGuest),
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4); marginEnd = dp(4) })
+        row.addView(text("Done") { done() }.apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    /** Into the private area, after the passcode when there is one and it is needed. A Guest just gets a new private tab. */
+    private fun privatePressed() {
+        val area = private.area
+        if (area == null || session.profiles.isGuest) { if (actions.open(null, private = true) != null) done(); return }
+        area.enter { privateOnly = true; render() }
     }
 
     private fun confirmCloseAll() {
-        val n = model.visible().size
+        val n = model.size
         StyledDialog.show(context, theme.kit, "Close all $n tabs?", "Pinned tabs close too. You can reopen recent ones from the tab menu.", positive = "Close all", danger = true) {
-            tabs.closeAll(); actions.open(null, private = session.profiles.isGuest); done()
+            tabs.closeAll(keepHidden = true); actions.open(null, private = session.profiles.isGuest); done()
         }
     }
 

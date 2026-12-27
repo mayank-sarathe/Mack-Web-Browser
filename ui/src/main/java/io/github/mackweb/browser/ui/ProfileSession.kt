@@ -30,8 +30,8 @@ class ProfileSession(
     val accounts: AccountSessionManager, private val avatars: AvatarLoader,
 ) {
     lateinit var listener: ProfileListener
-    var store = BrowserStore(context, profiles.suffix())
-        private set
+    var store = BrowserStore(context, profiles.suffix()).also { it.onLocalChange = { localChange() } }
+        private set(v) { field = v; v.onLocalChange = { localChange() } }
     var auth: GoogleProfileAuth? = null
     private fun toast(t: String) = signals.toast(t)
 
@@ -48,12 +48,47 @@ class ProfileSession(
     fun syncBookmarks(done: (String) -> Unit = {}) {
         val email = profiles.active.account?.email
         if (!canSync() || email == null) { toast("Sign in with Google on this profile to sync"); return }
+        runSync(email, interactive = true) { _, msg -> toast(msg); done(msg) }
+    }
+
+    // ---- sync by itself ----
+    private val syncFailures = HashMap<String, Int>()
+    private val syncAttempt = HashMap<String, Long>()
+    /** Profiles whose sync is waiting for Google's permission question: only the Sync button or a sign-in may show it. */
+    private val syncNeedsConsent = HashSet<String>()
+
+    var autoSync: Boolean
+        get() = prefs.getBoolean(PrefKeys.AUTO_SYNC, true)
+        set(v) { prefs.edit { putBoolean(PrefKeys.AUTO_SYNC, v) }; if (v) autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }
+
+    /** One sync of the active profile. A success, by the button or by itself, clears what was holding automatic sync back. */
+    private fun runSync(email: String, interactive: Boolean, done: (Boolean, String) -> Unit) {
         val id = profiles.activeId; val st = store
+        syncAttempt[id] = System.currentTimeMillis()
         drive.sync(email,
             local = { st.syncState().copy(shortcuts = newTabData?.shortcutSync(id) ?: io.github.mackweb.browser.engine.SyncSet.EMPTY) },
             apply = { s -> st.applySync(s); newTabData?.applyShortcutSync(id, s.shortcuts) },
-        ) { ok, msg -> if (ok) { prefs.edit { putLong("drive_sync_$id", System.currentTimeMillis()) }; listener.profileChanged() }; listener.refreshSettings(); toast(msg); done(msg) }
+            interactive = interactive,
+        ) { ok, msg ->
+            if (ok) { syncFailures.remove(id); syncNeedsConsent.remove(id); prefs.edit { putLong("drive_sync_$id", System.currentTimeMillis()) }; listener.profileChanged() }
+            else if (msg == DriveSync.NEEDS_CONSENT) syncNeedsConsent += id
+            else syncFailures[id] = (syncFailures[id] ?: 0) + 1
+            listener.refreshSettings(); done(ok, msg)
+        }
     }
+
+    /** Sync without a tap ([io.github.mackweb.browser.engine.AutoSyncPolicy] says when). Quiet: no toast; the profile card's line tells how it went. */
+    fun autoSync(reason: io.github.mackweb.browser.engine.AutoSyncPolicy.Reason) {
+        val email = profiles.active.account?.email ?: return
+        val id = profiles.activeId
+        if (!io.github.mackweb.browser.engine.AutoSyncPolicy.shouldRun(System.currentTimeMillis(), lastSyncOf(id), syncAttempt[id] ?: 0L, syncFailures[id] ?: 0,
+                canSync(), profiles.isGuest, drive.inFlight, autoSync, linkBusy(), id in syncNeedsConsent, reason)) return
+        runSync(email, interactive = reason == io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.SIGN_IN) { ok, msg -> if (!ok) android.util.Log.i("GoogleAuth", "automatic sync: ${if (msg == DriveSync.NEEDS_CONSENT) "needs permission" else "failed"}") }
+    }
+
+    private val changeSync = Runnable { autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.LOCAL_CHANGE) }
+    /** Bookmarks changed on this device: one sync a few seconds after the last change. */
+    private fun localChange() { signals.ui.removeCallbacks(changeSync); signals.ui.postDelayed(changeSync, io.github.mackweb.browser.engine.AutoSyncPolicy.DEBOUNCE_MS) }
 
     /** Answers kept in memory for the last profile (camera, microphone) must not carry over. */
     var onProfileLeft: () -> Unit = {}
@@ -62,17 +97,27 @@ class ProfileSession(
     fun scopeStores() { sites.load(profiles.suffix()); shields.sites.load(profiles.suffix()) }
     private fun wipeGuestScope() { sites.load("_guest"); sites.clearAll(); shields.sites.load("_guest"); shields.sites.clearAll() }
 
+    /** Brings back the saved private tabs, locked and unloaded. Set by the composition root. */
+    var restorePrivate: () -> Unit = {}
+    /** Runs after the session is saved and before a profile's tabs close: the lock sets its private tabs aside, so they are not wiped. */
+    var leavePrivate: () -> Unit = {}
+    /** A profile was deleted or its data cleared: what the lock kept for it goes too. */
+    var forgetPrivate: (String) -> Unit = {}
+
     /** Restores the active profile's tabs (or one home tab). */
     fun start(openIntent: () -> Boolean) {
         avatars.retryMissing()
         scopeStores()
         restoreTabs()
         if (!openIntent() && model.tabs.isEmpty()) tabsCtl.openTab(null)
+        signals.ui.postDelayed({ autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }, 3000) // after the first page is on screen
     }
 
     private fun restoreTabs() {
         session.restore { u -> tabsCtl.openTab(u, select = false) }
-        if (model.tabs.isNotEmpty()) tabsCtl.select(model.tabs[session.savedIndex(model.tabs.size)])
+        val front = session.savedIndex(model.tabs.size)
+        restorePrivate()
+        if (model.tabs.isNotEmpty()) tabsCtl.select(model.tabs[front.coerceAtMost(model.tabs.lastIndex)])
     }
 
     /** Leaves the current profile (its open tabs are saved first) and opens [id] with its own cookies, history, bookmarks and tabs. */
@@ -82,13 +127,14 @@ class ProfileSession(
         val wasGuest = profiles.isGuest
         onProfileLeft()
         engine.releaseWarm() // a spare view built for the old profile must never serve the new one
-        engine.flushCookies(); session.save(); tabsCtl.closeAll()
+        engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()
         if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
         profiles.activate(id); scopeStores()
         store = BrowserStore(context, profiles.suffix())
         restoreTabs(); if (model.tabs.isEmpty()) tabsCtl.openTab(null)
         listener.profileChanged(); listener.refreshSettings()
         toast("Profile: ${profiles.active.name}")
+        autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN)
     }
 
     /** A throwaway session on the private engine profile. Entering and leaving both wipe it. */
@@ -96,7 +142,7 @@ class ProfileSession(
         if (profiles.isGuest) return
         onProfileLeft()
         engine.releaseWarm()
-        engine.flushCookies(); session.save(); tabsCtl.closeAll()
+        engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()
         engine.deletePrivateData()
         store = BrowserStore(context, "_guest").also { it.wipe() }
         profiles.activate(ProfileRepository.GUEST); wipeGuestScope()
@@ -111,11 +157,44 @@ class ProfileSession(
     private fun lastSyncOf(id: String) = prefs.getLong("drive_sync_$id", 0L)
 
     /** "Last synced 3 min ago", or "Never synced". */
-    fun syncStatus(id: String): String = lastSyncOf(id).let { t -> if (t <= 0L) "Never synced" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+    fun syncStatus(id: String): String {
+        if (id in syncNeedsConsent) return "Sync paused · tap Sync"
+        val last = lastSyncOf(id).let { t -> if (t <= 0L) "Never synced" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS) }
+        return if ((syncFailures[id] ?: 0) > 0) "$last · will retry" else last
+    }
 
     // ---- Google identity ----
 
     val googleAvailable get() = auth?.available == true
+
+    // ---- a Google web sign-in offers the profile sign-in ----
+    /** Whether each profile had a Google web session when last looked in this run. Nothing known counts as none, so a session found on the first Google page of a run asks once too. */
+    private val webSession = HashMap<String, Boolean>()
+    private val offered = HashSet<String>()
+    /** True while a question would be in the way: a screen share, a call, the setup guide. Set by the composition root. */
+    var linkBusy: () -> Boolean = { false }
+
+    /**
+     * A page of Google's finished loading in [tab]. If a Google web session has appeared since the last look and this profile
+     * has no account, offer to sign the profile in ([io.github.mackweb.browser.engine.ProfileLinkOffer]). Only the existence of
+     * the session cookies is checked; nothing is read from the page, so the account is the one the user picks on Android's sheet.
+     */
+    fun noteGoogleWeb(tab: io.github.mackweb.browser.engine.EngineTab) {
+        if (tab.isPrivate || profiles.isGuest) return
+        if (!io.github.mackweb.browser.engine.ProfileLinkOffer.isGoogleHost(UrlPolicy.hostOf(tab.url))) return
+        val id = profiles.activeId
+        val had = webSession[id] ?: false
+        val has = accounts.hasSession(id, WebProvider.GOOGLE)
+        if (has && !had && linkBusy()) return // asked later, at the next Google page, when nothing is in the way
+        webSession[id] = has
+        val declined = prefs.getBoolean(PrefKeys.LINK_OFFER_DECLINED + id, false)
+        if (!io.github.mackweb.browser.engine.ProfileLinkOffer.shouldOffer(had, has, tab.isPrivate, profiles.isGuest, profiles.active.account != null, googleAvailable, declined, id in offered)) return
+        offered += id
+        signals.showPillFor(io.github.mackweb.browser.engine.ProfileLinkOffer.TEXT, listOf(
+            io.github.mackweb.browser.engine.ProfileLinkOffer.YES to { if (profiles.all().any { it.id == id }) signIn(id) },
+            io.github.mackweb.browser.engine.ProfileLinkOffer.NO to { prefs.edit { putBoolean(PrefKeys.LINK_OFFER_DECLINED + id, true) } },
+        ), 20_000)
+    }
 
     /** The one sign-in. [target] null creates a profile for the account. Every outcome is visible: a toast for success and failure, silence only on cancel. */
     fun signIn(target: String?) {
@@ -124,7 +203,10 @@ class ProfileSession(
         if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
         a.signIn(target) { r ->
             when (r) {
-                is SignInOutcome.Success -> { listener.profileChanged(); listener.refreshSettings(); toast(r.message); if (target == null) switchProfile(r.profileId) }
+                is SignInOutcome.Success -> {
+                    listener.profileChanged(); listener.refreshSettings(); toast(r.message); if (target == null) switchProfile(r.profileId)
+                    if (r.profileId == profiles.activeId) { autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.SIGN_IN); offerGoogleWeb(r.profileId) }
+                }
                 SignInOutcome.Cancelled -> Unit
                 is SignInOutcome.Failure -> toast(r.message)
             }
@@ -143,6 +225,18 @@ class ProfileSession(
     }
 
     // ---- Google on the web (Meet, Gmail, Maps) in the profile's own cookie jar ----
+
+    /**
+     * The profile was just signed in. Google's sites are a separate sign-in that no browser but Chrome can do from the Android
+     * account, so if this profile has no Google web session, Google's own sign-in page is opened for it at once: Android's
+     * autofill offers the saved account there, and nothing has to be found or tapped first.
+     */
+    private fun offerGoogleWeb(profileId: String) {
+        if (profiles.isGuest || profileId != profiles.activeId || accounts.hasSession(profileId, WebProvider.GOOGLE)) return
+        webSession[profileId] = false; offered += profileId // the web sign-in that follows must not ask about the profile again
+        connectWebFor(profileId)
+        toast("One more step: sign in to Google’s sites here")
+    }
 
     fun connectWebFor(profileId: String) {
         if (profiles.all().none { it.id == profileId }) { toast("That profile no longer exists"); return }
@@ -198,9 +292,10 @@ class ProfileSession(
                 if (profiles.activeId == id) switchProfile(ProfileRepository.DEFAULT)
                 val suffix = profiles.suffix(id)
                 BrowserStore(context, suffix).wipe()
-                prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id") }
+                prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
+                forgetPrivate(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
             }
@@ -213,6 +308,7 @@ class ProfileSession(
                 BrowserStore(context, profiles.suffix(id)).wipe()
                 engine.clearProfileData(profiles.engineProfile(id))
                 accounts.forget(id)
+                if (id == profiles.activeId) tabsCtl.clearLockedPrivate() else forgetPrivate(id)
                 if (id == profiles.activeId) store = BrowserStore(context, profiles.suffix())
                 listener.profileChanged(); listener.refreshSettings(); toast("Data cleared for ${p.name}")
             }

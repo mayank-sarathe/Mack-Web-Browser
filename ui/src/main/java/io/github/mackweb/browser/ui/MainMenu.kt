@@ -15,6 +15,9 @@ import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.GuideText
 import io.github.mackweb.browser.engine.UrlPolicy
 
+/** One private-tab action of the menu ([PrivateTabLock.menuRows]). */
+class PrivateMenuRow(val icon: String, val label: String, val action: () -> Unit)
+
 /** Where the menu sits: the chrome tells it the window and toolbar geometry. */
 interface MenuAnchor {
     val chromeRoot: View
@@ -60,6 +63,7 @@ class MainMenu(
         ))
         m.item("tab", "New tab", "Ctrl+T") { tabs.openTab(null) }
         m.item("private", "New private tab", "Ctrl+Shift+N") { tabs.openTab(null, private = true) }
+        privateRows().forEach { r -> m.item(r.icon, r.label) { r.action() } }
         m.divider()
         m.zoomRow(defaults.zoom, { dir -> defaults.stepZoom(dir); defaults.zoom }, { defaults.setZoom(100); defaults.zoom }) { shell().let { (it as? FullScreenToggle)?.setChromeFullscreen(true) } }
         m.divider()
@@ -128,11 +132,14 @@ class MainMenu(
         StyledDialog.choices(context, kit, "Keyboard shortcuts", content = col, buttons = listOf(StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
     }
 
+    var privateRows: () -> List<PrivateMenuRow> = { emptyList() }
     /** Runs after Clear browsing data: the Shields history is browsing data too. */
     var onDataCleared: () -> Unit = {}
+    /** What else Clear browsing data closes, said in its question. */
+    var clearNote: () -> String = { "" }
 
     fun confirmClearData() {
-        StyledDialog.show(context, theme.kit, "Clear browsing data?", "Cookies, site data, cache and history will be deleted. Bookmarks are kept. You will be signed out of sites.", positive = "Clear", danger = true) {
+        StyledDialog.show(context, theme.kit, "Clear browsing data?", "Cookies, site data, cache and history will be deleted. Bookmarks are kept. You will be signed out of sites." + clearNote(), positive = "Clear", danger = true) {
                 engine.clearBrowsingData(); session.store.clearHistory(); onDataCleared()
                 signals.renderPanel()
                 signals.toast("Browsing data cleared")

@@ -152,9 +152,28 @@ html.mdx-port.mdx-tight #mdxCorners { grid-template-columns: auto auto minmax(0,
 html.mdx-port.mdx-tight .mdx-cb[data-pos="tl1"] { grid-area: 1 / 1; } html.mdx-port.mdx-tight .mdx-cb[data-pos="tl2"] { grid-area: 1 / 2; }
 html.mdx-port.mdx-tight .mdx-cb[data-pos="tr1"] { grid-area: 1 / 4; } html.mdx-port.mdx-tight .mdx-cb[data-pos="tr2"] { grid-area: 1 / 5; }
 html.mdx-port.mdx-tight .mdx-cb[data-pos="bl"] { grid-area: 4 / 1 / auto / span 2; justify-self: start; } html.mdx-port.mdx-tight .mdx-cb[data-pos="br"] { grid-area: 4 / 4 / auto / span 2; justify-self: end; }
+/* The page is one column of blocks (clock and greeting, the card, Meetings) and the spare height is shared evenly around them, so a
+   block the user hides in Customize leaves no hole: the others move up and spread out. By default there is no search box here (the
+   browser's address bar is right above); it is one of the parts the user can add.
+   The phone's parts (Customize > Phone layout; see PARTS in my-mackdex.js): html.mdx-off-clock | -greet | -trio | -meet | -search are set
+   only on the two phone forms, for the part the user switched off for the way the phone is held. Off is display: none, so the part
+   takes no room, no focus and is not announced (the search box is made inert as well, see layout()). */
+html.mdx-off-search :is(#searchbar, #resultBox) { display: none !important; }
+html.mdx-off-clock :is(#analogClock, #digitalClock), html.mdx-off-greet .ttteexxtt { display: none !important; }
+html.mdx-off-clock.mdx-off-greet #leftDiv { display: none !important; }
+html.mdx-off-trio #mackdexStatsSlot, html.mdx-off-meet #mackdexMeetingsSlot { display: none !important; }
+html.mdx-port #rightDiv #searchbar { flex: 0 0 auto; margin-top: 0 !important; }
+/* the column's own box is not drawn in the phone forms, so the suggestions are placed under the search box by hand (resultPlace()) */
+html:is(.mdx-port, .mdx-land.mdx-l2) #resultBox { top: var(--mdx-rb-top, auto) !important; left: var(--mdx-rb-left, 0) !important; width: var(--mdx-rb-w, 100%) !important; }
+html.mdx-port #mdxCanvas { justify-content: space-evenly; gap: 14px; padding-block: 14px 6px; }
+html.mdx-port #rightDiv { display: contents; }
+html.mdx-port :is(#mackdexStatsSlot, #mackdexMeetingsSlot) { flex: 0 0 auto; }
 /* the top zone: as tall as the stacked buttons at least, the clock and greeting centred between them */
-html.mdx-port #leftDiv { flex: 1 0 auto; box-sizing: border-box; min-height: var(--mdx-top, 170px); padding: 8px 66px; gap: 8px; }
-html.mdx-port.mdx-tight #leftDiv { padding: var(--mdx-top, 81px) 0 4px; }
+html.mdx-port #leftDiv { flex: 0 0 auto; box-sizing: border-box; min-height: calc(var(--mdx-top, 170px) - 6px); padding: 0 66px; gap: 8px; overflow: visible; }
+/* a short page, or no clock: the four top buttons share one row and the column starts under it */
+html.mdx-port.mdx-tight #mdxCanvas { padding-top: calc(var(--mdx-top, 81px) + 12px); }
+html.mdx-port.mdx-tight #leftDiv { min-height: 0; padding: 0; }
+html.mdx-port body.mdx-no-clock #leftDiv, html.mdx-port:is(.mdx-noclk, .mdx-off-clock):is(.mdx-nogreet, .mdx-off-greet) #leftDiv { display: none !important; }
 html.mdx-port .ttteexxtt { padding: 0; }
 html.mdx-port #analogClock, html.mdx-port #digitalClock { --mdx-clock: var(--mdx-port-clock, 116); }
 html.mdx-port.mdx-noclk :is(#analogClock, #digitalClock), html.mdx-port.mdx-nogreet .ttteexxtt { display: none !important; }
@@ -162,17 +181,65 @@ html.mdx-port.mdx-noclk :is(#analogClock, #digitalClock), html.mdx-port.mdx-nogr
 html.mdx-port .mdx-tabs3 { gap: 2px; } html.mdx-port .mdx-tb3 { padding: 0; overflow: hidden; } html.mdx-port .mdx-tb3 b { gap: 4px; }
 html.mdx-port .mdx-trio3.mdx-noico .mdx-tb3 b .mdx-i { display: none; }
 html.mdx-port .mdx-tray .mdx-two b { display: block; } html.mdx-port .mdx-tray .mdx-two b .mdx-i { vertical-align: -.2em; margin-inline-end: 6px; }
-html.mdx-port.mdx-slim .mdx-tb3 > span { font-size: 11px; } html.mdx-port.mdx-slim #searchbar #enterBtn { padding: 0 12px; }
-html.mdx-port #mackdexMeetingsSlot { margin-top: 12px; }
-/* the closed engine list takes no height: with Meetings hidden it made the page scroll by a few pixels */
-html.mdx-port #searchbar .dropdown-content:not(.show) { overflow: hidden; padding-block: 0; }
-/* the search box: a narrow phone leaves the placeholder its room */
-html.mdx-port #searchbar #searchQ { margin-inline: 56px 0; }
-html.mdx-port #searchbar .micIcon { width: 48px; height: 48px; margin-inline-end: 0; }
-html.mdx-port #searchbar #enterBtn { min-width: 0; padding: 0 16px; }
-/* keyboard open: the top gives its room to the search box */
+html.mdx-port.mdx-slim .mdx-tb3 > span { font-size: 11px; }
+html.mdx-port #mackdexMeetingsSlot { margin-top: 0; }
+/* everything on and still a few dp short (a split screen): the gaps close up before the page scrolls */
+html.mdx-port.mdx-cram #mdxCanvas { gap: 6px; padding-top: calc(var(--mdx-top, 81px) + 4px); padding-bottom: 0; }
+/* Meetings is one row in every state, however many services there are and however much room is spare: it scrolls sideways under a soft edge and never wraps */
+html.mdx-phone .mdx-tiles { flex-wrap: nowrap !important; }
+/* keyboard open (a field in a panel): the top gives its room away */
 html.mdx-port.mdx-kb #leftDiv { min-height: 0; padding-block: 0; }
 html.mdx-port.mdx-kb .mdx-cb[data-pos^="t"] { visibility: hidden; }
+
+/* phone landscape (html.mdx-land): a page no taller than 400 dp and wider than it is tall (a phone on its side under the browser's bars
+   leaves about 220). Only that page gets this form; a tablet, or a phone showing a large window on a monitor, never does. By default
+   it is cut down to what is usable there: one group, centred both ways and no wider than 760 dp, of the search box with a small
+   Customize button at its end and one row of meeting services under it. The clock and greeting, the Shields / Turbo / Sharing card and
+   the other five corner buttons are parts the user can add for this form (Customize > Phone layout); until then they are not drawn
+   (display: none or hidden, so they take no focus and are not announced). They all come back in portrait, on tablets and on a large window. */
+html.mdx-land #mdxCanvas { bottom: 0; gap: 0; padding: 12px calc(16px + env(safe-area-inset-right, 0px)) 12px calc(16px + env(safe-area-inset-left, 0px)); }
+html.mdx-land:not(.mdx-l2) :is(#leftDiv, #mackdexStatsSlot), html.mdx-land body.mdx-no-clock #leftDiv, html.mdx-land.mdx-kb :is(#leftDiv, #mackdexStatsSlot) { display: none !important; }
+/* the group is centred while it fits and starts at the top (and scrolls) when it does not */
+html.mdx-land #rightDiv { flex: 0 0 auto; min-height: 0; width: 100%; max-width: 760px; margin: auto; padding: 0; display: flex; flex-direction: column; gap: clamp(14px, 9vh, 30px); }
+html.mdx-land #rightDiv #searchbar { flex: 0 0 auto; width: calc(100% - 56px) !important; margin: 0 !important; }
+html.mdx-land #rightDiv #mackdexMeetingsSlot { flex: 0 0 auto; min-height: 0; min-width: 0; margin: 0; padding: 0; }
+html.mdx-land .mdx-tiles { gap: 12px; padding-block: 2px 4px; } html.mdx-land .mdx-tile { min-width: 72px; }
+html.mdx-land body.mdx-no-meet #mackdexMeetingsSlot { display: none; }   /* Meetings switched off in Customize: the search box alone, centred */
+html.mdx-land #searchbar .dropdown-content:not(.show) { overflow: hidden; padding-block: 0; }
+html.mdx-land #searchbar .dropdown-content.show { max-height: max(104px, calc(100dvh - 96px)); overflow-y: auto; }
+/* More than the default pair (html.mdx-l2, set by fitLand()): the page is composed sideways. A grid of two columns, the clock and
+   greeting and the card on the left, the search box and Meetings on the right; fitLand() gives each block its cell (--mdx-ga-*) and the
+   columns their widths. Each block is centred in its cell; the whole is centred while it fits and scrolls from the top when it does not. */
+html.mdx-land.mdx-l2 #mdxCanvas { display: grid; grid-template-columns: var(--mdx-land-cols, minmax(0, 420px)); grid-auto-rows: auto; justify-content: center; align-content: safe center; align-items: center; gap: 8px 20px; padding-block: 8px; }
+html.mdx-land.mdx-l2 #rightDiv { display: contents; }
+html.mdx-land.mdx-l2 #leftDiv { grid-area: var(--mdx-ga-left, auto); flex: none; min-height: auto; min-width: 0; padding: 0; gap: 8px; overflow: visible; }
+html.mdx-land.mdx-l2 #mackdexStatsSlot { grid-area: var(--mdx-ga-trio, auto); min-width: 0; }
+html.mdx-land.mdx-l2 #rightDiv #searchbar { grid-area: var(--mdx-ga-search, auto); }
+html.mdx-land.mdx-l2 #rightDiv #mackdexMeetingsSlot { grid-area: var(--mdx-ga-meet, auto); }
+html.mdx-land #analogClock, html.mdx-land #digitalClock { --mdx-clock: var(--mdx-land-clock, 72); }
+html.mdx-land .ttteexxtt { padding: 0; }
+/* the clock beside its words (it shares the column with the card, or the page is too short to stack them) */
+html.mdx-land.mdx-la-row #leftDiv { flex-direction: row; justify-content: flex-start; gap: 12px; }
+html.mdx-land.mdx-la-row .ttteexxtt { text-align: start; flex: 1 1 auto; }
+/* The buttons carry no label here (their names stay in aria-label). Customize alone: level with the search box, at its end (fitLand()
+   gives the place). With other buttons chosen, or no search box (html.mdx-rail): two rails of icons at the page's sides, To-Do,
+   Projects and AI tools on the left, Bookmarks, Apps and Customize on the right, and the page keeps clear of them. */
+html.mdx-land #mdxCorners { inset: 0; display: block; }
+html.mdx-land .mdx-cb .l { display: none; }
+html.mdx-land .mdx-cb .o { width: 44px; height: 44px; border-radius: 22px; }
+html.mdx-land:not(.mdx-rail) .mdx-cg { display: contents; }
+html.mdx-land:not(.mdx-rail) .mdx-cb:not([data-open="customize"]) { display: none !important; }
+html.mdx-land:not(.mdx-rail) .mdx-cb[data-open="customize"] { position: absolute; inset: calc(var(--mdx-land-y, 40px) - 24px) auto auto calc(var(--mdx-land-x, 100% - 64px) - 48px); width: 48px; height: 48px; display: grid; place-items: center; }
+html.mdx-land.mdx-rail .mdx-cg { position: absolute; top: 0; bottom: 0; width: 48px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+html.mdx-land.mdx-rail .mdx-cg.l { left: calc(8px + env(safe-area-inset-left, 0px)); } html.mdx-land.mdx-rail .mdx-cg.r { right: calc(8px + env(safe-area-inset-right, 0px)); }
+html.mdx-land.mdx-rail .mdx-cb { position: static; flex: 0 0 auto; width: 48px; height: 48px; display: grid; place-items: center; }
+html.mdx-land.mdx-rail #mdxCanvas { padding-right: calc(64px + env(safe-area-inset-right, 0px)); }
+html.mdx-land.mdx-rail-l #mdxCanvas { padding-left: calc(64px + env(safe-area-inset-left, 0px)); }
+html.mdx-land.mdx-rail #rightDiv #searchbar { width: 100% !important; }
+/* keyboard open: only the search box is left on the page */
+html.mdx-land.mdx-kb #rightDiv { margin-block: 0 auto; }
+html.mdx-land.mdx-kb #rightDiv #mackdexMeetingsSlot { display: none; }
+html.mdx-land.mdx-rail.mdx-kb .mdx-cb { visibility: hidden; }
 
 /* ===================================================================== 4. Shared controls: chip, segmented control, switch, buttons ===================================================================== */
 .mdx-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: 0 0 auto; display: inline-block; }
@@ -370,6 +437,16 @@ html.mdx-phone .mdx-pb { order: 2; }
 html.mdx-phone #mdxPanel .mdx-swi { order: 4; margin: 8px 16px 12px; }
 html.mdx-phone .mdx-scroll { padding-top: 8px; }
 html.mdx-phone .mdx-ps .mdx-fld { order: 3; margin: 8px 16px 0; }
+/* phone landscape: the sheet takes the whole short page and turns on its side. The title, Close and the switcher stand in a narrow
+   column at the left; the search field and the content have the rest, so more than one row of content is in view. */
+html.mdx-land #mdxPanel, html.mdx-land #mdxPanel[data-side], html.mdx-land #mdxPanel.tall, html.mdx-land.mdx-kb #mdxPanel { height: calc(100% - 6px); border-radius: 22px 22px 0 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+html.mdx-land #mdxPanel .mdx-grab { display: none; }
+html.mdx-land .mdx-phead { grid-area: 1 / 1; min-height: 52px; padding: 4px 0 0 16px; }
+html.mdx-land #mdxPanel .mdx-swi { grid-area: 2 / 1; align-self: start; margin: 2px 0 8px 12px; flex-direction: column; border-radius: 22px; min-height: 0; max-height: calc(100% - 10px); overflow: hidden auto; scrollbar-width: none; }
+html.mdx-land #mdxPanel .mdx-swi button { flex: 0 0 auto; min-height: 44px; justify-content: flex-start; padding: 0 14px; border-radius: 22px !important; }
+html.mdx-land .mdx-pb { grid-area: 1 / 2 / span 2 / auto; min-height: 0; min-width: 0; }
+html.mdx-land .mdx-ps .mdx-fld { order: 0; margin: 8px 12px 0 8px; }
+html.mdx-land .mdx-scroll { padding: 8px 12px 12px 8px; }
 body.mdx-panel-open .mdx-top-ico { display: none; }
 
 /* ---- To-Do: the upstream list inside the shell ---- */

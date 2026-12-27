@@ -26,6 +26,9 @@ class UiSignals(private val context: Context) {
     /** Floating message with actions (Open, Share). Filled in by the chrome. */
     var showPill: (text: String, actions: List<Pair<String, () -> Unit>>) -> Unit = { t, _ -> toast(t) }
 
+    /** The same message, kept on screen for [millis]: for a question the user has to notice and read. */
+    var showPillFor: (text: String, actions: List<Pair<String, () -> Unit>>, millis: Long) -> Unit = { t, a, _ -> showPill(t, a) }
+
     /** A page started loading or a screen share was requested: the chrome decides whether to offer the desktop-site switch. */
     var desktopHint: (sharing: Boolean) -> Unit = {}
 

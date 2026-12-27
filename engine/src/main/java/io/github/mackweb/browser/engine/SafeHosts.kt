@@ -20,6 +20,16 @@ object SafeHosts {
 
     private fun on(host: String, list: List<String>) = list.any { host == it || host.endsWith(".$it") }
 
+    /** Google's sign-in, its YouTube step, and the steps on Google's country sites (accounts.google.co.in/accounts/SetSID). */
+    private val GOOGLE_ACCOUNTS = Regex("^accounts\\.(google\\.(com?\\.)?[a-z]{2,3}|youtube\\.com)$")
+
+    /**
+     * Google's sign-in is asked for as the device it really is, never as a desktop computer. "Desktop site" on an Android
+     * tablet says X11 Linux while the device says Android, and Google refuses the sign-in ("This browser or app may not be
+     * secure"). Measured on a Redmi Pad Pro: refused in the landscape (desktop) layout, accepted in portrait, same build.
+     */
+    fun needsDeviceIdentity(host: String) = GOOGLE_ACCOUNTS.matches(host.lowercase())
+
     fun isSignIn(host: String) = on(host.lowercase(), SIGN_IN)
     fun isPayment(host: String) = on(host.lowercase(), PAYMENTS)
 

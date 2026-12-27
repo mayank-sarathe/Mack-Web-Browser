@@ -22,26 +22,35 @@ object StyledDialog {
         guardMs: Long = 0, /** Runs whenever the dialog goes away without the positive button having been accepted. */ onDecline: (() -> Unit)? = null,
         /** True when the dialog is a consent: not dismissed by an outside tap, and Enter picks the safe button. */ consent: Boolean = false,
         /** False when [onPositive] may refuse (a form that fails validation): it then closes the dialog itself through the returned handle. */ autoClose: Boolean = true,
+        /** Gets the positive button, for a form that enables it only once it is complete. */ positiveView: (View) -> Unit = {},
         onPositive: () -> Unit,
     ): Dialog {
         val dialog = Dialog(context).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(24), kit.dp(22), kit.dp(24), kit.dp(16)); background = kit.popover() }
         box.addView(kit.text(title, 20f, kit.ink, true))
         if (message != null) box.addView(kit.text(message, 14f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, kit.dp(10), 0, 0) })
-        if (content != null) box.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12) })
-        val buttons = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        val config = context.resources.configuration
+        val short = config.screenHeightDp < 480 // a phone on its side: the whole card scrolls, or the keyboard would push the buttons off
+        if (content != null) box.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12); if (content is android.widget.ScrollView && !short) weight = 1f }) // a tall form scrolls, the buttons stay
+        // Large text on a narrow screen: one button under the other, so neither label is squeezed.
+        val stack = config.fontScale >= 1.3f && config.screenWidthDp < 400
+        val buttons = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; if (stack) orientation = LinearLayout.VERTICAL }
+        val width = if (stack) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
         var accepted = false
         var shownAt = 0L
-        val no = negative?.let { n -> kit.smallButton(n) { dialog.dismiss() }.also { b -> if (consent) { b.isFocusable = true; b.isFocusableInTouchMode = true } } }
-        if (no != null) buttons.addView(no, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)))
-        buttons.addView(kit.smallButton(positive, primary = !danger, danger = danger) {
+        val no = negative?.let { n -> button(kit, n) { dialog.dismiss() }.also { b -> if (consent) { b.isFocusable = true; b.isFocusableInTouchMode = true } } }
+        if (no != null) buttons.addView(no, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val yes = button(kit, positive, primary = !danger, danger = danger) {
             val age = android.os.SystemClock.uptimeMillis() - shownAt
-            if (guardMs > 0 && age < guardMs) { android.util.Log.i("MackShare", "consent tap ignored by guard at $age ms"); return@smallButton }
+            if (guardMs > 0 && age < guardMs) { android.util.Log.i("MackShare", "consent tap ignored by guard at $age ms"); return@button }
             if (guardMs > 0) android.util.Log.i("MackShare", "consent tap accepted at $age ms")
             accepted = true; if (autoClose) dialog.dismiss(); onPositive()
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)).apply { marginStart = kit.dp(10) })
+        }
+        positiveView(yes)
+        buttons.addView(yes, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = if (stack) kit.dp(8) else 0; marginStart = if (stack) 0 else kit.dp(10) })
         box.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(18) })
-        dialog.setContentView(box)
+        val scroller = if (short) android.widget.ScrollView(context).apply { addView(box) } else null
+        dialog.setContentView(scroller ?: box)
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(minOf(context.resources.displayMetrics.widthPixels - kit.dp(32), kit.dp(440)), WindowManager.LayoutParams.WRAP_CONTENT)
@@ -49,7 +58,10 @@ object StyledDialog {
         }
         if (consent) dialog.setCanceledOnTouchOutside(false)
         dialog.setOnDismissListener { if (!accepted) onDecline?.invoke() }
-        dialog.setOnShowListener { shownAt = android.os.SystemClock.uptimeMillis(); if (consent) no?.requestFocus() }
+        dialog.setOnShowListener {
+            shownAt = android.os.SystemClock.uptimeMillis(); if (consent) no?.requestFocus()
+            scroller?.post { scroller.scrollTo(0, 0) } // focusing the safe button must not scroll what is being asked out of sight
+        }
         dialog.show()
         return dialog
     }
@@ -75,14 +87,14 @@ object StyledDialog {
             }
             box.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12) })
         }
-        fun make(b: Btn) = kit.smallButton(b.label, primary = b.kind == Btn.Kind.PRIMARY, danger = b.kind == Btn.Kind.DANGER) { dialog.dismiss(); b.action() }
+        fun make(b: Btn) = button(kit, b.label, primary = b.kind == Btn.Kind.PRIMARY, danger = b.kind == Btn.Kind.DANGER) { dialog.dismiss(); b.action() }
         if (buttons.size <= 2) {
             val row = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-            buttons.forEachIndexed { i, b -> row.addView(make(b), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)).apply { if (i > 0) marginStart = kit.dp(8) }) }
+            buttons.forEachIndexed { i, b -> row.addView(make(b), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) marginStart = kit.dp(8) }) }
             box.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(18) })
         } else {
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            buttons.forEachIndexed { i, b -> col.addView(make(b).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(40)).apply { if (i > 0) topMargin = kit.dp(8) }) }
+            buttons.forEachIndexed { i, b -> col.addView(make(b).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = kit.dp(8) }) }
             box.addView(col, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(18) })
         }
         val scroll = android.widget.ScrollView(context).apply { addView(box); isFillViewport = false }
@@ -95,14 +107,20 @@ object StyledDialog {
         return dialog
     }
 
+    /** A dialog button: 48 dp to touch, taller when its label needs two lines. */
+    private fun button(kit: Kit, label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) =
+        kit.smallButton(label, primary, danger, onClick).apply { minHeight = kit.dp(48); minimumHeight = kit.dp(48); setPadding(kit.dp(14), kit.dp(6), kit.dp(14), kit.dp(6)) }
+
     /** A rounded outlined single-line field in the same style as the file-name field. */
     fun field(context: Context, kit: Kit, hint: String, text: String = ""): android.widget.EditText = android.widget.EditText(context).apply {
         setText(text); this.hint = hint; setSingleLine(true); setTextColor(kit.ink); setHintTextColor(kit.faint); textSize = 16f
         background = kit.shape(Color.TRANSPARENT, kit.radius, kit.line); setPadding(kit.dp(14), kit.dp(10), kit.dp(14), kit.dp(10))
+        minHeight = kit.dp(48); minimumHeight = kit.dp(48)
     }
 
     /** A check box styled for the dialog. */
     fun check(context: Context, kit: Kit, label: String) = android.widget.CheckBox(context).apply {
         text = label; setTextColor(kit.ink); textSize = 14f; buttonTintList = android.content.res.ColorStateList.valueOf(kit.accent)
+        minHeight = kit.dp(48); minimumHeight = kit.dp(48)
     }
 }

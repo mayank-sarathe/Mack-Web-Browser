@@ -18,6 +18,8 @@ class FilterRow(val title: String, val source: String, val rules: Int?, val lice
 
 /** Everything the settings page reads or changes. Implemented by the browser view. */
 interface SettingsHost {
+    /** Opens the private area, which lets the user in itself; null where there is none. Settings says nothing else about it. */
+    val openPrivateTabs: (() -> Unit)? get() = null
     /** To-Do deadline reminders, on by default. */
     var deadlineReminders: Boolean
     /** False when Android only lets a reminder arrive roughly on time ("Alarms & reminders" is off for Mack). */
@@ -115,6 +117,7 @@ interface SettingsHost {
     /** Bookmark sync works for the active profile when it is signed in with Google. */
     val canSyncBookmarks: Boolean
     fun syncStatus(id: String): String
+    var autoSync: Boolean
     fun syncBookmarks(done: (String) -> Unit)
     fun browseAsGuest()
 
@@ -433,6 +436,13 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
             Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
+            *(host.openPrivateTabs?.let { open -> arrayOf(Entry("private tabs incognito") {
+                val button = kit.smallButton("Open") { open() }.apply {
+                    minHeight = kit.dp(48); minimumHeight = kit.dp(48); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                }
+                kit.row(kit.icon("private", kit.accent), io.github.mackweb.browser.engine.PrivateLock.AREA_TITLE, io.github.mackweb.browser.engine.PrivateLock.AREA_NOTE, button)
+                    .apply { ((getChildAt(1) as? LinearLayout)?.getChildAt(1) as? android.widget.TextView)?.maxLines = 3 } // the line under the title is the whole explanation
+            }) } ?: emptyArray()),
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow("Data Saver / Fast Browse", "Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.", host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("auto update filter lists easylist ublock uassets quick fixes download") {
@@ -533,7 +543,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("autofill service password manager") { kit.row(kit.icon("key", kit.mute), "Autofill service", "Choose the app that fills passwords and cards", chevron()) { host.openAutofillSettings() } },
             Entry("passkeys webauthn credential manager runtime") { kit.row(kit.icon("key", kit.accent), "Passkeys (WebAuthn)", host.webAuthnStatus) },
             Entry("android autofill service status") { kit.row(kit.icon("key", kit.accent), "Android autofill", host.autofillStatus) },
-            Entry("webview support passkeys credential manager autofill honest") { block("What works in this browser", kit.text("• Android autofill: supported. The browser tells the autofill service when a sign-in form is submitted, so it can offer to save.\n• Passkeys and Credential Manager: depend on the installed Android System WebView. Where it exposes the WebAuthn bridge, passkeys work; where it does not, the page falls back to a password. This browser cannot add support the WebView lacks.\n• Web sign-in: your Google, Microsoft and Apple sessions stay inside each profile; connect them from the profile card.", 12.5f, kit.mute)) },
+            Entry("webview support passkeys credential manager autofill honest") { block("What works in this browser", kit.text("• Android autofill: supported. The browser tells the autofill service when a sign-in form is submitted, so it can offer to save.\n• Passkeys: not available in this browser yet. A site that offers one falls back to your password. Passkeys need Google to list Mack as a browser; until then they stay off.\n• Web sign-in: your Google, Microsoft and Apple sessions stay inside each profile; connect them from the profile card.", 12.5f, kit.mute)) },
             Entry("passwords stored never") { note("Mack Web Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )
         Section.RESET -> listOf(
@@ -585,6 +595,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             else box.addView(kit.row(kit.icon("user", kit.mute), "Not signed in", if (host.googleAvailable) "Sign in to show your Google name and photo" else "Google sign-in is not set up in this build",
                 kit.smallButton("Sign in with Google", primary = true) { host.signInProfile(p.id) }))
             if (active && host.canSyncBookmarks) box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks and shortcuts", host.syncStatus(p.id), kit.smallButton("Sync now", primary = true) { host.syncBookmarks { refresh() } }))
+            if (active && host.canSyncBookmarks) box.addView(kit.toggleRow("Sync automatically", "When you open Mack and when you change a bookmark. Off: only the Sync button.", host.autoSync, { host.autoSync = it }, kit.icon("reset", kit.mute)))
             // Google on the web (cookie jar of this profile only): subtle, optional
             val web = host.googleWebActive(p.id)
             box.addView(kit.row(kit.icon("meet", kit.faint, 20), if (web) "Google on the web: signed in" else "Google on the web (Meet, Gmail, Maps)", if (web) "Stays in this profile only" else "Optional \u00b7 opens Google\u2019s sign-in page in this profile",

@@ -37,7 +37,8 @@ class TabGroups {
 
     private fun prune() { val live = member.values.toSet(); groups.keys.retainAll(live) }
 
-    fun toJson(): String = JSONArray().also { a -> groups.values.forEach { a.put(JSONObject().put("i", it.id).put("n", it.name).put("c", it.color).put("x", it.collapsed)) } }.toString()
+    /** [only]: the group ids to write; null writes every group. */
+    fun toJson(only: Set<Int>? = null): String = JSONArray().also { a -> groups.values.filter { only == null || it.id in only }.forEach { a.put(JSONObject().put("i", it.id).put("n", it.name).put("c", it.color).put("x", it.collapsed)) } }.toString()
 
     fun load(json: String?) {
         clear()

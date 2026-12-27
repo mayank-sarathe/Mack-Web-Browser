@@ -190,6 +190,8 @@ class NewTabController(
 ) : MyPage {
     /** True while the phone (Touch) chrome is applied: the page then lays itself out for a phone and shows Customize as a bottom sheet. */
     var touchChrome: () -> Boolean = { false }
+    /** [LayoutState.bigScreen] of the window now. Set by the chrome. */
+    var bigScreen: () -> Boolean = { false }
     /** False while the global Shields mode is Off, so the start page can say Paused instead of Protected. */
     var protectionOn: () -> Boolean = { true }
     /** What the window shows of the saved tab layout ([TabBarHost.decision]); set by the composition root. */
@@ -269,6 +271,7 @@ class NewTabController(
         o.put("mode", theme.choice.name)
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
         o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("my", layout.materialYou).put("touch", touchChrome())
+        o.put("big", bigScreen()) // optional for the pages: absent or false means "go by your own size"
         o.put(TabLayoutBridge.STATE_KEY, TabLayoutBridge.json(layout, tabLayoutNow(), touchChrome(), context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL))
         o.put("chips", chips())
         o.put("hero", layout.startHero)

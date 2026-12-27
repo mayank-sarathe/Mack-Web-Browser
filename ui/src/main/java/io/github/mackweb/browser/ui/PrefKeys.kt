@@ -18,6 +18,10 @@ internal object PrefKeys {
     /** Epoch days: when the setup guide was last shown, and when Mack last asked to be the default browser. */
     const val GUIDE_DAY = "guide_day"
     const val DEFAULT_ASKED_DAY = "default_asked_day"
+    /** Per profile (the id is appended): the user answered "Don't ask" to signing the profile in after a Google web sign-in. */
+    const val LINK_OFFER_DECLINED = "link_offer_declined_"
+    /** Bookmark sync runs by itself for a signed-in profile. On unless the user turns it off. */
+    const val AUTO_SYNC = "auto_sync"
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"
@@ -67,6 +71,14 @@ internal object PrefKeys {
     /** To-Do deadline reminders (on by default), and whether Android was asked once for the permission because of them. */
     const val TODO_REMINDERS = "todo_reminders"
     const val TODO_NOTIF_ASKED = "todo_notif_asked"
+    /** "Lock private tabs": the salted PBKDF2 record of the passcode (never the passcode), whether a fingerprint or face may unlock too, and the wrong tries in a row with the time the next one is allowed. The lock is on exactly when the record is there. */
+    const val PRIVATE_LOCK_WHEN = "private_lock_when"; const val PRIVATE_LOCK_ON_CLOSE = "private_lock_on_close"
+    const val PRIVATE_LOCK_HASH = "private_lock_hash"
+    const val PRIVATE_LOCK_BIOMETRIC = "private_lock_biometric"
+    const val PRIVATE_LOCK_FAILS = "private_lock_fails"
+    /** The retry time is the device's time since it started, so it is kept with the number of that start ([android.provider.Settings.Global.BOOT_COUNT]). */
+    const val PRIVATE_LOCK_RETRY_AT = "private_lock_retry_elapsed"
+    const val PRIVATE_LOCK_BOOT = "private_lock_boot"
     /** Name of the page bridge the Meetings home page talks through. */
     const val HOME_BRIDGE = "mackdexHome"
 }

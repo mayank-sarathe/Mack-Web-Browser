@@ -39,6 +39,14 @@ data class LayoutState(
 ) {
     val aspect: Float get() = if (heightDp <= 0f) 1f else widthDp / heightDp
 
+    /**
+     * The window is on a TV or monitor that MackDex put it on. The Start Pages then draw their full tablet / PC layout
+     * whatever size the page reports, never the pared-down layout of a phone on its side: a 1080p screen at a phone's
+     * density is no taller in dp than a phone. MackDex alone is not enough (the phone's own screen stays a phone),
+     * and neither is another display without MackDex.
+     */
+    val bigScreen: Boolean get() = externalDisplay && fromMackDex
+
     /** Automatic is MackDex-launch then Desktop, otherwise orientation based (see [io.github.mackweb.browser.engine.OrientationModePolicy]); Touch and Desktop are explicit overrides. */
     val mode: ChromeMode
         get() = if (io.github.mackweb.browser.engine.OrientationModePolicy.mobileChrome(widthDp, heightDp, lock, fromMackDex)) ChromeMode.TOUCH else ChromeMode.DESKTOP

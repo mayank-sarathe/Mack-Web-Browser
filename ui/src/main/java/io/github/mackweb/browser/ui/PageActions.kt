@@ -12,7 +12,7 @@ class PageActions(private val model: TabsModel, private val session: ProfileSess
         signals.ui.postDelayed({ signals.refreshToolbar() }, 150); signals.ui.postDelayed({ signals.refreshToolbar() }, 700)
     }
 
-    fun goHome() { model.current?.loadHomePage(home.html()) }
+    fun goHome() { model.current?.let { it.loadHomePage(home.html(it.isPrivate && !session.profiles.isGuest)) } }
 
     fun toggleBookmark() {
         val tab = model.current ?: return

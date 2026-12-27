@@ -257,6 +257,10 @@ class ClassicScrollTest {
         assertTrue(home.contains("Two columns applies when the tablet is on its side. Portrait and phone stay centred."))
         assertTrue("a phone and a short window get no tablet layout", home.contains("var l=f==='phone'||h<=480?'':f==='land'?'a':'b'"))
         assertTrue("on its side is one column, upright the clock hero, by the shape of the page", home.contains("(h>480?(w>h?'land':'tabp'):(w<1000?'tabp':'land'))"))
+        // MackDex's TV or monitor (NT.big): the tablet / PC layout whatever the height, and never the short layout of a phone on its side
+        assertTrue(home.contains("var big=!!(NT&&NT.big===true)&&w>=600;"))
+        assertTrue(home.contains("if(big) f=w>h?'land':'tabp';")); assertTrue(home.contains("if(big) l=f==='land'?'a':'b';"))
+        assertTrue("a phone on its side gets the short layout, a big screen never", home.contains("flag('data-sh',w>=600&&h<=400&&!big&&Math.min(screen.width,screen.height)<600)"))
         // every rule of the new layouts is keyed on data-lay, and two columns only while there are cards
         val block = home.substringAfter("the Start Page layouts of a tablet").substringBefore("a phone upright, clock hero").substringAfter("*/")
         assertFalse(block.contains("data-form"))

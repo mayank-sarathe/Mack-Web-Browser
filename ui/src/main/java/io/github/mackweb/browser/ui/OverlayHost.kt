@@ -258,6 +258,7 @@ class OverlayHost(
         override fun tabs() = model.tabs.toList()
         override val currentTab: EngineTab? get() = current
         override fun blocked(tab: EngineTab) = shields.blockedCount(tab.id)
+        override fun hidden(tab: EngineTab) = privateLock?.hides(tab) == true
         override fun sleep(tab: EngineTab) {
             if (tab === current || tab === model.split || tab === sharingTab()) { signals.toast("This tab is in use"); return }
             tab.sleep(); signals.refreshStrip()
@@ -278,6 +279,10 @@ class OverlayHost(
         override fun close() { router.close(io.github.mackweb.browser.engine.InternalPage.ABOUT) }
     })
 
+    /** "Lock private tabs", set by the composition root: the task manager hides what it locks. */
+    var privateLock: PrivateTabLock? = null
+    /** Set by the shell: opens the private area (Settings has only a button for it). */
+    var openPrivateTabs: (() -> Unit)? = null
     /** Set by the shell: true while the phone (Touch) chrome is applied. */
     var touchProbe: () -> Boolean = { false }
     /** What this window gets from the saved tab layout right now ([TabBarHost.decision]); set by the composition root. */
@@ -285,6 +290,7 @@ class OverlayHost(
 
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
         override val touchChrome get() = touchProbe()
+        override val openPrivateTabs: (() -> Unit)? get() = this@OverlayHost.openPrivateTabs.takeUnless { session.profiles.isGuest } // a Guest has no private area
         override fun toggleLayout() { shell.toggleOrientation() }
         override fun sectionShown(fragment: String?) { if (router.setFragment(io.github.mackweb.browser.engine.InternalPage.SETTINGS, fragment)) signals.refreshToolbar(true) }
         override val profiles get() = session.profiles
@@ -416,6 +422,7 @@ class OverlayHost(
         override fun disconnectGoogleWeb(id: String) = session.disconnectWeb(id)
         override val canSyncBookmarks get() = session.canSync()
         override fun syncStatus(id: String) = session.syncStatus(id)
+        override var autoSync: Boolean get() = session.autoSync; set(v) { session.autoSync = v }
         override fun syncBookmarks(done: (String) -> Unit) = session.syncBookmarks(done)
         override fun browseAsGuest() { session.browseAsGuest() }
         override fun openDownloads() { router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }

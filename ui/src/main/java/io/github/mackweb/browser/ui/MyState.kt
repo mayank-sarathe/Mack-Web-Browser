@@ -35,6 +35,7 @@ object MyState {
             .put("turbo", newtab.optJSONObject("turbo") ?: JSONObject())
             .put("trio", trio(newtab.optString("trio")))
             .put("clock", newtab.optBoolean("clock", true))
+            .put("big", newtab.optBoolean("big", false))
             .put("shieldDays", newtab.optJSONArray("shieldDays") ?: JSONArray())
             .put("share", newtab.optJSONObject("share") ?: share(null))
             .put("tour", newtab.optBoolean("tour", false))

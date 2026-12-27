@@ -221,6 +221,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 ### Everyday browsing
 
 - Tab groups, pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
+- **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
@@ -321,7 +322,7 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.8 is `15,003,190` bytes with SHA-256 `26427192be2f03cf98cbc5b4bdd35716c706dcf2e0a7e56cb5ff38effde8be42`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.10 is `15,099,922` bytes with SHA-256 `bb9fb0d9726c13f3d86e6f8440a3e4b3e71daaf9514cf8145d740b95f03e970d`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
@@ -350,6 +351,7 @@ The details are in [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
 - No account, no analytics and no developer server. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
 - The only things Mack fetches by itself are the public filter lists and, with them, one small public file listing the developer's other projects (over HTTPS, no cookies or identifiers, Wi-Fi only, and you can turn it off) and, if you switch on SponsorBlock, a short hash prefix of the YouTube video id.
 - Early connections (preconnect) happen only when you act, never at startup or in the background.
+- With **Lock private tabs** on, private tabs can be kept on your phone. Mack encrypts its list of tabs, but not websites' own data: if you stay signed in, cookies and site data are protected only by Android. The lock hides private tabs inside Mack; it does not hide you from websites or your network.
 
 Read the full policy in [PRIVACY.md](PRIVACY.md).
 
@@ -391,8 +393,8 @@ tools/build-rust.sh
 ```
 
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release.
-- Copy `oauth.properties.example` to `oauth.properties` and add your own Android OAuth client for `io.github.mackweb.browser` if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.8 release has **1,175** Debug tests, **1,175** Release tests and **10** Rust tests, all passing.
+- Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
+- The 2.0.10 release has **1,267** Debug tests, **1,267** Release tests and **10** Rust tests, all passing.
 
 **Project layout**
 

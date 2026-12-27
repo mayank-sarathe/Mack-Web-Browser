@@ -178,7 +178,7 @@ class TabReorderWiringTest {
     }
     @Test fun closingTheSwitcherClearsTheListsFilter() {
         assertTrue(read("TabSwitcher.kt").contains("fun hide() { if (root.isVisible) mobile?.closed(); root.isVisible = false }"))
-        assertTrue(read("MobileTabGrid.kt").contains("fun closed() { tabList.cancelDrag(); tabList.reset() }"))
+        assertTrue(read("MobileTabGrid.kt").contains("fun closed() { privateOnly = false; tabList.only = null; tabList.cancelDrag(); tabList.reset() }"))
     }
     @Test fun theStartPageRowStillCarriesTheRealLogoNotALetter() {
         assertTrue(read("TabPanelView.kt").contains("start -> { icon.setImageResource(R.drawable.brand_logo_clear)"))

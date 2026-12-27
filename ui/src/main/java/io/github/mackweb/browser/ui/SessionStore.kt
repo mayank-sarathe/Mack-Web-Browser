@@ -13,6 +13,11 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
     private fun ok(u: String) = InternalPage.isInternal(u) || (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK)
     private fun restorable(t: EngineTab) = !t.isPrivate && ok(t.url)
 
+    /** Set by the composition root: runs with every save, for the private session the lock keeps. */
+    var alsoSave: () -> Unit = {}
+    /** The tab to come back to after a restart: never a locked one. */
+    var front: () -> EngineTab? = { model.current }
+
     fun restore(open: (url: String) -> EngineTab?) {
         val urls = prefs.getString(sk(PrefKeys.SESSION), "").orEmpty().split("\n")
         val gs = prefs.getString(sk(PrefKeys.GROUPS), "").orEmpty().split("\n")
@@ -50,16 +55,18 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
     }
 
     fun save() {
+        alsoSave()
         if (profiles.isGuest) return
         val tabs = model.tabs
         prefs.edit {
             putString(sk(PrefKeys.SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { ok(it) }.joinToString("\n"))
             putString(sk(PrefKeys.GROUPS), tabs.filter { restorable(it) }.joinToString("\n") { model.workspaces[it.id].orEmpty() })
-            putString(sk(PrefKeys.TGROUPS), model.groups.toJson())
+            // Only groups with a saved tab: a group of private tabs alone would leave its name here in plain text.
+            putString(sk(PrefKeys.TGROUPS), model.groups.toJson(only = tabs.filter { restorable(it) }.mapNotNull { model.groups.groupOf(it.id) }.toSet()))
             putString(sk(PrefKeys.TGROUP_OF), tabs.filter { restorable(it) }.joinToString("\n") { model.groups.groupOf(it.id)?.toString().orEmpty() })
             putString(sk(PrefKeys.PINNED), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { model.isPinned(it) }))
             putString(sk(PrefKeys.MUTED), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { it.isMuted }))
-            putInt(sk(PrefKeys.INDEX), frontIndex(tabs.map { restorable(it) }, tabs.indexOf(model.current)))
+            putInt(sk(PrefKeys.INDEX), frontIndex(tabs.map { restorable(it) }, tabs.indexOf(front())))
         }
     }
 }

@@ -38,6 +38,8 @@ import io.github.mackweb.browser.shields.ShieldsRequestFilter
 /** Tab snapshots: a small memory cache plus a WebP copy on disk, so restored background tabs keep their last real picture. */
 class Thumbnails(private val context: Context, private val ui: Handler, private val openTabs: () -> List<EngineTab>) {
     private val tabs get() = openTabs()
+    /** Set by the composition root: true while this private tab is locked ([PrivateTabLock]); its picture is then not handed out. */
+    var hidden: (EngineTab) -> Boolean = { false }
     /** Downscaled snapshots of tabs, taken while they are on screen. Evicted on memory pressure and when a tab closes. */
     private val thumbs = object : LruCache<Int, Bitmap>(6 * 1024 * 1024) { override fun sizeOf(key: Int, value: Bitmap) = value.byteCount }
     val sizeBytes: Int get() = thumbs.size()
@@ -72,6 +74,7 @@ class Thumbnails(private val context: Context, private val ui: Handler, private 
 
     /** Memory first, then disk. Safe to call on the main thread: files are a few KB. */
     fun thumbFor(tab: EngineTab): Bitmap? {
+        if (hidden(tab)) return null
         thumbs.get(tab.id)?.let { return it }
         if (tab.isPrivate) return null
         val f = thumbFile(tab.url)?.takeIf { it.isFile } ?: return null

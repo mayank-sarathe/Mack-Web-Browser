@@ -26,6 +26,8 @@ class WebViewEngine(
     private val earlyScripts: List<String> = emptyList(),
     /** Hosts the user chose to open despite a certificate error. In memory only: gone on restart. */
     val sslExceptions: SslExceptionStore = SslExceptionStore(),
+    /** The private profiles of locked private sessions that are kept: their cookies and storage survive this start. */
+    keepPrivate: Set<String> = emptySet(),
 ) : BrowserEngine {
     private val ids = AtomicInteger()
     private val liveTabs = java.util.Collections.newSetFromMap(java.util.WeakHashMap<WebViewTab, Boolean>())
@@ -35,20 +37,27 @@ class WebViewEngine(
     override val name: String = WebViewCompat.getCurrentWebViewPackage(context)
         ?.let { "System WebView ${it.versionName}" } ?: "System WebView"
 
-    init { deletePrivateData() } // anything a crashed private session left behind
+    init { // anything a crashed private session left behind
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            ProfileStore.getInstance().allProfileNames.filter { Profiles.isPrivate(it) && it !in keepPrivate }.forEach { deletePrivateData(it) }
+        }
+    }
 
-    override fun deletePrivateData() {
+    override fun deletePrivateData(profile: String) {
+        if (!Profiles.isPrivate(profile)) return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
         try {
             val store = ProfileStore.getInstance()
-            if (Profiles.PRIVATE !in store.allProfileNames) return
+            if (profile !in store.allProfileNames) return
+            // Not loaded yet (a fresh start): removing the whole profile leaves nothing for a page to find. Loaded: refused, so empty it.
+            try { if (store.deleteProfile(profile)) return } catch (_: IllegalStateException) {}
             // Empty it first: this works even while a WebView still holds the profile open.
-            store.getProfile(Profiles.PRIVATE)?.let { p ->
+            store.getProfile(profile)?.let { p ->
                 p.cookieManager.removeAllCookies(null)
                 p.cookieManager.flush()
                 p.webStorage.deleteAllData()
             }
-            store.deleteProfile(Profiles.PRIVATE) // removes the profile's cache and databases; refused while in use
+            store.deleteProfile(profile) // removes the profile's cache and databases; refused while in use
         } catch (e: IllegalStateException) { /* still in use: emptied above; the next start deletes it */ }
     }
 
@@ -79,7 +88,7 @@ class WebViewEngine(
 
     /** Asks for the warm view to be (re)built for [profile] once the UI is idle. Does nothing for the private/guest profile. */
     override fun warmUp(profile: String) {
-        if (refillPending || profile == Profiles.PRIVATE) return
+        if (refillPending || Profiles.isPrivate(profile)) return
         refillPending = true
         // Not on the tap path: a moment after the tab that just opened has started loading.
         main.postDelayed({
@@ -99,7 +108,7 @@ class WebViewEngine(
 
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab {
         val t0 = System.nanoTime()
-        val view = if (request.isPrivate || request.profile == Profiles.PRIVATE) null else warm.take(request.profile)
+        val view = if (request.isPrivate) null else warm.take(request.profile)
         val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts, sslExceptions, view, { dataSaver }).also { liveTabs += it }
         lastCreateMillis = (System.nanoTime() - t0) / 1_000_000; lastCreateWarm = view != null
         android.util.Log.i("MdxPerf", "createTab ${if (view != null) "warm" else "cold"} ${(System.nanoTime() - t0) / 1_000} us")

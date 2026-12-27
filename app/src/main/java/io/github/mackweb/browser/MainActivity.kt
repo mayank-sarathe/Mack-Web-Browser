@@ -28,13 +28,17 @@ import io.github.mackweb.browser.ui.TodoReminderCenter
 class MainActivity : AppCompatActivity(), BrowserHost {
     private lateinit var browser: BrowserView
     private var permissionDone: ((Boolean) -> Unit)? = null
+    private val waiting = ArrayDeque<Pair<Array<String>, (Boolean) -> Unit>>() // a page may ask for camera and mic separately
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        permissionDone?.invoke(result.values.all { it }); permissionDone = null
+        val done = permissionDone; permissionDone = null
+        done?.invoke(result.values.all { it })
+        if (permissionDone == null) waiting.removeFirstOrNull()?.let { requestPermissions(it.first, it.second) }
     }
 
     override fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     override fun requestPermissions(permissions: Array<String>, done: (Boolean) -> Unit) {
+        if (permissionDone != null) { waiting.add(Pair(permissions, done)); return }
         permissionDone = done
         permissionLauncher.launch(permissions)
     }

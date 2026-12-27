@@ -4,6 +4,8 @@ package io.github.mackweb.browser.screenshare
  * Android's WebView answers `navigator.permissions.query` for camera and microphone with "denied" even though asking would
  * show the browser's prompt. Sites that check first (Microsoft Teams) then never ask. This reports "prompt" until the page has
  * actually asked, then what came of it. It grants nothing: the browser's own prompt still decides every request.
+ *
+ * It also tells native which kinds are being captured (`live:camera:mic`), so the call can go on behind other apps.
  */
 object MediaPermissionShim {
     val SCRIPT: String = """
@@ -30,9 +32,24 @@ object MediaPermissionShim {
     return query(d);
   };
   var media = navigator.mediaDevices, ask = media.getUserMedia.bind(media);
+  var live = [], last = '0:0';
+  function report() {
+    live = live.filter(function (t) { return t.readyState !== 'ended'; });
+    function any(k) { return live.some(function (t) { return t.kind === k; }) ? 1 : 0; }
+    var now = any('video') + ':' + any('audio');
+    if (now === last) return;
+    last = now;
+    try { window.mdxScreen.postMessage('live:' + now); } catch (e) {}
+  }
+  function watch(t) {
+    live.push(t);
+    var clone = t.clone.bind(t);
+    t.clone = function () { var c = clone(); watch(c); return c; };
+  }
+  setInterval(report, 1000); // track.stop() fires no event
   media.getUserMedia = function (c) {
     function mark(s) { if (c && c.video) status.camera.set(s); if (c && c.audio) status.microphone.set(s); }
-    return ask(c).then(function (stream) { mark('granted'); return stream; },
+    return ask(c).then(function (stream) { mark('granted'); if (stream && stream.getTracks) { stream.getTracks().forEach(watch); report(); } return stream; },
       function (e) { if (e && e.name === 'NotAllowedError' && !(c && c.video && c.audio)) mark('denied'); throw e; });
   };
 })();

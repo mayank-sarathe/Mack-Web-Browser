@@ -69,7 +69,7 @@ class SitePolicy(
     private val mediaChoices = HashMap<String, HashMap<MediaKind, Boolean>>() // per origin, this session only
 
     /** Forgets this session's camera/microphone answers (all of them, or only those for [hostName]). */
-    fun forgetMediaChoices(hostName: String? = null) { if (hostName == null) mediaChoices.clear() else mediaChoices.keys.filter { hostOf(it) == hostName }.forEach { mediaChoices.remove(it) } }
+    fun forgetMediaChoices(hostName: String? = null) { if (hostName == null) mediaChoices.clear() else mediaChoices.keys.filter { hostOf(it.removePrefix("private:")) == hostName }.forEach { mediaChoices.remove(it) } }
 
     /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
     fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h).strictLike, shields.sites.ssoCookies)
@@ -88,7 +88,7 @@ class SitePolicy(
 
     fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<MediaKind>, decision: (Set<MediaKind>) -> Unit) {
         val h = hostOf(origin) ?: ""
-        val cache = mediaChoices.getOrPut(origin) { HashMap() }
+        val cache = mediaChoices.getOrPut(if (tab.isPrivate) "private:$origin" else origin) { HashMap() }
         for (k in kinds) {
             val key = if (k == MediaKind.CAMERA) SiteStore.CAMERA else SiteStore.MIC
             when (sites.perm(h, key, Perm.ASK, tab.isPrivate)) { Perm.ALLOW -> cache[k] = true; Perm.BLOCK -> cache[k] = false; Perm.ASK -> {} }

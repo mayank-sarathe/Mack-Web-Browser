@@ -506,7 +506,7 @@ internal class WebViewTab(
 
     /** Frees the WebView (renderer, memory) but keeps URL, title and back/forward state. [wake] brings it back. */
     override fun sleep() {
-        if (destroyed || isSleeping) return
+        if (destroyed || isSleeping || sharing) return // sleeping would end a call or a share
         val b = Bundle(); webView.saveState(b); sleepState = b
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading(); webView.webChromeClient = null; webView.destroy()

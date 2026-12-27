@@ -18,17 +18,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.util.Log
-import java.io.OutputStream
 
 /**
- * Foreground service (type mediaProjection) that mirrors the screen into a hardware H.264 encoder and writes the raw
- * Annex-B stream to a pipe, the same bytes MackDex's frame service sends. Lives only while a share is running.
+ * Foreground service (type mediaProjection) that mirrors the screen into a hardware H.264 encoder and hands on its
+ * Annex-B output. Lives only while a share is running.
  */
 class ProjectionService : Service() {
     interface Callback {
-        fun onReady(pipe: ParcelFileDescriptor, width: Int, height: Int)
+        fun onReady(width: Int, height: Int)
+        fun onData(bytes: ByteArray)
         fun onStopped(reason: Int)
         fun onFailed(reason: String)
     }
@@ -37,10 +36,19 @@ class ProjectionService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var codec: MediaCodec? = null
-    private var out: OutputStream? = null
+    private var width = 0
+    private var height = 0
+    private var limit = Triple(1280, 800, 3_000_000)
+    private val screen = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) { if (Build.VERSION.SDK_INT < 34 && id == android.view.Display.DEFAULT_DISPLAY) screenBounds().let { resize(it.width(), it.height()) } }
+    }
     @Volatile private var running = false
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() { super.onCreate(); instance = this }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val code = intent?.getIntExtra(EXTRA_CODE, 0) ?: 0
@@ -61,13 +69,37 @@ class ProjectionService : Service() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         val mp = mpm.getMediaProjection(code, data) ?: throw IllegalStateException("no projection")
         projection = mp
-        mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { if (projection === mp) teardown(FrameSource.END_CLOSED) } }, main) // required before createVirtualDisplay on Android 14+
-        val bounds = getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
-        val upright = bounds.height() > bounds.width() // the limit is given for a screen on its side: turn it with the screen
-        val (w, h) = fit(bounds.width(), bounds.height(), if (upright) maxH else maxW, if (upright) maxW else maxH)
+        limit = Triple(maxW, maxH, bitrate)
+        mp.registerCallback(object : MediaProjection.Callback() { // required before createVirtualDisplay on Android 14+
+            override fun onStop() { if (projection === mp) teardown(FrameSource.END_CLOSED) }
+            // Rotation, or a single shared app that is not the shape of the screen.
+            override fun onCapturedContentResize(width: Int, height: Int) { if (projection === mp) resize(width, height) }
+        }, main)
+        val bounds = screenBounds()
+        val (w, h) = size(bounds.width(), bounds.height())
+        val enc = encoder(w, h)
+        display = mp.createVirtualDisplay("mackdex-share", w, h, resources.displayMetrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, codecSurface, null, null)
+        getSystemService(DisplayManager::class.java).registerDisplayListener(screen, main)
+        width = w; height = h
+        running = true
+        current?.onReady(w, h)
+        startDraining(enc)
+    }
+
+    private fun screenBounds() = getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+
+    private fun size(w: Int, h: Int): Pair<Int, Int> {
+        val (maxW, maxH) = limit
+        val upright = h > w // the limit is given for a screen on its side: turn it with the screen
+        return fit(w, h, if (upright) maxH else maxW, if (upright) maxW else maxH)
+    }
+
+    private var codecSurface: android.view.Surface? = null
+
+    private fun encoder(w: Int, h: Int): MediaCodec {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, bitrate.coerceIn(500_000, 8_000_000))
+            setInteger(MediaFormat.KEY_BIT_RATE, limit.third.coerceIn(500_000, 8_000_000))
             setInteger(MediaFormat.KEY_FRAME_RATE, 15)
             setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, 15f) // a surface input otherwise encodes at the screen's 60 fps or more
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
@@ -76,17 +108,36 @@ class ProjectionService : Service() {
         val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         codec = enc
         enc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        val surface = enc.createInputSurface()
+        codecSurface = enc.createInputSurface()
         enc.start()
-        display = mp.createVirtualDisplay("mackdex-share", w, h, resources.displayMetrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
-        val pipe = ParcelFileDescriptor.createPipe()
-        out = ParcelFileDescriptor.AutoCloseOutputStream(pipe[1])
-        running = true
-        Thread({ drain(enc) }, "mdx-projection").apply { isDaemon = true }.start()
-        current?.onReady(pipe[0], w, h)
+        return enc
     }
 
-    private fun drain(enc: MediaCodec) {
+    /** A new encoder on the same VirtualDisplay: a projection allows only one display. */
+    private fun resize(screenW: Int, screenH: Int) {
+        val d = display ?: return
+        if (screenW <= 0 || screenH <= 0) return
+        val (w, h) = size(screenW, screenH)
+        if (w == width && h == height) return
+        try {
+            val enc = encoder(w, h) // the old encoder's thread sees it was replaced, and releases it
+            d.resize(w, h, resources.displayMetrics.densityDpi)
+            d.surface = codecSurface
+            width = w; height = h
+            startDraining(enc)
+        } catch (e: Exception) {
+            Log.w(TAG, "resize failed: ${e.javaClass.simpleName}")
+            teardown(FrameSource.END_CAPTURE_FAILED)
+        }
+    }
+
+    private fun startDraining(enc: MediaCodec) {
+        val sink = current
+        Thread({ drain(enc, sink) }, "mdx-projection").apply { isDaemon = true }.start()
+    }
+
+    /** Owns [enc] from here on: it alone releases it, so a release never races a buffer in use. */
+    private fun drain(enc: MediaCodec, sink: Callback?) {
         val info = MediaCodec.BufferInfo()
         var reason = FrameSource.END_CLOSED
         try {
@@ -97,14 +148,15 @@ class ProjectionService : Service() {
                 if (buf != null && info.size > 0) {
                     val bytes = ByteArray(info.size)
                     buf.position(info.offset); buf.get(bytes)
-                    out?.write(bytes) // SPS/PPS arrive as the first (codec-config) buffer; the page-side parser prefixes them to key frames
+                    sink?.onData(bytes) // SPS/PPS arrive as the first (codec-config) buffer; the parser prefixes them to key frames
                 }
                 enc.releaseOutputBuffer(i, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
-        } catch (_: java.io.IOException) { // the reader closed its end: the share is over
         } catch (e: Exception) { reason = FrameSource.END_CAPTURE_FAILED; Log.w(TAG, "encoder stopped: ${e.javaClass.simpleName}") }
-        main.post { if (codec === enc) teardown(reason) } // not the encoder that replaced this one
+        try { enc.stop() } catch (_: Exception) {}
+        try { enc.release() } catch (_: Exception) {}
+        main.post { if (codec === enc) teardown(reason) } // not an encoder that was replaced
     }
 
     private fun fail(why: String) { current?.onFailed(why); teardown(null) }
@@ -121,12 +173,10 @@ class ProjectionService : Service() {
         running = false
         val old = projection
         projection = null // before stop(), so its onStop callback is not taken for the user ending the share
+        try { getSystemService(DisplayManager::class.java).unregisterDisplayListener(screen) } catch (_: Exception) {}
         try { display?.release() } catch (_: Exception) {}
-        try { codec?.stop() } catch (_: Exception) {}
-        try { codec?.release() } catch (_: Exception) {}
-        try { out?.close() } catch (_: Exception) {}
         try { old?.stop() } catch (_: Exception) {}
-        display = null; codec = null; out = null
+        display = null; codec = null
     }
 
     override fun onDestroy() { teardown(null); if (instance === this) instance = null; super.onDestroy() }
@@ -152,6 +202,10 @@ class ProjectionService : Service() {
             val i = Intent(context, ProjectionService::class.java).putExtra(EXTRA_CODE, code).putExtra(EXTRA_DATA, data)
                 .putExtra(EXTRA_W, w).putExtra(EXTRA_H, h).putExtra(EXTRA_BR, bitrate)
             context.startForegroundService(i)
+        }
+
+        fun requestKeyFrame() {
+            try { instance?.codec?.setParameters(android.os.Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) } catch (_: Exception) {}
         }
 
         fun stop(context: Context) { current = null; context.stopService(Intent(context, ProjectionService::class.java)) }

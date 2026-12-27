@@ -3,12 +3,10 @@ package io.github.mackweb.browser.screenshare
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 import android.util.Log
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.PageBridge
 import io.github.mackweb.browser.engine.UrlPolicy
-import java.io.InputStream
 import java.net.URI
 
 /**
@@ -30,8 +28,7 @@ class ScreenShareController(private val context: Context, private val presenter:
 
     private class Session(val tab: EngineTab, val origin: String) {
         var source: FrameSource? = null
-        var pipe: ParcelFileDescriptor? = null
-        var reader: Reader? = null
+        var parser: AnnexBParser? = null
         var asking = true
     }
 
@@ -39,6 +36,26 @@ class ScreenShareController(private val context: Context, private val presenter:
     private var session: Session? = null
     /** A second request from the sharing tab ("present something else"), until Android hands over the new capture. */
     private var next: Session? = null
+    /** What each calling tab has captured: camera to microphone. Kinds stay until the tab captures nothing at all. */
+    private val calls = HashMap<EngineTab, Pair<Boolean, Boolean>>()
+
+    private fun onCapture(tab: EngineTab, message: String) {
+        val camera = message.split(':').getOrNull(1) == "1"
+        val mic = message.split(':').getOrNull(2) == "1"
+        val had = calls[tab]
+        if (camera || mic) calls[tab] = Pair(camera || had?.first == true, mic || had?.second == true) else calls.remove(tab)
+        updateCall(tab)
+    }
+
+    private fun updateCall(tab: EngineTab) {
+        CaptureService.update(context, calls.values.any { it.first }, calls.values.any { it.second })
+        keepAwake(tab)
+    }
+
+    /** A tab in a call or a share keeps running behind other apps. */
+    private fun keepAwake(tab: EngineTab) = tab.setSharing(calls.containsKey(tab) || session?.tab === tab || next?.tab === tab)
+
+    private fun endCall(tab: EngineTab) { if (calls.remove(tab) != null) updateCall(tab) }
 
     val isSharing: Boolean get() = session != null
     val sharingTab: EngineTab? get() = session?.tab
@@ -48,7 +65,9 @@ class ScreenShareController(private val context: Context, private val presenter:
         when {
             message == "request" -> request(tab, origin)
             message == "stop" -> if (session?.tab === tab) pageStopped()
-            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(200)}")
+            message == "keyframe" -> if (session?.tab === tab) session?.source?.requestKeyFrame()
+            message.startsWith("live:") -> onCapture(tab, message)
+            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(600)}")
         }
     }
 
@@ -62,8 +81,11 @@ class ScreenShareController(private val context: Context, private val presenter:
     }
 
     /** The tab was closed or navigated: the share cannot outlive its page. */
-    fun onTabGone(tab: EngineTab) { if (session?.tab === tab) end(notifyPage = false) }
-    fun onTabNavigated(tab: EngineTab) { if (session?.tab === tab) { Log.i(TAG, "page navigated: ending share"); end(notifyPage = true) } }
+    fun onTabGone(tab: EngineTab) { if (session?.tab === tab) end(notifyPage = false); endCall(tab) }
+    fun onTabNavigated(tab: EngineTab) {
+        if (session?.tab === tab) { Log.i(TAG, "page navigated: ending share"); end(notifyPage = true) }
+        endCall(tab)
+    }
 
     /** The banner's Stop button. */
     fun stop() = end(notifyPage = true)
@@ -91,19 +113,32 @@ class ScreenShareController(private val context: Context, private val presenter:
     }
 
     private inner class Events(private val s: Session) : FrameSource.Listener {
-        override fun onOpened(pipe: ParcelFileDescriptor, width: Int, height: Int) {
-            if (next === s) { // the service already swapped captures: retire the old reader and pipe only
+        override fun onOpened(width: Int, height: Int) {
+            if (next === s) { // the service already swapped captures: retire the old session only
                 val old = session
                 next = null
                 session = s
                 if (old != null) drop(old, taken = true)
             }
-            if (session !== s) { try { pipe.close() } catch (_: Exception) {}; return }
-            s.pipe = pipe
+            if (session !== s) return
             Log.i(TAG, "opened ${width}x$height from ${s.origin}")
-            s.reader = Reader(s, ParcelFileDescriptor.AutoCloseInputStream(pipe)).also { it.start() }
             presenter.showBanner(s.origin)
             reply(s.tab, "opened:$width:$height")
+        }
+
+        /** On the encoder's thread. */
+        override fun onData(bytes: ByteArray) {
+            val parser = s.parser ?: AnnexBParser(
+                onConfig = { codec -> main.post { if (session === s) s.tab.postToPage(BRIDGE, "config:$codec") } },
+                onAccessUnit = { au ->
+                    val out = ByteArray(au.data.size + 1)
+                    out[0] = if (au.isKey) 1 else 0
+                    System.arraycopy(au.data, 0, out, 1, au.data.size)
+                    main.post { if (session === s) s.tab.postToPage(BRIDGE, out) }
+                },
+            ).also { s.parser = it }
+            parser.feed(bytes, 0, bytes.size)
+            parser.flushIdle() // the encoder delivers whole frames
         }
 
         override fun onDenied() {
@@ -148,76 +183,16 @@ class ScreenShareController(private val context: Context, private val presenter:
         if (session === s) session = null
         if (next === s) next = null
         drop(s, taken = false)
-        if (session == null) { s.tab.setSharing(false); presenter.hideBanner() }
+        keepAwake(s.tab)
+        if (session == null) presenter.hideBanner()
     }
 
     /** Releases what [s] holds. [taken]: a newer source runs the capture service now, so leave it running. */
     private fun drop(s: Session, taken: Boolean) {
         if (taken) s.source?.detach() else s.source?.close()
-        s.reader?.stop()
-        try { s.pipe?.close() } catch (_: Exception) {}
-        s.pipe = null
     }
 
     private fun reply(tab: EngineTab, text: String) = tab.postToPage(BRIDGE, text)
-
-    /** Reads the pipe on its own thread, cuts it into frames and forwards them to the page in order. */
-    private inner class Reader(private val s: Session, private val input: InputStream) {
-        private val lock = Any()
-        @Volatile private var running = true
-        @Volatile private var lastReadNs = System.nanoTime()
-        private var frames = 0L
-        private var bytes = 0L
-        private var lastLogNs = System.nanoTime()
-        private val parser = AnnexBParser(
-            onConfig = { codec -> main.post { if (session === s) s.tab.postToPage(BRIDGE, "config:$codec") } },
-            onAccessUnit = { au ->
-                frames++
-                val out = ByteArray(au.data.size + 1)
-                out[0] = if (au.isKey) 1 else 0
-                System.arraycopy(au.data, 0, out, 1, au.data.size)
-                main.post { if (session === s) s.tab.postToPage(BRIDGE, out) }
-            },
-        )
-
-        fun start() {
-            Thread({ readLoop() }, "mdx-frames").apply { isDaemon = true }.start()
-            Thread({ idleLoop() }, "mdx-frames-idle").apply { isDaemon = true }.start()
-        }
-
-        fun stop() { running = false }
-
-        private fun readLoop() {
-            val chunk = ByteArray(32 * 1024)
-            try {
-                while (running) {
-                    val n = input.read(chunk)
-                    if (n < 0) break
-                    lastReadNs = System.nanoTime()
-                    bytes += n
-                    synchronized(lock) { parser.feed(chunk, 0, n) }
-                    val now = System.nanoTime()
-                    if (now - lastLogNs > 5_000_000_000L) {
-                        val secs = (now - lastLogNs) / 1e9
-                        Log.i(TAG, "stream %.1f frames/s %.0f kB/s".format(frames / secs, bytes / 1024 / secs))
-                        frames = 0; bytes = 0; lastLogNs = now
-                    }
-                }
-            } catch (_: Exception) {
-            }
-            running = false
-            // Normally onEnded arrives first; if it never does, do not leave the banner up forever.
-            main.postDelayed({ if (session === s) end(notifyPage = true) }, 1500)
-        }
-
-        /** A static screen sends nothing, so a finished frame must not wait for the next one to be released. */
-        private fun idleLoop() {
-            while (running) {
-                try { Thread.sleep(20) } catch (_: InterruptedException) { return }
-                if (System.nanoTime() - lastReadNs > 120_000_000L) synchronized(lock) { if (parser.hasBufferedData) parser.flushIdle() }
-            }
-        }
-    }
 
     companion object {
         private const val TAG = "MackShare"

@@ -173,7 +173,7 @@ class BrowserComponent(
     })
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
-    init { profileSession.newTabData = palettes.data }
+    init { profileSession.newTabData = palettes.data; profileSession.onProfileLeft = { policy.forgetMediaChoices() } }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
     /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */
     @Volatile var fromMackDex = false

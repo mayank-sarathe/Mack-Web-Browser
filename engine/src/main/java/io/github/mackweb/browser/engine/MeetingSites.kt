@@ -12,7 +12,10 @@ object MeetingSites {
         if (u.scheme.equals("https", true) || u.scheme.equals("http", true)) u.host?.lowercase() else null
     } catch (_: Exception) { null }
 
-    fun needsDesktop(url: String): Boolean = hostOf(url) in DESKTOP_HOSTS
+    fun needsDesktop(url: String): Boolean {
+        val host = hostOf(url) ?: return false
+        return host in DESKTOP_HOSTS || host == "zoom.us" || host.endsWith(".zoom.us") // Zoom hands out regional hosts
+    }
 
     /** Google's retired "open in the Meet app" hop (meet.app.goo.gl/?link=...): the meeting it wraps, or [url] unchanged. */
     fun unwrap(url: String): String {

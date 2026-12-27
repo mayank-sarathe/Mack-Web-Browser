@@ -9,8 +9,12 @@ class ShareAwareWebView(context: Context) : WebView(context) {
     var keepVisible = false
         set(value) {
             field = value
-            if (!value) super.onWindowVisibilityChanged(windowVisibility)
+            if (!value) { super.onWindowVisibilityChanged(windowVisibility); super.onWindowFocusChanged(hasWindowFocus()) }
         }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus || keepVisible) // nor should the page see a blur when another app comes forward
+    }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(if (keepVisible) View.VISIBLE else visibility)

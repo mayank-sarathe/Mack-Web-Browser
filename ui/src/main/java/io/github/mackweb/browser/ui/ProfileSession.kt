@@ -55,6 +55,9 @@ class ProfileSession(
         ) { ok, msg -> if (ok) { prefs.edit { putLong("drive_sync_$id", System.currentTimeMillis()) }; listener.profileChanged() }; listener.refreshSettings(); toast(msg); done(msg) }
     }
 
+    /** Answers kept in memory for the last profile (camera, microphone) must not carry over. */
+    var onProfileLeft: () -> Unit = {}
+
     /** Site permissions and Shields modes belong to the active profile. */
     fun scopeStores() { sites.load(profiles.suffix()); shields.sites.load(profiles.suffix()) }
     private fun wipeGuestScope() { sites.load("_guest"); sites.clearAll(); shields.sites.load("_guest"); shields.sites.clearAll() }
@@ -77,6 +80,7 @@ class ProfileSession(
         if (id == profiles.activeId && !profiles.isGuest) return
         if (profiles.all().none { it.id == id }) return
         val wasGuest = profiles.isGuest
+        onProfileLeft()
         engine.releaseWarm() // a spare view built for the old profile must never serve the new one
         engine.flushCookies(); session.save(); tabsCtl.closeAll()
         if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
@@ -90,6 +94,7 @@ class ProfileSession(
     /** A throwaway session on the private engine profile. Entering and leaving both wipe it. */
     fun browseAsGuest() {
         if (profiles.isGuest) return
+        onProfileLeft()
         engine.releaseWarm()
         engine.flushCookies(); session.save(); tabsCtl.closeAll()
         engine.deletePrivateData()

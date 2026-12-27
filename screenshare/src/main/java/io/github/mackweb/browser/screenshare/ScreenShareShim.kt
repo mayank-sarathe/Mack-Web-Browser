@@ -29,11 +29,15 @@ object ScreenShareShim {
 
   function newDecoder(s) {
     return new VideoDecoder({
-      output: function (f) { s.decoded++; if (s.latest) s.latest.close(); s.latest = f; },
+      output: function (f) {
+        s.decoded++; s.total++; if (s.latest) s.latest.close(); s.latest = f;
+        if (!s.ready) ready(s);
+        else if (performance.now() - s.lastDraw > 60) draw(s); // timers slow to a crawl in a hidden tab, decoding does not
+      },
       error: function (e) {
         dbg('decoder error ' + (e && e.message));
         // Corrupt data (for example the cut-off frame when screenrecord restarts): rebuild and wait for a key frame.
-        s.needKey = true; s.decoder = null;
+        s.needKey = true; s.decoder = null; send('keyframe');
         if (!s.done && s.codec) configure(s, s.codec, true);
       }
     });
@@ -53,7 +57,7 @@ object ScreenShareShim {
     var v = new Uint8Array(buf), key = v[0] === 1;
     if (s.needKey && !key) return;
     // Skipping one delta frame smears every frame after it, so when far behind, wait for the next key frame instead.
-    if (s.decoder.decodeQueueSize > 30 && !key) { s.needKey = true; return; }
+    if (s.decoder.decodeQueueSize > 8 && !key) { s.needKey = true; send('keyframe'); return; }
     try {
       s.decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: s.ts, data: v.subarray(1) }));
       s.ts += FRAME_US;
@@ -64,6 +68,7 @@ object ScreenShareShim {
   function draw(s) {
    try {
     var f = s.latest;
+    s.lastDraw = performance.now();
     if (f) {
       var w = f.displayWidth, h = f.displayHeight;
       if (w && (s.canvas.width !== w || s.canvas.height !== h)) { s.canvas.width = w; s.canvas.height = h; }
@@ -80,6 +85,7 @@ object ScreenShareShim {
   function finish(s, notifyNative) {
     if (!s || s.done) return;
     s.done = true;
+    if (!s.ready && !s.retired && pending) { var p = pending; pending = null; p.reject(err('NotReadableError', 'Screen capture stopped before it started')); }
     clearInterval(s.timer);
     try { if (s.decoder) s.decoder.close(); } catch (e) {}
     if (s.latest) { try { s.latest.close(); } catch (e) {} s.latest = null; }
@@ -96,7 +102,11 @@ object ScreenShareShim {
     var realSettings = t.getSettings.bind(t), realApply = t.applyConstraints.bind(t), realClone = t.clone.bind(t), realStop = t.stop.bind(t);
     t.__mdxShare = s;
     try { t.contentHint = 'detail'; } catch (e) {} // a screen: senders should keep it sharp rather than shrink it
-    t.stop = function () { dbg('page called stop'); finish(s, true); };
+    t.stop = function () {
+      dbg('page called stop vis=' + document.visibilityState + ' focus=' + document.hasFocus() + ' frames=' + s.total + ' at ' +
+        String(new Error().stack).split('at ').slice(2, 6).join('< ').replace(/https?:[^ )]*\//g, '').slice(0, 220));
+      finish(s, true);
+    };
     t.getSettings = function () {
       var o = realSettings(); o.displaySurface = 'monitor'; o.logicalSurface = true; o.cursor = 'always'; return o;
     };
@@ -126,9 +136,9 @@ object ScreenShareShim {
   }
 
   function start(w, h) {
-    if (!pending) { send('stop'); return; }
+    if (!pending || (S && !S.ready)) { send('stop'); return; }
     var s = { canvas: document.createElement('canvas'), latest: null, decoder: null, codec: null, needKey: true,
-              decoded: 0, ts: 0, done: false, clones: [], lastStat: performance.now() };
+              decoded: 0, total: 0, lastDraw: 0, ready: false, ts: 0, done: false, clones: [], lastStat: performance.now() };
     s.canvas.width = w || 1280; s.canvas.height = h || 800;
     s.ctx = s.canvas.getContext('2d', { alpha: false });
     s.ctx.fillStyle = '#000'; s.ctx.fillRect(0, 0, s.canvas.width, s.canvas.height);
@@ -139,7 +149,17 @@ object ScreenShareShim {
     s.timer = setInterval(function () { draw(s); }, Math.round(1000 / FPS));
     if (S) retire(S);
     S = s;
-    var p = pending; pending = null; p.resolve(s.stream);
+    // Hand the track over once it shows the screen, not a black canvas; a capture that sends nothing is handed over anyway.
+    setTimeout(function () { ready(s); }, 2500);
+  }
+
+  function ready(s) {
+    if (s.ready || s.done || !pending) return;
+    s.ready = true;
+    draw(s);
+    var p = pending; pending = null;
+    dbg('resolved after ' + s.total + ' frames');
+    p.resolve(s.stream);
   }
 
   function onNative(ev) {
@@ -171,9 +191,20 @@ object ScreenShareShim {
     };
   });
 
+  ['error', 'warn'].forEach(function (n) {
+    var f = console[n];
+    console[n] = function () {
+      try { if (S) { var m = Array.prototype.join.call(arguments, ' '); if (/shar|screen|captur|track|display|media/i.test(m)) dbg(n + ' ' + m.replace(/https?:\S+|[\w.+-]+@[\w.-]+/g, '-').slice(0, 200)); } } catch (e) {}
+      return f.apply(console, arguments);
+    };
+  });
+  ['visibilitychange', 'blur', 'focus'].forEach(function (n) { window.addEventListener(n, function (e) { if (S && (e.target === window || e.target === document)) dbg('event ' + n); }, true); });
+
   navigator.mediaDevices.getDisplayMedia = function (options) {
     dbg('getDisplayMedia ' + Object.keys(options || {}).join(','));
     return new Promise(function (resolve, reject) {
+      // Native only answers the top page: without this an embedded frame would wait for ever.
+      if (window.top !== window) { reject(err('NotAllowedError', 'Screen sharing is only available to the page itself, not to an embedded frame')); return; }
       if (typeof VideoDecoder === 'undefined' || !bridge()) { reject(err('NotSupportedError', 'Screen sharing is not available in this browser')); return; }
       if (pending) { reject(err('InvalidStateError', 'A screen share is already in progress')); return; }
       pending = { resolve: resolve, reject: reject };

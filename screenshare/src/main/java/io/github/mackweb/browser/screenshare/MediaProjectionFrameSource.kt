@@ -6,7 +6,6 @@ import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelFileDescriptor
 
 /**
  * Android's own screen-capture prompt, then [ProjectionService] encodes the screen to H.264 into a pipe.
@@ -32,9 +31,8 @@ class MediaProjectionFrameSource(
             if (code != Activity.RESULT_OK || data == null) { listener.onDenied(); return@ask } // the user dismissed Android's prompt
             started = true
             ProjectionService.start(context, code, data, width, height, bitrate, object : ProjectionService.Callback {
-                override fun onReady(pipe: ParcelFileDescriptor, width: Int, height: Int) {
-                    main.post { if (closed) try { pipe.close() } catch (_: Exception) {} else listener.onOpened(pipe, width, height) }
-                }
+                override fun onReady(width: Int, height: Int) { main.post { if (!closed) listener.onOpened(width, height) } }
+                override fun onData(bytes: ByteArray) { if (!closed) listener.onData(bytes) }
                 override fun onStopped(reason: Int) { main.post { if (!closed) listener.onEnded(reason) } }
                 override fun onFailed(reason: String) { main.post { if (!closed) listener.onUnavailable(reason) } }
             })
@@ -42,6 +40,7 @@ class MediaProjectionFrameSource(
     }
 
     override fun detach() { closed = true }
+    override fun requestKeyFrame() { if (started && !closed) ProjectionService.requestKeyFrame() }
 
     override fun close() {
         if (closed) return

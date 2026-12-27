@@ -29,6 +29,7 @@ class BrowserTabListener(
     /** The Material You Start Page's `chrome.*` backend; set by the composition root. */
     var myBridge: MaterialYouBridge? = null
     var reader: ReaderBar? = null
+    var scriptInstaller: UserscriptInstaller? = null
     private val ui get() = signals.ui
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
@@ -72,7 +73,7 @@ class BrowserTabListener(
     fun forget(tab: EngineTab) { scriptsRan.remove(tab.id) }
 
     private fun runUserscripts(tab: EngineTab) {
-        if (!scriptsRan.add(tab.id)) return
+        if (tab.runsUserscripts || !scriptsRan.add(tab.id)) return // else the engine injects them at document start
         for (sc in scripts.scriptsFor(tab.url, tab.isPrivate)) {
             tab.runScript(sc.injection())
         }
@@ -159,6 +160,24 @@ class BrowserTabListener(
                 newTab.nudgeTodo(tab)
             }
         }
+    }
+
+    /** Only the tab in front may raise the review screen or act for a script; a locked private tab never does. */
+    private fun scriptMayAct(tab: EngineTab) = tab === current && !heldByLock(tab) && overlays.privateLock?.hides(tab) != true
+    override fun onUserscriptLink(tab: EngineTab, url: String): Boolean {
+        val installer = scriptInstaller ?: return false
+        if (tab.isPrivate || !scriptMayAct(tab)) return false
+        installer.fromLink(url)
+        return true
+    }
+    override fun onScriptOpenTab(tab: EngineTab, url: String, active: Boolean) {
+        if (scriptMayAct(tab)) tabs.openTab(url, select = active, private = tab.isPrivate)
+    }
+    override fun onScriptCopy(tab: EngineTab, scriptName: String, text: String) {
+        if (tab.isPrivate || !scriptMayAct(tab)) return
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Userscript", text))
+        toast("The script \"${scriptName.take(30)}\" copied text")
     }
 
     override fun onFindResult(tab: EngineTab, activeIndex: Int, total: Int) = findBar.onResult(tab, activeIndex, total)

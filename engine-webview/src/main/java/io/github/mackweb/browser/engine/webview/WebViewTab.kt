@@ -52,6 +52,7 @@ private const val BACK_SCHEME = "mdxback"
 private const val HOME_BASE = "https://browser.mackdex.invalid/home"
 /** The bundled Material You start page is served by [WebViewAssetLoader] from the app's assets, never from `file://`. */
 private const val MY_HOME_PREFIX = "https://appassets.androidplatform.net/assets/material-you/"
+private fun isScriptLink(url: String) = url.startsWith("https://", true) && url.substringBefore('#').substringBefore('?').endsWith(".user.js", true)
 private fun isHomeUrl(url: String) = url.startsWith(HOME_BASE) || url.startsWith(MY_HOME_PREFIX)
 
 internal class WebViewTab(
@@ -69,6 +70,7 @@ internal class WebViewTab(
     warm: WebView? = null,
     private val dataSaver: () -> Boolean = { false },
     private val gpcEverywhere: Boolean = false,
+    private val pageScripts: () -> io.github.mackweb.browser.engine.PageScripts? = { null },
 ) : EngineTab {
     var webView = warm ?: ShareAwareWebView(ctx)
         private set
@@ -194,6 +196,23 @@ internal class WebViewTab(
         }
     }
 
+    // ---- userscripts (declared before init: setup() installs them) ----
+    private var userScripts: io.github.mackweb.browser.engine.PageScripts.Tab? = null
+    private var scriptHandlers: List<androidx.webkit.ScriptHandler> = emptyList()
+    private val scriptBridge = "__mk" + java.util.UUID.randomUUID().toString().replace("-", "")
+    override val runsUserscripts: Boolean get() = userScripts != null && docStart
+
+    /** The one method userscripts call. It answers by return value only, and only to a caller that knows a script's token. */
+    private inner class UserScriptBridge(private val scripts: io.github.mackweb.browser.engine.PageScripts.Tab) {
+        @android.webkit.JavascriptInterface fun c(token: String?, op: String?, a: String?, b: String?): String =
+            if (destroyed) "" else try { scripts.call(token.orEmpty(), op.orEmpty(), a.orEmpty(), b.orEmpty()) } catch (e: Exception) { Log.w(TAG, "userscript call failed: ${e.javaClass.simpleName}"); "" }
+    }
+
+    private val scriptActions = object : io.github.mackweb.browser.engine.PageScripts.Actions {
+        override fun openTab(url: String, active: Boolean) { webView.post { if (!destroyed) listener.onScriptOpenTab(this@WebViewTab, url, active) } }
+        override fun copy(scriptName: String, text: String) { webView.post { if (!destroyed) listener.onScriptCopy(this@WebViewTab, scriptName, text) } }
+    }
+
     init { setup() }
 
     private fun setup() {
@@ -218,6 +237,7 @@ internal class WebViewTab(
             WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.MeetSpeechShim.JS, io.github.mackweb.browser.engine.MeetSpeechShim.ORIGIN_RULES) // Meet only: no Web Speech API, so no on-device speech Mojo kill
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
         installScriptlets()
+        scriptHandlers = emptyList(); installUserScripts() // a new WebView has none of the old handlers
         bridges.forEach { installBridge(it) }
         applyDataSaver(dataSaver())
     }
@@ -251,6 +271,18 @@ internal class WebViewTab(
     private fun installScriptlets() {
         webView.addJavascriptInterface(ScriptletBridge(), "__mdxsh")
         if (docStart) WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP, setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
+    }
+
+    /** (Re)installs the userscripts for pages this tab loads next. Without document-start support the UI runs them after the load instead. */
+    fun installUserScripts() {
+        if (isSleeping || destroyed || !docStart) return
+        val host = pageScripts() ?: return
+        val tab = userScripts ?: host.forTab(isPrivate, scriptActions).also { userScripts = it }
+        scriptHandlers.forEach { it.remove() }
+        val sources = tab.sources(scriptBridge)
+        if (sources.isNotEmpty()) webView.addJavascriptInterface(UserScriptBridge(tab), scriptBridge) // a tab without scripts gives pages nothing
+        else webView.removeJavascriptInterface(scriptBridge)
+        scriptHandlers = sources.map { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
     }
 
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
@@ -597,6 +629,7 @@ internal class WebViewTab(
     override fun destroy() {
         if (destroyed) return
         destroyed = true
+        userScripts?.close()
         if (isSleeping) return
         if (isPrivate) { webView.clearCache(true); webView.clearHistory(); webView.clearFormData() }
         (webView.parent as? ViewGroup)?.removeView(webView)
@@ -641,6 +674,8 @@ internal class WebViewTab(
                     io.github.mackweb.browser.engine.ExternalLinks.parse(target)?.let { link -> view.post { listener.onExternalLink(this@WebViewTab, link) } }
                 return true
             }
+            // Installing from a link: only a tap on it, and never from a private tab (the script and its address would be kept).
+            if (request.isForMainFrame && request.hasGesture() && !request.isRedirect && !isPrivate && isScriptLink(target) && listener.onUserscriptLink(this@WebViewTab, target)) return true
             if (request.isForMainFrame) {
                 authPage = target // a redirect does not pass through shouldInterceptRequest
                 val rewritten = filter.rewriteNavigation(target)

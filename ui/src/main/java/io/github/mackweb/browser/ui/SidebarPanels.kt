@@ -340,7 +340,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
     }
 }
 
-class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptStore) : SidebarPanel {
+class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptStore, private val installer: UserscriptInstaller) : SidebarPanel {
     override val id = "scripts"; override val label = "Scripts"; override val icon = "code"; override val searchHint: String? = "Search scripts"
     private val k = PanelKit(env)
     private val kit get() = env.theme.kit
@@ -349,7 +349,8 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
 
     override fun render(body: LinearLayout, query: String) {
         val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
-        head.addView(kit.text("Userscripts run in the page after it loads.", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(kit.text("Userscripts run inside the pages they match.", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (scripts.all().any { it.sourceUrl.isNotEmpty() }) head.addView(kit.smallButton("Check for updates") { installer.checkUpdates { env.sidebar().renderBody() } }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         head.addView(kit.smallButton("Add script", primary = true) { showAdd() })
         body.addView(head)
         val list = scripts.all().filter { k.matches(query, it.name, (it.matches + it.includes).joinToString(" ")) }
@@ -371,7 +372,7 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
         val form = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
         val name = EditText(context).apply { hint = "Name (or from @name)" ; setSingleLine() }
         val pats = EditText(context).apply { hint = "URL patterns, or leave empty to use @match"; setSingleLine() }
-        val code = EditText(context).apply { hint = "JavaScript (max 20 KB)"; minLines = 5; gravity = Gravity.TOP; textSize = 12f; typeface = android.graphics.Typeface.MONOSPACE }
+        val code = EditText(context).apply { hint = "JavaScript (max 1 MB), or a .user.js link"; minLines = 5; gravity = Gravity.TOP; textSize = 12f; typeface = android.graphics.Typeface.MONOSPACE }
         form.addView(name); form.addView(pats); form.addView(code)
         lateinit var dialog: android.app.Dialog
         listOf(name, pats, code).forEach { it.setTextColor(kit.ink); it.setHintTextColor(kit.faint); it.background = kit.shape(android.graphics.Color.TRANSPARENT, kit.radius, kit.line); it.setPadding(dp(12), dp(10), dp(12), dp(10)) }
@@ -381,8 +382,11 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
         form.addView(code, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         form.setPadding(0, 0, 0, 0)
         dialog = StyledDialog.show(context, kit, "Add userscript", content = form, positive = "Save", autoClose = false) {
-            val err = scripts.add(name.text.toString(), pats.text.toString(), code.text.toString())
-            if (err != null) env.toast(err) else { dialog.dismiss(); env.sidebar().renderBody() }
+            val done = { env.sidebar().renderBody() }
+            val text = code.text.toString().trim()
+            val err = if (io.github.mackweb.browser.userscripts.ScriptNet.isScriptLink(text) && text.none { it.isWhitespace() }) { installer.fromLink(text, done); null }
+            else installer.fromText(name.text.toString(), pats.text.toString(), code.text.toString(), done)
+            if (err != null) env.toast(err) else dialog.dismiss()
         }
     }
 }

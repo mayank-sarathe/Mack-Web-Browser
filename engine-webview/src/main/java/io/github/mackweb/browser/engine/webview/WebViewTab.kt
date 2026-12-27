@@ -181,6 +181,7 @@ internal class WebViewTab(
 
     private fun setup() {
         Hardening.harden(webView, request.profile)
+        sentDesktop = desktopMode
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa)
         webView.settings.textZoom = request.zoomPercent
         webView.settings.setGeolocationEnabled(true) // pages still get nothing unless the chrome says yes (onGeolocationRequest)
@@ -286,7 +287,9 @@ internal class WebViewTab(
 
     override fun loadUrl(url: String) {
         if (!UrlPolicy.isNavigable(url)) return
-        webView.loadUrl(upgrade(filter.rewriteNavigation(url)), mapOf("Sec-GPC" to "1") + io.github.mackweb.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
+        val target = upgrade(filter.rewriteNavigation(io.github.mackweb.browser.engine.MeetingSites.unwrap(url)))
+        applyUserAgentFor(target)
+        webView.loadUrl(target, mapOf("Sec-GPC" to "1") + io.github.mackweb.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
     }
 
     /** A tapped link re-issued with Save-Data. The Referer is kept the way the browser would send it: whole URL within a site, only the origin across sites. */
@@ -460,7 +463,18 @@ internal class WebViewTab(
     override fun setDesktopMode(enabled: Boolean) {
         if (enabled == desktopMode) return
         desktopMode = enabled
-        Hardening.applyDesktopMode(webView, enabled, desktopUa, mobileUa)
+        applyUserAgentFor(currentUrl)
+    }
+
+    private var sentDesktop: Boolean? = null
+
+    /** The tab's own choice, except that a meeting site is asked for as a desktop site even in the phone layout. True when the user agent changed. */
+    private fun applyUserAgentFor(url: String): Boolean {
+        val want = desktopMode || (io.github.mackweb.browser.engine.MeetingSites.needsDesktop(url) && listener.allowsMeetingDesktop(this, url))
+        if (want == sentDesktop) return false
+        sentDesktop = want
+        Hardening.applyDesktopMode(webView, want, desktopUa, mobileUa)
+        return true
     }
 
     override fun setDarkTheme(dark: Boolean) {
@@ -500,6 +514,7 @@ internal class WebViewTab(
         setup()
         isSleeping = false
         val st = sleepState; sleepState = null
+        applyUserAgentFor(currentUrl)
         if (st != null && webView.restoreState(st) != null) return
         if (currentUrl != UrlPolicy.BLANK) webView.loadUrl(currentUrl)
     }
@@ -552,7 +567,9 @@ internal class WebViewTab(
             }
             if (request.isForMainFrame) {
                 val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
-                if (clean != target) { view.post { loadUrl(target) }; return true }
+                if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { view.post { loadUrl(target) }; return true }
+                // Entering or leaving a meeting site from a link or redirect: switch the user agent first, then load it ourselves.
+                if (request.method == "GET" && applyUserAgentFor(target)) { view.post { loadUrl(target) }; return true }
                 // Data Saver: a link the user tapped is re-issued with Save-Data (a WebView cannot add headers to a navigation it started itself).
                 if (request.hasGesture() && io.github.mackweb.browser.engine.DataSaver.shouldTag(dataSaver(), target, request.method, request.isRedirect, request.requestHeaders.orEmpty())) {
                     view.post { loadLinkTagged(target) }; return true

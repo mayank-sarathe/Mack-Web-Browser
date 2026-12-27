@@ -74,6 +74,9 @@ class SitePolicy(
     /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
     fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h).strictLike, shields.sites.ssoCookies)
 
+    /** A meeting site is asked for as a desktop site unless the user said "Off" for it. */
+    fun allowsMeetingDesktop(tab: EngineTab, url: String): Boolean = hostOf(url)?.let { sites.desktop(it, tab.isPrivate) } != false
+
     /** Applies the site's saved choices (desktop site, popups, shield level) as a page starts. */
     fun apply(tab: EngineTab, url: String) {
         val h = hostOf(url) ?: return

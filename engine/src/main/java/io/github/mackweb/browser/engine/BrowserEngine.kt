@@ -114,6 +114,8 @@ interface TabListener {
 
     /** A new page load began in the main frame (not fired for same-document navigation such as pushState). */
     fun onPageStarted(tab: EngineTab, url: String) {}
+    /** False when the user turned "Desktop site" off for this site, so a meeting site keeps the phone user agent after all. */
+    fun allowsMeetingDesktop(tab: EngineTab, url: String): Boolean = true
 
     /** A plain-http navigation was rewritten to https. */
     fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) {}

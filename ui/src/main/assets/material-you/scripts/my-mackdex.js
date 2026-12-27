@@ -532,32 +532,67 @@
         } else { root.classList.remove("mdx-sm"); root.style.removeProperty("--mdx-clock"); }
         if (F !== "col") root.classList.remove("mdx-zone-s");
         if (F !== "wide") root.classList.remove("mdx-short");
-        var q = $("searchQ"), ph = F === "phone" ? "Search or paste a link" : "Search, or paste a meeting link"; if (q && q.placeholder !== ph) q.placeholder = ph;
+        // phone portrait has its own frame (corners stacked beside the clock). An open keyboard shortens the page: that must not change the answer.
+        var port = F === "phone" && (root.classList.contains("mdx-kb") ? root.classList.contains("mdx-port") : root.clientWidth < 600 && root.clientHeight > root.clientWidth);
+        root.classList.toggle("mdx-port", port);
+        root.classList.toggle("mdx-slim", port && root.clientWidth < 360);
+        if (!port) { root.classList.remove("mdx-tight", "mdx-noclk", "mdx-nogreet"); root.style.removeProperty("--mdx-top"); root.style.removeProperty("--mdx-port-clock"); }
+        var q = $("searchQ"), ph = placeholder(); if (q && q.placeholder !== ph) q.placeholder = ph;
         fillTrio(); zone();
     }
     // phone: the top zone shows the small clock only when it is at least 176 dp tall (it is spare room otherwise)
+    function placeholder() {
+        if (F !== "phone") return "Search, or paste a meeting link";
+        if (root.classList.contains("mdx-port") && root.clientWidth < 340 && !root.classList.contains("mdx-no-voice")) return "Search";
+        return root.classList.contains("mdx-port") && root.clientWidth < (root.classList.contains("mdx-no-voice") ? 360 : 400) ? "Search or link" : "Search or paste a link";
+    }
     function zone() {
         if (F !== "phone") return;
         var lc = $("leftDiv"); if (!lc) return;
+        if (root.classList.contains("mdx-port")) { fitTop(); return; }
         root.classList.toggle("mdx-zone-s", lc.clientHeight < 176);
         var nav = $("mdxCorners"), cell = nav && nav.querySelector(".mdx-cb:not([hidden])");
         navRoom();
         if (cell) nav.classList.toggle("mdx-lab-clip", all(".mdx-cb .l", nav).some(function (l) { return l.scrollWidth > cell.clientWidth + 12; }));
     }
+    // phone portrait: what is left above the card decides the top. Room: two buttons stacked at each side, clock and greeting between them.
+    // Less: the four top buttons share one row and the clock, then the greeting, give way. Less still: the page scrolls and the top buttons with it.
+    function fitTop() {
+        var nav = $("mdxCorners"), rc = $("rightDiv"), text = document.querySelector("#leftDiv .ttteexxtt");
+        if (!nav || !rc || !text || !cv) return;
+        root.classList.remove("mdx-zone-s", "mdx-tight", "mdx-noclk", "mdx-nogreet"); nav.classList.remove("mdx-lab-clip");
+        navRoom();
+        // large text on a narrow phone: the tab icons give way before a word is cut
+        if (trio) { trio.classList.remove("mdx-noico"); trio.classList.toggle("mdx-noico", all(".mdx-tb3 b", trio).some(function (b) { return b.scrollWidth > b.clientWidth; })); }
+        if (root.classList.contains("mdx-kb")) return;
+        function bottom() { return all('.mdx-cb[data-pos^="t"]:not([hidden])', nav).reduce(function (m, b) { return Math.max(m, b.offsetTop + b.offsetHeight); }, 0); }
+        var MIN = 88, MAX = Math.min(160, Math.round(root.clientWidth * .4)), avail = cv.clientHeight - rc.offsetHeight, words = text.offsetHeight, top = bottom(), clock;
+        if (avail >= Math.max(top, MIN + words + 24)) clock = Math.max(MIN, Math.min(MAX, avail - words - 40));
+        else {
+            root.classList.add("mdx-tight"); top = bottom(); words = text.offsetHeight;
+            clock = Math.min(MAX, avail - top - words - 20);
+            if (clock < MIN) { root.classList.add("mdx-noclk"); if (avail < top + words + 12) root.classList.add("mdx-nogreet"); }
+        }
+        root.style.setProperty("--mdx-top", top + "px");
+        if (clock >= MIN) root.style.setProperty("--mdx-port-clock", String(Math.round(clock)));
+    }
+    if (cv) cv.addEventListener("scroll", function () { var nav = $("mdxCorners"); if (nav) nav.style.setProperty("--mdx-sy", -cv.scrollTop + "px"); }, { passive: true });
     // phone: the button row floats under the canvas; the canvas is told how much room it takes (its height, 12 dp above, 10 dp below)
     function navRoom() {
         var nav = $("mdxCorners"); if (!nav || F !== "phone") return;
         var want = (nav.offsetHeight ? nav.offsetHeight + 22 : 89) + "px";
+        // portrait: the layer covers the page, so the room is that of the bottom buttons alone
+        var low = root.classList.contains("mdx-port") && nav.querySelector('.mdx-cb[data-pos="br"]'); if (low && low.offsetHeight) want = low.offsetHeight + 18 + "px";
         if (root.style.getPropertyValue("--mdx-nav") !== want) root.style.setProperty("--mdx-nav", want);
     }
     if (window.ResizeObserver && cv) {
         var navEl = $("mdxCorners"); if (navEl) new ResizeObserver(navRoom).observe(navEl);
         new ResizeObserver(function () { layout(); }).observe(cv);
-        var rcEl = $("rightDiv"); if (rcEl) new ResizeObserver(function () { if (F !== "phone") layout(); }).observe(rcEl);
+        var rcEl = $("rightDiv"); if (rcEl) new ResizeObserver(function () { if (F !== "phone") layout(); else zone(); }).observe(rcEl);
         var lcEl = $("leftDiv"); if (lcEl) new ResizeObserver(zone).observe(lcEl);
     } else window.addEventListener("resize", layout);
     // the upstream language script sets its own placeholder after load: the search box keeps the Mack wording
-    (function () { var q = $("searchQ"); if (q && window.MutationObserver) new MutationObserver(function () { var ph = F === "phone" ? "Search or paste a link" : "Search, or paste a meeting link"; if (q.placeholder !== ph) q.placeholder = ph; }).observe(q, { attributes: true, attributeFilter: ["placeholder"] }); })();
+    (function () { var q = $("searchQ"); if (q && window.MutationObserver) new MutationObserver(function () { var ph = placeholder(); if (q.placeholder !== ph) q.placeholder = ph; }).observe(q, { attributes: true, attributeFilter: ["placeholder"] }); })();
     // last input used: with a mouse the corner labels become tooltips; with touch they are always shown
     (function () {
         var fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -594,6 +629,7 @@
         CORNERS.forEach(function (c) { var b = corner(c[0]); if (b) b.hidden = !offered(c[0]); });
         var cu = corner("customize"); if (cu) cu.classList.toggle("mdx-news", !!(state && state.whatsNew === true) && P.open !== "customize");
         if (P.open && !offered(P.open) && PANELS[P.open].sib) closePanel();
+        zone();   // a hidden button changes the room the phone's top needs
     }
     Object.keys(UP).forEach(function (k) { var c = $(UP[k]); if (c) c.addEventListener("change", function () { setTimeout(syncCorners, 0); }); });
     document.addEventListener("mdx:todo", function () { syncCorners(); });   // todo-list.js: the browser said whether this tab has a list

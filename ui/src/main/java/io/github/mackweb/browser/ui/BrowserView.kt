@@ -176,11 +176,15 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         ui.postDelayed({ c.thumbs.pruneThumbs() }, 3000)
     }
 
+    /** Set by [handleIntent] and read by the next [onResume]: coming forward to show a link is not the moment for a question. */
+    private var openedByLink = false
+
     /** ACTION_VIEW with an http(s) URL opens a tab. Anything else is ignored. */
     fun handleIntent(intent: Intent?): Boolean {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return false
         if (!UrlPolicy.isNavigable(uri) || uri == UrlPolicy.BLANK) return false
         tabs.openTab(uri)
+        openedByLink = true
         return true
     }
 
@@ -286,6 +290,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun onResume() {
         post { resumeReminders() }
+        val link = openedByLink; openedByLink = false
+        post { overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
@@ -666,7 +672,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             // "New in this update" card's buttons), so the guide and the card get the same clearance the side tab panel's footer gets.
             val floatPx = if (st.mode == ChromeMode.DESKTOP) context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, true, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE)) else px
             overlays.guide.extraBottomPx = floatPx; overlays.cardExtraBottomPx = floatPx + if (st.mode == ChromeMode.TOUCH) dp(64) else 0 // the guide's buttons and the card clear the dock (and the phone's bottom bar)
-            navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px; c.switcher.mobile?.extraBottomPx = if (st.mode == ChromeMode.TOUCH) px else 0
+            navBar.setExtraBottom(if (split) px else 0); mobileMenu.extraBottomPx = px; overlays.sheetExtraBottomPx = px; c.switcher.mobile?.extraBottomPx = if (st.mode == ChromeMode.TOUCH) px else 0
             // The side tab panel's footer (New tab, the handle) gets the same clearance in the desktop layout, where the dock floats over the same edge.
             c.tabBar.setExtraBottom(if (st.mode == ChromeMode.DESKTOP) context.dpPx(layoutPrefs.dockClearance.dp(fromMackDex, true, installed, if (last > 0) System.currentTimeMillis() - last else Long.MAX_VALUE)) else 0)
             toolbar.setExtraBottom(if (st.mode == ChromeMode.TOUCH && !barTop) px else 0)

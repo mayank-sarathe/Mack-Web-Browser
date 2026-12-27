@@ -15,6 +15,9 @@ internal object PrefKeys {
     const val SETUP_STEP = "setup_step"
     /** The versionCode whose "New in this update" notes were seen or dismissed. */
     const val WHATS_NEW_SEEN = "whats_new_seen"
+    /** Epoch days: when the setup guide was last shown, and when Mack last asked to be the default browser. */
+    const val GUIDE_DAY = "guide_day"
+    const val DEFAULT_ASKED_DAY = "default_asked_day"
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"

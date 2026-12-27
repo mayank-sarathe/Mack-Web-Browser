@@ -221,7 +221,7 @@ class SetupGuideWiringTest {
         assertTrue(req.contains("if (rm.isRoleHeld(android.app.role.RoleManager.ROLE_BROWSER)) { done(true); return }"))
         assertTrue("refused at once by Android: its Default apps screen is what is left", req.contains("android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS"))
         assertTrue(activity.contains("override fun browserRole(): Pair<Boolean, Boolean>"))
-        // the only callers: the guide's button and the Settings button
+        // the only callers: the guide's button, the Settings button and OverlayHost (the menus and the daily question's button)
         assertEquals(1, Regex("host\\.requestBrowserRole").findAll(view).count())
         assertTrue(view.contains("GuideAction.DEFAULT_BROWSER -> { askedDefault = true; host.requestBrowserRole {"))
         assertTrue(view.contains("\"act:\${b.action.name}\") { act(b.action) }"))
@@ -253,7 +253,7 @@ class SetupGuideWiringTest {
         assertTrue(help.contains("{ showShortcuts() }")); assertTrue(help.contains("{ overlays.showWhatsNew() }"))
         assertTrue(menu.contains("m.pinned(\"help\", \"Help & shortcuts\") { showHelp() }")); assertTrue(menu.contains("fun showShortcuts() {"))
         val sheet = ui("MobileMenuSheet.kt")
-        assertTrue(sheet.contains("var openHelp: (() -> Unit)? = null")); assertTrue(sheet.contains("setOnClickListener { d.dismiss(); help() }")); assertTrue(sheet.contains("minimumHeight = dp(48)"))
+        assertTrue(sheet.contains("var openHelp: (() -> Unit)? = null")); assertTrue(sheet.contains("wideRow(d, \"help\", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help)")); assertTrue(sheet.contains("setOnClickListener { d.dismiss(); action() }")); assertTrue(sheet.contains("minimumHeight = dp(48)"))
         assertTrue(browser.contains("mobileMenu.openHelp = { menu.showHelp() }"))
         assertEquals("Setup guide", GuideText.HELP_GUIDE)
     }

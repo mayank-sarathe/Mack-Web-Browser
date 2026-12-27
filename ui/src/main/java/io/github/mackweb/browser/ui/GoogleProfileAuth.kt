@@ -14,7 +14,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import org.json.JSONObject
 
@@ -53,18 +53,19 @@ class GoogleProfileAuth(
     fun signIn(target: String?, done: (SignInOutcome) -> Unit) {
         if (!available) return done(SignInOutcome.Failure("Google sign-in is not configured in this build")).also { log("sign-in refused: no web client id") }
         val act = activity() ?: return done(SignInOutcome.Failure("Google sign-in needs the browser window in front. Try again.")).also { log("sign-in refused: no activity") }
-        val option = GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setServerClientId(webClientId).setAutoSelectEnabled(false).build()
+        // The sign-in-button flow: the one Google documents for a button. It can add an account and re-authorize one; the bottom sheet cannot.
+        val option = GetSignInWithGoogleOption.Builder(webClientId).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         try {
             CredentialManager.create(act).getCredentialAsync(act, request, CancellationSignal(), ContextCompat.getMainExecutor(act),
                 object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
                     override fun onResult(result: GetCredentialResponse) {
                         val c = result.credential
-                        val token = if (c is CustomCredential && c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) runCatching { GoogleIdTokenCredential.createFrom(c.data).idToken }.getOrNull() else null
+                        val token = if (c is CustomCredential && (c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL || c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL)) runCatching { GoogleIdTokenCredential.createFrom(c.data).idToken }.getOrNull() else null
                         if (token == null) { log("credential not a Google ID token: ${c.type}"); done(SignInOutcome.Failure("Android returned an account this browser cannot read")) }
                         else done(applyToken(token, target))
                     }
-                    override fun onError(e: GetCredentialException) { log("credential error: ${e.javaClass.simpleName} type=${e.type}"); done(outcomeFor(e)) }
+                    override fun onError(e: GetCredentialException) { log("credential error: ${e.javaClass.simpleName} type=${e.type} msg=${e.errorMessage}"); done(outcomeFor(e)) }
                 })
         } catch (e: Exception) {
             log("credential manager failed: ${e.javaClass.simpleName}")
@@ -90,7 +91,7 @@ class GoogleProfileAuth(
     companion object {
         fun outcomeFor(e: GetCredentialException): SignInOutcome = when (e) {
             is GetCredentialCancellationException -> SignInOutcome.Cancelled
-            is NoCredentialException -> SignInOutcome.Failure("No Google account is available on this device. Add one in Android Settings, then try again.")
+            is NoCredentialException -> SignInOutcome.Failure("Google sign-in found no usable account. Check the account in Android Settings, then try again.")
             is GetCredentialProviderConfigurationException -> SignInOutcome.Failure("Google sign-in is not available here (Google Play services is missing or out of date)")
             else -> SignInOutcome.Failure("Google sign-in failed (${e.javaClass.simpleName}). If this keeps happening, update Google Play services.")
         }

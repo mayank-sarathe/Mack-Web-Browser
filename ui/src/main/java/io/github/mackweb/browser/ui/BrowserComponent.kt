@@ -226,6 +226,7 @@ class BrowserComponent(
     var badgeSink: (DownloadIconInfo, Boolean) -> Unit = { _, _ -> }
 
     val split = SplitPanes(context, theme, model, pages, tabs, signals)
+    init { split.sharingTab = { share.sharingTab } }
     /** The chrome's root view, set by [build]; floating bits (the action pill) anchor to it. */
     var rootView: android.view.View? = null
     val capture = CaptureController(context, model, mediaSaver, signals, theme)
@@ -257,7 +258,7 @@ class BrowserComponent(
         newTab.whatsNew = { overlays.whatsNewState() }
         overlays.pushStartPages = { newTab.pushAll(model.tabs) }
         newTab.sharingUrl = { share.sharingTab?.url }; newTab.stopSharing = { share.stop() }
-        sharePresenter.onLiveChange = { signals.ui.post { newTab.pushAll(model.tabs) } }   // the sharing ring on open Start Pages follows at once
+        sharePresenter.onLiveChange = { signals.ui.post { newTab.pushAll(model.tabs); split.layout() } }   // the sharing ring on open Start Pages follows at once
         newTab.myState = {
             val helper = if (!MackDexPresence.isMackDexInstalled(context)) "missing" else if (!MackDexPresence.isMackDexTrusted(context)) "untrusted" else "ready"
             MyState.build(newTab.json(), search.all(), search.defaultId, { BrandIcons.dataUrl(context, it) }, helper)

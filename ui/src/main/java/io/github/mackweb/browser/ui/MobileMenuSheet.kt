@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.ScrollView
 import android.widget.TextView
+import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.MobileTile
 import io.github.mackweb.browser.engine.MobileUtility
 import io.github.mackweb.browser.engine.SheetActions
@@ -55,16 +56,8 @@ class MobileMenuSheet(
         MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
         sheet.addView(divider())
         sheet.addView(controls(d))
-        openHelp?.let { help ->
-            sheet.addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); isClickable = true; isFocusable = true; contentDescription = io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW
-                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
-                addView(kit.icon("help", kit.ink, 22), LayoutParams(dp(22), dp(22)))
-                addView(kit.text(io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, 14f, kit.ink, bold = true).apply { setPadding(dp(10), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                addView(kit.icon("chevron", kit.faint, 18), LayoutParams(dp(18), dp(18)))
-                setOnClickListener { d.dismiss(); help() }
-            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-        }
+        if (overlays.canBecomeDefault()) sheet.addView(wideRow(d, "external", DefaultBrowserPrompt.MENU_ITEM) { overlays.setAsDefaultBrowser() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        openHelp?.let { help -> sheet.addView(wideRow(d, "help", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }
         d.setContentView(scroll)
         d.window?.apply {
@@ -76,6 +69,16 @@ class MobileMenuSheet(
         d.setCanceledOnTouchOutside(true)
         d.setOnDismissListener { if (dialog === d) dialog = null }
         dialog = d; d.show()
+    }
+
+    /** A full-width row under the tiles: an icon, a label and a chevron. */
+    private fun wideRow(d: Dialog, icon: String, label: String, action: () -> Unit) = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); isClickable = true; isFocusable = true; contentDescription = label
+        background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
+        addView(kit.icon(icon, kit.ink, 22), LayoutParams(dp(22), dp(22)))
+        addView(kit.text(label, 14f, kit.ink, bold = true).apply { setPadding(dp(10), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        addView(kit.icon("chevron", kit.faint, 18), LayoutParams(dp(18), dp(18)))
+        setOnClickListener { d.dismiss(); action() }
     }
 
     fun dismiss() { dialog?.dismiss(); dialog = null }

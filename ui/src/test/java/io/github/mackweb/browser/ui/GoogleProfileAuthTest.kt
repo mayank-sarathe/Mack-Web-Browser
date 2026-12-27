@@ -61,6 +61,8 @@ class GoogleProfileAuthTest {
     @Test fun everyCredentialErrorBecomesAMessageExceptCancel() {
         assertEquals(SignInOutcome.Cancelled, GoogleProfileAuth.outcomeFor(GetCredentialCancellationException("x")))
         assertTrue((GoogleProfileAuth.outcomeFor(NoCredentialException("x")) as SignInOutcome.Failure).message.contains("no usable account"))
+        assertEquals(SignInOutcome.Cancelled, GoogleProfileAuth.outcomeFor(androidx.credentials.exceptions.GetCredentialCancellationException("activity is cancelled by the user.")))
+        assertTrue((GoogleProfileAuth.outcomeFor(androidx.credentials.exceptions.GetCredentialCancellationException("[16] Account reauth failed.")) as SignInOutcome.Failure).message.contains("Code 16"))
         assertTrue((GoogleProfileAuth.outcomeFor(GetCredentialProviderConfigurationException("x")) as SignInOutcome.Failure).message.contains("Play services"))
     }
 

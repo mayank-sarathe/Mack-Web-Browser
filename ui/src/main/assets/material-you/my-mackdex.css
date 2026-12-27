@@ -166,6 +166,9 @@ html.mdx-port.mdx-slim .mdx-tb3 > span { font-size: 11px; } html.mdx-port.mdx-sl
 html.mdx-port #mackdexMeetingsSlot { margin-top: 12px; }
 /* the closed engine list takes no height: with Meetings hidden it made the page scroll by a few pixels */
 html.mdx-port #searchbar .dropdown-content:not(.show) { overflow: hidden; padding-block: 0; }
+/* the search capsule sits low on a phone held upright, so the engine list opens above it */
+html.mdx-port #searchbar .search-dropdown .dropdown-content { top: auto; bottom: 54px !important; max-height: 0; }
+html.mdx-port #searchbar .search-dropdown .dropdown-content.show { max-height: min(312px, 48vh); overflow-y: auto; }
 /* the search box: a narrow phone leaves the placeholder its room */
 html.mdx-port #searchbar #searchQ { margin-inline: 56px 0; }
 html.mdx-port #searchbar .micIcon { width: 48px; height: 48px; margin-inline-end: 0; }

@@ -90,7 +90,9 @@ class GoogleProfileAuth(
 
     companion object {
         fun outcomeFor(e: GetCredentialException): SignInOutcome = when (e) {
-            is GetCredentialCancellationException -> SignInOutcome.Cancelled
+            // Google also reports a refused account as a cancellation ("[16] Account reauth failed."): that one must be shown.
+            is GetCredentialCancellationException -> if (e.errorMessage?.contains("reauth", true) != true) SignInOutcome.Cancelled
+                else SignInOutcome.Failure("Google could not confirm that account. Remove it in Android Settings, add it again, then retry. (Code 16)")
             is NoCredentialException -> SignInOutcome.Failure("Google sign-in found no usable account. Check the account in Android Settings, then try again.")
             is GetCredentialProviderConfigurationException -> SignInOutcome.Failure("Google sign-in is not available here (Google Play services is missing or out of date)")
             else -> SignInOutcome.Failure("Google sign-in failed (${e.javaClass.simpleName}). If this keeps happening, update Google Play services.")

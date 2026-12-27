@@ -709,6 +709,11 @@
                 clock = Math.round(avail - (text ? text.offsetHeight : 0) - 8);
                 if (clock < 72) { clock = 72; root.classList.add("mdx-la-row"); } else clock = Math.min(C.length === 3 ? 112 : 132, clock);
             } else if (hasClock && !hasGreet && own === 1) clock = Math.max(72, Math.min(132, avail));
+            // the clock over the card: where the two are a little taller than the page, the clock gives up the difference (never under 48)
+            if (hasClock && beside && st && C.some(function (list) { return list.indexOf("left") >= 0 && list.indexOf("trio") >= 0; })) {
+                var over = 72 + 8 + st.offsetHeight + 16 - cv.clientHeight;
+                if (over > 0) clock = Math.max(48, 72 - over);
+            }
             root.style.setProperty("--mdx-land-clock", String(clock));
         } else { root.classList.remove("mdx-la-row"); ["--mdx-land-cols", "--mdx-land-clock", "--mdx-ga-left", "--mdx-ga-trio", "--mdx-ga-search", "--mdx-ga-meet"].forEach(function (k) { root.style.removeProperty(k); }); }
         // Customize at the end of the search box: its right edge is the group's right edge (the search box stops 56 dp short of it)

@@ -210,7 +210,7 @@ html.mdx-land #searchbar .dropdown-content.show { max-height: max(104px, calc(10
 /* More than the default pair (html.mdx-l2, set by fitLand()): the page is composed sideways. A grid of two columns, the clock and
    greeting and the card on the left, the search box and Meetings on the right; fitLand() gives each block its cell (--mdx-ga-*) and the
    columns their widths. Each block is centred in its cell; the whole is centred while it fits and scrolls from the top when it does not. */
-html.mdx-land.mdx-l2 #mdxCanvas { display: grid; grid-template-columns: var(--mdx-land-cols, minmax(0, 420px)); grid-auto-rows: auto; justify-content: center; align-content: safe center; align-items: center; gap: 12px 20px; }
+html.mdx-land.mdx-l2 #mdxCanvas { display: grid; grid-template-columns: var(--mdx-land-cols, minmax(0, 420px)); grid-auto-rows: auto; justify-content: center; align-content: safe center; align-items: center; gap: 8px 20px; padding-block: 8px; }
 html.mdx-land.mdx-l2 #rightDiv { display: contents; }
 html.mdx-land.mdx-l2 #leftDiv { grid-area: var(--mdx-ga-left, auto); flex: none; min-height: auto; min-width: 0; padding: 0; gap: 8px; overflow: visible; }
 html.mdx-land.mdx-l2 #mackdexStatsSlot { grid-area: var(--mdx-ga-trio, auto); min-width: 0; }

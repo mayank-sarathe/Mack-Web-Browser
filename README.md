@@ -226,6 +226,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
+- **Site sign-in** (HTTP Basic and Digest, as on home routers): a name and password prompt for the tab in front, three tries per page load. Mack does not save the password.
 - Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
 - Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
 

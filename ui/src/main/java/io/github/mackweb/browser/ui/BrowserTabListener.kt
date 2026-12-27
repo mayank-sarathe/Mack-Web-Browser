@@ -109,6 +109,12 @@ class BrowserTabListener(
     /** Only the tab in front may ask: a background tab cannot raise a dialog over the page the user is looking at. */
     override fun onExternalLink(tab: EngineTab, link: io.github.mackweb.browser.engine.ExternalLinks.Link) { if (tab === current) overlays.externalLinks.ask(tab, link) }
 
+    /** Like [onExternalLink], only the tab in front may ask, and a locked private tab never does, even one kept running for a call. */
+    override fun onHttpAuthRequest(tab: EngineTab, challenge: io.github.mackweb.browser.engine.HttpAuthPolicy.Challenge, answer: (io.github.mackweb.browser.engine.HttpAuthPolicy.Login?) -> Unit) {
+        val may = { tab === current && !heldByLock(tab) && overlays.privateLock?.hides(tab) != true }
+        if (may()) overlays.httpAuth.ask(tab, challenge, may, answer) else answer(null)
+    }
+
     override fun onPageMessage(tab: EngineTab, bridge: String, origin: String, message: String) {
         if (heldByLock(tab)) return
         when (bridge) {

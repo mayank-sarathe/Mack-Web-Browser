@@ -125,6 +125,9 @@ interface TabListener {
     /** The page navigated to a link another app handles (`tel:`, `upi:`, `intent:` ...). Nothing has been opened; the UI must ask first. */
     fun onExternalLink(tab: EngineTab, link: ExternalLinks.Link) {}
 
+    /** The page's own host wants a name and password (HTTP Basic or Digest). Call [answer] exactly once; null refuses. */
+    fun onHttpAuthRequest(tab: EngineTab, challenge: HttpAuthPolicy.Challenge, answer: (HttpAuthPolicy.Login?) -> Unit) = answer(null)
+
     /** A message from a [PageBridge]. Main frame only, origin already checked. */
     fun onPageMessage(tab: EngineTab, bridge: String, origin: String, message: String) {}
 

@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.HttpAuthHandler
 import android.webkit.ValueCallback
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -33,6 +34,7 @@ import io.github.mackweb.browser.engine.SslExceptionStore
 import io.github.mackweb.browser.engine.SslKind
 import io.github.mackweb.browser.engine.SslPolicy
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.HttpAuthPolicy
 import io.github.mackweb.browser.engine.LoadError
 import io.github.mackweb.browser.engine.MediaKind
 import io.github.mackweb.browser.engine.PageBridge
@@ -76,6 +78,9 @@ internal class WebViewTab(
     /** URL of the latest main-frame request; the source page for sub-resource filtering. */
     @Volatile private var loadingUrl: String? = null
     private var currentTitle: String = ""
+    /** The latest main-frame request, redirects included: only its host may ask for a sign-in. */
+    @Volatile private var authPage: String? = null
+    private val auth = HttpAuthPolicy.PageLoad()
     override var favicon: Bitmap? = null
         private set
     private var destroyed = false
@@ -597,6 +602,7 @@ internal class WebViewTab(
                 return true
             }
             if (request.isForMainFrame) {
+                authPage = target // a redirect does not pass through shouldInterceptRequest
                 val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
                 if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { view.post { loadUrl(target) }; return true }
                 // Entering or leaving a meeting site from a link or redirect: switch the user agent first, then load it ourselves.
@@ -618,6 +624,7 @@ internal class WebViewTab(
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.url.host == "appassets.androidplatform.net") return assetLoader.shouldInterceptRequest(request.url) // the bundled start page and nothing else
             val target = request.url.toString()
+            if (request.isForMainFrame) { authPage = target; auth.started() }
             // The page a sub-resource belongs to is the main-frame request that began this load: currentUrl only moves once the page commits,
             // so the first requests of a new tab (about:blank) or of a navigation would otherwise be judged against the wrong page and let through.
             if (request.isForMainFrame && request.method == "GET") loadingUrl = target
@@ -665,6 +672,14 @@ internal class WebViewTab(
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
             listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), request.url.toString(), kindOf(request), false, errorResponse.statusCode)
+        }
+
+        override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String?, realm: String?) {
+            val challenge = auth.challenge(authPage, host.orEmpty(), realm.orEmpty(), retry = !handler.useHttpAuthUsernamePassword())
+            if (challenge == null) { handler.cancel(); return }
+            listener.onHttpAuthRequest(this@WebViewTab, challenge) { login ->
+                if (!destroyed && !isSleeping && auth.answered(login) && login != null) handler.proceed(login.name, login.password) else handler.cancel()
+            }
         }
 
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {

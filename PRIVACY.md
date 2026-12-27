@@ -44,6 +44,11 @@ what it reads elsewhere: add only scripts you trust. None runs in a private tab 
   SHA-256 of the video id to `sponsor.ajay.app` (never the id, your account or the page address), and the app picks the matching video locally.
 - **Shield filter cache:** the compiled ad-blocking engine is stored in the app's private storage so it starts faster.
 
+## Site sign-in prompts
+When a site asks for a name and password through the browser itself (HTTP Basic or Digest, common on home routers), what you type is
+sent to that site. On a plain `http://` page it travels without encryption, and the prompt says so. Mack does not write it to storage;
+the web engine may keep it in memory, to avoid asking again, until Mack's process ends.
+
 ## Signing in with Google (optional)
 
 If you choose to sign in with Google, the app asks Google for the basic

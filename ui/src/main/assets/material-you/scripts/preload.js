@@ -127,7 +127,7 @@
     // --- Mack layer: the resolved theme, the dark form and the page form, all before first paint (my-mackdex.css reads them) ---
     try {
         var mackDark = resolvedPreference === 'dark' || (resolvedPreference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        var trueDark = localStorage.getItem('mdxTrueDark') === '1';   // true Dark, stage 1: a preview switch, off by default
+        var trueDark = localStorage.getItem('mdxTrueDark') !== '0';   // true Dark is the default: the invert filter cannot keep a logo's own colours
         root.setAttribute('data-mack-theme', mackDark ? 'dark' : 'light');
         root.classList.toggle('mdx-td', trueDark);
         // the upstream invert filter is what draws Dark unless true Dark is on (or the pure-black colour plate, which never inverts)

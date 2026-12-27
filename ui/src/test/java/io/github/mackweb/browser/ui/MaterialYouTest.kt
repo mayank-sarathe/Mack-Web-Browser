@@ -313,7 +313,7 @@ class MaterialYouTest {
     @Test fun trueDarkIsStageOneBehindASwitchAndTheInvertFilterStaysTheDefault() {
         val css = text("my-mackdex.css"); val js = text("scripts/my-mackdex.js"); val pre = text("scripts/preload.js")
         assertTrue(pre.contains("root.setAttribute('data-mack-theme', mackDark ? 'dark' : 'light');"))            // before first paint
-        assertTrue("off unless the preview switch was turned on", pre.contains("var trueDark = localStorage.getItem('mdxTrueDark') === '1';"))
+        assertTrue("on unless the switch was turned off", pre.contains("var trueDark = localStorage.getItem('mdxTrueDark') !== '0';"))
         assertTrue(css.contains("html.mdx-td, html.mdx-td body > *, html.mdx-td :is(.menuCont, .bookmark-sidebar, #darkTheme, .favicon, #wIcon, .shortcutLogoContainer img) { filter: none !important;"))
         assertTrue(css.contains("html[data-mack-theme=\"dark\"]:not(.mdx-inv) {") && css.contains("html.mdx-inv {"))
         assertTrue(js.contains("function setTrueDark(on) { lset(\"mdxTrueDark\", on ? \"1\" : \"0\"); root.classList.toggle(\"mdx-td\", !!on);"))

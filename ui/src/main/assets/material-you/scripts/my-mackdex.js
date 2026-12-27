@@ -429,7 +429,7 @@
 
     // ------------------------------------------------------------------ Theme: the browser's Light / Dark / System and its accent, followed at once
     // Dark is drawn one of two ways: by the upstream page-wide invert filter (html.mdx-inv; the tokens are then written "before the invert"),
-    // or, with the true Dark preview on (html.mdx-td), with the filter off and the Dark tokens used directly. mark() keeps the marker honest.
+    // or, with true Dark on, the default (html.mdx-td), with the filter off and the Dark tokens used directly. mark() keeps the marker honest.
     function mark() {
         var on = /invert/.test(getComputedStyle(root).filter || "");
         if (root.classList.contains("mdx-inv") !== on) { root.classList.toggle("mdx-inv", on); applyAccent(); }
@@ -943,7 +943,7 @@
         tabhover: { title: "Open on hover", sub: null, get: function (s) { return !!(s.tabs && s.tabs.hover !== false); }, set: function (on) { send("tabhover:" + (on ? "on" : "off")); } },
         dlwifi: { title: "Wi-Fi only", sub: null, get: function (s) { return !!(s.downloads && s.downloads.wifiOnly); }, set: function (on) { send("dl:wifi:" + (on ? "on" : "off")); } },
         dlask: { title: "Ask where to save each file", sub: null, get: function (s) { return !!(s.downloads && s.downloads.ask); }, set: function (on) { send("dl:ask:" + (on ? "on" : "off")); } },
-        td: { title: "True Dark (preview)", sub: "Dark without the page-wide invert filter", get: function () { return root.classList.contains("mdx-td"); }, set: setTrueDark }
+        td: { title: "True Dark", sub: "Off: the older filtered Dark, which dulls app icons", get: function () { return root.classList.contains("mdx-td"); }, set: setTrueDark }
     };
     // every "show on this page" switch is a real browser setting: hero:, clock:, meetings:, privacy:, projects: with show or hide
     function show(key, on) { send(key + ":" + (on ? "show" : "hide")); }

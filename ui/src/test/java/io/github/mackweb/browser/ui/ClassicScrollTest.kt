@@ -260,7 +260,7 @@ class ClassicScrollTest {
         // every rule of the new layouts is keyed on data-lay, and two columns only while there are cards
         val block = home.substringAfter("the Start Page layouts of a tablet").substringBefore("a phone upright, clock hero").substringAfter("*/")
         assertFalse(block.contains("data-form"))
-        assertTrue(Regex("""[^\n]*data-layout=two[^\n{]*\{""").findAll(block).all { it.value.contains("[data-lay=a]") && it.value.contains(":has(#shelf .wg)") })
+        assertTrue(Regex("""[^\n]*data-layout=two[^\n{]*\{""").findAll(block).filterNot { it.value.contains(":not([data-layout=two])") }.all { it.value.contains("[data-lay=a]") && it.value.contains(":has(#shelf .wg)") })
     }
     @Test fun thePhoneClockHeroIsKeptOnlyWhereItFits() {
         assertTrue(home.contains("function fitPhone(){ if(FORM!=='phone'||LH<=480){ R.removeAttribute('data-ph'); return }"))

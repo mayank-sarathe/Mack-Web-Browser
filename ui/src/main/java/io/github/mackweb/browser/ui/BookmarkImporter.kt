@@ -25,12 +25,12 @@ class BookmarkImporter(private val context: Context, private val host: BrowserHo
         host.pickFiles(listOf("text/html", "application/xhtml+xml", "text/plain"), false) { uris ->
             val u = uris?.firstOrNull() ?: run { done(Result.Cancelled); return@pickFiles }
             Thread {
-                val marks = try { context.contentResolver.openInputStream(Uri.parse(u))?.use { BookmarkIO.parse(readCapped(it)) } } catch (_: Exception) { null }
+                val marks = try { context.contentResolver.openInputStream(Uri.parse(u))?.use { BookmarkIO.parseTree(readCapped(it)) } } catch (_: Exception) { null }
                 ui.post {
                     done(when {
                         marks == null -> Result.Unreadable
                         marks.isEmpty() -> Result.Empty
-                        else -> Result.Done(store().importBookmarks(marks.map { BrowserStore.Entry(it.title, it.url) }), marks.size)
+                        else -> Result.Done(store().importBookmarks(marks), marks.size)
                     })
                 }
             }.start()

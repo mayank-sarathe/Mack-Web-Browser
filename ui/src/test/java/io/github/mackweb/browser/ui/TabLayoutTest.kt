@@ -13,7 +13,7 @@ import java.io.File
 import java.lang.reflect.Proxy
 
 /** A SharedPreferences that lives in a map, so the saved tab layout and its migration run on the JVM. */
-private class MapPrefs(val map: MutableMap<String, Any?> = HashMap()) : SharedPreferences {
+internal class MapPrefs(val map: MutableMap<String, Any?> = HashMap()) : SharedPreferences {
     var writes = 0
     override fun getAll(): MutableMap<String, *> = map
     override fun getString(k: String, d: String?): String? = map[k] as String? ?: d

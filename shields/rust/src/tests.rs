@@ -138,3 +138,39 @@ fn has_and_plain_rules_come_back_as_hide_selectors_and_has_text_is_left_for_kotl
     assert!(r.hide_selectors.contains("#contents > ytd-rich-item-renderer:has(> ytd-ad-slot-renderer)"));
     assert!(r.hide_selectors.contains(".foo:has-text(Sponsored)"), "the engine passes this through; CosmeticCss must filter it");
 }
+
+fn class_id(h: *mut Handle, url: &str, classes: &str, ids: &str) -> String {
+    let (u, c, i) = (CString::new(url).unwrap(), CString::new(classes).unwrap(), CString::new(ids).unwrap());
+    take(unsafe { mdx_class_id(h, u.as_ptr(), c.as_ptr(), i.as_ptr()) })
+}
+
+#[test]
+fn generic_class_and_id_rules_are_found_from_what_the_page_has() {
+    let h = engine("##.cc-window\n###cookie-banner\n##.gdpr > .popup\n###consent .box\nshop.example#@#.cc-window\n@@||plain.example^$generichide\n");
+    let found = class_id(h, "https://news.example/", "cc-window\ngdpr\nunrelated", "cookie-banner\nconsent");
+    let mut lines: Vec<&str> = found.lines().collect();
+    lines.sort();
+    assert_eq!(lines, vec!["#consent .box", "#cookie-banner", ".cc-window", ".gdpr > .popup"]);
+    assert!(class_id(h, "https://news.example/", "unrelated", "nothing").is_empty());
+    assert!(class_id(h, "https://news.example/", "", "").is_empty());
+    // a site's exception and a $generichide exception are honoured
+    assert!(class_id(h, "https://shop.example/", "cc-window", "").is_empty());
+    assert!(class_id(h, "https://plain.example/", "cc-window", "cookie-banner").is_empty());
+    unsafe { mdx_engine_free(h) };
+}
+
+#[test]
+fn style_rules_come_back_as_selector_and_style_after_a_snapshot_too() {
+    let h = engine("site.example##body:style(overflow: auto !important)\nsite.example##.x:remove()\nsite.example##.y\n");
+    let mut len = 0usize;
+    let p = unsafe { mdx_serialize(h, &mut len) };
+    let h2 = unsafe { mdx_deserialize(p, len) };
+    unsafe { mdx_buf_free(p, len) };
+    let u = CString::new("https://site.example/").unwrap();
+    for e in [h, h2] {
+        assert_eq!(take(unsafe { mdx_style_rules(e, u.as_ptr()) }), "body\toverflow: auto !important");
+    }
+    let other = CString::new("https://other.example/").unwrap();
+    assert!(take(unsafe { mdx_style_rules(h, other.as_ptr()) }).is_empty());
+    unsafe { mdx_engine_free(h); mdx_engine_free(h2) };
+}

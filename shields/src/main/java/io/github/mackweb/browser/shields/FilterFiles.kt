@@ -28,6 +28,8 @@ class FilterFiles(private val context: Context, val updater: FilterUpdater) {
     fun enhancedInputs() = FilterLists.ALL.filter { it.tier == ListTier.ENHANCED }.mapNotNull(::input)
     fun maximumInputs() = FilterLists.ALL.filter { it.tier == ListTier.MAXIMUM }.mapNotNull(::input)
 
+    fun cookieInputs() = FilterLists.COOKIES.mapNotNull(::input)
+
     /** Appends the rule lines of [inp] to [out] (comments and the `[Adblock]` header dropped); returns how many. */
     fun appendRules(inp: FilterInput, out: StringBuilder): Int {
         var n = 0
@@ -37,7 +39,7 @@ class FilterFiles(private val context: Context, val updater: FilterUpdater) {
 
     private fun countRules(inp: FilterInput): Int = StringBuilder().let { appendRules(inp, it) }
 
-    fun breakdown(maxBuilt: Boolean): List<AdblockEngine.ListInfo> = FilterLists.ALL.map { l ->
+    fun breakdown(maxBuilt: Boolean, cookiesBuilt: Boolean = false): List<AdblockEngine.ListInfo> = (FilterLists.ALL + FilterLists.COOKIES).map { l ->
         val dl = updater.downloaded(l)
         val inp = input(l)
         val rules = when {
@@ -46,7 +48,7 @@ class FilterFiles(private val context: Context, val updater: FilterUpdater) {
             else -> null
         }
         val src = when { dl != null -> "downloaded"; inp != null -> "bundled copy"; else -> "not downloaded yet" }
-        AdblockEngine.ListInfo(l, src, rules, active = l.tier != ListTier.MAXIMUM || maxBuilt)
+        AdblockEngine.ListInfo(l, src, rules, active = if (l in FilterLists.COOKIES) cookiesBuilt else l.tier != ListTier.MAXIMUM || maxBuilt)
     }
 
     companion object {

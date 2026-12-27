@@ -1,6 +1,7 @@
 package io.github.mackweb.browser.shields
 
 import android.content.Context
+import io.github.mackweb.browser.engine.CookieBanners
 import io.github.mackweb.browser.engine.Replacement
 import io.github.mackweb.browser.engine.RequestFilter
 import io.github.mackweb.browser.engine.SafeHosts
@@ -23,6 +24,8 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     @Volatile var onBlocked: ((tabId: Int, host: String) -> Unit)? = null
     /** Where "blocked today" comes from. The browser points it at the shared Shields history; until then the old per-day counter answers. */
     @Volatile var todayProvider: (() -> Int)? = null
+    /** False while the constructor loads the settings: the boot thread fetches what is due then. */
+    private var started = false
 
     private fun day() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
 
@@ -41,7 +44,20 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (now - lastSave > 5000) { lastSave = now; stats.edit().putString("day", day()).putInt("count", n).apply() }
     }
 
-    init { sites.onChanged = { (engine as? AdblockEngine)?.let { e -> val m = sites.usesMaximum(); if (m && !e.maximumWanted) { e.maximumWanted = true; e.reload() } else e.maximumWanted = m || e.maximumWanted } }; sites.onChanged?.invoke() }
+    init {
+        sites.onChanged = { (engine as? AdblockEngine)?.let { e -> val m = sites.usesMaximum(); if (m && !e.maximumWanted) { e.maximumWanted = true; e.reload() } else e.maximumWanted = m || e.maximumWanted; wantCookieLists(e, context, fetch = started) } }
+        sites.onChanged?.invoke()
+        started = true
+    }
+
+    /** Compiles the cookie engine once a setting needs it, and fetches its lists (on an unmetered network) when somebody just switched it on. */
+    private fun wantCookieLists(e: AdblockEngine, context: Context, fetch: Boolean) {
+        if (e.cookiesWanted || !sites.usesCookieBanners()) return
+        e.cookiesWanted = true
+        e.reload()
+        val app = context.applicationContext
+        if (fetch) Thread({ try { FilterManager.of(app).runIfDue() } catch (_: Throwable) {} }, "mdx-cookie-lists").apply { priority = Thread.MIN_PRIORITY; start() }
+    }
 
     /** The adblock-rust engine, or null on the host-list fallback. */
     val adblock: AdblockEngine? get() = engine as? AdblockEngine
@@ -57,10 +73,50 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return null
         val all = eng.cosmeticSelectors(url, mode)
         val css = CosmeticCss.build(all)
-        val text = CosmeticCss.textScript(CosmeticCss.textRules(all)) ?: ""
-        if (css.isEmpty() && text.isEmpty()) return null
-        val lit = JSONObject.quote(css)
-        return "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('mdx-cosmetic'))return;var s=document.createElement('style');s.id='mdx-cosmetic';s.textContent=$lit;d.appendChild(s)}a()})();" + text
+        val cookies = sites.hidesCookieBanners(host, mode)
+        val cookieSelectors = if (cookies) eng.cookieSelectors(url) else emptyList()
+        val text = CosmeticCss.textScript(CosmeticCss.textRules(all + cookieSelectors)) ?: ""
+        val cookie = if (cookies) cookieSheet(eng, url, cookieSelectors) else ""
+        val ads = if (css.isEmpty()) "" else styleScript("mdx-cosmetic", css)
+        return (ads + cookie + text).ifEmpty { null }
+    }
+
+    private var cookieSheetKey = ""
+    private var cookieSheetScript = ""
+
+    /** The cookie lists' own stylesheet. Kept for the last page, since the chrome asks again at every progress step. */
+    @Synchronized private fun cookieSheet(eng: AdblockEngine, url: String, selectors: List<String>): String {
+        val key = "${eng.generation} $url"
+        if (key != cookieSheetKey) {
+            val css = listOf(CosmeticCss.build(selectors, COOKIE_SELECTOR_CAP), CookieBanners.styleCss(eng.cookieStyleRules(url), CosmeticCss::usable))
+                .filter { it.isNotEmpty() }.joinToString("\n")
+            cookieSheetScript = if (css.isEmpty()) "" else styleScript("mdx-cookie", css)
+            cookieSheetKey = key
+        }
+        return cookieSheetScript
+    }
+
+    private fun styleScript(id: String, css: String) =
+        "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('$id'))return;var s=document.createElement('style');s.id='$id';s.textContent=${JSONObject.quote(css)};d.appendChild(s)}a()})();"
+
+    /** True when the page of [url] hides cookie banners and the lists are loaded, so it is worth asking the page for its classes and ids. */
+    fun hidesCookieBanners(url: String): Boolean {
+        val eng = engine as? AdblockEngine ?: return false
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return false
+        val host = hostOf(url) ?: return false
+        return eng.cookiesReady && sites.hidesCookieBanners(host, protectedHost = !firstPartyBlockable(host))
+    }
+
+    /** JS that hides what the generic cookie rules match among [classes] and [ids] of the page; null when nothing does. */
+    fun cookieClassIdScript(url: String, classes: List<String>, ids: List<String>): String? {
+        val eng = engine as? AdblockEngine ?: return null
+        if (!hidesCookieBanners(url)) return null
+        val c = classes.filter(CookieBanners::usableToken)
+        val i = ids.filter(CookieBanners::usableToken)
+        if (c.isEmpty() && i.isEmpty()) return null
+        val css = CosmeticCss.build(eng.cookieClassIdSelectors(url, c, i), COOKIE_SELECTOR_CAP)
+        if (css.isEmpty()) return null
+        return "(function(){var d=document.documentElement;if(!d)return;var s=document.getElementById('mdx-cookie-found');if(!s){s=document.createElement('style');s.id='mdx-cookie-found';d.appendChild(s)}s.appendChild(document.createTextNode(${JSONObject.quote(css + "\n")}))})();"
     }
 
     override fun onNavigation(tabId: Int, url: String) { blocked.remove(tabId) }
@@ -96,6 +152,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (sites.ssoProtection && SsoAllowlist.covers(url, sourceUrl)) return false
         val hit = (engine as? AdblockEngine)?.let { e ->
             val v = e.verdict(url, pageHost, mode, null)
+                ?: if (sites.hidesCookieBanners(pageHost, mode, protectedHost = !firstPartyBlockable(pageHost))) e.cookieVerdict(url, pageHost) else null
             if (v != null && v != "!") pendingReplacement.set(Replacement.fromDataUrl(v))
             v != null
         } ?: engine.matches(url, host, pageHost, third, mode)
@@ -112,6 +169,9 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     }
 
     companion object {
+        /** The cookie lists hold far more site-independent selectors than the ad lists do. */
+        private const val COOKIE_SELECTOR_CAP = 30_000
+
         fun hostOf(url: String): String? = try { URI(url).host?.lowercase() } catch (_: Exception) { null }
 
         private val TWO_LEVEL = setOf("co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.in", "co.nz", "co.jp", "com.br", "com.cn", "co.za", "com.mx", "com.tr")

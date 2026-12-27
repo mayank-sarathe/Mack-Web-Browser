@@ -86,7 +86,8 @@ class SitePanels(
         ShieldsCard.show(context, kit,
             ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h),
                 sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW,
-                shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName),
+                shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName,
+                cookies = { m -> shields.sites.hidesCookieBanners(h, m) }),
             onMode = { m ->
                 shields.sites.setMode(h, m); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); refreshToolbar()
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
@@ -95,7 +96,11 @@ class SitePanels(
             onPopups = { v -> sites.setPerm(h, SiteStore.POPUPS, if (v) Perm.ALLOW else Perm.BLOCK, priv); tab.setPopupsAllowed(v) },
             onSettings = { openSettings(SettingsPage.Section.PRIVACY) },
             onSiteSettings = { showSitePanel() },
-            onLearnMore = { openSettings(SettingsPage.Section.ABOUT) })
+            onLearnMore = { openSettings(SettingsPage.Section.ABOUT) },
+            onCookies = { v ->
+                shields.sites.setCookieBanners(h, v)
+                ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
+            })
     }
 
     fun showSitePanel() {

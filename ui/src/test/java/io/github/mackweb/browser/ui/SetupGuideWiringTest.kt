@@ -234,7 +234,7 @@ class SetupGuideWiringTest {
     @Test fun bookmarkImportIsOneSharedImplementation() {
         val imp = ui("BookmarkImporter.kt")
         assertTrue(imp.contains("class BookmarkImporter(")); assertTrue(imp.contains("val buf = ByteArray(8_000_000)"))
-        assertTrue(imp.contains("Result.Done(store().importBookmarks(marks.map { BrowserStore.Entry(it.title, it.url) }), marks.size)"))
+        assertTrue(imp.contains("Result.Done(store().importBookmarks(marks), marks.size)"))
         val panels = ui("SidebarPanels.kt")
         assertTrue(panels.contains("BookmarkImporter(context, env.host, env.ui) { store }.pick { r ->")); assertFalse(panels.contains("BookmarkIO.parse"))
         assertTrue(panels.contains("env.toast(\"Could not read that file\")") && panels.contains("env.toast(\"No bookmarks found in that file\")"))

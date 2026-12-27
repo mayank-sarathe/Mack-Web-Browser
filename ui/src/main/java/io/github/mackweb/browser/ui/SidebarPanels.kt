@@ -35,7 +35,9 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.view.inputmethod.EditorInfo
-import io.github.mackweb.browser.engine.BookmarkIO
+import android.widget.HorizontalScrollView
+import io.github.mackweb.browser.engine.BookmarkFolder
+import io.github.mackweb.browser.engine.BookmarkFolders
 import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.userscripts.UserscriptStore
 import io.github.mackweb.browser.screenshare.MackDexPresence
@@ -88,15 +90,87 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
     private fun dp(v: Int) = k.dp(v)
     private val store get() = env.store()
 
+    /** The folder being looked at (empty = top level), and how many of its rows are drawn: 2000 at once would stall the panel. */
+    private var folder = ""
+    private var limit = PAGE
+    private var shownQuery = ""
+
     override fun render(body: LinearLayout, query: String) {
-        val list = store.bookmarks().filter { k.matches(query, it.title, it.url) }
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
-        bar.addView(kit.text("${list.size} ${if (list.size == 1) "bookmark" else "bookmarks"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        val folders = store.folders()
+        folder = BookmarkFolders.resolve(folders, folder)
+        if (query != shownQuery) { shownQuery = query; limit = PAGE }
+        val all = store.bookmarks()
+        // A search looks everywhere; otherwise only the open folder shows.
+        val subfolders = if (query.isEmpty()) BookmarkFolders.children(folders, folder) else emptyList()
+        val list = if (query.isEmpty()) store.bookmarksIn(folder) else all.filter { k.matches(query, it.title, it.url) }
+        val count = if (query.isEmpty()) all.size else list.size
+        body.addView(kit.text("$count ${if (count == 1) "bookmark" else "bookmarks"}", 12f, kit.mute).apply { setPadding(dp(4), dp(4), 0, dp(6)) })
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(dp(4), 0, 0, dp(8)) }
+        bar.addView(kit.smallButton("New folder") { BookmarkDialogs.newFolder(context, kit, store, folder, env.toast) { changed() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Import") { importBookmarks() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Export") { exportBookmarks() })
         body.addView(bar)
-        if (list.isEmpty()) k.emptyState(body, "star", if (query.isEmpty()) "No bookmarks yet" else "No matches", if (query.isEmpty()) "Tap the star in the address bar, or import an HTML bookmarks file from another browser." else "Nothing matches that search.")
-        else k.listCard(body, list) { e -> k.pageRow(e.title, e.url, "Remove bookmark") { store.removeBookmark(e.url); env.sidebar().renderBody(); env.refreshToolbar() } }
+        if (folder.isNotEmpty() && query.isEmpty()) body.addView(breadcrumb(folders))
+        if (list.isEmpty() && subfolders.isEmpty()) {
+            val (title, hint) = when {
+                query.isNotEmpty() -> "No matches" to "Nothing matches that search."
+                folder.isNotEmpty() -> "Empty folder" to "Use Move to on a bookmark to put it here."
+                else -> "No bookmarks yet" to "Tap the star in the address bar, or import an HTML bookmarks file from another browser."
+            }
+            k.emptyState(body, "star", title, hint)
+            return
+        }
+        val rows: List<Any> = subfolders + list
+        k.listCard(body, rows.take(limit)) { item -> if (item is BookmarkFolder) folderRow(item) else bookmarkRow(item as BrowserStore.Entry, folders, query.isNotEmpty()) }
+        if (rows.size > limit) body.addView(kit.smallButton("Show more (${rows.size - limit})") { limit += PAGE; env.sidebar().renderBody() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(8) })
+    }
+
+    private fun changed() { env.sidebar().renderBody(); env.refreshToolbar() }
+
+    private fun open(id: String) { folder = id; limit = PAGE; env.sidebar().renderBody() }
+
+    private fun breadcrumb(folders: List<BookmarkFolder>): View {
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun crumb(label: String, id: String, here: Boolean) = row.addView(kit.text(label, 13f, if (here) kit.ink else kit.accent, here).apply {
+            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(40); setPadding(dp(6), 0, dp(6), 0)
+            if (!here) { background = kit.ripple(null, dp(8)); isClickable = true; isFocusable = true; setOnClickListener { open(id) } }
+        })
+        crumb("Bookmarks", "", false)
+        BookmarkFolders.path(folders, folder).forEach { f -> row.addView(kit.text("\u203A", 13f, kit.faint)); crumb(f.name, f.id, f.id == folder) }
+        return HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row); post { fullScroll(View.FOCUS_RIGHT) } }
+    }
+
+    private fun folderRow(f: BookmarkFolder): View {
+        val more = k.iconButton("more", "More for folder ${f.name}", 48) {}
+        more.setOnClickListener {
+            menu(more, "Rename\u2026" to { BookmarkDialogs.renameFolder(context, kit, store, f) { changed() }; Unit },
+                "Move to\u2026" to {
+                    val folders = store.folders()
+                    BookmarkDialogs.moveTo(context, kit, folders, "Move ${f.name} to", f.parent, { BookmarkFolders.canMove(folders, f.id, it) }) { store.moveFolder(f.id, it); changed() }
+                },
+                "Delete\u2026" to { BookmarkDialogs.deleteFolder(context, kit, store, f) { changed() } })
+        }
+        return kit.row(kit.icon("folder", kit.accent), f.name, null, more) { open(f.id) }
+    }
+
+    private fun bookmarkRow(e: BrowserStore.Entry, folders: List<BookmarkFolder>, searching: Boolean): View {
+        val host = ShieldsRequestFilter.hostOf(e.url) ?: e.url
+        val path = if (searching) BookmarkFolders.path(folders, e.folder).joinToString(" \u203A ") { it.name } else ""
+        val more = k.iconButton("more", "More for bookmark ${e.title}", 48) {}
+        more.setOnClickListener {
+            menu(more, "Open in new tab" to { env.openTab(e.url); env.sidebar().hide() },
+                "Edit name\u2026" to { kit.prompt("Edit bookmark", e.title) { n -> store.renameBookmark(e.url, n.trim()); changed() } },
+                "Move to\u2026" to { BookmarkDialogs.moveTo(context, kit, store.folders(), "Move to folder", BookmarkFolders.resolve(folders, e.folder), { true }) { store.moveBookmark(e.url, it); changed() } },
+                "Remove bookmark" to { store.removeBookmark(e.url); changed() })
+        }
+        return kit.row(k.siteBadge(e.url), e.title.ifBlank { e.url }, if (path.isEmpty()) host else "$path \u00B7 $host", more) { env.loadInCurrent(e.url); env.sidebar().hide() }
+    }
+
+    private fun menu(anchor: View, vararg items: Pair<String, () -> Unit>) {
+        PopupMenu(context, anchor).apply {
+            items.forEachIndexed { i, (label, _) -> menu.add(0, i, i, label) }
+            setOnMenuItemClickListener { items[it.itemId].second(); true }
+        }.show()
     }
 
     /** The same importer the setup guide uses ([BookmarkImporter]); here the result is a toast and the list redraws. */
@@ -114,14 +188,17 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
     private fun exportBookmarks() {
         val list = store.bookmarks()
         if (list.isEmpty()) { env.toast("No bookmarks to export"); return }
+        val html = store.exportHtml()
         env.host.saveFile("mackdex-bookmarks.html", "text/html") { uri ->
             if (uri == null) return@saveFile
             Thread {
-                val ok = try { context.contentResolver.openOutputStream(Uri.parse(uri))?.use { it.write(BookmarkIO.export(list.map { BookmarkIO.Mark(it.title, it.url) }).toByteArray(Charsets.UTF_8)) } != null } catch (_: Exception) { false }
+                val ok = try { context.contentResolver.openOutputStream(Uri.parse(uri))?.use { it.write(html.toByteArray(Charsets.UTF_8)) } != null } catch (_: Exception) { false }
                 env.ui.post { env.toast(if (ok) "Exported ${list.size} bookmarks" else "Could not save the file") }
             }.start()
         }
     }
+
+    private companion object { const val PAGE = 200 }
 }
 
 class HistoryPanel(private val env: PanelEnv) : SidebarPanel {

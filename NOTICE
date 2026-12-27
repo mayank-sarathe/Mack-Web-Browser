@@ -22,6 +22,15 @@ the library source is unmodified and available at the URL above.
 Linked library: ZXing core 3.5.3 (https://github.com/zxing/zxing), Apache-2.0, unmodified, for "Show QR for this page".
 The Apache-2.0 text is at https://www.apache.org/licenses/LICENSE-2.0 .
 
+CLOSED-SOURCE libraries for "Translate with Google" (not covered by the GPL; no source is available):
+  Google ML Kit Translation       com.google.mlkit:translate:17.0.3
+  Google ML Kit Language ID       com.google.mlkit:language-id:17.0.6  (and their Google Play services, Firebase and datatransport dependencies)
+  Used under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) and the Translation terms
+  (https://developers.google.com/ml-kit/language/translation/translation-terms). They are Copyright Google LLC. The APK therefore contains
+  proprietary code next to GPL-3 code; see also the Google sign-in libraries.
+Translations are powered by Google Translate (https://cloud.google.com/translate). Google Translate is a trademark of Google LLC; no
+affiliation or endorsement is implied.
+
 Bundled filter lists (shields/src/main/assets/filters, unmodified, downloaded 2026-12-22):
   EasyList        https://easylist.to/easylist/easylist.txt        GPLv3+ or CC BY-SA 3.0 (the EasyList authors)
   EasyPrivacy     https://easylist.to/easylist/easyprivacy.txt     GPLv3+ or CC BY-SA 3.0 (the EasyList authors)

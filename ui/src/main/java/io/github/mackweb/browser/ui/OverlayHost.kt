@@ -474,6 +474,7 @@ class OverlayHost(
         override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }
         override fun prompt(title: String, initial: String, ok: (String) -> Unit) = kit.prompt(title, initial, ok)
         override fun openAbout() { router.open(io.github.mackweb.browser.engine.InternalPage.ABOUT) }
+        override fun openTranslateSettings() { translateSettings() }
         override fun openSetupGuide() = openGuide()
         override fun browserRole() = host.browserRole()
         override fun requestBrowserRole(done: (Boolean) -> Unit) = host.requestBrowserRole(done)
@@ -518,6 +519,9 @@ class OverlayHost(
     }
 
     /** Closes the tools that point at tabs (profile switch). */
+    /** Settings > Translate pages, set by the chrome. */
+    var translateSettings: () -> Unit = {}
+
     fun closeAll() { devTools.close(); taskManager.close() }
 
     /** Insets the page area for a docked DevTools panel and applies the device-mode viewport (scaled to fit). */

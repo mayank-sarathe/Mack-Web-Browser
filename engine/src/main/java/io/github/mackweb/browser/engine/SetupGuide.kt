@@ -330,6 +330,11 @@ object GuideLaunch {
 /** What changed, by the version that brought it. Ships inside the app: nothing is fetched. */
 object WhatsNewItems {
     val BY_VERSION: Map<Int, List<String>> = mapOf(
+        20900 to listOf(
+            "Fixed: Mack could close when a sign-in page asked for a passkey.",
+            "The search engine list opens upward on phones.",
+            "Clearer logs when Google sign-in or Drive sync fails.",
+        ),
         20800 to listOf(
             "Share Mack itself as a single app in a meeting.",
             "Set Mack as your default browser from the menu.",

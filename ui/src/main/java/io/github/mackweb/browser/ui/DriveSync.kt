@@ -148,12 +148,16 @@ class DriveSync(private val activity: () -> Activity?) {
             lateinit var launcher: androidx.activity.result.ActivityResultLauncher<IntentSenderRequest>
             launcher = act.activityResultRegistry.register(key, ActivityResultContracts.StartIntentSenderForResult()) { res ->
                 launcher.unregister()
-                val token = try { client.getAuthorizationResultFromIntent(res.data).accessToken } catch (_: Exception) { null }
+                val token = try { client.getAuthorizationResultFromIntent(res.data).accessToken } catch (e: Exception) { android.util.Log.i(TAG, "consent result: ${code(e)}"); null }
                 got(token, if (token == null) "Permission was not granted" else "")
             }
-            launcher.launch(IntentSenderRequest.Builder(pending.intentSender).build())
-        }.addOnFailureListener { got(null, "Google could not authorise Drive access on this device") }
+            try { launcher.launch(IntentSenderRequest.Builder(pending.intentSender).build()) }
+            catch (e: Exception) { launcher.unregister(); android.util.Log.i(TAG, "consent could not open: ${e.javaClass.simpleName}"); got(null, "Google's permission screen could not open. Try again.") }
+        }.addOnFailureListener { e -> android.util.Log.i(TAG, "authorize failed: ${code(e)}"); got(null, "Google could not authorise Drive access on this device") }
     }
 
-    private companion object { const val SCOPE = "https://www.googleapis.com/auth/drive.appdata" }
+    /** Google's status code for the log (10 means the Cloud project does not know this package and signing key). No personal data. */
+    private fun code(e: Exception) = (e as? com.google.android.gms.common.api.ApiException)?.let { "ApiException ${it.statusCode}" } ?: e.javaClass.simpleName
+
+    private companion object { const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"; const val TAG = "GoogleAuth" }
 }

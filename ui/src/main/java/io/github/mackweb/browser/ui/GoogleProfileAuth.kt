@@ -63,7 +63,7 @@ class GoogleProfileAuth(
                         val c = result.credential
                         val token = if (c is CustomCredential && (c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL || c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL)) runCatching { GoogleIdTokenCredential.createFrom(c.data).idToken }.getOrNull() else null
                         if (token == null) { log("credential not a Google ID token: ${c.type}"); done(SignInOutcome.Failure("Android returned an account this browser cannot read")) }
-                        else done(applyToken(token, target))
+                        else done(try { applyToken(token, target) } catch (e: Exception) { log("binding the account failed: ${e.javaClass.simpleName}"); SignInOutcome.Failure("Signed in, but the profile could not be updated. Try again.") })
                     }
                     override fun onError(e: GetCredentialException) { log("credential error: ${e.javaClass.simpleName} type=${e.type} msg=${e.errorMessage}"); done(outcomeFor(e)) }
                 })

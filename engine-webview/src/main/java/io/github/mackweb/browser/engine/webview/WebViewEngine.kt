@@ -46,6 +46,7 @@ class WebViewEngine(
 
     override fun deletePrivateData(profile: String) {
         if (!Profiles.isPrivate(profile)) return
+        filter.onPrivateSessionEnded()
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
         try {
             val store = ProfileStore.getInstance()

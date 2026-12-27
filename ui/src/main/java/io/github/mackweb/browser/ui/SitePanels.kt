@@ -50,6 +50,7 @@ import io.github.mackweb.browser.userscripts.UserscriptStore
 import io.github.mackweb.browser.screenshare.MackDexPresence
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.Fingerprint
 import io.github.mackweb.browser.engine.SiteForget
 import io.github.mackweb.browser.engine.TabGroupLogic
 import io.github.mackweb.browser.engine.UrlPolicy
@@ -87,7 +88,8 @@ class SitePanels(
             ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h),
                 sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW,
                 shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName,
-                cookies = { m -> shields.sites.hidesCookieBanners(h, m) }),
+                cookies = { m -> shields.sites.hidesCookieBanners(h, m) },
+                fingerprint = if (Fingerprint.exempt(h)) null else { m -> shields.sites.protectsFingerprint(h, priv, m) }),
             onMode = { m ->
                 shields.sites.setMode(h, m); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); refreshToolbar()
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
@@ -99,6 +101,10 @@ class SitePanels(
             onLearnMore = { openSettings(SettingsPage.Section.ABOUT) },
             onCookies = { v ->
                 shields.sites.setCookieBanners(h, v)
+                ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
+            },
+            onFingerprint = { v ->
+                shields.sites.setFingerprint(h, v, priv)
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
             })
     }

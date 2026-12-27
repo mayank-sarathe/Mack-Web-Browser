@@ -303,6 +303,9 @@ class OverlayHost(
         override var cookieBanners: Boolean
             get() = shields.sites.cookieBanners
             set(v) { shields.sites.cookieBanners = v }
+        override var fingerprintProtection: Boolean
+            get() = shields.sites.fingerprint
+            set(v) { shields.sites.fingerprint = v }
         override val webAuthnStatus: String get() = engine.webAuthenticationStatus
         override val autofillStatus: String get() = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.let {
             if (it.isAutofillSupported && it.hasEnabledAutofillServices()) "On: your autofill service fills and saves sign-in forms" else if (it.isAutofillSupported) "No autofill service selected. Choose one below" else "Not supported on this device"

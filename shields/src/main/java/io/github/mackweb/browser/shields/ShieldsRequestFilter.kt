@@ -121,6 +121,9 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
 
     override fun onNavigation(tabId: Int, url: String) { blocked.remove(tabId) }
 
+    override fun fingerprintScript(isPrivate: Boolean): String = sites.fingerprintScript(isPrivate)
+    override fun onPrivateSessionEnded() = sites.endPrivateSession()
+
     private val pendingReplacement = ThreadLocal<Replacement?>()
     override fun replacementFor(tabId: Int, url: String): Replacement? = pendingReplacement.get().also { pendingReplacement.set(null) }
 

@@ -3,9 +3,7 @@ package io.github.mackweb.browser.screenshare
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -27,10 +25,8 @@ class MediaProjectionFrameSource(
     override fun open(width: Int, height: Int, bitrate: Int) {
         val mpm = context.getSystemService(MediaProjectionManager::class.java)
         if (mpm == null) { listener.onUnavailable("This device cannot capture the screen"); return }
-        // Android 14 offers "a single app" by default, which captures nothing while that app is not on screen: ask for the whole screen.
-        val consent = if (Build.VERSION.SDK_INT >= 34) mpm.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
-        else mpm.createScreenCaptureIntent()
-        ask(consent) { code, data ->
+        // Android's own prompt, unrestricted: on Android 14 and newer it offers both a single app and the entire screen.
+        ask(mpm.createScreenCaptureIntent()) { code, data ->
             if (closed) return@ask
             if (code != Activity.RESULT_OK || data == null) { listener.onDenied(); return@ask } // the user dismissed Android's prompt
             started = true

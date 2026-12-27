@@ -62,7 +62,7 @@ any third party. Passwords, history, cookies and downloads are never synced. You
 ## Screen sharing (optional, asked every time)
 
 A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Then
-Android shows its own screen-capture prompt, which you must accept. Your whole screen is captured, including notifications. Frames go only to the page you
+Android shows its own screen-capture prompt, which you must accept. You choose one app or the entire screen; the entire screen includes notifications. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 
 ## Privacy stats on the Start Page

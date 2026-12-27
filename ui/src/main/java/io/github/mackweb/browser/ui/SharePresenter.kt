@@ -47,7 +47,7 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
         var answered = false
         fun answer(v: Boolean) { if (!answered) { answered = true; decision(v) } }
         val dialog = StyledDialog.show(context, theme.kit, "Share your screen?",
-            "$origin wants to show your whole screen to the meeting. Everything visible, including notifications, can be seen until you stop sharing.",
+            "$origin wants to share your screen with the meeting. Android asks next: one app, or the entire screen. With one app, viewers see it only while it is on screen.",
             positive = "Share screen", negative = "Not now", guardMs = CONSENT_GUARD_MS, consent = true,
             onDecline = { consentDialog = null; answer(false) }, onPositive = { answer(true) })
         consentDialog = dialog

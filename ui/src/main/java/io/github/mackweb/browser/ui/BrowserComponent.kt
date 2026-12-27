@@ -88,6 +88,9 @@ class BrowserComponent(
         // A private tab in a call or sharing the screen keeps running under the lock screen; the lock follows calls and shares as they begin and end.
         privateLock.inCall = share::keepsRunning; privateLock.sharing = { share.isLive }
         share.onLiveChanged = { signals.ui.post { privateLock.liveChanged() } }
+        // "End call" and "Stop sharing" on the lock screen.
+        share.isLocked = privateLock::hides; privateLock.onCall = share::inCall; privateLock.endCalls = share::endCalls
+        privateLock.sharingTab = { share.sharingTab }; privateLock.stopSharing = share::stop
     }
 
     // ---- site decisions and downloads ----

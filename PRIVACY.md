@@ -16,6 +16,8 @@ storage. Nothing is uploaded to the developer.
 by Android. Cookies and site data of websites you signed in to are not encrypted by Mack; Android's app storage protects them. You choose
 whether, when Mack closes, private tabs stay signed in, sign out or are deleted. The passcode is stored only as a salted hash, and
 fingerprint or face matching is done by Android: Mack never receives your biometric data.
+A call or screen share in a private tab keeps running while the tabs are locked. Its notification names no site, and it, like the lock screen,
+can end the call or share without the passcode.
 
 ## Speed features that touch the network
 

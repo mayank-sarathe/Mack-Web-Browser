@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import io.github.mackweb.browser.engine.ClearOnClose
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -125,6 +126,9 @@ interface SettingsHost {
     fun openAutofillSettings()
     fun confirmClearData()
     fun clearHistory()
+    /** "Clear when Mack closes", for the active profile. */
+    var clearHistoryOnClose: Boolean
+    var clearTabsOnClose: Boolean
     fun resetAppearance()
     fun resetSitePermissions()
     fun prompt(title: String, initial: String, ok: (String) -> Unit)
@@ -546,7 +550,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("webview support passkeys credential manager autofill honest") { block("What works in this browser", kit.text("• Android autofill: supported. The browser tells the autofill service when a sign-in form is submitted, so it can offer to save.\n• Passkeys: not available in this browser yet. A site that offers one falls back to your password. Passkeys need Google to list Mack as a browser; until then they stay off.\n• Web sign-in: your Google, Microsoft and Apple sessions stay inside each profile; connect them from the profile card.", 12.5f, kit.mute)) },
             Entry("passwords stored never") { note("Mack Web Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )
-        Section.RESET -> listOf(
+        Section.RESET -> closeEntries() + listOf(
             Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
             Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
             Entry("reset appearance layout vertical tabs side tabs tab layout style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, tabs on top", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
@@ -571,6 +575,13 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
         )
     }
+
+    /** Nothing of a guest session is kept, so it has nothing to switch on. */
+    private fun closeEntries(): List<Entry> = if (host.profiles.isGuest) emptyList() else listOf(
+        Entry("clear when mack closes on exit history automatically") { block(ClearOnClose.TITLE, kit.text(ClearOnClose.NOTE, 12.5f, kit.mute)) },
+        Entry("clear when mack closes on exit history") { kit.toggleRow(ClearOnClose.HISTORY, ClearOnClose.HISTORY_NOTE, host.clearHistoryOnClose, { host.clearHistoryOnClose = it }, kit.icon("history", kit.mute)) },
+        Entry("clear when mack closes on exit open tabs") { kit.toggleRow(ClearOnClose.TABS, ClearOnClose.TABS_NOTE, host.clearTabsOnClose, { host.clearTabsOnClose = it }, kit.icon("tab", kit.mute)) },
+    )
 
     private fun profileEntries(): List<Entry> {
         val out = ArrayList<Entry>()

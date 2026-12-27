@@ -103,6 +103,9 @@ class BrowserComponent(
     val sitePanels = SitePanels(context, theme, sites, shields, policy, defaults, model, signals) { overlays.openSettings(it) }
     val findBar = FindBar(context, theme, model)
     init { sitePanels.forgetSite = SiteForgetter(context, theme, engine, model, tabs, profileSession, sites, shields, policy, signals)::ask }
+    /** "Clear when Mack closes" (history, open tabs), off until switched on in Settings. */
+    val closeCleaner = CloseCleaner(prefs, profiles) { BrowserStore(context, it).clearHistory() }
+    init { profileSession.clearOnStart = { closeCleaner.onStart { profileSession.store.clearHistory() } } }
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {

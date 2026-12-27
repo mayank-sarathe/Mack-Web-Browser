@@ -324,6 +324,15 @@
   @media (max-height:660px){ :root[data-lay=a]{--sp-head:12px;--sp-search:12px;--sp-tabs:8px;--sp-shelf:16px;--sp-line:8px}
     :root[data-lay=a][data-head] #clock b{font-size:56px;line-height:56px} :root[data-lay=a][data-head] #clock span{font-size:16px;line-height:20px}
     :root[data-lay=a][data-head=both] #logo img{width:72px;height:72px} :root[data-lay=a][data-head=both] #logo b{font-size:40px;line-height:48px} }
+  /* air under the header: more between logo and clock and the search box, more all round a lone logo, and a lone clock as big as in two columns */
+  :root[data-lay=a] #head{margin-bottom:32px}
+  :root[data-lay=a][data-head=logo] #head{margin-block:24px 40px}
+  :root[data-lay=a][data-head=clock] #clock{text-align:center}
+  :root[data-lay=a][data-head=clock] #clock b{font-size:clamp(80px,8.75vw,112px);line-height:1.05}
+  :root[data-lay=a][data-head=clock] #clock span{font-size:clamp(18px,1.75vw,22px);line-height:1.4}
+  :root[data-lay=b] #head{margin-bottom:48px}
+  :root[data-lay=b][data-head=logo] #head{margin-block:24px 56px}
+  @media (max-height:1024px){ :root[data-lay=b] #head{margin-bottom:32px} :root[data-lay=b][data-head=logo] #head{margin-block:16px 40px} }
   /* two columns, chosen in Customize, on a tablet on its side and only while there are cards: logo, clock and search on the start side,
      the shortcut row and the cards (two by two) on the other. What scrolls below stays full width. */
   :root[data-lay=a][data-layout=two]:has(#shelf .wg) #stage{display:grid;grid-template-columns:minmax(0,432fr) minmax(0,560fr);column-gap:48px;align-content:center;align-items:stretch;padding-top:72px;padding-inline:max(24px,calc((100% - 1040px)/2))}

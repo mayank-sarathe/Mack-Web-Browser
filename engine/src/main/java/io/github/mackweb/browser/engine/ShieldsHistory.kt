@@ -36,7 +36,7 @@ class ShieldsHistory(
 
     init { load() }
 
-    private fun dayKey(ms: Long = clock()): String = LocalDate.ofInstant(Instant.ofEpochMilli(ms), zone).toString()
+    private fun dayKey(ms: Long = clock()): String = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toString()
 
     /** The hostname of a blocked request, or null. Strips scheme, credentials, port, path, query and fragment; lower-cases. */
     fun cleanHost(raw: String?): String? {

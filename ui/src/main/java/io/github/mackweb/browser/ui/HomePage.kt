@@ -23,6 +23,14 @@ class HomePage(private val context: Context, private val theme: ChromeTheme, pri
         val b = context.resources.openRawResource(R.drawable.brand_logo_clear).use { it.readBytes() }
         "data:image/webp;base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
     } catch (_: Exception) { "" })
+    /**
+     * `{{apps}}`: the Apps panel's list, written from the one the Material You page bundles ([GoogleApps]), so both pages show the same
+     * apps. If that list cannot be read the panel stays empty and the page hides its Apps button.
+     */
+    private val withApps: String = withLogo.replace("{{apps}}", try {
+        fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
+        GoogleApps.html(GoogleApps.parse(asset(GoogleApps.INDEX), asset(GoogleApps.STYLE)))
+    } catch (_: Exception) { "" })
     /** The Classic page as HTML, or the marker that makes the tab load the bundled Material You page when that choice is on. */
-    fun html(): String = if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withLogo.replaceFirst("<html", "<html class=\"dk\"") else withLogo
+    fun html(): String = if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withApps.replaceFirst("<html", "<html class=\"dk\"") else withApps
 }

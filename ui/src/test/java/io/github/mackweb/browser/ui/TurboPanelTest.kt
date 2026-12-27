@@ -191,7 +191,7 @@ class TurboPanelTest {
     @Test fun classicShowsTheSameLiveListInMackToday() {
         val home = File("src/main/res/raw/home.html").readText()
         assertTrue(home.contains("id=\"tu-live\" role=\"list\"")); assertTrue(home.contains("m.type === 'dl') { dlDraw(m.downloads)"))
-        assertTrue(home.contains("var want=openName==='today'&&document.visibilityState==='visible'") && home.contains("send('dl:watch:'+(want?'on':'off'))"))
+        assertTrue(home.contains("var want=(openName==='today'||BSEEN)&&document.visibilityState==='visible'") && home.contains("send('dl:watch:'+(want?'on':'off'))"))
         assertTrue(home.contains("r.firstChild.textContent=a.name"))
     }
 

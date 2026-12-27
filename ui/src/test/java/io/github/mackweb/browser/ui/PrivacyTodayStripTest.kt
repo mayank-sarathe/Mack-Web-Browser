@@ -37,10 +37,10 @@ class PrivacyTodayStripTest {
         val inMy = Regex("""var MH = \[([^\]]*)\]""").find(File("src/main/assets/material-you/scripts/my-mackdex.js").readText())!!.groupValues[1].split(',').map { it.trim().trim('"') }
         assertEquals(io.github.mackweb.browser.engine.MeetingServices.HOSTS, inMy)
     }
-    @Test fun meetingsAreSevenRealTilesInOneRowOnATabletAndAFourByTwoGridOnAPhone() {
-        // "Open Sky": no sideways scroll any more; all seven services are in view on every size
-        assertTrue(home.contains(".tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))") && home.contains(":root[data-form=phone] .tiles{grid-template-columns:repeat(4,minmax(0,1fr))"))
-        assertFalse(home.contains("overflow-x:auto"))
+    @Test fun meetingsAreSevenRealTilesInOneCentredRowThatScrollsSidewaysWhenItIsTooLong() {
+        // one line on every size, centred; all seven fit on a tablet, and on a phone the row scrolls sideways (see ClassicScrollTest)
+        assertTrue(home.contains(".tiles{display:flex;flex-wrap:nowrap;gap:12px;width:100%;") && home.contains(":root[data-form=phone] .tile{flex:0 0 calc((100% - 32px)/4.4)"))
+        assertEquals("only the shortcut row scrolls sideways", 1, Regex("overflow-x:auto").findAll(home).count())
         assertEquals(7, Regex("""class="tile plate mt" href""").findAll(home).count())
         assertEquals("each meeting tile shows its real brand icon", 7, Regex("""<span class="bi br">\{\{mark:[a-z]+\}\}</span>""").findAll(home).count())
         assertFalse(home.contains("<div class=\"grid\">\n    <a class=\"tile\" href=\"https://meet"))
@@ -69,10 +69,10 @@ class PrivacyTodayStripTest {
     }
     @Test fun classicHasPhoneTabletPortraitLandscapeAndShortWindowLayers() {
         assertTrue(home.contains("var w=window.innerWidth, f=w<600?'phone':(w<1000?'tabp':'land')"))                                   // by the width the page really has
-        assertTrue(home.contains(":root[data-form=tabp] .wg{flex:0 0 calc(50% - 6px)}"))                                                 // tablet portrait: widgets in two columns
+        assertTrue(home.contains(":root[data-form=tabp] #shelf{max-width:660px;grid-template-columns:repeat(2,minmax(0,1fr))}"))         // tablet portrait: cards two by two
         assertTrue(home.contains(":root[data-form=phone] #stage{") && home.contains("justify-content:flex-end;align-items:stretch}"))   // phone: anchored to the bottom, under the thumb
         assertTrue(home.contains("@media (max-height:700px){") && home.contains("@media (max-height:480px)"))                            // small phone; phone on its side
-        assertTrue(home.contains("#rowwrap{width:100%;max-width:660px}"))                                                                // rows can never widen the page
+        assertTrue(home.contains("#rowwrap{width:100%;max-width:916px;min-width:0;"))                                                    // rows can never widen the page
     }
     @Test fun materialYouHasTabletAndShortLandscapeLayers() {
         val css = File("src/main/assets/material-you/my-mackdex.css").readText(); val js = File("src/main/assets/material-you/scripts/my-mackdex.js").readText()

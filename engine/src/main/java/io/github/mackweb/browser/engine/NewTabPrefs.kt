@@ -42,7 +42,7 @@ class NewTabPrefs(private val kv: KeyValue) {
     private fun key(profile: String, what: String) = "nt_${what}_$profile"
 
     /** Removes every appearance and shortcut key of [profile] (used when the profile is deleted). */
-    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "head", "row", "tab", "widgets").forEach { kv.put(key(profile, it), null) } }
+    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "head", "row", "tab", "widgets", "scroll", "below").forEach { kv.put(key(profile, it), null) } }
 
     fun palette(profile: String): Palette = Palettes.byId(kv.get(key(profile, "palette")))
     fun setPalette(profile: String, id: String) = kv.put(key(profile, "palette"), Palettes.byId(id).id)
@@ -74,17 +74,33 @@ class NewTabPrefs(private val kv: KeyValue) {
     fun imageTone(profile: String): WallpaperTone.Result? = WallpaperTone.decode(kv.get(key(profile, "tone")))
     fun setImageTone(profile: String, t: WallpaperTone.Result?) = kv.put(key(profile, "tone"), t?.let(WallpaperTone::encode))
 
-    // ---- the Classic Start Page ("Open Sky"): what stands at the top, the shortcut row and the widget shelf ----
-    fun head(profile: String): String = kv.get(key(profile, "head")).takeIf { it in StartLayout.HEADS } ?: StartLayout.HEADS.first()
-    fun setHead(profile: String, v: String) { if (v in StartLayout.HEADS) kv.put(key(profile, "head"), v) }
+    // ---- the Classic Start Page ("Open Sky"): what stands at the top, the shortcut row, the card row, and what scrolls below ----
+    /** A row saved while Clock and Dynamic Mack were cards is rewritten once, and the clock moves to the top of the page ([StartLayout.migrate]). */
+    private fun migrate(profile: String) {
+        val m = StartLayout.migrate(kv.get(key(profile, "widgets")), kv.get(key(profile, "head")).takeIf { it in StartLayout.HEADS }) ?: return
+        m.head?.let { kv.put(key(profile, "head"), it) }
+        kv.put(key(profile, "widgets"), StartLayout.encode(m.widgets))
+    }
+    fun head(profile: String): String { migrate(profile); return kv.get(key(profile, "head")).takeIf { it in StartLayout.HEADS } ?: StartLayout.HEADS.first() }
+    fun setHead(profile: String, v: String) { migrate(profile); if (v in StartLayout.HEADS) kv.put(key(profile, "head"), v) }
     fun row(profile: String): String = kv.get(key(profile, "row")).takeIf { it in StartLayout.ROWS } ?: StartLayout.ROWS.first()
     fun setRow(profile: String, v: String) { if (v in StartLayout.ROWS) kv.put(key(profile, "row"), v) }
     /** The tab of the shortcut row used last ("fav" or "meet"), or "" on a new install (the page then opens on Meetings while there are no favorites). */
     fun tab(profile: String): String = kv.get(key(profile, "tab")).takeIf { it in StartLayout.TABS }.orEmpty()
     fun setTab(profile: String, v: String) { if (v in StartLayout.TABS) kv.put(key(profile, "tab"), v) }
-    /** Every widget in the user's order, each on or off. Unknown names are dropped and new ones are added at the end, off. */
-    fun widgets(profile: String): List<StartLayout.Widget> = StartLayout.decode(kv.get(key(profile, "widgets")))
-    fun setWidgets(profile: String, list: List<StartLayout.Widget>) = kv.put(key(profile, "widgets"), StartLayout.encode(list))
+    /** Every card in the user's order, each on or off. Unknown names are dropped and new ones are added at the end, off. */
+    fun widgets(profile: String): List<StartLayout.Widget> { migrate(profile); return StartLayout.decode(kv.get(key(profile, "widgets"))) }
+    fun setWidgets(profile: String, list: List<StartLayout.Widget>) { migrate(profile); kv.put(key(profile, "widgets"), StartLayout.encode(list)) }
+    /** "Page scrolls": on unless the user turned it off, so a new profile and one from before the choice existed both scroll. */
+    fun scroll(profile: String): Boolean = kv.get(key(profile, "scroll")) != "0"
+    fun setScroll(profile: String, on: Boolean) = kv.put(key(profile, "scroll"), if (on) "1" else "0")
+    /** The features also shown as a full-width section below the first screen ([StartLayout.SECTIONS]); none until chosen. */
+    fun below(profile: String): Set<String> = kv.get(key(profile, "below")).orEmpty().split(',').filter { it in StartLayout.SECTIONS }.toSet()
+    fun setBelow(profile: String, id: String, on: Boolean) {
+        if (id !in StartLayout.SECTIONS) return
+        val now = below(profile); val next = if (on) now + id else now - id
+        kv.put(key(profile, "below"), StartLayout.SECTIONS.filter { it in next }.joinToString(","))
+    }
 
     // ---- To-Do: the profile's task list ([TodoList] holds the rules). Dropped with the profile; never written for Guest or a private tab. ----
     fun todo(profile: String): List<TodoList.Item> = TodoList.decode(kv.get(key(profile, "todo")))

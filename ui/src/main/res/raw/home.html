@@ -38,21 +38,31 @@
   :root.ov .plate{background:var(--plate);box-shadow:var(--lift)}
 
   main{position:relative;min-height:100vh;min-height:100dvh}
-  #stage{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px 84px;transition:padding .14s}
+  #stage{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 24px 84px}
   /* Nothing is drawn before the first state arrives: no placeholder numbers, no jump. Only the wallpaper shows. */
   :root.boot #stage,:root.boot .corner{visibility:hidden}
+  :root.boot .fab,:root.boot #below{visibility:hidden}
+  /* while a panel is open the page behind it stays where it is */
+  :root.lock,:root.lock body{overflow:hidden}
 
-  /* head: the logo or the clock, the only things that sit straight on the wallpaper */
-  #head{position:relative;z-index:0;display:flex;align-items:center;justify-content:center;min-height:64px;margin-bottom:22px;color:var(--onwall);text-shadow:var(--onwall-shadow)}
+  /* head: the logo, the clock, or both side by side. The only things that sit straight on the wallpaper: text only, no plate, no border. */
+  #head{position:relative;z-index:0;display:flex;align-items:center;justify-content:center;max-width:100%;min-height:64px;margin-bottom:22px;color:var(--onwall);text-shadow:var(--onwall-shadow)}
   :root:not(.ov) #head{color:var(--ink);text-shadow:none}
   /* local pool: only for the user's own picture, only as strong as that picture needs (measured natively), never a page-wide veil */
   #head::before{content:"";position:absolute;left:50%;top:50%;width:520px;max-width:100%;height:170%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,var(--pool,transparent) 40%,transparent);z-index:-1;pointer-events:none}
-  #logo{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 10px;border-radius:16px;color:inherit;text-shadow:inherit}
+  #logo{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 10px;border-radius:16px;color:inherit;text-shadow:inherit;flex:none}
   #logo img{width:56px;height:56px;display:block;filter:var(--logo-shadow)}
   #logo b{font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.02em}
-  #clock{text-align:center}
-  #clock b{display:block;font-size:76px;line-height:80px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-  #clock span{display:block;font-size:15px;line-height:22px;font-weight:600;margin-top:2px}
+  #clock{text-align:center;min-width:0}
+  #clock b{display:block;font-size:76px;line-height:80px;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  #clock span{display:block;font-size:15px;line-height:22px;font-weight:600;margin-top:2px;white-space:nowrap}
+  /* Logo + clock: the logo and "Mack", a thin divider, then the time over the date; the whole group is centred above the search box */
+  #hdiv{display:none;flex:none;width:1px;height:44px;margin-inline:8px 18px;background:currentColor;opacity:.45;box-shadow:var(--onwall-shadow)}
+  :root:not(.ov) #hdiv{box-shadow:none}
+  :root[data-head=both] #hdiv{display:block}
+  :root[data-head=both] #clock{text-align:start}
+  :root[data-head=both] #clock b{font-size:34px;line-height:36px;font-weight:400;letter-spacing:-.02em}
+  :root[data-head=both] #clock span{font-size:13px;line-height:18px;margin-top:1px}
   :root[data-head=logo] #clock,:root[data-head=clock] #logo,:root[data-head=none] #head{display:none}
 
   /* search: one squared field; the button says what will happen (arrow, Open, Join) */
@@ -71,21 +81,28 @@
   form.search:focus-within::after{opacity:1}
   form.search:has(#q:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
 
-  /* one row, two tabs: Favorites | Meetings */
-  #rowwrap{width:100%;max-width:660px}
+  /* one row, two tabs: Favorites | Meetings. The row is always centred: three tiles sit in the middle and more grow outward. Past the
+     widest the row may be, it scrolls sideways in ONE line (never a second row): it snaps to tiles, shows no scrollbar, and fades at the
+     edge that has more. Every tile is a link or a button in page order, so the keyboard and TalkBack reach each one and scroll it in. */
+  #rowwrap{width:100%;max-width:916px;min-width:0;display:flex;flex-direction:column;align-items:center}
   #tabs{display:inline-flex;height:36px;border-radius:18px;padding:3px;margin-bottom:10px}
   #tabs button{height:30px;padding:0 14px;border-radius:15px;font-size:13px;font-weight:600;color:var(--mute);position:relative}
   #tabs button::before{content:"";position:absolute;left:0;right:0;top:-9px;bottom:-9px}
   #tabs button[aria-selected=true]{background:var(--sel);color:var(--ink)}
-  .tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
-  .tile{height:84px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink);font-size:12px;line-height:16px;font-weight:600;padding:0 6px;min-width:0;transition:transform .1s}
+  .tiles{display:flex;flex-wrap:nowrap;gap:12px;width:100%;padding:6px 4px;margin:-6px 0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scroll-padding-inline:36px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .tiles::-webkit-scrollbar{display:none}
+  .tiles::before,.tiles::after{content:"";flex:1 0 0px;margin-inline:-6px}   /* two equal springs: the tiles stay in the middle until they fill the row */
+  .tiles[data-more=l]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}
+  .tiles[data-more=r]{-webkit-mask-image:linear-gradient(270deg,transparent,#000 44px);mask-image:linear-gradient(270deg,transparent,#000 44px)}
+  .tiles[data-more=lr]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
+  .tile{flex:0 0 84px;height:84px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink);font-size:12px;line-height:16px;font-weight:600;padding:0 6px;min-width:0;transition:transform .1s;scroll-snap-align:start}
   .tile:hover{transform:translateY(-2px)} .tile:active{transform:scale(.97)}
   .tile>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .bi{width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
   .bi img{width:100%;height:100%;display:block;object-fit:contain}
   .bi.fv{background:#fff;padding:5px;box-shadow:0 0 0 1px rgba(128,128,128,.28)} .bi.fv svg{color:#4f576c}
   .bi.add{color:var(--mute);border:1.6px dashed var(--strong)} .bi.sol{color:var(--mute);border:1.6px solid var(--strong)}
-  .tiles .empty{grid-column:2/-1;align-self:center;padding:10px 14px;border-radius:16px;font-size:13px;line-height:18px;color:var(--mute)}
+  .tiles .empty{flex:0 1 264px;align-self:center;padding:10px 14px;border-radius:16px;font-size:13px;line-height:18px;color:var(--mute)}
   .tiles .empty b{display:block;color:var(--ink);font-weight:600}
 
   /* the one quiet line: Mack's three selling points as live status */
@@ -99,109 +116,128 @@
   #line .s-sh svg{color:var(--shields)} #line .s-tu svg{color:var(--turbo)} #line .s-sc svg{color:var(--share)} #line .s-sh.off svg{color:var(--warn)}
   #line svg.i{width:18px;height:18px}
 
-  /* widget shelf: one size, one grid */
-  #shelf{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:20px;width:100%;max-width:916px}
+  /* the card row: four cards (Shields, Turbo downloads, To-Do, Screen sharing). Every card is the same size and reads the same way:
+     a header, one primary line, one caption, on the same padding. One row on a wide page; two by two on a tablet upright and on a phone. */
+  #shelf{display:grid;grid-template-columns:repeat(var(--wn,4),minmax(0,220px));justify-content:center;gap:12px;margin-top:20px;width:100%;max-width:916px}
   #shelf:empty{display:none}
-  .wg{flex:0 0 220px;height:124px;border-radius:20px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;color:var(--ink);min-width:0;position:relative}
-  .wg h3{margin:0;font-size:12px;line-height:16px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px;letter-spacing:0;text-transform:none}
+  .wg{height:128px;border-radius:20px;padding:14px 16px;text-align:start;display:flex;flex-direction:column;color:var(--ink);min-width:0;position:relative}
+  .wg h3{margin:0;height:16px;font-size:12px;line-height:16px;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:6px;letter-spacing:0;text-transform:none;white-space:nowrap;min-width:0}
+  .wg h3 span{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .wg h3 svg.i{width:16px;height:16px}
-  .wg .big{font-size:30px;line-height:34px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .wg .pl{margin-top:12px;font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .wg .cap{font-size:12px;line-height:16px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .wg .grow{flex:1} .wg .val{font-size:22px;line-height:28px;font-weight:700;margin-top:8px}
+  .wg .grow{flex:1}
   button.wg:hover{background:var(--solid)}
-  .w-shields h3 svg{color:var(--shields)} .w-turbo h3 svg{color:var(--turbo)} .w-share h3 svg{color:var(--share)} .w-proj h3 svg{color:var(--heart)}
-  .w-shields .rowx{display:flex;align-items:flex-end;gap:10px;margin-top:6px} .w-shields .rowx>div:first-child{min-width:0}
-  .bars{display:flex;align-items:flex-end;gap:4px;height:40px;margin-left:auto;flex:none}
+  .w-shields h3 svg{color:var(--shields)} .w-turbo h3 svg{color:var(--turbo)} .w-share h3 svg{color:var(--share)}
+  .w-shields .rowx{display:flex;align-items:flex-end;gap:10px;min-width:0} .w-shields .rowx .pl{flex:1}
+  .bars{display:flex;align-items:flex-end;gap:4px;height:30px;margin-inline-start:auto;flex:none}
   .bars i{width:7px;min-height:2px;border-radius:2px;background:var(--strong)} .bars i:last-child{background:var(--shields)}
   .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:48px;border-radius:12px;background:var(--hover);margin-top:6px;padding:3px;gap:2px}
   .seg button{border-radius:9px;font-size:13px;font-weight:600;color:var(--mute);min-width:0;position:relative;white-space:nowrap}
   .seg button::before{content:"";position:absolute;left:0;right:0;top:-3px;bottom:-3px}
-  .w-turbo .seg{margin-left:-6px;margin-right:-6px}   /* four 48 dp segments in a 220 dp widget */
   .seg button[aria-checked=true]{background:var(--turbo);color:#fff} :root.dk .seg button[aria-checked=true]{color:#14161d}
   .linkish{font-size:12px;line-height:16px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
-  .w-clock .big{font-weight:300;font-size:36px;line-height:40px;margin-top:8px}
-  .w-proj .who{display:flex;align-items:center;gap:10px;margin-top:10px;min-width:0}
-  .w-proj .who img{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none}
-  .w-proj .who b{display:block;font-weight:600}
-  /* To-Do widget: the plate itself opens the list; the tick and the quick-add row sit above it, each a 48 dp target of its own */
+  /* To-Do card: the plate itself opens the list; the tick and the quick-add row sit above it, each a 48 dp target of its own */
   .w-todo{padding:0}
-  .w-todo .open{position:absolute;inset:0;border-radius:20px;text-align:left;padding:12px 14px;display:flex;flex-direction:column;color:inherit;min-width:0}
+  .w-todo .open{position:absolute;inset:0;border-radius:20px;text-align:start;padding:14px 16px;display:flex;flex-direction:column;color:inherit;min-width:0}
   .w-todo .open:hover{background:var(--hover)}
-  .w-todo .nx{display:block;margin:10px 0 0 34px;font-size:14px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .w-todo .nx.none{margin-left:0;font-size:13px;font-weight:400;color:var(--mute)}
+  .w-todo .nx{display:block;margin-block:12px 0;margin-inline:32px 0;font-size:15px;line-height:30px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .w-todo .nx.none{margin-inline-start:0;font-size:13px;font-weight:400;color:var(--mute)}
   .w-todo h3 svg{color:var(--acc)}
   .ck{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:14px}
   .ck i{width:22px;height:22px;border-radius:7px;border:2px solid var(--strong);display:flex;align-items:center;justify-content:center;color:var(--onacc,#fff)}
   .ck i svg{width:16px;height:16px;stroke-width:2.6;opacity:0}
   .ck[aria-checked=true] i{background:var(--acc);border-color:var(--acc)} .ck[aria-checked=true] i svg{opacity:1}
   .ck:hover i{border-color:var(--acc)}
-  .w-todo .ck{position:absolute;left:1px;top:24px}
-  .qa{position:absolute;left:14px;right:2px;bottom:0;height:48px;display:flex;align-items:center;margin:0}
+  .w-todo .ck{position:absolute;inset-inline-start:3px;top:33px}
+  .qa{position:absolute;inset-inline:16px 4px;bottom:2px;height:48px;display:flex;align-items:center;margin:0}
   .qa input{flex:1;min-width:0;height:34px;border-radius:10px;border:1px solid var(--strong);background:transparent;color:var(--ink);padding:0 10px;font-size:14px;outline:none}
   .qa input::placeholder,.tdadd input::placeholder{color:var(--mute);opacity:1}
   .qa input:focus,.tdadd input:focus,.td input:focus{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
   .qb{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:14px;color:var(--ink)}
   .qb:hover{background:var(--hover)} .qb:disabled,.qa input:disabled,.tdadd input:disabled,.tdadd .btn:disabled{opacity:.45;cursor:default}
 
-  /* corner pills */
-  .corner{position:absolute;bottom:16px;height:40px;border-radius:20px;padding:0 16px 0 12px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink)}
+  /* floating controls: To-Do (top, start), Apps (top, end), More from Dynamic Mack (bottom, start), Customize (bottom, end).
+     They live in one fixed layer above the page, so they never move when the page scrolls. The layer lets every touch through;
+     it sits under the scrim, so with a panel open a tap on one of them closes the panel like any other tap outside it. */
+  #float{position:fixed;inset:0;z-index:4;pointer-events:none}
+  #float>*{pointer-events:auto}
+  .corner{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));height:40px;border-radius:20px;padding-inline:12px 16px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
   .corner::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
-  #proj{left:20px} #proj svg{color:var(--heart)} #cust{right:20px}
-  .corner:hover{background:var(--solid)}
-  #links{display:none}
-  :root[data-form=land].shift #stage{padding-right:412px} :root[data-form=land].shift .corner{display:none}
+  #proj{inset-inline-start:20px} #proj svg{color:var(--heart)} #cust{inset-inline-end:20px}
+  .fab{position:absolute;top:16px;width:48px;height:48px;border-radius:24px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink)}
+  #tdbtn{inset-inline-start:20px} #appbtn{inset-inline-end:20px}
+  .fab svg.i{width:22px;height:22px} #tdbtn svg{color:var(--acc)}
+  .fab .n{position:absolute;top:-3px;inset-inline-end:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--acc);color:var(--onacc,#fff);font-size:11px;line-height:20px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  .corner:hover,.fab:hover{background:var(--solid)}
+  /* scrolled past the first screen: the two bottom pills shrink to their icons (in place), so they cover less of what is being read */
+  :root.sc .corner{width:40px;padding:0;justify-content:center} :root.sc .corner .lb{display:none}
+  :root.sc #float .plate{background:var(--surface);box-shadow:0 0 0 1px var(--line),var(--lift)}   /* over the solid sheet a button needs its own edge */
 
   /* ---------- tablet portrait ---------- */
   :root[data-form=tabp] #stage{padding:40px 32px 96px}
   :root[data-form=tabp] #head{margin-bottom:28px}
-  :root[data-form=tabp] #shelf{max-width:660px}
-  :root[data-form=tabp] .wg{flex:0 0 calc(50% - 6px)}
-  :root[data-form=tabp] .corner{bottom:24px}
+  :root[data-form=tabp] #shelf{max-width:660px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-form=tabp] #shelf[data-n="1"]{grid-template-columns:minmax(0,324px)}
+  :root:not([data-form=land]) #shelf[data-n="3"] .wg:last-child{grid-column:1/-1}
+  :root[data-form=tabp] .corner{bottom:calc(24px + env(safe-area-inset-bottom))} :root[data-form=tabp] .fab{top:24px}
+  :root[data-form=tabp] #proj,:root[data-form=tabp] #tdbtn{inset-inline-start:24px} :root[data-form=tabp] #cust,:root[data-form=tabp] #appbtn{inset-inline-end:24px}
 
-  /* ---------- phone: the column is anchored to the bottom, under the thumb; widgets sit above the search box ---------- */
-  :root[data-form=phone] #stage{padding:8px 16px calc(8px + env(safe-area-inset-bottom));justify-content:flex-end;align-items:stretch}
+  /* ---------- phone: the column is anchored to the bottom, under the thumb; cards sit above the search box. The top band is kept for
+     the two round buttons, the bottom band for the two pills. ---------- */
+  :root[data-form=phone] #stage{padding:66px 16px calc(64px + env(safe-area-inset-bottom));justify-content:flex-end;align-items:stretch}
   :root[data-form=phone] #head{flex:1 1 auto;min-height:60px;margin:0 0 8px;order:-1}
   :root[data-form=phone] #logo img{width:44px;height:44px} :root[data-form=phone] #logo b{font-size:26px;line-height:32px}
   :root[data-form=phone] #clock b{font-size:60px;line-height:64px}
-  :root[data-form=phone] #shelf{order:0;margin:0 0 12px;gap:10px;max-width:none;justify-content:flex-start}
-  :root[data-form=phone] .wg{flex:0 0 calc(50% - 5px);height:112px;padding:10px 12px}
-  :root[data-form=phone] .w-todo .open{padding:10px 12px} :root[data-form=phone] .w-todo .ck{left:-1px;top:22px}
-  :root[data-form=phone] .w-shields .rowx{gap:6px} :root[data-form=phone] .bars{gap:3px} :root[data-form=phone] .bars i{width:4px}
+  :root[data-form=phone][data-head=both] #logo{gap:8px;padding:0 6px} :root[data-form=phone][data-head=both] #logo img{width:38px;height:38px} :root[data-form=phone][data-head=both] #logo b{font-size:23px;line-height:28px}
+  :root[data-form=phone][data-head=both] #hdiv{height:34px;margin-inline:6px 12px}
+  :root[data-form=phone][data-head=both] #clock b{font-size:23px;line-height:26px;font-weight:500} :root[data-form=phone][data-head=both] #clock span{font-size:12px;line-height:16px;margin-top:0}
+  :root[data-form=phone] #shelf{order:0;margin:0 0 12px;gap:10px;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-form=phone] #shelf[data-n="1"]{grid-template-columns:minmax(0,1fr)}
+  :root[data-form=phone] .wg{height:112px;padding:10px 12px}
+  :root[data-form=phone] .wg .pl{margin-top:8px;font-size:19px;line-height:26px}
+  @media (max-width:380px){ :root[data-form=phone] .wg .pl{font-size:17px;letter-spacing:-.03em} }
+  :root[data-form=phone] .w-todo .open{padding:10px 12px} :root[data-form=phone] .w-todo .ck{inset-inline-start:-1px;top:23px}
+  :root[data-form=phone] .w-todo .nx{margin-block-start:8px;margin-inline-start:32px;font-size:14px;line-height:26px} :root[data-form=phone] .w-todo .nx.none{margin-inline-start:0;font-size:13px}
+  :root[data-form=phone] .w-shields .rowx{gap:6px} :root[data-form=phone] .bars{gap:3px;height:24px} :root[data-form=phone] .bars i{width:4px}
   :root[data-form=phone] form.search{order:1;height:52px;margin-bottom:10px;max-width:none}
   :root[data-form=phone] #rowwrap{order:2;max-width:none}
   :root[data-form=phone] #tabs{margin-bottom:8px}
-  :root[data-form=phone] .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-  :root[data-form=phone] .tile{height:74px;gap:6px;border-radius:16px}
+  /* four tiles and the start of a fifth, so it is plain that the row goes on; four or fewer fill the row */
+  :root[data-form=phone] .tiles{gap:8px;padding-inline:0;scroll-padding-inline:28px} :root[data-form=phone] .tiles::before,:root[data-form=phone] .tiles::after{margin-inline:-4px}
+  :root[data-form=phone] .tile{flex:0 0 calc((100% - 32px)/4.4);height:74px;gap:6px;border-radius:16px}
+  :root[data-form=phone] .tiles[data-fit] .tile{flex-basis:calc((100% - 24px)/4)}
   :root[data-form=phone] .bi{width:32px;height:32px;border-radius:9px}
-  :root[data-form=phone] .tiles .empty{grid-column:2/-1;padding:8px 12px}
+  :root[data-form=phone] .tiles .empty{flex:1 1 0px;padding:8px 12px}
   :root[data-form=phone] #line{order:3;margin-top:10px;display:flex;height:44px;border-radius:14px;padding:0 2px}
   :root[data-form=phone] #line button{flex:1 1 auto;justify-content:center;padding:0 6px;gap:6px;height:44px;font-size:12.5px}
   :root[data-form=phone] #line button::before{top:-2px;bottom:-2px}
   :root[data-form=phone] #line button span.x{display:none}
   :root[data-form=phone] #line[data-n="1"] button span.x{display:inline}
-  :root[data-form=phone] .corner{display:none}
-  :root[data-form=phone] #links{order:4;display:flex;justify-content:space-between;align-items:center;min-height:48px;margin-top:6px}
-  :root[data-form=phone] #links button{height:40px;border-radius:20px;padding:0 14px 0 10px;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;position:relative}
-  :root[data-form=phone] #links button::before{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
-  :root[data-form=phone] #links .p svg{color:var(--heart)} :root[data-form=phone] #links .c{margin-left:auto}
+  :root[data-form=phone] .corner{bottom:calc(12px + env(safe-area-inset-bottom))} :root[data-form=phone] .corner .x{display:none} :root[data-form=phone] .fab{top:10px}
+  :root[data-form=phone] #proj,:root[data-form=phone] #tdbtn{inset-inline-start:12px} :root[data-form=phone] #cust,:root[data-form=phone] #appbtn{inset-inline-end:12px}
   :root:not([data-form=phone]) #pl{display:none}
   @media (max-height:700px){
     :root[data-form=phone] #head{min-height:48px} :root[data-form=phone] #logo img{width:36px;height:36px} :root[data-form=phone] #logo b{font-size:22px}
     :root[data-form=phone] #clock b{font-size:44px;line-height:48px} :root[data-form=phone] #clock span{font-size:13px;line-height:18px}
-    :root[data-form=phone] .tile{height:68px} :root[data-form=phone] #links{margin-top:2px}
+    :root[data-form=phone][data-head=both] #clock b{font-size:22px;line-height:26px} :root[data-form=phone][data-head=both] #clock span{font-size:12px;line-height:16px}
+    :root[data-form=phone] .tile{height:68px}
     :root[data-form=phone][data-busy] #head{display:none}
   }
   /* a phone on its side, or a short window: tighter, and the page scrolls */
   @media (max-height:480px){ #stage{padding-top:12px;padding-bottom:72px;justify-content:flex-start} #head{min-height:44px;margin-bottom:10px} #logo img{width:36px;height:36px} #logo b{font-size:22px;line-height:28px}
     #clock b{font-size:40px;line-height:44px} form.search{height:52px;margin-bottom:12px} }
 
-  /* ---------- panels: one shell, one open at a time (Customize, Mack today, More from Dynamic Mack) ---------- */
-  #scrim{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,0);display:none}
+  /* ---------- panels: one shell, one open at a time (Customize, Mack today, More from Dynamic Mack, To-Do, Apps). Every panel lies OVER
+     the page: none pushes it aside. All share one scrim, one width rule and the same ways to close (the close button, a tap outside,
+     Escape, Android Back). ---------- */
+  #scrim{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.32);display:none}
   #scrim.on{display:block}
-  :root[data-form=phone] #scrim.on,:root[data-form=tabp] #scrim.on,#scrim.dim{background:rgba(0,0,0,.32)}
-  .panel{position:fixed;z-index:6;top:8px;right:8px;bottom:8px;width:min(380px,calc(100vw - 16px));border-radius:24px;border:1px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:var(--pshadow);display:none;flex-direction:column;overflow:hidden}
-  .panel.on{display:flex;animation:pin .14s ease-out} .panel.on.still{animation:none}
-  @keyframes pin{from{transform:translateX(12px)}to{transform:none}}   /* movement only, never opacity: a panel is readable even if the animation clock is stalled */
+  .panel{position:fixed;z-index:6;top:8px;bottom:8px;inset-inline-end:8px;width:min(380px,calc(100vw - 16px));border-radius:24px;border:1px solid var(--line);background:var(--surface);color:var(--ink);box-shadow:var(--pshadow);display:none;flex-direction:column;overflow:hidden}
+  /* To-Do and More from Dynamic Mack open on the side their button is on, as the corner buttons of the Material You page do */
+  .panel.ls{inset-inline:8px auto}
+  .panel.on{display:flex;animation:pin .14s ease-out} .panel.ls.on{animation-name:pinl} .panel.on.still{animation:none}
+  @keyframes pin{from{transform:translateX(12px)}to{transform:none}} @keyframes pinl{from{transform:translateX(-12px)}to{transform:none}}   /* movement only, never opacity: a panel is readable even if the animation clock is stalled */
   /* a sheet from the bottom on a phone, never full height */
   :root[data-form=phone] .panel{top:auto;left:0;right:0;bottom:0;width:100%;max-height:calc(100% - 96px);border:0;border-radius:28px 28px 0 0;padding-bottom:env(safe-area-inset-bottom)}
   :root[data-form=phone] .panel.on{animation-name:pup} @keyframes pup{from{transform:translateY(16px)}to{transform:none}}
@@ -276,6 +312,8 @@
   .td .tx{flex:1;min-width:0;min-height:48px;text-align:left;padding:6px;font-size:14px;line-height:20px;font-weight:600;overflow-wrap:anywhere;border-radius:10px;display:flex;align-items:center}
   button.tx:hover{background:var(--hover)}
   .td.done .tx{color:var(--mute);text-decoration:line-through;font-weight:400}
+  .mv.pin{width:40px} .mv.pin[aria-pressed=true]{color:var(--acc)} .mv.pin[aria-pressed=true] svg{fill:currentColor}   /* a pinned task: the pin is filled, in the accent */
+  .tlink:disabled{opacity:.45;cursor:default}
   .td.sort .tx{padding-left:14px} .td.ed{padding-left:8px;gap:2px}
   .tdempty{padding:26px 16px 28px;text-align:center;color:var(--mute);font-size:13px;line-height:18px;background:var(--pill);border-radius:16px;margin-top:18px}
   .tdempty svg.i{width:30px;height:30px;margin:0 auto 10px;display:block;color:var(--strong)}
@@ -319,6 +357,67 @@
   .fld input{display:block;width:100%;height:48px;margin-top:6px;border-radius:12px;border:1px solid var(--strong);background:var(--surface);color:var(--ink);padding:0 14px;font-size:16px;font-weight:400;outline:none}
   .fld input:focus{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
   .dbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  /* Apps: the same Google apps as the Material You page's Apps panel, each drawn in its own colour */
+  .apq{display:flex;align-items:center;gap:8px;height:48px;margin-top:12px;padding:0 14px;border-radius:24px;background:var(--pill);color:var(--mute)}
+  .apq input{flex:1;min-width:0;height:44px;border:0;outline:0;background:none;font-size:16px;color:var(--ink)} .apq input::placeholder{color:var(--mute);opacity:1}
+  .apq:focus-within{box-shadow:0 0 0 2px var(--acc)}
+  .apgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+  :root[data-form=phone] .apgrid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+  .ap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;min-width:0;padding:8px 4px;border-radius:18px;background:var(--pill);color:var(--ink);font-size:12px;line-height:16px;font-weight:600;text-align:center;text-decoration:none}
+  .ap:hover{background:var(--hover)}
+  .ap .ai{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--c,#4285f4)} .ap .ai svg{width:32px;height:32px;display:block;fill:currentColor}
+  :root.dk .ap .ai{filter:brightness(1.25) saturate(.9)}
+  .ap .an{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+
+  /* ---------- below the first screen, only while "Page scrolls" is on. One solid sheet rises over the wallpaper, so long text never
+     sits on the picture; inside it every part is a full-width band with its text held to a comfortable measure. ---------- */
+  #below{position:relative;background:var(--bg);color:var(--ink);border-radius:28px 28px 0 0;box-shadow:0 -10px 30px rgba(10,14,30,.16);padding:4px 0 calc(92px + env(safe-area-inset-bottom))}
+  .band{max-width:928px;margin:0 auto;padding:44px 24px 40px;scroll-margin-top:4px}
+  .band:not([hidden])~.band:not([hidden]){border-top:1px solid var(--line)}
+  .band .kick{display:flex;align-items:center;gap:8px;margin:0;font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+  .band .kick svg.i{width:18px;height:18px}
+  #b-shields .kick svg{color:var(--shields)} #b-turbo .kick svg{color:var(--turbo)} #b-share .kick svg{color:var(--share)} #b-proj .kick svg{color:var(--heart)}
+  .band h2{margin:10px 0 0;max-width:820px;font-size:32px;line-height:38px;font-weight:700;letter-spacing:-.02em;outline:none;overflow-wrap:anywhere}
+  .band .lede{margin:10px 0 0;max-width:720px;font-size:17px;line-height:26px;color:var(--mute)}
+  .band .rows{background:var(--surface);box-shadow:0 0 0 1px var(--line);margin-top:22px}
+  .band .fine{margin:10px 2px 0;font-size:13px;line-height:18px;max-width:720px}
+  .bacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+  .bstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
+  .bstat{border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px var(--line);padding:16px 18px;min-width:0}
+  .bstat b{display:block;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bstat small{display:block;font-size:13px;line-height:18px;color:var(--mute)}
+  .bchart{display:flex;align-items:flex-end;gap:10px;height:132px;margin-top:12px;padding:18px 18px 10px;border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+  .bchart div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:12px;line-height:16px;color:var(--mute)}
+  .bchart i{width:100%;max-width:56px;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--strong)} .bchart div:last-child i{background:var(--shields)}
+  .bhow{list-style:none;counter-reset:how;margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .bhow li{counter-increment:how;border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px var(--line);padding:16px 18px;font-size:14px;line-height:20px;color:var(--mute)}
+  .bhow li::before{content:counter(how);display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;margin-bottom:10px;background:color-mix(in srgb,var(--share) 16%,transparent);color:var(--ink);font-size:13px;font-weight:700}
+  .bhow li b{display:block;font-size:16px;line-height:22px;font-weight:600;color:var(--ink);margin-bottom:2px}
+  /* More from Dynamic Mack, as a newsletter: a masthead with the developer's by-line, then one generous block per project */
+  .byline{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px}
+  .byline img.face{flex:0 0 56px;width:56px;height:56px;border-radius:50%;object-fit:cover}
+  .byline .who{flex:1 1 220px;min-width:0} .byline .who small{display:block;font-size:13px;line-height:18px;color:var(--mute)}
+  .byline .who b{display:block;font-size:18px;line-height:24px;font-weight:700} .byline .who span{font-size:13px;line-height:18px;color:var(--mute)}
+  .byline .acts{display:flex;flex-wrap:wrap;gap:8px}
+  .story{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:36px;align-items:center;margin-top:36px;padding-top:36px;border-top:1px solid var(--line)}
+  .story:nth-child(even) .sart{order:2}
+  .story .sart svg.art{width:100%;height:auto;border-radius:20px;display:block;margin:0}
+  .story h3{margin:0} .story .pn{font-size:28px;line-height:34px;letter-spacing:-.02em}
+  .story .ph{margin:10px 0 0;font-size:19px;line-height:28px;font-weight:600}
+  .story p{margin:10px 0 0;font-size:16px;line-height:26px;color:var(--ink)}
+  .story ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+  .story li{position:relative;padding-inline-start:22px;font-size:15px;line-height:22px}
+  .story li::before{content:"";position:absolute;inset-inline-start:3px;top:7px;width:8px;height:8px;border-radius:50%;background:var(--blue)} .story.co li::before{background:var(--coral)}
+  .story .note{font-size:13px;line-height:18px;margin-top:14px}
+  .story .pbtn .sec{box-shadow:0 0 0 1px var(--line)}
+  #b-proj .pnote{margin:36px 0 0;padding-top:20px;border-top:1px solid var(--line);max-width:720px;font-size:13px;line-height:18px}
+  :root:not([data-form=land]) .story{grid-template-columns:minmax(0,1fr);gap:20px} :root:not([data-form=land]) .story:nth-child(even) .sart{order:0}
+  :root[data-form=tabp] .band{padding-inline:32px} :root[data-form=tabp] .story .sart{max-width:520px}
+  :root[data-form=phone] .band{padding:32px 16px 28px} :root[data-form=phone] .band h2{font-size:26px;line-height:32px} :root[data-form=phone] .band .lede{font-size:16px;line-height:24px}
+  :root[data-form=phone] .bstats{gap:8px} :root[data-form=phone] .bstat{padding:12px} :root[data-form=phone] .bstat b{font-size:20px;line-height:26px} :root[data-form=phone] .bstat small{font-size:12px;line-height:16px}
+  :root[data-form=phone] .bchart{gap:6px;height:112px;padding:14px 12px 8px} :root[data-form=phone] .bhow{grid-template-columns:minmax(0,1fr)}
+  :root[data-form=phone] .story{margin-top:28px;padding-top:28px} :root[data-form=phone] .story .pn{font-size:24px;line-height:30px} :root[data-form=phone] .story .ph{font-size:17px;line-height:24px}
+  :root[data-form=phone] .byline .acts{flex:1 1 100%} :root[data-form=phone] .byline .acts .btn{flex:1 1 auto}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important} .tile:hover,.tile:active{transform:none}}
 </style></head>
 <body>
@@ -327,6 +426,7 @@
   <div id="stage">
     <div id="head">
       <button type="button" id="logo" aria-label="Mack today: Shields, Turbo downloads and screen sharing"><img class="mlogo" alt="" width="56" height="56"><b>Mack</b></button>
+      <span id="hdiv" aria-hidden="true"></span>
       <div id="clock" role="timer" aria-live="off"><b id="ck-t"></b><span id="ck-d"></span></div>
     </div>
 
@@ -358,14 +458,55 @@
     <div id="line" class="plate" role="group" aria-label="Mack today" hidden></div>
     <div id="shelf" aria-label="Widgets"></div>
 
-    <div id="links">
-      <button type="button" class="plate p" id="proj2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.400-7-9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7 2.400C19 15.600 12 20 12 20z"/></svg>Dynamic Mack</button>
-      <button type="button" class="plate c" id="cust2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Customize</button>
-    </div>
   </div>
-  <button type="button" id="proj" class="corner plate"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.400-7-9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7 2.400C19 15.600 12 20 12 20z"/></svg>More from Dynamic Mack</button>
-  <button type="button" id="cust" class="corner plate"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Customize</button>
+
+  <!-- Below the first screen, while "Page scrolls" is on. Drawn only from the state the app sends; a band that is not chosen is not there. -->
+  <div id="below" hidden>
+    <section class="band" id="b-shields" aria-labelledby="bh-sh" hidden>
+      <p class="kick" id="bk-sh"></p>
+      <h2 id="bh-sh" tabindex="-1"><span id="b-today"></span> blocked today</h2>
+      <p class="lede">Ads and trackers that Mack stopped before they could load, with what that saved you.</p>
+      <div class="bstats"><div class="bstat"><b id="b-all"></b><small>blocked all-time</small></div><div class="bstat"><b id="b-data"></b><small>data saved</small></div><div class="bstat"><b id="b-time"></b><small>time saved</small></div></div>
+      <div class="bchart" id="b-days" role="img" hidden></div>
+      <p class="fine" id="b-note"></p>
+      <div class="bacts"><button type="button" class="btn pri" data-page="page:shields">Shields history</button><button type="button" class="btn" id="b-eye"></button></div>
+    </section>
+    <section class="band" id="b-turbo" aria-labelledby="bh-tu" hidden>
+      <p class="kick" id="bk-tu"></p>
+      <h2 id="bh-tu" tabindex="-1"></h2>
+      <p class="lede" id="b-tsub"></p>
+      <div class="rows">
+        <div style="padding:12px 12px 10px"><div class="seg" id="b-tseg" role="radiogroup" aria-label="Connections per download" style="margin:0"></div></div>
+        <div id="b-live" role="list" aria-label="Downloads in progress" hidden></div>
+        <button type="button" class="rw" data-page="page:downloads"><div class="t"><b>Downloads</b><small id="b-dls">Open the downloads list</small></div><span class="mv chev"></span></button>
+      </div>
+    </section>
+    <section class="band" id="b-share" aria-labelledby="bh-sc" hidden>
+      <p class="kick" id="bk-sc"></p>
+      <h2 id="bh-sc" tabindex="-1">Share your screen, no app needed</h2>
+      <p class="lede">Meetings run in Mack itself. Nothing is captured until you agree.</p>
+      <ol class="bhow"><li><b>Open a meeting</b>Open a meeting link here, or pick a service in Meetings.</li><li><b>Press Share screen</b>Use the button inside the meeting, as you would on a computer.</li><li><b>Choose what to share</b>Nothing is captured until you agree.</li></ol>
+      <div class="rows"><button type="button" class="rw" id="b-helper" style="min-height:48px"><span class="dot"></span><div class="t"><b id="b-helper-t"></b><small id="b-helper-s"></small></div><span class="mv chev"></span></button></div>
+      <div class="bacts"><button type="button" class="btn pri" id="b-meet">Show the meeting services</button></div>
+    </section>
+    <section class="band" id="b-proj" aria-labelledby="bh-pj" hidden>
+      <p class="kick" id="bk-pj"></p>
+      <h2 id="bh-pj" tabindex="-1">Mack is one of several projects by the same developer.</h2>
+      <div class="byline">{{devphoto}}<div class="who"><small>Created and developed by</small><b>Mayank Sarathe</b><span>also known as Dynamic_Mack.</span></div>
+        <div class="acts"><button type="button" class="btn" data-page="page:about">About the developer</button><button type="button" class="btn pri" data-page="page:about:support">Support the work</button></div></div>
+      <div id="b-plist"></div>
+      <p class="pnote">These are the developer's own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists, on Wi-Fi only; nothing else loads and nothing is tracked until you tap a button. You can hide this in Customize.</p>
+    </section>
+  </div>
 </main>
+
+<!-- The floating controls: one fixed layer, so none of them scrolls with the page. -->
+<div id="float">
+  <button type="button" id="tdbtn" class="fab plate" aria-label="To-Do" hidden></button>
+  <button type="button" id="appbtn" class="fab plate" aria-label="Apps" hidden></button>
+  <button type="button" id="proj" class="corner plate"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.400-7-9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7 2.400C19 15.600 12 20 12 20z"/></svg><span class="lb"><span class="x">More from </span>Dynamic Mack</span></button>
+  <button type="button" id="cust" class="corner plate"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span class="lb">Customize</span></button>
+</div>
 
 <div id="scrim"></div>
 
@@ -382,7 +523,7 @@
     <div class="gr" id="gr" role="radiogroup" aria-label="Gradient" hidden></div>
     <div class="row2" id="imgrow" hidden><button type="button" class="btn" id="pick">Choose picture</button><button type="button" class="btn" id="reset">Remove picture</button></div>
     <h4>Top of the page</h4>
-    <div class="sgm" id="headsel" role="radiogroup" aria-label="Top of the page"><button type="button" role="radio" data-v="logo">Logo</button><button type="button" role="radio" data-v="clock">Clock</button><button type="button" role="radio" data-v="none">Nothing</button></div>
+    <div class="sgm" id="headsel" role="radiogroup" aria-label="Top of the page"><button type="button" role="radio" data-v="logo">Logo</button><button type="button" role="radio" data-v="both">Logo + clock</button><button type="button" role="radio" data-v="clock">Clock</button><button type="button" role="radio" data-v="none">Nothing</button></div>
     <h4>Shortcut row</h4>
     <div class="sgm" id="rowsel" role="radiogroup" aria-label="Shortcut row"><button type="button" role="radio" data-v="both">Both, as tabs</button><button type="button" role="radio" data-v="fav">Favorites</button><button type="button" role="radio" data-v="meet">Meetings</button></div>
     <h4>On the page</h4>
@@ -390,10 +531,16 @@
       <div class="rw"><div class="t"><b>Status line</b><small>Shields, Turbo and screen sharing in one line</small></div><button type="button" class="sw" role="switch" id="sw-line" aria-label="Status line"><i></i></button></div>
       <div class="rw"><div class="t"><b>Show numbers</b><small>Turn off before you share your screen</small></div><button type="button" class="sw" role="switch" id="sw-num" aria-label="Show numbers"><i></i></button></div>
       <div class="rw"><div class="t"><b>Dynamic Mack link</b><small>The developer's own projects, not paid ads</small></div><button type="button" class="sw" role="switch" id="sw-proj" aria-label="Dynamic Mack link"><i></i></button></div>
+      <div class="rw"><div class="t"><b>Page scrolls</b><small id="scroll-s"></small></div><button type="button" class="sw" role="switch" id="sw-scroll" aria-label="Page scrolls"><i></i></button></div>
     </div>
     <h4>Widgets <span id="wcount"></span></h4>
     <div class="rows" id="wlist"></div>
     <div class="busy" id="busy" role="status" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/></svg><span>Getting busy. This many widgets covers most of the wallpaper.</span><button type="button" class="btn" id="tidy">Back to Balanced</button></div>
+    <div id="belowblk" hidden>
+      <h4>Below the first screen</h4>
+      <div class="rows" id="blist"></div>
+      <p class="fine">Each one also stays where it is now: in the status line and in its side panel.</p>
+    </div>
     <div id="tabsblk" hidden>
       <h4>Tabs</h4>
       <div class="sgm" id="tabpos" role="radiogroup" aria-label="Where the tabs are"><button type="button" role="radio" data-k="TOP">Top strip</button><button type="button" role="radio" data-k="SIDE_START">Side, left</button><button type="button" role="radio" data-k="SIDE_END">Side, right</button></div>
@@ -455,7 +602,7 @@
 </aside>
 
 <!-- More from Dynamic Mack: the list, and one project's details, in the same panel (a side panel on a tablet, a sheet from the bottom on a phone). -->
-<aside id="pside" role="dialog" class="panel" aria-modal="true" aria-labelledby="h-proj" aria-hidden="true">
+<aside id="pside" role="dialog" class="panel ls" aria-modal="true" aria-labelledby="h-proj" aria-hidden="true">
   <header><h2 id="h-proj">More from Dynamic Mack</h2><button type="button" class="x" aria-label="Close More from Dynamic Mack" data-close></button></header>
   <div class="body">
   <div id="pdetail" hidden></div>
@@ -490,7 +637,7 @@
 </aside>
 
 <!-- To-Do: this profile's task list, kept by the browser (never in a Guest session or a private tab). Drawn only from the state the app sends. -->
-<aside id="todo" class="panel" role="dialog" aria-modal="true" aria-labelledby="h-todo" aria-hidden="true">
+<aside id="todo" class="panel ls" role="dialog" aria-modal="true" aria-labelledby="h-todo" aria-hidden="true">
   <header><h2 id="h-todo">To-Do</h2><button type="button" class="x" aria-label="Close To-Do" data-close></button></header>
   <div class="body">
     <form class="tdadd" id="td-form"><input id="td-in" type="text" placeholder="Add a task" aria-label="Add a task" maxlength="200" autocomplete="off" enterkeyhint="done"><button type="submit" class="btn pri" id="td-add">Add</button></form>
@@ -498,9 +645,19 @@
     <h4 id="td-head" hidden><span id="td-count"></span><span class="tdacts"><button type="button" class="tlink" id="td-clear">Clear completed</button><button type="button" class="tlink" id="td-sort" aria-pressed="false">Reorder</button></span></h4>
     <div class="rows" id="td-list" role="list" aria-label="Tasks" hidden></div>
     <div class="tdempty" id="td-empty" hidden><b>Nothing to do</b>Add a task above. Your list is kept on this device, for this profile only.</div>
-    <p class="fine" id="td-two">This is the Classic Start Page's list. The Material You Start Page keeps a separate one.</p>
+    <p class="fine" id="td-two">This list is the same on both Start Pages.</p>
   </div>
   <div class="tdundo" id="td-undo" role="status" hidden><span id="td-undo-t"></span><button type="button" class="btn" id="td-undo-b">Undo</button></div>
+</aside>
+
+<!-- Apps: the Google apps of the Material You page's Apps panel. The list is written into the page by HomePage.kt from that page's own list. -->
+<aside id="apps" class="panel" role="dialog" aria-modal="true" aria-labelledby="h-apps" aria-hidden="true">
+  <header><h2 id="h-apps">Apps</h2><button type="button" class="x" aria-label="Close Apps" data-close></button></header>
+  <div class="body">
+    <label class="apq" id="ap-lab"><input id="ap-q" type="search" placeholder="Search apps" aria-label="Search apps" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></label>
+    <div class="apgrid" id="ap-grid">{{apps}}</div>
+    <div class="tdempty" id="ap-empty" role="status" hidden>No app with that name.</div>
+  </div>
 </aside>
 
 <!-- Add a favorite: saved as a real bookmark of this profile. -->
@@ -525,9 +682,11 @@
   var IC={ shield:'<path d="M12 3l7 3v5.500c0 4.300-2.900 7.600-7 9.500-4.100-1.900-7-5.200-7-9.500V6z"/>', turbo:'<path d="M4 7h16M4 12h11M4 17h7"/>',
     share:'<rect x="3" y="4.500" width="18" height="12" rx="2"/><path d="M12 13.500V8M9.500 10.200L12 7.800l2.500 2.400M8 20h8"/>',
     heart:'<path d="M12 20s-7-4.400-7-9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7 2.400C19 15.600 12 20 12 20z"/>',
+    pin:'<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v5"/>',
     close:'<path d="M6 6l12 12M18 6L6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>', chev:'<path d="M9 6l6 6-6 6"/>', up:'<path d="M6 14l6-6 6 6"/>', down:'<path d="M6 10l6 6 6-6"/>',
     back:'<path d="M19 12H5M11 6l-6 6 6 6"/>', check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>', trash:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/>',
-    todo:'<path d="M10 7h10M10 12h10M10 17h10M4 7l1.200 1.200L7.200 6M4 12l1.200 1.200 2-2.200M4 17l1.200 1.200 2-2.200"/>', clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>',
+    todo:'<path d="M10 7h10M10 12h10M10 17h10M4 7l1.200 1.200L7.200 6M4 12l1.200 1.200 2-2.200M4 17l1.200 1.200 2-2.200"/>',
+    apps:'<path d="M6 6v.010M12 6v.010M18 6v.010M6 12v.010M12 12v.010M18 12v.010M6 18v.010M12 18v.010M18 18v.010" stroke-width="2.800"/>', search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.800-3.800"/>',
     image:'<rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 4 3 3-2.500 4 3.500"/>',
     globe:'<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.600 2.400 3.900 5.200 3.900 8.500s-1.300 6.100-3.900 8.500c-2.600-2.400-3.900-5.200-3.900-8.500S9.400 5.900 12 3.500z"/>',
     box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
@@ -592,10 +751,12 @@
   };
   var WALL_ORDER=['clean','gradient','dusk','ribbon','aurora','dawn','tide','image'], WALL_NAME={clean:'Clean',gradient:'Gradient',image:'Your picture'};
   var GRADS={l:[['#e6efff','#f7e8f6'],['#e3f6ee','#e8f0ff'],['#fff0e0','#ffe4ec'],['#ece8ff','#dff3ff'],['#eef1f6','#dfe6f1'],['#fff7d9','#e6f6e9']],d:[['#17213d','#2a1b36'],['#112a22','#172238'],['#33200f','#341826'],['#241d44','#14283a'],['#1c2129','#262e3b'],['#2e2a10','#14281c']]};
-  /* the widget shelf: the same names as StartLayout.WIDGETS. To-Do draws the profile's real task list, kept by the browser (n.todo). */
+  /* the card row: the same four names as StartLayout.WIDGETS. To-Do draws the profile's real task list, kept by the browser (n.todo).
+     The clock is not a card: it stands at the top of the page, beside the logo. Dynamic Mack is not one either: it has its link and its band. */
   var WDEF={ shields:{name:'Shields',desc:'Blocked today',icon:'shield'}, turbo:{name:'Turbo downloads',desc:'Connections per file',icon:'turbo'},
-    todo:{name:'To-Do',desc:'Your next task',icon:'todo'},
-    clock:{name:'Clock',desc:'Time and date',icon:'clock'}, share:{name:'Screen sharing',desc:'No app needed',icon:'share'}, proj:{name:'Dynamic Mack',desc:'More projects',icon:'heart'} };
+    todo:{name:'To-Do',desc:'Your next task',icon:'todo'}, share:{name:'Screen sharing',desc:'No app needed',icon:'share'} };
+  /* the bands below the first screen: the same names as StartLayout.SECTIONS */
+  var BDEF={ shields:{name:'Shields',desc:'Today, all-time and the last days',icon:'shield'}, turbo:{name:'Turbo downloads',desc:'Connections and what is downloading',icon:'turbo'}, share:{name:'Screen sharing',desc:'How it works, in three steps',icon:'share'} };
 
   /* ---------- state: everything drawn comes from the last payload (NT); a part is redrawn only when what it shows changed, so a push never flickers ---------- */
   var NT=null, ICONS={}, FAVS=[], TABSEL=null, FORM='', SIG={}, DOTS='\u2022\u2022\u2022', FIRST=true;
@@ -605,9 +766,12 @@
     if(k&&!document.body.contains(a)){ var e=document.querySelector('[data-fk="'+k+'"]'); if(e&&!e.disabled) e.focus({preventScroll:true}) } }
   function td(n){ return (n&&n.todo)||{} }
   function tdOk(n){ return td(n).available===true }   // false in a Guest session and in a private tab: no list is kept there, so no widget is shown
-  function wOn(n){ var o={}; ((n.start||{}).widgets||[]).forEach(function(w){ if(w.on&&WDEF[w.id]&&(w.id!=='proj'||n.projects!==false)&&(w.id!=='todo'||tdOk(n))) o[w.id]=true }); return o }
+  function wOn(n){ var o={}; ((n.start||{}).widgets||[]).forEach(function(w){ if(w.on&&WDEF[w.id]&&(w.id!=='todo'||tdOk(n))) o[w.id]=true }); return o }
   function wOrder(n){ return ((n.start||{}).widgets||[]).map(function(w){return w.id}).filter(function(k){return WDEF[k]}) }
   function busyAt(){ return (FORM==='phone'&&window.innerHeight<700)?2:4 }
+  // "Page scrolls" (on unless the user turned it off) and the bands chosen for below the first screen
+  function scrolls(n){ return ((n||{}).start||{}).scroll!==false }
+  function bOn(n){ var b=((n||{}).start||{}).below||{}, o={}; if(scrolls(n)) Object.keys(BDEF).forEach(function(k){ if(b[k]===true) o[k]=true }); return o }
 
   // Which kind of text the search box holds. Same rules as MeetingServices.classify; the host list arrives in the page payload (meetHosts).
   var MH=['meet.google.com','teams.microsoft.com','teams.live.com','zoom.us','discord.gg','discord.com','meeting.zoho.in','meeting.zoho.com','meeting.zoho.eu','webex.com','meet.jit.si'];
@@ -623,20 +787,21 @@
   $('q').addEventListener('input',goDraw); $('q').addEventListener('paste',function(){setTimeout(goDraw,0)});
 
   /* ---------- panels: one open at a time. Close button, a tap outside, Escape, and Android Back (the app sends {type:'back'}) ---------- */
-  var PANELS={cust:'drawer',today:'today',proj:'pside',todo:'todo',fav:'favadd'}, openName=null, opener=null;
+  var PANELS={cust:'drawer',today:'today',proj:'pside',todo:'todo',apps:'apps',fav:'favadd'}, openName=null, opener=null;
   function openPanel(n,section,still){ var p=$(PANELS[n]); if(!p||(n==='todo'&&!tdOk(NT))) return;
     if(openName!==n){ if(openName) closePanel(true); else opener=document.activeElement;
       openName=n; p.classList.toggle('still',!!still); p.classList.add('on'); p.setAttribute('aria-hidden','false');
-      $('scrim').classList.add('on'); $('scrim').classList.toggle('dim',n==='fav'); R.classList.toggle('shift',n==='cust');
+      $('scrim').classList.add('on'); R.classList.add('lock');   // every panel lies over the page behind the same scrim; none pushes the page aside
       try{sessionStorage.setItem('mdxpanel',n==='fav'?'':n)}catch(x){} send('panel:open'); dlWatch();
       // the caret goes straight into a field only where that is what the panel is for; To-Do does it with a hardware keyboard (on touch it would raise the soft keyboard over the list)
-      (n==='fav'?$('fav-u'):(n==='todo'&&NT.kbd&&!$('td-in').disabled)?$('td-in'):p.querySelector('.x')).focus({preventScroll:true}) }
+      (n==='fav'?$('fav-u'):(n==='todo'&&NT.kbd&&!$('td-in').disabled)?$('td-in'):(n==='apps'&&NT&&NT.kbd)?$('ap-q'):p.querySelector('.x')).focus({preventScroll:true}) }
     var s=section&&$(section); if(s&&s.scrollIntoView) s.scrollIntoView({block:'start'}); else if(!section) p.querySelector('.body').scrollTop=0 }
   function closePanel(keep){ if(!openName) return; var p=$(PANELS[openName]); p.classList.remove('on'); p.setAttribute('aria-hidden','true'); p.style.transform='';
     if(openName==='proj'){ $('pdetail').hidden=true; $('pcard').hidden=false }
     if(openName==='todo'){ TDED=null; TDSORT=false; if(NT) todoDraw(NT) }   // an unfinished edit is dropped, never saved by accident
+    if(openName==='apps'){ $('ap-q').value=''; appsFilter() }
     openName=null; if(keep) return;
-    $('scrim').classList.remove('on'); R.classList.remove('shift'); try{sessionStorage.setItem('mdxpanel','')}catch(x){} send('panel:closed'); dlWatch();
+    $('scrim').classList.remove('on'); R.classList.remove('lock'); try{sessionStorage.setItem('mdxpanel','')}catch(x){} send('panel:closed'); dlWatch();
     if(opener&&opener.focus&&document.body.contains(opener)) opener.focus({preventScroll:true}); opener=null }
   $('scrim').onclick=function(){ closePanel() };
   Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(x){ x.onclick=function(){ closePanel() } });
@@ -651,8 +816,9 @@
   function chipsDraw(c){ if(!c) return;
     if(c.gpc){ $('gpc-t').textContent=c.gpc.label||'GPC'; $('gpc').className='rw s-'+(c.gpc.state||'on') }
     if(c.mackdex){ var s=c.mackdex.state; $('helper-t').textContent=c.mackdex.label||'MackDex'; $('helper').className='rw s-'+s;
-      $('helper-s').textContent=s==='ready'?'The desktop shell is installed and trusted':s==='untrusted'?'Installed, but not the build Mack trusts':'Optional desktop shell. Mack works without it' } }
-  $('gpc').onclick=function(){ send('chip:gpc') }; $('helper').onclick=function(){ send('chip:mackdex') };
+      $('helper-s').textContent=s==='ready'?'The desktop shell is installed and trusted':s==='untrusted'?'Installed, but not the build Mack trusts':'Optional desktop shell. Mack works without it';
+      $('b-helper-t').textContent=$('helper-t').textContent; $('b-helper-s').textContent=$('helper-s').textContent; $('b-helper').className=$('helper').className } }
+  $('gpc').onclick=function(){ send('chip:gpc') }; $('helper').onclick=$('b-helper').onclick=function(){ send('chip:mackdex') };
 
   // Shields: one snapshot (PrivacyStatsSnapshot) for today, all-time, data and time; numbers become dots when Show numbers is off.
   // The bars are the real per-day totals (p.days). With fewer than two days there is nothing to chart, so nothing is drawn.
@@ -673,12 +839,17 @@
   function sw(id,val,fn){ var x=$(id); x.setAttribute('aria-checked',!!val); x.onclick=fn }
 
   // "More from Dynamic Mack": the corner link and its panel; the Customize switch stores the choice natively (projects:show|hide).
-  function projects(on){ on=on!==false; $('proj').hidden=!on; $('proj2').hidden=!on; if(!on&&openName==='proj') closePanel();
+  function projects(on){ on=on!==false; $('proj').hidden=!on; if(!on&&openName==='proj') closePanel();
     sw('sw-proj',on,function(){ send('projects:'+(on?'hide':'show')) }) }
   // The panel is built from the list the app hands over (already validated natively). Every string goes in as text, never as HTML,
   // and a link is only used when it points at the developer's GitHub account.
   var PJ_OK=/^https:\/\/github\.com\/mayank-sarathe(\/(?!\.{1,2}(?:[\/#]|$))[A-Za-z0-9._~-]+)*\/?(#[A-Za-z0-9._~-]*)?$/;
-  function artNode(p){ var tpl=p.art&&$('art-'+p.art); if(tpl) return tpl.content.cloneNode(true);
+  // A drawing is used in several places (the panel's list, its detail view, the band below the first screen). Each copy gets ids of its own,
+  // so its gradient never depends on another copy that may be hidden at the moment.
+  var ARTN=0;
+  function artNode(p){ var tpl=p.art&&$('art-'+p.art);
+    if(tpl){ var f=tpl.content.cloneNode(true), k='-'+(++ARTN); Array.prototype.forEach.call(f.querySelectorAll('[id]'),function(e){ var old=e.id; e.id=old+k;
+      Array.prototype.forEach.call(f.querySelectorAll('[fill="url(#'+old+')"]'),function(x){ x.setAttribute('fill','url(#'+old+k+')') }) }); return f }
     var t=el('div','art plain'); t.setAttribute('aria-hidden','true'); t.appendChild(I('box')); return t }
   // "Learn more": the whole entry in the same panel (every point, the note, every link), with the other projects one tap away.
   var PJ=[];
@@ -700,7 +871,17 @@
     if(e.key==='Tab'&&openName){ var f=Array.prototype.filter.call($(PANELS[openName]).querySelectorAll('button:not([disabled]),input,a[href]'),function(x){ return x.offsetParent!==null }); if(!f.length) return; var a=f[0], z=f[f.length-1];
       if(e.shiftKey&&document.activeElement===a){ e.preventDefault(); z.focus() } else if(!e.shiftKey&&document.activeElement===z){ e.preventDefault(); a.focus() } }
     if(e.key==='/'&&!openName&&document.activeElement.tagName!=='INPUT'){ e.preventDefault(); $('q').focus() } });
+  // The band below the first screen: every project in full, like a newsletter (art, name, tagline, description, highlights, note, every link).
+  // The same list, the same rules: text only, and a link only when PJ_OK passes it.
+  function story(p){ var a=el('article','story'+(p.accent==='coral'?' co':'')), art=el('div','sart'), tx=el('div','stx'); art.appendChild(artNode(p)); a.appendChild(art);
+    var pn=el('h3','pn',p.name); if(p.tag) pn.appendChild(el('span','tag'+(p.accent==='coral'?' co':''),p.tag)); tx.appendChild(pn);
+    tx.appendChild(el('div','ph',p.headline)); if(p.body) tx.appendChild(el('p',null,p.body));
+    if(p.points&&p.points.length){ var ul=el('ul'); p.points.forEach(function(q){ ul.appendChild(el('li',null,q)) }); tx.appendChild(ul) }
+    if(p.note) tx.appendChild(el('div','note',p.note));
+    var row=el('div','pbtn'); (p.links||[]).forEach(function(l,i){ if(!PJ_OK.test(l.url)) return; var k=el('a',i?'sec':'pri',l.label); k.href=l.url; row.appendChild(k) }); if(row.firstChild) tx.appendChild(row);
+    a.appendChild(tx); return a }
   function projectsDraw(list){ list=list||[]; if(!changed('pj',JSON.stringify(list))) return; PJ=list; var host=$('plist'); if(!host) return; host.textContent='';
+    var band=$('b-plist'); band.textContent=''; list.forEach(function(p){ band.appendChild(story(p)) });
     list.forEach(function(p){ var card=el('article','pj'+(p.accent==='coral'?' co':''));
       card.appendChild(artNode(p));
       var pn=el('div','pn',p.name); if(p.tag) pn.appendChild(el('span','tag'+(p.accent==='coral'?' co':''),p.tag)); card.appendChild(pn);
@@ -710,7 +891,7 @@
       card.appendChild(row); host.appendChild(card) });
     var open=$('pdetail').getAttribute('data-id'); if(!$('pdetail').hidden&&!list.some(function(p){ return p.id===open })) pside(null) }
   Array.prototype.forEach.call(document.querySelectorAll('#pcard [data-page]'),function(x){ x.onclick=function(){ send(x.getAttribute('data-page')) } });
-  Array.prototype.forEach.call(document.querySelectorAll('#drawer [data-page],#today [data-page],#favadd [data-page]'),function(x){ x.onclick=function(){ send(x.getAttribute('data-page')) } });
+  Array.prototype.forEach.call(document.querySelectorAll('#drawer [data-page],#today [data-page],#favadd [data-page],#below [data-page]'),function(x){ x.onclick=function(){ send(x.getAttribute('data-page')) } });
 
   // Turbo: the real Connections setting. The caption comes from Kotlin (TurboDownloads), so it never claims more than that setting measured.
   function segFill(box,t,key,short){ box.textContent=''; (t.choices||[]).forEach(function(c){ var bt=el('button',null,short?String(c.label).replace(/^Auto.*$/,'Auto'):c.label); bt.type='button';
@@ -723,14 +904,18 @@
 
   // Live downloads in Mack today: the same `downloads` state the Material You page's Turbo panel shows (the `dl` message). The browser
   // sends live numbers only while this panel is open and the page is on screen. Rows are reused; names go in as text.
-  var DLW=false, DLR={};
-  function dlWatch(){ var want=openName==='today'&&document.visibilityState==='visible'; if(want===DLW) return; DLW=want; send('dl:watch:'+(want?'on':'off')) }
+  // The same list is drawn in two places: Mack today, and the Turbo band below the first screen (while that band is on screen).
+  var DLW=false, DL=null, BSEEN=false, DLB=[['tu-live','tu-dls',{}],['b-live','b-dls',{}]];
+  function dlWatch(){ var want=(openName==='today'||BSEEN)&&document.visibilityState==='visible'; if(want===DLW) return; DLW=want; send('dl:watch:'+(want?'on':'off')) }
   document.addEventListener('visibilitychange',dlWatch);
+  function dlRun(){ return DL?(DL.running|0):0 }
   function dlLine(a){ var size=a.total?a.done+' of '+a.total:a.done+' so far', o;
     switch(a.stage){ case 'downloading': o=[typeof a.pct==='number'?a.pct+'%':size,a.speed,a.left]; break; case 'connecting': o=['Checking the file']; break; case 'queued': o=['Waiting for its turn']; break;
       case 'saving': o=['Saving to your folder']; break; case 'waiting': o=[a.note||'Waiting',size]; break; default: o=['Paused',size] }
     return o.filter(Boolean).join(' \u00b7 ') }
-  function dlDraw(d){ var box=$('tu-live'); if(!box||!d||!d.active) return; var seen={}, at=box.firstChild, run=d.running|0, n=d.active.length+(d.more|0);
+  function dlDraw(d){ if(!d||!d.active) return; var was=dlRun(); DL=d; DLB.forEach(function(x){ dlFill($(x[0]),$(x[1]),x[2],d) });
+    if(NT&&was!==dlRun()){ drawShelf(NT); bandsDraw(NT) } }   // the Turbo card and band say how many are downloading
+  function dlFill(box,cap,DLR,d){ var seen={}, at=box.firstChild, run=d.running|0, n=d.active.length+(d.more|0);
     d.active.slice(0,4).forEach(function(a){ var id=String(a.id), r=DLR[id]; seen[id]=1;
       if(!r){ r=DLR[id]=el('div','dlr'); r.setAttribute('role','listitem'); r.appendChild(el('b')); var bar=el('div','bar'); bar.setAttribute('role','progressbar'); bar.setAttribute('aria-valuemin','0'); bar.setAttribute('aria-valuemax','100'); bar.appendChild(el('i')); r.appendChild(bar); r.appendChild(el('small')) }
       if(r!==at) box.insertBefore(r,at); else at=at.nextSibling;
@@ -741,12 +926,12 @@
       if(/paused|waiting|queued/.test(a.stage)) r.setAttribute('data-held','1'); else r.removeAttribute('data-held') });
     Object.keys(DLR).forEach(function(id){ if(!seen[id]){ if(DLR[id].parentNode) DLR[id].parentNode.removeChild(DLR[id]); delete DLR[id] } });
     box.hidden=!d.active.length;
-    $('tu-dls').textContent=run?run+' downloading. Pause or cancel in the list':n?n+' waiting or paused. Open the list':'Open the downloads list' }
+    cap.textContent=run?run+' downloading. Pause or cancel in the list':n?n+' waiting or paused. Open the list':'Open the downloads list' }
 
   /* ---------- the shortcut row: Favorites | Meetings ---------- */
   function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,'') }catch(x){ return '' } }
   // Favorites are the profile's real bookmarks, with the real site icon once the app has it (a plain globe until then, never a letter).
-  function favDraw(){ var g=$('fav'), ok=FAVS.filter(function(e){ return e&&/^https?:\/\//i.test(e.u||'') }), max=FORM==='phone'?7:(ok.length>6?13:6), list=ok.slice(0,max);
+  function favDraw(){ var g=$('fav'), ok=FAVS.filter(function(e){ return e&&/^https?:\/\//i.test(e.u||'') }), list=ok.slice(0,12);   // one line, however many: the row scrolls sideways
     if(!changed('fav',FORM+'|'+list.map(function(e){ var h=hostOf(e.u); return e.u+'\u0001'+(e.t||'')+'\u0001'+(ICONS[h]?ICONS[h].length:0) }).join('\u0002'))) return;
     keepFocus(function(){ g.textContent='';
       list.forEach(function(e,i){ var host=hostOf(e.u), a=el('a','tile plate'); a.href=e.u; a.title=host; a.setAttribute('data-fk','fav'+i);
@@ -754,12 +939,22 @@
         a.appendChild(ic); a.appendChild(el('span',null,e.t||host)); g.appendChild(a) });
       var add=el('button','tile plate'), bi=el('span','bi add'); add.type='button'; add.id='favnew'; add.setAttribute('data-fk','favadd'); add.setAttribute('aria-label','Add a favorite');
       bi.appendChild(I('plus')); add.appendChild(bi); add.appendChild(el('span',null,'Add')); add.onclick=function(){ openPanel('fav') }; g.appendChild(add);
-      if(!list.length){ var em=el('div','empty plate'); em.appendChild(el('b',null,'No favorites yet')); em.appendChild(document.createTextNode('Add one here, or star any page.')); g.appendChild(em) } }) }
+      if(!list.length){ var em=el('div','empty plate'); em.appendChild(el('b',null,'No favorites yet')); em.appendChild(document.createTextNode('Add one here, or star any page.')); g.appendChild(em) } });
+    rowEdges() }
+  // The row scrolls sideways once it is wider than the page allows. data-more says which edge has more tiles (that edge fades); on a phone
+  // data-fit marks a row of four or fewer, which then fills the width. A mouse wheel turns the row when the row can still turn.
+  function edge(t){ if(t.hidden){ return } var n=t.querySelectorAll('.tile').length-(FORM!=='phone'&&t.id==='meet'?1:0), max=t.scrollWidth-t.clientWidth, x=Math.abs(t.scrollLeft), rtl=getComputedStyle(t).direction==='rtl';
+    if(n<=4&&!t.querySelector('.empty')) t.setAttribute('data-fit',''); else t.removeAttribute('data-fit');
+    var a=max>2&&x>2, z=max>2&&x<max-2, m=(a?(rtl?'r':'l'):'')+(z?(rtl?'l':'r'):''); m=m==='rl'?'lr':m; if(m) t.setAttribute('data-more',m); else t.removeAttribute('data-more') }
+  function rowEdges(){ edge($('fav')); edge($('meet')) }
+  ['fav','meet'].forEach(function(id){ var t=$(id); t.addEventListener('scroll',function(){ edge(t) },{passive:true});
+    t.addEventListener('wheel',function(e){ if(e.deltaX||e.shiftKey||e.ctrlKey) return; var max=t.scrollWidth-t.clientWidth, x=Math.abs(t.scrollLeft); if(max<=2||(e.deltaY>0&&x>=max-1)||(e.deltaY<0&&x<=1)) return;
+      e.preventDefault(); t.scrollLeft+=(getComputedStyle(t).direction==='rtl'?-1:1)*e.deltaY }) });
   function rowNow(n){ return ((n.privacy||{}).meetings===false)?'fav':((n.start||{}).row||'both') }
   function tabNow(n){ var row=rowNow(n); return row==='both'?(TABSEL||(n.start||{}).tab||(FAVS.length?'fav':'meet')):row }
   function rowDraw(n){ var row=rowNow(n), tab=tabNow(n);
     $('tabs').hidden=row!=='both'; $('fav').hidden=tab!=='fav'; $('meet').hidden=tab!=='meet';
-    ['fav','meet'].forEach(function(k){ var x=$('tab-'+k); x.setAttribute('aria-selected',tab===k); x.tabIndex=tab===k?0:-1 }) }
+    ['fav','meet'].forEach(function(k){ var x=$('tab-'+k); x.setAttribute('aria-selected',tab===k); x.tabIndex=tab===k?0:-1 }); rowEdges() }
   function pickTab(k){ TABSEL=k; send('rowtab:'+k); if(NT) rowDraw(NT); $('tab-'+k).focus({preventScroll:true}) }
   $('tab-fav').onclick=function(){ pickTab('fav') }; $('tab-meet').onclick=function(){ pickTab('meet') };
   $('tabs').addEventListener('keydown',function(e){ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ e.preventDefault(); pickTab(NT&&tabNow(NT)==='fav'?'meet':'fav') } });
@@ -783,39 +978,86 @@
 
   /* ---------- widget shelf ---------- */
   function now(){ var d=new Date(); return [d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}), d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}), d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})] }
-  function drawClock(){ var t=now(); $('ck-t').textContent=t[0]; $('ck-d').textContent=t[1];
-    var c=document.querySelector('[data-clock]'); if(c) c.textContent=t[0]; c=document.querySelector('[data-date]'); if(c) c.textContent=t[2] }
+  function drawClock(){ var t=now(), d=(FORM==='phone'&&R.getAttribute('data-head')==='both')?t[2]:t[1];   // beside the logo on a phone: the short date
+    if($('ck-t').textContent!==t[0]) $('ck-t').textContent=t[0]; if($('ck-d').textContent!==d) $('ck-d').textContent=d }
   function wHead(icon,txt){ var h=el('h3'); h.appendChild(I(icon)); h.appendChild(el('span',null,txt)); return h }
-  // The shelf keeps one node per widget and rebuilds a widget only when what it shows changed: a new Shields count never touches the others,
-  // so nothing flickers and a task being typed is never lost. The To-Do widget is built once and then only filled in.
+  // The row keeps one node per card and rebuilds a card only when what it shows changed: a new Shields count never touches the others,
+  // so nothing flickers and a task being typed is never lost. The To-Do card is built once and then only filled in.
+  // Every card reads the same way: a header, one primary line (.pl), one caption.
   var WN={};
   function wBuild(k,n,v){ var w, x, r, p=n.privacy||{}, t=n.turbo||{}, vis=v.vis, days=v.days;
       if(k==='shields'){ w=el('button','wg plate w-shields'); w.type='button'; w.appendChild(wHead('shield',p.protected===false?'Shields \u00b7 off for now':'Shields'));
-        r=el('div','rowx'); x=el('div'); x.appendChild(el('div','big',vis?fmtN(p.today||0):DOTS)); x.appendChild(el('div','cap','blocked today')); r.appendChild(x); if(days.length) r.appendChild(barsNode(days)); w.appendChild(r);
-        w.appendChild(el('div','grow')); w.appendChild(el('div','cap',days.length?'Bars: last '+days.length+' days':(vis?fmtN(p.all||0):DOTS)+' blocked all-time'));
+        r=el('div','rowx'); r.appendChild(el('div','pl',vis?fmtN(p.today||0):DOTS)); if(days.length) r.appendChild(barsNode(days)); w.appendChild(r);
+        w.appendChild(el('div','grow')); w.appendChild(el('div','cap','blocked today'));
         w.setAttribute('aria-label','Shields: '+(vis?fmtN(p.today||0):'hidden number')+' blocked today. Open Mack today'); w.onclick=function(){ openPanel('today','t-sh') } }
-      else if(k==='turbo'){ if(FORM==='phone'){ w=el('button','wg plate w-turbo'); w.type='button'; w.appendChild(wHead('turbo','Turbo downloads')); w.appendChild(el('div','val',t.mode||''));
-          w.appendChild(el('div','grow')); w.appendChild(el('div','cap','Tap to change')); w.setAttribute('aria-label','Turbo downloads: '+(t.pill||t.mode||'')+'. Change in Mack today'); w.onclick=function(){ openPanel('today','t-tu') } }
-        else { w=el('div','wg plate w-turbo'); w.appendChild(wHead('turbo','Turbo downloads')); x=el('div','seg'); x.setAttribute('role','radiogroup'); x.setAttribute('aria-label','Connections per download'); segFill(x,t,'wt',true); w.appendChild(x);
-          w.appendChild(el('div','grow')); w.appendChild(el('div','cap',t.speedup||'Single stream, no speedup claimed')) } }
-      else if(k==='share'){ w=el('button','wg plate w-share'); w.type='button'; w.appendChild(wHead('share','Screen sharing')); x=el('div','val','No app needed'); x.style.fontSize='18px'; x.style.lineHeight='24px'; w.appendChild(x);
+      else if(k==='turbo'){ w=el('button','wg plate w-turbo'); w.type='button'; w.appendChild(wHead('turbo','Turbo downloads'));
+        w.appendChild(el('div','pl',v.run?v.run+' downloading':(t.mode||''))); w.appendChild(el('div','grow'));
+        w.appendChild(el('div','cap',v.run?(t.pill||t.mode||''):(t.speedup||'Single stream, no speedup claimed')));
+        w.setAttribute('aria-label','Turbo downloads: '+(v.run?v.run+' downloading. ':'')+(t.pill||t.mode||'')+'. Open Mack today'); w.onclick=function(){ openPanel('today','t-tu') } }
+      else if(k==='share'){ w=el('button','wg plate w-share'); w.type='button'; w.appendChild(wHead('share','Screen sharing')); w.appendChild(el('div','pl','No app needed'));
         w.appendChild(el('div','grow')); w.appendChild(el('span','linkish','How it works')); w.setAttribute('aria-label','Screen sharing, no app needed. How it works'); w.onclick=function(){ openPanel('today','t-sc') } }
-      else if(k==='clock'){ w=el('div','wg plate w-clock'); x=wHead('clock',''); x.lastChild.setAttribute('data-date',''); w.appendChild(x); x=el('div','big'); x.setAttribute('data-clock',''); w.appendChild(x) }
-      else if(k==='proj'){ w=el('button','wg plate w-proj'); w.type='button'; w.appendChild(wHead('heart','Dynamic Mack')); r=el('div','who'); var face=document.querySelector('.pdev img.face');
-        if(face){ var im=document.createElement('img'); im.alt=''; im.src=face.src; r.appendChild(im) } x=el('div'); x.style.minWidth='0'; x.appendChild(el('b',null,'More projects')); if(v.names) x.appendChild(el('div','cap',v.names)); r.appendChild(x); w.appendChild(r);
-        w.setAttribute('aria-label','More from Dynamic Mack: the developer\u2019s other projects'); w.onclick=function(){ openPanel('proj') } }
       else if(k==='todo') w=todoBuild();
       return w }
   function drawShelf(n){ var sh=$('shelf'), on=wOn(n), list=wOrder(n).filter(function(k){ return on[k] }), p=n.privacy||{}, t=n.turbo||{}, vis=p.visible!==false, days=(p.days||[]).length>=2?p.days:[];
     if(list.length>=3) R.setAttribute('data-busy','1'); else R.removeAttribute('data-busy');
-    var v={vis:vis,days:days,names:(n.projectList||[]).map(function(x){ return x.name }).slice(0,3).join(', ')};
-    var sig={shields:[vis,p.today,p.all,p.protected,days],turbo:[t.threads,t.mode,t.pill,t.speedup,t.choices],share:0,clock:0,proj:v.names,todo:0};
+    sh.setAttribute('data-n',list.length); sh.style.setProperty('--wn',list.length||1);
+    var v={vis:vis,days:days,run:dlRun()};
+    var sig={shields:[vis,p.today,p.protected,days],turbo:[t.mode,t.pill,t.speedup,v.run],share:0,todo:0};
     keepFocus(function(){
       Object.keys(WN).forEach(function(k){ if(!on[k]){ if(WN[k].node.parentNode===sh) sh.removeChild(WN[k].node); delete WN[k] } });
       list.forEach(function(k,i){ var s=FORM+JSON.stringify(sig[k]), cur=WN[k], w=cur&&cur.node;
         if(!cur||cur.sig!==s){ w=wBuild(k,n,v); if(!w) return; w.setAttribute('data-fk','wg'+k); if(cur&&cur.node.parentNode===sh) sh.replaceChild(w,cur.node); WN[k]={node:w,sig:s} }
         if(sh.children[i]!==w) sh.insertBefore(w,sh.children[i]||null) }) });
     todoFill(n); drawClock() }
+
+  /* ---------- below the first screen: the bands. Shown only while "Page scrolls" is on. Shields, Turbo downloads and Screen sharing are each
+     the user's choice in Customize (off until chosen); More from Dynamic Mack is there while its link is on. Every number and label comes
+     from the same payload the panels draw from, and a band is redrawn only when what it shows changed. ---------- */
+  function kick(id,icon,txt){ var k=$(id); if(!changed(id,icon+txt)) return; k.textContent=''; k.appendChild(I(icon)); k.appendChild(el('span',null,txt)) }
+  function bandsDraw(n){ var on=bOn(n), sc=scrolls(n), p=n.privacy||{}, t=n.turbo||{}, vis=p.visible!==false, pj=sc&&n.projects!==false&&PJ.length>0;
+    R.classList.toggle('scr',sc);
+    $('b-shields').hidden=!on.shields; $('b-turbo').hidden=!on.turbo; $('b-share').hidden=!on.share; $('b-proj').hidden=!pj;
+    var any=!!(on.shields||on.turbo||on.share||pj); $('below').hidden=!any;
+    if(changed('scr',sc+'|'+any)&&!any&&window.scrollY>0) window.scrollTo(0,0);   // scrolling was turned off while the page was scrolled: back to the first screen
+    kick('bk-sh','shield',p.protected===false?'Shields \u00b7 off for now':'Shields'); kick('bk-tu','turbo','Turbo downloads'); kick('bk-sc','share','Screen sharing'); kick('bk-pj','heart','More from Dynamic Mack');
+    if(on.shields){ $('b-today').textContent=vis?fmtN(p.today||0):DOTS; $('b-all').textContent=vis?fmtN(p.all||0):DOTS; $('b-data').textContent=vis?(p.dataAll||'0 KB'):DOTS; $('b-time').textContent=vis?(p.timeAll||'0 s'):DOTS;
+      $('b-eye').textContent=vis?'Hide numbers':'Show numbers'; $('b-eye').onclick=function(){ send('privacy:'+(vis?'hide':'show')) };
+      var d=p.days||[], box=$('b-days'), has=d.length>=2;   // the same rule as the panel: with fewer than two days there is nothing to chart
+      $('b-note').textContent=has?'Bars: blocked per day, last '+d.length+' days. Data and time saved are all-time estimates.':'Data and time saved are all-time estimates.';
+      if(changed('bdays',JSON.stringify(d)+vis)){ box.textContent=''; box.hidden=!has;
+        if(has){ var m=1; d.forEach(function(x){ if(x.n>m) m=x.n });
+          d.forEach(function(x){ var c=el('div'), bar=el('i'); bar.style.height=Math.round((x.n||0)/m*100)+'%'; c.appendChild(bar); c.appendChild(document.createTextNode(x.w||'')); box.appendChild(c) });
+          box.setAttribute('aria-label',vis?'Ads and trackers blocked per day, oldest first: '+d.map(function(x){return fmtN(x.n||0)}).join(', '):'Ads and trackers blocked on each of the last '+d.length+' days (numbers hidden)') } } }
+    if(on.turbo&&t.choices){ var run=dlRun(); $('bh-tu').textContent=run?run+' downloading now':(t.pill||t.mode||'Turbo downloads');
+      $('b-tsub').textContent=(run?(t.pill||t.mode||'')+'. ':'')+(t.speedup||'Single stream, no speedup claimed')+'.';
+      if(changed('btseg',JSON.stringify([t.threads,t.choices]))) keepFocus(function(){ segFill($('b-tseg'),t,'bt',false) }) }
+    bandWatch() }
+  // Live download numbers are asked for only while the Turbo band is really on screen (and stopped when it leaves).
+  var BIO=null;
+  function bandWatch(){ var b=$('b-turbo'), on=!b.hidden&&!$('below').hidden;
+    if(!on){ if(BSEEN){ BSEEN=false; dlWatch() } return }
+    if(!BIO&&window.IntersectionObserver){ BIO=new IntersectionObserver(function(es){ var v=es[es.length-1].isIntersecting&&!b.hidden; if(v!==BSEEN){ BSEEN=v; dlWatch() } }); BIO.observe(b) }
+    else if(!window.IntersectionObserver&&!BSEEN){ BSEEN=true; dlWatch() } }
+  // Going to a band: a smooth scroll, or a plain jump when the system asks for reduced motion. The heading takes the focus so a screen reader starts there.
+  function toBand(id){ var b=$(id); if(!b||b.hidden||$('below').hidden) return false;
+    var calm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches); b.scrollIntoView({behavior:calm?'auto':'smooth',block:'start'});
+    var h=b.querySelector('h2'); if(h) h.focus({preventScroll:true}); return true }
+  $('b-meet').onclick=function(){ var n=NT||{}; if((n.privacy||{}).meetings===false) send('meetings:show'); if(rowNow(n)==='fav') send('row:both'); TABSEL='meet'; send('rowtab:meet'); if(NT) rowDraw(NT);
+    window.scrollTo({top:0,behavior:(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)?'auto':'smooth'}); $('tab-meet').focus({preventScroll:true}) };
+  // Past the first screen the two bottom pills shrink to their icons. They never move: the whole layer is fixed.
+  function onScroll(){ R.classList.toggle('sc',window.scrollY>window.innerHeight*.4) }
+  window.addEventListener('scroll',onScroll,{passive:true});
+
+  /* ---------- Apps: the list is in the page already (written by HomePage.kt from the Material You page's own list); here only the search ---------- */
+  function appsFilter(){ var q=$('ap-q').value.trim().toLowerCase(), n=0; Array.prototype.forEach.call($('ap-grid').querySelectorAll('a.ap'),function(a){ var m=!q||a.textContent.toLowerCase().indexOf(q)>=0; a.hidden=!m; if(m) n++ }); $('ap-empty').hidden=n>0 }
+  $('ap-q').addEventListener('input',appsFilter); $('ap-lab').insertBefore(I('search'),$('ap-q'));
+  var APPS=$('ap-grid').querySelectorAll('a.ap').length;   // none (the list could not be read): no Apps button, never an empty panel
+  $('appbtn').appendChild(I('apps')); $('appbtn').hidden=!APPS; $('appbtn').onclick=function(){ openPanel('apps') };
+  $('tdbtn').appendChild(I('todo')); $('tdbtn').onclick=function(){ openPanel('todo') };
+  // the To-Do button: shown wherever a list is kept (never in a Guest session or a private tab), with the number of tasks left
+  function tdBadge(n){ var bt=$('tdbtn'), ok=tdOk(n), left=(td(n).items||[]).filter(function(x){ return !x.done }).length; bt.hidden=!ok; if(!changed('tdb',ok+'|'+left)) return;
+    var c=bt.querySelector('.n'); if(left){ if(!c){ c=el('span','n'); c.setAttribute('aria-hidden','true'); bt.appendChild(c) } c.textContent=left>99?'99+':left } else if(c) bt.removeChild(c);
+    bt.setAttribute('aria-label','To-Do'+(left?': '+left+' left':'')+'. Open the list') }
 
   /* ---------- To-Do: the profile's task list. The page only draws n.todo and sends a wish (todo:add:, todo:done:, ...); the browser checks and stores it,
      then sends the list back to every open Start Page. Task text always goes in with textContent, never as HTML. ---------- */
@@ -841,6 +1083,7 @@
   function tdSave(quiet){ var e=TDED; if(!e) return; TDED=null; var val=e.v.trim(); if(val&&val!==e.was) send('todo:edit:'+e.id+':'+val); if(!quiet){ TDFOCUS='tx'+e.id; todoDraw(NT) } }   // emptied: the old text stays
   function tdCancel(){ var e=TDED; if(!e) return; TDED=null; TDFOCUS='tx'+e.id; todoDraw(NT) }
   function todoDraw(n){ var t=td(n), ok=t.available===true, items=t.items||[], left=items.filter(function(x){ return !x.done }).length, done=items.length-left, full=!!t.full;
+    tdBadge(n);
     if(!ok&&openName==='todo'){ closePanel(); return }
     $('td-in').disabled=!ok||full; $('td-add').disabled=!ok||full; $('td-in').placeholder=full?'List is full':'Add a task';
     $('td-note').hidden=!full; $('td-note').textContent=full?'The list is full ('+(t.max||items.length)+' tasks). Complete or delete one to add more.':'';
@@ -848,8 +1091,11 @@
     $('td-head').hidden=!items.length; $('td-list').hidden=!items.length; $('td-empty').hidden=!!items.length||!ok;
     $('td-count').textContent=(left?left+' left':'All done')+(done&&left?' \u00b7 '+done+' done':'');
     $('td-sort').hidden=items.length<2; $('td-sort').setAttribute('aria-pressed',TDSORT); $('td-sort').textContent=TDSORT?'Done reordering':'Reorder'; $('td-sort').setAttribute('aria-label',TDSORT?'Finish reordering':'Reorder the tasks');
-    $('td-clear').hidden=!done||TDSORT;
-    if(changed('tdlist',JSON.stringify([items,TDSORT,TDED&&TDED.id]))) keepFocus(function(){ var L=$('td-list'); L.textContent='';
+    // Optional fields of a newer browser: a task can be pinned (x.pinned), and `clearable` says how many tasks "Clear completed" would remove
+    // (a pinned task is kept even when it is done). Without them the page works as before: no pin button, and every done task counts.
+    var pins=typeof t.clearable==='number'||items.some(function(x){ return typeof x.pinned==='boolean' }), cl=typeof t.clearable==='number'?t.clearable:done;
+    $('td-clear').hidden=!done||TDSORT; $('td-clear').disabled=!cl; $('td-clear').textContent='Clear completed'+(typeof t.clearable==='number'&&cl?' ('+cl+')':'');
+    if(changed('tdlist',JSON.stringify([items,TDSORT,TDED&&TDED.id,pins]))) keepFocus(function(){ var L=$('td-list'); L.textContent='';
       items.forEach(function(x,i){ var r=el('div','td'+(x.done?' done':'')), a, z; r.setAttribute('role','listitem');
         if(TDED&&TDED.id===x.id){ r.className='td ed'; var inp=document.createElement('input'); inp.type='text'; inp.value=TDED.v; inp.maxLength=200; inp.autocomplete='off'; inp.setAttribute('enterkeyhint','done'); inp.setAttribute('aria-label','Edit the task'); inp.setAttribute('data-fk','te'+x.id);
           inp.oninput=function(){ if(TDED) TDED.v=inp.value };
@@ -861,7 +1107,9 @@
           a.onclick=function(){ mv(i-1,'tu') }; z.onclick=function(){ mv(i+1,'tw') }; r.appendChild(a); r.appendChild(z) }
         else { a=ckBtn(x.done); a.setAttribute('aria-label',(x.done?'Mark not done: ':'Mark done: ')+x.text); a.setAttribute('data-fk','tc'+x.id); a.onclick=function(){ send('todo:done:'+x.id+':'+(x.done?0:1)) };
           var b2=el('button','tx',x.text); b2.type='button'; b2.setAttribute('aria-label','Edit: '+x.text); b2.setAttribute('data-fk','tx'+x.id); b2.onclick=function(){ tdEdit(x) };
-          z=icBtn('mv','trash','Delete: '+x.text,'tdl'+x.id); z.onclick=function(){ TDFOCUS='undo'; send('todo:del:'+x.id) }; r.appendChild(a); r.appendChild(b2); r.appendChild(z) }
+          z=icBtn('mv','trash','Delete: '+x.text,'tdl'+x.id); z.onclick=function(){ TDFOCUS='undo'; send('todo:del:'+x.id) }; r.appendChild(a); r.appendChild(b2);
+          if(pins){ var pn=icBtn('mv pin',"pin",(x.pinned?'Unpin: ':'Pin: ')+x.text,'tp'+x.id); pn.setAttribute('aria-pressed',!!x.pinned); pn.onclick=function(){ TDFOCUS='tp'+x.id; send('todo:pin:'+x.id+':'+(x.pinned?0:1)) }; r.appendChild(pn) }
+          r.appendChild(z) }
         L.appendChild(r) }) });
     // Undo: offered for a few seconds after a delete or a clear. The offer is the browser's (t.undo), so it shows wherever the list is open.
     var cnt=ok?(t.undo||0):0; $('td-undo').hidden=!cnt; if(cnt) $('td-undo-t').textContent=cnt===1?'Task deleted':cnt+' completed tasks cleared';
@@ -918,6 +1166,14 @@
     var bn={ALWAYS:'always shown',NEW_TAB:'only on New Tab',HIDE:'hidden'}[n.bar], sn=(document.querySelector('#styles button.on')||{}).textContent;
     $('more-sum').textContent=(sn?sn+' style':'Set once')+(bn?' \u00b7 bookmarks bar '+bn:'');
     tabsDraw(n.tabs);
+    // "Page scrolls": on, the page scrolls and shows the bands below the first screen; off, the page stays put and everything opens in a side panel
+    var sc=scrolls(n), bon=bOn(n); sw('sw-scroll',sc,function(){ send('pagescroll:'+(sc?'off':'on')) });
+    $('scroll-s').textContent=sc?'Scroll down for More from Dynamic Mack and more':'Off: everything opens in a side panel';
+    $('belowblk').hidden=!sc;
+    if(changed('blist',JSON.stringify([sc,bon]))) keepFocus(function(){ var bl=$('blist'); bl.textContent='';
+      Object.keys(BDEF).forEach(function(k){ var d=BDEF[k], r=el('div','rw'), t=el('div','t'), x=el('button','sw'); r.appendChild(I(d.icon)); t.appendChild(el('b',null,d.name)); t.appendChild(el('small',null,d.desc)); r.appendChild(t);
+        x.type='button'; x.appendChild(el('i')); x.setAttribute('role','switch'); x.setAttribute('aria-checked',!!bon[k]); x.setAttribute('aria-label',d.name+', below the first screen'); x.setAttribute('data-fk','bs'+k);
+        x.onclick=function(){ send('below:'+k+':'+(bon[k]?'off':'on')) }; r.appendChild(x); bl.appendChild(r) }) });
     // widgets: one switch each, and up / down buttons to reorder (never drag only)
     $('wcount').textContent=cnt+' of '+order.length+' on'; $('busy').hidden=cnt<=busyAt();
     var noTd=!tdOk(n);   // a Guest session or a private tab keeps no list: the To-Do switch says so and cannot be turned on
@@ -927,7 +1183,7 @@
         var up=el('button','mv'); up.type='button'; up.appendChild(I('up')); up.setAttribute('aria-label','Move '+d.name+' earlier'); up.setAttribute('data-fk','wu'+k); up.disabled=i===0; up.onclick=function(){ move(i-1,'wu') };
         var dn=el('button','mv'); dn.type='button'; dn.appendChild(I('down')); dn.setAttribute('aria-label','Move '+d.name+' later'); dn.setAttribute('data-fk','wd'+k); dn.disabled=i===order.length-1; dn.onclick=function(){ move(i+1,'wd') };
         var s=el('button','sw'); s.type='button'; s.appendChild(el('i')); s.setAttribute('role','switch'); s.setAttribute('aria-checked',!!on[k]); s.setAttribute('aria-label',d.name+' widget'); s.setAttribute('data-fk','ws'+k); s.disabled=na;
-        s.onclick=function(){ if(k==='proj'&&!on[k]&&n.projects===false) send('projects:show'); send('widget:'+k+':'+(on[k]?'off':'on')) };
+        s.onclick=function(){ send('widget:'+k+':'+(on[k]?'off':'on')) };
         r.appendChild(up); r.appendChild(dn); r.appendChild(s); wl.appendChild(r) }) });
     if(MVFOCUS){ var f=document.querySelector('[data-fk="'+MVFOCUS[1]+MVFOCUS[0]+'"]'); if(f&&f.disabled) f=document.querySelector('[data-fk="'+(MVFOCUS[1]==='wu'?'wd':'wu')+MVFOCUS[0]+'"]'); if(f&&document.activeElement!==f&&openName==='cust') f.focus({preventScroll:true}); MVFOCUS=null } }
   var MVFOCUS=null;
@@ -949,7 +1205,9 @@
   [['styles','style:'],['bars','bar:'],['abars','abar:']].forEach(function(g){ Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){ x.onclick=function(){ send(g[1]+x.getAttribute('data-k')) } }) });
   $('pick').onclick=function(){ send('bg:image') }; $('reset').onclick=function(){ send('bg:reset') }; $('tidy').onclick=function(){ send('preset:balanced') };
   $('more-btn').onclick=function(){ var m=$('more'), open=m.hidden; m.hidden=!open; this.setAttribute('aria-expanded',open); if(open&&m.scrollIntoView) m.scrollIntoView({block:'nearest'}) };
-  $('cust').onclick=$('cust2').onclick=function(){ openPanel('cust') }; $('proj').onclick=$('proj2').onclick=function(){ openPanel('proj') }; $('logo').onclick=function(){ openPanel('today') };
+  $('cust').onclick=function(){ openPanel('cust') }; $('logo').onclick=function(){ openPanel('today') };
+  // More from Dynamic Mack: while the page scrolls it is the band below the first screen and the pill goes there; with scrolling off it opens the side panel
+  $('proj').onclick=function(){ if(!toBand('b-proj')) openPanel('proj') };
   $('sc-meet').onclick=function(){ var n=NT||{}; if((n.privacy||{}).meetings===false) send('meetings:show'); if(rowNow(n)==='fav') send('row:both'); TABSEL='meet'; send('rowtab:meet'); closePanel(); if(NT) rowDraw(NT); $('tab-meet').focus({preventScroll:true}) };
 
   // Text on an accent-filled button: white, or near-black when the theme's accent is pale (white on a pale accent was unreadable).
@@ -959,7 +1217,7 @@ function onAccent(c){ var m=/^#?([0-9a-f]{6})$/i.exec(String(c||'').trim()); if(
 function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.setProperty('--onacc',onAccent(p&&p.accent?p.accent:(dark?'#6ea0ff':'#1f5fe0'))); if(p&&p.accent){r.style.setProperty('--acc',p.accent);r.style.setProperty('--bg','color-mix(in srgb, '+(dark?'#14161d':'#f4f5fa')+' 88%, '+p.tint+')')}else{r.style.removeProperty('--acc');r.style.removeProperty('--bg')}}
   // Phone, tablet portrait or landscape: by the width the page really has (Touch chrome also marks :root.m).
   function phone(){ var w=window.innerWidth, f=w<600?'phone':(w<1000?'tabp':'land'); if(f!==FORM){ FORM=f; R.setAttribute('data-form',f) } R.classList.toggle('m',!!(NT&&NT.touch)||w<600) }
-  window.addEventListener('resize',function(){ phone(); if(NT) applyNT(NT); else goDraw() });
+  window.addEventListener('resize',function(){ phone(); if(NT) applyNT(NT); else goDraw(); rowEdges() });
   function setEngine(e){ if(!e) return; var btn=$('eng'), src=e.img||e.icon; if(!changed('eng',JSON.stringify([e.name,src,e.color]))) return;
     btn.textContent=''; if(src){ var im=document.createElement('img'); im.alt=''; im.src=src; btn.appendChild(im) } else { var sq=el('i'); sq.style.background=e.color||'#6b7280'; btn.appendChild(sq) }
     btn.setAttribute('aria-label','Search engine: '+e.name+'. Change'); btn.title=e.name; $('sf').classList.add('hasEng'); $('q').setAttribute('aria-label','Search with '+e.name+', or paste a link or meeting link') }
@@ -972,7 +1230,7 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
     // what the next load paints first, before its state arrives: the same wallpaper and top (the picture itself is too large to keep here)
     var seen=drawWall(n.bg||{kind:'CLEAN'},dark); seen.head=(n.start||{}).head||'logo'; if(changed('seen',JSON.stringify(seen))){ try{ localStorage.setItem('mdxwall',SIG.seen) }catch(x){} }
     chipsDraw(n.chips); myApply(n.my); privacy(n.privacy); turbo(n.turbo,n.hero); projects(n.projects); projectsDraw(n.projectList);
-    favDraw(); rowDraw(n); drawLine(n); drawShelf(n); todoDraw(n); drawClock(); drawCustomize(n); goDraw();
+    favDraw(); rowDraw(n); drawLine(n); drawShelf(n); bandsDraw(n); todoDraw(n); drawClock(); drawCustomize(n); goDraw(); onScroll();
     if(FIRST){ FIRST=false; R.classList.remove('boot'); var r=''; try{ r=sessionStorage.getItem('mdxpanel')||'' }catch(x){}
       if(PANELS[r]) openPanel(r,null,true);   // the page was reloaded (a theme change) with a panel open: it stays open
       // A hardware keyboard: the caret goes to the search box when the page itself has the focus. On touch nothing is focused, so the soft keyboard never pops up.

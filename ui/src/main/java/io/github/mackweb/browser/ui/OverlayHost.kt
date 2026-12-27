@@ -92,7 +92,7 @@ class OverlayHost(
             signals.refreshStrip(); return n
         }
         override fun trimCache() { thumbs.evictAll(); System.gc() }
-        override fun shieldsLabel(host: String) = shields.sites.modeFor(host).label
+        override fun shieldsLabel(host: String) = shields.sites.modeFor(host, current?.isPrivate == true).label
         override fun permissionsLabel(host: String): String {
             val p = listOf("Camera" to SiteStore.CAMERA to Perm.ASK, "Microphone" to SiteStore.MIC to Perm.ASK, "Location" to SiteStore.LOCATION to Perm.BLOCK, "Popups" to SiteStore.POPUPS to Perm.BLOCK)
             return p.joinToString(" · ") { (a, d) -> "${a.first} ${sites.perm(host, a.second, d, current?.isPrivate == true).name.lowercase()}" }

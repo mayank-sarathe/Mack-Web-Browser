@@ -84,12 +84,12 @@ class SitePanels(
         if (h == null) { toast("Shields apply to websites"); return }
         val priv = tab.isPrivate
         ShieldsCard.show(context, kit,
-            ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h),
+            ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h, priv),
                 sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW,
                 shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName,
-                cookies = { m -> shields.sites.hidesCookieBanners(h, m) }),
+                cookies = { m -> shields.sites.hidesCookieBanners(h, m, private = priv) }),
             onMode = { m ->
-                shields.sites.setMode(h, m); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); refreshToolbar()
+                shields.sites.setMode(h, m, priv); tab.setThirdPartyCookies(policy.cookiesAllowed(h, priv)); refreshToolbar()
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
             },
             onDesktop = { v -> sites.setDesktop(h, v, priv); applySiteSettings(tab, tab.url); refreshToolbar() },
@@ -98,7 +98,7 @@ class SitePanels(
             onSiteSettings = { showSitePanel() },
             onLearnMore = { openSettings(SettingsPage.Section.ABOUT) },
             onCookies = { v ->
-                shields.sites.setCookieBanners(h, v)
+                shields.sites.setCookieBanners(h, v, priv)
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
             })
     }
@@ -140,8 +140,8 @@ class SitePanels(
             if (want != tab.desktopMode) { tab.setDesktopMode(want); tab.reload() }
             refreshToolbar()
         }
-        row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h).ordinal) {
-            shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); tab.reload(); refreshToolbar()
+        row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h, priv).ordinal) {
+            shields.sites.setMode(h, ShieldsMode.values()[it], priv); tab.setThirdPartyCookies(policy.cookiesAllowed(h, priv)); tab.reload(); refreshToolbar()
         }
         val k = kit
         val title = if (insecure) "Not secure" else "Site settings"

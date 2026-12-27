@@ -11,9 +11,17 @@ class CookieBannerWiringTest {
 
     @Test fun theShieldsCardAndSettingsHoldTheTwoSwitches() {
         assertTrue(src("Popovers.kt").contains("\"Hide cookie banners\""))
-        assertTrue(src("SitePanels.kt").contains("shields.sites.setCookieBanners(h, v)"))
+        assertTrue(src("SitePanels.kt").contains("shields.sites.setCookieBanners(h, v, priv)"))
         assertTrue(src("SettingsPage.kt").contains("host.cookieBanners = it"))
         assertTrue(src("OverlayHost.kt").contains("shields.sites.cookieBanners = v"))
+    }
+
+    @Test fun switchesFlippedInAPrivateTabAreKeptApart() {
+        val panels = src("SitePanels.kt")
+        assertFalse("every per-site mode write says whether the tab is private", Regex("""setMode\(h, (m|ShieldsMode\.values\(\)\[it])\);""").containsMatchIn(panels))
+        assertTrue(panels.contains("shields.sites.setMode(h, m, priv)") && panels.contains("shields.sites.setMode(h, ShieldsMode.values()[it], priv)"))
+        val engine = File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewEngine.kt").readText()
+        assertTrue(engine.contains("if (request.isPrivate) filter.forPrivate() else filter"))
     }
 
     @Test fun pagesAreAskedForClassesAndIdsWithoutAJavaScriptInterface() {

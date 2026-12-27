@@ -315,6 +315,9 @@ interface RequestFilter {
      */
     fun scriptletsFor(url: String): String = ""
 
+    /** The same filter as a private tab has to see it: with the site switches flipped in private tabs on top. */
+    fun forPrivate(): RequestFilter = this
+
     companion object {
         val ALLOW_ALL = object : RequestFilter {
             override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean) = false

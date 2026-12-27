@@ -22,6 +22,9 @@ fingerprint or face matching is done by Android: Mack never receives your biomet
 A call or screen share in a private tab keeps running while the tabs are locked. Its notification names no site, and it, like the lock screen,
 can end the call or share without the passcode.
 
+A Shields mode or cookie-banner switch you change for a site in a private tab is kept in memory only, until Mack closes or you change
+profile, and normal tabs do not see it. Turning one up can still make Mack fetch the public filter lists it then needs.
+
 **Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
 what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
 

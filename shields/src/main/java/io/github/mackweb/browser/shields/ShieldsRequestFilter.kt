@@ -66,14 +66,14 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     fun strippedTotal(): Int = stripped.get()
 
     /** JS that injects a `display:none` stylesheet of cosmetic rules for [url]; null when off or nothing to hide. Safe to run twice. */
-    fun cosmeticScript(url: String): String? {
+    fun cosmeticScript(url: String, private: Boolean = false): String? {
         val eng = engine as? AdblockEngine ?: return null
         val host = hostOf(url) ?: return null
-        val mode = sites.modeFor(host)
+        val mode = sites.modeFor(host, private)
         if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return null
         val all = eng.cosmeticSelectors(url, mode)
         val css = CosmeticCss.build(all)
-        val cookies = sites.hidesCookieBanners(host, mode)
+        val cookies = sites.hidesCookieBanners(host, mode, private = private)
         val cookieSelectors = if (cookies) eng.cookieSelectors(url) else emptyList()
         val text = CosmeticCss.textScript(CosmeticCss.textRules(all + cookieSelectors)) ?: ""
         val cookie = if (cookies) cookieSheet(eng, url, cookieSelectors) else ""
@@ -100,17 +100,17 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('$id'))return;var s=document.createElement('style');s.id='$id';s.textContent=${JSONObject.quote(css)};d.appendChild(s)}a()})();"
 
     /** True when the page of [url] hides cookie banners and the lists are loaded, so it is worth asking the page for its classes and ids. */
-    fun hidesCookieBanners(url: String): Boolean {
+    fun hidesCookieBanners(url: String, private: Boolean = false): Boolean {
         val eng = engine as? AdblockEngine ?: return false
         if (!url.startsWith("https://") && !url.startsWith("http://")) return false
         val host = hostOf(url) ?: return false
-        return eng.cookiesReady && sites.hidesCookieBanners(host, protectedHost = !firstPartyBlockable(host))
+        return eng.cookiesReady && sites.hidesCookieBanners(host, protectedHost = !firstPartyBlockable(host), private = private)
     }
 
     /** JS that hides what the generic cookie rules match among [classes] and [ids] of the page; null when nothing does. */
-    fun cookieClassIdScript(url: String, classes: List<String>, ids: List<String>): String? {
+    fun cookieClassIdScript(url: String, classes: List<String>, ids: List<String>, private: Boolean = false): String? {
         val eng = engine as? AdblockEngine ?: return null
-        if (!hidesCookieBanners(url)) return null
+        if (!hidesCookieBanners(url, private)) return null
         val c = classes.filter(CookieBanners::usableToken)
         val i = ids.filter(CookieBanners::usableToken)
         if (c.isEmpty() && i.isEmpty()) return null
@@ -125,24 +125,39 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     override fun replacementFor(tabId: Int, url: String): Replacement? = pendingReplacement.get().also { pendingReplacement.set(null) }
 
     /** Scriptlets for a main-frame page: only for http(s), never with Shields Off, never on sign-in / payment / meeting hosts. */
-    override fun scriptletsFor(url: String): String {
+    override fun forPrivate(): RequestFilter = privateView
+
+    private val privateView = object : RequestFilter {
+        override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean) = blocks(tabId, url, sourceUrl, isMainFrame, private = true)
+        override fun onNavigation(tabId: Int, url: String) = this@ShieldsRequestFilter.onNavigation(tabId, url)
+        override fun rewriteNavigation(url: String) = rewrite(url, private = true)
+        override fun replacementFor(tabId: Int, url: String) = this@ShieldsRequestFilter.replacementFor(tabId, url)
+        override fun scriptletsFor(url: String) = scriptlets(url, private = true)
+    }
+
+    override fun scriptletsFor(url: String): String = scriptlets(url, private = false)
+
+    private fun scriptlets(url: String, private: Boolean): String {
         val eng = engine as? AdblockEngine ?: return ""
         if (!url.startsWith("https://") && !url.startsWith("http://")) return ""
         val host = hostOf(url) ?: return ""
         if (host == "appassets.androidplatform.net") return ""
-        val mode = sites.modeFor(host)
+        val mode = sites.modeFor(host, private)
         if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return ""
         val code = eng.scriptlets(url, mode)
         // uBlock's scriptlets read a free variable `scriptletGlobals` (their own injector declares it); without it the first call to safeSelf() throws and that scriptlet silently does nothing.
         return if (code.isEmpty()) "" else "(function(){const scriptletGlobals={};\n$code\n})();"
     }
 
-    override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean): Boolean {
+    override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean): Boolean =
+        blocks(tabId, url, sourceUrl, isMainFrame, private = false)
+
+    private fun blocks(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean, private: Boolean): Boolean {
         pendingReplacement.set(null)
         if (isMainFrame || sourceUrl == null) return false
         val host = hostOf(url) ?: return false
         val pageHost = hostOf(sourceUrl) ?: return false
-        val mode = sites.modeFor(pageHost)
+        val mode = sites.modeFor(pageHost, private)
         if (mode == ShieldsMode.OFF) return false
         val third = registrable(host) != registrable(pageHost)
         if (isMeetingHost(host)) return false
@@ -152,7 +167,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         if (sites.ssoProtection && SsoAllowlist.covers(url, sourceUrl)) return false
         val hit = (engine as? AdblockEngine)?.let { e ->
             val v = e.verdict(url, pageHost, mode, null)
-                ?: if (sites.hidesCookieBanners(pageHost, mode, protectedHost = !firstPartyBlockable(pageHost))) e.cookieVerdict(url, pageHost) else null
+                ?: if (sites.hidesCookieBanners(pageHost, mode, protectedHost = !firstPartyBlockable(pageHost), private = private)) e.cookieVerdict(url, pageHost) else null
             if (v != null && v != "!") pendingReplacement.set(Replacement.fromDataUrl(v))
             v != null
         } ?: engine.matches(url, host, pageHost, third, mode)
@@ -160,9 +175,11 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         return hit
     }
 
-    override fun rewriteNavigation(url: String): String {
+    override fun rewriteNavigation(url: String): String = rewrite(url, private = false)
+
+    private fun rewrite(url: String, private: Boolean): String {
         val host = hostOf(url) ?: return url
-        if (sites.modeFor(host) == ShieldsMode.OFF) return url
+        if (sites.modeFor(host, private) == ShieldsMode.OFF) return url
         val clean = TrackingParams.strip(url)
         if (clean != url) stripped.incrementAndGet()
         return clean

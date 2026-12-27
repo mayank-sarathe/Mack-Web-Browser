@@ -2,35 +2,38 @@ package io.github.mackweb.browser.shields
 
 import android.content.Context
 import io.github.mackweb.browser.engine.CookieBanners
+import io.github.mackweb.browser.engine.HostChoices
 import io.github.mackweb.browser.engine.RequestFilter
 import org.json.JSONObject
 import java.net.URI
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Per-site modes, kept in app-private preferences. Private tabs read it but the UI does not write for them. */
+/**
+ * Per-site modes and cookie-banner switches, kept in app-private preferences. Private tabs start from them, and what a private tab
+ * changes (`private = true`) stays in memory: until Mack closes or the profile changes.
+ */
 class SiteShields(private val context: Context) {
     private var prefs = context.getSharedPreferences("shields", Context.MODE_PRIVATE)
-    private val modes = ConcurrentHashMap<String, ShieldsMode>()
+    private val modes = HostChoices<ShieldsMode>()
 
     private var def: ShieldsMode = ShieldsMode.STANDARD
-    private val cookieSites = ConcurrentHashMap<String, Boolean>()
+    private val cookieSites = HostChoices<Boolean>()
     @Volatile private var cookieGlobal: Boolean? = null
 
     /** Called after any mode change or profile load (the filter turns Maximum's engine on or off from it). */
     @Volatile var onChanged: (() -> Unit)? = null
 
     /** True when the default or any per-site mode is Maximum. */
-    fun usesMaximum(): Boolean = def == ShieldsMode.MAXIMUM || modes.values.any { it == ShieldsMode.MAXIMUM }
+    fun usesMaximum(): Boolean = def == ShieldsMode.MAXIMUM || modes.values().any { it == ShieldsMode.MAXIMUM }
 
     /** Switches to another profile's modes. [suffix] is "" for the default profile, "_<id>" for others. */
     fun load(suffix: String) {
         prefs = context.getSharedPreferences("shields$suffix", Context.MODE_PRIVATE)
         modes.clear()
-        try { JSONObject(prefs.getString("sites", "{}")).let { j -> j.keys().forEach { k -> modes[k] = ShieldsMode.parse(j.getString(k)) } } } catch (_: Exception) {}
+        try { JSONObject(prefs.getString("sites", "{}")).let { j -> j.keys().forEach { k -> modes.saved[k] = ShieldsMode.parse(j.getString(k)) } } } catch (_: Exception) {}
         def = ShieldsMode.parse(prefs.getString("default", null))
         cookieSites.clear()
-        try { JSONObject(prefs.getString("cookie_sites", "{}")).let { j -> j.keys().forEach { k -> cookieSites[k] = j.getBoolean(k) } } } catch (_: Exception) {}
+        try { JSONObject(prefs.getString("cookie_sites", "{}")).let { j -> j.keys().forEach { k -> cookieSites.saved[k] = j.getBoolean(k) } } } catch (_: Exception) {}
         cookieGlobal = if (prefs.contains("cookie_global")) prefs.getBoolean("cookie_global", false) else null
         onChanged?.invoke()
     }
@@ -51,27 +54,31 @@ class SiteShields(private val context: Context) {
 
     init { load("") }
 
-    fun modeFor(host: String): ShieldsMode = modes[host.lowercase()] ?: defaultMode
+    fun modeFor(host: String, private: Boolean = false): ShieldsMode = modes.get(host.lowercase(), private) ?: defaultMode
 
     /** Forget everything in the currently loaded profile scope (used for the guest session). */
     fun clearAll() { modes.clear(); def = ShieldsMode.STANDARD; cookieSites.clear(); cookieGlobal = null; prefs.edit().clear().apply() }
 
     /** Drops the per-site modes and cookie-banner switches of the hosts [gone] answers true for. */
     fun forget(gone: (String) -> Boolean) {
-        modes.keys.filter(gone).toList().forEach { setMode(it, defaultMode) }
-        val switched = cookieSites.keys.filter(gone)
+        val moded = modes.hosts().filter(gone)
+        if (moded.isNotEmpty()) { moded.forEach { modes.remove(it) }; saveModes(); onChanged?.invoke() }
+        val switched = cookieSites.hosts().filter(gone)
         if (switched.isEmpty()) return
         switched.forEach { cookieSites.remove(it) }
-        val j = JSONObject(); cookieSites.forEach { (k, v) -> j.put(k, v) }
+        val j = JSONObject(); cookieSites.saved.forEach { (k, v) -> j.put(k, v) }
         prefs.edit().putString("cookie_sites", j.toString()).apply()
     }
 
-    fun setMode(host: String, mode: ShieldsMode) {
-        val h = host.lowercase()
-        if (mode == defaultMode) modes.remove(h) else modes[h] = mode
-        val j = JSONObject(); modes.forEach { (k, v) -> j.put(k, v.name) }
-        prefs.edit().putString("sites", j.toString()).apply()
+    fun setMode(host: String, mode: ShieldsMode, private: Boolean = false) {
+        modes.set(host.lowercase(), mode, defaultMode, private)
+        if (!private) saveModes()
         onChanged?.invoke()
+    }
+
+    private fun saveModes() {
+        val j = JSONObject(); modes.saved.forEach { (k, v) -> j.put(k, v.name) }
+        prefs.edit().putString("sites", j.toString()).apply()
     }
 
     /** The global cookie-banner switch as shown in Settings: the stored choice, else what the default level gives. */
@@ -84,19 +91,22 @@ class SiteShields(private val context: Context) {
         }
 
     /** Whether cookie banners are hidden on [host] while Shields are at [mode]. [protectedHost]: sign-in, payment or meeting page. */
-    fun hidesCookieBanners(host: String, mode: ShieldsMode = modeFor(host), protectedHost: Boolean = false): Boolean =
-        CookieBanners.hides(mode != ShieldsMode.OFF, mode.strictLike, cookieGlobal, cookieSites[host.lowercase()], protectedHost)
+    fun hidesCookieBanners(host: String, mode: ShieldsMode? = null, protectedHost: Boolean = false, private: Boolean = false): Boolean {
+        val m = mode ?: modeFor(host, private)
+        return CookieBanners.hides(m != ShieldsMode.OFF, m.strictLike, cookieGlobal, cookieSites.get(host.lowercase(), private), protectedHost)
+    }
 
     /** The per-site switch. */
-    fun setCookieBanners(host: String, hide: Boolean) {
+    fun setCookieBanners(host: String, hide: Boolean, private: Boolean = false) {
         val h = host.lowercase()
-        val own = CookieBanners.override(hide, cookieGlobal ?: modeFor(h).strictLike)
-        if (own == null) cookieSites.remove(h) else cookieSites[h] = own
-        val j = JSONObject(); cookieSites.forEach { (k, v) -> j.put(k, v) }
-        prefs.edit().putString("cookie_sites", j.toString()).apply()
+        cookieSites.set(h, hide, cookieGlobal ?: modeFor(h, private).strictLike, private)
+        if (!private) {
+            val j = JSONObject(); cookieSites.saved.forEach { (k, v) -> j.put(k, v) }
+            prefs.edit().putString("cookie_sites", j.toString()).apply()
+        }
         onChanged?.invoke()
     }
 
     /** True when the cookie lists are worth downloading and compiling for this profile. */
-    fun usesCookieBanners(): Boolean = CookieBanners.wanted(def.strictLike, cookieGlobal, cookieSites.values, modes.values.any { it.strictLike })
+    fun usesCookieBanners(): Boolean = CookieBanners.wanted(def.strictLike, cookieGlobal, cookieSites.values(), modes.values().any { it.strictLike })
 }

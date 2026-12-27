@@ -90,6 +90,10 @@ class ProfileSession(
     /** Bookmarks changed on this device: one sync a few seconds after the last change. */
     private fun localChange() { signals.ui.removeCallbacks(changeSync); signals.ui.postDelayed(changeSync, io.github.mackweb.browser.engine.AutoSyncPolicy.DEBOUNCE_MS) }
 
+    /** Another profile's tabs were brought back; a profile was deleted or signed out. Set by the composition root. */
+    var onSwitched: () -> Unit = {}
+    var onRemoved: (String) -> Unit = {}
+
     /** Answers kept in memory for the last profile (camera, microphone) must not carry over. */
     var onProfileLeft: () -> Unit = {}
 
@@ -138,6 +142,7 @@ class ProfileSession(
         restoreTabs(); if (model.tabs.isEmpty()) tabsCtl.openTab(null)
         listener.profileChanged(); listener.refreshSettings()
         toast("Profile: ${profiles.active.name}")
+        onSwitched()
         autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN)
     }
 
@@ -224,6 +229,7 @@ class ProfileSession(
     fun signOutProfile(id: String) {
         engine.releaseWarm()
         auth?.signOut(id) ?: profiles.clearAccount(id, "user signed out")
+        onRemoved(id) // tab sync belongs to the account that signed out
         WebProvider.entries.forEach { accounts.disconnect(id, it) }
         listener.profileChanged(); listener.refreshSettings()
     }
@@ -302,6 +308,7 @@ class ProfileSession(
                 newTabData?.forget(id)
                 CloseCleaner(prefs, profiles).forget(id)
                 forgetPrivate(id)
+                onRemoved(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
             }

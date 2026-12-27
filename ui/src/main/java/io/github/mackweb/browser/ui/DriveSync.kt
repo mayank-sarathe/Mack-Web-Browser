@@ -33,7 +33,7 @@ internal interface SyncRemote {
  * The sync files in the app's private Drive folder (`appDataFolder`, scope drive.appdata). Only this app can see it; it does not appear in
  * the user's Drive and cannot touch any other Drive file. Nothing goes to any server of ours.
  */
-internal class DriveAppDataRemote : SyncRemote {
+internal class DriveAppDataRemote : SyncRemote, DeviceRemote {
     private fun open(url: String, token: String, method: String = "GET"): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = if (method == "PATCH") "POST" else method
@@ -68,6 +68,23 @@ internal class DriveAppDataRemote : SyncRemote {
         val c = open("$UPLOAD/files?uploadType=multipart", token, "POST").apply { doOutput = true; setRequestProperty("Content-Type", "multipart/related; boundary=$BOUNDARY") }
         c.outputStream.use { it.write(payload.toByteArray()) }; c.body()
     }
+
+    override fun list(token: String): List<DriveFile> {
+        val out = ArrayList<DriveFile>(); var page = ""
+        do {
+            val o = JSONObject(open("$API/files?spaces=appDataFolder&orderBy=createdTime&pageSize=100&fields=nextPageToken,files(id,name)$page", token).body())
+            val files = o.optJSONArray("files")
+            for (i in 0 until (files?.length() ?: 0)) files!!.getJSONObject(i).let { out += DriveFile(it.optString("id"), it.optString("name")) }
+            page = o.optString("nextPageToken").let { if (it.isEmpty()) "" else "&pageToken=" + URLEncoder.encode(it, "UTF-8") }
+        } while (page.isNotEmpty() && out.size < 1000)
+        return out
+    }
+
+    override fun read(token: String, id: String): String = open("$API/files/$id?alt=media", token).body()
+
+    override fun write(token: String, name: String, data: String) = upload(token, name, data)
+
+    override fun delete(token: String, id: String) { open("$API/files/$id", token, "DELETE").body() }
 
     private companion object {
         const val API = "https://www.googleapis.com/drive/v3"
@@ -159,14 +176,14 @@ class DriveSync(private val activity: () -> Activity?) {
         }
     }
 
-    private fun explain(e: Throwable): String = when {
+    internal fun explain(e: Throwable): String = when {
         e is SyncException && e.code == 401 -> "Google rejected the sign-in. Sign in again and retry"
         e is SyncException && e.code == 403 -> "Google Drive refused access (is the Drive API enabled for this app's Google project?)"
         e is SyncException -> "Google Drive error ${e.code}"
         else -> "Could not reach Google Drive"
     }
 
-    private fun authorize(act: ComponentActivity, email: String, interactive: Boolean, got: (String?, String) -> Unit) {
+    internal fun authorize(act: ComponentActivity, email: String, interactive: Boolean, got: (String?, String) -> Unit) {
         val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).setAccount(Account(email, "com.google")).build()
         val client = Identity.getAuthorizationClient(act)
         client.authorize(request).addOnSuccessListener { r ->

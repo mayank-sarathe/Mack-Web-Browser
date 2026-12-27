@@ -38,7 +38,7 @@ To know roughly how many people use Mack, the app fetches tiny files from one re
 
 Browsing history, bookmarks, tabs, downloads, site permissions, settings,
 profiles and cookies are stored only on your device, inside the app's private
-storage. None of it is uploaded to the developer.
+storage. None of it is uploaded to the developer; the optional Google Drive syncs described below send some of it to your own Drive.
 If you choose "Always allow HTTP" for a site on the warning page, that site's host name is kept with the profile's site settings, on
 your device. "Continue once" is kept in memory for that tab only. Over plain HTTP, others on the network can read or change what you
 send and receive.
@@ -149,8 +149,26 @@ devices running this app can merge them: `mackdex-sync-v1.json` holds your bookm
 a flat list of at most 300 bookmarks, which older versions can read; `mack-sync-v2.json` holds all of them plus your bookmark folder
 names and which folder each bookmark is in. That folder is hidden from your
 normal Drive view, only this app can read it, and the app cannot see any other file in your Drive. Nothing is sent to the developer or
-any third party. Passwords, history, cookies and downloads are never synced. You can revoke the permission in your Google Account
+any third party. This bookmark sync never includes passwords, history, cookies or downloads. You can revoke the permission in your Google Account
 (Security → Third-party access), which also lets you delete the app's hidden Drive data.
+
+## Tabs on your other devices (optional, off until you set it up)
+
+If you press **Set up** under **Tabs on your other devices** (Settings → Profiles) on a profile signed in with Google, you choose a
+passphrase, and Mack keeps more files in the same hidden `appDataFolder` of your own Google Drive, reached at `www.googleapis.com`
+with the same `drive.appdata` permission: `mack-key.json` (a random salt and a value that checks your passphrase) and one
+`mack-dev-<random id>.json` per device. Each device file is encrypted on the device (AES-256-GCM, key from your passphrase with
+PBKDF2-HMAC-SHA256) and holds: the name you gave the device (at first its model name), the titles and addresses of its open tabs,
+tabs you sent from it to another device (dropped after 7 days), and, **only if you switch Include history on**, the titles, addresses
+and times of its last 500 history entries. Addresses are kept whole, including anything a site puts after the `?`; a user name or
+password written before the host name is removed. **Never included:** private tabs, guest sessions, saved passwords and cookies.
+Google can see the files' names, sizes and times, not what is in them. Nothing is sent to the developer.
+
+The files are updated when you open or leave Mack and when you send a tab; clearing history or closing tabs reaches Drive at the next
+such update. The passphrase is never stored or uploaded; the device keeps the key made from it, encrypted by the Android Keystore.
+A forgotten passphrase cannot be recovered. **Turn off** deletes this device's file, **Remove** another device's file (it returns if
+sync is still on there) and **Delete all** every file of this feature. Signing the profile out turns the feature off on this device
+but leaves its last upload in Drive.
 
 ## Screen sharing (optional, asked every time)
 

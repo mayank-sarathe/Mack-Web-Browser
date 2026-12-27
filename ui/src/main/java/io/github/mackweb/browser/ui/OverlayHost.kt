@@ -306,6 +306,8 @@ class OverlayHost(
     /** "Lock private tabs", set by the composition root: the task manager hides what it locks. */
     var privateLock: PrivateTabLock? = null
     var pdf: PdfViewerHost? = null
+    /** Set by the composition root. */
+    var deviceSync: DeviceSync? = null
     /** Set by the shell: opens the private area (Settings has only a button for it). */
     var openPrivateTabs: (() -> Unit)? = null
     /** Set by the shell: true while the phone (Touch) chrome is applied. */
@@ -469,6 +471,7 @@ class OverlayHost(
         override var autoSync: Boolean get() = session.autoSync; set(v) { session.autoSync = v }
         override fun syncBookmarks(done: (String) -> Unit) = session.syncBookmarks(done)
         override fun browseAsGuest() { session.browseAsGuest() }
+        override fun deviceSyncView() = this@OverlayHost.deviceSync?.settingsView()
         override fun openDownloads() { router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }
         override fun openAutofillSettings() {
             try { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }

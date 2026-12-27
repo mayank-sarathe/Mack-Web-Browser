@@ -100,6 +100,8 @@ class BrowserComponent(
         engine.pageScripts = io.github.mackweb.browser.userscripts.ScriptHost(scripts)
         scripts.onChanged = { signals.ui.post { engine.refreshPageScripts() } }
     }
+    /** Tabs on the user's other devices, off until set up in Settings. */
+    val deviceSync = DeviceSync(context, theme, profileSession, model, tabs, signals) { share.isLive }
 
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals, theme)
@@ -187,6 +189,7 @@ class BrowserComponent(
     )
     val sidebar: Sidebar = Sidebar(context, theme, listOf(
         MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts, scriptInstaller),
+        DevicesPanel(panelEnv, { deviceSync }) { overlays.openSettings(SettingsPage.Section.PROFILES) },
     )).also { sidebarRef = it }
 
     // ---- the browser's own pages, shown in real tabs ----
@@ -290,6 +293,11 @@ class BrowserComponent(
         SavePageAction(model, profiles, signals, ::savedPageStore) { internal.open(io.github.mackweb.browser.engine.InternalPage.SAVED) })
     val voiceSearch = VoiceSearchStart(host, model, search, signals)
     val qrScanner = QrScanner(context, theme, host, model, tabs, signals, { model.tabs.any(share::inCall) }, privateLock::hidesPage)
+    init {
+        overlays.deviceSync = deviceSync; pageEntry.moreRows = deviceSync::pageRows
+        deviceSync.onChanged = { signals.renderPanel(); overlays.settings.refresh() }
+        profileSession.onSwitched = deviceSync::onOpen; profileSession.onRemoved = deviceSync::forget
+    }
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */

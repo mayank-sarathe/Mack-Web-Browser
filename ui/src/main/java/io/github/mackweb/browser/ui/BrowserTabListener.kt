@@ -38,6 +38,9 @@ class BrowserTabListener(
     override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackweb.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun allowsMeetingDesktop(tab: EngineTab, url: String) = policy.allowsMeetingDesktop(tab, url)
+    // A tab the lock holds may belong to another profile than the one whose list is loaded: it gets no exception.
+    override fun allowsHttp(tab: EngineTab, host: String) = !heldByLock(tab) && policy.allowsHttp(host)
+    override fun onAllowHttpAlways(tab: EngineTab, host: String) { if (!tab.isPrivate) policy.allowHttpAlways(host) }
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
     // A private tab leaves nothing on disk, so its site icon is not saved (the strip still shows it from the live tab).
     override fun onFaviconChanged(tab: EngineTab) { if (!tab.isPrivate) favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }
@@ -128,7 +131,7 @@ class BrowserTabListener(
         if (myBridge?.handle(tab, message) == true) return
         if (newTab.handle(tab, message)) return
         when {
-            message.startsWith("open:") -> tab.loadUrl(UrlPolicy.resolveInput(message.removePrefix("open:"), search.default, search.all()))
+            message.startsWith("open:") -> message.removePrefix("open:").let { typed -> tab.loadUrl(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(typed, UrlPolicy.resolveInput(typed, search.default, search.all()))) }
             message == "engine" -> omnibox.showEnginePicker(pages)
             message == "paste" -> {
                 val text = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip

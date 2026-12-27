@@ -47,6 +47,8 @@ import java.net.URI
 
 private const val TAG = "MackDexTab"
 private const val DOWNGRADE_SCHEME = "mdxhttp"
+private const val ALWAYS_SCHEME = "mdxhttpalways"
+private const val BACK_SCHEME = "mdxback"
 private const val HOME_BASE = "https://browser.mackdex.invalid/home"
 /** The bundled Material You start page is served by [WebViewAssetLoader] from the app's assets, never from `file://`. */
 private const val MY_HOME_PREFIX = "https://appassets.androidplatform.net/assets/material-you/"
@@ -66,6 +68,7 @@ internal class WebViewTab(
     /** A pre-built, profile-bound WebView from the warm slot, or null. */
     warm: WebView? = null,
     private val dataSaver: () -> Boolean = { false },
+    private val gpcEverywhere: Boolean = false,
 ) : EngineTab {
     var webView = warm ?: ShareAwareWebView(ctx)
         private set
@@ -87,6 +90,10 @@ internal class WebViewTab(
     private var errorUrl: String? = null
     private var issue: SecurityIssue? = null
     private var downgradeOffer: String? = null
+    private val httpsOnly = io.github.mackweb.browser.engine.HttpsOnlyTab()
+    private val alwaysHttp: (String) -> Boolean = { listener.allowsHttp(this, it) }
+    /** True when the profile itself puts Sec-GPC on every request. */
+    private var profileAddsGpc = false
     private var lastUpgradeFrom = ""
     private var lastUpgradeTo = ""
     private val replyProxies = HashMap<String, JavaScriptReplyProxy>()
@@ -106,7 +113,7 @@ internal class WebViewTab(
     override fun tryHttp() {
         val u = issue?.httpUrl ?: return
         downgradeOffer = null
-        UrlPolicy.rememberHttpChoice(u)
+        httpsOnly.allowOnce(u)
         webView.loadUrl(u)
     }
     override fun revokeSslException() {
@@ -191,6 +198,7 @@ internal class WebViewTab(
 
     private fun setup() {
         Hardening.harden(webView, request.profile)
+        profileAddsGpc = Hardening.gpcOnProfile(webView, gpcEverywhere)
         sentDesktop = desktopMode; uaOverridden = false // a new WebView has no device-mode user agent
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa)
         webView.settings.textZoom = request.zoomPercent
@@ -295,11 +303,14 @@ internal class WebViewTab(
         try { replyProxies[bridge]?.postMessage(bytes) } catch (e: Exception) { Log.w(TAG, "postToPage(bytes) failed: ${e.message}") }
     }
 
+    /** `Sec-GPC` for a load Mack starts itself: left out when the profile already adds it to every request, so it is never sent twice. */
+    private fun gpcHeader(): Map<String, String> = if (profileAddsGpc) emptyMap() else mapOf("Sec-GPC" to "1")
+
     override fun loadUrl(url: String) {
         if (!UrlPolicy.isNavigable(url)) return
         val target = upgrade(filter.rewriteNavigation(io.github.mackweb.browser.engine.MeetingSites.unwrap(url)))
         applyUserAgentFor(target)
-        webView.loadUrl(target, mapOf("Sec-GPC" to "1") + io.github.mackweb.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
+        webView.loadUrl(target, gpcHeader() + io.github.mackweb.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
     }
 
     /** A tapped link re-issued with Save-Data. The Referer is kept the way the browser would send it: whole URL within a site, only the origin across sites. */
@@ -313,7 +324,7 @@ internal class WebViewTab(
             origin(from) == origin(target) -> from.substringBefore('#')
             else -> origin(from)?.plus("/")
         }
-        val h = mutableMapOf("Sec-GPC" to "1")
+        val h = gpcHeader().toMutableMap()
         h.putAll(io.github.mackweb.browser.engine.DataSaver.headers(true))
         if (ref != null) h["Referer"] = ref
         webView.loadUrl(upgrade(filter.rewriteNavigation(target)), h)
@@ -430,14 +441,42 @@ internal class WebViewTab(
     }
 
     private fun upgrade(url: String): String {
-        val https = UrlPolicy.upgradeToHttps(url)
+        val https = httpsOnly.upgrade(url, alwaysHttp)
         if (https != url) { lastUpgradeFrom = url; lastUpgradeTo = https; listener.onHttpsUpgrade(this, url, https) }
         return https
     }
 
+    /** The address a warning-page link names, only while that warning is still the page shown and it is the address that was offered. */
+    private fun offered(link: String, scheme: String): String? {
+        val wanted = try { java.net.URLDecoder.decode(link.substring(scheme.length + 1), "UTF-8") } catch (_: Exception) { return null }
+        return wanted.takeIf { errorUrl != null && it == downgradeOffer && UrlPolicy.isNavigable(it) }
+    }
+
     private fun openDowngrade(link: String) {
-        val wanted = try { java.net.URLDecoder.decode(link.substring(DOWNGRADE_SCHEME.length + 1), "UTF-8") } catch (_: Exception) { return }
-        if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; UrlPolicy.rememberHttpChoice(wanted); webView.loadUrl(wanted) }
+        val wanted = offered(link, DOWNGRADE_SCHEME) ?: return
+        downgradeOffer = null; httpsOnly.allowOnce(wanted); webView.loadUrl(wanted)
+    }
+
+    private fun allowAlways(link: String) {
+        val wanted = offered(link, ALWAYS_SCHEME) ?: return
+        val host = UrlPolicy.webHostOf(wanted)?.lowercase() ?: return
+        if (isPrivate) return
+        downgradeOffer = null; listener.onAllowHttpAlways(this, host); httpsOnly.allowOnce(wanted); webView.loadUrl(wanted)
+    }
+
+    /** "Go back" on a warning page; a tab with nowhere to go back to is closed. */
+    private fun leaveWarning() {
+        if (errorUrl == null) return
+        downgradeOffer = null
+        if (backSteps() > 0) goBack() else view.post { listener.onCloseRequested(this) }
+    }
+
+    /** A site that answers HTTPS by sending the browser back to HTTP would be upgraded again for ever: stop and ask. */
+    private fun showRedirectLoop(httpUrl: String) {
+        val https = UrlPolicy.upgradeToHttps(httpUrl)
+        lastUpgradeFrom = httpUrl; lastUpgradeTo = https
+        showErrorPage(https, "This connection is not secure", "This site sends HTTPS visitors back to plain HTTP. $HTTP_RISK")
+        listener.onLoadError(this, https, LoadError.TLS)
     }
 
     private var crashedUrl: String? = null
@@ -570,14 +609,13 @@ internal class WebViewTab(
 
     private fun showErrorPage(failingUrl: String?, heading: String, detail: String, offerHttp: String? = null) {
         downgradeOffer = null
+        val fromUpgrade = failingUrl != null && failingUrl.startsWith("https://", true) && failingUrl == lastUpgradeTo
+        downgradeOffer = if (fromUpgrade) lastUpgradeFrom else offerHttp
         var offer = ""
-        if (offerHttp != null) {
-            downgradeOffer = offerHttp
-            offer = """<p><a href="$DOWNGRADE_SCHEME:${esc(java.net.URLEncoder.encode(offerHttp, "UTF-8"))}">Try HTTP (not secure)</a></p>"""
-        }
-        if (failingUrl != null && failingUrl.startsWith("https://", true) && failingUrl == lastUpgradeTo) {
-            downgradeOffer = lastUpgradeFrom
-            offer = """<p><a href="$DOWNGRADE_SCHEME:${esc(java.net.URLEncoder.encode(lastUpgradeFrom, "UTF-8"))}">Open the http version (not secure)</a></p>"""
+        downgradeOffer?.let { http ->
+            val link = esc(java.net.URLEncoder.encode(http, "UTF-8"))
+            offer = """<p><a href="$BACK_SCHEME:">Go back</a></p><p><a href="$DOWNGRADE_SCHEME:$link">Continue once (not secure)</a></p>"""
+            if (!isPrivate) UrlPolicy.webHostOf(http)?.let { offer += """<p><a href="$ALWAYS_SCHEME:$link">Always allow HTTP on ${esc(it.lowercase())} (not secure)</a></p>""" }
         }
         val retry = if (failingUrl != null && UrlPolicy.isNavigable(failingUrl)) """<p><a href="${esc(failingUrl)}">Try again</a></p>""" else ""
         val html = """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -593,6 +631,8 @@ internal class WebViewTab(
             val target = request.url.toString()
             // "Try HTTP" exists only as a link the user taps on Mack's own error page: never from a frame, a script or a redirect.
             if (target.startsWith("$DOWNGRADE_SCHEME:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) openDowngrade(target); return true }
+            if (target.startsWith("$ALWAYS_SCHEME:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) allowAlways(target); return true }
+            if (target.startsWith("$BACK_SCHEME:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) leaveWarning(); return true }
             if (target.startsWith("${io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME}:", true)) { openExternal(target); return true }
             if (!UrlPolicy.isNavigable(target)) {
                 // Not a web address. file:, javascript:, content: ... are refused outright. A link another app handles (tel:, upi:, intent: ...)
@@ -603,7 +643,11 @@ internal class WebViewTab(
             }
             if (request.isForMainFrame) {
                 authPage = target // a redirect does not pass through shouldInterceptRequest
-                val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
+                val rewritten = filter.rewriteNavigation(target)
+                val clean = httpsOnly.upgrade(rewritten, alwaysHttp)
+                if (clean != rewritten && (request.isRedirect || !request.hasGesture()) && httpsOnly.isRedirectLoop(rewritten, android.os.SystemClock.uptimeMillis())) {
+                    view.stopLoading(); view.post { if (!destroyed) showRedirectLoop(rewritten) }; return true
+                }
                 if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { view.post { loadUrl(target) }; return true }
                 // Entering or leaving a meeting site from a link or redirect: switch the user agent first, then load it ourselves.
                 if (request.method == "GET") {
@@ -708,7 +752,9 @@ internal class WebViewTab(
                 listener.onLoadError(this@WebViewTab, failing, LoadError.TLS)
                 return
             }
-            showErrorPage(failing, "Can't reach this page", error.description?.toString().orEmpty())
+            if (failing == lastUpgradeTo && io.github.mackweb.browser.engine.HttpsOnly.isHttpsFailure(error.description?.toString()))
+                showErrorPage(failing, "This connection is not secure", "Mack could not open this site over HTTPS (${error.description}). $HTTP_RISK")
+            else showErrorPage(failing, "Can't reach this page", error.description?.toString().orEmpty())
             listener.onLoadError(this@WebViewTab, failing, LoadError.NETWORK)
         }
 
@@ -812,6 +858,7 @@ internal class WebViewTab(
  * (GPS/fused, fresh) unless the page set its own options. The values still come from the system untouched: full double precision.
  */
 private const val GEO_JS = "try{var g=navigator.geolocation;if(g){var gc=g.getCurrentPosition.bind(g),wp=g.watchPosition.bind(g);var fix=function(o){o=Object.assign({},o||{});o.enableHighAccuracy=true;if(o.maximumAge===undefined)o.maximumAge=0;if(!o.timeout)o.timeout=30000;return o};Object.defineProperty(g,'getCurrentPosition',{value:function(s,e,o){return gc(s,e,fix(o))},writable:true,configurable:true});Object.defineProperty(g,'watchPosition',{value:function(s,e,o){return wp(s,e,fix(o))},writable:true,configurable:true})}}catch(e){}"
+private const val HTTP_RISK = "Over HTTP, others on the network can read or change what you see and send."
 /** Document-start bootstrap for scriptlets (main frame only). The page-side object is read-only and returns public filter-list scripts. */
 private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.__mdxsh;if(!b)return;var c=b.s(location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f()}catch(_){}}}catch(e){}})();"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"

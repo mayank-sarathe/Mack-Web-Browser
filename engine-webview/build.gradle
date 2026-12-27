@@ -9,5 +9,5 @@ android {
 
 dependencies {
     api project(':engine')
-    implementation 'androidx.webkit:webkit:1.14.0'
+    implementation 'androidx.webkit:webkit:1.18.0'
 }

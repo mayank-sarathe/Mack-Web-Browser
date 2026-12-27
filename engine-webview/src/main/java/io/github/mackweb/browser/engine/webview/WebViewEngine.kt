@@ -102,6 +102,8 @@ class WebViewEngine(
     override var dataSaver: Boolean = false
         set(v) { field = v; liveTabs.toList().forEach { it.applyDataSaver(v) } }
 
+    override var gpcOnAllRequests: Boolean = false
+
     override fun releaseWarm() { warm.clear() }
 
     override fun onTrimMemory(level: Int) { warm.trim(level) }
@@ -109,7 +111,7 @@ class WebViewEngine(
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab {
         val t0 = System.nanoTime()
         val view = if (request.isPrivate) null else warm.take(request.profile)
-        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts, sslExceptions, view, { dataSaver }).also { liveTabs += it }
+        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, filter, bridges, earlyScripts, sslExceptions, view, { dataSaver }, gpcOnAllRequests).also { liveTabs += it }
         lastCreateMillis = (System.nanoTime() - t0) / 1_000_000; lastCreateWarm = view != null
         android.util.Log.i("MdxPerf", "createTab ${if (view != null) "warm" else "cold"} ${(System.nanoTime() - t0) / 1_000} us")
         if (!request.isPrivate) warmUp(request.profile)

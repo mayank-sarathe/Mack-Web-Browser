@@ -74,6 +74,10 @@ class SitePolicy(
     /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
     fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h).strictLike, shields.sites.ssoCookies)
 
+    /** The profile's "Always allow HTTP" list. */
+    fun allowsHttp(h: String) = sites.httpAllowed(h)
+    fun allowHttpAlways(h: String) { sites.allowHttp(h); toast("HTTP is allowed on $h. Undo in Settings, Permissions.") }
+
     /** A meeting site is asked for as a desktop site unless the user said "Off" for it. */
     fun allowsMeetingDesktop(tab: EngineTab, url: String): Boolean = hostOf(url)?.let { sites.desktop(it, tab.isPrivate) } != false
 

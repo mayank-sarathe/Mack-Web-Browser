@@ -94,6 +94,9 @@ class BrowserComponent(
         privateLock.sharingTab = { share.sharingTab }; privateLock.stopSharing = share::stop
     }
 
+    /** Tabs on the user's other devices, off until set up in Settings. */
+    val deviceSync = DeviceSync(context, theme, profileSession, model, tabs, signals) { share.isLive }
+
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals, theme)
     val mediaSaver = MediaSaver(context)
@@ -166,6 +169,7 @@ class BrowserComponent(
     )
     val sidebar: Sidebar = Sidebar(context, theme, listOf(
         MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts),
+        DevicesPanel(panelEnv, { deviceSync }) { overlays.openSettings(SettingsPage.Section.PROFILES) },
     )).also { sidebarRef = it }
 
     // ---- the browser's own pages, shown in real tabs ----
@@ -263,6 +267,11 @@ class BrowserComponent(
     val dlFlyout = DownloadsFlyout(context, theme, signals.ui, downloads, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { (rootView as? BrowserView)?.downloadsAnchor() },
         { overlays.router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
     val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage)
+    init {
+        overlays.deviceSync = deviceSync; pageEntry.moreRows = deviceSync::pageRows
+        deviceSync.onChanged = { signals.renderPanel(); overlays.settings.refresh() }
+        profileSession.onSwitched = deviceSync::onOpen; profileSession.onRemoved = deviceSync::forget
+    }
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */

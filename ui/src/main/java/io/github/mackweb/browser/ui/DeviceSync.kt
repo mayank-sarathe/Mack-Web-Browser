@@ -1,0 +1,370 @@
+package io.github.mackweb.browser.ui
+
+import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.activity.ComponentActivity
+import androidx.core.content.edit
+import io.github.mackweb.browser.engine.DevicePayload
+import io.github.mackweb.browser.engine.DeviceSyncCrypto
+import io.github.mackweb.browser.engine.DeviceSyncRules
+import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.OpenPage
+import io.github.mackweb.browser.engine.PrivateSession
+import io.github.mackweb.browser.engine.SentTab
+import io.github.mackweb.browser.engine.SyncPage
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.KeyStore
+import java.util.Base64
+import java.util.concurrent.Executors
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+
+/**
+ * Tabs on the user's other devices, for the active profile: its open tabs, tabs sent between devices and, only if switched on, its
+ * history, in files of the profile's own Google Drive app folder that are encrypted with a passphrase. Off until set up. Guests and
+ * private tabs take no part. All state is read and written on the main thread; Drive and the key derivation run on [io].
+ */
+class DeviceSync(
+    private val context: Context, private val theme: ChromeTheme, private val session: ProfileSession, private val model: TabsModel,
+    private val tabs: TabController, private val signals: UiSignals, private val sharing: () -> Boolean,
+) {
+    private val state = context.getSharedPreferences("device_sync", Context.MODE_PRIVATE)
+    private val drive = DriveSync { context as? Activity }
+    private val remote = DriveAppDataRemote()
+    private val main = Handler(Looper.getMainLooper())
+    private val profiles get() = session.profiles
+    private val kit get() = theme.kit
+
+    /** Draws the settings card and the panel again. */
+    var onChanged: () -> Unit = {}
+
+    private fun email() = profiles.active.account?.email?.takeIf { !profiles.isGuest && it.isNotBlank() }
+    /** A profile signed in with Google, not a guest. */
+    val available get() = email() != null
+    private fun k(name: String, id: String = profiles.activeId) = "$id.$name"
+    /** Set up for the active profile and the Google account it is signed in with now. */
+    val enabled get() = email().let { it != null && state.getString(k("email"), null) == it && state.contains(k("key")) }
+    val deviceName get() = state.getString(k("name"), "").orEmpty()
+    private val deviceId get() = state.getString(k("device"), "").orEmpty()
+    private var withHistory: Boolean
+        get() = state.getBoolean(k("history"), false)
+        set(v) { state.edit { putBoolean(k("history"), v) } }
+
+    /** The other devices as of the last sync of this run. Kept in memory only. */
+    private var found: Pair<String, List<DevicePayload>>? = null
+    val others: List<DevicePayload>? get() = found?.takeIf { enabled && it.first == profiles.activeId }?.second
+
+    fun status(): String {
+        val t = state.getLong(k("last"), 0L)
+        return if (t <= 0L) "Not synced yet" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
+    }
+
+    // ---- syncing ----
+
+    private var busy = false
+    private var again = false
+    private var againDeliver = false
+    private val waiting = ArrayList<(Boolean, String) -> Unit>()
+    private var lastAttempt = HashMap<String, Long>()
+    /** A file is being deleted: no sync may start, or go on to write, until that is done. */
+    private var closing = false
+
+    /** Mack came to the front, or the profile changed: at most once a minute. */
+    fun onOpen() {
+        if (!enabled || android.os.SystemClock.elapsedRealtime() - (lastAttempt[profiles.activeId] ?: -MIN_GAP_MS) < MIN_GAP_MS) return
+        run(deliver = true)
+    }
+
+    /** Mack is being left: the list of open tabs goes up, if it changed. */
+    fun onLeave() {
+        if (enabled && DeviceCodec.digest(payload()) != state.getString(k("digest"), "")) run(deliver = false)
+    }
+
+    fun syncNow(done: (Boolean, String) -> Unit) = run(deliver = true, interactive = true, done = done)
+
+    private fun outbox(id: String = profiles.activeId): List<SentTab> = DeviceSyncRules.outbox(
+        runCatching { DeviceCodec.outbox(JSONArray(state.getString(k("outbox", id), "[]"))) }.getOrDefault(emptyList()), System.currentTimeMillis())
+
+    private fun seen(id: String): Map<String, Long> = runCatching {
+        JSONObject(state.getString(k("seen", id), "{}").orEmpty()).let { o -> o.keys().asSequence().associateWith { o.getLong(it) } }
+    }.getOrDefault(emptyMap())
+
+    private fun payload() = DevicePayload(
+        deviceId, deviceName, System.currentTimeMillis(),
+        DeviceSyncRules.tabs(model.tabs.map { OpenPage(it.title, it.url, it.isPrivate) }),
+        outbox(),
+        if (withHistory) DeviceSyncRules.history(session.store.history().map { SyncPage(it.title, it.url, it.time) }) else null,
+    )
+
+    private fun run(deliver: Boolean, interactive: Boolean = false, done: (Boolean, String) -> Unit = { _, _ -> }) {
+        if (!enabled || closing) return done(false, "Tab sync is off")
+        if (busy) { again = true; againDeliver = againDeliver || deliver; waiting += done; return }
+        val act = window() ?: return done(false, "No window to ask Google for permission in")
+        val id = profiles.activeId
+        val account = email()!!
+        busy = true
+        lastAttempt[id] = android.os.SystemClock.elapsedRealtime()
+        val finish = { ok: Boolean, msg: String ->
+            busy = false
+            done(ok, msg)
+            onChanged()
+            if (again) {
+                val next = waiting.toList(); val d = againDeliver
+                again = false; againDeliver = false; waiting.clear()
+                run(d) { o, m -> next.forEach { it(o, m) } }
+            }
+        }
+        drive.authorize(act, account, interactive) { token, err ->
+            // Turned off, or another profile, while Google was answering: nothing is read or written.
+            if (token == null || !enabled || closing || profiles.activeId != id) { finish(false, err); return@authorize }
+            val mine = payload()
+            val key = unwrapKey(id)
+            val salt = runCatching { Base64.getDecoder().decode(state.getString(k("salt", id), "")) }.getOrNull()
+            if (key == null || salt == null) { forget(id); finish(false, "This device lost its sync key. Set up tab sync again."); return@authorize }
+            val digest = state.getString(k("digest", id), "").orEmpty()
+            val uploaded = state.getLong(k("uploaded", id), 0L)
+            io.execute {
+                val result = runCatching { DeviceRounds.sync(remote, token, salt, key, mine, digest, uploaded, mine.time) }
+                main.post {
+                    result.onSuccess { r ->
+                        when (r) {
+                            DeviceRounds.Result.Gone -> {
+                                // Not when it was set up again while this sync was on its way.
+                                if (state.getString(k("salt", id), null) != Base64.getEncoder().encodeToString(salt)) { finish(false, ""); return@onSuccess }
+                                forget(id)
+                                val m = "Tab sync was turned off: the synced data was deleted from another device"
+                                signals.toast(m); finish(false, m)
+                            }
+                            is DeviceRounds.Result.Done -> {
+                                if (!state.contains(k("key", id))) { finish(false, "Tab sync is off"); return@onSuccess }
+                                state.edit { putString(k("digest", id), r.digest); putLong(k("last", id), System.currentTimeMillis()); if (r.uploaded) putLong(k("uploaded", id), mine.time) }
+                                found = id to r.others
+                                if (deliver) receive(id, mine.id, r.others)
+                                finish(true, "Synced with your other devices")
+                            }
+                        }
+                    }.onFailure { finish(false, drive.explain(it)) }
+                }
+            }
+        }
+    }
+
+    /** Opens what was sent here, in the background. What cannot open now (tab limit, screen share, another profile) waits for the next sync. */
+    private fun receive(id: String, me: String, from: List<DevicePayload>) {
+        val window = window() ?: return
+        if (window.isDestroyed || profiles.activeId != id || profiles.isGuest || sharing()) return
+        val now = System.currentTimeMillis()
+        val seen = DeviceSyncRules.pruneSeen(seen(id), now).toMutableMap()
+        val opened = ArrayList<String>()
+        for ((device, sent) in DeviceSyncRules.incoming(from, me, seen, now)) {
+            val url = DeviceSyncRules.cleanUrl(sent.url) ?: continue
+            tabs.openTab(url, select = false) ?: break
+            seen[sent.id] = sent.time
+            opened += device.name
+        }
+        state.edit { putString(k("seen", id), JSONObject().also { o -> seen.forEach { (s, t) -> o.put(s, t) } }.toString()) }
+        if (opened.isNotEmpty()) signals.toast(if (opened.size == 1) "A tab from ${opened[0]} opened" else "${opened.size} tabs from your other devices opened")
+    }
+
+    // ---- send a tab ----
+
+    /** The menu row of a page: nothing for a private tab, a guest, a page that may not travel, or with tab sync off. */
+    fun pageRows(tab: EngineTab): List<PageMenuRow> {
+        if (tab.isPrivate || !enabled || DeviceSyncRules.cleanUrl(tab.url) == null) return emptyList()
+        val title = tab.title; val url = tab.url
+        return listOf(PageMenuRow("share", "Send to your devices", true) { chooseDevice(title, url) })
+    }
+
+    private fun chooseDevice(title: String, url: String) {
+        fun show(list: List<DevicePayload>) {
+            if (list.isEmpty()) { signals.toast("No other device yet. Set up tab sync on it with the same account and passphrase."); return }
+            StyledDialog.choices(context, kit, "Send to your devices", "It opens when that device next opens Mack. Waits up to 7 days.",
+                buttons = list.map { d -> StyledDialog.Btn(d.name) { send(d, title, url) } } + StyledDialog.Btn("Cancel"))
+        }
+        others?.takeIf { it.isNotEmpty() }?.let { show(it); return }
+        signals.toast("Looking for your devices\u2026")
+        syncNow { ok, msg -> if (ok) show(others.orEmpty()) else signals.toast(msg) }
+    }
+
+    private fun send(to: DevicePayload, title: String, url: String) {
+        if (!enabled) return
+        val box = DeviceSyncRules.send(outbox(), to.id, title, url, System.currentTimeMillis()) ?: return
+        state.edit { putString(k("outbox"), DeviceCodec.outbox(box).toString()) }
+        syncNow { ok, _ -> signals.toast(if (ok) "Sent to ${to.name}" else "Not sent yet. It goes with the next sync.") }
+    }
+
+    // ---- set up, turn off, delete ----
+
+    /** Android's own consent, then [use] the token on [io] and hand the answer back on the main thread. */
+    private fun <T> withDrive(use: (String) -> T, got: (Result<T>) -> Unit) {
+        val act = window(); val account = email()
+        if (act == null || account == null) { signals.toast("Sign in with Google on this profile first"); got(Result.failure(IllegalStateException("not signed in"))); return }
+        drive.authorize(act, account, true) { token, err ->
+            if (token == null) { signals.toast(err); got(Result.failure(IllegalStateException(err))); return@authorize }
+            io.execute { val r = runCatching { use(token) }; main.post { r.onFailure { signals.toast(drive.explain(it)) }; got(r) } }
+        }
+    }
+
+    fun setUp() {
+        signals.toast("Looking in your Google Drive\u2026")
+        withDrive({ DeviceRounds.keyFile(remote, it) }) { r -> r.onSuccess { askPassphrase(it) } }
+    }
+
+    private fun secretField(hint: String) = StyledDialog.field(context, kit, hint).apply {
+        inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+    }
+
+    private fun askPassphrase(existing: DeviceSyncCrypto.KeyFile?) {
+        val id = profiles.activeId; val account = email() ?: return
+        val body = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        fun add(v: android.view.View) = body.addView(v, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(8) })
+        val name = StyledDialog.field(context, kit, "Name of this device", android.os.Build.MODEL.orEmpty())
+        val first = secretField(if (existing == null) "New passphrase (${DeviceSyncCrypto.MIN_PASSPHRASE} characters or more)" else "Your sync passphrase")
+        val second = if (existing == null) secretField("The passphrase again") else null
+        add(name); add(first); second?.let { add(it) }
+        val error = kit.text("", 12.5f, kit.danger); add(error)
+        var dialog: android.app.Dialog? = null
+        if (existing != null) add(kit.smallButton("Forgot it? Delete all synced data", danger = true) { dialog?.dismiss(); confirmDeleteAll() })
+        var working = false
+        dialog = StyledDialog.show(context, kit, if (existing == null) "Create a sync passphrase" else "Enter your sync passphrase",
+            "Your tabs are encrypted with it before they go to your Google Drive. A forgotten passphrase cannot be recovered.",
+            content = android.widget.ScrollView(context).apply { addView(body) }, positive = "Turn on", autoClose = false) {
+            if (working) return@show
+            val pass = CharArray(first.text.length).also { first.text.getChars(0, it.size, it, 0) }
+            error.text = when {
+                existing == null && pass.size < DeviceSyncCrypto.MIN_PASSPHRASE -> "Use at least ${DeviceSyncCrypto.MIN_PASSPHRASE} characters."
+                second != null && second.text.toString() != first.text.toString() -> "The two passphrases are not the same."
+                pass.isEmpty() -> "Enter the passphrase."
+                else -> ""
+            }
+            if (error.text.isNotEmpty()) { pass.fill('\u0000'); return@show }
+            working = true
+            error.setTextColor(kit.mute); error.text = "Working\u2026"
+            fun fail(m: String) { working = false; error.setTextColor(kit.danger); error.text = m }
+            val device = DeviceSyncRules.cleanName(name.text.toString(), android.os.Build.MODEL.orEmpty().ifBlank { "Android" })
+            withDrive({ token ->
+                try {
+                    if (existing != null) DeviceSyncCrypto.unlock(pass, existing)?.let { existing.salt to it }
+                    else DeviceSyncCrypto.create(pass).let { (file, key) -> if (DeviceRounds.create(remote, token, file)) file.salt to key else null }
+                } finally { pass.fill('\u0000') }
+            }) { r ->
+                val made = r.getOrNull()
+                when {
+                    r.isFailure -> fail("Could not reach Google Drive.")
+                    made == null -> fail(if (existing != null) "Wrong passphrase." else "Another device set up sync just now. Close this and try again.")
+                    !save(id, account, device, made.first, made.second) -> fail("Android could not keep the key on this device.")
+                    else -> {
+                        dialog?.dismiss(); onChanged()
+                        if (profiles.activeId == id) syncNow { _, msg -> signals.toast(msg) }
+                    }
+                }
+            }
+        }
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    private fun save(id: String, account: String, name: String, salt: ByteArray, key: ByteArray): Boolean {
+        val wrapped = runCatching { PrivateSession.seal(key, deviceKey()) }.getOrNull() ?: return false
+        forget(id)
+        state.edit {
+            putString(k("email", id), account); putString(k("device", id), DeviceSyncRules.randomId()); putString(k("name", id), name)
+            putString(k("salt", id), Base64.getEncoder().encodeToString(salt)); putString(k("key", id), Base64.getEncoder().encodeToString(wrapped))
+        }
+        return true
+    }
+
+    private fun unwrapKey(id: String): ByteArray? = runCatching { PrivateSession.open(Base64.getDecoder().decode(state.getString(k("key", id), "")), deviceKey()) }.getOrNull()
+
+    /** Drops everything this device keeps for profile [id]. Nothing in Drive is touched. */
+    fun forget(id: String) {
+        state.edit { state.all.keys.filter { it.startsWith("$id.") }.forEach { remove(it) } }
+        if (found?.first == id) found = null
+        lastAttempt.remove(id)
+    }
+
+    fun rename() = kit.prompt("Name of this device", deviceName) { n ->
+        if (!enabled) return@prompt
+        state.edit { putString(k("name"), DeviceSyncRules.cleanName(n, deviceName)) }
+        onChanged(); run(deliver = true)
+    }
+
+    fun setHistory(on: Boolean) {
+        if (!enabled) return
+        withHistory = on
+        run(deliver = true, interactive = true) { ok, msg -> if (!ok) signals.toast(msg) } // off takes it out of Drive at once
+    }
+
+    fun confirmTurnOff() {
+        val id = profiles.activeId; val device = deviceId
+        StyledDialog.show(context, kit, "Turn off tab sync?", "This device's file is deleted from your Google Drive. Your other devices keep syncing.", positive = "Turn off") {
+            closing = true
+            withDrive({ DeviceRounds.removeDevice(remote, it, device) }) { r ->
+                closing = false
+                if (r.isSuccess) { forget(id); onChanged() }
+                else StyledDialog.show(context, kit, "Turn off anyway?", "Drive could not be reached, so this device's last upload stays there, encrypted, until you remove it.", positive = "Turn off") { forget(id); onChanged() }
+            }
+        }
+    }
+
+    fun confirmDeleteAll() {
+        val id = profiles.activeId
+        StyledDialog.show(context, kit, "Delete all synced data?", "Every device's tabs and history are deleted from your Google Drive, and tab sync turns off on all of them. Bookmarks are not affected.", positive = "Delete", danger = true) {
+            closing = true
+            withDrive({ DeviceRounds.deleteAll(remote, it) }) { r -> closing = false; if (r.isSuccess) { forget(id); onChanged(); signals.toast("Synced data deleted") } }
+        }
+    }
+
+    fun confirmRemove(device: DevicePayload) {
+        StyledDialog.show(context, kit, "Remove ${device.name}?", "Its file is deleted from your Google Drive. If tab sync is still on there, it comes back at its next sync: turn it off on that device, or delete all synced data and start again with a new passphrase.", positive = "Remove", danger = true) {
+            withDrive({ DeviceRounds.removeDevice(remote, it, device.id) }) { r ->
+                if (r.isSuccess) { found = found?.let { (p, l) -> p to l.filter { it.id != device.id } }; onChanged() }
+            }
+        }
+    }
+
+    // ---- the settings card ----
+
+    /** The rows under the profile in Settings; null where tab sync is not offered. */
+    fun settingsView(): android.view.View? {
+        if (!available) return null
+        val box = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
+        if (!enabled) {
+            box.addView(kit.row(kit.icon("device", kit.mute), "Tabs on your other devices", "Off. Encrypted with a passphrase, in your own Google Drive.", kit.smallButton("Set up") { setUp() }))
+            return box
+        }
+        box.addView(kit.row(kit.icon("device", kit.ink), "Tab sync: $deviceName", status(), kit.smallButton("Sync now", primary = true) { syncNow { _, m -> signals.toast(m) } }))
+        box.addView(kit.toggleRow("Include history", "The last ${DeviceSyncRules.MAX_HISTORY} pages of this device, encrypted. Off takes them out of Drive.", withHistory, { setHistory(it) }, kit.icon("history", kit.mute)))
+        box.addView(kit.text("A sent tab arrives when the other device next opens Mack. A forgotten passphrase cannot be recovered. Private tabs are never included.", 12f, kit.mute).apply { setPadding(kit.dp(48), 0, kit.dp(14), kit.dp(4)) })
+        val acts = android.widget.LinearLayout(context).apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(8)) }
+        fun act(v: android.view.View) = acts.addView(v, android.widget.LinearLayout.LayoutParams(-2, kit.dp(34)).apply { marginEnd = kit.dp(6) })
+        act(kit.smallButton("Rename") { rename() })
+        act(kit.smallButton("Turn off") { confirmTurnOff() })
+        act(kit.smallButton("Delete all", danger = true) { confirmDeleteAll() })
+        box.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(acts) })
+        return box
+    }
+
+    private fun window() = (context as? ComponentActivity ?: GoogleProfileAuth.activityOf(context) as? ComponentActivity)?.takeUnless { it.isFinishing || it.isDestroyed }
+
+    private fun deviceKey(): SecretKey {
+        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
+            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
+        }.generateKey()
+    }
+
+    private companion object {
+        const val MIN_GAP_MS = 60_000L
+        const val KEYSTORE = "AndroidKeyStore"
+        const val ALIAS = "mack_device_sync"
+        /** One thread for every window: a delete can never overtake the upload before it. */
+        val io = Executors.newSingleThreadExecutor { Thread(it, "mack-tab-sync").apply { isDaemon = true } }
+    }
+}

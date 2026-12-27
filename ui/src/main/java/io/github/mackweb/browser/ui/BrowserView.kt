@@ -310,6 +310,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.reader.stopSpeech()
         model.current?.onPause()
         c.pageEntry.dismiss() // a QR code must not be left above the lock screen
+        c.deviceSync.onLeave()
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
         c.engine.flushCookies(); sessionSaver.flush()
@@ -341,6 +342,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val link = openedByLink; openedByLink = false
         post { overlays.offerDefaultBrowser(link) } // the app may stay in memory for days: coming back to it is an open too
         post { c.profileSession.autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }
+        post { c.deviceSync.onOpen() }
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.takeUnless { c.privateLock.hidesPage(it) }?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 

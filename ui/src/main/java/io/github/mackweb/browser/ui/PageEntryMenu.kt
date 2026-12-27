@@ -25,6 +25,8 @@ class PageEntryMenu(
     private fun dp(v: Int) = context.dpPx(v)
     private val shortcuts = HomeShortcut(context, theme, favicons, signals)
     private var open: Dialog? = null
+    /** Rows other features add for the web page in front. */
+    var moreRows: (EngineTab) -> List<PageMenuRow> = { emptyList() }
 
     /** Empty when the page in front is not a web page, or is a private tab behind the lock. */
     fun rows(): List<PageMenuRow> {
@@ -36,7 +38,7 @@ class PageEntryMenu(
         return listOf(
             PageMenuRow("qr", "Show QR for this page", true) { showQr(url, private) },
             PageMenuRow("home", "Add to Home screen", PageEntryPoints.canAddToHome(url, false, private, profiles.isGuest)) { dismiss(); open = shortcuts.ask(title, url) },
-        )
+        ) + moreRows(tab)
     }
 
     /** Called when Mack is left or locked: a dialog is a window of its own and would stay above the lock screen. */

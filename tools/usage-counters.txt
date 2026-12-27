@@ -1,0 +1,26 @@
+# Every usage counter except the version ones: one tiny file each on the prerelease "usage-counters".
+# The app's names are checked against this list by UsageAssetsTest. The version files come from app/build.gradle and server/versions.txt.
+daily
+weekly
+monthly
+first
+android-11-12
+android-13-14
+android-15-up
+device-phone
+device-tablet
+layout-auto
+layout-bar_dock
+layout-centered
+layout-classic
+layout-shelf
+shields-standard
+shields-strict
+shields-maximum
+shields-off
+private_lock-on
+private_lock-off
+drive_sync-on
+drive_sync-off
+sponsorblock-on
+sponsorblock-off

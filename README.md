@@ -225,6 +225,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
+- **Bookmark folders**: up to 2000 bookmarks in 200 folders, eight levels deep. HTML import and export keep the folders (the file's bookmarks bar folder becomes Mack's top level). Devices still on 2.0.10 keep syncing the flat list: they show no folders and at most 300 bookmarks, newest first.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
 - Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
 - Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
@@ -368,7 +369,7 @@ Mack tells you what it cannot do instead of hiding it.
 - **Global Privacy Control** is sent on page loads (the main request), not on every sub-request.
 - **Ads.** YouTube ad blocking was checked on YouTube's desktop site for ads that play before a video; ads in the middle of a video, on other sites' players, and YouTube's future changes are not guaranteed. Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
 - **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.
-- **Not built yet:** bookmark folders, a download-link sniffer, Android TV support and automated UI tests.
+- **Not built yet:** a download-link sniffer, Android TV support and automated UI tests.
 - **Tested on** a Redmi Pad Pro 5G (Android 16, HyperOS 3) and at mocked phone sizes. A real phone, 1080p screens and other brands are not verified. If you try it, please tell us on [Discord](https://discord.gg/8YBNjNqHh2) or in an [issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new).
 
 ---

@@ -58,8 +58,10 @@ including the Limited Use requirements.
 ## Syncing with Google Drive (optional, off until you press it)
 
 If you press **Sync now** (Settings → Profiles) on a profile signed in with Google, the app asks Google for the `drive.appdata`
-permission. It uses it to keep one small file with your bookmarks and New Tab shortcuts (titles and addresses) in the app's private
-`appDataFolder` in **your own** Google Drive, so your other devices running this app can merge them. That folder is hidden from your
+permission. It uses it to keep two small files in the app's private `appDataFolder` in **your own** Google Drive, so your other
+devices running this app can merge them: `mackdex-sync-v1.json` holds your bookmarks and New Tab shortcuts (titles and addresses) as
+a flat list of at most 300 bookmarks, which older versions can read; `mack-sync-v2.json` holds all of them plus your bookmark folder
+names and which folder each bookmark is in. That folder is hidden from your
 normal Drive view, only this app can read it, and the app cannot see any other file in your Drive. Nothing is sent to the developer or
 any third party. Passwords, history, cookies and downloads are never synced. You can revoke the permission in your Google Account
 (Security → Third-party access), which also lets you delete the app's hidden Drive data.

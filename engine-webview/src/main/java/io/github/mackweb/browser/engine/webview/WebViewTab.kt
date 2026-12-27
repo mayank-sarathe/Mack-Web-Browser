@@ -96,13 +96,13 @@ internal class WebViewTab(
         val i = issue ?: return
         if (i.kind != SslKind.CERT) return // a blocked protocol cannot be bypassed over HTTPS
         ssl.allow(i.host)
-        webView.loadUrl(i.failingUrl)
+        syncPageObjects(i.failingUrl); webView.loadUrl(i.failingUrl)
     }
     override fun tryHttp() {
         val u = issue?.httpUrl ?: return
         downgradeOffer = null
         UrlPolicy.rememberHttpChoice(u)
-        webView.loadUrl(u)
+        syncPageObjects(u); webView.loadUrl(u)
     }
     override fun revokeSslException() {
         val i = issue ?: return
@@ -115,7 +115,7 @@ internal class WebViewTab(
         // A connection that was opened with the exception stays in Chromium's pool and is reused without checking the certificate again, so the warning would never come
         // back. Changing the proxy config (to the same "direct" and back) makes the network stack drop its pooled connections.
         flushPooledConnections {
-            webView.postDelayed({ if (!destroyed) { webView.clearSslPreferences(); webView.loadUrl(i.failingUrl) } }, 200) // the certificate is checked again, so the error page comes back
+            webView.postDelayed({ if (!destroyed) { webView.clearSslPreferences(); syncPageObjects(i.failingUrl); webView.loadUrl(i.failingUrl) } }, 200) // the certificate is checked again, so the error page comes back
         }
     }
     private fun flushPooledConnections(then: () -> Unit) {
@@ -195,10 +195,11 @@ internal class WebViewTab(
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
-            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
+            WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.SafeHosts.guarded(GPC_JS + GEO_JS + DL_JS), setOf("*")) // Global Privacy Control, and full-accuracy location requests
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.MeetSpeechShim.JS, io.github.mackweb.browser.engine.MeetSpeechShim.ORIGIN_RULES) // Meet only: no Web Speech API, so no on-device speech Mojo kill
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.SafeHosts.guarded(it), setOf("*")) }
+        pageObjects = true // a new WebView starts with them
         installScriptlets()
         bridges.forEach { installBridge(it) }
         applyDataSaver(dataSaver())
@@ -232,7 +233,7 @@ internal class WebViewTab(
      */
     private fun installScriptlets() {
         webView.addJavascriptInterface(ScriptletBridge(), "__mdxsh")
-        if (docStart) WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP, setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
+        if (docStart) WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.SafeHosts.guarded(SCRIPTLET_BOOTSTRAP), setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
     }
 
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
@@ -242,7 +243,7 @@ internal class WebViewTab(
         if (isSleeping || destroyed) return
         dataSaverScript?.remove(); dataSaverScript = null
         if (on && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
-            dataSaverScript = WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.DataSaver.script(true), setOf("*"))
+            dataSaverScript = WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.SafeHosts.guarded(io.github.mackweb.browser.engine.DataSaver.script(true)), setOf("*"))
     }
 
     private val gate = io.github.mackweb.browser.engine.Preconnect.Gate()
@@ -259,6 +260,44 @@ internal class WebViewTab(
 
     private fun installBridge(b: PageBridge) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        addListener(b)
+        try {
+            val script = b.documentStartScript
+            if (script != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+                WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.SafeHosts.guarded(script), b.allowedOrigins)
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Bridge ${b.name} script rejected: ${e.message}")
+        }
+    }
+
+    private fun hostOf(url: String?) = try { android.net.Uri.parse(url.orEmpty()).host.orEmpty() } catch (_: Exception) { "" }
+
+    /** A sign-in or payment page: nothing of the browser's is added to it. */
+    private fun untouched(url: String?) = io.github.mackweb.browser.engine.SafeHosts.untouched(hostOf(url))
+
+    /** Whether the next page gets the browser's objects (`__mdxsh` and the message listeners). */
+    private var pageObjects = true
+
+    /**
+     * Sign-in and payment pages get no browser object at all. Objects are added and removed for the NEXT page a WebView loads,
+     * so this runs before every navigation the tab starts or is asked about; [Client.onPageStarted] repeats it for the ones a
+     * WebView never asks about (a form post, a server redirect of one), which then holds from the following page on.
+     */
+    private fun syncPageObjects(url: String?) {
+        val want = !untouched(url)
+        if (want == pageObjects || destroyed || isSleeping) return
+        pageObjects = want
+        try {
+            if (want) { webView.addJavascriptInterface(ScriptletBridge(), "__mdxsh"); bridges.forEach { addListener(it) } }
+            else {
+                webView.removeJavascriptInterface("__mdxsh")
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) bridges.forEach { WebViewCompat.removeWebMessageListener(webView, it.name) }
+            }
+        } catch (e: Exception) { Log.w(TAG, "page objects: ${e.message}") }
+    }
+
+    private fun addListener(b: PageBridge) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         try {
             WebViewCompat.addWebMessageListener(webView, b.name, b.allowedOrigins) { _, message, sourceOrigin, isMainFrame, reply ->
                 if (!isMainFrame) return@addWebMessageListener
@@ -268,9 +307,6 @@ internal class WebViewTab(
                 replyProxies[b.name] = reply
                 listener.onPageMessage(this, b.name, origin, message.data.orEmpty())
             }
-            val script = b.documentStartScript
-            if (script != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
-                WebViewCompat.addDocumentStartJavaScript(webView, script, b.allowedOrigins)
         } catch (e: IllegalArgumentException) {
             Log.e(TAG, "Bridge ${b.name} rejected: ${e.message}") // bad origin rule: the feature is off, the browser still runs
         }
@@ -289,6 +325,8 @@ internal class WebViewTab(
         if (!UrlPolicy.isNavigable(url)) return
         val target = upgrade(filter.rewriteNavigation(io.github.mackweb.browser.engine.MeetingSites.unwrap(url)))
         applyUserAgentFor(target)
+        syncPageObjects(target)
+        if (untouched(target)) { webView.loadUrl(target); return } // a sign-in page gets the plain request, with no header of ours
         webView.loadUrl(target, mapOf("Sec-GPC" to "1") + io.github.mackweb.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
     }
 
@@ -405,6 +443,7 @@ internal class WebViewTab(
 
     override fun loadHomePage(html: String) {
         errorUrl = null
+        syncPageObjects(HOME_BASE) // the Start Page needs its bridge, whatever page the tab is leaving
         if (html == io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU) webView.loadUrl(io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU_URL)
         else webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
         currentUrl = UrlPolicy.BLANK
@@ -421,7 +460,7 @@ internal class WebViewTab(
 
     private fun openDowngrade(link: String) {
         val wanted = try { java.net.URLDecoder.decode(link.substring(DOWNGRADE_SCHEME.length + 1), "UTF-8") } catch (_: Exception) { return }
-        if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; UrlPolicy.rememberHttpChoice(wanted); webView.loadUrl(wanted) }
+        if (wanted == downgradeOffer && UrlPolicy.isNavigable(wanted)) { downgradeOffer = null; UrlPolicy.rememberHttpChoice(wanted); syncPageObjects(wanted); webView.loadUrl(wanted) }
     }
 
     private var crashedUrl: String? = null
@@ -450,14 +489,16 @@ internal class WebViewTab(
 
     override fun goBack() {
         val s = backSteps()
-        if (s > 0) { if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
+        if (s > 0) { historyUrl(-s)?.let { syncPageObjects(it) }; if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
         view.post { updateNav(); listener.onNavigationStateChanged(this) }
     }
     override fun goForward() {
-        if (webView.canGoForward()) webView.goForward()
+        if (webView.canGoForward()) { historyUrl(1)?.let { syncPageObjects(it) }; webView.goForward() }
         view.post { updateNav(); listener.onNavigationStateChanged(this) }
     }
-    override fun reload() = webView.reload()
+    override fun reload() { syncPageObjects(currentUrl); webView.reload() }
+
+    private fun historyUrl(steps: Int): String? = try { webView.copyBackForwardList().let { l -> l.getItemAtIndex(l.currentIndex + steps)?.url } } catch (_: Exception) { null }
     override fun stop() = webView.stopLoading()
 
     override fun setDesktopMode(enabled: Boolean) {
@@ -488,7 +529,7 @@ internal class WebViewTab(
     override fun clearFind() = webView.clearMatches()
 
     override fun saveState(): Bundle? = Bundle().also { if (webView.saveState(it) == null) return null }
-    override fun restoreState(state: Bundle) { webView.restoreState(state) }
+    override fun restoreState(state: Bundle) { webView.restoreState(state)?.let { l -> syncPageObjects(l.currentItem?.url) } }
     private var sharing = false
     override fun setSharing(sharing: Boolean) {
         this.sharing = sharing
@@ -521,8 +562,8 @@ internal class WebViewTab(
         isSleeping = false
         val st = sleepState; sleepState = null
         applyUserAgentFor(currentUrl)
-        if (st != null && webView.restoreState(st) != null) return
-        if (currentUrl != UrlPolicy.BLANK) webView.loadUrl(currentUrl)
+        if (st != null) webView.restoreState(st)?.let { l -> syncPageObjects(l.currentItem?.url); return }
+        if (currentUrl != UrlPolicy.BLANK) { syncPageObjects(currentUrl); webView.loadUrl(currentUrl) }
     }
 
     override fun destroy() {
@@ -572,6 +613,9 @@ internal class WebViewTab(
                 return true
             }
             if (request.isForMainFrame) {
+                syncPageObjects(target)
+                // A step of a sign-in or a payment is never cancelled and started again by the browser: that loses where it came from, and what it posted.
+                if (untouched(target)) return false
                 val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
                 if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { view.post { loadUrl(target) }; return true }
                 // Entering or leaving a meeting site from a link or redirect: switch the user agent first, then load it ourselves.
@@ -612,6 +656,7 @@ internal class WebViewTab(
             // A sign-in form was probably just submitted: tell the autofill service so it can offer to save the credentials.
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
+            syncPageObjects(url)
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
             if (!docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) filter.scriptletsFor(url).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) } // older WebViews: as early as onPageStarted allows
             if (url != null && !isHomeUrl(url) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
@@ -686,7 +731,7 @@ internal class WebViewTab(
     private inner class Chrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress = newProgress
-            if (newProgress == 25 || newProgress == 60 || newProgress == 100) view.evaluateJavascript(MuteScript.js(isMuted), null)
+            if ((newProgress == 25 || newProgress == 60 || newProgress == 100) && (isMuted || !untouched(currentUrl))) view.evaluateJavascript(MuteScript.js(isMuted), null)
             listener.onProgressChanged(this@WebViewTab, newProgress)
         }
 

@@ -3,6 +3,9 @@ package io.github.mackweb.browser.engine
 
 /** Which URLs the browser will navigate to, and how typed text becomes a URL. Pure JVM so it is unit-tested. */
 object UrlPolicy {
+    /** The host of [url], lower case; empty when it has none or is not a URL. */
+    fun hostOf(url: String?): String = try { java.net.URI(url.orEmpty().trim()).host.orEmpty().lowercase() } catch (_: Exception) { "" }
+
     const val SEARCH_TEMPLATE = "https://duckduckgo.com/?q="
     /** The Start Page tab (a new tab or Home): the browser draws its own page over this address. */
     const val BLANK = "about:blank"

@@ -161,6 +161,13 @@ class SafeHostsTest {
         for (h in listOf("www.youtube.com", "m.youtube.com", "www.dailymotion.com", "example.com", "razorpay.com.evil.example", "notpaytm.com", "fakeaccounts.google.com.example.org"))
             assertFalse(h, SafeHosts.noPageEdits(h))
     }
+    @Test fun signInAndPaymentPagesAreLeftUntouched() {
+        for (h in listOf("accounts.google.com", "ACCOUNTS.GOOGLE.COM", "accounts.youtube.com", "login.live.com", "x.okta.com", "checkout.stripe.com", "paypal.com")) assertTrue(h, SafeHosts.untouched(h))
+        for (h in listOf("meet.google.com", "google.com", "myaccounts.google.com.evil.example", "notaccounts.google.com.example", "teams.live.com", "")) assertFalse(h, SafeHosts.untouched(h))
+        val g = SafeHosts.guarded("window.x=1")
+        assertTrue(g.contains("accounts\\.google\\.com") && g.contains("window.x=1") && g.trimEnd().endsWith("}"))
+        assertEquals("accounts.google.com", UrlPolicy.hostOf("https://Accounts.Google.com/v3/signin?x=1")); assertEquals("", UrlPolicy.hostOf("not a url")); assertEquals("", UrlPolicy.hostOf(null))
+    }
     @Test fun upperCaseHostsAreMatchedToo() { assertTrue(SafeHosts.noPageEdits("ACCOUNTS.GOOGLE.COM")) }
 }
 

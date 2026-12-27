@@ -65,6 +65,7 @@ class BrowserTabListener(
 
     private fun runUserscripts(tab: EngineTab) {
         if (!scriptsRan.add(tab.id)) return
+        if (io.github.mackweb.browser.engine.SafeHosts.untouched(UrlPolicy.hostOf(tab.url))) return // no script of anyone's on a sign-in or payment page
         for (sc in scripts.scriptsFor(tab.url)) {
             val js = "(function(){try{\n" + sc.source + "\n}catch(e){console.error('userscript \"" + sc.name.replace("\\", "").replace("\"", "") + "\" failed',e)}})();"
             tab.runScript(js)

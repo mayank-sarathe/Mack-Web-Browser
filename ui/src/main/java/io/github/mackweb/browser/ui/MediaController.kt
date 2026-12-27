@@ -18,6 +18,7 @@ class MediaController(private val model: TabsModel, private val host: BrowserHos
     fun tick() {
         val tab = model.current ?: run { state.videoPlaying = false; return }
         if (tab.isSleeping) return
+        if (io.github.mackweb.browser.engine.SafeHosts.untouched(io.github.mackweb.browser.engine.UrlPolicy.hostOf(tab.url))) { state.videoPlaying = false; return } // nothing is run on a sign-in or payment page
         tab.evaluate(MediaScript.PROBE) { r ->
             val a = try { if (r == null || r == "null") null else JSONArray(r) } catch (_: Exception) { null }
             state.videoPlaying = a != null && a.optInt(0) == 1

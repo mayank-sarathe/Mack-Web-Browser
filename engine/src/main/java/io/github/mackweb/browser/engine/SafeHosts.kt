@@ -24,5 +24,21 @@ object SafeHosts {
     fun isPayment(host: String) = on(host.lowercase(), PAYMENTS)
 
     /** True when scriptlets and cosmetic filtering must stay off for [host]. */
+    /**
+     * True for a sign-in or payment page: the browser adds nothing to it. No script of ours runs there and no browser object is
+     * exposed, because a page that asks for a password or a card must be the page its site sent, and sign-in providers refuse
+     * a browser whose pages have been altered.
+     */
+    fun untouched(host: String): Boolean { val h = host.lowercase(); return on(h, SIGN_IN) || on(h, PAYMENTS) }
+
+    private val UNTOUCHED_RE = (SIGN_IN + PAYMENTS).joinToString("|") { it.replace(".", "\\.") }
+
+    /**
+     * [js] wrapped so that it does nothing in a frame of an [untouched] host. Document-start scripts take origin rules that
+     * cannot say "everywhere but", so the scripts refuse by themselves. A frame without a host (about:blank) goes by its parent.
+     */
+    fun guarded(js: String): String =
+        "if(!/(^|\\.)($UNTOUCHED_RE)$/i.test((function(){var h=location.hostname;try{if(!h&&parent!==window)h=parent.location.hostname}catch(e){}return h||''})())){\n$js\n}"
+
     fun noPageEdits(host: String): Boolean { val h = host.lowercase(); return on(h, SIGN_IN) || on(h, PAYMENTS) || on(h, MEETINGS) }
 }

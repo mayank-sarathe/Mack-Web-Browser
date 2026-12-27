@@ -11,6 +11,10 @@ interface FrameSource {
 
     /** Starts the source. Exactly one of the [Listener] callbacks follows. */
     fun open(width: Int = 1280, height: Int = 800, bitrate: Int = 3_000_000)
+    /** True once Android's prompt was accepted and the capture is being started. */
+    val started: Boolean get() = false
+    /** Forgets the source without stopping the capture service: a newer source has taken it over. */
+    fun detach() {}
     /** Stops the source and releases everything it holds. Safe to call at any time, and more than once. */
     fun close()
 

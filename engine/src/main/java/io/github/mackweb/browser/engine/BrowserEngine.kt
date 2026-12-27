@@ -258,6 +258,8 @@ interface EngineTab {
     fun restoreState(state: Bundle)
     fun onPause()
     fun onResume()
+    /** The page is sharing the screen: it must keep running while another app is in front. */
+    fun setSharing(sharing: Boolean) {}
     fun destroy()
 }
 

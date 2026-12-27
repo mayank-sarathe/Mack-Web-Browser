@@ -93,7 +93,7 @@ object ScreenShareShim {
     clearInterval(s.timer);
     try { if (s.decoder) s.decoder.close(); } catch (e) {}
     if (s.latest) { try { s.latest.close(); } catch (e) {} s.latest = null; }
-    if (notifyNative) send('stop');
+    if (notifyNative && !s.retired) send('stop');
     try { s.realStop(); } catch (e) {}
     s.clones.forEach(function (c) { try { MediaStreamTrack.prototype.stop.call(c); } catch (e) {} });
     try { s.track.dispatchEvent(new Event('ended')); } catch (e) {}
@@ -126,6 +126,15 @@ object ScreenShareShim {
   // A page can stop a track without calling the property set above (MediaStreamTrack.prototype.stop.call): the capture must end then too.
   setInterval(function () { if (S && !S.done && S.track && S.track.readyState === 'ended') { dbg('track ended by the page'); finish(S, true); } }, 500);
 
+  // A newer share took over ("present something else"). The old track stays live briefly so the page can swap it out itself.
+  function retire(s) {
+    s.retired = true;
+    clearInterval(s.timer);
+    try { if (s.decoder) s.decoder.close(); } catch (e) {}
+    s.decoder = null;
+    setTimeout(function () { finish(s, false); }, 3000);
+  }
+
   function start(w, h) {
     if (!pending) { send('stop'); return; }
     var s = { canvas: document.createElement('canvas'), latest: null, decoder: null, codec: null, needKey: true,
@@ -138,6 +147,7 @@ object ScreenShareShim {
     s.realStop = s.track.stop.bind(s.track);
     dress(s, s.track);
     s.timer = setInterval(function () { draw(s); }, Math.round(1000 / FPS));
+    if (S) retire(S);
     S = s;
     var p = pending; pending = null; p.resolve(s.stream);
   }
@@ -175,7 +185,7 @@ object ScreenShareShim {
     dbg('getDisplayMedia ' + Object.keys(options || {}).join(','));
     return new Promise(function (resolve, reject) {
       if (typeof VideoDecoder === 'undefined' || !bridge()) { reject(err('NotSupportedError', 'Screen sharing is not available in this browser')); return; }
-      if (pending || S) { reject(err('InvalidStateError', 'A screen share is already in progress')); return; }
+      if (pending) { reject(err('InvalidStateError', 'A screen share is already in progress')); return; }
       pending = { resolve: resolve, reject: reject };
       bridge().onmessage = onNative;
       send('request');

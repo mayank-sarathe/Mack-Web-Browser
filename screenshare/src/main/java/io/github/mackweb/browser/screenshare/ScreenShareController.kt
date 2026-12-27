@@ -13,9 +13,9 @@ import java.net.URI
 
 /**
  * Connects a page's `getDisplayMedia` (the [ScreenShareShim]) to Android's screen capture ([MediaProjectionFrameSource]).
- * One share at a time. The user is asked in the browser's own UI before every request, and a banner stays up while sharing.
+ * One share at a time; the sharing page may ask again to swap what it shows. The user is asked in the browser's own UI before every request, and a banner stays up while sharing.
  */
-class ScreenShareController(private val context: Context, private val presenter: Presenter) : FrameSource.Listener {
+class ScreenShareController(private val context: Context, private val presenter: Presenter) {
     interface Presenter {
         /** Ask the user. [decision] must be called exactly once; false means "Not now". */
         fun askConsent(origin: String, decision: (Boolean) -> Unit)
@@ -37,6 +37,8 @@ class ScreenShareController(private val context: Context, private val presenter:
 
     private val main = Handler(Looper.getMainLooper())
     private var session: Session? = null
+    /** A second request from the sharing tab ("present something else"), until Android hands over the new capture. */
+    private var next: Session? = null
 
     val isSharing: Boolean get() = session != null
     val sharingTab: EngineTab? get() = session?.tab
@@ -45,9 +47,18 @@ class ScreenShareController(private val context: Context, private val presenter:
     fun onPageMessage(tab: EngineTab, origin: String, message: String) {
         when {
             message == "request" -> request(tab, origin)
-            message == "stop" -> if (session?.tab === tab) end(notifyPage = false)
+            message == "stop" -> if (session?.tab === tab) pageStopped()
             message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(200)}")
         }
+    }
+
+    /** The page stopped its track. If it is waiting for a replacement, only the old capture goes. */
+    private fun pageStopped() {
+        val s = session ?: return
+        val n = next ?: return end(notifyPage = false)
+        next = null
+        session = n
+        drop(s, taken = n.source?.started == true)
     }
 
     /** The tab was closed or navigated: the share cannot outlive its page. */
@@ -63,69 +74,89 @@ class ScreenShareController(private val context: Context, private val presenter:
     private fun request(tab: EngineTab, origin: String) {
         Log.i(TAG, "request from $origin")
         onRequested()
-        if (session != null) { reply(tab, "denied:$DENY_BUSY"); return }
+        val old = session
+        if (old != null && (old.tab !== tab || old.asking || next != null)) { reply(tab, "denied:$DENY_BUSY"); return }
         val s = Session(tab, origin)
-        session = s
+        if (old == null) session = s else next = s
         presenter.askConsent(origin) { ok ->
             Log.i(TAG, "consent=${ok}")
-            if (session !== s) { reply(tab, "denied:0"); return@askConsent } // the request was ended meanwhile: always answer the page
+            if (session !== s && next !== s) { reply(tab, "denied:0"); return@askConsent } // the request was ended meanwhile: always answer the page
             s.asking = false
-            if (!ok) { session = null; reply(tab, "denied:0"); return@askConsent }
-            val src = MediaProjectionFrameSource(context, presenter::requestProjection, this)
+            if (!ok) { forget(s); reply(tab, "denied:0"); return@askConsent }
+            tab.setSharing(true) // before Android's prompt: picking another app sends this one to the background at once
+            val src = MediaProjectionFrameSource(context, presenter::requestProjection, Events(s))
             s.source = src
             src.open()
         }
     }
 
-    override fun onOpened(pipe: ParcelFileDescriptor, width: Int, height: Int) {
-        val s = session
-        if (s == null) { try { pipe.close() } catch (_: Exception) {} ; return }
-        s.pipe = pipe
-        Log.i(TAG, "opened ${width}x$height from ${s.origin}")
-        s.reader = Reader(s, ParcelFileDescriptor.AutoCloseInputStream(pipe)).also { it.start() }
-        presenter.showBanner(s.origin)
-        reply(s.tab, "opened:$width:$height")
-    }
+    private inner class Events(private val s: Session) : FrameSource.Listener {
+        override fun onOpened(pipe: ParcelFileDescriptor, width: Int, height: Int) {
+            if (next === s) { // the service already swapped captures: retire the old reader and pipe only
+                val old = session
+                next = null
+                session = s
+                if (old != null) drop(old, taken = true)
+            }
+            if (session !== s) { try { pipe.close() } catch (_: Exception) {}; return }
+            s.pipe = pipe
+            Log.i(TAG, "opened ${width}x$height from ${s.origin}")
+            s.reader = Reader(s, ParcelFileDescriptor.AutoCloseInputStream(pipe)).also { it.start() }
+            presenter.showBanner(s.origin)
+            reply(s.tab, "opened:$width:$height")
+        }
 
-    override fun onDenied() {
-        val s = session ?: return
-        Log.i(TAG, "denied")
-        presenter.notify("Screen sharing was cancelled.")
-        reply(s.tab, "denied:0")
-        cleanup(s)
-    }
+        override fun onDenied() {
+            if (session !== s && next !== s) return
+            Log.i(TAG, "denied")
+            presenter.notify("Screen sharing was cancelled.")
+            reply(s.tab, "denied:0")
+            forget(s)
+        }
 
-    override fun onEnded(reason: Int) {
-        val s = session ?: return
-        Log.i(TAG, "ended $reason")
-        if (reason == FrameSource.END_CAPTURE_FAILED) presenter.notify("The screen capture stopped unexpectedly.")
-        reply(s.tab, "ended:$reason")
-        cleanup(s)
-    }
+        override fun onEnded(reason: Int) {
+            if (session !== s) return
+            Log.i(TAG, "ended $reason")
+            if (reason == FrameSource.END_CAPTURE_FAILED) presenter.notify("The screen capture stopped unexpectedly.")
+            if (next != null) return end(notifyPage = true)
+            reply(s.tab, "ended:$reason")
+            forget(s)
+        }
 
-    override fun onUnavailable(reason: String) {
-        val s = session ?: return
-        Log.i(TAG, "unavailable: $reason")
-        presenter.notify(reason)
-        reply(s.tab, "denied:$DENY_UNAVAILABLE")
-        cleanup(s)
+        override fun onUnavailable(reason: String) {
+            if (session !== s && next !== s) return
+            Log.i(TAG, "unavailable: $reason")
+            presenter.notify(reason)
+            if (next === s) return end(notifyPage = true) // the old capture was already let go for this one
+            reply(s.tab, "denied:$DENY_UNAVAILABLE")
+            forget(s)
+        }
     }
 
     private fun end(notifyPage: Boolean) {
         val s = session ?: return
-        if (s.asking) presenter.dismissConsent()
-        s.source?.close()                 // stops the projection service
+        val n = next
+        if (s.asking || n?.asking == true) presenter.dismissConsent()
+        next = null
+        if (n != null) drop(n, taken = false)
         if (notifyPage) reply(s.tab, if (s.asking) "denied:0" else "stop")
-        cleanup(s)
+        forget(s)
     }
 
-    private fun cleanup(s: Session) {
+    /** [s] is over. The banner and the page stay awake only while another share remains. */
+    private fun forget(s: Session) {
         if (session === s) session = null
-        s.source?.close()
+        if (next === s) next = null
+        drop(s, taken = false)
+        if (session == null) { s.tab.setSharing(false); presenter.hideBanner() }
+    }
+
+    /** Releases what [s] holds. [taken]: a newer source runs the capture service now, so leave it running. */
+    private fun drop(s: Session, taken: Boolean) {
+        if (taken) s.source?.detach() else s.source?.close()
         s.reader?.stop()
         try { s.pipe?.close() } catch (_: Exception) {}
         s.pipe = null
-        presenter.hideBanner()
     }
 
     private fun reply(tab: EngineTab, text: String) = tab.postToPage(BRIDGE, text)

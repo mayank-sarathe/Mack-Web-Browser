@@ -48,6 +48,7 @@ class ProjectionService : Service() {
         if (intent == null || data == null) { fail("No screen-capture permission"); return START_NOT_STICKY }
         try {
             startForeground(NOTE_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            release() // a share being replaced: let the old capture go, keep the service
             capture(code, data, intent.getIntExtra(EXTRA_W, 1280), intent.getIntExtra(EXTRA_H, 800), intent.getIntExtra(EXTRA_BR, 3_000_000))
         } catch (e: Exception) {
             Log.w(TAG, "projection failed: ${e.javaClass.simpleName}")
@@ -60,7 +61,7 @@ class ProjectionService : Service() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         val mp = mpm.getMediaProjection(code, data) ?: throw IllegalStateException("no projection")
         projection = mp
-        mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { teardown(FrameSource.END_CLOSED) } }, main) // required before createVirtualDisplay on Android 14+
+        mp.registerCallback(object : MediaProjection.Callback() { override fun onStop() { if (projection === mp) teardown(FrameSource.END_CLOSED) } }, main) // required before createVirtualDisplay on Android 14+
         val bounds = getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
         val upright = bounds.height() > bounds.width() // the limit is given for a screen on its side: turn it with the screen
         val (w, h) = fit(bounds.width(), bounds.height(), if (upright) maxH else maxW, if (upright) maxW else maxH)
@@ -88,7 +89,7 @@ class ProjectionService : Service() {
         val info = MediaCodec.BufferInfo()
         var reason = FrameSource.END_CLOSED
         try {
-            while (running) {
+            while (running && codec === enc) {
                 val i = enc.dequeueOutputBuffer(info, 100_000L)
                 if (i < 0) continue
                 val buf = enc.getOutputBuffer(i)
@@ -102,7 +103,7 @@ class ProjectionService : Service() {
             }
         } catch (_: java.io.IOException) { // the reader closed its end: the share is over
         } catch (e: Exception) { reason = FrameSource.END_CAPTURE_FAILED; Log.w(TAG, "encoder stopped: ${e.javaClass.simpleName}") }
-        main.post { teardown(reason) }
+        main.post { if (codec === enc) teardown(reason) } // not the encoder that replaced this one
     }
 
     private fun fail(why: String) { current?.onFailed(why); teardown(null) }
@@ -110,15 +111,21 @@ class ProjectionService : Service() {
     /** Releases the display, encoder, projection and pipe, in that order. Idempotent. [reason] null: report nothing. */
     private fun teardown(reason: Int?) {
         val had = running || projection != null
+        release()
+        if (had && reason != null) current?.onStopped(reason)
+        stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+    }
+
+    private fun release() {
         running = false
+        val old = projection
+        projection = null // before stop(), so its onStop callback is not taken for the user ending the share
         try { display?.release() } catch (_: Exception) {}
         try { codec?.stop() } catch (_: Exception) {}
         try { codec?.release() } catch (_: Exception) {}
         try { out?.close() } catch (_: Exception) {}
-        try { projection?.stop() } catch (_: Exception) {}
-        display = null; codec = null; out = null; projection = null
-        if (had && reason != null) current?.onStopped(reason)
-        stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+        try { old?.stop() } catch (_: Exception) {}
+        display = null; codec = null; out = null
     }
 
     override fun onDestroy() { teardown(null); if (instance === this) instance = null; super.onDestroy() }

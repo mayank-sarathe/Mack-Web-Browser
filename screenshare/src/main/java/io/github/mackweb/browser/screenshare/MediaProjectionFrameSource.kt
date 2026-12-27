@@ -20,7 +20,8 @@ class MediaProjectionFrameSource(
     private val context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private var closed = false
-    private var started = false
+    override var started = false
+        private set
 
     override fun open(width: Int, height: Int, bitrate: Int) {
         val mpm = context.getSystemService(MediaProjectionManager::class.java)
@@ -39,6 +40,8 @@ class MediaProjectionFrameSource(
             })
         }
     }
+
+    override fun detach() { closed = true }
 
     override fun close() {
         if (closed) return

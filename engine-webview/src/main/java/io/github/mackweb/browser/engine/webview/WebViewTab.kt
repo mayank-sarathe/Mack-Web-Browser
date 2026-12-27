@@ -65,7 +65,7 @@ internal class WebViewTab(
     warm: WebView? = null,
     private val dataSaver: () -> Boolean = { false },
 ) : EngineTab {
-    var webView = warm ?: WebView(ctx)
+    var webView = warm ?: ShareAwareWebView(ctx)
         private set
     override val view: View get() = webView
     override var desktopMode: Boolean = request.desktopMode
@@ -489,7 +489,13 @@ internal class WebViewTab(
 
     override fun saveState(): Bundle? = Bundle().also { if (webView.saveState(it) == null) return null }
     override fun restoreState(state: Bundle) { webView.restoreState(state) }
-    override fun onPause() { if (!isSleeping) webView.onPause() }
+    private var sharing = false
+    override fun setSharing(sharing: Boolean) {
+        this.sharing = sharing
+        (webView as? ShareAwareWebView)?.keepVisible = sharing
+        if (!sharing && !isSleeping && webView.windowVisibility != android.view.View.VISIBLE) webView.onPause()
+    }
+    override fun onPause() { if (!isSleeping && !sharing) webView.onPause() }
     override fun onResume() { if (!isSleeping) webView.onResume() }
 
     fun clearCache() { if (!destroyed) webView.clearCache(true) }
@@ -509,7 +515,7 @@ internal class WebViewTab(
 
     override fun wake() {
         if (destroyed || !isSleeping) return
-        webView = WebView(ctx)
+        webView = ShareAwareWebView(ctx)
         replyProxies.clear()
         setup()
         isSleeping = false

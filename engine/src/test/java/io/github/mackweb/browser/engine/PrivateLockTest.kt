@@ -406,4 +406,12 @@ class PrivateLockTest {
         a.started(6_000)
         assertFalse(a.locksOnStop(6_300)); assertFalse(a.locksOnResult(9_000))
     }
+
+    @Test fun theLockScreenOffersToEndOnlyWhatIsLive() {
+        assertTrue(PrivateLock.liveActions(inCall = false, sharing = false).isEmpty())
+        assertEquals(listOf(PrivateLock.END_CALL), PrivateLock.liveActions(inCall = true, sharing = false))
+        assertEquals(listOf(PrivateLock.STOP_SHARING), PrivateLock.liveActions(inCall = false, sharing = true))
+        assertEquals(listOf(PrivateLock.STOP_SHARING, PrivateLock.END_CALL), PrivateLock.liveActions(inCall = true, sharing = true))
+        assertTrue(PrivateLock.SETTING_NOTE.contains("Calls and screen shares keep running while locked"))
+    }
 }

@@ -19,6 +19,9 @@ fingerprint or face matching is done by Android: Mack never receives your biomet
 A call or screen share in a private tab keeps running while the tabs are locked. Its notification names no site, and it, like the lock screen,
 can end the call or share without the passcode.
 
+**Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
+what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
+
 ## Speed features that touch the network
 
 - **Early connections (preconnect):** only when you act. Focusing the address bar on the Start Page opens a connection to your

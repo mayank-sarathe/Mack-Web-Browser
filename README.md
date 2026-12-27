@@ -214,7 +214,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 
 - **Developer tools** (`Ctrl+Shift+I`): Elements, Console, Network with request detail, Sources, a Lighthouse audit, responsive mode, box-model inspector, and location override.
 - **Task manager** (`Shift+Esc`).
-- **Userscripts** you add yourself.
+- **Userscripts** you add yourself, limited by URL patterns or the script's own `@match`, `@include` and `@exclude` lines. They run after the page has loaded (`@run-at` and `GM_*` are not supported), and in private tabs (Guest included) only if you switch that on for the script.
 - **Copy coordinates** (`Ctrl+Shift+L`) for any point on a map or page.
 - Desktop-site switch, Reader mode and Print / Save as PDF.
 

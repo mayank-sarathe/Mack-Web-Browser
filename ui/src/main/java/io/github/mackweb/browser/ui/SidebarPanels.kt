@@ -275,20 +275,25 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
         head.addView(kit.text("Userscripts run in the page after it loads.", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         head.addView(kit.smallButton("Add script", primary = true) { showAdd() })
         body.addView(head)
-        val list = scripts.all().filter { k.matches(query, it.name, it.matches.joinToString(" ")) }
+        val list = scripts.all().filter { k.matches(query, it.name, (it.matches + it.includes).joinToString(" ")) }
         if (list.isEmpty()) { k.emptyState(body, "code", if (query.isEmpty()) "No scripts yet" else "No matches", if (query.isEmpty()) "Add a userscript to change how a site looks or behaves. Chrome extensions are not supported." else "No script matches that search."); return }
         k.listCard(body, list) { sc ->
             val sw = Switch(context).apply { isChecked = sc.enabled; setOnCheckedChangeListener { _, on -> scripts.setEnabled(sc.id, on) } }
             val del = k.iconButton("trash", "Delete ${sc.name}", 32, kit.danger) { scripts.remove(sc.id); env.sidebar().renderBody() }
             val right = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(sw); addView(del) }
-            kit.row(kit.icon("code", kit.accent, 22), sc.name, sc.matches.joinToString(", "), right)
+            val urls = if (sc.invalidPatterns.isEmpty()) (sc.matches + sc.includes).joinToString(", ") else "Invalid pattern, never matches: " + sc.invalidPatterns.joinToString(", ")
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(kit.row(kit.icon("code", kit.accent, 22), sc.name, urls, right), LinearLayout.LayoutParams(-1, -2))
+                addView(kit.toggleRow("Run in private tabs", null, sc.privateTabs, { on -> scripts.setPrivateTabs(sc.id, on) }), LinearLayout.LayoutParams(-1, -2))
+            }
         }
     }
 
     private fun showAdd() {
         val form = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
-        val name = EditText(context).apply { hint = "Name" ; setSingleLine() }
-        val pats = EditText(context).apply { hint = "URL patterns, e.g. https://example.com/*"; setSingleLine() }
+        val name = EditText(context).apply { hint = "Name (or from @name)" ; setSingleLine() }
+        val pats = EditText(context).apply { hint = "URL patterns, or leave empty to use @match"; setSingleLine() }
         val code = EditText(context).apply { hint = "JavaScript (max 20 KB)"; minLines = 5; gravity = Gravity.TOP; textSize = 12f; typeface = android.graphics.Typeface.MONOSPACE }
         form.addView(name); form.addView(pats); form.addView(code)
         lateinit var dialog: android.app.Dialog

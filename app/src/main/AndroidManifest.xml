@@ -63,6 +63,29 @@
                 <data android:scheme="http" />
             </intent-filter>
         </activity>
+        <!-- Share, "Search with Mack" and web search from other apps: only the text is passed on. -->
+        <activity
+            android:name=".EntryActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/search_with_mack">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.WEB_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- A To-Do reminder opens the app through this: not exported, so no other app can send it. -->
         <activity-alias android:name=".TodoEntry" android:targetActivity=".MainActivity" android:exported="false" />
         <receiver android:name="io.github.mackweb.browser.ui.TodoReminderReceiver" android:exported="false">

@@ -18,6 +18,9 @@ import io.github.mackweb.browser.engine.UrlPolicy
 /** One private-tab action of the menu ([PrivateTabLock.menuRows]). */
 class PrivateMenuRow(val icon: String, val label: String, val action: () -> Unit)
 
+/** A page action of both menus ([PageEntryMenu.rows]). */
+class PageMenuRow(val icon: String, val label: String, val enabled: Boolean, val action: () -> Unit)
+
 /** Where the menu sits: the chrome tells it the window and toolbar geometry. */
 interface MenuAnchor {
     val chromeRoot: View
@@ -93,6 +96,7 @@ class MainMenu(
             mm.inner(this, "shield", "Shields for this site", "Ctrl+K") { panels.showShields() }
             mm.inner(this, "lock", "Site settings") { panels.showSitePanel() }
             mm.inner(this, "tab", "Workspace for this tab") { current?.let { actions.chooseWorkspace(it) } }
+            pageRows().forEach { r -> mm.inner(this, r.icon, r.label, enabled = r.enabled) { r.action() } }
             mm.inner(this, "external", "Open in another browser") { openExternally() }
             mm.inner(this, "close", "Close tab", "Ctrl+W") { current?.let { tabs.closeTab(it) } }
         }
@@ -133,6 +137,7 @@ class MainMenu(
     }
 
     var privateRows: () -> List<PrivateMenuRow> = { emptyList() }
+    var pageRows: () -> List<PageMenuRow> = { emptyList() }
     /** Runs after Clear browsing data: the Shields history is browsing data too. */
     var onDataCleared: () -> Unit = {}
     /** What else Clear browsing data closes, said in its question. */

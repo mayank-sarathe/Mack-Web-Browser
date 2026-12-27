@@ -105,7 +105,7 @@ object TabLayoutBridge {
  * `todo:import:` also gets `"imp": {"done", "added", "same", "empty", "cut", "left":[positions that did not fit]}` beside `todo` in its answer.
  * In a Guest session and in a private tab `available` is false, the list is empty, and every message is refused: nothing is read or kept.
  */
-class TodoBridge(private val prefs: NewTabPrefs) {
+class TodoBridge(private val prefs: NewTabPrefs, private val reminders: () -> JSONObject? = { null }) {
     /** What the last delete or clear took out, per profile. Kept in memory only: Undo is an offer of the moment, not something stored. */
     private val undo = HashMap<String, TodoList.Removed>()
 
@@ -161,11 +161,16 @@ class TodoBridge(private val prefs: NewTabPrefs) {
             .put("left", TodoList.left(list)).put("max", TodoList.MAX_ITEMS).put("full", list.size >= TodoList.MAX_ITEMS)
             .put("undo", if (allowed) undo[profile]?.items?.size ?: 0 else 0)
             .put("clearable", TodoList.clearable(list)).put("imported", allowed && prefs.todoImported(profile))
+            .putOpt("rem", if (allowed) reminders() else null)
     }
 
     companion object {
         const val STATE_KEY = "todo"
         const val IMPORT = "todo:import:"
+        /** Deadline reminders: the switch in the panel, the button shown when Android blocks them, and the page saying it opened the panel. */
+        const val REMIND = "todo:remind:"
+        const val REMIND_FIX = "todo:remindfix"
+        const val OPENED = "todo:opened"
         /** The largest import message read: [TodoImport.MAX_BATCH] titles of [TodoImport.MAX_RAW] characters, with room for the JSON around them. */
         const val IMPORT_MAX_CHARS = 400_000
     }
@@ -194,12 +199,49 @@ class NewTabController(
     private fun hex(c: Int) = String.format("#%06x", c and 0xFFFFFF)
 
     // ---- To-Do: the profile's list, never for the Guest session or a private tab ([TodoBridge]) ----
-    private val todo by lazy { TodoBridge(data) }
+    private val todo by lazy { TodoBridge(data) { JSONObject().put("on", TodoReminderCenter.enabled(context)).put("blocked", TodoReminderCenter.blocked(context)) } }
+    /** The Start Page a tapped reminder wants the To-Do panel open in. Asked until the page says it did, for a short while. */
+    private var todoWanted: java.lang.ref.WeakReference<EngineTab>? = null
+    private var todoWantedUntil = 0L
+    fun openTodo(tab: EngineTab) { todoWanted = java.lang.ref.WeakReference(tab); todoWantedUntil = android.os.SystemClock.elapsedRealtime() + 20_000; nudgeTodo(tab) }
+    /** Called after every state sent to a page: one still loading when the reminder was tapped hears it with its first state. */
+    fun nudgeTodo(tab: EngineTab) {
+        if (todoWanted?.get() === tab && android.os.SystemClock.elapsedRealtime() < todoWantedUntil) tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "openTodo").toString())
+    }
+    /** The first time a deadline is set with reminders on. Never at startup, and never again after an answer. */
+    private fun askForReminders(tab: EngineTab) {
+        val prefs = context.getSharedPreferences("browser", Context.MODE_PRIVATE)
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        if (!io.github.mackweb.browser.engine.TodoReminders.shouldAsk(TodoReminderCenter.enabled(context), android.os.Build.VERSION.SDK_INT, host.hasPermission(permission),
+                prefs.getBoolean(PrefKeys.TODO_NOTIF_ASKED, false) || prefs.getBoolean(PrefKeys.DL_NOTIF_ASKED, false))) return
+        prefs.edit().putBoolean(PrefKeys.TODO_NOTIF_ASKED, true).putBoolean(PrefKeys.DL_NOTIF_ASKED, true).apply()   // Downloads does not ask again either
+        host.requestPermissions(arrayOf(permission)) { TodoReminderCenter.sync(context); pushAll(openTabs() + tab) }
+    }
+    private fun reminderMessage(tab: EngineTab, message: String): Boolean {
+        when {
+            message == TodoBridge.OPENED -> todoWanted = null
+            !todoAllowed(tab) -> return false
+            message == TodoBridge.REMIND + "1" || message == TodoBridge.REMIND + "0" -> { TodoReminderCenter.setEnabled(context, message.endsWith("1")); pushAll(openTabs()) }
+            message == TodoBridge.REMIND_FIX -> {
+                val before = context.getSharedPreferences("browser", Context.MODE_PRIVATE).getBoolean(PrefKeys.TODO_NOTIF_ASKED, false)
+                askForReminders(tab)
+                if (before == context.getSharedPreferences("browser", Context.MODE_PRIVATE).getBoolean(PrefKeys.TODO_NOTIF_ASKED, false)) TodoReminderCenter.openSystemSettings(context)
+            }
+            else -> return false
+        }
+        return true
+    }
     /** The open tabs, so a change to the list reaches every open Start Page; set by the composition root. */
     var openTabs: () -> List<EngineTab> = { emptyList() }
     private fun todoAllowed(tab: EngineTab?) = TodoList.allowed(guest = activeProfile() == ProfileRepository.GUEST, privateTab = tab?.isPrivate == true)
     private fun todoMessage(tab: EngineTab, profile: String, message: String) {
+        if (reminderMessage(tab, message)) return
         val out = todo.handle(profile, todoAllowed(tab), message)
+        if (out.changed) {
+            TodoReminderCenter.sync(context)
+            val op = TodoList.parse(message)
+            if ((op is TodoList.Add && op.due != null) || (op is TodoList.SetDue && op.due != null)) askForReminders(tab)
+        }
         out.toast?.let { signals.toast(it) }
         // the asking page always gets an answer (so it can never wait on a refused wish); the others only when something changed
         val others = if (out.changed) openTabs().filter { it !== tab && it.url == UrlPolicy.BLANK } else emptyList()
@@ -386,7 +428,7 @@ class NewTabController(
 
     /** The Material You page asked for its state, or something changed that it shows. */
     override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().also { s -> downloadsBridge?.let { s.put("downloads", it.state(tab)) } }
-        .put(TodoBridge.STATE_KEY, todo.json(activeProfile(), todoAllowed(tab))).toString())   // the same list the Classic page draws, per tab: a private tab is told it has none
+        .put(TodoBridge.STATE_KEY, todo.json(activeProfile(), todoAllowed(tab))).toString()).also { nudgeTodo(tab) }   // the same list the Classic page draws, per tab: a private tab is told it has none
     /** Set by the composition root: the live downloads list and the Downloads settings for the Turbo panel (`downloads`, see [DownloadsPayload]). Per tab: a private tab's downloads stay out of normal tabs. */
     var downloadsBridge: DownloadsBridge? = null
     /** The Connections setting (0 = Auto 8x, 1, 4, 16), read and written through the same store Settings > Downloads uses. */

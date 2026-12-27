@@ -695,6 +695,7 @@
     <div class="rows" id="td-list" role="list" aria-label="Tasks" hidden></div>
     <div class="tdempty" id="td-empty" hidden><b>Nothing to do</b>Add a task above. Your list is kept on this device, for this profile only.</div>
     <p class="fine" id="td-two">This list is the same on both Start Pages.</p>
+    <p class="fine" id="td-rem" hidden><span id="td-rem-t"></span> <button type="button" class="tlink" id="td-rem-b"></button></p>
   </div>
   <div class="tdundo" id="td-undo" role="status" hidden><span id="td-undo-t"></span><button type="button" class="btn" id="td-undo-b">Undo</button></div>
 </aside>
@@ -1161,6 +1162,7 @@
     tdBadge(n);
     TDSTAMP=TodoDue.stamp(items,new Date()); var urgent=TodoDue.summary(items,new Date()); addDraw();
     if(!ok&&openName==='todo'){ closePanel(); return }
+    remDraw(t,ok);
     $('td-in').disabled=!ok||full; $('td-add').disabled=!ok||full; $('td-due').disabled=!ok||full; $('td-in').placeholder=full?'List is full':'Add a task';
     $('td-note').hidden=!full; $('td-note').textContent=full?'The list is full ('+(t.max||items.length)+' tasks). Complete or delete one to add more.':'';
     if(items.length<2) TDSORT=false; if(TDED&&(TDSORT||!items.some(function(x){ return x.id===TDED.id }))) TDED=null;
@@ -1200,6 +1202,10 @@
   $('td-form').addEventListener('submit',function(e){ e.preventDefault(); var q=$('td-in'), val=q.value.trim(); if(val){ send(addMsg(val,ADDDUE)); q.value=''; ADDDUE=''; addDraw() } q.focus() });
   $('td-due').appendChild(I('due')); $('td-due').onclick=function(){ askDue(ADDDUE,function(v){ ADDDUE=v; addDraw() },function(){ return $('td-in') }) };
   $('td-pick-x').onclick=function(){ ADDDUE=''; addDraw(); $('td-in').focus({preventScroll:true}) };
+  function remDraw(t,ok){ var r=t.rem, p=$('td-rem'), bt=$('td-rem-b'); p.hidden=!ok||!r; if(p.hidden) return;
+    var bad=r.on&&r.blocked&&(t.items||[]).some(function(x){ return !x.done&&x.due });
+    $('td-rem-t').textContent=bad?'Android is not showing Mack\u2019s reminders.':r.on?'Deadline reminders are on.':'Deadline reminders are off.';
+    bt.textContent=bad?'Allow':r.on?'Turn off':'Turn on'; bt.onclick=function(){ send(bad?'todo:remindfix':'todo:remind:'+(r.on?0:1)) } }
   $('td-sort').onclick=function(){ TDSORT=!TDSORT; TDED=null; todoDraw(NT) };
   $('td-clear').onclick=function(){ TDFOCUS='undo'; send('todo:clear') };
   $('td-undo-b').onclick=function(){ send('todo:undo'); $('todo').querySelector('.x').focus({preventScroll:true}) };
@@ -1334,6 +1340,7 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
       } else if (m.type === 'icons') { for(k in m.icons) ICONS[k]=m.icons[k]; favDraw();
       } else if (m.type === 'newtab') { applyNT(m);
       } else if (m.type === 'todo') { if(NT&&m.todo){ NT.todo=m.todo; todoFill(NT); todoDraw(NT) }   // the list alone changed (here or in another tab): only To-Do is redrawn
+      } else if (m.type === 'openTodo') { if(tdOk(NT)){ if(openName!=='todo') openPanel('todo'); send('todo:opened') }   // a tapped reminder
       } else if (m.type === 'engine') { setEngine(m.engine);
       } else if (m.type === 'dl') { dlDraw(m.downloads);
       } else if (m.type === 'back' && TodoDue.back()) { if(openName) send('panel:open');   // the deadline picker closes first; the panel under it keeps Back

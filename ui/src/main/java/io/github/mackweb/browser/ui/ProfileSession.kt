@@ -197,7 +197,7 @@ class ProfileSession(
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
-                accounts.forget(id); profiles.remove(id); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
+                accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
             }
     }
 

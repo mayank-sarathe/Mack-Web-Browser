@@ -23,6 +23,7 @@ import io.github.mackweb.browser.ui.BrowserHost
 import io.github.mackweb.browser.ui.GpuWatch
 import io.github.mackweb.browser.ui.BrowserComponent
 import io.github.mackweb.browser.ui.BrowserView
+import io.github.mackweb.browser.ui.TodoReminderCenter
 
 class MainActivity : AppCompatActivity(), BrowserHost {
     private lateinit var browser: BrowserView
@@ -131,13 +132,22 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         })
         browser.setLaunchContext(referrer?.host == "io.github.mackdex", intent.getStringExtra(EXTRA_LAYOUT))
         browser.start(if (savedInstanceState == null) intent else null)
+        // reopening from Recents replays the old intent: that is not a tap on a reminder
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openReminder(intent)
         Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${FrameClient.isMackDexTrusted(this)}")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (referrer?.host == "io.github.mackdex" || intent.hasExtra(EXTRA_LAYOUT)) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
-        browser.handleIntent(intent)
+        if (!openReminder(intent)) browser.handleIntent(intent)
+    }
+
+    /** A tap on a To-Do reminder, which can only come through the non-exported alias. */
+    private fun openReminder(intent: Intent): Boolean {
+        if (intent.component?.className != TodoReminderCenter.ENTRY) return false
+        browser.openTodo(intent.getStringExtra(TodoReminderCenter.EXTRA_PROFILE) ?: return false)
+        return true
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = browser.handleKey(event) || super.dispatchKeyEvent(event)

@@ -137,6 +137,7 @@ class BrowserTabListener(
                     .put("bookmarks", JSONArray().also { a -> session.store.bookmarks().take(12).forEach { e -> a.put(JSONObject().put("t", e.title).put("u", e.url)) } })
                     .put("icons", favicons.iconsJson(session.store.bookmarks().take(12).mapNotNull { favicons.hostOf(it.url) }))
                     .toString())
+                newTab.nudgeTodo(tab)
             }
         }
     }

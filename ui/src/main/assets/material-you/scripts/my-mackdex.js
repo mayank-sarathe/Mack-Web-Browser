@@ -1203,6 +1203,7 @@
         else if (m.type === "newtab") send("my"); // Classic-state change (palette, mode, privacy): ask for the full state
         else if (m.type === "back" && window.TodoDue && TodoDue.back()) send("panel:" + P.open);   // the deadline picker closes first; the panel under it keeps Back
         else if (m.type === "back") closePanel();  // Android Back while a panel is open
+        else if (m.type === "openTodo") { if (window.mdxTodo && window.mdxTodo.available) { if (P.open !== "todo") openPanel("todo", null); send("todo:opened"); } }   // a tapped reminder
         else if (m.type === "dl") applyDl(m.downloads);   // live downloads, while the Turbo panel is open or when a download starts or ends
     });
     window.mdxState = apply;   // the page's one state entry point (the browser's `my` message lands here; also used by the render harness)

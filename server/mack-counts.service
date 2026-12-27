@@ -1,0 +1,16 @@
+[Unit]
+Description=Mack usage counts
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/mack-counts/counts.py --db /var/lib/mack-counts/counts.db
+DynamicUser=yes
+StateDirectory=mack-counts
+Restart=on-failure
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

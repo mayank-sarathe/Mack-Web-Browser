@@ -35,6 +35,8 @@ object AboutLinks {
     const val GPL3 = "https://www.gnu.org/licenses/gpl-3.0.html"
     /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Sponsor row. Empty means hidden. */
     const val DONATE_URL = "https://github.com/sponsors/mayank-sarathe"
+    /** UPI and card donations in India. */
+    const val RAZORPAY_URL = "https://razorpay.me/@imayanksarathe"
 }
 
 /** What the About page reads from the app. */
@@ -241,7 +243,10 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         ))
         if (AboutLinks.DONATE_URL.isNotBlank()) {
             c.addView(label("Sponsor the project"))
-            c.addView(group(linkRow(R.drawable.ic_heart_small, Brand.HEART, "Sponsor / Donate", "Help fund the work. Always optional.") { open(AboutLinks.DONATE_URL) }))
+            c.addView(group(
+                linkRow(R.drawable.ic_heart_small, Brand.HEART, "Sponsor / Donate", "GitHub Sponsors. Always optional.") { open(AboutLinks.DONATE_URL) },
+                linkRow(R.drawable.ic_heart_small, Brand.HEART, "Donate by UPI or card", "Razorpay, for India. Always optional.") { open(AboutLinks.RAZORPAY_URL) },
+            ))
         }
         c.addView(label("Follow the developer"))
         c.addView(group(

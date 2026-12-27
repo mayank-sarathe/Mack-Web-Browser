@@ -161,6 +161,15 @@ class SafeHostsTest {
         for (h in listOf("www.youtube.com", "m.youtube.com", "www.dailymotion.com", "example.com", "razorpay.com.evil.example", "notpaytm.com", "fakeaccounts.google.com.example.org"))
             assertFalse(h, SafeHosts.noPageEdits(h))
     }
+    @Test fun googleSignInIsAskedForAsTheRealDevice() {
+        for (h in listOf("accounts.google.com", "Accounts.YouTube.com", "accounts.google.co.in", "accounts.google.de", "accounts.google.com.au", "ACCOUNTS.GOOGLE.CO.UK")) assertTrue(h, SafeHosts.needsDeviceIdentity(h))
+        for (h in listOf("meet.google.com", "mail.google.com", "myaccount.google.com", "google.com", "login.live.com", "teams.live.com", "accounts.google.com.example", "accounts.google.co.in.evil.example", "xaccounts.google.co.in", "accounts.youtube.com.example", "")) assertFalse(h, SafeHosts.needsDeviceIdentity(h))
+        assertEquals("accounts.google.com", UrlPolicy.hostOf("https://Accounts.Google.com/v3/signin?x=1")); assertEquals("", UrlPolicy.hostOf("not a url")); assertEquals("", UrlPolicy.hostOf(null))
+        assertEquals("accounts.google.com", UrlPolicy.hostOf("https://accounts.google.com/o/oauth2/auth?scope=a|b c{}"))
+        assertEquals("accounts.google.com", UrlPolicy.hostOf("https://user:pw@accounts.google.com.:443/x")); assertEquals("example.com", UrlPolicy.hostOf("http://example.com"))
+        assertEquals("evil.example", UrlPolicy.hostOf("https://accounts.google.com@evil.example/")); assertEquals("evil.example", UrlPolicy.hostOf("https://evil.example/?u=https://accounts.google.com/"))
+        assertEquals("", UrlPolicy.hostOf("about:blank")); assertEquals("", UrlPolicy.hostOf("data:text/html,x")); assertEquals("[::1]", UrlPolicy.hostOf("http://[::1]:8080/"))
+    }
     @Test fun upperCaseHostsAreMatchedToo() { assertTrue(SafeHosts.noPageEdits("ACCOUNTS.GOOGLE.COM")) }
 }
 

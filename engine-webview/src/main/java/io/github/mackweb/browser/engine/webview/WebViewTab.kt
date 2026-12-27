@@ -158,9 +158,14 @@ internal class WebViewTab(
 
     override fun setDisableCache(on: Boolean) { if (!isSleeping) webView.settings.cacheMode = if (on) android.webkit.WebSettings.LOAD_NO_CACHE else android.webkit.WebSettings.LOAD_DEFAULT }
 
+    /** Device mode's own user agent is in place: the tab's rules leave it alone until it is lifted. */
+    private var uaOverridden = false
+
     override fun setUserAgentOverride(ua: String?) {
         if (isSleeping) return
-        if (ua == null) Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa) else webView.settings.userAgentString = ua
+        uaOverridden = ua != null
+        if (ua != null) { webView.settings.userAgentString = ua; return }
+        sentDesktop = null; applyUserAgentFor(currentUrl) // back to the tab's own rule, for the page it is on now
     }
 
     private fun kindOf(r: WebResourceRequest): String {
@@ -181,7 +186,7 @@ internal class WebViewTab(
 
     private fun setup() {
         Hardening.harden(webView, request.profile)
-        sentDesktop = desktopMode
+        sentDesktop = desktopMode; uaOverridden = false // a new WebView has no device-mode user agent
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa)
         webView.settings.textZoom = request.zoomPercent
         webView.settings.setGeolocationEnabled(true) // pages still get nothing unless the chrome says yes (onGeolocationRequest)
@@ -450,14 +455,17 @@ internal class WebViewTab(
 
     override fun goBack() {
         val s = backSteps()
-        if (s > 0) { if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
+        if (s > 0) { historyUrl(-s)?.let { applyUserAgentFor(it) }; if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
         view.post { updateNav(); listener.onNavigationStateChanged(this) }
     }
+    /** Where a step through the tab's history lands, so the right identity is in place before the request goes out. */
+    private fun historyUrl(steps: Int): String? = try { webView.copyBackForwardList().let { l -> l.getItemAtIndex(l.currentIndex + steps)?.url } } catch (_: Exception) { null }
+
     override fun goForward() {
-        if (webView.canGoForward()) webView.goForward()
+        if (webView.canGoForward()) { historyUrl(1)?.let { applyUserAgentFor(it) }; webView.goForward() }
         view.post { updateNav(); listener.onNavigationStateChanged(this) }
     }
-    override fun reload() = webView.reload()
+    override fun reload() { applyUserAgentFor(currentUrl); webView.reload() }
     override fun stop() = webView.stopLoading()
 
     override fun setDesktopMode(enabled: Boolean) {
@@ -469,8 +477,13 @@ internal class WebViewTab(
     private var sentDesktop: Boolean? = null
 
     /** The tab's own choice, except that a meeting site is asked for as a desktop site even in the phone layout. True when the user agent changed. */
+    private fun wantsDesktop(url: String) = !io.github.mackweb.browser.engine.SafeHosts.needsDeviceIdentity(UrlPolicy.hostOf(url)) &&
+        (desktopMode || (io.github.mackweb.browser.engine.MeetingSites.needsDesktop(url) && listener.allowsMeetingDesktop(this, url)))
+
     private fun applyUserAgentFor(url: String): Boolean {
-        val want = desktopMode || (io.github.mackweb.browser.engine.MeetingSites.needsDesktop(url) && listener.allowsMeetingDesktop(this, url))
+        if (uaOverridden) return false
+        // Google's sign-in gets the device's own identity whatever the layout (SafeHosts.needsDeviceIdentity says why).
+        val want = wantsDesktop(url)
         if (want == sentDesktop) return false
         sentDesktop = want
         Hardening.applyDesktopMode(webView, want, desktopUa, mobileUa)
@@ -488,7 +501,7 @@ internal class WebViewTab(
     override fun clearFind() = webView.clearMatches()
 
     override fun saveState(): Bundle? = Bundle().also { if (webView.saveState(it) == null) return null }
-    override fun restoreState(state: Bundle) { webView.restoreState(state) }
+    override fun restoreState(state: Bundle) { webView.restoreState(state)?.let { l -> l.currentItem?.url?.let { applyUserAgentFor(it) } } }
     private var sharing = false
     override fun setSharing(sharing: Boolean) {
         this.sharing = sharing
@@ -521,7 +534,7 @@ internal class WebViewTab(
         isSleeping = false
         val st = sleepState; sleepState = null
         applyUserAgentFor(currentUrl)
-        if (st != null && webView.restoreState(st) != null) return
+        if (st != null) webView.restoreState(st)?.let { l -> l.currentItem?.url?.let { applyUserAgentFor(it) }; return }
         if (currentUrl != UrlPolicy.BLANK) webView.loadUrl(currentUrl)
     }
 
@@ -575,7 +588,13 @@ internal class WebViewTab(
                 val clean = UrlPolicy.upgradeToHttps(filter.rewriteNavigation(target))
                 if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { view.post { loadUrl(target) }; return true }
                 // Entering or leaving a meeting site from a link or redirect: switch the user agent first, then load it ourselves.
-                if (request.method == "GET" && applyUserAgentFor(target)) { view.post { loadUrl(target) }; return true }
+                if (request.method == "GET") {
+                    // Into or out of Google's sign-in: the load is stopped before the identity changes, so the engine does not
+                    // itself ask again for the step that is under way (those addresses work once).
+                    val ids = io.github.mackweb.browser.engine.SafeHosts
+                    if (!uaOverridden && wantsDesktop(target) != sentDesktop && (ids.needsDeviceIdentity(UrlPolicy.hostOf(target)) || ids.needsDeviceIdentity(UrlPolicy.hostOf(currentUrl)))) view.stopLoading()
+                    if (applyUserAgentFor(target)) { view.post { loadUrl(target) }; return true }
+                }
                 // Data Saver: a link the user tapped is re-issued with Save-Data (a WebView cannot add headers to a navigation it started itself).
                 if (request.hasGesture() && io.github.mackweb.browser.engine.DataSaver.shouldTag(dataSaver(), target, request.method, request.isRedirect, request.requestHeaders.orEmpty())) {
                     view.post { loadLinkTagged(target) }; return true

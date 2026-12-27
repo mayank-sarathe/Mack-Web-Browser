@@ -3,6 +3,14 @@ package io.github.mackweb.browser.engine
 
 /** Which URLs the browser will navigate to, and how typed text becomes a URL. Pure JVM so it is unit-tested. */
 object UrlPolicy {
+    /** The host of [url], lower case; empty when it has none or is not a URL. */
+    fun hostOf(url: String?): String {
+        // Read by pattern, not with java.net.URI: that refuses real addresses (a "|" or a space in the query) and would give no host for them.
+        val m = HOST.find(url.orEmpty().trim()) ?: return ""
+        return m.groupValues[1].lowercase().trimEnd('.')
+    }
+    private val HOST = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^/?#@]*@)?(\\[[0-9a-fA-F:.]+\\]|[^/?#:@\\s]+)(?::\\d*)?(?:[/?#].*)?$")
+
     const val SEARCH_TEMPLATE = "https://duckduckgo.com/?q="
     /** The Start Page tab (a new tab or Home): the browser draws its own page over this address. */
     const val BLANK = "about:blank"

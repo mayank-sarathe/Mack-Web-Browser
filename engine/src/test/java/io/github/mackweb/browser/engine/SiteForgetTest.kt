@@ -44,5 +44,7 @@ class SiteForgetTest {
     @Test fun theQuestionNamesTheDomain() {
         assertEquals("Forget example.com?", SiteForget.title(SiteForget.siteOf("mail.example.com")))
         assertTrue(SiteForget.message("example.com").contains("all its subdomains"))
+        // WebView has no way to clear a remembered HTTP sign-in for one site, so the question must not say it is gone.
+        assertTrue(SiteForget.message("example.com").contains("may be remembered until Mack closes"))
     }
 }

@@ -133,10 +133,12 @@ object GuideText {
     const val EXTRAS_FINISH = "Finish"
 
     /** "Imported 42 new bookmarks. 3 were already saved." from the real counts: [added] new ones out of [total] in the file. */
-    fun importDone(added: Int, total: Int): String {
-        val dupes = (total - added).coerceAtLeast(0)
-        val first = if (added == 1) "Imported 1 new bookmark." else "Imported $added new bookmarks."
-        return if (dupes == 0) first else "$first ${if (dupes == 1) "1 was already saved." else "$dupes were already saved."}"
+    fun importDone(added: Int, total: Int, noRoom: Int = 0): String {
+        val dupes = (total - added - noRoom).coerceAtLeast(0)
+        var text = if (added == 1) "Imported 1 new bookmark." else "Imported $added new bookmarks."
+        if (dupes > 0) text += if (dupes == 1) " 1 was already saved." else " $dupes were already saved."
+        if (noRoom > 0) text += " $noRoom ${if (noRoom == 1) "was" else "were"} left out: Mack keeps ${BookmarkSync.MAX_BOOKMARKS} bookmarks."
+        return text
     }
 
     // ---- finish ----

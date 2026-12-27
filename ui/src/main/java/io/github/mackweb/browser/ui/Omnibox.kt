@@ -312,7 +312,7 @@ class OmniboxController(
         val url = chipEngine?.let { e -> raw.trim().takeIf { it.isNotEmpty() }?.let { e.urlFor(it) } } ?: UrlPolicy.resolveInput(raw, search.default, search.all())
         setChip(null); suggestPop?.dismiss()
         val internalPage = io.github.mackweb.browser.engine.InternalPage.parse(url)
-        if (internalPage != null) host.openInternal(internalPage, io.github.mackweb.browser.engine.InternalPage.section(url)) else tab.loadUrl(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(raw, url))
+        if (internalPage != null) host.openInternal(internalPage, io.github.mackweb.browser.engine.InternalPage.section(url)) else if (io.github.mackweb.browser.engine.HttpsOnly.isBareHost(raw, url)) tab.loadTypedHost(url) else tab.loadUrl(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(raw, url))
         userEditing = false
         omnibox.clearFocus()
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(omnibox.windowToken, 0)

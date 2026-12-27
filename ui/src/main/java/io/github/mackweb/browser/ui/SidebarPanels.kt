@@ -180,7 +180,7 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
                 BookmarkImporter.Result.Cancelled -> Unit
                 BookmarkImporter.Result.Unreadable -> env.toast("Could not read that file")
                 BookmarkImporter.Result.Empty -> env.toast("No bookmarks found in that file")
-                is BookmarkImporter.Result.Done -> { env.toast("Imported ${r.added} new ${if (r.added == 1) "bookmark" else "bookmarks"}" + if (r.added < r.total) " (${r.total - r.added} already saved)" else ""); env.sidebar().render(); env.refreshToolbar() }
+                is BookmarkImporter.Result.Done -> { env.toast(io.github.mackweb.browser.engine.GuideText.importDone(r.added, r.total, r.noRoom)); env.sidebar().render(); env.refreshToolbar() }
             }
         }
     }

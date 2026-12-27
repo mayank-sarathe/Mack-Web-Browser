@@ -5,7 +5,7 @@ package io.github.mackweb.browser.screenshare
  * show the browser's prompt. Sites that check first (Microsoft Teams) then never ask. This reports "prompt" until the page has
  * actually asked, then what came of it. It grants nothing: the browser's own prompt still decides every request.
  *
- * It also tells native which kinds are being captured (`live:camera:mic`), so the call can go on behind other apps.
+ * It also tells native which kinds are being captured (`live:camera:mic`, see CallBook), so the call can go on behind other apps.
  */
 object MediaPermissionShim {
     val SCRIPT: String = """
@@ -33,16 +33,20 @@ object MediaPermissionShim {
   };
   var media = navigator.mediaDevices, ask = media.getUserMedia.bind(media);
   var live = [], last = '0:0';
+  // A frame that reports for itself (another site's, which cannot reach the top page) says which frame it is.
+  var frame = window.top !== window ? ':f' + Math.random().toString(36).slice(2, 10) : '';
+  function send() { try { window.mdxScreen.postMessage('live:' + last + frame); } catch (e) {} }
+  window.addEventListener('pagehide', function () { if (frame && last !== '0:0') { last = '0:0'; send(); } }); // the frame is being removed
   function report() {
     live = live.filter(function (t) { return t.readyState !== 'ended'; });
     function any(k) { return live.some(function (t) { return t.kind === k; }) ? 1 : 0; }
     var now = any('video') + ':' + any('audio');
     if (now === last) return;
     last = now;
-    try { window.mdxScreen.postMessage('live:' + now); } catch (e) {}
+    send();
   }
   function watch(t) {
-    // Native only hears the top page: a same-site frame hands its tracks up, so the call still counts.
+    // A same-origin frame hands its tracks to the top page; any other frame cannot, and reports below.
     if (window.top !== window) { try { if (window.top.__mdxWatch) { window.top.__mdxWatch(t); return; } } catch (e) {} }
     live.push(t);
     var clone = t.clone.bind(t);

@@ -47,7 +47,8 @@ send and receive.
 by Android. Cookies and site data of websites you signed in to are not encrypted by Mack; Android's app storage protects them. You choose
 whether, when Mack closes, private tabs stay signed in, sign out or are deleted. The passcode is stored only as a salted hash, and
 fingerprint or face matching is done by Android: Mack never receives your biometric data.
-A call or screen share in a private tab keeps running while the tabs are locked. Its notification names no site, and it, like the lock screen,
+A call or screen share in a private tab keeps running while the tabs are locked, including a call inside a frame from another site that you
+allowed to use the camera or microphone. Its notification names no site, and it, like the lock screen,
 can end the call or share without the passcode.
 
 A Shields mode or cookie-banner switch you change for a site in a private tab is kept in memory only, until Mack closes or you change
@@ -86,7 +87,8 @@ in a private tab is kept in memory only. It sends nothing anywhere and does not 
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
   profile (its private tabs included), and that site's history, saved site choices and open tabs. Bookmarks, downloads, saved pages and the small
-  site icons Mack has saved stay. Private tabs that are locked at that moment are not closed.
+  site icons Mack has saved stay. Private tabs that are locked at that moment are not closed. A name and password typed into a site's
+  sign-in box (HTTP sign-in) may stay in memory until Mack closes: Android WebView offers no way to remove it for one site.
 - **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or both. It runs when Mack is closed
   and again at its next start, because Android can end an app without telling it. It does not sign you out of websites.
 

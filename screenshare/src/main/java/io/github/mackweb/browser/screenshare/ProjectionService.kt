@@ -21,6 +21,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import io.github.mackweb.browser.engine.PrivateLock
+import io.github.mackweb.browser.engine.TaskRemoval
 
 /**
  * Foreground service (type mediaProjection) that mirrors the screen into a hardware H.264 encoder and hands on its
@@ -188,6 +189,13 @@ class ProjectionService : Service() {
         try { display?.release() } catch (_: Exception) {}
         try { old?.stop() } catch (_: Exception) {}
         display = null; codec = null
+    }
+
+    /** Mack was swiped away from Recents: nothing is left to show that the screen is shared, or to stop it in. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!TaskRemoval.endsBrowser(rootIntent?.component?.className)) return
+        onStopRequested?.invoke()
+        teardown(null)
     }
 
     override fun onDestroy() { teardown(null); if (instance === this) instance = null; super.onDestroy() }

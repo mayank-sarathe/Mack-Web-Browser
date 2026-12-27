@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import io.github.mackweb.browser.engine.CallBook
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.PageBridge
 import io.github.mackweb.browser.engine.UrlPolicy
@@ -46,20 +47,17 @@ class ScreenShareController(private val context: Context, private val presenter:
      */
     var sharesOneApp = false
         private set
-    /** What each calling tab has captured: camera to microphone. Kinds stay until the tab captures nothing at all. */
-    private val calls = HashMap<EngineTab, Pair<Boolean, Boolean>>()
+    /** The tabs in a call. */
+    private val calls = CallBook<EngineTab>()
 
-    private fun onCapture(tab: EngineTab, message: String) {
-        val camera = message.split(':').getOrNull(1) == "1"
-        val mic = message.split(':').getOrNull(2) == "1"
-        val had = calls[tab]
-        if (camera || mic) calls[tab] = Pair(camera || had?.first == true, mic || had?.second == true) else calls.remove(tab)
-        updateCall(tab)
-    }
+    private fun onCapture(tab: EngineTab, message: String) { if (calls.report(tab, message)) updateCall(tab) }
+
+    /** The chrome let [tab]'s page use the camera or microphone: without this a frame's report does not count. */
+    fun onMediaGranted(tab: EngineTab, camera: Boolean, mic: Boolean) = calls.granted(tab, camera, mic)
 
     private fun updateCall(tab: EngineTab) {
-        CaptureService.onEndCall = if (calls.isEmpty()) null else ({ endCalls() })
-        CaptureService.update(context, calls.values.any { it.first }, calls.values.any { it.second })
+        CaptureService.onEndCall = if (calls.isEmpty) null else ({ endCalls() })
+        CaptureService.update(context, calls.camera, calls.mic)
         keepAwake(tab)
     }
 
@@ -67,16 +65,16 @@ class ScreenShareController(private val context: Context, private val presenter:
     private fun keepAwake(tab: EngineTab) { tab.setSharing(keepsRunning(tab)); onLiveChanged() }
 
     /** True while [tab] is in a call (camera or microphone) or is the tab sharing the screen: its page must not be hidden or paused. */
-    fun keepsRunning(tab: EngineTab): Boolean = calls.containsKey(tab) || session?.tab === tab || next?.tab === tab
+    fun keepsRunning(tab: EngineTab): Boolean = tab in calls || session?.tab === tab || next?.tab === tab
     /** True from the user's "Share screen" until the share ends: the screen is being shown to others, or is about to be. */
     val isLive: Boolean get() = session?.asking == false
     /** A call or a share began or ended. Set by the chrome, which redraws what depends on [keepsRunning] and [isLive]. */
     var onLiveChanged: () -> Unit = {}
 
-    private fun endCall(tab: EngineTab) { if (calls.remove(tab) != null) updateCall(tab) }
+    private fun endCall(tab: EngineTab) { if (calls.forget(tab)) updateCall(tab) }
 
     /** True while [tab] holds the camera or microphone. */
-    fun inCall(tab: EngineTab): Boolean = calls.containsKey(tab)
+    fun inCall(tab: EngineTab): Boolean = tab in calls
     /** Set by the chrome: true for a tab under the private-tab lock. */
     var isLocked: (EngineTab) -> Boolean = { false }
 
@@ -85,9 +83,9 @@ class ScreenShareController(private val context: Context, private val presenter:
      * unloaded, so that nothing of it runs or loads until it is unlocked; any other is reloaded. Its screen share ends with it.
      */
     fun endCalls(which: (EngineTab) -> Boolean = { true }) {
-        for (tab in calls.keys.filter(which)) {
+        for (tab in calls.tabs.filter(which)) {
             if (session?.tab === tab) end(notifyPage = true)
-            calls.remove(tab)
+            calls.forget(tab)
             updateCall(tab) // first: a tab still marked as sharing refuses to sleep
             if (isLocked(tab)) tab.sleep() else tab.reload()
         }
@@ -96,8 +94,9 @@ class ScreenShareController(private val context: Context, private val presenter:
     /** The browser is going: the share ends, and the calls' notification with it. */
     fun close() {
         stop()
-        if (calls.isEmpty()) return
+        val none = calls.isEmpty
         calls.clear()
+        if (none) return
         CaptureService.onEndCall = null
         CaptureService.update(context, false, false)
     }
@@ -290,6 +289,7 @@ class ScreenShareController(private val context: Context, private val presenter:
             name = BRIDGE,
             allowedOrigins = setOf("*"),
             documentStartScript = ScreenShareShim.SCRIPT + MediaPermissionShim.SCRIPT,
+            acceptFromFrame = { CallBook.isFrameReport(it) },
             acceptOrigin = ::originAllowed,
         )
     }

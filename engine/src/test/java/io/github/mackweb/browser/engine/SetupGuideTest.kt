@@ -307,6 +307,8 @@ class SetupGuideTest {
     @Test fun importResultIsWordedFromTheRealCounts() {
         assertEquals("Imported 42 new bookmarks.", GuideText.importDone(42, 42)); assertEquals("Imported 1 new bookmark.", GuideText.importDone(1, 1))
         assertEquals("Imported 3 new bookmarks. 2 were already saved.", GuideText.importDone(3, 5)); assertEquals("Imported 0 new bookmarks. 1 was already saved.", GuideText.importDone(0, 1))
+        assertEquals("Imported 2 new bookmarks. 1 was already saved. 3 were left out: Mack keeps 2000 bookmarks.", GuideText.importDone(2, 6, noRoom = 3))
+        assertEquals("Imported 0 new bookmarks. 1 was left out: Mack keeps 2000 bookmarks.", GuideText.importDone(0, 1, noRoom = 1))
         assertEquals("Imported 2 new bookmarks.", GuideText.importDone(2, 1))
     }
 

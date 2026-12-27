@@ -56,4 +56,23 @@ class HttpsOnlyTest {
         assertEquals("https://example.com/", typed("https://example.com/"))
         assertTrue(typed("how do i use http://").startsWith(UrlPolicy.SEARCH_TEMPLATE))
     }
+
+    @Test fun aBareTypedHostIsToldApartFromATypedScheme() {
+        fun bare(t: String) = HttpsOnly.isBareHost(t, UrlPolicy.resolveInput(t))
+        assertTrue(bare(" router.example "))
+        assertTrue(bare("192.168.1.1/admin"))
+        assertFalse(bare("https://router.example"))
+        assertFalse(bare("http://router.example"))
+        assertFalse(bare("localhost:3000"))
+        assertFalse(bare("two words"))
+    }
+
+    @Test fun theEnginesSpellingOfAnAddressStillMatches() {
+        assertTrue(HttpsOnly.sameAddress("https://Router.example", "https://router.example/"))
+        assertTrue(HttpsOnly.sameAddress("https://router.example:443/a#top", "https://router.example/a"))
+        assertTrue(HttpsOnly.sameAddress("https://router.example?q=1", "https://router.example/?q=1"))
+        assertFalse(HttpsOnly.sameAddress("https://router.example/A", "https://router.example/a"))
+        assertFalse(HttpsOnly.sameAddress("https://router.example:8443/", "https://router.example/"))
+        assertFalse(HttpsOnly.sameAddress("", ""))
+    }
 }

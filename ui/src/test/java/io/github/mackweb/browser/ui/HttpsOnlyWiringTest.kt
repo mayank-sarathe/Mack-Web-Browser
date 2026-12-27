@@ -27,6 +27,15 @@ class HttpsOnlyWiringTest {
         assertTrue(read("Omnibox.kt").contains("HttpsOnly.keepTypedHttp(raw, url)"))
         assertTrue(read("BrowserTabListener.kt").contains("HttpsOnly.keepTypedHttp(typed,"))
     }
+    @Test fun aBareTypedHostCanFallBackToHttp() {
+        assertTrue(read("Omnibox.kt").contains("tab.loadTypedHost(url)"))
+        assertTrue(read("BrowserTabListener.kt").contains("tab.loadTypedHost(url)"))
+    }
+    @Test fun noHttpOfferWhenHttpsWasNotWhatFailed() {
+        assertTrue(tab.contains("isHttpsFailure(error.description?.toString()) && isOnline()"))
+        assertTrue(tab.contains("downgradeOffer = if (!mayOffer) null"))
+        assertTrue(tab.contains("mayOffer = false)"))
+    }
     @Test fun secGpcIsNeverSentTwice() {
         assertTrue(tab.contains("if (profileAddsGpc) emptyMap() else mapOf(\"Sec-GPC\" to \"1\")"))
         assertEquals("every load takes the header from the one checked place", 1, Regex("\"Sec-GPC\" to").findAll(tab).count())

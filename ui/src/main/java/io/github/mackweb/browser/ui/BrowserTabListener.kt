@@ -139,7 +139,10 @@ class BrowserTabListener(
         if (myBridge?.handle(tab, message) == true) return
         if (newTab.handle(tab, message)) return
         when {
-            message.startsWith("open:") -> message.removePrefix("open:").let { typed -> tab.loadUrl(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(typed, UrlPolicy.resolveInput(typed, search.default, search.all()))) }
+            message.startsWith("open:") -> message.removePrefix("open:").let { typed ->
+                val url = UrlPolicy.resolveInput(typed, search.default, search.all())
+                if (io.github.mackweb.browser.engine.HttpsOnly.isBareHost(typed, url)) tab.loadTypedHost(url) else tab.loadUrl(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(typed, url))
+            }
             message == "engine" -> omnibox.showEnginePicker(pages)
             message == "paste" -> {
                 val text = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
@@ -185,7 +188,10 @@ class BrowserTabListener(
 
     override fun onFindResult(tab: EngineTab, activeIndex: Int, total: Int) = findBar.onResult(tab, activeIndex, total)
 
-    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds, decision)
+    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds) { allowed ->
+        if (allowed.isNotEmpty()) share.onMediaGranted(tab, io.github.mackweb.browser.engine.MediaKind.CAMERA in allowed, io.github.mackweb.browser.engine.MediaKind.MICROPHONE in allowed)
+        decision(allowed)
+    }
 
     override fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {
         if (!heldByLock(tab) && pdf?.offer(tab, url, userAgent, contentDisposition, mimeType, contentLength) == true) return

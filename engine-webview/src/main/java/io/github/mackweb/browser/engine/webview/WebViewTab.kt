@@ -92,6 +92,8 @@ internal class WebViewTab(
     private var errorUrl: String? = null
     private var issue: SecurityIssue? = null
     private var downgradeOffer: String? = null
+    /** The https address of the last host typed without a scheme. */
+    private var typedHost: String? = null
     private val httpsOnly = io.github.mackweb.browser.engine.HttpsOnlyTab()
     private val alwaysHttp: (String) -> Boolean = { listener.allowsHttp(this, it) }
     /** True when the profile itself puts Sec-GPC on every request. */
@@ -329,11 +331,11 @@ internal class WebViewTab(
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
         try {
             WebViewCompat.addWebMessageListener(webView, b.name, b.allowedOrigins) { _, message, sourceOrigin, isMainFrame, reply ->
-                if (!isMainFrame) return@addWebMessageListener
                 val origin = sourceOrigin.toString().trimEnd('/')
                 if (!b.acceptOrigin(origin)) return@addWebMessageListener
                 if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
-                replyProxies[b.name] = reply
+                if (!isMainFrame && !b.acceptFromFrame(message.data.orEmpty())) return@addWebMessageListener
+                if (isMainFrame) replyProxies[b.name] = reply // replies go to the top page only
                 listener.onPageMessage(this, b.name, origin, message.data.orEmpty())
             }
             val script = b.documentStartScript
@@ -362,6 +364,13 @@ internal class WebViewTab(
         applyUserAgentFor(target)
         applyFingerprint()
         webView.loadUrl(target, gpcHeader() + io.github.mackweb.browser.engine.DataSaver.headers(dataSaver())) // GPC (and, with Data Saver, Save-Data) on the main request
+    }
+
+    override fun loadTypedHost(url: String) {
+        val http = SslPolicy.httpFallback(url)
+        if (http != null && httpsOnly.allows(http, alwaysHttp)) { loadUrl(http); return } // the user's own choice to stay on HTTP
+        typedHost = url
+        loadUrl(url)
     }
 
     /** A tapped link re-issued with Save-Data. The Referer is kept the way the browser would send it: whole URL within a site, only the origin across sites. */
@@ -667,12 +676,14 @@ internal class WebViewTab(
         webView.destroy()
     }
 
+    private fun isOnline(): Boolean = try { ctx.getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork != null } catch (_: Exception) { true }
+
     private fun esc(v: String) = v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    private fun showErrorPage(failingUrl: String?, heading: String, detail: String, offerHttp: String? = null) {
+    private fun showErrorPage(failingUrl: String?, heading: String, detail: String, offerHttp: String? = null, mayOffer: Boolean = true) {
         downgradeOffer = null
-        val fromUpgrade = failingUrl != null && failingUrl.startsWith("https://", true) && failingUrl == lastUpgradeTo
-        downgradeOffer = if (fromUpgrade) lastUpgradeFrom else offerHttp
+        val fromUpgrade = failingUrl != null && failingUrl.startsWith("https://", true) && io.github.mackweb.browser.engine.HttpsOnly.sameAddress(failingUrl, lastUpgradeTo)
+        downgradeOffer = if (!mayOffer) null else if (fromUpgrade) lastUpgradeFrom else offerHttp
         var offer = ""
         downgradeOffer?.let { http ->
             val link = esc(java.net.URLEncoder.encode(http, "UTF-8"))
@@ -818,9 +829,13 @@ internal class WebViewTab(
                 listener.onLoadError(this@WebViewTab, failing, LoadError.TLS)
                 return
             }
-            if (failing == lastUpgradeTo && io.github.mackweb.browser.engine.HttpsOnly.isHttpsFailure(error.description?.toString()))
-                showErrorPage(failing, "This connection is not secure", "Mack could not open this site over HTTPS (${error.description}). $HTTP_RISK")
-            else showErrorPage(failing, "Can't reach this page", error.description?.toString().orEmpty())
+            val rules = io.github.mackweb.browser.engine.HttpsOnly
+            val typed = typedHost?.takeIf { rules.sameAddress(it, failing) }
+            // Plain HTTP is offered only when HTTPS itself failed: never for an unknown name, or while the device is offline.
+            val httpsFailed = rules.isHttpsFailure(error.description?.toString()) && isOnline()
+            if (httpsFailed && (typed != null || rules.sameAddress(failing, lastUpgradeTo)))
+                showErrorPage(failing, "This connection is not secure", "Mack could not open this site over HTTPS (${error.description}). $HTTP_RISK", offerHttp = typed?.let { SslPolicy.httpFallback(it) })
+            else showErrorPage(failing, "Can't reach this page", error.description?.toString().orEmpty(), mayOffer = false)
             listener.onLoadError(this@WebViewTab, failing, LoadError.NETWORK)
         }
 

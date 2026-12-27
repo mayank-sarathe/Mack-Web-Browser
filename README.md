@@ -175,7 +175,7 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 - A **Shields history** page (`mack://shields`) with today, 7-day and all-time counts, estimated data and time saved, and your top blocked sites.
 - Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads.
 - **Fingerprinting protection, partial and off by default.** Adds small noise to what sites read back from canvas and audio and rounds down two device values, differently for each site and each run. A switch for all sites (Settings) and one per site (Shields popup; memory only in private tabs). Never on sign-in, payment and meeting sites.
-- **HTTPS first.** When a site cannot be opened over HTTPS, a warning page offers **Go back**, **Continue once** (that host, in that tab) or **Always allow HTTP** on it (saved per profile; not offered in private tabs).
+- **HTTPS first.** When a site cannot be opened over HTTPS, including one typed as a bare host name, a warning page offers **Go back**, **Continue once** (that host, in that tab) or **Always allow HTTP** on it (saved per profile; not offered in private tabs).
 - Optional **SponsorBlock** for YouTube (off by default).
 - Tested with [adblock-tester.com](https://adblock-tester.com): **100 / 100** on the 2.0.3 release build.
 
@@ -227,7 +227,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 ### Everyday browsing
 
 - Tab groups, pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
-- **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view. A call or screen share keeps running while locked; **End call** and **Stop sharing** on the lock screen and the notification end it without the passcode.
+- **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view. A call or screen share keeps running while locked; **End call** and **Stop sharing** on the lock screen and the notification end it without the passcode. Swiping Mack away from Recents ends a screen share.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - **Tabs on your other devices** (off until set up in Settings → Profiles; needs the Google sign-in above): see the other devices' open tabs under **Devices** in the sidebar, **Send to your devices** from a page's menu, and optionally their history. Files are encrypted with a passphrase before they go to your own Drive; a forgotten passphrase cannot be recovered, and a sent tab arrives when the other device next opens Mack (it waits 7 days). Private and guest tabs are never included.
@@ -244,7 +244,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Save page for offline** (menu): up to 100 pages per profile, listed at `mack://saved`, read with no connection. A saved copy shows its date, runs no scripts and loads nothing from the network. Not offered in private or guest tabs.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
 - **Site sign-in** (HTTP Basic and Digest, as on home routers): a name and password prompt for the tab in front, three tries per page load. Mack does not save the password.
-- **Forget this site** (in Site settings): deletes one site's cookies, storage and cache in the current profile, with its history, saved site choices and tabs. Needs a recent Android System WebView.
+- **Forget this site** (in Site settings): deletes one site's cookies, storage and cache in the current profile, with its history, saved site choices and tabs. A name and password typed into the site's sign-in prompt may be remembered until Mack closes. Needs a recent Android System WebView.
 - **Clear when Mack closes** (Settings → Reset & Clear data, off by default, per profile): history, open tabs, or both. Android ending Mack in the background counts as closing it.
 - Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
 - Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://saved`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.

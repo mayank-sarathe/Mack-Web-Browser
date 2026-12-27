@@ -372,6 +372,36 @@ html[data-mack-theme="dark"]:not(.mdx-inv) #mdxPanel #todoullist li.checked::bef
 #mdxPanel #todoNote { display: grid; gap: 4px; margin: 12px 16px 0; padding: 10px 14px; border-radius: 16px; background: var(--pill); color: var(--ink); font-size: 13px; line-height: 18px; flex: 0 0 auto; }
 #mdxPanel #todoEmpty { margin: 12px 16px 16px; padding: 20px 16px; border-radius: 20px; background: var(--pill); color: var(--mute); font-size: 13px; line-height: 18px; text-align: center; flex: 0 0 auto; }
 #mdxPanel #todoullist li.sorting { padding-right: 96px; }
+/* deadlines: a due line under the task, the calendar button beside the add field and (while a row is edited) on the row, and the picker */
+#mdxPanel #todoullist li.hasdue { flex-direction: column; align-items: flex-start; justify-content: center; }
+#mdxPanel #todoullist li .tododue { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--mute); text-decoration: none; }
+#mdxPanel #todoullist li .tododue.soon { color: var(--ink); font-weight: 600; }
+#mdxPanel #todoullist li .tododue.late, #mdxPanel #todoPick .late { color: var(--ink); font-weight: 700; }
+#mdxPanel #todoullist li .tododue.late::before, #mdxPanel #todoPick .late::before { content: "!"; display: inline-block; width: 13px; height: 13px; margin-inline-end: 5px; border-radius: 50%; background: var(--ink); color: var(--surface); font-size: 10px; line-height: 13px; font-weight: 800; text-align: center; vertical-align: 1px; }
+#mdxPanel #todoullist li .tododuebtn { display: none; right: 46px; }
+#mdxPanel #todoullist li.edit .tododuebtn { display: grid; }
+#mdxPanel #todoullist li.edit :is(.todopinbtn, .todoremovebtn) { display: none; }
+#mdxPanel #todoullist li.edit { padding-right: 138px; }
+#mdxPanel #todoullist li .tododuebtn::before, #mdxPanel #todoDueAdd::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--cal) center / contain no-repeat; mask: var(--cal) center / contain no-repeat; }
+#mdxPanel { --cal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3v3M17 3v3M4 8.500h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM12 11.500v5M9.500 14h5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+#mdxPanel #todoDueAdd { flex: 0 0 48px; width: 48px; height: 48px; display: grid; place-items: center; padding: 0; margin: 0; border: 0; border-radius: 24px; background: none; color: var(--mute); cursor: pointer; }
+#mdxPanel #todoDueAdd.set { color: var(--accent); }
+#mdxPanel #todoDueAdd:disabled { opacity: .45; }
+#mdxPanel #todoPick { display: flex; align-items: center; gap: 8px; margin: 4px 16px 0 32px; font-size: 13px; line-height: 18px; color: var(--ink); flex: 0 0 auto; }
+#mdxPanel #todoPick[hidden] { display: none; }
+#mdxPanel #todoPick span { flex: 1; min-width: 0; }
+#mdxPanel #todoPick button { min-height: 48px; padding: 0 14px; border: 0; border-radius: 24px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.tddlg { margin: auto; width: min(320px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid var(--outlineStrong); border-radius: 28px; background: var(--surface); color: var(--ink); font-family: inherit; }
+.tddlg::backdrop { background: rgba(0, 0, 0, .45); }
+html[data-mack-theme="dark"] .tddlg { color-scheme: dark; }
+.tddlg h3 { margin: 0 0 12px; font-size: 17px; line-height: 22px; }
+.tddlg-q { display: flex; gap: 8px; } .tddlg-q .tddlg-b { flex: 1; }
+.tddlg-f { display: block; margin-top: 12px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--mute); }
+.tddlg-f input { display: block; box-sizing: border-box; width: 100%; height: 48px; margin: 4px 0 0; border-radius: 12px; border: 1px solid var(--outlineStrong); background: var(--surface); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; font-weight: 400; }
+.tddlg-a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .tddlg-a span { flex: 1; }
+.tddlg-b { min-height: 48px; min-width: 64px; margin: 0; padding: 0 14px; border-radius: 24px; border: 1px solid var(--outlineStrong); background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tddlg-b.pri { background: var(--accent); border-color: var(--accent); color: var(--onAccent); }
+.tddlg-b:disabled { opacity: .45; } .tddlg-b[hidden] { display: none; }
 #mdxPanel #todoullist li .tododownbtn { right: 2px; } #mdxPanel #todoullist li .todoupbtn { right: 46px; }
 #mdxPanel #todoullist li span[aria-disabled="true"] { opacity: .35; pointer-events: none; }
 #mdxPanel #todoullist li:focus-visible, #mdxPanel #todoullist li span:focus-visible, #mdxPanel #todoFoot button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

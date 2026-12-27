@@ -88,6 +88,7 @@ object TabLayoutBridge {
  * Both Start Pages use it: Classic and Material You are two layouts of one list, so neither keeps a list of its own.
  *
  * **Page to browser**: `todo:add:<text>`, `todo:edit:<id>:<text>`, `todo:done:<id>:1|0`, `todo:pin:<id>:1|0`, `todo:del:<id>`,
+ * `todo:addat:<deadline>|<text>` (a new task with a deadline), `todo:due:<id>:<deadline>` (nothing after the last colon removes it),
  * `todo:order:<id>,<id>,…`, `todo:clear` (the completed ones that are not pinned), `todo:undo` (the last delete or clear),
  * `todo:forget` (the Undo offer ran out) and, once per profile, `todo:import:<json>` (the tasks the Material You page used to keep
  * in its own storage: `{"items":[{"id":"t…","title":"…","done":false,"pinned":false}],"more":false}`, merged by [TodoImport]).
@@ -99,7 +100,8 @@ object TabLayoutBridge {
  *           "left": 1, "max": 100, "full": false, "undo": 0,    // undo: how many tasks Undo would put back (0: nothing to undo)
  *           "clearable": 0, "imported": true }                  // clearable: what Clear completed would take out; imported: the Material You move is finished
  * ```
- * `pinned`, `clearable` and `imported` are additions: a page that does not know them loses nothing by ignoring them. The page that sent
+ * An item with a deadline also has `"due": "2026-12-28"` or `"2026-12-28T17:00"` (local wall-clock; [TodoList.validDue]).
+ * `pinned`, `due`, `clearable` and `imported` are additions: a page that does not know them loses nothing by ignoring them. The page that sent
  * `todo:import:` also gets `"imp": {"done", "added", "same", "empty", "cut", "left":[positions that did not fit]}` beside `todo` in its answer.
  * In a Guest session and in a private tab `available` is false, the list is empty, and every message is refused: nothing is read or kept.
  */
@@ -155,7 +157,7 @@ class TodoBridge(private val prefs: NewTabPrefs) {
     fun json(profile: String, allowed: Boolean): JSONObject {
         val list = if (allowed) prefs.todo(profile) else emptyList()
         return JSONObject().put("available", allowed)
-            .put("items", JSONArray().also { a -> list.forEach { a.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done).put("pinned", it.pinned)) } })
+            .put("items", JSONArray().also { a -> list.forEach { a.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done).put("pinned", it.pinned).putOpt("due", it.due)) } })
             .put("left", TodoList.left(list)).put("max", TodoList.MAX_ITEMS).put("full", list.size >= TodoList.MAX_ITEMS)
             .put("undo", if (allowed) undo[profile]?.items?.size ?: 0 else 0)
             .put("clearable", TodoList.clearable(list)).put("imported", allowed && prefs.todoImported(profile))

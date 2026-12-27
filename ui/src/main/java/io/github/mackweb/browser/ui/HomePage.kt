@@ -31,6 +31,10 @@ class HomePage(private val context: Context, private val theme: ChromeTheme, pri
         fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
         GoogleApps.html(GoogleApps.parse(asset(GoogleApps.INDEX), asset(GoogleApps.STYLE)))
     } catch (_: Exception) { "" })
+    /** `{{tododue}}`: the deadline rules and picker the Material You page also loads, so both pages read a deadline the same way. */
+    private val withDue: String = withApps.replace("{{tododue}}", try {
+        context.assets.open("material-you/scripts/todo-due.js").bufferedReader().use { it.readText() }
+    } catch (_: Exception) { "" })
     /** The Classic page as HTML, or the marker that makes the tab load the bundled Material You page when that choice is on. */
-    fun html(): String = if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withApps.replaceFirst("<html", "<html class=\"dk\"") else withApps
+    fun html(): String = if (materialYou()) io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU else if (theme.dark) withDue.replaceFirst("<html", "<html class=\"dk\"") else withDue
 }

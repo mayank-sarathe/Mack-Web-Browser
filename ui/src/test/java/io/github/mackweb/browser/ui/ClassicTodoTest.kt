@@ -91,7 +91,9 @@ class ClassicTodoTest {
 
     // ---- the page: drawn only from the browser's state, text never as HTML
     @Test fun thePageOnlySendsWishesAndDrawsTaskTextAsText() {
-        for (sent in listOf("send('todo:add:'+val)", "send('todo:done:'+nx.id+':1')", "send('todo:done:'+x.id+':'+(x.done?0:1))", "send('todo:edit:'+e.id+':'+val)", "send('todo:del:'+x.id)",
+        // a new task goes with or without a deadline (addMsg picks the message), so the page no longer writes 'todo:add:'+val at the call
+        assertTrue(home.contains("function addMsg(val,due){ return TodoDue.valid(due)?'todo:addat:'+due+'|'+val:'todo:add:'+val }") && home.contains("send(addMsg(val,QDUE))") && home.contains("send(addMsg(val,ADDDUE))"))
+        for (sent in listOf("send('todo:done:'+nx.id+':1')", "send('todo:done:'+x.id+':'+(x.done?0:1))", "send('todo:edit:'+e.id+':'+val)", "send('todo:del:'+x.id)",
             "send('todo:order:'+o.join(','))", "send('todo:clear')", "send('todo:undo')", "send('todo:forget')")) assertTrue(sent, home.contains(sent))
         for (m in listOf("add", "edit", "done", "del", "order", "clear", "undo", "forget")) assertNotNull(m, TodoList.parse("todo:$m:" + mapOf("add" to "x", "edit" to "t1:x", "done" to "t1:1", "del" to "t1", "order" to "t1").getOrDefault(m, "")).let { it ?: TodoList.parse("todo:$m") })
         val part = home.substring(home.indexOf("/* ---------- To-Do: the profile's task list."), home.indexOf("/* ---------- wallpaper: Clean, Gradient"))

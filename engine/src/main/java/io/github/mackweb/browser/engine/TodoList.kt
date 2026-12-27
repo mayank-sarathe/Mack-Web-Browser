@@ -18,8 +18,9 @@ object TodoList {
     /**
      * One task. The order of the list is the user's order. [created] is epoch milliseconds. A [pinned] task is one the user wants kept:
      * "Clear completed" leaves it in the list (the Material You page shows and sets the pin; nothing is ever removed by the calendar).
+     * [due] is an optional deadline as local wall-clock text ([validDue]); it is never converted through a time zone.
      */
-    data class Item(val id: String, val text: String, val done: Boolean = false, val created: Long = 0L, val pinned: Boolean = false)
+    data class Item(val id: String, val text: String, val done: Boolean = false, val created: Long = 0L, val pinned: Boolean = false, val due: String? = null)
 
     /** What was taken out last, so Undo can put it back where it was: each item with the index it had. */
     data class Removed(val items: List<Pair<Int, Item>>)
@@ -28,7 +29,8 @@ object TodoList {
     data class Result(val list: List<Item>, val changed: Boolean, val removed: Removed? = null, val message: String? = null)
 
     sealed interface Op
-    data class Add(val text: String) : Op
+    data class Add(val text: String, val due: String? = null) : Op
+    data class SetDue(val id: String, val due: String?) : Op
     data class Edit(val id: String, val text: String) : Op
     data class Done(val id: String, val done: Boolean) : Op
     data class Pin(val id: String, val pinned: Boolean) : Op
@@ -43,6 +45,19 @@ object TodoList {
 
     private val ID = Regex("t[0-9]{1,15}")
     fun validId(id: String): Boolean = ID.matches(id)
+
+    /** ASCII digits only: Android's regex engine lets `\d` match every script's digits. */
+    private val DUE = Regex("([0-9]{4})-([0-9]{2})-([0-9]{2})(T([01][0-9]|2[0-3]):[0-5][0-9])?")
+    val DUE_YEARS = 2000..2100
+    /**
+     * A deadline: `YYYY-MM-DD` (a local calendar day) or `YYYY-MM-DDTHH:MM` (local wall-clock time), a date that exists, within
+     * [DUE_YEARS]. The pages' `todo-due.js` applies the same rule.
+     */
+    fun validDue(s: String): Boolean {
+        val m = DUE.matchEntire(s) ?: return false
+        val (y, mo, d) = m.destructured
+        return y.toInt() in DUE_YEARS && runCatching { java.time.LocalDate.of(y.toInt(), mo.toInt(), d.toInt()) }.isSuccess
+    }
 
     /**
      * Plain text only: line breaks and tabs become a space, every other control character and the direction overrides and isolates
@@ -71,6 +86,13 @@ object TodoList {
         val verb = rest.substringBefore(':'); val arg = rest.substringAfter(':', "")
         return when (verb) {
             "add" -> Add(arg.take(MAX_TEXT * 8))
+            // a new task with a deadline: the deadline first, because the text may hold any character
+            "addat" -> arg.substringBefore('|').takeIf(::validDue)?.let { Add(arg.substringAfter('|', "").take(MAX_TEXT * 8), it) }
+            // set or change a deadline; nothing after the id's colon removes it
+            "due" -> arg.substringBefore(':').takeIf { validId(it) && ':' in arg }?.let { id ->
+                val due = arg.substringAfter(':')
+                if (due.isEmpty()) SetDue(id, null) else due.takeIf(::validDue)?.let { SetDue(id, it) }
+            }
             "edit" -> arg.substringBefore(':').takeIf(::validId)?.let { Edit(it, arg.substringAfter(':', "").take(MAX_TEXT * 8)) }
             "done" -> arg.split(':').takeIf { it.size == 2 && validId(it[0]) && (it[1] == "1" || it[1] == "0") }?.let { Done(it[0], it[1] == "1") }
             "pin" -> arg.split(':').takeIf { it.size == 2 && validId(it[0]) && (it[1] == "1" || it[1] == "0") }?.let { Pin(it[0], it[1] == "1") }
@@ -97,12 +119,16 @@ object TodoList {
                 text.isEmpty() -> Result(list, false)
                 list.size >= MAX_ITEMS -> Result(list, false, message = FULL_MESSAGE)
                 // a new task goes above the completed ones at the end, so the open tasks stay together in the order they were written
-                else -> { val at = list.indexOfLast { !it.done } + 1; Result(list.toMutableList().apply { add(at, Item(newId(list, now), text, false, now)) }, true) }
+                else -> { val at = list.indexOfLast { !it.done } + 1; Result(list.toMutableList().apply { add(at, Item(newId(list, now), text, false, now, due = op.due?.takeIf(::validDue))) }, true) }
             }
         }
         is Edit -> {
             val text = clean(op.text); val cur = list.firstOrNull { it.id == op.id }
             if (cur == null || text.isEmpty() || cur.text == text) Result(list, false) else Result(list.map { if (it.id == op.id) it.copy(text = text) else it }, true)
+        }
+        is SetDue -> {
+            val cur = list.firstOrNull { it.id == op.id }; val due = op.due?.takeIf(::validDue)
+            if (cur == null || cur.due == due || (op.due != null && due == null)) Result(list, false) else Result(list.map { if (it.id == op.id) it.copy(due = due) else it }, true)
         }
         is Done -> {
             val cur = list.firstOrNull { it.id == op.id }
@@ -153,6 +179,16 @@ object TodoList {
      */
     fun encodePins(list: List<Item>): String = list.take(MAX_ITEMS).filter { it.pinned }.joinToString(",") { it.id }
     fun decodePins(s: String?): Set<String> = s.orEmpty().take(MAX_ITEMS * 18).split(',').filter(::validId).toSet()
+
+    /**
+     * The deadlines, kept beside the list like the pins, for the same reason: an older build reads the list unchanged and loses no
+     * task. `id=deadline` pairs, comma separated; a damaged pair is dropped on its own.
+     */
+    fun encodeDues(list: List<Item>): String = list.take(MAX_ITEMS).filter { it.due != null }.joinToString(",") { it.id + "=" + it.due }
+    fun decodeDues(s: String?): Map<String, String> = s.orEmpty().take(MAX_ITEMS * 40).split(',').mapNotNull { pair ->
+        val id = pair.substringBefore('='); val due = pair.substringAfter('=', "")
+        if (validId(id) && validDue(due)) id to due else null
+    }.toMap()
 
     fun left(list: List<Item>): Int = list.count { !it.done }
     /** How many tasks "Clear completed" would take out (done and not pinned). */

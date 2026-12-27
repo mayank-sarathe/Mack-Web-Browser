@@ -39,6 +39,23 @@
     todoContainer.insertBefore(note, todoulList); todoContainer.appendChild(empty); todoContainer.appendChild(foot);
     todoInput.maxLength = MAX_TEXT;
 
+    // ---- deadlines (todo-due.js): a button beside the add field, and the chosen deadline under it until the task is added
+    var Due = window.TodoDue, addDue = "";
+    var dueBtn = button("todoDueAdd"), pickRow = el("p", "todoPick"), pickText = el("span"), pickX = button("todoDueClear", "Remove");
+    dueBtn.setAttribute("aria-haspopup", "dialog"); pickX.setAttribute("aria-label", "Remove the deadline"); pickRow.hidden = true;
+    pickRow.appendChild(pickText); pickRow.appendChild(pickX);
+    if (todoAdd.parentNode && todoAdd.parentNode.parentNode) {
+        var addRow = todoAdd.parentNode.parentNode; addRow.insertBefore(dueBtn, todoAdd.parentNode); todoContainer.insertBefore(pickRow, addRow.nextSibling);
+    }
+    function addDraw() {
+        var l = Due.line(addDue, new Date()); pickRow.hidden = !l; dueBtn.className = l ? "set" : "";
+        dueBtn.setAttribute("aria-label", l ? "Change the deadline: " + l.text : "Add a deadline");
+        if (l) { pickText.textContent = l.text; pickText.className = l.late ? "late" : ""; }
+    }
+    dueBtn.addEventListener("click", function () { Due.ask({ value: addDue, done: function (v) { addDue = v; addDraw(); }, closed: function () { todoInput.focus(); } }); });
+    pickX.addEventListener("click", function () { addDue = ""; addDraw(); todoInput.focus(); });
+    addDraw();
+
     // ---- the tasks this page used to keep in its own storage: handed to the browser once, merged there, never read as the list again ----
     var LEGACY = "todoList", BACKUP = "mackdexTodoLegacy", MAX_BATCH = 150, MAX_RAW = 2000;
     var asked = null;                          // the hand-over that is waiting for its answer
@@ -89,7 +106,7 @@
     function clean(todo) {
         var items = [];
         (Array.isArray(todo.items) ? todo.items : []).forEach(function (x) {
-            if (x && typeof x.id === "string" && ID.test(x.id) && typeof x.text === "string") items.push({ id: x.id, text: x.text, done: x.done === true, pinned: x.pinned === true });
+            if (x && typeof x.id === "string" && ID.test(x.id) && typeof x.text === "string") items.push({ id: x.id, text: x.text, done: x.done === true, pinned: x.pinned === true, due: Due.valid(x.due) ? x.due : "" });
         });
         return { available: todo.available === true, items: items, max: todo.max > 0 ? todo.max : 100, full: todo.full === true, undo: todo.undo > 0 ? todo.undo : 0, imported: todo.imported === true };
     }
@@ -117,11 +134,14 @@
         var s = document.createElement("span"); s.className = cls; s.setAttribute("role", "button"); s.setAttribute("tabindex", "0"); s.setAttribute("aria-label", label);
         if (text) s.textContent = text; return s;
     }
+    function dueLine(l) { var s = el("small", null, l.text); s.className = "tododue" + (l.late ? " late" : l.soon ? " soon" : ""); return s; }
     function rowOf(x, i, n) {
         var li = document.createElement("li");
         li.className = "todolistitem" + (x.done ? " checked" : "") + (x.pinned ? " pinned" : "") + (sorting ? " sorting" : "");
         li.setAttribute("data-todoitem", x.id); li.setAttribute("tabindex", "0");
         li.appendChild(document.createTextNode(x.text));
+        var l = Due.line(x.due, new Date(), x.done);
+        if (l) { li.className += " hasdue"; li.appendChild(dueLine(l)); }
         if (sorting) {
             var up = act("todoupbtn", "Move up: " + x.text, "\u2191"), down = act("tododownbtn", "Move down: " + x.text, "\u2193");
             if (i === 0) up.setAttribute("aria-disabled", "true"); if (i === n - 1) down.setAttribute("aria-disabled", "true");
@@ -130,6 +150,7 @@
             li.appendChild(act("todoeditbtn", "Edit: " + x.text));
             li.appendChild(act("todoremovebtn", "Delete: " + x.text, "\u00d7"));
             li.appendChild(act("todopinbtn", (x.pinned ? "Unpin: " : "Pin: ") + x.text));
+            li.appendChild(act("tododuebtn", (l ? "Change the deadline: " : "Add a deadline: ") + x.text));   // shown while the row is edited
         }
         return li;
     }
@@ -148,7 +169,7 @@
         if (editing && T.items.some(function (x) { return x.id === editing; })) return;   // never redraw under an open edit; it is drawn when the edit ends
         editing = null;
         if (sorting && T.items.length < 2) sorting = false;
-        var lines = notes(), sig = JSON.stringify([T, sorting, lines]);
+        var lines = notes(), sig = JSON.stringify([T, sorting, lines, Due.stamp(T.items, new Date())]);
         if (sig === drawn) return; drawn = sig;
         var frag = document.createDocumentFragment(), n = T.items.length, open = 0, clearable = 0;
         T.items.forEach(function (x, i) { frag.appendChild(rowOf(x, i, n)); if (!x.done) open++; else if (!x.pinned) clearable++; });
@@ -156,11 +177,12 @@
         note.textContent = ""; lines.forEach(function (l) { note.appendChild(el("span", null, l)); }); note.hidden = !lines.length;
         empty.hidden = !T.available || n > 0;
         foot.hidden = !T.available || (n === 0 && !T.undo);
-        leftEl.textContent = n ? (open ? open + " left" : "All done") : "";
+        var urgent = Due.summary(T.items, new Date());
+        leftEl.textContent = n ? (open ? open + " left" : "All done") + (urgent ? " \u00b7 " + urgent : "") : "";
         undoBtn.hidden = !T.undo; undoBtn.textContent = T.undo > 1 ? "Undo (" + T.undo + ")" : "Undo";
         sortBtn.hidden = n < 2; sortBtn.textContent = sorting ? "Done reordering" : "Reorder"; sortBtn.setAttribute("aria-pressed", String(sorting));
         clearBtn.hidden = !clearable || sorting;
-        todoInput.disabled = !T.available; todoAdd.disabled = !T.available;
+        todoInput.disabled = !T.available; todoAdd.disabled = !T.available; dueBtn.disabled = !T.available || T.full;
     }
 
     // ---- wishes out ----
@@ -170,8 +192,8 @@
         var text = todoInput.value.trim();
         if (text === "" || !T || !T.available) return;
         if (T.full) { draw(); return; }        // the note says why; what was typed stays in the field
-        send("todo:add:" + text);
-        todoInput.value = "";
+        if (addDue) send("todo:addat:" + addDue + "|" + text); else send("todo:add:" + text);
+        todoInput.value = ""; addDue = ""; addDraw();
     }
     todoAdd.addEventListener("click", addtodoItem);
     todoInput.addEventListener("keypress", function (event) { if (event.key === "Enter") addtodoItem(); });
@@ -182,7 +204,7 @@
         editing = x.id; li.classList.add("edit");
         var input = document.createElement("input"); input.type = "text"; input.className = "edit-input"; input.maxLength = MAX_TEXT; input.value = x.text; input.setAttribute("aria-label", "Edit the task");
         li.replaceChild(input, titleNode);
-        var ended = false;
+        var ended = false, picking = false, cal = li.querySelector(".tododuebtn");
         function end(save) {
             if (ended) return; ended = true;
             var text = input.value.trim();
@@ -190,7 +212,21 @@
             if (save && text !== "" && text !== x.text) { x.text = text.slice(0, MAX_TEXT); wish("edit", x.id, text); }   // shown at once; the browser's answer is what stays
             drawn = ""; draw();
         }
-        input.addEventListener("blur", function () { end(true); });
+        input.addEventListener("blur", function (e) { if (!picking && !(cal && e.relatedTarget === cal)) end(true); });
+        if (cal) {
+            cal.addEventListener("pointerdown", function (e) { e.preventDefault(); });   // the field keeps the focus, so the edit stays open
+            cal.addEventListener("blur", function (e) { if (!picking && e.relatedTarget !== input) end(true); });
+            cal.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); cal.onclick(); } });
+            cal.onclick = function () {
+                picking = true;
+                Due.ask({ value: x.due, done: function (v) {
+                    if (v === x.due) return;
+                    x.due = v; wish("due", x.id, v);   // shown at once; the browser's answer is what stays
+                    var old = li.querySelector(".tododue"), l = Due.line(v, new Date(), x.done); if (old) li.removeChild(old);
+                    li.classList.toggle("hasdue", !!l); if (l) li.insertBefore(dueLine(l), input.nextSibling);
+                }, closed: function () { picking = false; if (!ended) input.focus(); } });
+            };
+        }
         input.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); end(true); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(false); } });
         input.focus();
     }
@@ -206,7 +242,8 @@
         if (!T || !T.available || !target || !target.closest) return;
         var li = target.closest("li"); if (!li || li.parentNode !== todoulList) return;
         var x = find(li.getAttribute("data-todoitem")); if (!x) return;
-        if (target.tagName === "INPUT") return;
+        if (target.tagName === "INPUT" || target.classList.contains("tododuebtn")) return;   // the deadline button has its own handler
+        if (target.classList.contains("tododue")) target = li;
         if (target.getAttribute("aria-disabled") === "true") return;
         if (target === li) { if (Date.now() < quietUntil || editing) return; wish("done", x.id, x.done ? 0 : 1); }
         else if (target.classList.contains("todoremovebtn")) wish("del", x.id);
@@ -245,6 +282,10 @@
         }
         event.stopPropagation();
     });
+
+    // a page left open: the due words follow the clock and the calendar
+    function tick() { if (T) draw(); }
+    setInterval(tick, 20000); document.addEventListener("visibilitychange", tick);
 
     window.mdxTodoState = apply;   // the one way in (the browser's messages land here; also used by the render harness)
 })();

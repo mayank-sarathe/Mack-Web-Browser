@@ -150,6 +150,41 @@
   .ck[aria-checked=true] i{background:var(--acc);border-color:var(--acc)} .ck[aria-checked=true] i svg{opacity:1}
   .ck:hover i{border-color:var(--acc)}
   .w-todo .ck{position:absolute;inset-inline-start:3px;top:33px}
+  /* The card never changes size, whatever is in the list: the headline and its due line are one line each, in the space between the
+     header and the quick-add row, and anything taller (a large page zoom) is clipped there instead of growing the card. */
+  .w-todo{overflow:hidden;min-height:0}
+  .w-todo .tt{display:flex;flex-direction:column;justify-content:safe center;margin-top:6px;height:46px;min-width:0;overflow:hidden;flex:none}
+  .w-todo .tt .nx{margin-block:0;line-height:20px;flex:none}
+  .w-todo .du{display:block;margin-inline-start:32px;font-size:12px;line-height:15px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+  .w-todo .du.none{margin-inline-start:0}
+  .due.late{color:var(--ink)!important;font-weight:700}
+  .due.late::before{content:"!";display:inline-block;width:13px;height:13px;margin-inline-end:5px;border-radius:50%;background:var(--warn);color:var(--surface);font-size:10px;line-height:13px;font-weight:800;text-align:center;vertical-align:1px}
+  .due.soon{color:var(--ink);font-weight:600}
+  .qa .qd{width:40px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:14px;color:var(--ink);margin-inline-start:2px}
+  .qa .qd[hidden]{display:none}
+  .qa .qd.set,.tddue.set{color:var(--acc)}
+  .tddue{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:12px;color:var(--ink)}
+  .tddue:hover,.qa .qd:hover{background:var(--hover)}
+  .tdpick{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px;line-height:18px}
+  .tdpick[hidden]{display:none}
+  .tdpick span{flex:1;min-width:0}
+  #td-list .td .tx{flex-direction:column;align-items:flex-start;justify-content:center}
+  .td .tx .due,.td .edue{font-size:12px;line-height:16px;font-weight:400;color:var(--mute)}
+  .td .tx .due.soon{color:var(--ink);font-weight:600}
+  .td.done .tx .due{text-decoration:none}
+  .td.ed{flex-wrap:wrap}
+  .td .edue{flex:0 0 100%;padding-inline-start:6px}
+  .tddlg{margin:auto;width:min(320px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:var(--lift)}
+  .tddlg::backdrop{background:rgba(0,0,0,.45)}
+  .tddlg h3{margin:0 0 12px;font-size:17px;line-height:22px}
+  .tddlg-q{display:flex;gap:8px} .tddlg-q .tddlg-b{flex:1}
+  .tddlg-f{display:block;margin-top:12px;font-size:12px;line-height:16px;font-weight:600;color:var(--mute)}
+  .tddlg-f input{display:block;width:100%;height:48px;margin-top:4px;border-radius:12px;border:1px solid var(--strong);background:var(--surface);color:var(--ink);padding:0 12px;font:inherit;font-size:16px;font-weight:400}
+  :root.dk .tddlg{color-scheme:dark}
+  .tddlg-a{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap} .tddlg-a span{flex:1}
+  .tddlg-b{min-height:48px;min-width:64px;padding:0 14px;border-radius:24px;border:1px solid var(--strong);font-size:14px;font-weight:600;color:var(--ink)}
+  .tddlg-b.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc,#fff)}
+  .tddlg-b:disabled{opacity:.45} .tddlg-b[hidden]{display:none}
   .qa{position:absolute;inset-inline:16px 4px;bottom:2px;height:48px;display:flex;align-items:center;margin:0}
   .qa input{flex:1;min-width:0;height:34px;border-radius:10px;border:1px solid var(--strong);background:transparent;color:var(--ink);padding:0 10px;font-size:14px;outline:none}
   .qa input::placeholder,.tdadd input::placeholder{color:var(--mute);opacity:1}
@@ -197,8 +232,8 @@
   :root[data-form=phone] .wg{height:112px;padding:10px 12px}
   :root[data-form=phone] .wg .pl{margin-top:8px;font-size:19px;line-height:26px}
   @media (max-width:380px){ :root[data-form=phone] .wg .pl{font-size:17px;letter-spacing:-.03em} }
-  :root[data-form=phone] .w-todo .open{padding:10px 12px} :root[data-form=phone] .w-todo .ck{inset-inline-start:-1px;top:23px}
-  :root[data-form=phone] .w-todo .nx{margin-block-start:8px;margin-inline-start:32px;font-size:14px;line-height:26px} :root[data-form=phone] .w-todo .nx.none{margin-inline-start:0;font-size:13px}
+  :root[data-form=phone] .w-todo .open{padding:10px 12px} :root[data-form=phone] .w-todo .ck{inset-inline-start:-1px;top:27px}
+  :root[data-form=phone] .w-todo .tt{margin-top:2px;height:46px} :root[data-form=phone] .w-todo .du{font-size:11px} :root[data-form=phone] .w-todo .du::before{display:none}   /* a narrow card: the word "Overdue" says it */ :root[data-form=phone] .w-todo .nx{margin-inline-start:32px;font-size:14px;line-height:20px} :root[data-form=phone] .w-todo .nx.none{margin-inline-start:0;font-size:13px}
   :root[data-form=phone] .w-shields .rowx{gap:6px} :root[data-form=phone] .bars{gap:3px;height:24px} :root[data-form=phone] .bars i{width:4px}
   :root[data-form=phone] form.search{order:1;height:52px;margin-bottom:10px;max-width:none}
   :root[data-form=phone] #rowwrap{order:2;max-width:none}
@@ -640,7 +675,8 @@
 <aside id="todo" class="panel ls" role="dialog" aria-modal="true" aria-labelledby="h-todo" aria-hidden="true">
   <header><h2 id="h-todo">To-Do</h2><button type="button" class="x" aria-label="Close To-Do" data-close></button></header>
   <div class="body">
-    <form class="tdadd" id="td-form"><input id="td-in" type="text" placeholder="Add a task" aria-label="Add a task" maxlength="200" autocomplete="off" enterkeyhint="done"><button type="submit" class="btn pri" id="td-add">Add</button></form>
+    <form class="tdadd" id="td-form"><input id="td-in" type="text" placeholder="Add a task" aria-label="Add a task" maxlength="200" autocomplete="off" enterkeyhint="done"><button type="button" class="tddue" id="td-due" aria-haspopup="dialog" aria-label="Add a deadline"></button><button type="submit" class="btn pri" id="td-add">Add</button></form>
+    <div class="tdpick" id="td-pick" hidden><span id="td-pick-t" class="due"></span><button type="button" class="tlink" id="td-pick-x" aria-label="Remove the deadline">Remove</button></div>
     <p class="fine" id="td-note" role="status" hidden></p>
     <h4 id="td-head" hidden><span id="td-count"></span><span class="tdacts"><button type="button" class="tlink" id="td-clear">Clear completed</button><button type="button" class="tlink" id="td-sort" aria-pressed="false">Reorder</button></span></h4>
     <div class="rows" id="td-list" role="list" aria-label="Tasks" hidden></div>
@@ -670,6 +706,8 @@
     <div class="dbtns"><button type="button" class="btn" data-page="page:bookmarks">Manage bookmarks</button><button type="submit" class="btn pri">Add</button></div>
   </form>
 </aside>
+<!-- To-Do deadlines: the file the Material You page also loads, written in by HomePage.kt -->
+<script>{{tododue}}</script>
 <script>
   var b = window.mackdexHome, R = document.documentElement;
   var LOGO='{{logo}}';   // the real Mack logo (transparent background), put in by HomePage.kt as a data URL; the page never draws or letters an "M"
@@ -685,6 +723,7 @@
     pin:'<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v5"/>',
     close:'<path d="M6 6l12 12M18 6L6 18"/>', plus:'<path d="M12 5v14M5 12h14"/>', chev:'<path d="M9 6l6 6-6 6"/>', up:'<path d="M6 14l6-6 6 6"/>', down:'<path d="M6 10l6 6 6-6"/>',
     back:'<path d="M19 12H5M11 6l-6 6 6 6"/>', check:'<path d="M5 12.500l4.500 4.500L19 7.500"/>', trash:'<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/>',
+    due:'<path d="M7 3v3M17 3v3M4 8.500h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM12 11.500v5M9.500 14h5"/>',
     todo:'<path d="M10 7h10M10 12h10M10 17h10M4 7l1.200 1.200L7.200 6M4 12l1.200 1.200 2-2.200M4 17l1.200 1.200 2-2.200"/>',
     apps:'<path d="M6 6v.010M12 6v.010M18 6v.010M6 12v.010M12 12v.010M18 12v.010M6 18v.010M12 18v.010M18 18v.010" stroke-width="2.800"/>', search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.800-3.800"/>',
     image:'<rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.500"/><path d="M4 17l5-4 4 3 3-2.500 4 3.500"/>',
@@ -1064,49 +1103,73 @@
   function ckBtn(done){ var c=el('button','ck'), i=el('i'); c.type='button'; c.setAttribute('role','checkbox'); c.setAttribute('aria-checked',!!done); i.appendChild(I('check')); c.appendChild(i); return c }
   function icBtn(cls,icon,label,fk){ var x=el('button',cls); x.type='button'; x.appendChild(I(icon)); x.setAttribute('aria-label',label); x.setAttribute('data-fk',fk); return x }
   // The shelf widget: the next open task with its tick; on a tablet a quick-add field as well. A phone slot is too small for a field, so the plate opens the list (as Turbo does).
+  /* Deadlines: the words and the picker are todo-due.js (TodoDue). QDUE and ADDDUE: the deadline chosen for the task being typed
+     (on the card, in the panel). TDSTAMP: the due words on screen, so a page left open redraws when the day or the minute turns. */
+  var QDUE='', ADDDUE='', TDSTAMP='';
+  function dueWords(due){ return TodoDue.line(due,new Date()) }
+  function dueNode(tag,due,done){ var l=TodoDue.line(due,new Date(),done); if(!l) return null; return el(tag,'due'+(l.late?' late':l.soon?' soon':''),l.text) }
+  function addMsg(val,due){ return TodoDue.valid(due)?'todo:addat:'+due+'|'+val:'todo:add:'+val }
+  // The picker. With no panel open it holds Android Back itself; under an open panel the panel already does.
+  function askDue(value,done,back){ var alone=!openName; if(alone) send('panel:open');
+    TodoDue.ask({value:value,done:done,closed:function(){ if(alone) send('panel:closed'); var f=back&&back(); if(f&&f.focus) f.focus({preventScroll:true}) }}) }
+  function addDraw(){ var l=dueWords(ADDDUE), bt=$('td-due'); $('td-pick').hidden=!l; bt.classList.toggle('set',!!l); bt.setAttribute('aria-label',l?'Change the deadline: '+l.text:'Add a deadline');
+    if(l){ $('td-pick-t').textContent=l.text; $('td-pick-t').className='due'+(l.late?' late':'') } }
+  function qaDraw(){ var w=WN.todo&&WN.todo.node, q=w&&w.querySelector('.qa input'), d=w&&w.querySelector('.qd'); if(!q) return; var l=dueWords(QDUE);
+    d.hidden=!q.value&&!l; d.classList.toggle('set',!!l); d.setAttribute('aria-label',l?'Change the deadline: '+l.text:'Add a deadline') }
+  function todoTick(){ if(!NT||!tdOk(NT)) return; var now=TodoDue.stamp(td(NT).items,new Date()); if(now!==TDSTAMP&&!TDED){ todoFill(NT); todoDraw(NT) } }
+  setInterval(todoTick,20000); document.addEventListener('visibilitychange',todoTick);
   function todoBuild(){ var w=el('div','wg plate w-todo'), o=el('button','open'), c=ckBtn(false); o.type='button'; o.setAttribute('data-fk','tdopen');
-    o.appendChild(wHead('todo','To-Do')); o.appendChild(el('span','nx')); o.onclick=function(){ openPanel('todo') }; w.appendChild(o); c.setAttribute('data-fk','tdnext'); w.appendChild(c);
+    var tt=el('span','tt'); tt.appendChild(el('span','nx')); tt.appendChild(el('span','du')); o.appendChild(wHead('todo','To-Do')); o.appendChild(tt); o.onclick=function(){ openPanel('todo') }; w.appendChild(o); c.setAttribute('data-fk','tdnext'); w.appendChild(c);
     if(FORM==='phone'){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }
     else { var f=el('form','qa'), q=document.createElement('input'), a=icBtn('qb','plus','Add the task','tdqb'); a.type='submit'; q.type='text'; q.maxLength=200; q.autocomplete='off'; q.setAttribute('enterkeyhint','done'); q.setAttribute('aria-label','Add a task'); q.setAttribute('data-fk','tdq');
-      f.appendChild(q); f.appendChild(a); f.onclick=function(e){ if(e.target===f) q.focus() };
-      f.addEventListener('submit',function(e){ e.preventDefault(); var val=q.value.trim(); if(val){ send('todo:add:'+val); q.value='' } q.focus() }); w.appendChild(f) }
+      var dd=icBtn('qd','due','Add a deadline','tdqd'); dd.setAttribute('aria-haspopup','dialog'); q.oninput=qaDraw;
+      dd.onclick=function(){ askDue(QDUE,function(v){ QDUE=v; qaDraw() },function(){ return q }) };
+      f.appendChild(q); f.appendChild(dd); f.appendChild(a); f.onclick=function(e){ if(e.target===f) q.focus() };
+      f.addEventListener('submit',function(e){ e.preventDefault(); var val=q.value.trim(); if(val){ send(addMsg(val,QDUE)); q.value=''; QDUE='' } qaDraw(); q.focus() }); w.appendChild(f) }
     return w }
-  function todoFill(n){ var w=WN.todo&&WN.todo.node; if(!w) return; var t=td(n), items=t.items||[], open=items.filter(function(x){ return !x.done }), nx=open[0], tx=w.querySelector('.nx'), c=w.querySelector('.ck'), q=w.querySelector('.qa input');
+  function todoFill(n){ var w=WN.todo&&WN.todo.node; if(!w) return; var t=td(n), items=t.items||[], open=items.filter(function(x){ return !x.done }), nx=TodoDue.headline(items), tx=w.querySelector('.nx'), c=w.querySelector('.ck'), q=w.querySelector('.qa input');
     w.querySelector('h3 span').textContent='To-Do'+(open.length?' \u00b7 '+open.length+' left':'');
     tx.textContent=nx?nx.text:(items.length?'All done':'Nothing to do yet'); tx.classList.toggle('none',!nx);
+    var du=w.querySelector('.du'), l=nx?dueWords(nx.due):null, sub=l?l.text:(!nx&&items.length?'Every task is ticked':'');
+    du.textContent=sub; du.hidden=!sub; du.className='du due'+(nx?'':' none')+(l&&l.late?' late':l&&l.soon?' soon':'');
     c.hidden=!nx; if(nx){ c.setAttribute('aria-label','Mark done: '+nx.text); c.onclick=function(){ send('todo:done:'+nx.id+':1') } }
-    w.querySelector('.open').setAttribute('aria-label','To-Do: '+(items.length?open.length+' left':'no tasks yet')+(nx?'. Next: '+nx.text:'')+'. Open the list');
-    if(q){ q.disabled=!!t.full; q.placeholder=t.full?'List is full':'Add a task'; w.querySelector('.qb').disabled=!!t.full } }
+    w.querySelector('.open').setAttribute('aria-label','To-Do: '+(items.length?open.length+' left':'no tasks yet')+(nx?'. Next: '+nx.text+(l?', '+l.text:''):'')+'. Open the list');
+    if(q){ q.disabled=!!t.full; q.placeholder=t.full?'List is full':'Add a task'; w.querySelector('.qb').disabled=!!t.full; w.querySelector('.qd').disabled=!!t.full; qaDraw() } }
   // The panel. TDED: the task being edited in place ({id, v}); TDSORT: reorder mode (up and down buttons instead of tick and delete); TDFOCUS: where the keyboard focus goes once the answer is drawn.
   var TDED=null, TDSORT=false, TDFOCUS=null, TDT=null;
-  function tdEdit(x){ if(TDED) tdSave(true); TDED={id:x.id,v:x.text,was:x.text}; todoDraw(NT); var i=document.querySelector('[data-fk="te'+x.id+'"]'); if(i){ i.focus({preventScroll:true}); i.select() } }
-  function tdSave(quiet){ var e=TDED; if(!e) return; TDED=null; var val=e.v.trim(); if(val&&val!==e.was) send('todo:edit:'+e.id+':'+val); if(!quiet){ TDFOCUS='tx'+e.id; todoDraw(NT) } }   // emptied: the old text stays
+  function tdEdit(x){ if(TDED) tdSave(true); TDED={id:x.id,v:x.text,was:x.text,due:x.due||'',wasDue:x.due||''}; todoDraw(NT); var i=document.querySelector('[data-fk="te'+x.id+'"]'); if(i){ i.focus({preventScroll:true}); i.select() } }
+  function tdSave(quiet){ var e=TDED; if(!e) return; TDED=null; var val=e.v.trim(); if(val&&val!==e.was) send('todo:edit:'+e.id+':'+val); if(e.due!==e.wasDue) send('todo:due:'+e.id+':'+e.due); if(!quiet){ TDFOCUS='tx'+e.id; todoDraw(NT) } }   // emptied: the old text stays
   function tdCancel(){ var e=TDED; if(!e) return; TDED=null; TDFOCUS='tx'+e.id; todoDraw(NT) }
   function todoDraw(n){ var t=td(n), ok=t.available===true, items=t.items||[], left=items.filter(function(x){ return !x.done }).length, done=items.length-left, full=!!t.full;
     tdBadge(n);
+    TDSTAMP=TodoDue.stamp(items,new Date()); var urgent=TodoDue.summary(items,new Date()); addDraw();
     if(!ok&&openName==='todo'){ closePanel(); return }
-    $('td-in').disabled=!ok||full; $('td-add').disabled=!ok||full; $('td-in').placeholder=full?'List is full':'Add a task';
+    $('td-in').disabled=!ok||full; $('td-add').disabled=!ok||full; $('td-due').disabled=!ok||full; $('td-in').placeholder=full?'List is full':'Add a task';
     $('td-note').hidden=!full; $('td-note').textContent=full?'The list is full ('+(t.max||items.length)+' tasks). Complete or delete one to add more.':'';
     if(items.length<2) TDSORT=false; if(TDED&&(TDSORT||!items.some(function(x){ return x.id===TDED.id }))) TDED=null;
     $('td-head').hidden=!items.length; $('td-list').hidden=!items.length; $('td-empty').hidden=!!items.length||!ok;
-    $('td-count').textContent=(left?left+' left':'All done')+(done&&left?' \u00b7 '+done+' done':'');
+    $('td-count').textContent=(left?left+' left':'All done')+(done&&left?' \u00b7 '+done+' done':'')+(urgent?' \u00b7 '+urgent:'');
     $('td-sort').hidden=items.length<2; $('td-sort').setAttribute('aria-pressed',TDSORT); $('td-sort').textContent=TDSORT?'Done reordering':'Reorder'; $('td-sort').setAttribute('aria-label',TDSORT?'Finish reordering':'Reorder the tasks');
     // Optional fields of a newer browser: a task can be pinned (x.pinned), and `clearable` says how many tasks "Clear completed" would remove
     // (a pinned task is kept even when it is done). Without them the page works as before: no pin button, and every done task counts.
     var pins=typeof t.clearable==='number'||items.some(function(x){ return typeof x.pinned==='boolean' }), cl=typeof t.clearable==='number'?t.clearable:done;
     $('td-clear').hidden=!done||TDSORT; $('td-clear').disabled=!cl; $('td-clear').textContent='Clear completed'+(typeof t.clearable==='number'&&cl?' ('+cl+')':'');
-    if(changed('tdlist',JSON.stringify([items,TDSORT,TDED&&TDED.id,pins]))) keepFocus(function(){ var L=$('td-list'); L.textContent='';
+    if(changed('tdlist',JSON.stringify([items,TDSORT,TDED&&TDED.id,TDED&&TDED.due,pins,TDSTAMP]))) keepFocus(function(){ var L=$('td-list'); L.textContent='';
       items.forEach(function(x,i){ var r=el('div','td'+(x.done?' done':'')), a, z; r.setAttribute('role','listitem');
         if(TDED&&TDED.id===x.id){ r.className='td ed'; var inp=document.createElement('input'); inp.type='text'; inp.value=TDED.v; inp.maxLength=200; inp.autocomplete='off'; inp.setAttribute('enterkeyhint','done'); inp.setAttribute('aria-label','Edit the task'); inp.setAttribute('data-fk','te'+x.id);
           inp.oninput=function(){ if(TDED) TDED.v=inp.value };
           inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); tdSave() } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); tdCancel() } };
-          a=icBtn('mv','check','Save the task','ts'+x.id); a.onclick=function(){ tdSave() }; z=icBtn('mv','close','Cancel the edit','tn'+x.id); z.onclick=tdCancel; r.appendChild(inp); r.appendChild(a); r.appendChild(z) }
+          a=icBtn('mv','check','Save the task','ts'+x.id); a.onclick=function(){ tdSave() }; z=icBtn('mv','close','Cancel the edit','tn'+x.id); z.onclick=tdCancel;
+          var el2=dueWords(TDED.due), dk=icBtn('tddue'+(el2?' set':''),'due',el2?'Change the deadline: '+el2.text:'Add a deadline','tk'+x.id); dk.setAttribute('aria-haspopup','dialog');
+          dk.onclick=function(){ askDue(TDED.due,function(v){ if(TDED&&TDED.id===x.id){ TDED.due=v; todoDraw(NT) } },function(){ return document.querySelector('[data-fk="tk'+x.id+'"]') }) };
+          r.appendChild(inp); r.appendChild(dk); r.appendChild(a); r.appendChild(z); var ed=dueNode('span',TDED.due,false); if(ed){ ed.className+=' edue'; r.appendChild(ed) } }
         else if(TDSORT){ r.className+=' sort'; r.appendChild(el('div','tx',x.text));
           a=icBtn('mv','up','Move up: '+x.text,'tu'+x.id); a.disabled=i===0; z=icBtn('mv','down','Move down: '+x.text,'tw'+x.id); z.disabled=i===items.length-1;
           var mv=function(to,fk){ var o=items.map(function(y){ return y.id }); o.splice(to,0,o.splice(i,1)[0]); TDFOCUS=fk+x.id; send('todo:order:'+o.join(',')) };
           a.onclick=function(){ mv(i-1,'tu') }; z.onclick=function(){ mv(i+1,'tw') }; r.appendChild(a); r.appendChild(z) }
         else { a=ckBtn(x.done); a.setAttribute('aria-label',(x.done?'Mark not done: ':'Mark done: ')+x.text); a.setAttribute('data-fk','tc'+x.id); a.onclick=function(){ send('todo:done:'+x.id+':'+(x.done?0:1)) };
           var b2=el('button','tx',x.text); b2.type='button'; b2.setAttribute('aria-label','Edit: '+x.text); b2.setAttribute('data-fk','tx'+x.id); b2.onclick=function(){ tdEdit(x) };
+          var dl=dueNode('span',x.due,x.done); if(dl){ b2.appendChild(dl); b2.setAttribute('aria-label','Edit: '+x.text+'. '+dl.textContent) }
           z=icBtn('mv','trash','Delete: '+x.text,'tdl'+x.id); z.onclick=function(){ TDFOCUS='undo'; send('todo:del:'+x.id) }; r.appendChild(a); r.appendChild(b2);
           if(pins){ var pn=icBtn('mv pin',"pin",(x.pinned?'Unpin: ':'Pin: ')+x.text,'tp'+x.id); pn.setAttribute('aria-pressed',!!x.pinned); pn.onclick=function(){ TDFOCUS='tp'+x.id; send('todo:pin:'+x.id+':'+(x.pinned?0:1)) }; r.appendChild(pn) }
           r.appendChild(z) }
@@ -1117,7 +1180,9 @@
     if(TDFOCUS&&openName==='todo'){ var f=TDFOCUS==='undo'?(cnt?$('td-undo-b'):null):document.querySelector('[data-fk="'+TDFOCUS+'"]');
       if(f&&f.disabled) f=document.querySelector('[data-fk="'+(TDFOCUS.slice(0,2)==='tu'?'tw':'tu')+TDFOCUS.slice(2)+'"]');
       if(f){ if(document.activeElement!==f) f.focus({preventScroll:true}); TDFOCUS=null } } }
-  $('td-form').addEventListener('submit',function(e){ e.preventDefault(); var q=$('td-in'), val=q.value.trim(); if(val){ send('todo:add:'+val); q.value='' } q.focus() });
+  $('td-form').addEventListener('submit',function(e){ e.preventDefault(); var q=$('td-in'), val=q.value.trim(); if(val){ send(addMsg(val,ADDDUE)); q.value=''; ADDDUE=''; addDraw() } q.focus() });
+  $('td-due').appendChild(I('due')); $('td-due').onclick=function(){ askDue(ADDDUE,function(v){ ADDDUE=v; addDraw() },function(){ return $('td-in') }) };
+  $('td-pick-x').onclick=function(){ ADDDUE=''; addDraw(); $('td-in').focus({preventScroll:true}) };
   $('td-sort').onclick=function(){ TDSORT=!TDSORT; TDED=null; todoDraw(NT) };
   $('td-clear').onclick=function(){ TDFOCUS='undo'; send('todo:clear') };
   $('td-undo-b').onclick=function(){ send('todo:undo'); $('todo').querySelector('.x').focus({preventScroll:true}) };
@@ -1254,6 +1319,7 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
       } else if (m.type === 'todo') { if(NT&&m.todo){ NT.todo=m.todo; todoFill(NT); todoDraw(NT) }   // the list alone changed (here or in another tab): only To-Do is redrawn
       } else if (m.type === 'engine') { setEngine(m.engine);
       } else if (m.type === 'dl') { dlDraw(m.downloads);
+      } else if (m.type === 'back' && TodoDue.back()) { if(openName) send('panel:open');   // the deadline picker closes first; the panel under it keeps Back
       } else if (m.type === 'back') { closePanel();
       } else if (m.type === 'paste') { if(m.text){ $('q').value=String(m.text).trim().slice(0,2000); goDraw() } $('q').focus();
       }

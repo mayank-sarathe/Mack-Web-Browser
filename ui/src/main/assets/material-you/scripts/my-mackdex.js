@@ -1201,6 +1201,7 @@
     if (window.mackdexOn) window.mackdexOn(function (m) {
         if (m.type === "my") apply(m);
         else if (m.type === "newtab") send("my"); // Classic-state change (palette, mode, privacy): ask for the full state
+        else if (m.type === "back" && window.TodoDue && TodoDue.back()) send("panel:" + P.open);   // the deadline picker closes first; the panel under it keeps Back
         else if (m.type === "back") closePanel();  // Android Back while a panel is open
         else if (m.type === "dl") applyDl(m.downloads);   // live downloads, while the Turbo panel is open or when a download starts or ends
     });

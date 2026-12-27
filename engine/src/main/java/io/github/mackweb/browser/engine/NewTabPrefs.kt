@@ -42,7 +42,7 @@ class NewTabPrefs(private val kv: KeyValue) {
     private fun key(profile: String, what: String) = "nt_${what}_$profile"
 
     /** Removes every appearance and shortcut key of [profile] (used when the profile is deleted). */
-    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "todopins", "todomy", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "head", "row", "tab", "widgets", "scroll", "below").forEach { kv.put(key(profile, it), null) } }
+    fun forget(profile: String) { listOf("palette", "bg", "bgv", "grad", "todopins", "todomy", "tododue", "shortcuts", "shortcut_times", "shortcut_tombs", "todo", "wall", "tone", "head", "row", "tab", "widgets", "scroll", "below").forEach { kv.put(key(profile, it), null) } }
 
     fun palette(profile: String): Palette = Palettes.byId(kv.get(key(profile, "palette")))
     fun setPalette(profile: String, id: String) = kv.put(key(profile, "palette"), Palettes.byId(id).id)
@@ -105,11 +105,13 @@ class NewTabPrefs(private val kv: KeyValue) {
     // ---- To-Do: the profile's task list ([TodoList] holds the rules). Dropped with the profile; never written for Guest or a private tab. ----
     fun todo(profile: String): List<TodoList.Item> {
         val pins = TodoList.decodePins(kv.get(key(profile, "todopins")))
-        return TodoList.decode(kv.get(key(profile, "todo"))).let { l -> if (pins.isEmpty()) l else l.map { if (it.id in pins) it.copy(pinned = true) else it } }
+        val dues = TodoList.decodeDues(kv.get(key(profile, "tododue")))
+        return TodoList.decode(kv.get(key(profile, "todo"))).let { l -> if (pins.isEmpty() && dues.isEmpty()) l else l.map { it.copy(pinned = it.id in pins, due = dues[it.id]) } }
     }
     fun setTodo(profile: String, list: List<TodoList.Item>) {
         kv.put(key(profile, "todo"), TodoList.encode(list).ifEmpty { null })
         kv.put(key(profile, "todopins"), TodoList.encodePins(list).ifEmpty { null })
+        kv.put(key(profile, "tododue"), TodoList.encodeDues(list).ifEmpty { null })
     }
     /** True once the tasks the Material You page used to keep in its own storage have been merged into this list ([TodoImport]): asked once per profile. */
     fun todoImported(profile: String): Boolean = kv.get(key(profile, "todomy")) == "1"

@@ -167,7 +167,7 @@ class ClassicScrollTest {
         for (p in listOf("display:flex", "flex-wrap:nowrap", "overflow-x:auto", "overflow-y:hidden", "scroll-snap-type:x proximity", "scrollbar-width:none")) assertTrue(p, tiles.contains(p))
         assertFalse(tiles.contains("grid")); assertFalse("no second row anywhere", Regex("""\.tiles[^{]*\{[^}]*(flex-wrap:wrap|grid-template)""").containsMatchIn(css))
         assertTrue(css.contains(".tiles::-webkit-scrollbar{display:none}"))
-        assertTrue("centred by two equal springs, so the start is never cut off when the row overflows", css.contains(".tiles::before,.tiles::after{content:\"\";flex:1 0 0px;"))
+        assertTrue("centred by two equal springs, so the start is never cut off when the row overflows", css.contains(".tiles::before,.tiles::after{content:\"\";flex:1 0 0px}"))
         assertTrue(rule(".tile").contains("flex:0 0 84px") && rule(".tile").contains("scroll-snap-align:start") && rule("#rowwrap").contains("align-items:center"))
         // both tabs are the same element class, so the rule holds for both
         assertTrue(home.contains("<div class=\"tiles\" id=\"meet\"") && home.contains("<div class=\"tiles\" id=\"fav\""))

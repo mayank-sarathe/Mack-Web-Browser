@@ -91,7 +91,7 @@
   #tabs button[aria-selected=true]{background:var(--sel);color:var(--ink)}
   .tiles{display:flex;flex-wrap:nowrap;gap:12px;width:100%;padding:6px 4px;margin:-6px 0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scroll-padding-inline:36px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
   .tiles::-webkit-scrollbar{display:none}
-  .tiles::before,.tiles::after{content:"";flex:1 0 0px;margin-inline:-6px}   /* two equal springs: the tiles stay in the middle until they fill the row */
+  .tiles::before,.tiles::after{content:"";flex:1 0 0px} .tiles::before{margin-inline-end:-12px} .tiles::after{margin-inline-start:-12px}   /* two equal springs: the tiles stay in the middle until they fill the row */
   .tiles[data-more=l]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px);mask-image:linear-gradient(90deg,transparent,#000 44px)}
   .tiles[data-more=r]{-webkit-mask-image:linear-gradient(270deg,transparent,#000 44px);mask-image:linear-gradient(270deg,transparent,#000 44px)}
   .tiles[data-more=lr]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
@@ -204,7 +204,7 @@
   :root[data-form=phone] #rowwrap{order:2;max-width:none}
   :root[data-form=phone] #tabs{margin-bottom:8px}
   /* four tiles and the start of a fifth, so it is plain that the row goes on; four or fewer fill the row */
-  :root[data-form=phone] .tiles{gap:8px;padding-inline:0;scroll-padding-inline:28px} :root[data-form=phone] .tiles::before,:root[data-form=phone] .tiles::after{margin-inline:-4px}
+  :root[data-form=phone] .tiles{gap:8px;padding-inline:0;scroll-padding-inline:28px} :root[data-form=phone] .tiles::before{margin-inline-end:-8px} :root[data-form=phone] .tiles::after{margin-inline-start:-8px}
   :root[data-form=phone] .tile{flex:0 0 calc((100% - 32px)/4.4);height:74px;gap:6px;border-radius:16px}
   :root[data-form=phone] .tiles[data-fit] .tile{flex-basis:calc((100% - 24px)/4)}
   :root[data-form=phone] .bi{width:32px;height:32px;border-radius:9px}
@@ -943,9 +943,9 @@
     rowEdges() }
   // The row scrolls sideways once it is wider than the page allows. data-more says which edge has more tiles (that edge fades); on a phone
   // data-fit marks a row of four or fewer, which then fills the width. A mouse wheel turns the row when the row can still turn.
-  function edge(t){ if(t.hidden){ return } var n=t.querySelectorAll('.tile').length-(FORM!=='phone'&&t.id==='meet'?1:0), max=t.scrollWidth-t.clientWidth, x=Math.abs(t.scrollLeft), rtl=getComputedStyle(t).direction==='rtl';
-    if(n<=4&&!t.querySelector('.empty')) t.setAttribute('data-fit',''); else t.removeAttribute('data-fit');
-    var a=max>2&&x>2, z=max>2&&x<max-2, m=(a?(rtl?'r':'l'):'')+(z?(rtl?'l':'r'):''); m=m==='rl'?'lr':m; if(m) t.setAttribute('data-more',m); else t.removeAttribute('data-more') }
+  function edge(t){ if(t.hidden){ return } var n=t.querySelectorAll('.tile').length-(FORM!=='phone'&&t.id==='meet'?1:0);
+    if(n<=4&&!t.querySelector('.empty')) t.setAttribute('data-fit',''); else t.removeAttribute('data-fit');   // first, so the widths measured next are the final ones
+    var max=t.scrollWidth-t.clientWidth, x=Math.abs(t.scrollLeft), rtl=getComputedStyle(t).direction==='rtl', a=max>2&&x>2, z=max>2&&x<max-2, m=(a?(rtl?'r':'l'):'')+(z?(rtl?'l':'r'):''); m=m==='rl'?'lr':m; if(m) t.setAttribute('data-more',m); else t.removeAttribute('data-more') }
   function rowEdges(){ edge($('fav')); edge($('meet')) }
   ['fav','meet'].forEach(function(id){ var t=$(id); t.addEventListener('scroll',function(){ edge(t) },{passive:true});
     t.addEventListener('wheel',function(e){ if(e.deltaX||e.shiftKey||e.ctrlKey) return; var max=t.scrollWidth-t.clientWidth, x=Math.abs(t.scrollLeft); if(max<=2||(e.deltaY>0&&x>=max-1)||(e.deltaY<0&&x<=1)) return;

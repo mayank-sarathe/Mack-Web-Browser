@@ -25,6 +25,11 @@ can end the call or share without the passcode.
 **Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
 what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
 
+**Fingerprinting protection (off by default).** While on, a script inside each protected page slightly changes what the page reads
+from canvas and audio and rounds down the processor-core and memory values. The noise comes from a random number that is kept in
+memory only and is different after Mack restarts. Your switches are kept with the profile's settings on your device; a switch changed
+in a private tab is kept in memory only. It sends nothing anywhere and does not stop a site from identifying you by other means.
+
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current

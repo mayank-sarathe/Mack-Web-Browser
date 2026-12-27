@@ -553,12 +553,15 @@ internal class WebViewTab(
     override fun saveState(): Bundle? = Bundle().also { if (webView.saveState(it) == null) return null }
     override fun restoreState(state: Bundle) { webView.restoreState(state)?.let { l -> l.currentItem?.url?.let { applyUserAgentFor(it) } } }
     private var sharing = false
-    override fun setSharing(sharing: Boolean) {
-        this.sharing = sharing
-        (webView as? ShareAwareWebView)?.keepVisible = sharing
-        if (!sharing && !isSleeping && webView.windowVisibility != android.view.View.VISIBLE) webView.onPause()
+    private var playingBehind = false
+    private val keptRunning get() = sharing || playingBehind
+    override fun setSharing(sharing: Boolean) { this.sharing = sharing; keepRunningChanged() }
+    override fun setBackgroundPlay(on: Boolean) { if (on != playingBehind) { playingBehind = on; keepRunningChanged() } }
+    private fun keepRunningChanged() {
+        (webView as? ShareAwareWebView)?.keepVisible = keptRunning
+        if (!keptRunning && !isSleeping && webView.windowVisibility != android.view.View.VISIBLE) webView.onPause()
     }
-    override fun onPause() { if (!isSleeping && !sharing) webView.onPause() }
+    override fun onPause() { if (!isSleeping && !keptRunning) webView.onPause() }
     override fun onResume() { if (!isSleeping) webView.onResume() }
 
     fun clearCache() { if (!destroyed) webView.clearCache(true) }

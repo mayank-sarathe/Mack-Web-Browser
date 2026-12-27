@@ -239,6 +239,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (tabs.consumeCapToast()) return true
         val tab = model.current ?: return false
         if (c.newTab.consumeBack(tab)) return true // a panel or sheet of the Material You Start Page closes first
+        if (c.savedPages.consumeBack(tab)) return true // a saved copy closes back to the list first
         if (tab.canGoBack) { c.pageActions.navigate { it.goBack() }; return true }
         if (model.size > 1) { tabs.closeTab(tab); return true }
         return false

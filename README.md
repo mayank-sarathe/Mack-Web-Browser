@@ -234,12 +234,13 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page or Mack.
 - **Translate with Google** (menu → More tools, or the menu sheet on a phone): translates the text of the page you are on, on your device, with Google's ML Kit; **Original** shows it as it was. Each language is a model of about 30 MB, downloaded once, on Wi-Fi unless you allow mobile data, and deletable in Settings → Privacy & Shields → Translate pages. You can switch it off per site. Not in private tabs. ML Kit is closed source and reports usage to Google ([what it reports](PRIVACY.md#translating-pages-optional-google-ml-kit)). Translations are powered by [Google Translate](https://cloud.google.com/translate).
 - **Bookmark folders**: up to 2000 bookmarks in 200 folders, eight levels deep. HTML import and export keep the folders (the file's bookmarks bar folder becomes Mack's top level). Devices still on 2.0.10 keep syncing the flat list: they show no folders and at most 300 bookmarks, newest first.
+- **Save page for offline** (menu): up to 100 pages per profile, listed at `mack://saved`, read with no connection. A saved copy shows its date, runs no scripts and loads nothing from the network. Not offered in private or guest tabs.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
 - **Site sign-in** (HTTP Basic and Digest, as on home routers): a name and password prompt for the tab in front, three tries per page load. Mack does not save the password.
 - **Forget this site** (in Site settings): deletes one site's cookies, storage and cache in the current profile, with its history, saved site choices and tabs. Needs a recent Android System WebView.
 - **Clear when Mack closes** (Settings → Reset & Clear data, off by default, per profile): history, open tabs, or both. Android ending Mack in the background counts as closing it.
 - Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
-- Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
+- Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://saved`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>

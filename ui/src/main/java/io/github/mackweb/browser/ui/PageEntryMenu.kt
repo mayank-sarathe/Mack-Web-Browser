@@ -20,14 +20,17 @@ import io.github.mackweb.browser.engine.QrCode
 class PageEntryMenu(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val profiles: ProfileRepository,
     favicons: FaviconStore, private val signals: UiSignals, private val hidden: (EngineTab) -> Boolean,
+    private val saved: SavePageAction,
 ) {
     private val kit get() = theme.kit
     private fun dp(v: Int) = context.dpPx(v)
     private val shortcuts = HomeShortcut(context, theme, favicons, signals)
     private var open: Dialog? = null
 
-    /** Empty when the page in front is not a web page, or is a private tab behind the lock. */
-    fun rows(): List<PageMenuRow> {
+    /** QR and Home screen for a web page, then the offline rows. Nothing for a private tab behind the lock. */
+    fun rows(): List<PageMenuRow> = pageRows() + saved.rows(hidden)
+
+    private fun pageRows(): List<PageMenuRow> {
         val tab = model.current ?: return emptyList()
         if (hidden(tab) || !PageEntryPoints.isWebPage(tab.url, tab.isErrorPage)) return emptyList()
         val url = tab.url

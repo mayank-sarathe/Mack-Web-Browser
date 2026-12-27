@@ -181,12 +181,15 @@ class BrowserComponent(
         sb = Sidebar(context, theme, listOf(make(env)), pageMode = true)
         return sb
     }
+    private fun savedPageStore() = SavedPageStore(context, profiles.suffix())
+    val savedPages = SavedPagesPage(PanelEnv(context, theme, model, signals.ui, { profileSession.store }, host, signals::toast,
+        { u -> tabs.openTab(u) }, { u -> tabs.openTab(u) }, { signals.refreshToolbar() }, { sidebarRef }), engine, ::savedPageStore)
     val internalViews: InternalPageViews = InternalPageViews(context, theme, overlays, mapOf(
         io.github.mackweb.browser.engine.InternalPage.BOOKMARKS to pageSidebar { BookmarksPanel(it) },
         io.github.mackweb.browser.engine.InternalPage.HISTORY to pageSidebar { HistoryPanel(it) },
         io.github.mackweb.browser.engine.InternalPage.DOWNLOADS to pageSidebar { DownloadsPanel(it, downloads) },
         io.github.mackweb.browser.engine.InternalPage.SHIELDS to pageSidebar { ShieldsPanel(it, shieldsHistory, { privacyStats.visible(profiles.activeId) }, { internal.open(io.github.mackweb.browser.engine.InternalPage.SETTINGS, "privacy") }, { newTab.pushAll(model.tabs) }) },
-    ))
+    ), savedPages)
     val internal: InternalPagesRouter = InternalPagesRouter(context, theme, model, tabs, internalViews)
 
     val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, object : BookmarksBarActions {
@@ -268,7 +271,8 @@ class BrowserComponent(
     val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults })
     val dlFlyout = DownloadsFlyout(context, theme, signals.ui, downloads, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { (rootView as? BrowserView)?.downloadsAnchor() },
         { overlays.router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
-    val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage)
+    val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage,
+        SavePageAction(model, profiles, signals, ::savedPageStore) { internal.open(io.github.mackweb.browser.engine.InternalPage.SAVED) })
     val voiceSearch = VoiceSearchStart(host, model, search, signals)
     val qrScanner = QrScanner(context, theme, host, model, tabs, signals, { model.tabs.any(share::inCall) }, privateLock::hidesPage)
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)

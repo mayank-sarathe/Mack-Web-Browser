@@ -292,10 +292,11 @@ class ProfileSession(
         engine.releaseWarm()
         val p = profiles.get(id) ?: return
         if (!profiles.canRemove(id)) { toast(if (id == ProfileRepository.DEFAULT) "The Personal profile can\u2019t be deleted. Use Clear data instead." else "You can\u2019t delete the only profile"); return }
-        StyledDialog.show(context, theme.kit, "Delete ${p.name}?", "Its bookmarks, history, cookies, logins and photo on this device are deleted. This cannot be undone.", positive = "Delete", danger = true) {
+        StyledDialog.show(context, theme.kit, "Delete ${p.name}?", "Its bookmarks, history, saved pages, cookies, logins and photo on this device are deleted. This cannot be undone.", positive = "Delete", danger = true) {
                 if (profiles.activeId == id) switchProfile(ProfileRepository.DEFAULT)
                 val suffix = profiles.suffix(id)
                 BrowserStore(context, suffix).wipe()
+                SavedPageStore(context, suffix).wipe()
                 prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
@@ -306,11 +307,12 @@ class ProfileSession(
             }
     }
 
-    /** Bookmarks, history and cookies of one profile; the profile, its name and its Google account stay. */
+    /** Bookmarks, history, saved pages and cookies of one profile; the profile, its name and its Google account stay. */
     fun clearProfileData(id: String) {
         val p = profiles.get(id) ?: return
-        StyledDialog.show(context, theme.kit, "Clear data for ${p.name}?", "Bookmarks, history, cookies and site data of this profile are deleted. The profile and its Google account stay.", positive = "Clear", danger = true) {
+        StyledDialog.show(context, theme.kit, "Clear data for ${p.name}?", "Bookmarks, history, saved pages, cookies and site data of this profile are deleted. The profile and its Google account stay.", positive = "Clear", danger = true) {
                 BrowserStore(context, profiles.suffix(id)).wipe()
+                SavedPageStore(context, profiles.suffix(id)).wipe()
                 engine.clearProfileData(profiles.engineProfile(id))
                 accounts.forget(id)
                 if (id == profiles.activeId) tabsCtl.clearLockedPrivate() else forgetPrivate(id)

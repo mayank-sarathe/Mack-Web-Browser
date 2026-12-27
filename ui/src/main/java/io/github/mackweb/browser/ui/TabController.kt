@@ -140,6 +140,18 @@ class TabController(
         return tab
     }
 
+    /** Adds a tab that was built elsewhere ([PdfViewerHost]). False at the tab limit; [replacing] a tab that is dropped right after. */
+    fun adopt(tab: EngineTab, insertAt: Int, select: Boolean, replacing: Boolean): Boolean {
+        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(tab.url, model.size)) return false
+        if (tab.isPrivate) privateDataLeft = true
+        tab.view.visibility = View.GONE
+        pages.addView(tab.view)
+        model.addAt(tab, insertAt)
+        hooks.created(tab)
+        if (select) select(tab)
+        return true
+    }
+
     fun closeTab(tab: EngineTab) {
         if (tab !in model.tabs) return
         val wasSplit = model.split === tab

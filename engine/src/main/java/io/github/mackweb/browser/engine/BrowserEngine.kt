@@ -190,6 +190,8 @@ interface EngineTab {
     val title: String
     val progress: Int
     val canGoBack: Boolean
+    /** False while the tab has never shown a page of its own, as in a window that was opened only to download a file. */
+    val hasOwnPage: Boolean get() = true
     val canGoForward: Boolean
     val desktopMode: Boolean
     val isErrorPage: Boolean

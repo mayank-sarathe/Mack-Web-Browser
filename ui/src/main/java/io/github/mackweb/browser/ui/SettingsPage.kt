@@ -98,6 +98,8 @@ interface SettingsHost {
     var downloadWifiOnly: Boolean
     /** Settings > Downloads > Ask where to save files (the "Choose where to download" dialog). */
     var downloadAskWhere: Boolean
+    /** Show a PDF a page links to in Mack instead of downloading it. */
+    var openPdfs: Boolean
     /** Where downloads go when the dialog is off: "Downloads", "Downloads/Mack" or the name of a chosen folder. */
     fun downloadFolderLabel(): String
     /** True while the phone (Touch) chrome is applied; with a narrow window it makes Settings a single column. */
@@ -542,6 +544,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("download wi-fi only wifi mobile data") { kit.toggleRow("Wi-Fi only", "Downloads wait until you are on Wi-Fi or Ethernet", host.downloadWifiOnly, { host.downloadWifiOnly = it }, kit.icon("download", kit.mute)) },
             Entry("ask where to save files choose download folder dialog") { kit.toggleRow("Ask where to save files", "Show \"Choose where to download\" before each download, to rename the file or pick another folder", host.downloadAskWhere, { host.downloadAskWhere = it }, kit.icon("download", kit.mute)) },
+            Entry("open pdf files viewer in mack") { kit.toggleRow("Open PDFs in Mack", "Shows a PDF a page links to instead of downloading it. A file the site sends to be saved, or one Mack cannot show, is downloaded as before.", host.openPdfs, { host.openPdfs = it }, kit.icon("download", kit.mute)) },
             Entry("downloads folder location") { kit.row(kit.icon("download", kit.mute), "Download location", host.downloadFolderLabel() + " on this device") },
             Entry("downloads list open") { kit.row(kit.icon("download", kit.mute), "Downloads", "${host.downloadCount()} items", chevron()) { host.openDownloads() } },
         )

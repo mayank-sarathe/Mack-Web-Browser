@@ -21,7 +21,7 @@ object GoogleApps {
     private val TAG = Regex("""<(/?)([A-Za-z][A-Za-z0-9]*)\b([^>]*?)(/?)>""", RegexOption.DOT_MATCHES_ALL)
     private val ATTR = Regex("""([A-Za-z][\w:-]*)\s*=\s*"([^"]*)"""")
     private val URL = Regex("""https://[a-z0-9.-]+\.[a-z]{2,}(/[A-Za-z0-9._~/-]*)?""")
-    private val COLOR = Regex("""\.icon-item(?:\[href([*$])="([^"]+)"])?\s+\.menuicon\s*\{\s*color:\s*(#[0-9A-Fa-f]{3,8})\s*;?\s*}""")
+    private val COLOR = Regex("""\.icon-item(?:\[href([*$])="([^"]+)"\])?\s+\.menuicon\s*\{\s*color:\s*(#[0-9A-Fa-f]{3,8})\s*;?\s*\}""")
     private val SHAPES = setOf("path", "g", "circle", "defs", "mask")
     private val PLAIN = setOf("d", "fill", "opacity", "cx", "cy", "r", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "fill-rule", "clip-rule", "transform", "mask", "id")
     private val VALUE = Regex("""[#\w .,()\-]*""")

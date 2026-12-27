@@ -24,6 +24,10 @@ class ScreenShareController(private val context: Context, private val presenter:
         fun notify(message: String)
         /** Launch Android's screen-capture consent screen; [result] gets its result code and data (cancel gives RESULT_CANCELED). */
         fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit)
+        /** Whether the browser is the app in front. */
+        fun isInFront(): Boolean = true
+        /** Float the meeting over other apps. Only called when a single other app is shared, so viewers never see it. */
+        fun floatWindow() {}
     }
 
     private class Session(val tab: EngineTab, val origin: String) {
@@ -36,6 +40,12 @@ class ScreenShareController(private val context: Context, private val presenter:
     private var session: Session? = null
     /** A second request from the sharing tab ("present something else"), until Android hands over the new capture. */
     private var next: Session? = null
+    /**
+     * True once the share is known to be one app and not the whole screen. Android reports no mode, so it is learnt from
+     * the browser being left as the capture starts (the picked app was opened), or from the captured app going out of view.
+     */
+    var sharesOneApp = false
+        private set
     /** What each calling tab has captured: camera to microphone. Kinds stay until the tab captures nothing at all. */
     private val calls = HashMap<EngineTab, Pair<Boolean, Boolean>>()
 
@@ -150,6 +160,20 @@ class ScreenShareController(private val context: Context, private val presenter:
             parser.flushIdle() // the encoder delivers whole frames
         }
 
+        override fun onGranted() {
+            sharesOneApp = false
+            // Picking another app opens it at once; picking the whole screen leaves the browser in front.
+            main.postDelayed({
+                if ((session === s || next === s) && !presenter.isInFront()) {
+                    Log.i(TAG, "one app shared: floating the meeting")
+                    sharesOneApp = true
+                    presenter.floatWindow()
+                }
+            }, APP_OPENS_MS)
+        }
+
+        override fun onContentHidden() { if (session === s) sharesOneApp = true }
+
         override fun onDenied() {
             if (session !== s && next !== s) return
             Log.i(TAG, "denied")
@@ -193,7 +217,7 @@ class ScreenShareController(private val context: Context, private val presenter:
         if (next === s) next = null
         drop(s, taken = false)
         keepAwake(s.tab)
-        if (session == null) presenter.hideBanner()
+        if (session == null) { sharesOneApp = false; presenter.hideBanner() }
     }
 
     /** Releases what [s] holds. [taken]: a newer source runs the capture service now, so leave it running. */
@@ -207,6 +231,7 @@ class ScreenShareController(private val context: Context, private val presenter:
         private const val TAG = "MackShare"
         private const val DENY_BUSY = 4
         private const val EARLY_HANDOVER_MS = 1500L
+        private const val APP_OPENS_MS = 450L
 
         /** Pages that must hold the track before Android's capture prompt opens. */
         fun startsEarly(origin: String): Boolean {

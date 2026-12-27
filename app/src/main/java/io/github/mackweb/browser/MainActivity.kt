@@ -35,6 +35,8 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         if (permissionDone == null) waiting.removeFirstOrNull()?.let { requestPermissions(it.first, it.second) }
     }
 
+    override fun isInFront() = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+
     override fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
     override fun requestPermissions(permissions: Array<String>, done: (Boolean) -> Unit) {

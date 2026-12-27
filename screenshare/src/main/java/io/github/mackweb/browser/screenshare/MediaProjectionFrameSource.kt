@@ -31,8 +31,10 @@ class MediaProjectionFrameSource(
             if (closed) return@ask
             if (code != Activity.RESULT_OK || data == null) { listener.onDenied(); return@ask } // the user dismissed Android's prompt
             started = true
+            listener.onGranted()
             ProjectionService.start(context, code, data, width, height, bitrate, object : ProjectionService.Callback {
                 override fun onReady(width: Int, height: Int) { main.post { if (!closed) listener.onOpened(width, height) } }
+                override fun onHidden() { main.post { if (!closed) listener.onContentHidden() } }
                 override fun onData(bytes: ByteArray) { if (!closed) listener.onData(bytes) }
                 override fun onStopped(reason: Int) { main.post { if (!closed) listener.onEnded(reason) } }
                 override fun onFailed(reason: String) { main.post { if (!closed) listener.onUnavailable(reason) } }

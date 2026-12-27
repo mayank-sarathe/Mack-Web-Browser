@@ -22,6 +22,10 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     var onLiveChange: () -> Unit = {}
     /** Wired by the composition root to the host activity: launches Android's screen-capture prompt. */
     var projection: (android.content.Intent, (Int, android.content.Intent?) -> Unit) -> Unit = { _, r -> r(android.app.Activity.RESULT_CANCELED, null) }
+    var inFront: () -> Boolean = { true }
+    var float: () -> Unit = {}
+    override fun isInFront() = inFront()
+    override fun floatWindow() = float()
     override fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = projection(intent, result)
 
     private val bannerText = TextView(context).apply { setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) }
@@ -47,7 +51,7 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
         var answered = false
         fun answer(v: Boolean) { if (!answered) { answered = true; decision(v) } }
         val dialog = StyledDialog.show(context, theme.kit, "Share your screen?",
-            "$origin wants to share your screen with the meeting. Android asks next: one app, or the entire screen. With one app, viewers see it only while it is on screen.",
+            "$origin wants to share your screen with the meeting. Android asks next: one app, or the entire screen. With one app, viewers see it only while it is on screen, and the meeting floats in a small window that only you can see.",
             positive = "Share screen", negative = "Not now", guardMs = CONSENT_GUARD_MS, consent = true,
             onDecline = { consentDialog = null; answer(false) }, onPositive = { answer(true) })
         consentDialog = dialog

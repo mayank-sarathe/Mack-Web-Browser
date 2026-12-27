@@ -30,4 +30,7 @@ interface BrowserHost {
 
     /** Floats the window as Picture-in-Picture with this aspect ratio. False when the system refuses. */
     fun enterPictureInPicture(width: Int, height: Int): Boolean = false
+
+    /** Whether this window is the one in use (resumed). */
+    fun isInFront(): Boolean = true
 }

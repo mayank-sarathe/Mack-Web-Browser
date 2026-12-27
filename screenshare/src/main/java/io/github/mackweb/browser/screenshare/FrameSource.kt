@@ -7,6 +7,10 @@ interface FrameSource {
         /** A whole encoder output (parameter sets or one frame). Called on the encoder's thread. */
         fun onData(bytes: ByteArray)
         fun onDenied()
+        /** Android's prompt was accepted. */
+        fun onGranted() {}
+        /** The captured content left the screen: only a single shared app does that while the screen is on. */
+        fun onContentHidden() {}
         fun onEnded(reason: Int)
         fun onUnavailable(reason: String)
     }

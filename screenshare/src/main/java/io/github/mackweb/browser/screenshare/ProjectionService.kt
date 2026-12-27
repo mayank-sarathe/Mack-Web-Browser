@@ -28,6 +28,7 @@ class ProjectionService : Service() {
     interface Callback {
         fun onReady(width: Int, height: Int)
         fun onData(bytes: ByteArray)
+        fun onHidden()
         fun onStopped(reason: Int)
         fun onFailed(reason: String)
     }
@@ -74,7 +75,10 @@ class ProjectionService : Service() {
             override fun onStop() { if (projection === mp) teardown(FrameSource.END_CLOSED) }
             // Rotation, or a single shared app that is not the shape of the screen.
             override fun onCapturedContentResize(width: Int, height: Int) { Log.i(TAG, "captured size ${width}x$height"); if (projection === mp) resize(width, height) }
-            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) { Log.i(TAG, "captured content visible=$isVisible") } // tells one app from the whole screen
+            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) { // only one shared app goes out of view while the screen is on
+                Log.i(TAG, "captured content visible=$isVisible")
+                if (!isVisible && projection === mp && getSystemService(android.os.PowerManager::class.java).isInteractive) current?.onHidden()
+            }
         }, main)
         val bounds = screenBounds()
         val (w, h) = size(bounds.width(), bounds.height())

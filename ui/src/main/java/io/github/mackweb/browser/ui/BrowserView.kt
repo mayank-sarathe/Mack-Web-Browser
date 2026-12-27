@@ -120,6 +120,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             // Whatever could be showing a private tab goes; with a private tab in front, everything that sits over the page goes too.
             c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
             c.reader.stopSpeech()
+            c.qrScanner.dismiss()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
         }
         c.orientation.start()
@@ -300,6 +301,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** [inPip]: the window shrank to Picture-in-Picture. The page keeps running there (a paused WebView would freeze the video). */
     fun onPause(inPip: Boolean = false) {
+        c.qrScanner.closeCamera() // the camera is on only while the scanner can be seen
         if (!inPip) { ui.removeCallbacks(ticker); model.current?.let { c.thumbs.captureThumb(it) }; model.current?.onPause() }
         c.engine.flushCookies()
         c.sessionStore.save()
@@ -310,6 +312,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.reader.stopSpeech()
         model.current?.onPause()
         c.pageEntry.dismiss() // a QR code must not be left above the lock screen
+        c.qrScanner.dismiss()
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
         c.engine.flushCookies(); sessionSaver.flush()
@@ -369,7 +372,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     fun destroy() {
-        c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
+        c.qrScanner.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
         sessionSaver.drop() // nothing may write the tabs back after this
         c.closeCleaner.onDestroy(GoogleProfileAuth.activityOf(context)?.isFinishing != false) { c.profileSession.store.clearHistory() }
     }

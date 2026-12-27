@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- So a reminder can arrive on the minute. Off by default on Android 14+: the user turns it on from the To-Do panel. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Camera and microphone are only used after the user allows a site in the browser's own dialog. -->
+    <!-- A site gets camera or microphone only after the user allows it in the browser's own dialog. The QR scanner uses the camera while it is open. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

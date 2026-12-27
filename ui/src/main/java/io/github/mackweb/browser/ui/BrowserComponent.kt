@@ -157,6 +157,10 @@ class BrowserComponent(
         override fun toggleBookmark() { pageActions.toggleBookmark() }
         override fun switchToTab(id: Int) { model.byId(id)?.let { tabs.select(it) } }
         override fun openInternal(page: io.github.mackweb.browser.engine.InternalPage, section: String?) { internal.open(page, section) }
+        override val voiceSearchOn get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
+        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?) { this@BrowserComponent.voiceSearch.start(engine) }
+        override val canScan get() = this@BrowserComponent.qrScanner.available
+        override fun scanQr() { this@BrowserComponent.qrScanner.start() }
     })
 
     private lateinit var sidebarRef: Sidebar
@@ -263,6 +267,8 @@ class BrowserComponent(
     val dlFlyout = DownloadsFlyout(context, theme, signals.ui, downloads, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { (rootView as? BrowserView)?.downloadsAnchor() },
         { overlays.router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
     val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage)
+    val voiceSearch = VoiceSearchStart(host, model, search, signals)
+    val qrScanner = QrScanner(context, theme, host, model, tabs, signals, { model.tabs.any(share::inCall) }, privateLock::hidesPage)
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */

@@ -52,6 +52,8 @@ interface SettingsHost {
     var ssoCookies: Boolean
     /** "Fetch site icons from an icon service when a site has none": off means only the site itself is contacted. */
     var iconService: Boolean
+    /** The mic in an empty address bar. Off by default. */
+    var voiceSearch: Boolean
     /** Data Saver / Fast Browse: Save-Data header, lazy images, no autoplay. Default off. */
     var dataSaver: Boolean
     /** "Auto-update filter lists" (on by default). */
@@ -376,6 +378,9 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         list += Entry("add custom search engine keyword url") { kit.row(kit.icon("userAdd", kit.accent), "Add search engine", "Name, keyword such as @yt, and a query URL with %s", null) { editEngine(null) } }
         list += Entry("search suggestions autocomplete privacy") {
             kit.toggleRow("Search suggestions", "Off by default. When on, what you type in the address bar is sent to ${sb.default.name} to suggest searches.", sb.suggestions, { sb.suggestions = it }, kit.icon("search", kit.mute))
+        }
+        list += Entry("voice search microphone mic speech speak") {
+            kit.toggleRow("Voice search", "Off by default. Adds a mic to the empty address bar, not in private tabs. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
         }
         return list
     }

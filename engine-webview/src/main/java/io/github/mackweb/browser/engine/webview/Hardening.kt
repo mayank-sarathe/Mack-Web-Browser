@@ -15,6 +15,20 @@ internal object Hardening {
     /** The profile a WebView was bound to by [harden], or null. */
     fun profileOf(webView: WebView): String? = profiled[webView]
 
+    /**
+     * Has [webView]'s profile add `Sec-GPC: 1` to every request, or takes that back when [on] is false. True only when the profile
+     * now adds it; the caller then leaves it off its own loads.
+     */
+    fun gpcOnProfile(webView: WebView, on: Boolean): Boolean {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) || !WebViewFeature.isFeatureSupported(WebViewFeature.CUSTOM_REQUEST_HEADERS)) return false
+        return runCatching {
+            val p = WebViewCompat.getProfile(webView)
+            if (!on) p.clearCustomHeader("Sec-GPC")
+            else if (!p.hasCustomHeader("Sec-GPC")) p.addCustomHeader(androidx.webkit.CustomHeader("Sec-GPC", "1", setOf("*")))
+            on
+        }.getOrDefault(false)
+    }
+
     fun harden(webView: WebView, profile: String) {
         // Profile first: it must be chosen before the WebView loads anything. A pre-built warm view already has it; never set it twice.
         if (profiled[webView] != profile && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {

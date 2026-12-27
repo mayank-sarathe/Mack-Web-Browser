@@ -52,6 +52,14 @@ interface BrowserEngine {
         get() = false
         set(_) {}
 
+    /**
+     * Hidden switch: `Sec-GPC: 1` on every request of a profile, where the WebView can add headers itself. Off, or on an older
+     * WebView, it goes only with the page loads Mack starts. Applies to tabs created afterwards.
+     */
+    var gpcOnAllRequests: Boolean
+        get() = false
+        set(_) {}
+
     /** Deletes everything the private profile stored (cookies, storage, cache). Call when the last private tab is gone. */
     fun deletePrivateData(profile: String = Profiles.PRIVATE)
 }
@@ -119,6 +127,11 @@ interface TabListener {
     fun onPageStarted(tab: EngineTab, url: String) {}
     /** False when the user turned "Desktop site" off for this site, so a meeting site keeps the phone user agent after all. */
     fun allowsMeetingDesktop(tab: EngineTab, url: String): Boolean = true
+
+    /** True when this profile chose "Always allow HTTP" for [host]. Default: no. */
+    fun allowsHttp(tab: EngineTab, host: String): Boolean = false
+    /** The user chose "Always allow HTTP on this site" on the warning page. Never called for a private tab. */
+    fun onAllowHttpAlways(tab: EngineTab, host: String) {}
 
     /** A plain-http navigation was rewritten to https. */
     fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) {}

@@ -11,6 +11,9 @@ your data.
 Browsing history, bookmarks, tabs, downloads, site permissions, settings,
 profiles and cookies are stored only on your device, inside the app's private
 storage. Nothing is uploaded to the developer.
+If you choose "Always allow HTTP" for a site on the warning page, that site's host name is kept with the profile's site settings, on
+your device. "Continue once" is kept in memory for that tab only. Over plain HTTP, others on the network can read or change what you
+send and receive.
 
 **Private tabs.** With "Lock private tabs" on, private tabs can be kept on your device. Mack encrypts its list of those tabs with a key held
 by Android. Cookies and site data of websites you signed in to are not encrypted by Mack; Android's app storage protects them. You choose

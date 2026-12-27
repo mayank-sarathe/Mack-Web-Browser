@@ -623,7 +623,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             val c = host.sites.choices(h)
             fun lab(k: String, name: String) = c[k]?.let { v -> "$name ${Perm.entries.firstOrNull { it.name == v }?.label?.lowercase() ?: v.lowercase()}" }
             val desktop = c["desktop"]?.let { if (it == "ON") "desktop site" else "mobile site" }
-            val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), desktop).joinToString(" · ")
+            val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), lab(SiteStore.HTTP, "HTTP"), desktop).joinToString(" · ")
             kit.row(kit.siteIcon(h, 30), h, summary, kit.smallButton("Reset") { host.sites.clearHost(h); refresh() })
         }
         return out

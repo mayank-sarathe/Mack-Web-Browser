@@ -61,6 +61,8 @@ internal object PrefKeys {
     const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = io.github.mackweb.browser.engine.TabLimit.MAX_TABS
     const val DATA_SAVER = "data_saver"
+    /** Hidden switch: Sec-GPC on every request, where the WebView supports it. */
+    const val GPC_ALL_REQUESTS = "gpc_all_requests"
     const val DL_THREADS = "dl_threads"
     const val DL_MAX_CONCURRENT = "dl_max_concurrent"
     const val DL_WIFI_ONLY = "dl_wifi_only"

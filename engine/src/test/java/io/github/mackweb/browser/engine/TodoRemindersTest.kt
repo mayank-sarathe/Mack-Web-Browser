@@ -123,6 +123,76 @@ class TodoRemindersTest {
         assertEquals(1, run(listOf(task()), armed, "2026-12-28T17:30", zone = berlin).post.size)
     }
 
+    private fun schedule(p: TodoReminders.Plan, now: String, exact: Boolean, retry: Long? = null) = TodoReminders.schedule(p.wakeAt, p.nextAt, retry, at(now), exact)
+
+    @Test fun withPermissionTheAlarmIsExactAtTheDeadlineWithASafetyNetBehindIt() {
+        val p = run(listOf(task(), task(id = "t2", due = "2026-12-28T16:55")), now = "2026-12-28T16:50")
+        val s = schedule(p, "2026-12-28T16:50", exact = true)
+        assertEquals(TodoReminders.Alarm(at("2026-12-28T16:55"), true), s.main)
+        assertEquals(at("2026-12-28T17:00"), s.safety)
+    }
+
+    @Test fun aFarSafetyNetStepsSoItCannotArriveLate() {
+        val due = at("2027-12-28T17:00"); var now = at("2026-12-28T12:00"); var steps = 0
+        while (true) {
+            val s = TodoReminders.schedule(TodoReminders.wake(due, now), due, null, now, true)
+            assertEquals(TodoReminders.Alarm(due, true), s.main)   // the exact one is never stepped, and every step sets it again
+            val net = s.safety!!
+            if (net == due + TodoReminders.SAFETY_MS) break
+            assertTrue(net > now && net + (net - now) * 3 / 4 <= due + TodoReminders.SAFETY_MS)
+            now = net; steps++
+            assertTrue(steps < 40)
+        }
+    }
+
+    @Test fun withoutPermissionThereIsOneInexactAlarm() {
+        val p = run(listOf(task()))
+        val s = schedule(p, "2026-12-28T12:00", exact = false)
+        assertEquals(TodoReminders.Alarm(p.wakeAt!!, false), s.main)
+        assertNull(s.safety)
+        val none = schedule(run(emptyList()), "2026-12-28T12:00", exact = true)
+        assertNull(none.main); assertNull(none.safety)
+    }
+
+    @Test fun theExactAlarmAndTheSafetyNetNeverSayItTwice() {
+        val armed = run(listOf(task()), now = "2026-12-28T16:50").state
+        val exact = run(listOf(task()), armed, "2026-12-28T17:00")
+        assertEquals(1, exact.post.size)
+        val net = run(listOf(task()), TodoReminders.settle(exact, emptySet()), "2026-12-28T17:05")
+        assertTrue(net.post.isEmpty() && net.missed.isEmpty())
+        // the exact one lost: the safety net says it, once
+        assertEquals(1, run(listOf(task()), armed, "2026-12-28T17:05").post.size)
+    }
+
+    @Test fun whatCouldNotBeShownIsStillOwed() {
+        val armed = run(listOf(task()), now = "2026-12-28T16:50").state
+        val due = run(listOf(task()), armed, "2026-12-28T17:00")
+        val state = TodoReminders.settle(due, setOf(TodoReminders.key(task())))
+        val again = run(listOf(task()), state, "2026-12-28T17:05")
+        assertEquals(listOf(task()), again.post)
+        assertTrue(run(listOf(task()), TodoReminders.settle(again, emptySet()), "2026-12-28T17:10").post.isEmpty())
+        // several missed ones that could not be shown come back as one summary
+        val two = listOf(task("2026-12-28T13:00"), task("2026-12-28T14:00", id = "t2"))
+        val late = run(two, run(two).state, "2026-12-29T08:00")
+        val back = run(two, TodoReminders.settle(late, late.missed.map(TodoReminders::key).toSet()), "2026-12-29T09:00")
+        assertEquals(2, back.missed.size)
+    }
+
+    @Test fun aFailedPostingIsTriedAgainSoonButNotForEver() {
+        val now = at("2026-12-28T17:00")
+        assertEquals(now + TodoReminders.SAFETY_MS, TodoReminders.retryAt(listOf(task()), now, utc))
+        assertNull(TodoReminders.retryAt(listOf(task()), at("2026-12-28T18:00"), utc))
+        assertNull(TodoReminders.retryAt(emptyList(), now, utc))
+        assertEquals(now + 1, TodoReminders.schedule(null, null, now + 1, now, true).safety)
+    }
+
+    @Test fun onlyXiaomisSystemsGetTheAutostartHint() {
+        assertTrue(TodoReminders.needsAutostartHint("Xiaomi", "Redmi"))
+        assertTrue(TodoReminders.needsAutostartHint(null, "POCO"))
+        assertFalse(TodoReminders.needsAutostartHint("samsung", "samsung"))
+        assertFalse(TodoReminders.needsAutostartHint(null, null))
+    }
+
     @Test fun thePermissionIsAskedForOnlyOnce() {
         assertTrue(TodoReminders.shouldAsk(enabled = true, sdk = 33, granted = false, askedBefore = false))
         assertFalse(TodoReminders.shouldAsk(true, 33, false, true))

@@ -695,7 +695,7 @@
     <div class="rows" id="td-list" role="list" aria-label="Tasks" hidden></div>
     <div class="tdempty" id="td-empty" hidden><b>Nothing to do</b>Add a task above. Your list is kept on this device, for this profile only.</div>
     <p class="fine" id="td-two">This list is the same on both Start Pages.</p>
-    <p class="fine" id="td-rem" hidden><span id="td-rem-t"></span> <button type="button" class="tlink" id="td-rem-b"></button></p>
+    <p class="fine" id="td-rem" hidden><span id="td-rem-t"></span> <button type="button" class="tlink" id="td-rem-b"></button> <button type="button" class="tlink" id="td-rem-off" hidden>Turn off</button></p>
   </div>
   <div class="tdundo" id="td-undo" role="status" hidden><span id="td-undo-t"></span><button type="button" class="btn" id="td-undo-b">Undo</button></div>
 </aside>
@@ -1204,8 +1204,10 @@
   $('td-pick-x').onclick=function(){ ADDDUE=''; addDraw(); $('td-in').focus({preventScroll:true}) };
   function remDraw(t,ok){ var r=t.rem, p=$('td-rem'), bt=$('td-rem-b'); p.hidden=!ok||!r; if(p.hidden) return;
     var bad=r.on&&r.blocked&&(t.items||[]).some(function(x){ return !x.done&&x.due });
-    $('td-rem-t').textContent=bad?'Android is not showing Mack\u2019s reminders.':r.on?'Deadline reminders are on.':'Deadline reminders are off.';
-    bt.textContent=bad?'Allow':r.on?'Turn off':'Turn on'; bt.onclick=function(){ send(bad?'todo:remindfix':'todo:remind:'+(r.on?0:1)) } }
+    var late=r.on&&!bad&&r.exact===false, off=$('td-rem-off');
+    $('td-rem-t').textContent=bad?'Android is not showing Mack\u2019s reminders.':late?'Reminders may arrive a few minutes late.':r.on?'Deadline reminders are on.':'Deadline reminders are off.';
+    bt.textContent=bad?'Allow':late?'Allow exact time':r.on?'Turn off':'Turn on'; bt.onclick=function(){ send(bad?'todo:remindfix':late?'todo:remindexact':'todo:remind:'+(r.on?0:1)) };
+    off.hidden=!late; off.onclick=function(){ send('todo:remind:0') } }
   $('td-sort').onclick=function(){ TDSORT=!TDSORT; TDED=null; todoDraw(NT) };
   $('td-clear').onclick=function(){ TDFOCUS='undo'; send('todo:clear') };
   $('td-undo-b').onclick=function(){ send('todo:undo'); $('todo').querySelector('.x').focus({preventScroll:true}) };

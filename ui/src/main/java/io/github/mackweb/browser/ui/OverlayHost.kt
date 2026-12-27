@@ -303,6 +303,10 @@ class OverlayHost(
         override var deadlineReminders: Boolean
             get() = TodoReminderCenter.enabled(context)
             set(v) { TodoReminderCenter.setEnabled(context, v) }
+        override val exactReminders: Boolean get() = TodoReminderCenter.exactAllowed(context)
+        override fun openExactReminderSettings() = TodoReminderCenter.openExactSettings(context)
+        override val autostartHint: Boolean get() = io.github.mackweb.browser.engine.TodoReminders.needsAutostartHint(android.os.Build.MANUFACTURER, android.os.Build.BRAND)
+        override fun openAppDetails() = TodoReminderCenter.openAppDetails(context)
         override var dataSaver: Boolean
             get() = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackweb.browser.engine.DataSaver.DEFAULT_ON)
             set(v) { prefs.edit().putBoolean(PrefKeys.DATA_SAVER, v).apply(); engine.dataSaver = v }

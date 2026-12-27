@@ -39,14 +39,18 @@
     todoContainer.insertBefore(note, todoulList); todoContainer.appendChild(empty); todoContainer.appendChild(foot);
     todoInput.maxLength = MAX_TEXT;
     var remRow = el("p", "todoRem"), remText = el("span"), remBtn = button("todoRemBtn"); remRow.hidden = true;
-    remRow.appendChild(remText); remRow.appendChild(remBtn); todoContainer.appendChild(remRow);
+    var remOff = button("todoRemOff", "Turn off"); remOff.hidden = true;
+    remRow.appendChild(remText); remRow.appendChild(remBtn); remRow.appendChild(remOff); todoContainer.appendChild(remRow);
+    remOff.addEventListener("click", function () { send("todo:remind:0"); });
     remBtn.addEventListener("click", function () { send(remBtn.getAttribute("data-wish")); });
     function remDraw() {
         var r = T.rem; remRow.hidden = !T.available || !r; if (remRow.hidden) return;
         var bad = r.on && r.blocked && T.items.some(function (x) { return !x.done && x.due; });
-        remText.textContent = bad ? "Android is not showing Mack\u2019s reminders." : r.on ? "Deadline reminders are on." : "Deadline reminders are off.";
-        remBtn.textContent = bad ? "Allow" : r.on ? "Turn off" : "Turn on";
-        remBtn.setAttribute("data-wish", bad ? "todo:remindfix" : "todo:remind:" + (r.on ? 0 : 1));
+        var late = r.on && !bad && !r.exact;
+        remText.textContent = bad ? "Android is not showing Mack\u2019s reminders." : late ? "Reminders may arrive a few minutes late." : r.on ? "Deadline reminders are on." : "Deadline reminders are off.";
+        remBtn.textContent = bad ? "Allow" : late ? "Allow exact time" : r.on ? "Turn off" : "Turn on";
+        remBtn.setAttribute("data-wish", bad ? "todo:remindfix" : late ? "todo:remindexact" : "todo:remind:" + (r.on ? 0 : 1));
+        remOff.hidden = !late;
     }
 
     // ---- deadlines (todo-due.js): a button beside the add field, and the chosen deadline under it until the task is added
@@ -119,7 +123,7 @@
             if (x && typeof x.id === "string" && ID.test(x.id) && typeof x.text === "string") items.push({ id: x.id, text: x.text, done: x.done === true, pinned: x.pinned === true, due: Due.valid(x.due) ? x.due : "" });
         });
         return { available: todo.available === true, items: items, max: todo.max > 0 ? todo.max : 100, full: todo.full === true, undo: todo.undo > 0 ? todo.undo : 0, imported: todo.imported === true,
-            rem: todo.rem ? { on: todo.rem.on === true, blocked: todo.rem.blocked === true } : null };
+            rem: todo.rem ? { on: todo.rem.on === true, blocked: todo.rem.blocked === true, exact: todo.rem.exact !== false } : null };
     }
     function apply(todo, imp) {
         if (!todo || typeof todo !== "object") return;

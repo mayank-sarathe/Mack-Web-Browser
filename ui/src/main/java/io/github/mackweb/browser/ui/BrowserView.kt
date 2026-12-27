@@ -275,7 +275,17 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private fun hasHardwareKeyboard() = context.resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS
 
+    /** What Android allows reminders to do, as last seen: the user may have changed it in Android's settings. */
+    private var reminderAccess: Pair<Boolean, Boolean>? = null
+    private fun resumeReminders() {
+        TodoReminderCenter.sync(context)
+        val now = TodoReminderCenter.blocked(context) to TodoReminderCenter.exactAllowed(context)
+        if (reminderAccess != null && reminderAccess != now) { overlays.settings.refresh(); c.newTab.pushAll(model.tabs) }
+        reminderAccess = now
+    }
+
     fun onResume() {
+        post { resumeReminders() }
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
         model.current?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 

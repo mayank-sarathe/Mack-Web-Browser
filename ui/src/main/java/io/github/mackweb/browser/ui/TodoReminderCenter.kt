@@ -20,9 +20,10 @@ import java.time.ZoneId
 
 /**
  * The Android side of the deadline reminders: it reads the profiles' task lists, lets [TodoReminders] decide, then posts, cancels and
- * sets the one alarm. Everything stays on the device. Nothing here starts a page.
+ * sets the alarms. Everything stays on the device. Nothing here starts a page.
  *
- * The alarm is inexact and may wake an idle device (`setAndAllowWhileIdle`), so no exact-alarm permission is needed.
+ * When the user has allowed "Alarms & reminders" the next deadline has an exact alarm, with an inexact one behind it as a safety net
+ * ([TodoReminders.schedule]); otherwise there is one inexact alarm. Both may wake an idle device. Nothing is asked for at startup.
  */
 object TodoReminderCenter {
     const val CHANNEL = "todo_reminders"
@@ -35,6 +36,10 @@ object TodoReminderCenter {
     private const val ACTION_OPEN = "io.github.mackweb.browser.todo.OPEN"
     private const val SUMMARY_TAG = "todo-missed"
     private const val NOTIFICATION_ID = 1
+    private const val ALARM_MAIN = 0
+    private const val ALARM_SAFETY = 1
+    /** A run that failed as a whole (nothing could be read or decided) is tried again after this. */
+    private const val RETRY_MS = 60 * 60_000L
 
     /** Set while the browser is on screen, so a "Done" from a notification redraws the open Start Pages. */
     var onChanged: (() -> Unit)? = null
@@ -56,6 +61,21 @@ object TodoReminderCenter {
         try { c.startActivity(i) } catch (e: Exception) { android.util.Log.w("TodoReminders", "no notification settings", e) }
     }
 
+    /** True when Android lets Mack set an alarm for the exact minute. Always so before Android 12. */
+    fun exactAllowed(c: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || runCatching { c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }.getOrDefault(false)
+
+    /** Android's "Alarms & reminders" page for Mack, only ever from the user's tap; the app's own page if that cannot be opened. */
+    fun openExactSettings(c: Context) {
+        if (Build.VERSION.SDK_INT >= 31 && open(c, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${c.packageName}")))) return
+        openAppDetails(c)
+    }
+
+    fun openAppDetails(c: Context) { open(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}"))) }
+
+    private fun open(c: Context, i: Intent): Boolean =
+        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { android.util.Log.w("TodoReminders", "cannot open ${i.action}", e); false }
+
     private fun channel(c: Context) = manager(c).createNotificationChannel(NotificationChannel(CHANNEL, "To-Do reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
         description = "Deadlines of your To-Do tasks"; lockscreenVisibility = Notification.VISIBILITY_PRIVATE })
 
@@ -69,31 +89,75 @@ object TodoReminderCenter {
 
     private fun tag(key: String) = key.substringBeforeLast('|')
 
-    /** Brings notifications and the alarm in step with the lists. Safe to call at any time and as often as wanted. */
+    /** Brings notifications and the alarms in step with the lists. Safe to call at any time, from any thread, as often as wanted. */
+    @Synchronized
     fun sync(context: Context, zone: ZoneId = ZoneId.systemDefault()) {
         val c = context.applicationContext
+        try { run(c, zone) } catch (e: Exception) {   // a reminder must never take the browser down
+            android.util.Log.w("TodoReminders", "sync failed", e)
+            // the alarm that led here may be used up: leave one behind, so there is a next run
+            place(c, ALARM_SAFETY, System.currentTimeMillis() + RETRY_MS)
+        }
+    }
+
+    private fun run(c: Context, zone: ZoneId) {
+        val data = lists(c)
+        val items = ProfileRepository.of(c).all().flatMap { p -> data.todo(p.id).map { p.id to it } }
+        val store = c.getSharedPreferences("todo_reminders", Context.MODE_PRIVATE)
+        fun read(k: String) = store.getStringSet(k, null)?.toSet().orEmpty()
+        var saved = TodoReminders.State(read("armed"), read("posted"), read("summary"))
+        fun save(s: TodoReminders.State) { if (s != saved) store.edit { putStringSet("armed", s.armed); putStringSet("posted", s.posted); putStringSet("summary", s.summary) }; saved = s }
+        val now = System.currentTimeMillis()
+        val plan = TodoReminders.plan(items.map { (p, t) -> TodoReminders.Task(p, t.id, t.due, t.done) }, saved, now, zone, enabled(c))
+        val due = plan.post + plan.missed
+        // "notified once" is recorded only after the notification is out: a crash in between says it again (same tag, so it replaces)
+        save(TodoReminders.settle(plan, due.map(TodoReminders::key).toSet()))
+
+        val failed = LinkedHashSet<String>(); val thrown = ArrayList<TodoReminders.Task>()
+        fun post(tasks: List<TodoReminders.Task>, show: () -> Unit) =
+            try { show() } catch (e: Exception) { android.util.Log.w("TodoReminders", "could not post", e); thrown += tasks; failed += tasks.map(TodoReminders::key) }
         try {
-            val data = lists(c)
-            val items = ProfileRepository.of(c).all().flatMap { p -> data.todo(p.id).map { p.id to it } }
-            val store = c.getSharedPreferences("todo_reminders", Context.MODE_PRIVATE)
-            fun read(k: String) = store.getStringSet(k, null)?.toSet().orEmpty()
-            val before = TodoReminders.State(read("armed"), read("posted"), read("summary"))
-            val plan = TodoReminders.plan(items.map { (p, t) -> TodoReminders.Task(p, t.id, t.due, t.done) }, before, System.currentTimeMillis(), zone, enabled(c))
-            if (plan.state != before) store.edit { putStringSet("armed", plan.state.armed); putStringSet("posted", plan.state.posted); putStringSet("summary", plan.state.summary) }
-
             val nm = manager(c)
-            plan.dismiss.forEach { nm.cancel(tag(it), NOTIFICATION_ID) }
-            if (plan.dismissSummary) nm.cancel(SUMMARY_TAG, NOTIFICATION_ID)
+            plan.dismiss.forEach { runCatching { nm.cancel(tag(it), NOTIFICATION_ID) } }
+            if (plan.dismissSummary) runCatching { nm.cancel(SUMMARY_TAG, NOTIFICATION_ID) }
             fun text(t: TodoReminders.Task) = items.firstOrNull { it.first == t.profile && it.second.id == t.id }?.second?.text.orEmpty()
-            if (plan.post.isNotEmpty() || plan.missed.isNotEmpty()) channel(c)
-            plan.post.forEach { t -> nm.notify(t.profile + "|" + t.id, NOTIFICATION_ID, notification(c, text(t), if (t.due!!.length == 10) "Due today" else "Deadline reached", t.profile, t.id)) }
-            if (plan.missed.isNotEmpty()) nm.notify(SUMMARY_TAG, NOTIFICATION_ID, notification(c, "${plan.missed.size} deadlines passed", plan.missed.joinToString(" \u00b7 ") { text(it) }, plan.missed.first().profile, null))
+            if (due.isNotEmpty()) runCatching { channel(c) }
+            // while Android shows nothing, nothing counts as said: it is said once the user lets it through
+            if (due.isNotEmpty() && blocked(c)) failed += due.map(TodoReminders::key)
+            else {
+                plan.post.forEach { t -> post(listOf(t)) { nm.notify(t.profile + "|" + t.id, NOTIFICATION_ID, notification(c, text(t), if (t.due!!.length == 10) "Due today" else "Deadline reached", t.profile, t.id)) } }
+                if (plan.missed.isNotEmpty()) post(plan.missed) { nm.notify(SUMMARY_TAG, NOTIFICATION_ID, notification(c, "${plan.missed.size} deadlines passed", plan.missed.joinToString(" \u00b7 ") { text(it) }, plan.missed.first().profile, null)) }
+            }
+            save(TodoReminders.settle(plan, failed))
+        } finally {
+            arm(c, plan, TodoReminders.retryAt(thrown, now, zone))   // whatever happened above, the next alarm is set
+        }
+    }
 
+    private fun alarm(c: Context, code: Int) =
+        PendingIntent.getBroadcast(c, code, Intent(c, TodoReminderReceiver::class.java).setAction(ACTION_WAKE), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun arm(c: Context, plan: TodoReminders.Plan, retryAt: Long?) {
+        val now = System.currentTimeMillis()
+        var s = TodoReminders.schedule(plan.wakeAt, plan.nextAt, retryAt, now, exactAllowed(c))
+        val main = s.main
+        if (main != null && main.exact) {
+            try { c.getSystemService(AlarmManager::class.java).setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, main.at, alarm(c, ALARM_MAIN)) }
+            catch (e: SecurityException) {   // withdrawn between the question and the call
+                android.util.Log.w("TodoReminders", "no exact alarm", e)
+                s = TodoReminders.schedule(plan.wakeAt, plan.nextAt, retryAt, now, exactAllowed = false)
+            }
+        }
+        if (s.main?.exact != true) place(c, ALARM_MAIN, s.main?.at)
+        place(c, ALARM_SAFETY, s.safety)
+    }
+
+    /** Sets the inexact alarm [code] for [at], or cancels it. */
+    private fun place(c: Context, code: Int, at: Long?) {
+        try {
             val alarms = c.getSystemService(AlarmManager::class.java)
-            val wake = PendingIntent.getBroadcast(c, 0, Intent(c, TodoReminderReceiver::class.java).setAction(ACTION_WAKE), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val at = plan.wakeAt
-            if (at == null) alarms.cancel(wake) else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake)
-        } catch (e: Exception) { android.util.Log.w("TodoReminders", "sync failed", e) }   // a reminder must never take the browser down
+            if (at == null) alarms.cancel(alarm(c, code)) else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(c, code))
+        } catch (e: Exception) { android.util.Log.w("TodoReminders", "no alarm", e) }   // SecurityException, or too many alarms
     }
 
     /** The notification's Done button. A task that is gone, or already done, only loses its notification. */
@@ -112,7 +176,7 @@ object TodoReminderCenter {
         // the data address makes each PendingIntent its own, so no two tasks or profiles can share one
         val open = PendingIntent.getActivity(c, 0, Intent(ACTION_OPEN, Uri.parse("mackreminder://open/$profile")).setClassName(c.packageName, ENTRY).putExtra(EXTRA_PROFILE, profile)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        fun base() = Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentIntent(open).setAutoCancel(true).setCategory(Notification.CATEGORY_REMINDER)
+        fun base() = Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_REMINDER)
         val b = base().setContentTitle(title).setContentText(body).setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(base().setContentTitle("Task reminder").setContentText("Open Mack to see it").build())
         if (id != null) {
@@ -127,10 +191,25 @@ object TodoReminderCenter {
 /** Not exported: the system's own broadcasts still arrive, and only this app can send the other two. */
 class TodoReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        var zone = ZoneId.systemDefault()
         when (intent.action) {
-            TodoReminderCenter.ACTION_DONE -> TodoReminderCenter.done(context, intent.getStringExtra(TodoReminderCenter.EXTRA_PROFILE) ?: return, intent.getStringExtra(TodoReminderCenter.EXTRA_ID) ?: return)
-            Intent.ACTION_TIMEZONE_CHANGED -> TodoReminderCenter.sync(context, intent.getStringExtra(Intent.EXTRA_TIMEZONE)?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault())
-            TodoReminderCenter.ACTION_WAKE, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED -> TodoReminderCenter.sync(context)
+            // on the main thread, like every other change to a list
+            TodoReminderCenter.ACTION_DONE -> {
+                try { TodoReminderCenter.done(app, intent.getStringExtra(TodoReminderCenter.EXTRA_PROFILE) ?: return, intent.getStringExtra(TodoReminderCenter.EXTRA_ID) ?: return) }
+                catch (e: Exception) { android.util.Log.w("TodoReminders", "Done failed", e) }
+                return
+            }
+            Intent.ACTION_TIMEZONE_CHANGED -> intent.getStringExtra(Intent.EXTRA_TIMEZONE)?.let { id -> runCatching { ZoneId.of(id) }.getOrNull() }?.let { zone = it }
+            TodoReminderCenter.ACTION_WAKE, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED -> Unit
+            else -> return
         }
+        val pending = goAsync()
+        Thread({
+            try { TodoReminderCenter.sync(app, zone) }
+            catch (e: Throwable) { android.util.Log.w("TodoReminders", "receiver failed", e) }
+            finally { pending?.finish() }
+        }, "mdx-todo-reminders").start()
     }
 }

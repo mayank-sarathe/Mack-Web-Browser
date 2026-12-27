@@ -20,6 +20,12 @@ class FilterRow(val title: String, val source: String, val rules: Int?, val lice
 interface SettingsHost {
     /** To-Do deadline reminders, on by default. */
     var deadlineReminders: Boolean
+    /** False when Android only lets a reminder arrive roughly on time ("Alarms & reminders" is off for Mack). */
+    val exactReminders: Boolean get() = true
+    fun openExactReminderSettings() {}
+    /** True on Xiaomi's system, where Autostart decides whether reminders survive the app being swiped away. */
+    val autostartHint: Boolean get() = false
+    fun openAppDetails() {}
     /** The single-column page moved to [fragment] (a section) or back to the list (null): the tab address follows. */
     fun sectionShown(fragment: String?) {}
     /** Opens the setup guide again, from its first choice. */
@@ -319,6 +325,21 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
+    /** The switch, and under it only what can still make a reminder late or lost on this device. */
+    private fun reminderSettings() = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(kit.toggleRow("Deadline reminders", "A notification on this device when a To-Do task is due: at its time, or at 9:00 for a date. Nothing is sent anywhere.",
+            host.deadlineReminders, { host.deadlineReminders = it; refresh() }, kit.icon("check", kit.mute)))
+        fun hint(text: String, button: String, onClick: () -> Unit) = addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(kit.dp(48), 0, kit.dp(14), kit.dp(10))
+            addView(kit.text(text, 12f, kit.mute).apply { setPadding(0, 0, 0, kit.dp(6)) })
+            addView(kit.smallButton(button, onClick = onClick))
+        })
+        if (!host.deadlineReminders) return@apply
+        if (!host.exactReminders) hint("Reminders may arrive a few minutes late.", "Allow exact time") { host.openExactReminderSettings() }
+        if (host.autostartHint) hint("If reminders stop after you swipe Mack away, turn on Autostart for Mack.", "Open app info") { host.openAppDetails() }
+    }
+
     private fun note(t: String) = kit.text(t, 12.5f, kit.mute).apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
     private fun block(title: String, body: View) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14))
@@ -484,7 +505,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text("A row of your bookmarks under the address bar in the desktop layout. Ctrl+Shift+B shows or hides it.", 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
-            Entry("to-do todo deadline reminders notifications tasks") { kit.toggleRow("Deadline reminders", "A notification on this device when a To-Do task is due: at its time, or at 9:00 for a date. It may arrive a little late. Nothing is sent anywhere.", host.deadlineReminders, { host.deadlineReminders = it }, kit.icon("check", kit.mute)) },
+            Entry("to-do todo deadline reminders notifications tasks exact time late alarms autostart") { reminderSettings() },
             Entry("full screen hide system navigation buttons status bar immersive") { kit.toggleRow("Full-screen", "Hide Android's navigation buttons and status bar. Swipe from the screen edge to show them for a moment.", host.hideSystemBars, { host.hideSystemBars = it }, kit.icon("fullscreen", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
             Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Automatic layout: portrait uses mobile sites, landscape desktop sites, switched on each rotation. Your toggle holds until the next rotation or restart.", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },

@@ -279,7 +279,7 @@ Each release page shows the APK's size and SHA-256 so you can check the file. Fo
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
-**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it. Both camera and microphone stay denied until then. To-Do deadline reminders are local notifications; Android asks to show them the first time you set a deadline, and they can be turned off in Settings.
+**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it. Both camera and microphone stay denied until then. To-Do deadline reminders are local notifications; Android asks to show them the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
 
 ---
 

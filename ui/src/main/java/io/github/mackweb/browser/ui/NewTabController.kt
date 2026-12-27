@@ -170,6 +170,7 @@ class TodoBridge(private val prefs: NewTabPrefs, private val reminders: () -> JS
         /** Deadline reminders: the switch in the panel, the button shown when Android blocks them, and the page saying it opened the panel. */
         const val REMIND = "todo:remind:"
         const val REMIND_FIX = "todo:remindfix"
+        const val REMIND_EXACT = "todo:remindexact"
         const val OPENED = "todo:opened"
         /** The largest import message read: [TodoImport.MAX_BATCH] titles of [TodoImport.MAX_RAW] characters, with room for the JSON around them. */
         const val IMPORT_MAX_CHARS = 400_000
@@ -199,7 +200,7 @@ class NewTabController(
     private fun hex(c: Int) = String.format("#%06x", c and 0xFFFFFF)
 
     // ---- To-Do: the profile's list, never for the Guest session or a private tab ([TodoBridge]) ----
-    private val todo by lazy { TodoBridge(data) { JSONObject().put("on", TodoReminderCenter.enabled(context)).put("blocked", TodoReminderCenter.blocked(context)) } }
+    private val todo by lazy { TodoBridge(data) { JSONObject().put("on", TodoReminderCenter.enabled(context)).put("blocked", TodoReminderCenter.blocked(context)).put("exact", TodoReminderCenter.exactAllowed(context)) } }
     /** The Start Page a tapped reminder wants the To-Do panel open in. Asked until the page says it did, for a short while. */
     private var todoWanted: java.lang.ref.WeakReference<EngineTab>? = null
     private var todoWantedUntil = 0L
@@ -227,6 +228,7 @@ class NewTabController(
                 askForReminders(tab)
                 if (before == context.getSharedPreferences("browser", Context.MODE_PRIVATE).getBoolean(PrefKeys.TODO_NOTIF_ASKED, false)) TodoReminderCenter.openSystemSettings(context)
             }
+            message == TodoBridge.REMIND_EXACT -> TodoReminderCenter.openExactSettings(context)
             else -> return false
         }
         return true

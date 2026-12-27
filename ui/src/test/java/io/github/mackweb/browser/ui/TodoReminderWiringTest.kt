@@ -20,15 +20,27 @@ class TodoReminderWiringTest {
             assertTrue(name, Regex("android:name=\"${Regex.escape(name)}\"[^>]*android:exported=\"false\"").containsMatchIn(manifest))
         for (a in listOf("BOOT_COMPLETED", "MY_PACKAGE_REPLACED", "TIME_SET", "TIMEZONE_CHANGED")) assertTrue(a, manifest.contains("android.intent.action.$a"))
         assertTrue(manifest.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
-        assertFalse(manifest.contains("EXACT_ALARM"))
+        assertTrue(manifest.contains("android.permission.SCHEDULE_EXACT_ALARM\""))
+        assertFalse(manifest.contains("USE_EXACT_ALARM"))
+        assertTrue(manifest.contains("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"))
         assertEquals("io.github.mackweb.browser.TodoEntry", TodoReminderCenter.ENTRY)
     }
 
     @Test fun notificationsAreImmutableRedactedAndTheReceiverStartsNoPage() {
         assertEquals(Regex("PendingIntent\\.get(Activity|Broadcast)\\(").findAll(center).count(), Regex("PendingIntent\\.FLAG_IMMUTABLE").findAll(center).count())
         assertTrue(center.contains("VISIBILITY_PRIVATE") && center.contains("setPublicVersion"))
-        assertTrue(center.contains("setAndAllowWhileIdle") && !center.contains("setExact"))
         assertFalse(center.contains("WebView"))
+    }
+
+    @Test fun theExactAlarmIsGuardedAndAskedForOnlyFromATap() {
+        assertEquals(1, Regex("\\.setExactAndAllowWhileIdle\\(").findAll(center).count())
+        assertTrue(Regex("try \\{[^\n]*setExactAndAllowWhileIdle[^\n]*\n\\s*catch \\(e: SecurityException\\)").containsMatchIn(center))
+        assertTrue(center.contains("canScheduleExactAlarms()") && center.contains("setAndAllowWhileIdle"))
+        assertTrue(center.contains("goAsync()") && center.contains("pending?.finish()"))
+        assertEquals(1, Regex("openExactSettings\\(").findAll(controller).count())
+        assertTrue(read("ui/src/main/java/io/github/mackweb/browser/ui/BrowserView.kt").contains("post { resumeReminders() }"))
+        for (f in listOf("ui/src/main/res/raw/home.html", "ui/src/main/assets/material-you/scripts/todo-list.js")) assertTrue(f, read(f).contains("todo:remindexact"))
+        assertTrue(read("ui/src/main/java/io/github/mackweb/browser/ui/SettingsPage.kt").contains("Allow exact time"))
     }
 
     @Test fun thePermissionIsAskedOnlyWhereADeadlineIsSetOrTheUserTapsAllow() {

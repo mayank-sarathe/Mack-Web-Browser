@@ -94,6 +94,13 @@ class BrowserComponent(
         privateLock.sharingTab = { share.sharingTab }; privateLock.stopSharing = share::stop
     }
 
+    // ---- userscripts ----
+    val scriptInstaller = UserscriptInstaller(context, theme, scripts, signals)
+    init {
+        engine.pageScripts = io.github.mackweb.browser.userscripts.ScriptHost(scripts)
+        scripts.onChanged = { signals.ui.post { engine.refreshPageScripts() } }
+    }
+
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals, theme)
     val mediaSaver = MediaSaver(context)
@@ -179,7 +186,7 @@ class BrowserComponent(
         { u -> model.current?.loadUrl(u) }, { u -> tabs.openTab(u) }, { signals.refreshToolbar() }, { sidebarRef },
     )
     val sidebar: Sidebar = Sidebar(context, theme, listOf(
-        MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts),
+        MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts, scriptInstaller),
     )).also { sidebarRef = it }
 
     // ---- the browser's own pages, shown in real tabs ----
@@ -297,6 +304,7 @@ class BrowserComponent(
         (tabs.listener as BrowserTabListener).reader = reader
         (tabs.listener as BrowserTabListener).translate = translate
         (tabs.listener as BrowserTabListener).pdf = pdf
+        (tabs.listener as BrowserTabListener).scriptInstaller = scriptInstaller
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
             { io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(it, UrlPolicy.resolveInput(it, search.default, search.all())) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })

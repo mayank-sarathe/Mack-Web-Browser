@@ -108,6 +108,8 @@ class WebViewEngine(
     override var gpcOnAllRequests: Boolean = false
 
     override fun createArchiveViewer(onLink: (String) -> Unit): ArchiveViewer = SavedPageViewer(context, onLink)
+    override var pageScripts: io.github.mackweb.browser.engine.PageScripts? = null
+    override fun refreshPageScripts() { liveTabs.toList().forEach { it.installUserScripts() } }
 
     override fun releaseWarm() { warm.clear() }
 
@@ -116,7 +118,7 @@ class WebViewEngine(
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab {
         val t0 = System.nanoTime()
         val view = if (request.isPrivate) null else warm.take(request.profile)
-        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, earlyScripts, sslExceptions, view, { dataSaver }, gpcOnAllRequests).also { liveTabs += it }
+        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, earlyScripts, sslExceptions, view, { dataSaver }, gpcOnAllRequests, { pageScripts }).also { liveTabs += it }
         lastCreateMillis = (System.nanoTime() - t0) / 1_000_000; lastCreateWarm = view != null
         android.util.Log.i("MdxPerf", "createTab ${if (view != null) "warm" else "cold"} ${(System.nanoTime() - t0) / 1_000} us")
         if (!request.isPrivate) warmUp(request.profile)

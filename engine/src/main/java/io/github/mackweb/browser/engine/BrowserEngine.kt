@@ -56,6 +56,13 @@ interface BrowserEngine {
     /** Android `onTrimMemory`: free what can be rebuilt. */
     fun onTrimMemory(level: Int) {}
 
+    /** The userscripts tabs run. Set before the first tab; call [refreshPageScripts] when the scripts change. */
+    var pageScripts: PageScripts?
+        get() = null
+        set(_) {}
+    /** Installs [pageScripts] again in every tab, for pages loaded from now on. */
+    fun refreshPageScripts() {}
+
     /** Data Saver (Save-Data header, lazy images, no autoplay). Applies to pages loaded afterwards. */
     var dataSaver: Boolean
         get() = false
@@ -132,6 +139,11 @@ interface TabListener {
     fun onUrlChanged(tab: EngineTab, url: String)
     fun onTitleChanged(tab: EngineTab, title: String)
     fun onFaviconChanged(tab: EngineTab) {}
+    /** A tapped link to a `.user.js` file. True: the browser takes it (to show its review screen) and the page does not navigate. */
+    fun onUserscriptLink(tab: EngineTab, url: String): Boolean = false
+    /** A userscript of this tab asks to open a tab (`GM_openInTab`) or to copy text (`GM_setClipboard`). */
+    fun onScriptOpenTab(tab: EngineTab, url: String, active: Boolean) {}
+    fun onScriptCopy(tab: EngineTab, scriptName: String, text: String) {}
 
     /** Page `console.*` output and uncaught errors (developer tools). [level] is log, info, warn, error or debug. */
     fun onConsoleMessage(tab: EngineTab, level: String, message: String, source: String, line: Int) {}
@@ -277,6 +289,9 @@ interface EngineTab {
 
     /** Height of the whole page in view pixels (full-page screenshots). 0 when unknown. */
     val contentHeightPx: Int get() = 0
+
+    /** True when the engine runs [BrowserEngine.pageScripts] itself, at document start; else the UI runs userscripts after the load. */
+    val runsUserscripts: Boolean get() = false
 
     /** Runs JavaScript in the current page (userscripts). Fire and forget. */
     fun runScript(js: String)

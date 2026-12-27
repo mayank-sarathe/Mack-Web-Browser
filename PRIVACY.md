@@ -53,8 +53,17 @@ can end the call or share without the passcode.
 A Shields mode or cookie-banner switch you change for a site in a private tab is kept in memory only, until Mack closes or you change
 profile, and normal tabs do not see it. Turning one up can still make Mack fetch the public filter lists it then needs.
 
-**Userscripts.** Scripts you add are stored on your device. A script runs inside the pages it matches, so it can read and change them and send
-what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that on for that script.
+**Userscripts.** Scripts you add, their libraries and what they store are kept on your device. A script runs inside the pages it matches, so
+it can read and change them and send what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that
+on for that script; what it stores from a private tab is kept in memory only and is gone when that tab is closed, and it cannot use the
+clipboard there. Userscripts add network requests only to addresses you choose:
+- installing from a `.user.js` link, and "Check for updates" (only when you tap it), download the script from its address;
+- a script's `@require` libraries are downloaded from the addresses it names, shown on the review screen, at install and update;
+- a script you approved for `GM_xmlhttpRequest` can contact the hosts listed on its review screen (and their subdomains) while it runs,
+  with whatever data the script sends.
+
+These requests are https only, carry no cookies, are refused for local network addresses, and use the generic user agent
+`MackWebBrowser-Userscript`. The servers see your IP address. The developer receives nothing.
 
 **Saved pages.** "Save page for offline" writes a copy of the page as you see it, which can include what the site shows only to you when you
 are signed in, to the app's private storage, with its address, title and date. Mack does not encrypt these copies; Android's app storage

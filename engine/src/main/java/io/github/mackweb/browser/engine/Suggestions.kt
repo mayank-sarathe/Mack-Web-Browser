@@ -56,11 +56,12 @@ class BookmarkSource(private val entries: () -> List<PageEntry>) : SuggestionSou
         .sortedByDescending { it.second }.take(limit).map { (e, _) -> Suggestion(e.title.ifBlank { e.url }, domain(e.url), Suggestion.Kind.BOOKMARK, e.url) }
 }
 
-/** History ranked by match, then how often and how recently the page was visited. */
-class HistorySource(private val entries: () -> List<PageEntry>, private val now: () -> Long = System::currentTimeMillis) : SuggestionSource {
+/** History ranked by match, then how often and how recently the page was visited. [entries] may narrow itself to the query. */
+class HistorySource(private val entries: (query: String) -> List<PageEntry>, private val now: () -> Long = System::currentTimeMillis) : SuggestionSource {
     override val id = "history"
     override fun suggest(query: String, limit: Int): List<Suggestion> {
-        val byUrl = entries().groupBy { it.url }
+        if (query.isBlank()) return emptyList()
+        val byUrl = entries(query).groupBy { it.url }
         val t0 = now()
         return byUrl.mapNotNull { (url, visits) ->
             val latest = visits.maxBy { it.time }

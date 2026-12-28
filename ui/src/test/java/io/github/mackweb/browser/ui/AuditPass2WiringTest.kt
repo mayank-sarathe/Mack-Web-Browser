@@ -48,7 +48,7 @@ class AuditPass2WiringTest {
     }
     @Test fun clearAllHistorySaysHowMuchItReallyClears() {
         val s = read("SidebarPanels.kt")
-        assertTrue("the count is the whole history, not the search result", s.contains("store.history().size.let { n -> \"All \$n visited"))
+        assertTrue("the count is the whole history, not the search result", s.contains("store.historyCount().let { n -> \"All \$n visited"))
         assertTrue(s.contains("not only the ones this search shows"))
     }
     @Test fun theTwoStartPagesPanelMessagesDoNotSwallowEachOther() {

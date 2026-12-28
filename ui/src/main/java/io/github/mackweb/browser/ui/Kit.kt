@@ -149,26 +149,26 @@ class Kit(val context: Context, val style: ChromeStyle) {
     }
 
     /** Leading visual + title + subtitle + optional trailing view; the whole row is the tap target. */
-    fun row(lead: View?, title: String, sub: String? = null, trailing: View? = null, onClick: (() -> Unit)? = null): LinearLayout =
+    fun row(lead: View?, title: String, sub: String? = null, trailing: View? = null, onClick: (() -> Unit)? = null, subLines: Int = 1): LinearLayout =
         LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10)); minimumHeight = dp(52)
             if (lead != null) addView(lead, LinearLayout.LayoutParams(lead.layoutParams?.width ?: dp(24), lead.layoutParams?.height ?: dp(24)).apply { marginEnd = dp(12) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             col.addView(text(title, 14f, ink, false, 1))
-            if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, mute, false, 1))
+            if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, mute, false, subLines))
             addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (trailing != null) addView(trailing, LinearLayout.LayoutParams(trailing.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT, trailing.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
             if (onClick != null) { background = ripple(null); isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
         }
 
-    fun toggleRow(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit, lead: View? = null): LinearLayout {
+    fun toggleRow(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit, lead: View? = null, subLines: Int = 1): LinearLayout {
         val sw = Switch(context).apply {
             isChecked = on; setOnCheckedChangeListener { _, v -> onChange(v) }
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
             thumbTintList = ColorStateList(states, intArrayOf(accent, faint))
             trackTintList = ColorStateList(states, intArrayOf((accent and 0x00FFFFFF) or 0x66000000, surfacePill))
         }
-        return row(lead, title, sub, sw) { sw.toggle() }
+        return row(lead, title, sub, sw, { sw.toggle() }, subLines)
     }
 
     fun smallButton(label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) = TextView(context).apply {

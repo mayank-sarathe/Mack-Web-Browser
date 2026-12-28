@@ -598,7 +598,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             val usage = r.toggle == GuideToggle.USAGE
             card.addView(kit.toggleRow(r.title, r.line, if (usage) host.usageOn else r.toggle !in switchedOff, { on ->
                 if (usage) host.usageOn = on else if (on) switchedOff.remove(r.toggle) else switchedOff.add(r.toggle)
-            }).apply { tag = "switch:${r.toggle.name}" })
+            }, subLines = 0).apply { tag = "switch:${r.toggle.name}" })
             if (usage) card.addView(textButton(GuideText.DONE_USAGE_SEE, kit.accent, null, "usageSee") { host.showUsageCounts() }, LinearLayout.LayoutParams(WRAP, WRAP))
         }
         return card

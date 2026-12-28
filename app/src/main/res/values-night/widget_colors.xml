@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark theme (Android 11). -->
+<resources>
+    <color name="widget_surface">#FF1F242E</color>
+    <color name="widget_outline">#29EDEFF5</color>
+    <color name="widget_icon">#FFC3C9D6</color>
+    <color name="widget_hint">#FFA3AAB9</color>
+    <color name="widget_ripple">#335B8CFF</color>
+    <color name="shortcut_background">#FF2B3240</color>
+    <color name="shortcut_glyph">#FF8AB0FF</color>
+</resources>

@@ -99,7 +99,7 @@ class TabController(
 
     /** A saved private tab as a sleeping one: it loads when it is first chosen. The caller places it in the model. */
     fun sleepingPrivate(url: String, title: String): EngineTab {
-        val tab = engine.createTab(TabRequest(profile = privateProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        val tab = engine.createTab(TabRequest(profile = privateProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
         privateDataLeft = true
         tab.view.visibility = View.GONE
         hooks.created(tab)
@@ -114,7 +114,7 @@ class TabController(
     /** A tab that does not load until it is chosen; null at the tab limit. */
     private fun openAsleep(url: String, title: String, pdf: Boolean): EngineTab? {
         if (!io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) return null
-        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
         tab.view.visibility = View.GONE
         model.add(tab)
         hooks.created(tab)
@@ -144,7 +144,7 @@ class TabController(
         if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
-        else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
         if (tab.isPrivate) privateDataLeft = true
         tab.view.visibility = View.GONE
         pages.addView(tab.view)

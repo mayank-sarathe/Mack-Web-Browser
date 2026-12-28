@@ -66,6 +66,8 @@
                 <data android:scheme="https" />
                 <data android:scheme="http" />
             </intent-filter>
+            <!-- Long-press on the app icon: New tab, New private tab, Search, Scan QR. -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <!-- Share, "Search with Mack" and web search from other apps: only the text is passed on. -->
         <activity
@@ -92,6 +94,26 @@
         </activity>
         <!-- A To-Do reminder opens the app through this: not exported, so no other app can send it. -->
         <activity-alias android:name=".TodoEntry" android:targetActivity=".MainActivity" android:exported="false" />
+        <!-- The search widget and the launcher shortcuts reach the app through this: not exported, so no other app can send them. -->
+        <activity-alias android:name=".LaunchEntry" android:targetActivity=".MainActivity" android:exported="false" />
+        <!-- Where a launcher shortcut arrives. Android clears the task it starts, so it has one of its own and only passes the action on. -->
+        <activity
+            android:name=".LaunchActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="" />
+        <!-- The Home screen search bar. It shows fixed words and icons only: nothing from tabs, history or the search engine. -->
+        <receiver
+            android:name=".SearchWidget"
+            android:exported="false"
+            android:label="@string/widget_search_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/search_widget_info" />
+        </receiver>
         <receiver android:name="io.github.mackweb.browser.ui.TodoReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

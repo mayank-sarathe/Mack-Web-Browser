@@ -477,6 +477,9 @@ class OverlayHost(
         override var desktopByDefault: Boolean
             get() = defaults.desktopMode
             set(v) { defaults.setDesktopMode(v) }
+        override var forceZoom: Boolean
+            get() = defaults.forceZoom
+            set(v) { defaults.setForceZoom(v) }
         override val canSplit get() = shell.canSplit
         override val splitOn get() = shell.splitOn
         override fun setSplit(on: Boolean) { if (on != shell.splitOn) shell.toggleSplit() }

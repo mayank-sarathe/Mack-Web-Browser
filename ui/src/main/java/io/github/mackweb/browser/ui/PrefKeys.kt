@@ -11,6 +11,8 @@ internal object PrefKeys {
     const val READER_SIZE = "reader_size"
     const val READER_RATE = "reader_rate"
     const val ZOOM = "zoom"
+    /** Pinch to zoom even where a site blocks it ([io.github.mackweb.browser.engine.ForceZoom]). Off by default. */
+    const val FORCE_ZOOM = "force_zoom"
     /** Translate pages: the language to translate into; models on Wi-Fi only (on by default). */
     const val TRANSLATE_TARGET = "translate_target"; const val TRANSLATE_WIFI_ONLY = "translate_wifi_only"
     const val SESSION = "session_urls"

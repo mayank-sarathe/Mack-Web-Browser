@@ -154,7 +154,7 @@ class ProfileSession(
     fun browseAsGuest(): Boolean {
         if (profiles.isGuest) return true
         // Without separate engine profiles a Guest would have the saved cookies and sign-ins: refused, like a private tab.
-        if (!engine.supportsProfiles) { toast("Guest needs a newer Android System WebView. Update it in the Play Store."); return false }
+        if (!engine.supportsProfiles) { toast("Guest needs a newer Android System WebView. Update it."); return false }
         onProfileLeft()
         engine.releaseWarm()
         engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()

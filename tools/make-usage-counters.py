@@ -10,7 +10,7 @@ import re
 import shlex
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REPO = "mayank-sarathe/Mack-Web-Browser"
+REPO = "mayank-sarathe/mack-usage-counters"
 TAG = "usage-counters"
 VERSION = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){1,3}")
 

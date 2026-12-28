@@ -33,7 +33,7 @@ class UsageAssetsTest {
         "layout-centered", "shields-strict", "private_lock-on", "drive_sync-off", "sponsorblock-off")
 
     @Test fun theAddressIsAFileOfTheCountersRelease() = assertEquals(
-        "https://github.com/mayank-sarathe/Mack-Web-Browser/releases/download/usage-counters/daily.txt", UsageAssets.url("daily"))
+        "https://github.com/mayank-sarathe/mack-usage-counters/releases/download/usage-counters/daily.txt", UsageAssets.url("daily"))
 
     @Test fun nothingIsPlannedOrSentWhenOffOrBeforeTheNotice() {
         for (s in listOf(Store(on = false), Store(noticed = false))) {

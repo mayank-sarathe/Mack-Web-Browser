@@ -10,7 +10,7 @@ import sys
 import urllib.error
 import urllib.request
 
-API = "https://api.github.com/repos/mayank-sarathe/Mack-Web-Browser/releases"
+API = "https://api.github.com/repos/mayank-sarathe/mack-usage-counters/releases"
 
 
 def get(url):

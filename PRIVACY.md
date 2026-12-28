@@ -11,13 +11,13 @@ usage to Google; it is described further down.
 
 ## Anonymous usage counts (on by default)
 
-To know roughly how many people use Mack, the app fetches tiny files from one release of this project on GitHub, tagged
+To know roughly how many people use Mack, the app fetches tiny files from one release of a separate public repository, `mayank-sarathe/mack-usage-counters`, tagged
 `usage-counters`, and GitHub counts how often each file was downloaded. The developer sees only those totals, and so can everyone else.
 
 - **Choice:** a notice is shown to new and existing users. Nothing is sent until you answer it with "Keep on" or "Turn off" (or use the
   switch). Later: Settings → Privacy & Shields → "Send anonymous usage counts". "See exactly what is sent" lists the requests, those
   waiting and the last ten.
-- **What each request is:** a plain HTTPS GET of `https://github.com/mayank-sarathe/Mack-Web-Browser/releases/download/usage-counters/NAME.txt`,
+- **What each request is:** a plain HTTPS GET of `https://github.com/mayank-sarathe/mack-usage-counters/releases/download/usage-counters/NAME.txt`,
   which GitHub redirects to a host under `githubusercontent.com` (`release-assets.githubusercontent.com` at the time of writing). No body,
   no cookies, no token, no id; the user agent is `MackWebBrowser-UsageCount`.
 - **The names:** on a day you use Mack, `daily`, the Mack version, the Android version group (11-12, 13-14, 15 and up) and `phone` or

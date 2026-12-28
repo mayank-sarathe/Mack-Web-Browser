@@ -11,7 +11,7 @@ import kotlin.random.Random
  * the ones in `tools/usage-counters.txt` (checked by a test) plus one `version-` file per release.
  */
 object UsageAssets {
-    const val REPO = "mayank-sarathe/Mack-Web-Browser"
+    const val REPO = "mayank-sarathe/mack-usage-counters"
     const val TAG = "usage-counters"
     const val BASE_URL = "https://github.com/$REPO/releases/download/$TAG/"
     /** GitHub answers [BASE_URL] with a redirect to a host under githubusercontent.com. */

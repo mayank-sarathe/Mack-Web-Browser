@@ -102,7 +102,7 @@ data class PendingCount(val counter: String, val dueMillis: Long)
 interface UsageStore {
     /** The Settings switch. On until the user turns it off. */
     var on: Boolean
-    /** The user answered the notice (or used the switch). Nothing is planned or sent before that. */
+    /** The user closed the notice (or used the switch). Nothing is planned or sent before that. */
     var noticed: Boolean
     /** The UTC day of the last planned ping; null before the first one. */
     var lastDay: Long?

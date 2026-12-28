@@ -26,10 +26,11 @@ class UsageCountsWiringTest {
         assertTrue(ui("BrowserView.kt").contains("if (!tab.isPrivate) post { overlays.usageMoment(openedByLink) }"))
     }
 
-    @Test fun nothingIsCountedBeforeTheNoticeIsAnswered() {
+    @Test fun nothingIsCountedWhileTheNoticeIsUpAndBackLeavesItOn() {
         val notice = ui("UsageNotice.kt")
         assertTrue(notice.contains("if (usage.store.noticed) used() else if (!asked) show()"))
         assertTrue(notice.contains("StyledDialog.Btn(\"Turn off\") { usage.setOn(false); changed() }"))
+        assertTrue(notice.contains("setOnCancelListener { usage.setOn(true); changed(); used() }"))
     }
 
     @Test fun theSwitchTheViewerAndTheJobAreThere() {

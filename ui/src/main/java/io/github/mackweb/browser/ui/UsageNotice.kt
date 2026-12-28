@@ -20,21 +20,21 @@ class UsageNotice(private val context: Context, private val kit: () -> Kit, priv
         get() = usage.store.on
         set(v) = usage.setOn(v) // no counting from here: Settings may be open from a private tab or a Guest session
 
-    /** Shows the notice until it has been answered; after that, Mack being used is what is counted. */
+    /** Shows the notice until it has been closed once; after that, Mack being used is what is counted. */
     fun offer() {
         if (usage.store.noticed) used() else if (!asked) show()
     }
 
     private fun used() = usage.used(state())
 
-    /** Closing it with Back answers nothing: it comes again the next time Mack starts, and nothing is sent meanwhile. */
+    /** On by default, as in Brave and Chrome: closing it with Back leaves counting on. Nothing is sent while it is still on screen. */
     private fun show() {
         asked = true
         dialog = StyledDialog.choices(context, kit(), TITLE, NOTICE, buttons = listOf(
             StyledDialog.Btn(SEE) { details { if (!usage.store.noticed) show() } },
             StyledDialog.Btn("Turn off") { usage.setOn(false); changed() },
             StyledDialog.Btn("Keep on", StyledDialog.Btn.Kind.PRIMARY) { usage.setOn(true); changed(); used() },
-        )).apply { setCanceledOnTouchOutside(false) }
+        )).apply { setCanceledOnTouchOutside(false); setOnCancelListener { usage.setOn(true); changed(); used() } }
     }
 
     /** "See exactly what is sent". [onClosed] runs however the window is closed. */
@@ -55,7 +55,7 @@ class UsageNotice(private val context: Context, private val kit: () -> Kit, priv
             "This is a debug build: it sends nothing.".takeIf { usage.debug },
             when {
                 !store.on -> "Usage counts are off. Nothing is sent."
-                !store.noticed -> "Nothing has been sent. Nothing is until you choose."
+                !store.noticed -> "Nothing has been sent yet. Counting starts when you close the notice, unless you turn it off."
                 else -> "Usage counts are on."
             },
             "Each count is one request to fetch a tiny file from Mack's release page on GitHub:\n${UsageAssets.url("NAME")}\n" +
@@ -76,7 +76,7 @@ class UsageNotice(private val context: Context, private val kit: () -> Kit, priv
         const val NOTICE = "Mack now counts how many people use it, and it is on unless you turn it off. It fetches a few tiny files from " +
             "Mack's release page on GitHub, and GitHub counts the downloads: that Mack was used, its version, your Android version group, " +
             "phone or tablet, and a few settings. No id, no addresses or searches, nothing from private tabs or guest sessions. GitHub sees " +
-            "your IP address, and the totals are public. Nothing is sent until you choose. You can change this in Settings, under Privacy & Shields."
+            "your IP address, and the totals are public. It starts when you close this notice; you can turn it off here or later in Settings, under Privacy & Shields."
         private val ONCE = setOf("weekly", "monthly", "first")
     }
 }

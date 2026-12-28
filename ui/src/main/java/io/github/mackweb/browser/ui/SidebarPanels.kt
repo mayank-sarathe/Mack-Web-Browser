@@ -288,7 +288,7 @@ class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<Clo
         bar.addView(kit.smallButton("Clear last hour") { confirmClearHour() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Clear all", danger = true) {
             // Cannot be undone, so it asks first.
-            StyledDialog.show(context, kit, "Clear all history?", store.historyCount().let { n -> "All $n visited ${if (n == 1) "page" else "pages"} in this profile's history will be removed" + (if (query.isNotEmpty()) ", not only the ones this search shows" else "") + ", and the recently closed tabs. This cannot be undone." }, positive = "Clear all", danger = true) { store.clearHistory(); env.sidebar().renderBody() }
+            StyledDialog.show(context, kit, "Clear all history?", store.historyCount().let { n -> "All $n visited ${if (n == 1) "page" else "pages"} in this profile's history will be removed" + (if (query.isNotEmpty()) ", not only the ones this search shows" else "") + ", and the recently closed tabs. Open tabs lose their Back history. This cannot be undone." }, positive = "Clear all", danger = true) { store.clearHistory(); env.sidebar().renderBody() }
         }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
         return bar
     }
@@ -297,7 +297,7 @@ class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<Clo
         val now = System.currentTimeMillis()
         val visits = store.historyCountSince(HistoryLogic.HOUR, now)
         if (visits == 0 && closed().none { HistoryLogic.inRange(it.closedAt, now, HistoryLogic.HOUR) }) { env.toast("Nothing visited in the last hour"); return }
-        StyledDialog.show(context, kit, "Clear the last hour?", "$visits ${if (visits == 1) "page" else "pages"} visited in the last hour, and the tabs closed in that time, will be removed from History. This cannot be undone.", positive = "Clear", danger = true) {
+        StyledDialog.show(context, kit, "Clear the last hour?", "$visits ${if (visits == 1) "page" else "pages"} visited in the last hour, and the tabs closed in that time, will be removed from History. Open tabs lose their Back history. This cannot be undone.", positive = "Clear", danger = true) {
             val n = store.clearHistorySince(HistoryLogic.HOUR)
             env.toast("Cleared $n ${if (n == 1) "page" else "pages"}"); env.sidebar().renderBody()
         }

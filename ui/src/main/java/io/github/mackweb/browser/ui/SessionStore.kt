@@ -4,12 +4,17 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.InternalPage
+import io.github.mackweb.browser.engine.NoTabStates
+import io.github.mackweb.browser.engine.TabStates
 import io.github.mackweb.browser.engine.TabFlagsCodec
 import io.github.mackweb.browser.engine.TabTitlesCodec
 import io.github.mackweb.browser.engine.UrlPolicy
 
 /** Saves the open tabs (and their groups) per profile, and brings them back. A guest session leaves nothing behind. */
-class SessionStore(private val prefs: SharedPreferences, private val model: TabsModel, private val profiles: ProfileRepository) {
+class SessionStore(
+    private val prefs: SharedPreferences, private val model: TabsModel, private val profiles: ProfileRepository,
+    private val states: TabStates = NoTabStates,
+) {
     private fun sk(base: String) = base + profiles.suffix()
     private fun ok(u: String) = InternalPage.isInternal(u) || (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK)
     private fun restorable(t: EngineTab) = !t.isPrivate && ok(t.url)
@@ -36,8 +41,10 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
         val mutes = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.MUTED), null), urls.size)
         val pdfs = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.PDF_TABS), null), urls.size)
         val titles = TabTitlesCodec.decode(prefs.getString(sk(PrefKeys.TITLES), null), urls.size)
+        val keys = prefs.getString(sk(PrefKeys.SESSION_STATE), "").orEmpty().split("\n")
         urls.forEachIndexed { i, u ->
             if (ok(u)) open(u, pdfs[i], titles[i])?.let { t ->
+                keys.getOrNull(i)?.let { states.adopt(t, it) }
                 if (pdfs[i]) asleepPdf += t.id
                 if (pins[i]) model.pin(t)
                 if (mutes[i]) t.setMuted(true)
@@ -70,7 +77,9 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
         alsoSave()
         if (profiles.isGuest) return
         val tabs = model.tabs
+        val keys = tabs.filter { restorable(it) }.map { states.keyFor(it) }
         prefs.edit {
+            putString(sk(PrefKeys.SESSION_STATE), keys.joinToString("\n"))
             putString(sk(PrefKeys.SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { ok(it) }.joinToString("\n"))
             putString(sk(PrefKeys.TITLES), TabTitlesCodec.encode(tabs.filter { restorable(it) }.map { it.title }))
             putString(sk(PrefKeys.GROUPS), tabs.filter { restorable(it) }.joinToString("\n") { model.workspaces[it.id].orEmpty() })
@@ -82,6 +91,7 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
             putString(sk(PrefKeys.PDF_TABS), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { showsPdf(it) }))
             putInt(sk(PrefKeys.INDEX), frontIndex(tabs.map { restorable(it) }, tabs.indexOf(front())))
         }
+        states.retain(keys.toSet())
     }
 }
 

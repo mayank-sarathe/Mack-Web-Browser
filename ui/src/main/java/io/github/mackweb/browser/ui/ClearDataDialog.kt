@@ -46,7 +46,7 @@ internal object ClearDataDialog {
             col.addView(box, match())
             col.addView(kit.text(hint, 12f, kit.mute).apply { setPadding(kit.dp(32), 0, 0, kit.dp(6)) }, match())
         }
-        option("History", "Also your recently closed tabs.", choice.history) { choice = choice.copy(history = it) }
+        option("History", "Also your recently closed tabs, and the Back history of open tabs.", choice.history) { choice = choice.copy(history = it) }
         option("Cookies, site data and cache", "Always all time: Android cannot delete these by time.", choice.siteData) { choice = choice.copy(siteData = it) }
         option("Download list", "Finished entries only. Downloaded files stay.", choice.downloads) { choice = choice.copy(downloads = it) }
         col.addView(summary, match().apply { topMargin = kit.dp(8) })

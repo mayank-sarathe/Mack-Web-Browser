@@ -7,10 +7,12 @@ import io.github.mackweb.browser.engine.ClearOnClose
  * Carries out "Clear when Mack closes" ([ClearOnClose]) for every profile that has it on: when Mack is closed, and at its next
  * start for a process Android ended. [clearHistoryOf] takes a profile's preferences suffix; the profile in use is cleared
  * through its own open store, so nothing kept in memory is written back. [clearSiteData] takes the engine's profile name.
+ * [wipeState] deletes the saved Back history of a profile's tabs: it goes with the history and with the tabs.
  */
 class CloseCleaner(
     private val prefs: SharedPreferences, private val profiles: ProfileRepository,
-    private val clearSiteData: (engineProfile: String) -> Unit = {}, private val clearHistoryOf: (suffix: String) -> Unit = {},
+    private val clearSiteData: (engineProfile: String) -> Unit = {}, private val wipeState: (suffix: String) -> Unit = {},
+    private val clearHistoryOf: (suffix: String) -> Unit = {},
 ) {
     private val generation = ++latest
 
@@ -45,12 +47,13 @@ class CloseCleaner(
             if (c.cookies) clearSiteData(profiles.engineProfile(p.id))
             if (c.history) { if (p.id == profiles.activeId && !profiles.isGuest) clearActiveHistory() else clearHistoryOf(s) }
             if (c.tabs) prefs.edit().apply { SESSION_KEYS.forEach { remove(it + s) } }.apply()
+            if (c.history || c.tabs) wipeState(s)
         }
     }
 
     internal companion object {
         /** What [SessionStore] writes. */
-        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.TITLES, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.PDF_TABS, PrefKeys.INDEX)
+        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.TITLES, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.PDF_TABS, PrefKeys.INDEX, PrefKeys.SESSION_STATE)
         // The switches are read and written here, not only through an instance: making a second [CloseCleaner] would take the
         // place of the activity's own one, which then clears nothing at close.
         fun choiceOf(prefs: SharedPreferences, suffix: String) = ClearOnClose.Choice(

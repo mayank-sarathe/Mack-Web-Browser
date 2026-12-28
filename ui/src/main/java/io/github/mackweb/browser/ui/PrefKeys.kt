@@ -17,6 +17,8 @@ internal object PrefKeys {
     const val TRANSLATE_TARGET = "translate_target"; const val TRANSLATE_WIFI_ONLY = "translate_wifi_only"
     const val SESSION = "session_urls"
     const val TITLES = "session_titles"
+    /** The key of each saved tab's Back history file ([io.github.mackweb.browser.engine.TabStates]). */
+    const val SESSION_STATE = "session_state"
     const val INDEX = "session_index"
     const val GROUPS = "session_groups"
     /** The old three-step tour was finished or skipped. Only read now: whoever has it gets the "New in this update" card, never the whole setup guide. */

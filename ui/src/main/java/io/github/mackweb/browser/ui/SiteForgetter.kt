@@ -38,6 +38,9 @@ class SiteForgetter(
         val gone = domain ?: run { signals.toast(SiteForget.FAILED); return }
         closeTabs(gone)
         session.store.removeHistory { SiteForget.coversUrl(gone, it) }
+        // Tabs that left the site can still go Back to it: in memory and in what is saved of them.
+        tabs.forgetBackHistory { t -> t.backForwardUrls().any { SiteForget.coversUrl(gone, it) } }
+        tabs.states.forgetSites(profiles.suffix()) { SiteForget.coversUrl(gone, it) }
         FaviconStore.shared?.forgetSite(gone)
         tabs.closed.of(profiles.activeId).removeIf { SiteForget.coversUrl(gone, it.url) }
         sites.forget { SiteForget.covers(gone, it) }

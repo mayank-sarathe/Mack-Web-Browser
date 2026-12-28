@@ -8,6 +8,10 @@ interface BrowserEngine {
     val name: String
     fun createTab(request: TabRequest, listener: TabListener): EngineTab
 
+    /** A tab for [url] that loads nothing until [EngineTab.wake]. An engine that can do so builds no view for it until then. */
+    fun createSleepingTab(request: TabRequest, listener: TabListener, url: String, title: String): EngineTab =
+        createTab(request, listener).also { it.restoreAsleep(url, title) }
+
     /** Cookies, site storage, cache and form data of every profile. History and bookmarks are the UI's business. */
     fun clearBrowsingData()
 
@@ -346,6 +350,14 @@ interface EngineTab {
     /** Mack is going to the background: keep back/forward in memory (never on disk), for after [TabListener.onRendererReclaimed]. */
     fun keepStateForReclaim() {}
     fun restoreState(state: Bundle)
+    /** What to save of this tab so Back works after a restart. Null when there is nothing to keep, and always for a private tab. */
+    fun snapshot(): TabSnapshot? = null
+    /** Gives a sleeping tab a saved state for [wake]. Ignored when it shows another address than [TabSnapshot.url]. */
+    fun restoreSnapshot(snapshot: TabSnapshot) {}
+    /** The addresses in the tab's Back/Forward list, as far as they are known without loading anything. */
+    fun backForwardUrls(): List<String> = emptyList()
+    /** Drops the Back and Forward steps (history was cleared, or a site forgotten). The page shown stays. */
+    fun forgetBackHistory() {}
     fun onPause()
     fun onResume()
     /** Writes the page as it is now, with its images and styles, to [path]. [done] runs on the main thread. */

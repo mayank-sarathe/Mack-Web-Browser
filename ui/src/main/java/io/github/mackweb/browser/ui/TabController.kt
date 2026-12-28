@@ -8,11 +8,15 @@ import io.github.mackweb.browser.engine.ClosedTab
 import io.github.mackweb.browser.engine.ClosedTabs
 import io.github.mackweb.browser.engine.TabOrder
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.HistoryRemoval
 import io.github.mackweb.browser.engine.InternalPage
+import io.github.mackweb.browser.engine.NoTabStates
+import io.github.mackweb.browser.engine.TabStates
 import io.github.mackweb.browser.engine.Profiles
 import io.github.mackweb.browser.engine.TabListener
 import io.github.mackweb.browser.engine.TabRequest
 import io.github.mackweb.browser.engine.UrlPolicy
+import io.github.mackweb.browser.engine.followRemoval
 
 /** What else has to happen when a tab appears, goes, or comes to the front. Implemented by the chrome. */
 interface TabHooks {
@@ -41,6 +45,8 @@ class TabController(
     /** Creates the tab of a `mack://` page. Set once by the composition root. */
     var internal: ((InternalPage, String?) -> EngineTab)? = null
     var hooks: TabHooks = object : TabHooks {}
+    /** Back history of the normal tabs, kept across restarts. Set by the composition root. */
+    var states: TabStates = NoTabStates
     /** Private tabs are locked ([PrivateTabLock]): asks for the passcode and runs the given block after it, and answers true. False when nothing is locked. */
     var privateGate: ((() -> Unit) -> Boolean)? = null
     /** True while "Lock private tabs" is on (never in Guest). */
@@ -107,11 +113,10 @@ class TabController(
 
     /** A saved private tab as a sleeping one: it loads when it is first chosen. The caller places it in the model. */
     fun sleepingPrivate(url: String, title: String): EngineTab {
-        val tab = engine.createTab(TabRequest(profile = privateProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
+        val tab = engine.createSleepingTab(TabRequest(profile = privateProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener, url, title)
         privateDataLeft = true
         tab.view.visibility = View.GONE
         hooks.created(tab)
-        tab.restoreAsleep(url, title)
         return tab
     }
 
@@ -122,11 +127,11 @@ class TabController(
     /** A tab that does not load until it is chosen; null at the tab limit. */
     private fun openAsleep(url: String, title: String, pdf: Boolean): EngineTab? {
         if (!io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) return null
-        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
+        val tab = engine.createSleepingTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener,
+            url, title.ifBlank { if (pdf) io.github.mackweb.browser.engine.DownloadNames.resolve(url, null, "application/pdf") else "" })
         tab.view.visibility = View.GONE
         model.add(tab)
         hooks.created(tab)
-        tab.restoreAsleep(url, title.ifBlank { if (pdf) io.github.mackweb.browser.engine.DownloadNames.resolve(url, null, "application/pdf") else "" })
         return tab
     }
 
@@ -199,6 +204,7 @@ class TabController(
         thumbs.dropThumb(tab, model.tabs)
         if (wasSplit) signals.layoutPanes()
         if (!tab.isSleeping) pages.removeView(tab.view)
+        states.drop(tab)
         tab.destroy()
         pageGone(tab)
         if (tab.isPrivate && model.tabs.none { it.isPrivate } && hiddenPrivate() == 0) wipePrivateData()
@@ -326,12 +332,20 @@ class TabController(
     fun ensureAwake(tab: EngineTab) {
         if (!tab.isSleeping) return
         val blank = tab.url == UrlPolicy.BLANK
+        states.load(tab)
         tab.wake()
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
         hooks.woke(tab)
         if (blank) tab.loadHomePage(home.html(tab.isPrivate && !profiles.isGuest))
     }
+
+    /** Drops the Back and Forward steps of the open tabs [which] picks: history was cleared, or a site forgotten. */
+    fun forgetBackHistory(which: (EngineTab) -> Boolean = { !it.isPrivate }) = model.tabs.filter(which).forEach { it.forgetBackHistory() }
+
+    /** Entries were deleted from the history of the profile with this [suffix]: its Back history, saved and open, follows. */
+    fun historyRemoved(suffix: String, removal: HistoryRemoval) =
+        states.followRemoval(suffix, removal, if (suffix == profiles.suffix()) model.tabs.filter { !it.isPrivate } else emptyList())
 
     /** Frees the WebView of every background tab (low memory). They wake when selected. A tab that is playing sound, or pinned, stays. */
     fun sleepBackground(except: EngineTab?): Int {

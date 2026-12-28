@@ -65,6 +65,7 @@ class BrowserTabListener(
         if (progress == 100 && !tab.isErrorPage) session.noteGoogleWeb(tab)
         if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {
             if (!tab.isPrivate) session.store.addHistory(tab.title, tab.url)
+            tabs.states.saveSoon(tab) // so a crash while Mack is in front loses little
             runUserscripts(tab)
             ui.postDelayed({ if (tab === current && !tab.isSleeping) thumbs.captureThumb(tab) }, 900)
         }

@@ -34,6 +34,17 @@ class LaunchWiringTest {
         assertFalse(forwarder.contains("intent.data"))
     }
 
+    @Test fun aLaunchIsMackDexsOnlyWhenAndroidSaysSo() {
+        val main = app("java/io/github/mackweb/browser/MainActivity.kt")
+        val check = main.substringAfter("private fun fromMackDex(delivered: Intent)").substringBefore("\n    }")
+        assertTrue("the sender's own referrer extras go before the referrer is read",
+            check.indexOf("removeExtra(Intent.EXTRA_REFERRER)") in 0 until check.indexOf("referrer?.toString()"))
+        assertTrue(check.contains("removeExtra(Intent.EXTRA_REFERRER_NAME)"))
+        assertTrue(check.contains("MackDexLaunch.matches(MackDexPresence.isMackDexTrusted(this)"))
+        assertEquals("the referrer is read nowhere else", 1, Regex("referrer\\?\\.").findAll(main).count())
+        assertFalse("the layout name alone proves nothing", main.contains("hasExtra(EXTRA_LAYOUT)"))
+    }
+
     @Test fun everyShortcutNamesAKnownActionAndTheForwarder() {
         val xml = app("res/xml/shortcuts.xml")
         val actions = Regex("android:action=\"([^\"]+)\"").findAll(xml).map { LaunchAction.parse(it.groupValues[1]) }.toList()

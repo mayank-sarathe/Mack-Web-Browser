@@ -13,6 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import io.github.mackweb.browser.engine.LaunchAction
+import io.github.mackweb.browser.engine.MackDexLaunch
 import io.github.mackweb.browser.engine.PrivateLock
 import io.github.mackweb.browser.engine.webview.WebViewEngine
 import io.github.mackweb.browser.screenshare.MackDexPresence
@@ -163,8 +164,8 @@ class MainActivity : AppCompatActivity(), BrowserHost {
             }
         })
         ContextCompat.registerReceiver(this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
-        val dex = mackDexTrusted()
-        browser.setLaunchContext(dex && referrer?.host == MACKDEX, intent.getStringExtra(EXTRA_LAYOUT)?.takeIf { dex })
+        val dex = fromMackDex(intent)
+        browser.setLaunchContext(dex, if (dex) intent.getStringExtra(EXTRA_LAYOUT) else null)
         // Reopened from Recents, a link or a shared text would be opened or searched again.
         val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         val fresh = savedInstanceState == null && !replayed
@@ -176,17 +177,22 @@ class MainActivity : AppCompatActivity(), BrowserHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if ((referrer?.host == MACKDEX || intent.hasExtra(EXTRA_LAYOUT)) && mackDexTrusted()) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
+        if (fromMackDex(intent)) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
         val launch = launchAction(intent)
         if (launch != null) { if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) browser.openLaunchAction(launch) }
         else if (!openReminder(intent)) browser.handleIntent(intent)
     }
 
     /**
-     * Whether a launch may say it is MackDex's. The caller sets both the referrer and the extra, so they are hints, taken only while
-     * a MackDex signed like Mack is installed. Nothing is trusted because of them.
+     * Whether [delivered] really came from MackDex ([MackDexLaunch]). `getReferrer()` believes a referrer the sender wrote into the
+     * intent before what Android recorded, so those extras are removed first, from this intent and from the one it was started with.
      */
-    private fun mackDexTrusted() = MackDexPresence.isMackDexTrusted(this)
+    private fun fromMackDex(delivered: Intent): Boolean {
+        try {
+            for (i in listOf(intent, delivered)) { i.removeExtra(Intent.EXTRA_REFERRER); i.removeExtra(Intent.EXTRA_REFERRER_NAME) }
+        } catch (_: RuntimeException) { return false } // extras that cannot be read
+        return MackDexLaunch.matches(MackDexPresence.isMackDexTrusted(this), referrer?.toString())
+    }
 
     /**
      * What the search widget or a launcher shortcut asks for. It counts only through the non-exported alias, and nothing but the
@@ -227,5 +233,5 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 
-    private companion object { const val TAG = "MackWebBrowser"; const val MACKDEX = "io.github.mackdex"; const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT" }
+    private companion object { const val TAG = "MackWebBrowser"; const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT" }
 }

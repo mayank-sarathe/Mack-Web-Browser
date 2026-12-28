@@ -6,6 +6,7 @@ import io.github.mackweb.browser.engine.BookmarkFolder
 import io.github.mackweb.browser.engine.BookmarkFolders
 import io.github.mackweb.browser.engine.BookmarkIO
 import io.github.mackweb.browser.engine.BookmarkSync
+import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.engine.SyncBookmark
 import io.github.mackweb.browser.engine.SyncState
 import io.github.mackweb.browser.engine.SyncTomb
@@ -13,7 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Bookmarks (max 2000) and their folders, history (max 500) and download records (max 50), kept as JSON in app-private preferences. */
-class BrowserStore(private val prefs: SharedPreferences, /** The profile's part of the file name (empty for the first profile). */ val suffix: String = "") {
+class BrowserStore(private val prefs: SharedPreferences, /** The profile's part of the file name (empty for the first profile). */ val suffix: String = "") : HistoryRepository {
     constructor(context: Context, suffix: String = "") : this(context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE), suffix) {
         val app = context.applicationContext
         onBookmarkDropped = { title -> android.widget.Toast.makeText(app, "Bookmarks are full ($MAX_BOOKMARKS). \u201C${title.take(40)}\u201D was removed to make room.", android.widget.Toast.LENGTH_LONG).show() }
@@ -62,7 +63,7 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
         val ids = folders.mapTo(HashSet()) { it.id }
         return bookmarks.filter { (if (it.folder in ids) it.folder else "") == folder }
     }
-    fun history(): List<Entry> = history.toList()
+    override fun history(): List<Entry> = history.toList()
     fun downloads(): List<Download> = downloads.toList()
 
     /** The addresses whose site icons stay when visits are cleared: the bookmarks, and what history still holds. */
@@ -100,6 +101,20 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
         val i = bookmarks.indexOfFirst { it.url == url }; if (i < 0) return
         bookmarks[i] = bookmarks[i].copy(folder = BookmarkFolders.resolve(folders, folder), moved = System.currentTimeMillis())
         saveBookmarks(); onLocalChange()
+    }
+
+    /**
+     * Gives a bookmark another address: it stays in its folder and at its place in the list, and the old address is remembered as
+     * deleted so a sync does not bring it back. False when there is no such bookmark or the new address is already bookmarked.
+     */
+    fun changeBookmark(url: String, newUrl: String, title: String): Boolean {
+        val i = bookmarks.indexOfFirst { it.url == url }; if (i < 0) return false
+        if (newUrl != url && bookmarks.any { it.url == newUrl }) return false
+        val now = System.currentTimeMillis()
+        bookmarks[i] = bookmarks[i].copy(title = title.ifBlank { newUrl }, url = newUrl, time = now, moved = now)
+        if (newUrl != url) { tombs.removeAll { it.url == newUrl }; entomb(url) }
+        saveBookmarks(); onLocalChange()
+        return true
     }
 
     /** Makes a folder inside [parent]; null when there are too many folders already or [parent] is too deep. */
@@ -142,7 +157,7 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
 
     private fun newFolderId() = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
 
-    fun addHistory(title: String, url: String) {
+    override fun addHistory(title: String, url: String) {
         if (history.firstOrNull()?.url == url) return
         history.add(0, Entry(title.ifBlank { url }, url, System.currentTimeMillis()))
         while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
@@ -150,20 +165,50 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     }
 
     /** Drops everything this store holds (guest sessions). */
-    fun wipe() { bookmarks.clear(); folders.clear(); folderTombs.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply() }
+    fun wipe() {
+        bookmarks.clear(); folders.clear(); folderTombs.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply()
+        historyEpoch++; historyRangeCleared(suffix, null, System.currentTimeMillis())
+    }
 
-    fun clearHistory() { history.clear(); saveHistory(); historyCleared() }
+    /** Counts the times entries were cleared in bulk, after which an earlier single removal can no longer be undone. */
+    private var historyEpoch = 0
 
-    /** Drops the visits [gone] answers true for ("Forget this site"). */
-    fun removeHistory(gone: (String) -> Boolean) { if (history.removeAll { gone(it.url) }) saveHistory() }
+    override fun removeHistoryEntry(url: String, time: Long): RemovedVisit? {
+        val i = history.indexOfFirst { it.url == url && it.time == time }; if (i < 0) return null
+        val gone = history.removeAt(i); saveHistory(); historyCleared()
+        return RemovedVisit(gone, i, historyEpoch)
+    }
 
-    /** Removes the entries visited in the last hour; older and undated ones stay. */
-    fun clearLastHour(now: Long = System.currentTimeMillis()): Int {
-        val keep = io.github.mackweb.browser.engine.HistoryLogic.keepAfterClearHour(history, { it.time }, now)
-        val n = history.size - keep.size; history.clear(); history.addAll(keep); saveHistory()
+    override fun canRestore(removed: RemovedVisit) = removed.epoch == historyEpoch && history.none { it === removed.entry }
+
+    override fun restoreHistoryEntry(removed: RemovedVisit): Boolean {
+        if (!canRestore(removed)) return false
+        history.add(HistoryLogic.restoreIndex(history.map { it.time }, removed.entry.time, removed.index), removed.entry)
+        while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
+        saveHistory()
+        return true
+    }
+
+    override fun clearHistory() {
+        history.clear(); saveHistory(); historyEpoch++
+        historyCleared(); historyRangeCleared(suffix, null, System.currentTimeMillis())
+    }
+
+    override fun removeHistory(gone: (String) -> Boolean) { if (history.removeAll { gone(it.url) }) { historyEpoch++; saveHistory() } }
+
+    override fun clearHistorySince(windowMs: Long?, now: Long): Int {
+        val before = history.size
+        if (windowMs == null) { clearHistory(); return before }
+        val keep = HistoryLogic.keepAfterClear(history, { it.time }, now, windowMs)
+        history.clear(); history.addAll(keep); saveHistory(); historyEpoch++
+        val n = before - keep.size
         if (n > 0) historyCleared()
+        historyRangeCleared(suffix, windowMs, now) // tabs closed in that time go even when no visit was that recent
         return n
     }
+
+    /** Removes the entries visited in the last hour; older and undated ones stay. */
+    fun clearLastHour(now: Long = System.currentTimeMillis()): Int = clearHistorySince(HistoryLogic.HOUR, now)
 
     private fun saveHistory() = save("history", history) { JSONObject().put("t", it.title).put("u", it.url).put("w", it.time) }
 
@@ -238,12 +283,11 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
         saveBookmarks(); saveTombs(); saveFolders(); saveFolderTombs()
     }
 
+    /** One bad stored entry is skipped, never the whole list: the next save would have written the loss down. */
     private fun <T> load(key: String, parse: (JSONObject) -> T): MutableList<T> {
         val out = ArrayList<T>()
-        try {
-            val arr = JSONArray(prefs.getString(key, "[]"))
-            for (i in 0 until arr.length()) out += parse(arr.getJSONObject(i))
-        } catch (_: Exception) { out.clear() }
+        val arr = try { JSONArray(prefs.getString(key, "[]")) } catch (_: Exception) { return out }
+        for (i in 0 until arr.length()) try { out += parse(arr.getJSONObject(i)) } catch (_: Exception) {}
         return out
     }
 
@@ -256,6 +300,8 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     companion object {
         /** Runs after visits were cleared from any store: what else remembers visited sites goes too. Set by the composition root. */
         var historyCleared: () -> Unit = {}
+        /** Runs when the history of the profile with this [suffix] was cleared for the last [windowMs] (null = all time): recently closed tabs go with it. */
+        var historyRangeCleared: (suffix: String, windowMs: Long?, now: Long) -> Unit = { _, _, _ -> }
 
         private const val MAX_BOOKMARKS = BookmarkSync.MAX_BOOKMARKS
         private const val MAX_HISTORY = 500

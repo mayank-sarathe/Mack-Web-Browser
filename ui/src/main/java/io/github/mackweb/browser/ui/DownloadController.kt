@@ -597,9 +597,9 @@ class DownloadController(
      * "Clear finished" (all = false) drops completed, failed and canceled rows and leaves running and paused ones alone; "Clear all" also cancels those.
      * Files already saved are kept unless [deleteFiles]. Returns how many rows went.
      */
-    fun clear(all: Boolean, deleteFiles: Boolean): Int {
+    fun clear(all: Boolean, deleteFiles: Boolean, only: (BrowserStore.Download) -> Boolean = { true }): Int {
         var n = 0
-        rows().filter { io.github.mackweb.browser.engine.DownloadClear.removes(it.state, all) }.forEach { r ->
+        rows().filter { io.github.mackweb.browser.engine.DownloadClear.removes(it.state, all) && only(it.d) }.forEach { r ->
             val d = r.d; val id = d.id
             heldByNetwork.remove(id); waiting.remove(id); stopTransfer(live.remove(id)); dropPartial(id)
             if (deleteFiles && d.state == DownloadState.COMPLETED.name) saver.delete(d.uri)

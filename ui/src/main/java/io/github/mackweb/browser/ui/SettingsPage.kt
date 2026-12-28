@@ -608,7 +608,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("passwords stored never") { note("Mack Web Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )
         Section.RESET -> closeEntries() + listOf(
-            Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
+            Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "History, cookies, site data and cache of the current profile only", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
             Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
             Entry("reset appearance layout vertical tabs side tabs tab layout style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, tabs on top", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },

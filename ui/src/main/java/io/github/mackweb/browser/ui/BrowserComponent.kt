@@ -196,9 +196,10 @@ class BrowserComponent(
         { u -> model.current?.loadUrl(u) }, { u -> tabs.openTab(u) }, { signals.refreshToolbar() }, { sidebarRef },
     )
     val sidebar: Sidebar = Sidebar(context, theme, listOf(
-        MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts, scriptInstaller),
+        MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), historyPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts, scriptInstaller),
         DevicesPanel(panelEnv, { deviceSync }) { overlays.openSettings(SettingsPage.Section.PROFILES) },
     )).also { sidebarRef = it }
+    private fun historyPanel(env: PanelEnv) = HistoryPanel(env, { tabs.closed.of(profiles.activeId).snapshot() }, { tabs.reopenClosed(it) })
 
     // ---- the browser's own pages, shown in real tabs ----
     private fun pageSidebar(make: (PanelEnv) -> SidebarPanel): Sidebar {
@@ -212,7 +213,7 @@ class BrowserComponent(
         { u -> tabs.openTab(u) }, { u -> tabs.openTab(u) }, { signals.refreshToolbar() }, { sidebarRef }), engine, ::savedPageStore)
     val internalViews: InternalPageViews = InternalPageViews(context, theme, overlays, mapOf(
         io.github.mackweb.browser.engine.InternalPage.BOOKMARKS to pageSidebar { BookmarksPanel(it) },
-        io.github.mackweb.browser.engine.InternalPage.HISTORY to pageSidebar { HistoryPanel(it) },
+        io.github.mackweb.browser.engine.InternalPage.HISTORY to pageSidebar { historyPanel(it) },
         io.github.mackweb.browser.engine.InternalPage.DOWNLOADS to pageSidebar { DownloadsPanel(it, downloads) },
         io.github.mackweb.browser.engine.InternalPage.SHIELDS to pageSidebar { ShieldsPanel(it, shieldsHistory, { privacyStats.visible(profiles.activeId) }, { internal.open(io.github.mackweb.browser.engine.InternalPage.SETTINGS, "privacy") }, { newTab.pushAll(model.tabs) }) },
     ), savedPages)
@@ -241,6 +242,14 @@ class BrowserComponent(
             (kept + engines).mapNotNull { favicons.hostOf(it) }
         }
         BrowserStore.historyCleared = favicons::forgetVisited
+    }
+    /** Clearing history also drops the tabs closed in that time. Captures no view, as it outlives this activity. */
+    init {
+        val closed = tabs.closed
+        val repo = profiles
+        BrowserStore.historyRangeCleared = { suffix, windowMs, now ->
+            repo.all().filter { repo.suffix(it.id) == suffix }.forEach { closed.of(it.id).removeSince(windowMs, now) }
+        }
     }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
     /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */

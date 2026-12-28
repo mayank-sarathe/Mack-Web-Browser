@@ -50,8 +50,15 @@ interface SettingsHost {
     /** Measured WebAuthn (passkey) support of the installed WebView. */
     val webAuthnStatus: String
     val autofillStatus: String
-    /** "Allow sign-in & SSO cookies": third-party cookies on sign-in and meeting origins even in Strict. */
+    /** "Block third-party cookies", on by default. */
+    var blockThirdPartyCookies: Boolean
+    /** "Allow sign-in & SSO cookies": third-party cookies on sign-in and meeting origins even while they are blocked. */
     var ssoCookies: Boolean
+    /** "Block screenshots in private tabs", on by default. */
+    var blockPrivateScreenshots: Boolean
+    /** The proxy row's second line, and the card behind it. */
+    val proxySummary: String
+    fun openProxySettings()
     /** "Fetch site icons from an icon service when a site has none": off means only the site itself is contacted. */
     var iconService: Boolean
     /** The mic in an address bar not typed in. Off by default. */
@@ -481,7 +488,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 block("Block trackers & ads", kit.segmented(ShieldsMode.entries.map { it.label }, host.shieldsDefault.ordinal) { host.shieldsDefault = ShieldsMode.entries[it]; refresh() }.also { }) .also { b ->
                     b.addView(kit.text(when (host.shieldsDefault) {
                         ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
-                        ShieldsMode.STRICT -> "Also blocks social widgets, session replay, tag managers and third-party cookies. Some sites may break."
+                        ShieldsMode.STRICT -> "Also blocks social widgets, session replay and tag managers, and third-party cookies even with the switch below off. Some sites may break."
                         ShieldsMode.MAXIMUM -> "Strict plus an aggressive tracker and telemetry list (HaGeZi Multi PRO). Can break rare trackers, link shorteners and some sites."
                         ShieldsMode.OFF -> "No blocking by default. You can still turn Shields on for a single site."
                     }, 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
@@ -489,9 +496,12 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("hide cookie banners consent notices popups gdpr") { kit.toggleRow("Hide cookie banners", "Hides banners, and presses their buttons to refuse where DuckDuckGo's autoconsent or uBlock's cookie list knows the banner. Off in Standard and on in Strict and Maximum until you switch it here, or per site in the Shields card. Its two lists download from ublockorigin.github.io on unmetered networks, or with Check now.", host.cookieBanners, { host.cookieBanners = it }, kit.icon("shield", kit.accent)) },
             Entry("fingerprinting protection canvas audio tracking privacy") { kit.toggleRow("Fingerprinting protection", "Off by default, and partial. Adds small noise to what sites read back from canvas and audio and rounds down two device values, differently for each site and each time Mack starts. Fonts, graphics card details, screen size and your connection are not covered. Never on sign-in, payment and meeting sites. Applies from the next page load; per site in the Shields card.", host.fingerprintProtection, { host.fingerprintProtection = it }, kit.icon("shield", kit.accent)) },
-            Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
+            Entry("block third-party cookies cross-site tracking privacy") { kit.toggleRow("Block third-party cookies", "On by default, in normal and private tabs. Other sites inside a page cannot use their cookies. If a site breaks, allow them for it in the Shields card. Shields off for a site also allows them.", host.blockThirdPartyCookies, { host.blockThirdPartyCookies = it }, kit.icon("shield", kit.accent)) },
+            Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Google, Microsoft, Apple, Meet and Teams sign-in pages keep third-party cookies, so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
             Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks, shortcuts and history load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
+            Entry("block screenshots screen recording private tabs incognito recents") { kit.toggleRow("Block screenshots in private tabs", "A private tab in front cannot be captured and shows blank in Recents. Your own screen share still shows it. With Lock private tabs on they stay blocked.", host.blockPrivateScreenshots, { host.blockPrivateScreenshots = it }, kit.icon("private", kit.accent)) },
+            Entry("proxy http https socks network server") { kit.row(kit.icon("shield", kit.mute), "Proxy", host.proxySummary, chevron()) { host.openProxySettings() } },
             *(host.openPrivateTabs?.let { open -> arrayOf(Entry("private tabs incognito") {
                 val button = kit.smallButton("Open") { open() }.apply {
                     minHeight = kit.dp(48); minimumHeight = kit.dp(48); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)

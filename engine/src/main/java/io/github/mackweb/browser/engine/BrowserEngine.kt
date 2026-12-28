@@ -21,6 +21,12 @@ interface BrowserEngine {
     /** True when this WebView can delete one site's data ([forgetSite]). */
     val canForgetSite: Boolean get() = false
 
+    /** True when the WebView can be put on a proxy ([setProxy]). */
+    val canUseProxy: Boolean get() = false
+
+    /** Puts every page request on [proxy], or takes the override away when [on] is false. [on] with no proxy lets nothing out. */
+    fun setProxy(on: Boolean, proxy: ProxySettings?) {}
+
     /**
      * Deletes cache, cookies and storage of the whole site [host] belongs to, in [profile] only. [done] runs on the main thread.
      * Returns the domain being deleted, or null when nothing could be started for that profile (then [done] does not run).
@@ -122,7 +128,8 @@ data class TabRequest(
     val desktopMode: Boolean = true,
     val zoomPercent: Int = 100,
     val popupsAllowed: Boolean = false,
-    val blockThirdPartyCookies: Boolean = false,
+    /** Blocked until the chrome has judged the page ([AuthCookiePolicy.allowThirdParty]). */
+    val blockThirdPartyCookies: Boolean = true,
     val forceZoom: Boolean = false,
 ) {
     val isPrivate: Boolean get() = Profiles.isPrivate(profile)

@@ -1,14 +1,14 @@
 package io.github.mackweb.browser.engine
 
 /**
- * Which third-party cookies stay allowed in Strict Shields mode, and when a profile's cookies must be written to disk now.
- * Strict blocks third-party cookies everywhere except on the sign-in and meeting origins that break without them.
+ * Which third-party cookies stay allowed, and when a profile's cookies must be written to disk now. They are blocked by default,
+ * in normal and private tabs, except on the sign-in and meeting origins that break without them and on sites the user allows.
  */
 object AuthCookiePolicy {
     /** Origins whose sign-in or session flow needs third-party cookies (cross-site frames between Google, YouTube, Meet, Microsoft, Teams, Apple). */
     val SSO_HOSTS = listOf(
         "accounts.google.com", "meet.google.com", "accounts.youtube.com",
-        "login.microsoftonline.com", "login.live.com", "login.microsoft.com", "teams.microsoft.com",
+        "login.microsoftonline.com", "login.live.com", "login.microsoft.com", "teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft",
         "appleid.apple.com", "idmsa.apple.com",
     )
 
@@ -21,11 +21,12 @@ object AuthCookiePolicy {
     fun isAuthHost(host: String?): Boolean = host != null && matches(host.lowercase(), AUTH_HOSTS)
 
     /**
-     * Whether a page on [pageHost] may receive third-party cookies. [strict] is the site's Shields mode; [ssoCookies] is the
-     * Settings toggle "Allow sign-in & SSO cookies". Standard mode allows them everywhere, as before.
+     * Whether a page on [pageHost] may receive third-party cookies. [block] is "Block third-party cookies" (on by default); [strict]
+     * Shields block them whatever it says, and Shields off for the site ([shieldsOff]) allows them. [ssoCookies] is "Allow sign-in &
+     * SSO cookies", and [siteAllowed] the user's own "Allow third-party cookies" for this site.
      */
-    fun allowThirdParty(pageHost: String?, strict: Boolean, ssoCookies: Boolean): Boolean =
-        !strict || (ssoCookies && isSsoHost(pageHost))
+    fun allowThirdParty(pageHost: String?, strict: Boolean, ssoCookies: Boolean, block: Boolean, shieldsOff: Boolean = false, siteAllowed: Boolean = false): Boolean =
+        siteAllowed || (ssoCookies && isSsoHost(pageHost)) || (!strict && (!block || shieldsOff))
 
     /** The engine profile whose cookie jar belongs to a tab: always the tab's own, never the process-wide default one. */
     fun jarFor(tabProfile: String): String = tabProfile.ifBlank { Profiles.DEFAULT }

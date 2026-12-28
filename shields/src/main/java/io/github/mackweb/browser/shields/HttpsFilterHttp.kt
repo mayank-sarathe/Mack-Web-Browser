@@ -15,7 +15,7 @@ class HttpsFilterHttp : FilterHttp {
         var u = url
         repeat(6) {
             if (!u.startsWith("https://")) throw IOException("not HTTPS: refusing $u")
-            val c = URL(u).openConnection() as HttpURLConnection
+            val c = io.github.mackweb.browser.engine.NetRoute.open(URL(u))
             c.instanceFollowRedirects = false
             c.connectTimeout = 15_000; c.readTimeout = 30_000
             c.setRequestProperty("User-Agent", "MackWebBrowser-FilterUpdate")

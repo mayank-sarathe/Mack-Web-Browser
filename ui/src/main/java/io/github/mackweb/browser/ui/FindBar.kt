@@ -20,7 +20,7 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
     private val current get() = model.current
 
     private val input = EditText(context).apply {
-        setSingleLine(); hint = "Find in page"; textSize = 14f; imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        setSingleLine(); hint = "Find in page"; textSize = 14f; imeOptions = IME
         setOnEditorActionListener { _, _, _ -> current?.findNext(true); true }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
@@ -50,7 +50,11 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
         // Mack's own pages are not web pages: there is nothing to search, so say so instead of a bar that answers nothing.
         if (current?.let { io.github.mackweb.browser.engine.InternalPage.isInternal(it.url) } == true) { toast("Find isn’t available on this page"); return }
         view.isVisible = true; input.requestFocus(); input.selectAll()
-        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, 0)
+        val keyboard = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        // Private and Guest tabs ask the keyboard not to learn what is searched for.
+        val options = if (current?.isPrivate == true) IME or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else IME
+        if (input.imeOptions != options) { input.imeOptions = options; keyboard.restartInput(input) }
+        keyboard.showSoftInput(input, 0)
     }
 
     fun close() {
@@ -58,6 +62,8 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(input.windowToken, 0)
         current?.view?.requestFocus()
     }
+
+    private companion object { const val IME = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI }
 
     fun onResult(tab: EngineTab, activeIndex: Int, total: Int) {
         if (tab === current && view.isVisible) count.text = if (input.text.isNullOrEmpty()) "" else if (total == 0) "No matches" else "$activeIndex of $total"

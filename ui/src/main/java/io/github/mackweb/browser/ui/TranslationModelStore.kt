@@ -88,7 +88,7 @@ internal class TranslationModelStore(context: Context) {
         val unpacked = File(folder, "${target.name}.part")
         var connection: HttpURLConnection? = null
         try {
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connection = io.github.mackweb.browser.engine.NetRoute.open(URL(url)).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 20_000
                 readTimeout = 30_000

@@ -272,6 +272,9 @@ class ShieldsState(
     val cookies: (ShieldsMode) -> Boolean = { it.strictLike },
     /** Whether fingerprinting protection is on here at a given mode; null on sites where it never is, which hides the switch. */
     val fingerprint: ((ShieldsMode) -> Boolean)? = null,
+    /** Whether third-party cookies are blocked here at a given mode unless the site is allowed; where not, the switch is hidden. */
+    val cookiesBlocked: (ShieldsMode) -> Boolean = { false },
+    val thirdPartyAllowed: Boolean = false,
 )
 
 /** The per-site Shields switch: Shields down = Off for this site; Shields up again returns to the global default (Standard if that is Off). Pure. */
@@ -288,7 +291,7 @@ object ShieldsSwitch {
  * "Advanced options" block (mode, extras, all settings) and a muted footer. Anchored top-right on wide windows, a bottom sheet on phones.
  */
 object ShieldsCard {
-    fun show(context: Context, kit: Kit, st: ShieldsState, onMode: (ShieldsMode) -> Unit, onDesktop: (Boolean) -> Unit, onPopups: (Boolean) -> Unit, onSettings: () -> Unit, onSiteSettings: () -> Unit, onLearnMore: () -> Unit = onSettings, onCookies: (Boolean) -> Unit = {}, onFingerprint: (Boolean) -> Unit = {}) {
+    fun show(context: Context, kit: Kit, st: ShieldsState, onMode: (ShieldsMode) -> Unit, onDesktop: (Boolean) -> Unit, onPopups: (Boolean) -> Unit, onSettings: () -> Unit, onSiteSettings: () -> Unit, onLearnMore: () -> Unit = onSettings, onCookies: (Boolean) -> Unit = {}, onFingerprint: (Boolean) -> Unit = {}, onThirdParty: (Boolean) -> Unit = {}) {
         var mode = st.mode
         val dialog = Dialog(context)
         val dm = context.resources.displayMetrics
@@ -316,6 +319,9 @@ object ShieldsCard {
         // blocked-count pill
         val pill = kit.text("", 14f, kit.ink).apply { background = kit.shape(kit.surfacePill, kit.radius); setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
         root.addView(pill, LinearLayout.LayoutParams(matchW, wrap).apply { bottomMargin = kit.dp(12) })
+        // Outside "Advanced options": one tap when a site breaks without its cookies.
+        val thirdPartyRow = kit.toggleRow("Allow third-party cookies", "For this site, if signing in, paying or a video fails", st.thirdPartyAllowed, onThirdParty, kit.icon("key", kit.mute))
+        root.addView(thirdPartyRow, LinearLayout.LayoutParams(matchW, wrap))
         root.addView(kit.hairline())
 
         // advanced options (collapsed)
@@ -332,7 +338,7 @@ object ShieldsCard {
         val note = kit.text("", 12f, kit.mute).apply { setPadding(kit.dp(2), kit.dp(8), kit.dp(2), kit.dp(8)) }
         fun describe() { note.text = when (mode) {
             ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
-            ShieldsMode.STRICT -> "Also blocks social widgets, session replay and third-party cookies. Some sites may not work."
+            ShieldsMode.STRICT -> "Also blocks social widgets and session replay, and third-party cookies even with that switch off in Settings. Some sites may not work."
             ShieldsMode.MAXIMUM -> "Strict plus an aggressive tracker list. Can break rare trackers and link shorteners."
             ShieldsMode.OFF -> "Shields are down for this site. Pick a mode to put them back up."
         } }
@@ -392,6 +398,7 @@ object ShieldsCard {
             } else { pill.text = ShieldsPopupText.OFF_NOTE; pill.setTextColor(kit.mute) }
             buildCookieRow(); cookieRow.visibility = if (up) View.VISIBLE else View.GONE; buildFingerprintRow(); fingerprintRow.visibility = cookieRow.visibility; buildSeg(); segHolder.alpha = if (up) 1f else .45f
             describe()
+            thirdPartyRow.visibility = if (up && st.cookiesBlocked(mode)) View.VISIBLE else View.GONE
             val msg = ShieldsPopupText.footer(up) + " "
             footer.text = SpannableString(msg + "Learn more").apply {
                 val s = msg.length; val e = length

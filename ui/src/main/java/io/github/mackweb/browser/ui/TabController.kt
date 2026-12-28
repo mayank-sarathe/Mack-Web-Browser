@@ -163,6 +163,19 @@ class TabController(
         return true
     }
 
+    /** Tab id of a window a page opened, to the id of the tab that opened it. */
+    private val openers = HashMap<Int, Int>()
+
+    fun openedBy(tab: EngineTab, opener: EngineTab) { openers[tab.id] = opener.id }
+
+    /** A page closes its own window: the user goes back to the page that opened it, not to whatever sits beside it. */
+    fun closeRequested(tab: EngineTab) {
+        val opener = openers.remove(tab.id)?.let { id -> model.tabs.firstOrNull { it.id == id } }
+        val inFront = model.current === tab
+        closeTab(tab)
+        if (inFront && opener != null && opener in model.tabs) select(opener)
+    }
+
     fun closeTab(tab: EngineTab) {
         if (tab !in model.tabs) return
         val wasSplit = model.split === tab
@@ -290,10 +303,10 @@ class TabController(
         if (blank) tab.loadHomePage(home.html(tab.isPrivate && !profiles.isGuest))
     }
 
-    /** Frees the WebView of every background tab (low memory). They wake when selected. */
+    /** Frees the WebView of every background tab (low memory). They wake when selected. A tab that is playing sound, or pinned, stays. */
     fun sleepBackground(except: EngineTab?): Int {
         var n = 0
-        for (t in model.tabs) if (t !== model.current && t !== model.split && t !== except && !t.isSleeping) { t.sleep(); n++ }
+        for (t in model.tabs) if (t !== model.current && t !== model.split && t !== except && !t.isSleeping && !t.isAudible && !model.isPinned(t)) { t.sleep(); n++ }
         if (n > 0) signals.refreshStrip()
         return n
     }

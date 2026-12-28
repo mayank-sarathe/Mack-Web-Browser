@@ -256,7 +256,8 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
             cache: ShieldCache, slot: String, inputs: List<FilterInput>, build: (String) -> Long = NativeShields::nativeNew, text: () -> Pair<String, Int>,
         ): Compiled {
             val tKey = System.nanoTime()
-            val key = ShieldCacheKey.compute(NativeShields.version(), inputs)
+            // "+rules2": which lines of a list are compiled changed (FilterFiles.allowedRule), so older snapshots must not be reused.
+            val key = ShieldCacheKey.compute(NativeShields.version() + "+rules2", inputs)
             val keyMs = (System.nanoTime() - tKey) / 1_000_000
             val t0 = System.nanoTime()
             cache.load(slot, key)?.let { snap ->

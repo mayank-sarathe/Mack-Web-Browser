@@ -1,18 +1,24 @@
 package io.github.mackweb.browser.screenshare
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import io.github.mackweb.browser.engine.CallBook
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.PageBridge
+import io.github.mackweb.browser.engine.ShareAskGate
 import io.github.mackweb.browser.engine.UrlPolicy
 import java.net.URI
 
 /**
  * Connects a page's `getDisplayMedia` (the [ScreenShareShim]) to Android's screen capture ([MediaProjectionFrameSource]).
  * One share at a time; the sharing page may ask again to swap what it shows. The user is asked in the browser's own UI before every request, and a banner stays up while sharing.
+ * Only the tab in front, right after a press on it, gets to ask (see [ShareAskGate]).
  */
 class ScreenShareController(private val context: Context, private val presenter: Presenter) {
     interface Presenter {
@@ -38,6 +44,11 @@ class ScreenShareController(private val context: Context, private val presenter:
     }
 
     private val main = Handler(Looper.getMainLooper())
+    private val gate = ShareAskGate(SystemClock::elapsedRealtime)
+    /** Set by the chrome: true for a tab the user is looking at. Until it is set, no page is asked for. */
+    var isFront: (EngineTab) -> Boolean = { false }
+    /** Set by the chrome: the user pressed on [tab]'s page. */
+    fun onUserInput(tab: EngineTab) = gate.pressed(tab.id)
     private var session: Session? = null
     /** A second request from the sharing tab ("present something else"), until Android hands over the new capture. */
     private var next: Session? = null
@@ -111,7 +122,8 @@ class ScreenShareController(private val context: Context, private val presenter:
             message == "stop" -> if (session?.tab === tab) pageStopped()
             message == "keyframe" -> if (session?.tab === tab) session?.source?.requestKeyFrame()
             message.startsWith("live:") -> onCapture(tab, message)
-            message.startsWith("stats:") || message.startsWith("log:") -> Log.i(TAG, "page ${message.take(200)}")
+            // A page can put anything in these, so only a debug build writes them to the log.
+            message.startsWith("stats:") || message.startsWith("log:") -> if (debuggable) Log.d(TAG, "page ${message.take(200)}")
         }
     }
 
@@ -127,6 +139,7 @@ class ScreenShareController(private val context: Context, private val presenter:
     /** The tab was closed or navigated: the share cannot outlive its page. */
     fun onTabGone(tab: EngineTab) { if (session?.tab === tab) end(notifyPage = false); endCall(tab) }
     fun onTabNavigated(tab: EngineTab) {
+        gate.navigated(tab.id)
         if (session?.tab === tab) { Log.i(TAG, "page navigated: ending share"); end(notifyPage = true) }
         endCall(tab)
     }
@@ -137,18 +150,35 @@ class ScreenShareController(private val context: Context, private val presenter:
     /** Called when a page asks to share its screen, before the consent dialog (the chrome can offer the desktop site). */
     var onRequested: () -> Unit = {}
 
+    private val debuggable get() = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    /** An accessibility service that reads the window can also click in it, and such a click is no touch. */
+    private fun assisted(): Boolean = (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.let { am ->
+        am.isTouchExplorationEnabled || am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0 }
+    } == true
+
     private fun request(tab: EngineTab, origin: String) {
-        Log.i(TAG, "request from $origin")
-        onRequested()
         val old = session
         if (old != null && (old.tab !== tab || old.asking || next != null)) { reply(tab, "denied:$DENY_BUSY"); return }
+        val answer = gate.ask(tab.id, origin, isFront(tab), assisted())
+        if (answer != ShareAskGate.Answer.ASK) {
+            Log.i(TAG, "request refused: $answer")
+            // Said only when the user did press: otherwise a page could make messages appear by itself.
+            if (answer == ShareAskGate.Answer.COOLING) presenter.notify("You just chose Not now. Try sharing again in a moment.")
+            reply(tab, "denied:0")
+            return
+        }
+        Log.i(TAG, "request")
+        onRequested()
         val s = Session(tab, origin)
         if (old == null) session = s else next = s
         presenter.askConsent(origin) { ok ->
             Log.i(TAG, "consent=${ok}")
             if (session !== s && next !== s) { reply(tab, "denied:0"); return@askConsent } // the request was ended meanwhile: always answer the page
             s.asking = false
-            if (!ok) { forget(s); reply(tab, "denied:0"); return@askConsent }
+            if (!ok) { gate.declined(origin); forget(s); reply(tab, "denied:0"); return@askConsent }
+            gate.accepted(origin)
             ProjectionService.onStopRequested = { stop() }
             tab.setSharing(true) // before Android's prompt: picking another app sends this one to the background at once
             onLiveChanged()
@@ -160,7 +190,7 @@ class ScreenShareController(private val context: Context, private val presenter:
                 val screen = context.resources.displayMetrics
                 val (w, h) = ProjectionService.fit(screen.widthPixels, screen.heightPixels,
                     if (screen.heightPixels > screen.widthPixels) 800 else 1280, if (screen.heightPixels > screen.widthPixels) 1280 else 800)
-                Log.i(TAG, "handing $origin the track before Android's prompt")
+                Log.i(TAG, "handing the page the track before Android's prompt")
                 reply(tab, "granted:$w:$h")
                 main.postDelayed({ if (session === s) src.open() }, EARLY_HANDOVER_MS)
             } else src.open()
@@ -176,7 +206,7 @@ class ScreenShareController(private val context: Context, private val presenter:
                 if (old != null) drop(old, taken = true)
             }
             if (session !== s) return
-            Log.i(TAG, "opened ${width}x$height from ${s.origin}")
+            Log.i(TAG, "opened ${width}x$height")
             presenter.showBanner(s.origin)
             reply(s.tab, "opened:$width:$height")
         }

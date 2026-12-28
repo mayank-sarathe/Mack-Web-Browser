@@ -264,7 +264,7 @@ class MobileTabGrid(
         if (m == mode) return
         when (m) {
             GridMode.GUEST -> StyledDialog.show(context, theme.kit, "Start a Guest session?",
-                "Your tabs are saved and come back when you leave Guest. Nothing browsed in Guest is kept.", positive = "Start Guest") { session.browseAsGuest(); mode = GridMode.GUEST; render() }
+                "Your tabs are saved and come back when you leave Guest. Nothing browsed in Guest is kept.", positive = "Start Guest") { if (session.browseAsGuest()) { mode = GridMode.GUEST; render() } }
             else -> {
                 if (session.profiles.isGuest) session.switchProfile(session.profiles.leaveGuestTarget())
                 mode = m; render()

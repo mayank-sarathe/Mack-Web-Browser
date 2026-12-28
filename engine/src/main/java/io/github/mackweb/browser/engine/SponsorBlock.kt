@@ -22,6 +22,21 @@ object SponsorBlock {
 
     private val ID = Regex("^[A-Za-z0-9_-]{11}$")
 
+    /** A prefix response is some tens of kilobytes. Anything far beyond that is not read into memory. */
+    const val MAX_REPLY_BYTES = 1024 * 1024
+
+    /** The reply body as UTF-8 text, or null when it is longer than [MAX_REPLY_BYTES]. */
+    fun readReply(body: java.io.InputStream): String? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8 * 1024)
+        while (true) {
+            val n = body.read(buf)
+            if (n < 0) return out.toString("UTF-8")
+            if (out.size() + n > MAX_REPLY_BYTES) return null
+            out.write(buf, 0, n)
+        }
+    }
+
     /** The 11-character id of a YouTube watch / shorts / embed / youtu.be URL, or null for anything else (home, search, other sites). */
     fun videoIdOf(url: String?): String? {
         if (url == null) return null

@@ -162,5 +162,9 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
 /** The in-page DevTools agent: the document-start capture first (a no-op when it already ran), then the agent that reads it. */
 fun devAgentScript(context: Context): String = listOf(R.raw.devcapture, R.raw.devagent).joinToString("\n") { context.resources.openRawResource(it).bufferedReader().use { r -> r.readText() } }
 
-/** The scripts every tab runs before the page's own: the network capture, so requests made while loading reach the Network panel. */
+/**
+ * The network capture a tab runs before the page's own scripts, so requests made while loading reach the Network panel. The engine
+ * installs it only while developer tools are open ([io.github.mackweb.browser.engine.EngineTab.setRequestLogging]): a page loaded
+ * before that shows its load-time requests after a reload.
+ */
 fun earlyPageScripts(context: Context): List<String> = listOf(context.resources.openRawResource(R.raw.devcapture).bufferedReader().use { it.readText() })

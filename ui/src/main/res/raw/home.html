@@ -1,5 +1,7 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The page's scripts are inline, so this only refuses remote scripts, eval, plugins and a changed base address. -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <title>New Tab</title>
 <style>
   /* Mack Classic "Open Sky": the wallpaper is the page; one centred column (logo, search, one shortcut row, one quiet status line); two corner pills.

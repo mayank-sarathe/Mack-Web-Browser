@@ -16,5 +16,6 @@ crate-type = ["staticlib"]
 opt-level = "z"
 lto = true
 codegen-units = 1
-panic = "abort"
+# unwind, not abort: src/lib.rs catches a panic at the C boundary instead of ending the browser
+panic = "unwind"
 strip = true

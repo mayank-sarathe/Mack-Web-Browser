@@ -27,7 +27,8 @@ interface DownloadJob {
  * asked all end in the plain [HttpDownloadJob], so the file always arrives. Original code, MPL/GPL-free of any third-party downloader.
  *
  * [planFile] holds the saved segment map; [validator] (ETag or Last-Modified) rides as If-Range so a file that changed on the server is
- * restarted from zero instead of being stitched from two versions.
+ * restarted from zero instead of being stitched from two versions. A job runs once: a pause or cancel that arrives before [run] has
+ * started still counts.
  */
 class SegmentDownloader(
     private var url: String, private val part: File, private val planFile: File, private val userAgent: String?, private val referer: String?,
@@ -47,7 +48,7 @@ class SegmentDownloader(
     @Volatile private var lastThrottleAt = 0L
     override val activeThreads get() = if (single != null) 1 else active.get()
     override fun segments(): List<SegmentView> = plan?.view().orEmpty()
-    override fun pause() { stop = HttpDownloadJob.Outcome.PAUSED; single?.pause() }
+    override fun pause() { if (stop != HttpDownloadJob.Outcome.CANCELED) stop = HttpDownloadJob.Outcome.PAUSED; single?.pause() }   // Cancel wins over a later Pause
     override fun cancel() { stop = HttpDownloadJob.Outcome.CANCELED; single?.cancel() }
 
     /** True once the final decision was "single stream", so callers can remember that this host does not do ranges. */
@@ -62,12 +63,12 @@ class SegmentDownloader(
     private class Restart : Exception("restart")
 
     override fun run(): HttpDownloadJob.Result {
-        stop = null
+        stop?.let { return HttpDownloadJob.Result(it) }
         var tries = 0
         while (true) {
             try { return runOnce() }
             catch (e: Restart) {
-                restartedFromZero = true; part.delete(); planFile.delete(); validator = null
+                restartedFromZero = true; plan = null; part.delete(); planFile.delete(); validator = null
                 if (++tries > 1) return fallbackSingle("Server did not keep the file stable; using one connection", restarted = true)
             }
             catch (e: Abort) { saveState(); return HttpDownloadJob.Result(e.outcome, e.message) }
@@ -88,9 +89,15 @@ class SegmentDownloader(
             if (!info.rangeOk || info.total <= 0) return fallbackSingle("")
             total = info.total; validator = info.validator ?: validator
             part.parentFile?.mkdirs()
-            RandomAccessFile(part, "rw").use { it.setLength(total) }
             effectiveThreads()
             p = SegmentPlan.create(total, 1, minChunk)   // one range; extra workers join by bisecting it (see the ramp in [work])
+            // The plan goes to disk before the file gets its full size. A full-size file with no plan would be taken for a finished
+            // single-stream download, and on a full disk it holds nothing but zeros.
+            plan = p
+            try {
+                if (!saveState()) throw IOException("Not enough storage space")
+                RandomAccessFile(part, "rw").use { it.setLength(total) }
+            } catch (e: IOException) { plan = null; part.delete(); planFile.delete(); throw e }
         }
         plan = p
         saveState()
@@ -135,6 +142,10 @@ class SegmentDownloader(
                         if (stop != null || needRestart.get()) { p.release(seg); return }
                         p.finish(seg)
                     }
+                } catch (t: Throwable) {
+                    // These are plain threads: anything not caught here (a header the HTTP stack refuses, say) would end the whole app.
+                    log("worker $index died: $t")
+                    failure.compareAndSet(null, Abort(HttpDownloadJob.Outcome.FAILED, "Download failed"))
                 } finally { running.decrementAndGet(); active.decrementAndGet() }
             }
             fun startWorkers(upTo: Int) { while (pool.size < upTo) { val i = pool.size; pool.add(Thread({ worker(i) }, "mdx-seg-$i").also { it.start() }) } }
@@ -199,10 +210,12 @@ class SegmentDownloader(
         return HttpDownloadJob.Result(HttpDownloadJob.Outcome.COMPLETED, restarted = restartedFromZero)
     }
 
-    private fun saveState() {
-        val p = plan ?: return
-        if (total <= 0) return
-        try { planFile.parentFile?.mkdirs(); PlanState.save(planFile, PlanState(url, total, validator, p.view())) } catch (_: IOException) {}
+    /** False when the plan could not be written. Nothing is written for a cancelled download: its files are being deleted. */
+    private fun saveState(): Boolean {
+        if (stop == HttpDownloadJob.Outcome.CANCELED) return true
+        val p = plan ?: return false
+        if (total <= 0) return false
+        return try { planFile.parentFile?.mkdirs(); PlanState.save(planFile, PlanState(url, total, validator, p.view())); planFile.exists() } catch (_: IOException) { false }
     }
 
     private fun fallbackSingle(why: String, restarted: Boolean = false): HttpDownloadJob.Result {
@@ -224,7 +237,7 @@ class SegmentDownloader(
             openConns.add(c)
             c.instanceFollowRedirects = false; c.connectTimeout = 8_000; c.readTimeout = 12_000
             userAgent?.let { c.setRequestProperty("User-Agent", it) }
-            referer?.let { c.setRequestProperty("Referer", it) }
+            HttpHops.referer(referer, current)?.let { c.setRequestProperty("Referer", it) }
             cookies(current)?.let { c.setRequestProperty("Cookie", it) }
             c.setRequestProperty("Accept-Encoding", "identity")
             setup(c)

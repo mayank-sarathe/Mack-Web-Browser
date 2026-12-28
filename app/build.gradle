@@ -8,7 +8,10 @@ plugins {
 def keystoreFile = rootProject.file('keystore.properties')
 def keystoreProps = new Properties()
 if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
-else logger.warn('keystore.properties missing: release build falls back to the debug key; MackDex IPC will refuse it.')
+// Without it a release build stops. -Pmack.allowDebugSignedRelease signs it with the debug key instead (for local trials only:
+// MackDex IPC will refuse such a build).
+def allowDebugSigned = project.hasProperty('mack.allowDebugSignedRelease')
+if (!keystoreFile.exists() && allowDebugSigned) logger.warn('keystore.properties missing: this release build is signed with the debug key; MackDex IPC will refuse it.')
 
 def oauthFile = rootProject.file('oauth.properties')
 def oauthProps = new Properties()
@@ -46,7 +49,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig keystoreFile.exists() ? signingConfigs.release : (allowDebugSigned ? signingConfigs.debug : null)
         }
     }
     compileOptions {
@@ -59,6 +62,16 @@ android {
         resources { excludes += ['META-INF/versions/**', 'META-INF/*.version', 'DebugProbesKt.bin', 'kotlin-tooling-metadata.json'] }
     }
     dependenciesInfo { includeInApk = false; includeInBundle = false }
+}
+
+// Refused when the release package is made, not at configuration time: debug builds and unit tests need no key.
+tasks.configureEach { task ->
+    if (task.name in ['packageRelease', 'packageReleaseBundle'] && !keystoreFile.exists() && !allowDebugSigned) {
+        task.doFirst {
+            throw new GradleException('No keystore.properties, so this release cannot be signed with the release key. ' +
+                'Add the file (see keystore.properties.example), or pass -Pmack.allowDebugSignedRelease to sign with the debug key on purpose.')
+        }
+    }
 }
 
 dependencies {

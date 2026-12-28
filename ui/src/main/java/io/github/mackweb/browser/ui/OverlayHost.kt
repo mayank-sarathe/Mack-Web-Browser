@@ -502,6 +502,7 @@ class OverlayHost(
         private val closeCleaner = CloseCleaner(prefs, session.profiles)
         override var clearHistoryOnClose: Boolean get() = closeCleaner.choice().history; set(v) { closeCleaner.set(closeCleaner.choice().copy(history = v)) }
         override var clearTabsOnClose: Boolean get() = closeCleaner.choice().tabs; set(v) { closeCleaner.set(closeCleaner.choice().copy(tabs = v)) }
+        override var clearCookiesOnClose: Boolean get() = closeCleaner.choice().cookies; set(v) { closeCleaner.set(closeCleaner.choice().copy(cookies = v)) }
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
             layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.resetTabLayout() // top strip, expanded, 240 dp
@@ -537,7 +538,7 @@ class OverlayHost(
 
     fun toggleDevTools() {
         if (devTools.isOpen) { devTools.close(); return }
-        model.tabs.forEach { it.setRequestLogging(true) }
+        model.tabs.forEach { if (!it.isPrivate || it === model.current) it.setRequestLogging(true) }
         devTools.open()
         signals.applyPagesFrame()
     }

@@ -138,7 +138,7 @@ class MobileMenuSheet(
                     MobileUtility.FORWARD -> actions.navigate { it.goForward() }
                     MobileUtility.RELOAD -> tab?.let { if (loading) it.stop() else it.reload() }
                     MobileUtility.BOOKMARK -> actions.toggleBookmark()
-                    MobileUtility.SHARE -> share(url!!, tab?.title)
+                    MobileUtility.SHARE -> sharePage(context, url!!, tab?.title)
                     MobileUtility.SUPPORT -> overlays.openAbout()
                 }
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -219,9 +219,4 @@ class MobileMenuSheet(
     }
 
     private companion object { const val SUPPORT_RED = 0xFFE53935.toInt() }
-
-    private fun share(url: String, title: String?) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).apply { if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title) }
-        try { context.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-    }
 }

@@ -93,6 +93,8 @@ class ProfileSession(
     /** Another profile's tabs were brought back; a profile was deleted or signed out. Set by the composition root. */
     var onSwitched: () -> Unit = {}
     var onRemoved: (String) -> Unit = {}
+    /** An engine profile's data is about to be deleted: whatever still writes for it stops first. */
+    var onDataWipe: (String) -> Unit = {}
 
     /** Answers kept in memory for the last profile (camera, microphone) must not carry over. */
     var onProfileLeft: () -> Unit = {}
@@ -107,6 +109,8 @@ class ProfileSession(
     var leavePrivate: () -> Unit = {}
     /** A profile was deleted or its data cleared: what the lock kept for it goes too. */
     var forgetPrivate: (String) -> Unit = {}
+    /** A profile was deleted: what other parts of the chrome stored under its id goes. Set by the composition root. */
+    var forgetStored: (String) -> Unit = {}
 
     /** Runs before the first tabs are restored: "Clear when Mack closes" for a close that had no chance to run it. */
     var clearOnStart: () -> Unit = {}
@@ -146,9 +150,11 @@ class ProfileSession(
         autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN)
     }
 
-    /** A throwaway session on the private engine profile. Entering and leaving both wipe it. */
-    fun browseAsGuest() {
-        if (profiles.isGuest) return
+    /** A throwaway session on the private engine profile. Entering and leaving both wipe it. False when it was refused. */
+    fun browseAsGuest(): Boolean {
+        if (profiles.isGuest) return true
+        // Without separate engine profiles a Guest would have the saved cookies and sign-ins: refused, like a private tab.
+        if (!engine.supportsProfiles) { toast("Guest needs a newer Android System WebView. Update it in the Play Store."); return false }
         onProfileLeft()
         engine.releaseWarm()
         engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()
@@ -158,6 +164,7 @@ class ProfileSession(
         tabsCtl.openTab(null)
         listener.profileChanged()
         toast("Guest session. Nothing is saved.")
+        return true
     }
 
     /** The avatar photo of a signed-in profile, or null for the monogram. */
@@ -298,19 +305,28 @@ class ProfileSession(
         engine.releaseWarm()
         val p = profiles.get(id) ?: return
         if (!profiles.canRemove(id)) { toast(if (id == ProfileRepository.DEFAULT) "The Personal profile can\u2019t be deleted. Use Clear data instead." else "You can\u2019t delete the only profile"); return }
-        StyledDialog.show(context, theme.kit, "Delete ${p.name}?", "Its bookmarks, history, saved pages, cookies, logins and photo on this device are deleted. This cannot be undone.", positive = "Delete", danger = true) {
+        val whatGoes = if (engine.supportsProfiles) "Its bookmarks, history, saved pages, cookies, logins and photo on this device are deleted."
+            else "Its bookmarks, history, saved pages and photo on this device are deleted. This WebView keeps one set of cookies and logins for all profiles, so those stay."
+        StyledDialog.show(context, theme.kit, "Delete ${p.name}?", "$whatGoes This cannot be undone.", positive = "Delete", danger = true) {
                 if (profiles.activeId == id) switchProfile(ProfileRepository.DEFAULT)
                 val suffix = profiles.suffix(id)
+                onDataWipe(profiles.engineProfile(id))
                 BrowserStore(context, suffix).wipe()
                 SavedPageStore(context, suffix).wipe()
-                prefs.edit { remove(PrefKeys.SESSION + suffix); remove(PrefKeys.GROUPS + suffix); remove(PrefKeys.INDEX + suffix); remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
+                prefs.edit { CloseCleaner.SESSION_KEYS.forEach { remove(it + suffix) }; remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
                 CloseCleaner(prefs, profiles).forget(id)
                 forgetPrivate(id)
                 onRemoved(id)
+                forgetStored(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
-                accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings(); toast(if (gone) "Profile deleted" else "Profile deleted (web data is cleared on next start)")
+                accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings()
+                toast(when {
+                    gone -> "Profile deleted"
+                    !engine.supportsProfiles -> "Profile deleted. Cookies and site data are shared on this WebView and were not removed."
+                    else -> "Profile deleted. What is left of its web data is removed the next time Mack starts."
+                })
             }
     }
 
@@ -318,6 +334,7 @@ class ProfileSession(
     fun clearProfileData(id: String) {
         val p = profiles.get(id) ?: return
         StyledDialog.show(context, theme.kit, "Clear data for ${p.name}?", "Bookmarks, history, saved pages, cookies and site data of this profile are deleted. The profile and its Google account stay.", positive = "Clear", danger = true) {
+                onDataWipe(profiles.engineProfile(id))
                 BrowserStore(context, profiles.suffix(id)).wipe()
                 SavedPageStore(context, profiles.suffix(id)).wipe()
                 engine.clearProfileData(profiles.engineProfile(id))

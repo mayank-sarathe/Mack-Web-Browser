@@ -2,6 +2,7 @@ package io.github.mackweb.browser.ui
 
 import io.github.mackweb.browser.engine.BookmarkFolder
 import io.github.mackweb.browser.engine.BookmarkFolders
+import io.github.mackweb.browser.engine.UrlPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -42,6 +43,11 @@ class ChromeBookmarksApi(private val backend: BookmarkBackend) {
     private fun folderOf(parentId: String) = if (parentId.startsWith(FOLDER_ID)) parentId.removePrefix(FOLDER_ID) else ""
     private fun urlOf(id: String) = if (id.startsWith(ID)) id.removePrefix(ID) else throw Failure("No such bookmark")
 
+    /** The Start Page uses a stored address as a link, so only web addresses may be saved from it (never `javascript:` and the like). */
+    private fun requireWeb(url: String) {
+        if (UrlPolicy.webHostOf(url) == null || !UrlPolicy.isNavigable(url)) throw Failure("Only web addresses can be bookmarked")
+    }
+
     fun tree(): JSONArray {
         val folders = backend.folders()
         val marks = backend.list().groupBy { BookmarkFolders.resolve(folders, it.folder) }
@@ -63,6 +69,7 @@ class ChromeBookmarksApi(private val backend: BookmarkBackend) {
         "create" -> {
             val d = args.optJSONObject(0) ?: throw Failure("Bad request")
             val url = d.optString("url").takeIf { it.isNotBlank() } ?: throw Failure("Folders are not supported")
+            requireWeb(url)
             backend.add(d.optString("title").ifBlank { url }, url)
             folderOf(d.optString("parentId")).takeIf { it.isNotEmpty() }?.let { backend.move(url, it) }
             node(backend.list().first { it.url == url })
@@ -70,6 +77,7 @@ class ChromeBookmarksApi(private val backend: BookmarkBackend) {
         "remove" -> { backend.remove(urlOf(args.optString(0))); JSONObject() }
         "update" -> {
             val url = urlOf(args.optString(0)); val ch = args.optJSONObject(1) ?: JSONObject()
+            ch.optString("url").takeIf { it.isNotBlank() && it != url }?.let(::requireWeb) // before anything is changed
             if (ch.has("title")) backend.rename(url, ch.optString("title"))
             if (ch.optString("url").let { it.isNotBlank() && it != url }) {
                 val title = ch.optString("title").ifBlank { backend.list().firstOrNull { it.url == url }?.title ?: url }

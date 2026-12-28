@@ -121,7 +121,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             overlays.httpAuth.dismissPrivate()
             // Whatever could be showing a private tab goes; with a private tab in front, everything that sits over the page goes too.
             c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
-            c.translate.dismiss()
+            c.translate.dismiss(); c.dlFlyout.dismiss(); c.dlPrompt.dismiss()
             c.qrScanner.dismiss()
             c.playback.onPrivateLock()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
@@ -208,9 +208,22 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** A link, or text shared into Mack or searched with it, opens in a normal tab. Anything else is ignored. */
     fun handleIntent(intent: Intent?): Boolean {
-        tabs.openTab(linkOf(intent) ?: return false)
+        if (tabs.openTab(linkOf(intent) ?: return false) == null) linkOf(intent)?.let { offerInPlace(it) }
         openedByLink = true
         return true
+    }
+
+    private var limitDialog: android.app.Dialog? = null
+
+    /** A link from another app at the tab limit is not thrown away: the user says whether it takes the place of a page. */
+    private fun offerInPlace(link: String) {
+        val tab = model.current?.takeIf { !it.isPrivate } ?: model.tabs.lastOrNull { !it.isPrivate && !model.isPinned(it) } ?: return
+        limitDialog?.dismiss()
+        limitDialog = StyledDialog.show(context, c.theme.kit, "Tab limit reached",
+            "Mack keeps at most ${PrefKeys.MAX_TABS} tabs. Open ${UrlPolicy.webHostOf(link) ?: "this link"} in place of \u201c${tab.title.take(60)}\u201d? Or cancel, close a tab and open the link again.",
+            positive = "Open there", guardMs = 500, consent = true) {
+            if (tab in model.tabs) { tabs.select(tab); tab.loadUrl(link) }
+        }
     }
 
     /** The http(s) address [intent] asks for: an ACTION_VIEW link, or the page or search for text from the entry activity. */
@@ -288,7 +301,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             Command.FOCUS_OMNIBOX -> { c.omnibox.focus(); true }
             Command.COPY_COORDINATES -> { overlays.coordTool.quickCopy(); true }
             Command.DEVTOOLS -> { overlays.toggleDevTools(); true }
-            Command.ELEMENT_PICKER -> { model.tabs.forEach { it.setRequestLogging(true) }; overlays.devTools.startPicker(); true }
+            Command.ELEMENT_PICKER -> { model.tabs.forEach { if (!it.isPrivate || it === model.current) it.setRequestLogging(true) }; overlays.devTools.startPicker(); true }
             Command.DEVICE_MODE -> { overlays.deviceMode.toggle(); true }
             Command.SETTINGS -> { overlays.openSettings(null); true }
             Command.CLEAR_DATA -> { confirmClearData(); true }
@@ -575,7 +588,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun openProfileCard(anchor: View) = profile(anchor)
 
     // ---- TabHooks ----
-    override fun created(tab: EngineTab) { tab.setDarkTheme(theme.dark); if (overlays.devTools.isOpen) tab.setRequestLogging(true) }
+    override fun created(tab: EngineTab) { tab.setDarkTheme(theme.dark); if (overlays.devTools.isOpen && !tab.isPrivate) tab.setRequestLogging(true) }
     override fun closing(tab: EngineTab) {
         c.share.onTabGone(tab); overlays.devTools.forget(tab)
         (tabListener as? BrowserTabListener)?.forget(tab)
@@ -828,8 +841,27 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) notePress(ev)
         if (appliedMode == ChromeMode.TOUCH) gestures.onTouch(ev)
         return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val presses = event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||
+            event.keyCode == KeyEvent.KEYCODE_SPACE || event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+        if (presses) listOfNotNull(model.current, model.split).filter { it.view.hasFocus() }.forEach(c.share::onUserInput)
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** A touch or a click on a page: screen sharing asks only right after one. A press on the browser's own bars is not one. */
+    private fun notePress(ev: MotionEvent) {
+        val at = IntArray(2)
+        for (tab in listOfNotNull(model.current, model.split)) {
+            val v = tab.view
+            if (!v.isShown) continue
+            v.getLocationOnScreen(at)
+            if (ev.rawX >= at[0] && ev.rawX < at[0] + v.width && ev.rawY >= at[1] && ev.rawY < at[1] + v.height) c.share.onUserInput(tab)
+        }
     }
 
     companion object {

@@ -22,7 +22,7 @@ class PdfFetch(
                 try {
                     conn.instanceFollowRedirects = false; conn.connectTimeout = 15_000; conn.readTimeout = 20_000
                     userAgent?.let { conn.setRequestProperty("User-Agent", it) }
-                    referer?.let { conn.setRequestProperty("Referer", it) }
+                    HttpHops.referer(referer, current)?.let { conn.setRequestProperty("Referer", it) }
                     cookies(current)?.let { conn.setRequestProperty("Cookie", it) }
                     conn.setRequestProperty("Accept-Encoding", "identity")
                     val code = conn.responseCode

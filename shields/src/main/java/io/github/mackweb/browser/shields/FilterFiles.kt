@@ -34,10 +34,13 @@ class FilterFiles(private val context: Context, val updater: FilterUpdater) {
     /** The list whose click rules are trusted, once it has been downloaded. */
     fun clickInputs() = FilterLists.COOKIES.filter { it.id == CookieClicks.TRUSTED_LIST }.mapNotNull(::input)
 
-    /** Appends the rule lines of [inp] to [out] (comments and the `[Adblock]` header dropped); returns how many. */
+    /**
+     * Appends the rule lines of [inp] to [out] (comments and the `[Adblock]` header dropped, and `trusted-` scriptlet calls from a
+     * list that is not uBlock's own, see [allowedRule]); returns how many.
+     */
     fun appendRules(inp: FilterInput, out: StringBuilder): Int {
         var n = 0
-        inp.open().bufferedReader().use { r -> r.forEachLine { l -> if (l.isNotEmpty() && !l.startsWith("!") && !l.startsWith("[")) { out.append(l).append('\n'); n++ } } }
+        inp.open().bufferedReader().use { r -> r.forEachLine { l -> if (l.isNotEmpty() && !l.startsWith("!") && !l.startsWith("[") && allowedRule(inp.name, l)) { out.append(l).append('\n'); n++ } } }
         return n
     }
 
@@ -56,6 +59,15 @@ class FilterFiles(private val context: Context, val updater: FilterUpdater) {
     }
 
     companion object {
+        private val TRUSTED_CALL = Regex("""##\+js\(\s*['"]?trusted-""")
+
+        /**
+         * False for a rule that calls a `trusted-` scriptlet from a list other than uBlock's own (`dl/ua-…`, `bundled/ua-…`). Such a
+         * scriptlet can forge what a page receives, and uBlock Origin lets only its own lists use one. `trusted-prevent-xhr` is in
+         * `resources.json` for two of uBlock's unbreak rules and asks for no permission, so the engine would hand it to any list.
+         */
+        fun allowedRule(input: String, line: String): Boolean = input.substringAfter('/').startsWith("ua-") || !TRUSTED_CALL.containsMatchIn(line)
+
         /** 2026-12-22 00:00 UTC: when the bundled copies were taken (see assets/filters). */
         const val BUNDLED_AT = 1797897600000L
 

@@ -87,7 +87,7 @@ class ContextMenuController(
             CtxAction.FORWARD -> pageActions.navigate { it.goForward() }
             CtxAction.RELOAD -> tab.reload()
             CtxAction.INSPECT -> {
-                model.tabs.forEach { it.setRequestLogging(true) }
+                model.tabs.forEach { if (!it.isPrivate || it === model.current) it.setRequestLogging(true) }
                 // Pick the element now, while the page still has its full size; docking DevTools resizes it.
                 val fx = p.x.toDouble() / p.viewWidth.coerceAtLeast(1); val fy = p.y.toDouble() / p.viewHeight.coerceAtLeast(1)
                 tab.runScript("window.__mdxInspect=document.elementFromPoint($fx*innerWidth,$fy*innerHeight)")

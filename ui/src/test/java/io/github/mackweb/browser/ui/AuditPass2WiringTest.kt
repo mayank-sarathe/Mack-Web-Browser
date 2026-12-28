@@ -17,7 +17,7 @@ class AuditPass2WiringTest {
         assertTrue("a dropped connection is a wait, not a failure", d.contains("HttpDownloadJob.Outcome.FAILED -> if (!isOnline()) { heldByNetwork += id"))
         // whatever the user stops by hand must not be restarted by the network coming back
         listOf("fun pause(id: Long) { heldByNetwork.remove(id)", "heldByNetwork.remove(id); waiting.remove(id)\n        if (lv?.job != null) lv.job?.cancel()").forEach { assertTrue(it, d.contains(it)) }
-        assertEquals(2, Regex("heldByNetwork.remove\\(id\\); waiting.remove\\(id\\); live\\[id\\]\\?.job\\?.cancel\\(\\)").findAll(d).count())
+        assertEquals(2, Regex("heldByNetwork.remove\\(id\\); waiting.remove\\(id\\); stopTransfer\\(live.remove\\(id\\)\\)").findAll(d).count())
     }
     @Test fun closingOrOpeningATabSavesTheSessionAtOnce() {
         val c = read("TabController.kt")

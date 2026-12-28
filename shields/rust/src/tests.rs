@@ -210,3 +210,15 @@ fn the_click_scriptlet_runs_only_for_trusted_rules_also_after_a_snapshot() {
     }
     unsafe { mdx_engine_free(plain); mdx_engine_free(trusted); mdx_engine_free(restored) };
 }
+
+#[test]
+fn a_panic_stops_at_the_boundary_and_the_engine_keeps_answering() {
+    let h = engine("||a.example^\n");
+    let gave = guard(-7, || {
+        let _held = unsafe { lock(h) }; // panic while the engine is locked, which poisons it
+        panic!("boom")
+    });
+    assert_eq!(gave, -7);
+    assert_eq!(check(h, "https://a.example/x", "https://site.example/", "script").0, 1);
+    unsafe { mdx_engine_free(h) };
+}

@@ -123,6 +123,8 @@ class DownloadsFlyout(
         val width = minOf(screenW - kit.dp(16), kit.dp(380))
         val card = object : LinearLayout(context) {
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.action == MotionEvent.ACTION_DOWN || e.action == MotionEvent.ACTION_MOVE) policy.interacted(); return super.dispatchTouchEvent(e) }
+            // Mack was left: a popup would still be there, above the private lock screen, when it comes back.
+            override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility != View.VISIBLE && downloads.hasPrivate()) post { this@DownloadsFlyout.dismiss() } }
         }.apply { orientation = LinearLayout.VERTICAL; background = kit.popover(); setPadding(0, 0, 0, kit.dp(4)) }
         card.addView(header(card))
         card.addView(kit.hairline(0))

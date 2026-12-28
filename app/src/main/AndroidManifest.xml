@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- "Lock private tabs" can also be opened with a fingerprint or face, when the user turns that on. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Other apps' windows are hidden while Mack asks to share the screen, use the camera or open an app. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 

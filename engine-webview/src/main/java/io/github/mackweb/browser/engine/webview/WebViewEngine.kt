@@ -13,8 +13,10 @@ import io.github.mackweb.browser.engine.ArchiveViewer
 import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.PageBridge
+import io.github.mackweb.browser.engine.ProfileSweep
 import io.github.mackweb.browser.engine.Profiles
 import io.github.mackweb.browser.engine.RequestFilter
+import io.github.mackweb.browser.engine.ServiceWorkerRules
 import io.github.mackweb.browser.engine.TabListener
 import io.github.mackweb.browser.engine.TabRequest
 import java.util.concurrent.atomic.AtomicInteger
@@ -24,8 +26,8 @@ class WebViewEngine(
     private val context: Context,
     private val filter: RequestFilter = RequestFilter.ALLOW_ALL,
     private val bridges: List<PageBridge> = emptyList(),
-    /** JavaScript every tab runs at document start, before the page's own scripts. */
-    private val earlyScripts: List<String> = emptyList(),
+    /** The developer tools' capture script: a tab runs it at document start only while the tools are open. */
+    private val devScripts: List<String> = emptyList(),
     /** Hosts the user chose to open despite a certificate error. In memory only: gone on restart. */
     val sslExceptions: SslExceptionStore = SslExceptionStore(),
     /** The private profiles of locked private sessions that are kept: their cookies and storage survive this start. */
@@ -39,14 +41,47 @@ class WebViewEngine(
     override val name: String = WebViewCompat.getCurrentWebViewPackage(context)
         ?.let { "System WebView ${it.versionName}" } ?: "System WebView"
 
+    /** "Proceed anyway" in a private tab is kept apart, so it never opens a bad certificate in a normal one. */
+    private val privateSsl = SslExceptionStore()
+    private val prefs = context.getSharedPreferences("mack_engine", Context.MODE_PRIVATE)
+    /** Profiles deleted in this run: no spare view may bring one back. */
+    private val deleted = HashSet<String>()
+    /** Profiles whose service-worker requests already go through the filter. */
+    private val filteredWorkers = HashSet<String>()
+
     init { // anything a crashed private session left behind
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            sweepDeletedProfiles() // first: a profile that is not loaded yet can still be removed whole
             ProfileStore.getInstance().allProfileNames.filter { Profiles.isPrivate(it) && it !in keepPrivate }.forEach { deletePrivateData(it) }
         }
     }
 
+    private fun pendingDeletes(): Set<String> = prefs.getStringSet(PENDING_DELETE, null).orEmpty().toSet()
+    private fun setPendingDeletes(names: Set<String>) { prefs.edit().putStringSet(PENDING_DELETE, HashSet(names)).commit() }
+
+    private fun sweepDeletedProfiles() {
+        val pending = pendingDeletes()
+        if (pending.isEmpty()) return
+        val store = ProfileStore.getInstance()
+        setPendingDeletes(ProfileSweep.run(pending, store.allProfileNames) { name ->
+            try { store.deleteProfile(name) } catch (e: IllegalStateException) { emptyProfile(name); false } // still loaded in this process
+        })
+    }
+
+    /** Removes what a profile holds while it is loaded and so cannot be deleted. */
+    private fun emptyProfile(name: String) {
+        val p = ProfileStore.getInstance().getProfile(name) ?: return
+        p.cookieManager.removeAllCookies(null)
+        p.cookieManager.flush()
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(p.webStorage) {}
+        else p.webStorage.deleteAllData()
+        p.geolocationPermissions.clearAll()
+    }
+
     override fun deletePrivateData(profile: String) {
         if (!Profiles.isPrivate(profile)) return
+        privateSsl.clear()
+        filteredWorkers -= profile // a profile of the same name made later has a controller of its own
         filter.onPrivateSessionEnded()
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
         try {
@@ -91,11 +126,12 @@ class WebViewEngine(
 
     /** Asks for the warm view to be (re)built for [profile] once the UI is idle. Does nothing for the private/guest profile. */
     override fun warmUp(profile: String) {
-        if (refillPending || Profiles.isPrivate(profile)) return
+        if (refillPending || Profiles.isPrivate(profile) || profile in deleted) return
         refillPending = true
         // Not on the tap path: a moment after the tab that just opened has started loading.
         main.postDelayed({
             refillPending = false
+            if (profile in deleted) return@postDelayed
             val t = System.nanoTime()
             try { if (warm.fill(profile)) android.util.Log.i("MdxPerf", "warm WebView ready for $profile in ${(System.nanoTime() - t) / 1_000} us") }
             catch (e: Exception) { android.util.Log.w("MdxPerf", "warm WebView failed: $e") }
@@ -118,11 +154,31 @@ class WebViewEngine(
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab {
         val t0 = System.nanoTime()
         val view = if (request.isPrivate) null else warm.take(request.profile)
-        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, earlyScripts, sslExceptions, view, { dataSaver }, gpcOnAllRequests, { pageScripts }).also { liveTabs += it }
+        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, devScripts, if (request.isPrivate) privateSsl else sslExceptions, view, { dataSaver }, gpcOnAllRequests, { pageScripts }).also { liveTabs += it }
         lastCreateMillis = (System.nanoTime() - t0) / 1_000_000; lastCreateWarm = view != null
         android.util.Log.i("MdxPerf", "createTab ${if (view != null) "warm" else "cold"} ${(System.nanoTime() - t0) / 1_000} us")
+        filterServiceWorkers(request.profile, request.isPrivate)
         if (!request.isPrivate) warmUp(request.profile)
         return tab
+    }
+
+    /** A service worker's requests never reach a tab's WebViewClient: they are filtered through the profile's own hook. */
+    private fun filterServiceWorkers(profile: String, isPrivate: Boolean) {
+        val multi = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+        val key = if (multi) profile else ""
+        if (key in filteredWorkers) return
+        val rules = if (isPrivate) filter.forPrivate() else filter
+        val client = object : android.webkit.ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                val url = request.url.toString()
+                val source = ServiceWorkerRules.source(request.requestHeaders.orEmpty()) ?: return null
+                return if (rules.shouldBlock(NO_TAB, url, source, false)) blockedResponse(rules, NO_TAB, url) else null
+            }
+        }
+        try {
+            val controller = if (multi) ProfileStore.getInstance().getProfile(profile)?.serviceWorkerController else android.webkit.ServiceWorkerController.getInstance()
+            if (controller != null) { controller.setServiceWorkerClient(client); filteredWorkers += key }
+        } catch (e: Exception) { android.util.Log.w("MdxShields", "service workers are not filtered: ${e.javaClass.simpleName}") }
     }
 
     override fun clearBrowsingData() {
@@ -144,17 +200,32 @@ class WebViewEngine(
 
     override fun deleteProfile(name: String): Boolean {
         if (name == Profiles.DEFAULT || !WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return false
-        if (liveTabs.any { it.profile == name }) return false
-        return try {
-            val store = ProfileStore.getInstance()
-            store.getProfile(name)?.let { p -> p.cookieManager.removeAllCookies(null); p.webStorage.deleteAllData() }
-            store.deleteProfile(name)
-        } catch (e: IllegalStateException) { false }
+        deleted += name
+        warm.clear()
+        // Written down first, so a process that dies half way still finishes the job at the next start.
+        setPendingDeletes(pendingDeletes() + name)
+        val store = ProfileStore.getInstance()
+        // Delete before anything loads it: getProfile would load the profile, and a loaded one cannot be deleted.
+        val gone = try { name !in store.allProfileNames || store.deleteProfile(name) }
+        catch (e: IllegalStateException) {
+            liveTabs.filter { it.profile == name }.forEach { it.clearCache() }
+            runCatching { emptyProfile(name) }
+            false
+        }
+        if (gone) setPendingDeletes(pendingDeletes() - name)
+        return gone
     }
 
     override fun clearProfileData(profile: String) {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
-        ProfileStore.getInstance().getProfile(profile)?.let { p -> p.cookieManager.removeAllCookies(null); p.cookieManager.flush(); p.webStorage.deleteAllData() }
+        val multi = WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+        val p = if (multi) ProfileStore.getInstance().getProfile(profile) ?: return else null // without profiles there is one store
+        val cookies = p?.cookieManager ?: CookieManager.getInstance()
+        val storage = p?.webStorage ?: android.webkit.WebStorage.getInstance()
+        // Cookies first: the removal is queued ahead of any request made after this call.
+        cookies.removeAllCookies(null); cookies.flush()
+        // Also service workers and cache, where the WebView can.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingData(storage) {}
+        else storage.deleteAllData()
         liveTabs.filter { it.profile == profile }.forEach { it.clearCache() }
     }
 
@@ -198,5 +269,11 @@ class WebViewEngine(
             }
         }
         cm.flush()
+    }
+
+    private companion object {
+        const val PENDING_DELETE = "pending_profile_delete"
+        /** The tab id the filter is given for a service worker's requests: no real tab has it. */
+        const val NO_TAB = -1
     }
 }

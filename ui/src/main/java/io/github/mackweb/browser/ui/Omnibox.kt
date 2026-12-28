@@ -105,7 +105,10 @@ class OmniboxController(
         set(v) { if (field != v) { field = v; host.currentTab?.let { showAddress(it) } } }
     private fun showAddress(tab: EngineTab) {
         val blank = tab.url == UrlPolicy.BLANK
-        settingText = true; omnibox.setText(if (blank) "" else io.github.mackweb.browser.engine.AddressDisplay.text(tab.url, compactUnfocused, omniFocused)); settingText = false
+        val next = if (blank) "" else io.github.mackweb.browser.engine.AddressDisplay.text(tab.url, compactUnfocused, omniFocused)
+        if (omnibox.text.toString() == next) return // setting the same text again would drop the selection while the page loads
+        settingText = true; omnibox.setText(next); settingText = false
+        if (omniFocused && !userEditing) omnibox.selectAll()
     }
     private fun defaultHint(tab: EngineTab? = host.currentTab): String {
         val private = tab?.isPrivate == true
@@ -174,7 +177,9 @@ class OmniboxController(
             if (!focused) { userEditing = false; suggestPop?.dismiss(); omnibox.setSelection(0) }
             omniFocused = focused
             if (focused) io.github.mackweb.browser.engine.Preconnect.target(io.github.mackweb.browser.engine.Preconnect.Trigger.OMNIBOX_FOCUS, null, search.default.template)?.let { host.currentTab?.preconnect(it) }
-            if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it); if (focused) omnibox.post { omnibox.selectAll() } }
+            if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it) }
+            // A tap selects the whole address, so typing replaces it. Posted: the tap that gave the focus places its caret after this.
+            if (focused && !userEditing) omnibox.post { if (!userEditing) omnibox.selectAll() }
             refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
             showEntryButtons()
         }
@@ -308,8 +313,9 @@ class OmniboxController(
     }
 
     private fun submit() {
-        val tab = host.currentTab ?: host.newTab() ?: return
         val raw = omnibox.text.toString()
+        if (raw.isBlank()) return // an empty Enter is not a request to leave the page
+        val tab = host.currentTab ?: host.newTab() ?: return
         val url = chipEngine?.let { e -> raw.trim().takeIf { it.isNotEmpty() }?.let { e.urlFor(it) } } ?: UrlPolicy.resolveInput(raw, search.default, search.all())
         setChip(null); suggestPop?.dismiss()
         val internalPage = io.github.mackweb.browser.engine.InternalPage.parse(url)

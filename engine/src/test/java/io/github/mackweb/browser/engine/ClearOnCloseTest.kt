@@ -9,6 +9,7 @@ class ClearOnCloseTest {
         assertFalse(ClearOnClose.Choice().any)
         assertTrue(ClearOnClose.Choice(history = true).any)
         assertTrue(ClearOnClose.Choice(tabs = true).any)
+        assertTrue(ClearOnClose.Choice(cookies = true).any)
     }
 
     @Test fun aNewProcessFollowsAClose() = assertTrue(ClearOnClose.Starts().take(restarting = false))

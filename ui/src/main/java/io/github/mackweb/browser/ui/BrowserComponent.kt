@@ -113,11 +113,13 @@ class BrowserComponent(
     // ---- full-page tools and the site cards ----
     val overlays = OverlayHost(context, theme, prefs, engine, host, shields, sites, search, model, tabs, thumbs, { share.sharingTab }, profileSession, defaults, layoutPrefs, signals, policy)
     init { overlays.privateLock = privateLock }
+    /** The private session is over, locked or not: its downloads leave the lists. The saved files stay. */
+    init { val wiped = tabs.privateWiped; tabs.privateWiped = { wiped(); downloads.privateSessionEnded(tabs.privateProfile()) } }
     val sitePanels = SitePanels(context, theme, sites, shields, policy, defaults, model, signals) { overlays.openSettings(it) }
-    val findBar = FindBar(context, theme, model)
+    val findBar = FindBar(context, theme, model, signals::toast)
     init { sitePanels.forgetSite = SiteForgetter(context, theme, engine, model, tabs, profileSession, sites, shields, policy, signals)::ask }
-    /** "Clear when Mack closes" (history, open tabs), off until switched on in Settings. */
-    val closeCleaner = CloseCleaner(prefs, profiles) { BrowserStore(context, it).clearHistory() }
+    /** "Clear when Mack closes" (history, open tabs, cookies and site data), off until switched on in Settings. */
+    val closeCleaner = CloseCleaner(prefs, profiles, engine::clearProfileData) { BrowserStore(context, it).clearHistory() }
     init { profileSession.clearOnStart = { closeCleaner.onStart { profileSession.store.clearHistory() } } }
     val reader = ReaderBar(context, theme, model, prefs, signals)
     val translate = TranslateBar(context, theme, model, prefs, sites, profiles, signals)
@@ -296,7 +298,12 @@ class BrowserComponent(
     init {
         overlays.deviceSync = deviceSync; pageEntry.moreRows = deviceSync::pageRows
         deviceSync.onChanged = { signals.renderPanel(); overlays.settings.refresh() }
-        profileSession.onSwitched = deviceSync::onOpen; profileSession.onRemoved = deviceSync::forget
+        profileSession.onSwitched = deviceSync::onOpen; profileSession.onRemoved = deviceSync::forget; profileSession.onDataWipe = downloads::profileWiped
+        profileSession.forgetStored = { id ->
+            newTab.forgetImage(id)
+            privacyStats.flush() // a count still in memory would write the deleted profile's key again
+            context.getSharedPreferences("privacy_stats", Context.MODE_PRIVATE).edit().remove("blocked:$id").remove("visible:$id").apply()
+        }
     }
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
@@ -331,6 +338,7 @@ class BrowserComponent(
         overlays.shell = view
         sharePresenter.onStop = { share.stop() }
         share.onRequested = { signals.desktopHint(true) }
+        share.isFront = { it === model.current || it === model.split }
         downloads.prompt = dlPrompt; downloads.flyout = dlFlyout
         sharePresenter.projection = host::requestScreenCapture
         favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi(); signals.renderPanel() }

@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import io.github.mackweb.browser.engine.AutoconsentScript
 import io.github.mackweb.browser.engine.CookieBanners
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
@@ -9,7 +10,12 @@ import org.json.JSONArray
  * Generic cookie rules name a class or an id, so they can only be looked up against what a page really has. A few times after a page
  * finishes, this asks it for new ones and hides what the cookie lists match. No JavaScript interface is added to the page.
  */
-class CookieBannerPolls(private val shields: ShieldsRequestFilter, private val signals: UiSignals) {
+class CookieBannerPolls(private val shields: ShieldsRequestFilter, private val signals: UiSignals, private val asset: (String) -> String) {
+    /** Built once, on the first page that needs it: about 1 MB of script and rules. Empty when the files cannot be read. */
+    private val autoconsent by lazy {
+        runCatching { AutoconsentScript.wrap(asset(AutoconsentScript.SCRIPT_ASSET), asset(AutoconsentScript.RULES_ASSET)) }.getOrDefault("")
+    }
+
     private val scheduled = HashMap<Int, String>() // tab id -> page being polled
 
     private val early = HashMap<Int, String>() // tab id -> page already asked once while still loading
@@ -19,10 +25,10 @@ class CookieBannerPolls(private val shields: ShieldsRequestFilter, private val s
         if (progress < 100) {
             scheduled.remove(tab.id)
             if (progress < 60) early.remove(tab.id)
-            else if (early[tab.id] != url && !tab.isErrorPage && shields.hidesCookieBanners(url, tab.isPrivate)) { early[tab.id] = url; poll(tab, url); click(tab, url) }
+            else if (early[tab.id] != url && !tab.isErrorPage && shields.answersCookieBanners(url, tab.isPrivate)) { early[tab.id] = url; poll(tab, url); click(tab, url) }
             return
         }
-        if (tab.isErrorPage || scheduled[tab.id] == url || !shields.hidesCookieBanners(url, tab.isPrivate)) return
+        if (tab.isErrorPage || scheduled[tab.id] == url || !shields.answersCookieBanners(url, tab.isPrivate)) return
         scheduled[tab.id] = url
         click(tab, url) // the script runs once per document, so the earlier call above does not click twice
         CookieBanners.POLL_DELAYS_MS.forEach { signals.ui.postDelayed({ poll(tab, url) }, it) }
@@ -30,6 +36,9 @@ class CookieBannerPolls(private val shields: ShieldsRequestFilter, private val s
 
     private fun click(tab: EngineTab, url: String) {
         shields.cookieClickScript(url, tab.isPrivate)?.let { tab.runScript(it) }
+        if (autoconsent.isEmpty()) return
+        // It guards itself against a second run, but about 1 MB is not sent to a page that already has it.
+        tab.evaluate("!!window.__mdxAc") { present -> if (present != "true" && tab.url == url) tab.runScript(autoconsent) }
     }
 
     private fun poll(tab: EngineTab, url: String) {

@@ -95,7 +95,8 @@ object DownloadFlyoutText {
                 parts.joinToString(dot)
             }
             DownloadStage.SAVING -> "Saving to folder\u2026" + dot + "100%"
-            DownloadStage.PAUSED -> if (left != null) "Paused$dot$left% left" else "Paused$dot${ByteFormat.size(done)} so far"
+            // A row stopped for the network says what it waits for; one the user paused says "Paused".
+            DownloadStage.PAUSED -> (error?.takeIf { it.startsWith("Waiting for") } ?: "Paused") + dot + if (left != null) "$left% left" else "${ByteFormat.size(done)} so far"
             DownloadStage.FAILED -> "Failed" + (friendlyError(error)?.let { dot + it } ?: "")
             DownloadStage.CANCELED -> "Canceled"
             DownloadStage.COMPLETED -> AskWhere.sizeLabel(maxOf(done, total))

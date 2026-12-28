@@ -10,7 +10,7 @@ class HttpsOnlyWiringTest {
     private val tab = File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewTab.kt").readText()
 
     @Test fun warningActionsNeedATapOnTheWarningItself() {
-        for (call in listOf("allowAlways(target)", "leaveWarning()"))
+        for (call in listOf("allowAlways(target)", "leaveWarning(target)"))
             assertTrue(call, tab.contains("if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) $call; return true }"))
         assertTrue(tab.contains("errorUrl != null && it == downgradeOffer"))
     }

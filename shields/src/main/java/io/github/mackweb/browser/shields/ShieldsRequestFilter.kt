@@ -99,6 +99,13 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     private fun styleScript(id: String, css: String) =
         "(function(){function a(){var d=document.documentElement;if(!d){return setTimeout(a,20)}if(document.getElementById('$id'))return;var s=document.createElement('style');s.id='$id';s.textContent=${JSONObject.quote(css)};d.appendChild(s)}a()})();"
 
+    /** True when cookie banners are to be answered on [url]. Needs no downloaded list: the rules that press the buttons ship with Mack. */
+    fun answersCookieBanners(url: String, private: Boolean = false): Boolean {
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return false
+        val host = hostOf(url) ?: return false
+        return sites.hidesCookieBanners(host, protectedHost = !firstPartyBlockable(host), private = private)
+    }
+
     /** True when the page of [url] hides cookie banners and the lists are loaded, so it is worth asking the page for its classes and ids. */
     fun hidesCookieBanners(url: String, private: Boolean = false): Boolean {
         val eng = engine as? AdblockEngine ?: return false

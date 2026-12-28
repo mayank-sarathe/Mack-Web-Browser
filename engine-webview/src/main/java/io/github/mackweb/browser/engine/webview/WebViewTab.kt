@@ -6,6 +6,7 @@ import android.net.http.SslError
 import android.os.Bundle
 import android.os.Message
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +14,8 @@ import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.HttpAuthHandler
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
 import android.webkit.ValueCallback
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -29,6 +32,13 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewFeature
+import io.github.mackweb.browser.engine.DevCapture
+import io.github.mackweb.browser.engine.DialogLimit
+import io.github.mackweb.browser.engine.ExternalLinks
+import io.github.mackweb.browser.engine.HttpsOnly
+import io.github.mackweb.browser.engine.PageGuard
+import io.github.mackweb.browser.engine.StartPageAssets
+import io.github.mackweb.browser.engine.WarningLinks
 import io.github.mackweb.browser.engine.SecurityIssue
 import io.github.mackweb.browser.engine.SslExceptionStore
 import io.github.mackweb.browser.engine.SslKind
@@ -51,9 +61,18 @@ private const val ALWAYS_SCHEME = "mdxhttpalways"
 private const val BACK_SCHEME = "mdxback"
 private const val HOME_BASE = "https://browser.mackdex.invalid/home"
 /** The bundled Material You start page is served by [WebViewAssetLoader] from the app's assets, never from `file://`. */
-private const val MY_HOME_PREFIX = "https://appassets.androidplatform.net/assets/material-you/"
+private const val MY_HOME_PREFIX = StartPageAssets.PREFIX
 private fun isScriptLink(url: String) = url.startsWith("https://", true) && url.substringBefore('#').substringBefore('?').endsWith(".user.js", true)
 private fun isHomeUrl(url: String) = url.startsWith(HOME_BASE) || url.startsWith(MY_HOME_PREFIX)
+
+private fun refused(status: Int, reason: String) = WebResourceResponse("text/plain", "utf-8", status, reason, emptyMap(), ByteArrayInputStream(ByteArray(0)))
+
+/** What a blocked request gets: the list's stand-in body when a `$redirect` rule matched, else an empty 204. Same thread as `shouldBlock`. */
+internal fun blockedResponse(filter: RequestFilter, tabId: Int, url: String): WebResourceResponse {
+    val r = filter.replacementFor(tabId, url) ?: return refused(204, "Blocked")
+    return WebResourceResponse(r.mime, if (r.mime.startsWith("text/") || r.mime.contains("javascript") || r.mime.contains("json")) "utf-8" else null, 200, "OK",
+        mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-store"), ByteArrayInputStream(r.bytes))
+}
 
 internal class WebViewTab(
     override val id: Int,
@@ -64,7 +83,8 @@ internal class WebViewTab(
     private val mobileUa: String,
     private val filter: RequestFilter,
     private val bridges: List<PageBridge>,
-    private val earlyScripts: List<String> = emptyList(),
+    /** The developer tools' capture, installed only while they are open ([setRequestLogging]). */
+    private val devScripts: List<String> = emptyList(),
     private val ssl: SslExceptionStore = SslExceptionStore(),
     /** A pre-built, profile-bound WebView from the warm slot, or null. */
     warm: WebView? = null,
@@ -89,7 +109,30 @@ internal class WebViewTab(
     override var favicon: Bitmap? = null
         private set
     private var destroyed = false
-    private var errorUrl: String? = null
+    @Volatile private var errorUrl: String? = null
+    /** Secret of the warning page now shown; its links carry it. */
+    private var errorToken: String? = null
+    /** The address of the warning page is being asked for over the network again. */
+    @Volatile private var retrying = false
+    /** The navigation under way was started by the page, not by the app. */
+    private var pageChain = false
+    /** The tab whose page opened this one as a new window, and whether a tap did it. */
+    private var openedBy: WebViewTab? = null
+    private var openedByGesture = false
+    /** Where a load goes that arrives after this tab, an empty new window, has closed itself. */
+    private var loadsGoTo: WebViewTab? = null
+    /** A web page has started to load here. */
+    @Volatile private var committedPage = false
+    private val askGate = ExternalLinks.AskGate()
+    private val dialogs = DialogLimit()
+    private var jsDialog: android.app.AlertDialog? = null
+    // These are set by setup(), so they must be declared before the init block: a later initialiser would overwrite them.
+    private var captureHandlers: List<androidx.webkit.ScriptHandler> = emptyList()
+    private var fingerprintHandler: androidx.webkit.ScriptHandler? = null
+    private var fingerprintText = ""
+    private var dataSaverScript: androidx.webkit.ScriptHandler? = null
+    private var sentDesktop: Boolean? = null
+    private val scriptletKey = WarningLinks.newToken()
     private var issue: SecurityIssue? = null
     private var downgradeOffer: String? = null
     /** The https address of the last host typed without a scheme. */
@@ -112,12 +155,14 @@ internal class WebViewTab(
     override val isErrorPage: Boolean get() = errorUrl != null
     override val securityIssue: SecurityIssue? get() = issue
     override fun proceedAnyway() {
+        pageChain = false
         val i = issue ?: return
         if (i.kind != SslKind.CERT) return // a blocked protocol cannot be bypassed over HTTPS
         ssl.allow(i.host)
         webView.loadUrl(i.failingUrl)
     }
     override fun tryHttp() {
+        pageChain = false
         val u = issue?.httpUrl ?: return
         downgradeOffer = null
         httpsOnly.allowOnce(u)
@@ -167,7 +212,19 @@ internal class WebViewTab(
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     /** The network log costs a callback per request, so the engine only reports while developer tools are open. */
     @Volatile private var logRequests = false
-    override fun setRequestLogging(on: Boolean) { logRequests = on }
+    override fun setRequestLogging(on: Boolean) { logRequests = on; applyCapture() }
+
+    /** Keeps the developer tools' document-start capture in step with [logRequests]: no page carries it while the tools are closed. */
+    private fun applyCapture() {
+        if (destroyed || isSleeping || !docStart) return
+        if (logRequests) {
+            if (captureHandlers.isEmpty()) captureHandlers = devScripts.map { WebViewCompat.addDocumentStartJavaScript(webView, DevCapture.guarded(it), setOf("*")) }
+        } else if (captureHandlers.isNotEmpty()) {
+            captureHandlers.forEach { it.remove() }
+            captureHandlers = emptyList()
+            webView.evaluateJavascript("window.__mdx&&window.__mdx.net&&(window.__mdx.net.length=0)", null) // what it had kept goes too
+        }
+    }
 
     override fun certificate(): io.github.mackweb.browser.engine.CertInfo? {
         if (isSleeping) return null
@@ -240,33 +297,40 @@ internal class WebViewTab(
             WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.MeetSpeechShim.JS, io.github.mackweb.browser.engine.MeetSpeechShim.ORIGIN_RULES) // Meet only: no Web Speech API, so no on-device speech Mojo kill
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) earlyScripts.forEach { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
+        captureHandlers = emptyList(); applyCapture()
         installScriptlets()
         fingerprintHandler = null; fingerprintText = "" // a new WebView has no script
+        dataSaverScript = null
         applyFingerprint()
         scriptHandlers = emptyList(); installUserScripts() // a new WebView has none of the old handlers
         bridges.forEach { installBridge(it) }
         applyDataSaver(dataSaver())
     }
 
-    /** Last scriptlet text handed to a page, kept for the CSP fallback below. */
-    @Volatile private var lastScriptlets: String = ""
+    /** Last scriptlet text handed to a page and the address it was for, kept for the CSP fallback below. */
+    @Volatile private var lastScriptlets: Pair<String, String>? = null
     private val docStart get() = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
 
-    /** The page-side handle to [filter]'s scriptlets. Read-only: it returns public filter-list scripts for a URL and changes nothing. */
+    /**
+     * The page-side handle to [filter]'s scriptlets. `addJavascriptInterface` shows it to every frame, so it answers only to a caller
+     * with [scriptletKey]. Only the bootstrap below has it: it is written into that script's own closure and used before any page
+     * script runs, and in the main frame only, so no page can name an address of its choosing.
+     */
     private inner class ScriptletBridge {
-        @android.webkit.JavascriptInterface fun s(u: String?): String {
+        @android.webkit.JavascriptInterface fun s(key: String?, u: String?): String {
             val url = u.orEmpty()
-            if (url.length > 2048 || destroyed) return ""
+            if (key != scriptletKey || url.length > 2048 || destroyed) return ""
             val code = try { filter.scriptletsFor(url) } catch (_: Throwable) { "" }
-            lastScriptlets = code
+            lastScriptlets = url to code
             return code
         }
         /** The page's CSP refused eval: run the same script through the embedder instead (a little later, but still ahead of deferred scripts). */
-        @android.webkit.JavascriptInterface fun f() {
-            val c = lastScriptlets
-            if (c.isNotEmpty()) Log.i("MdxShields", "scriptlet eval refused by the page's CSP; running through the embedder (${c.length} chars)")
-            if (c.isNotEmpty() && !destroyed) webView.post { if (!destroyed) webView.evaluateJavascript(c, null) }
+        @android.webkit.JavascriptInterface fun f(key: String?) {
+            if (key != scriptletKey || destroyed) return
+            val (url, c) = lastScriptlets ?: return
+            if (c.isEmpty()) return
+            Log.i("MdxShields", "scriptlet eval refused by the page's CSP; running through the embedder (${c.length} chars)")
+            webView.post { if (!destroyed && !isSleeping) webView.evaluateJavascript(PageGuard.forPage(url, c), null) }
         }
     }
 
@@ -276,12 +340,10 @@ internal class WebViewTab(
      * this page's URL and runs it in the main frame. WebViews without DOCUMENT_START_SCRIPT get the same script from onPageStarted instead.
      */
     private fun installScriptlets() {
+        if (!docStart) return
         webView.addJavascriptInterface(ScriptletBridge(), "__mdxsh")
-        if (docStart) WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP, setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
+        WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP.replace("KEY", scriptletKey), setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
     }
-
-    private var fingerprintHandler: androidx.webkit.ScriptHandler? = null
-    private var fingerprintText = ""
 
     /** Keeps the fingerprinting-protection script of this tab in step with the switches, for the documents that load from now on. */
     private fun applyFingerprint() {
@@ -305,8 +367,6 @@ internal class WebViewTab(
         scriptHandlers = sources.map { WebViewCompat.addDocumentStartJavaScript(webView, it, setOf("*")) }
     }
 
-    private var dataSaverScript: androidx.webkit.ScriptHandler? = null
-
     /** Installs (or removes) the Data Saver document-start script for pages this tab loads next. */
     fun applyDataSaver(on: Boolean) {
         if (isSleeping || destroyed) return
@@ -323,8 +383,10 @@ internal class WebViewTab(
         val o = io.github.mackweb.browser.engine.Preconnect.originOf(origin) ?: return
         if (!isHomeUrl(currentUrl) && currentUrl != UrlPolicy.BLANK) return
         if (!gate.allow(o, android.os.SystemClock.uptimeMillis())) return
-        Log.i("MdxPerf", "preconnect $o")
-        webView.evaluateJavascript(io.github.mackweb.browser.engine.Preconnect.script(o), null)
+        val perf = "MdxPerf"
+        if (Log.isLoggable(perf, Log.DEBUG)) Log.d(perf, "preconnect $o") // which tile was touched is browsing data: never logged by default
+        // The page may have changed by the time this runs: still only into a Start Page.
+        webView.evaluateJavascript("if(location.protocol==='about:'||location.hostname==='${StartPageAssets.HOST}'||location.hostname==='browser.mackdex.invalid'){\n${io.github.mackweb.browser.engine.Preconnect.script(o)}\n}", null)
     }
 
     private fun installBridge(b: PageBridge) {
@@ -358,8 +420,22 @@ internal class WebViewTab(
     /** `Sec-GPC` for a load Mack starts itself: left out when the profile already adds it to every request, so it is never sent twice. */
     private fun gpcHeader(): Map<String, String> = if (profileAddsGpc) emptyMap() else mapOf("Sec-GPC" to "1")
 
+    override val usedRecently: Boolean get() = askGate.touchedRecently(android.os.SystemClock.uptimeMillis())
+
     override fun loadUrl(url: String) {
-        if (!UrlPolicy.isNavigable(url)) return
+        // Opened by the user or the chrome (address bar, bookmark, a link from another app): if it redirects to an app, it may ask.
+        askGate.touched(android.os.SystemClock.uptimeMillis())
+        openedBy = null
+        load(url)
+    }
+
+    /** [loadUrl] for the engine's own re-loads: a page's navigation loaded again is not something the user just did. */
+    private fun load(url: String) {
+        if (destroyed) { loadsGoTo?.takeIf { !it.destroyed }?.let { it.listener.onCreateTab(it)?.loadUrl(url) }; return }
+        if (!UrlPolicy.isNavigable(url) || StartPageAssets.isAssetHost(url)) return // the Start Page is opened by loadHomePage only
+        if (url == UrlPolicy.BLANK && webView.url != null) return // the Start Page marker (an empty address) never wipes a page
+        pageChain = false
+        noteRetry(url)
         val target = upgrade(filter.rewriteNavigation(io.github.mackweb.browser.engine.MeetingSites.unwrap(url)))
         applyUserAgentFor(target)
         applyFingerprint()
@@ -430,10 +506,17 @@ internal class WebViewTab(
         webView.setOnTouchListener { _, ev ->
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
                 lastTouchX = ev.x; lastTouchY = ev.y
+                askGate.touched(android.os.SystemClock.uptimeMillis())
                 // A mouse right-click: let the WebView see the press first so its hit test is current, then ask.
                 // On a map page the right-click belongs to the page: Google Maps drops its own pin and shows its own coordinate menu.
                 if (ev.buttonState and MotionEvent.BUTTON_SECONDARY != 0 && !passThroughContext()) { val x = ev.x; val y = ev.y; webView.postDelayed({ requestContext(x, y, mouse = true) }, 40) }
             }
+            false
+        }
+        // Following a link from the keyboard counts like a touch.
+        webView.setOnKeyListener { _, code, ev ->
+            if (ev.action == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_SPACE))
+                askGate.touched(android.os.SystemClock.uptimeMillis())
             false
         }
         // A press-and-hold on a link or image opens the menu; on plain text the system keeps its selection handles.
@@ -489,14 +572,16 @@ internal class WebViewTab(
         cm.flush()
     }
 
-    override fun runScript(js: String) { if (!destroyed && !isSleeping) webView.evaluateJavascript(js, null) }
+    // The script was chosen for the address the tab showed when asked: if the page has moved to another host it does nothing.
+    override fun runScript(js: String) { if (!destroyed && !isSleeping) webView.evaluateJavascript(PageGuard.forPage(currentUrl, js), null) }
 
     override fun evaluate(js: String, result: (String?) -> Unit) { if (destroyed || isSleeping) result(null) else webView.evaluateJavascript(js) { result(it) } }
 
     private val assetLoader by lazy { WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(webView.context)).build() }
 
     override fun loadHomePage(html: String) {
-        errorUrl = null
+        openedBy = null
+        errorUrl = null; retrying = false; pageChain = false
         if (html == io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU) webView.loadUrl(io.github.mackweb.browser.engine.HomePageTarget.MATERIAL_YOU_URL)
         else webView.loadDataWithBaseURL(HOME_BASE, html, "text/html", "utf-8", HOME_BASE)
         currentUrl = UrlPolicy.BLANK
@@ -511,30 +596,34 @@ internal class WebViewTab(
         return https
     }
 
-    /** The address a warning-page link names, only while that warning is still the page shown and it is the address that was offered. */
+    /** The address a warning-page link names, only for a link of the warning now shown, and only when it is the address that was offered. */
     private fun offered(link: String, scheme: String): String? {
-        val wanted = try { java.net.URLDecoder.decode(link.substring(scheme.length + 1), "UTF-8") } catch (_: Exception) { return null }
+        val payload = WarningLinks.payload(link, scheme, errorToken) ?: return null
+        val wanted = try { java.net.URLDecoder.decode(payload, "UTF-8") } catch (_: Exception) { return null }
         return wanted.takeIf { errorUrl != null && it == downgradeOffer && UrlPolicy.isNavigable(it) }
     }
 
     private fun openDowngrade(link: String) {
         val wanted = offered(link, DOWNGRADE_SCHEME) ?: return
-        downgradeOffer = null; httpsOnly.allowOnce(wanted); webView.loadUrl(wanted)
+        downgradeOffer = null; httpsOnly.allowOnce(wanted); pageChain = false; webView.loadUrl(wanted)
     }
 
     private fun allowAlways(link: String) {
         val wanted = offered(link, ALWAYS_SCHEME) ?: return
         val host = UrlPolicy.webHostOf(wanted)?.lowercase() ?: return
         if (isPrivate) return
-        downgradeOffer = null; listener.onAllowHttpAlways(this, host); httpsOnly.allowOnce(wanted); webView.loadUrl(wanted)
+        downgradeOffer = null; listener.onAllowHttpAlways(this, host); httpsOnly.allowOnce(wanted); pageChain = false; webView.loadUrl(wanted)
     }
 
     /** "Go back" on a warning page; a tab with nowhere to go back to is closed. */
-    private fun leaveWarning() {
-        if (errorUrl == null) return
+    private fun leaveWarning(link: String) {
+        if (errorUrl == null || WarningLinks.payload(link, BACK_SCHEME, errorToken) == null) return
         downgradeOffer = null
         if (backSteps() > 0) goBack() else view.post { listener.onCloseRequested(this) }
     }
+
+    /** Asking for the warning page's own address again ("Try again"): if it loads, it is an ordinary page once more. */
+    private fun noteRetry(url: String) { errorUrl?.let { if (HttpsOnly.sameDocument(url, it)) retrying = true } }
 
     /** A site that answers HTTPS by sending the browser back to HTTP would be upgraded again for ever: stop and ask. */
     private fun showRedirectLoop(httpUrl: String) {
@@ -550,15 +639,20 @@ internal class WebViewTab(
         crashedUrl = url
         downgradeOffer = null
         errorUrl = url
-        webView.loadDataWithBaseURL(null, io.github.mackweb.browser.engine.CrashRecovery.html(url), "text/html", "utf-8", url)
+        retrying = false
+        val token = WarningLinks.newToken().also { errorToken = it }
+        val scheme = io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME
+        val html = io.github.mackweb.browser.engine.CrashRecovery.html(url).replace("href=\"$scheme:", "href=\"${WarningLinks.href(scheme, token)}")
+        webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", url)
         currentUrl = url; currentTitle = io.github.mackweb.browser.engine.CrashRecovery.HEADING
         listener.onUrlChanged(this, url); listener.onTitleChanged(this, currentTitle)
     }
 
     /** "Open in another app" on the crash page: only for the very URL that crashed, through a chooser that leaves this browser out. */
     private fun openExternal(link: String) {
-        val wanted = try { java.net.URLDecoder.decode(link.substring(io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME.length + 1), "UTF-8") } catch (_: Exception) { return }
-        if (wanted != crashedUrl || !io.github.mackweb.browser.engine.CrashRecovery.offersExternal(wanted)) return
+        val payload = WarningLinks.payload(link, io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME, errorToken) ?: return
+        val wanted = try { java.net.URLDecoder.decode(payload, "UTF-8") } catch (_: Exception) { return }
+        if (errorUrl == null || wanted != crashedUrl || !io.github.mackweb.browser.engine.CrashRecovery.offersExternal(wanted)) return
         try {
             val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(wanted)).addCategory(android.content.Intent.CATEGORY_BROWSABLE)
             val chooser = android.content.Intent.createChooser(view, "Open with")
@@ -569,6 +663,7 @@ internal class WebViewTab(
     }
 
     override fun goBack() {
+        pageChain = false
         val s = backSteps()
         applyFingerprint()
         if (s > 0) { historyUrl(-s)?.let { applyUserAgentFor(it) }; if (s == 1) webView.goBack() else webView.goBackOrForward(-s) }
@@ -578,11 +673,12 @@ internal class WebViewTab(
     private fun historyUrl(steps: Int): String? = try { webView.copyBackForwardList().let { l -> l.getItemAtIndex(l.currentIndex + steps)?.url } } catch (_: Exception) { null }
 
     override fun goForward() {
+        pageChain = false
         applyFingerprint()
         if (webView.canGoForward()) { historyUrl(1)?.let { applyUserAgentFor(it) }; webView.goForward() }
         view.post { updateNav(); listener.onNavigationStateChanged(this) }
     }
-    override fun reload() { applyUserAgentFor(currentUrl); applyFingerprint(); webView.reload() }
+    override fun reload() { pageChain = false; applyUserAgentFor(currentUrl); applyFingerprint(); webView.reload() }
     override fun stop() = webView.stopLoading()
 
     override fun setDesktopMode(enabled: Boolean) {
@@ -590,8 +686,6 @@ internal class WebViewTab(
         desktopMode = enabled
         applyUserAgentFor(currentUrl)
     }
-
-    private var sentDesktop: Boolean? = null
 
     /** The tab's own choice, except that a meeting site is asked for as a desktop site even in the phone layout. True when the user agent changed. */
     private fun wantsDesktop(url: String) = !io.github.mackweb.browser.engine.SafeHosts.needsDeviceIdentity(UrlPolicy.hostOf(url)) &&
@@ -631,7 +725,7 @@ internal class WebViewTab(
     override fun onPause() { if (!isSleeping && !keptRunning) webView.onPause() }
     override fun onResume() { if (!isSleeping) webView.onResume() }
 
-    fun clearCache() { if (!destroyed) webView.clearCache(true) }
+    fun clearCache() { if (!destroyed && !isSleeping) webView.clearCache(true) }
 
     override var isSleeping: Boolean = false
         private set
@@ -641,6 +735,7 @@ internal class WebViewTab(
     override fun sleep() {
         if (destroyed || isSleeping || sharing) return // sleeping would end a call or a share
         val b = Bundle(); webView.saveState(b); sleepState = b
+        jsDialog?.dismiss()
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading(); webView.webChromeClient = null; webView.destroy()
         isSleeping = true
@@ -668,6 +763,7 @@ internal class WebViewTab(
         if (destroyed) return
         destroyed = true
         userScripts?.close()
+        jsDialog?.dismiss()
         if (isSleeping) return
         if (isPrivate) { webView.clearCache(true); webView.clearHistory(); webView.clearFormData() }
         (webView.parent as? ViewGroup)?.removeView(webView)
@@ -686,38 +782,106 @@ internal class WebViewTab(
         val fromUpgrade = failingUrl != null && failingUrl.startsWith("https://", true) && io.github.mackweb.browser.engine.HttpsOnly.sameAddress(failingUrl, lastUpgradeTo)
         downgradeOffer = if (!mayOffer) null else if (fromUpgrade) lastUpgradeFrom else offerHttp
         var offer = ""
+        val token = WarningLinks.newToken().also { errorToken = it }
         downgradeOffer?.let { http ->
             val link = esc(java.net.URLEncoder.encode(http, "UTF-8"))
-            offer = """<p><a href="$BACK_SCHEME:">Go back</a></p><p><a href="$DOWNGRADE_SCHEME:$link">Continue once (not secure)</a></p>"""
-            if (!isPrivate) UrlPolicy.webHostOf(http)?.let { offer += """<p><a href="$ALWAYS_SCHEME:$link">Always allow HTTP on ${esc(it.lowercase())} (not secure)</a></p>""" }
+            offer = """<p><a href="${WarningLinks.href(BACK_SCHEME, token)}">Go back</a></p><p><a href="${WarningLinks.href(DOWNGRADE_SCHEME, token, link)}">Continue once (not secure)</a></p>"""
+            if (!isPrivate) UrlPolicy.webHostOf(http)?.let { offer += """<p><a href="${WarningLinks.href(ALWAYS_SCHEME, token, link)}">Always allow HTTP on ${esc(it.lowercase())} (not secure)</a></p>""" }
         }
         val retry = if (failingUrl != null && UrlPolicy.isNavigable(failingUrl)) """<p><a href="${esc(failingUrl)}">Try again</a></p>""" else ""
         val html = """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>${esc(heading)}</title><body style="font-family:sans-serif;margin:12vh 8vw;color:#1f2430;background:#f6f7fb">
             <h2>${esc(heading)}</h2><p>${esc(detail)}</p>$retry$offer<p style="color:#666;word-break:break-all">${esc(failingUrl ?: "")}</p></body>"""
         errorUrl = failingUrl
+        retrying = false
         webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", failingUrl)
         if (failingUrl != null) { currentUrl = failingUrl; currentTitle = heading; listener.onUrlChanged(this, failingUrl); listener.onTitleChanged(this, heading) }
+    }
+
+    /**
+     * Loads [target], rewritten (https, tracking parameters), in place of a navigation that was stopped. When the page itself started it and it
+     * goes to another origin, the page is asked to go there, so it stays the initiator: a loadUrl is sent like a typed address, with
+     * SameSite=Strict cookies. Where that cannot be done it is loaded the ordinary way.
+     */
+    private fun reissue(target: String, fromPage: Boolean) {
+        if (destroyed || isSleeping) return
+        val from = webView.url
+        val rewritten = filter.rewriteNavigation(io.github.mackweb.browser.engine.MeetingSites.unwrap(target))
+        val next = httpsOnly.upgrade(rewritten, alwaysHttp)
+        if (!fromPage || errorUrl != null || from == null || !PageGuard.reissueInPage(from, next) || !UrlPolicy.isNavigable(next) || (!uaOverridden && wantsDesktop(next) != sentDesktop)) {
+            load(target); return
+        }
+        upgrade(rewritten) // tells the chrome about an https upgrade
+        applyFingerprint()
+        webView.evaluateJavascript("(function(){try{location.assign(${org.json.JSONObject.quote(next)});return 1}catch(e){return 0}})()") { if (it != "1") load(target) }
+    }
+
+    /**
+     * A new window whose only address is one for another app (`target=_blank` on a mail link) would stay as an empty tab: it asks
+     * the question, under the opener's address, and closes itself.
+     */
+    private fun closeEmptyWindow(opener: WebViewTab, link: ExternalLinks.Link, gesture: Boolean, redirect: Boolean) {
+        openedBy = null
+        loadsGoTo = opener
+        val ask = opener.askGate.mayAsk(true, gesture, redirect, android.os.SystemClock.uptimeMillis())
+        opener.view.post {
+            if (destroyed) return@post
+            if (ask) { currentUrl = opener.currentUrl; listener.onExternalLink(this, link); currentUrl = UrlPolicy.BLANK }
+            listener.onCloseRequested(this)
+        }
+    }
+
+    /** `alert()`, `confirm()` and `prompt()`: the system's own dialog at first, then one that can also stop the page's dialogs. */
+    private fun pageDialog(url: String?, message: String?, result: JsResult, cancellable: Boolean, default: String?): Boolean {
+        when (dialogs.next()) {
+            DialogLimit.Action.SYSTEM -> return false
+            DialogLimit.Action.SUPPRESS -> { result.cancel(); return true }
+            DialogLimit.Action.OFFER_STOP -> {}
+        }
+        val input = default?.let { d -> android.widget.EditText(webView.context).apply { setText(d) } }
+        var answered = false
+        fun answer(ok: Boolean) {
+            if (answered) return
+            answered = true
+            if (!ok) result.cancel() else if (input != null && result is JsPromptResult) result.confirm(input.text.toString()) else result.confirm()
+        }
+        val builder = android.app.AlertDialog.Builder(webView.context)
+            .setTitle("${UrlPolicy.hostOf(url).ifEmpty { "This page" }} says")
+            .setMessage(message.orEmpty().take(4000))
+            .setPositiveButton(android.R.string.ok) { _, _ -> answer(true) }
+            .setNeutralButton("Stop dialogs from this page") { _, _ -> dialogs.stop(); answer(false) }
+            .setOnDismissListener { answer(false); jsDialog = null }
+        if (input != null) builder.setView(input)
+        if (cancellable) builder.setNegativeButton(android.R.string.cancel) { _, _ -> answer(false) }
+        try { jsDialog = builder.show() } catch (_: Exception) { answer(false) }
+        return true
     }
 
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val target = request.url.toString()
-            // "Try HTTP" exists only as a link the user taps on Mack's own error page: never from a frame, a script or a redirect.
+            // The warning pages' own links: only a tap, in the main frame, on the page now shown (they carry its token).
             if (target.startsWith("$DOWNGRADE_SCHEME:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) openDowngrade(target); return true }
             if (target.startsWith("$ALWAYS_SCHEME:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) allowAlways(target); return true }
-            if (target.startsWith("$BACK_SCHEME:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) leaveWarning(); return true }
-            if (target.startsWith("${io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME}:", true)) { openExternal(target); return true }
+            if (target.startsWith("$BACK_SCHEME:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) leaveWarning(target); return true }
+            if (target.startsWith("${io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME}:", true)) { if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) openExternal(target); return true }
             if (!UrlPolicy.isNavigable(target)) {
                 // Not a web address. file:, javascript:, content: ... are refused outright. A link another app handles (tel:, upi:, intent: ...)
                 // is offered to the user, who must say yes before anything leaves the browser; frames and scripts cannot raise the question.
-                if (io.github.mackweb.browser.engine.ExternalLinks.mayAsk(request.isForMainFrame, request.hasGesture(), request.isRedirect))
-                    io.github.mackweb.browser.engine.ExternalLinks.parse(target)?.let { link -> view.post { listener.onExternalLink(this@WebViewTab, link) } }
+                val link = ExternalLinks.parse(target) ?: return true
+                if (!request.isForMainFrame) return true
+                val opener = openedBy
+                if (opener != null && !committedPage) closeEmptyWindow(opener, link, request.hasGesture() || openedByGesture, request.isRedirect)
+                else if (ExternalLinks.mayAsk(request.isForMainFrame, request.hasGesture(), request.isRedirect) && askGate.mayAsk(true, request.hasGesture(), request.isRedirect, android.os.SystemClock.uptimeMillis())) view.post { listener.onExternalLink(this@WebViewTab, link) }
                 return true
             }
+            // The Start Page and the app's own files are the browser's to open, never a web page's.
+            if (request.isForMainFrame && StartPageAssets.isAssetHost(target) && view.url?.startsWith(MY_HOME_PREFIX) != true) return true
             // Installing from a link: only a tap on it, and never from a private tab (the script and its address would be kept).
             if (request.isForMainFrame && request.hasGesture() && !request.isRedirect && !isPrivate && isScriptLink(target) && listener.onUserscriptLink(this@WebViewTab, target)) return true
             if (request.isForMainFrame) {
+                if (!request.isRedirect) pageChain = true
+                noteRetry(target)
                 applyFingerprint()
                 authPage = target // a redirect does not pass through shouldInterceptRequest
                 val rewritten = filter.rewriteNavigation(target)
@@ -725,17 +889,18 @@ internal class WebViewTab(
                 if (clean != rewritten && (request.isRedirect || !request.hasGesture()) && httpsOnly.isRedirectLoop(rewritten, android.os.SystemClock.uptimeMillis())) {
                     view.stopLoading(); view.post { if (!destroyed) showRedirectLoop(rewritten) }; return true
                 }
-                if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { view.post { loadUrl(target) }; return true }
+                if (clean != target || io.github.mackweb.browser.engine.MeetingSites.unwrap(target) != target) { val fromPage = pageChain; view.post { reissue(target, fromPage) }; return true }
                 // Entering or leaving a meeting site from a link or redirect: switch the user agent first, then load it ourselves.
                 if (request.method == "GET") {
                     // Into or out of Google's sign-in: the load is stopped before the identity changes, so the engine does not
                     // itself ask again for the step that is under way (those addresses work once).
                     val ids = io.github.mackweb.browser.engine.SafeHosts
                     if (!uaOverridden && wantsDesktop(target) != sentDesktop && (ids.needsDeviceIdentity(UrlPolicy.hostOf(target)) || ids.needsDeviceIdentity(UrlPolicy.hostOf(currentUrl)))) view.stopLoading()
-                    if (applyUserAgentFor(target)) { view.post { loadUrl(target) }; return true }
+                    if (applyUserAgentFor(target)) { view.post { load(target) }; return true }
                 }
                 // Data Saver: a link the user tapped is re-issued with Save-Data (a WebView cannot add headers to a navigation it started itself).
-                if (request.hasGesture() && io.github.mackweb.browser.engine.DataSaver.shouldTag(dataSaver(), target, request.method, request.isRedirect, request.requestHeaders.orEmpty())) {
+                // Within one origin only: across sites a re-issued link would be sent as if it had been typed, SameSite=Strict cookies included.
+                if (request.hasGesture() && PageGuard.sameOrigin(currentUrl, target) && io.github.mackweb.browser.engine.DataSaver.shouldTag(dataSaver(), target, request.method, request.isRedirect, request.requestHeaders.orEmpty())) {
                     view.post { loadLinkTagged(target) }; return true
                 }
             }
@@ -743,27 +908,29 @@ internal class WebViewTab(
         }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            if (request.url.host == "appassets.androidplatform.net") return assetLoader.shouldInterceptRequest(request.url) // the bundled start page and nothing else
             val target = request.url.toString()
-            if (request.isForMainFrame) { authPage = target; auth.started() }
+            if (StartPageAssets.isAssetHost(target)) { // the bundled start page, for itself, and nothing else
+                val referer = request.requestHeaders.orEmpty().entries.firstOrNull { it.key.equals("Referer", true) }?.value
+                val emptyWindow = openedBy != null && !committedPage
+                if (emptyWindow || !StartPageAssets.mayServe(target, request.isForMainFrame, request.method.orEmpty(), referer, loadingUrl)) return refused(404, "Not found")
+                if (request.isForMainFrame) loadingUrl = null // no web page any more: nothing left over from it judges what the Start Page asks for
+                return assetLoader.shouldInterceptRequest(request.url) ?: refused(404, "Not found")
+            }
+            if (request.isForMainFrame) { authPage = target; auth.started(); noteRetry(target) }
             // The page a sub-resource belongs to is the main-frame request that began this load: currentUrl only moves once the page commits,
             // so the first requests of a new tab (about:blank) or of a navigation would otherwise be judged against the wrong page and let through.
             if (request.isForMainFrame && request.method == "GET") loadingUrl = target
             if (request.isForMainFrame && request.method == "GET" && target.startsWith("https://", true)) {
                 ssl.revokedIssue(SslPolicy.hostOf(target))?.let { found ->
                     view.post { if (!destroyed) { issue = found; showErrorPage(target, "Your connection is not private", "${found.reason} (${found.code}) Attackers on this network could read or change data sent to ${found.host}. Tap the warning icon next to the search-engine icon in the address bar for options."); listener.onLoadError(this@WebViewTab, target, LoadError.TLS) } }
-                    return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                    return refused(204, "Blocked")
                 }
             }
             val block = filter.shouldBlock(id, target, if (request.isForMainFrame) currentUrl else (loadingUrl ?: currentUrl), request.isForMainFrame)
             if (logRequests) listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), target, kindOf(request), block, if (block) 204 else 0)
             if (!block) return null
-            // A $redirect rule matched: answer with its stand-in (an empty script, a 1x1 GIF ...) so the page keeps working instead of seeing a failed load.
-            filter.replacementFor(id, target)?.let { r ->
-                return WebResourceResponse(r.mime, if (r.mime.startsWith("text/") || r.mime.contains("javascript") || r.mime.contains("json")) "utf-8" else null, 200, "OK",
-                    mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-store"), ByteArrayInputStream(r.bytes))
-            }
-            return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            // A $redirect rule matched: answered with its stand-in (an empty script, a 1x1 GIF ...) so the page keeps working instead of seeing a failed load.
+            return blockedResponse(filter, id, target)
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -771,6 +938,10 @@ internal class WebViewTab(
             // A sign-in form was probably just submitted: tell the autofill service so it can offer to save the credentials.
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
+            if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
+                committedPage = true
+                dialogs.onPage(UrlPolicy.hostOf(url))
+            }
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
             applyFingerprint()
             if (!docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) filter.scriptletsFor(url).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) } // older WebViews: as early as onPageStarted allows
@@ -783,6 +954,7 @@ internal class WebViewTab(
 
         override fun onPageFinished(view: WebView, url: String?) {
             progress = 100
+            pageChain = false
             // A reload keeps the title, so onReceivedTitle stays quiet after onPageStarted cleared it. Untitled pages report their address.
             if (currentTitle.isEmpty() && url != null && !isHomeUrl(url)) view.title?.takeIf { it.isNotEmpty() && !url.endsWith(it) }?.let { currentTitle = it; listener.onTitleChanged(this@WebViewTab, it) }
             listener.onProgressChanged(this@WebViewTab, 100)
@@ -816,6 +988,8 @@ internal class WebViewTab(
                 return
             }
             handler.cancel() // never automatic: only the user's explicit "Proceed anyway" adds the host
+            // A picture or script with a bad certificate is only left out; the page it is on stays. Only the page's own request replaces it.
+            if (listOf(authPage, loadingUrl, view.url).none { HttpsOnly.sameDocument(error.url, it) }) return
             issue = found
             showErrorPage(error.url, "Your connection is not private",
                 "${found.reason} (${found.code}) Attackers on this network could read or change data sent to ${found.host}. Tap the warning icon next to the search-engine icon in the address bar for options.")
@@ -849,9 +1023,9 @@ internal class WebViewTab(
 
         private fun updateUrl(url: String) {
             if (url.startsWith("data:")) return // error pages are data loads; keep showing the failing address
-            if (isHomeUrl(url)) { if (currentUrl != UrlPolicy.BLANK) { currentUrl = UrlPolicy.BLANK; listener.onUrlChanged(this@WebViewTab, currentUrl) }; return }
+            if (isHomeUrl(url)) { errorUrl = null; retrying = false; if (currentUrl != UrlPolicy.BLANK) { currentUrl = UrlPolicy.BLANK; listener.onUrlChanged(this@WebViewTab, currentUrl) }; return }
             if (url == UrlPolicy.BLANK && errorUrl != null) return
-            if (url != errorUrl) errorUrl = null
+            if (url != errorUrl || retrying) { errorUrl = null; retrying = false }
             issue?.let { if (SslPolicy.hostOf(url) != it.host || (it.failingUrl.startsWith("https", true) && !url.startsWith("https", true))) issue = null }
             if (url == currentUrl) return
             currentUrl = url
@@ -885,12 +1059,26 @@ internal class WebViewTab(
         override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
             if (!isUserGesture && !popupsAllowed) { listener.onPopupBlocked(this@WebViewTab); return false }
             val target = listener.onCreateTab(this@WebViewTab) as? WebViewTab ?: return false
+            target.openedBy = this@WebViewTab
+            target.openedByGesture = isUserGesture
+            // A window the user's own tap opened counts as touched: a download link that opens one is still the user's download.
+            if (isUserGesture) target.askGate.touched(android.os.SystemClock.uptimeMillis())
             (resultMsg.obj as WebView.WebViewTransport).webView = target.webView
             resultMsg.sendToTarget()
             return true
         }
 
         override fun onCloseWindow(window: WebView) = listener.onCloseRequested(this@WebViewTab)
+
+        override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult): Boolean = pageDialog(url, message, result, cancellable = false, default = null)
+        override fun onJsConfirm(view: WebView, url: String?, message: String?, result: JsResult): Boolean = pageDialog(url, message, result, cancellable = true, default = null)
+        override fun onJsPrompt(view: WebView, url: String?, message: String?, defaultValue: String?, result: JsPromptResult): Boolean =
+            pageDialog(url, message, result, cancellable = true, default = defaultValue.orEmpty())
+        override fun onJsBeforeUnload(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
+            if (!dialogs.stopped) return false
+            result.confirm()
+            return true
+        }
 
         override fun onPermissionRequest(request: PermissionRequest) {
             val origin = request.origin.toString().trimEnd('/')
@@ -943,8 +1131,8 @@ internal class WebViewTab(
  */
 private const val GEO_JS = "try{var g=navigator.geolocation;if(g){var gc=g.getCurrentPosition.bind(g),wp=g.watchPosition.bind(g);var fix=function(o){o=Object.assign({},o||{});o.enableHighAccuracy=true;if(o.maximumAge===undefined)o.maximumAge=0;if(!o.timeout)o.timeout=30000;return o};Object.defineProperty(g,'getCurrentPosition',{value:function(s,e,o){return gc(s,e,fix(o))},writable:true,configurable:true});Object.defineProperty(g,'watchPosition',{value:function(s,e,o){return wp(s,e,fix(o))},writable:true,configurable:true})}}catch(e){}"
 private const val HTTP_RISK = "Over HTTP, others on the network can read or change what you see and send."
-/** Document-start bootstrap for scriptlets (main frame only). The page-side object is read-only and returns public filter-list scripts. */
-private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.__mdxsh;if(!b)return;var c=b.s(location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f()}catch(_){}}}catch(e){}})();"
+/** Document-start bootstrap for scriptlets (main frame only). `KEY` is replaced by the tab's secret for [WebViewTab]'s bridge. */
+private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.__mdxsh;if(!b)return;var c=b.s('KEY',location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f('KEY')}catch(_){}}}catch(e){}})();"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"
 
 /** Remembers the `download` attribute of the last anchor that was clicked (by the user or by script) so a blob: or data: download keeps its file name. */

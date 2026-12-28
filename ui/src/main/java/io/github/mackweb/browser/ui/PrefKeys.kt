@@ -93,7 +93,7 @@ internal object PrefKeys {
     const val PRIVATE_LOCK_BOOT = "private_lock_boot"
     /** Name of the page bridge the Meetings home page talks through. */
     /** "Clear when Mack closes": both end in the profile's suffix. */
-    const val CLOSE_CLEARS_HISTORY = "close_clears_history"; const val CLOSE_CLEARS_TABS = "close_clears_tabs"
+    const val CLOSE_CLEARS_HISTORY = "close_clears_history"; const val CLOSE_CLEARS_TABS = "close_clears_tabs"; const val CLOSE_CLEARS_COOKIES = "close_clears_cookies"
     const val CLOSE_KEEP_ONCE = "close_keep_once"
     const val HOME_BRIDGE = "mackdexHome"
 }

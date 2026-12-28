@@ -39,7 +39,12 @@ class SponsorBlockController private constructor(context: Context) {
         if (hit != null) { tab.runScript(SponsorBlock.deliver(id, hit)); return }
         if (!synchronized(cache) { asked.add(key) }) return
         io.execute {
-            val segs = try { fetch(id, cats) } catch (_: Exception) { synchronized(cache) { asked.remove(key) }; return@execute }
+            // The reply comes from someone else's server: nothing it sends may end the process. An Error keeps the key in `asked`,
+            // so the same reply is not fetched again; an ordinary failure (network, HTTP) is retried later.
+            val segs = try { fetch(id, cats) }
+            catch (_: Exception) { synchronized(cache) { asked.remove(key) }; return@execute }
+            catch (_: OutOfMemoryError) { return@execute }
+            catch (_: StackOverflowError) { return@execute }
             synchronized(cache) { cache[key] = segs }
             main.post { if (enabled) tab.runScript(SponsorBlock.deliver(id, segs)) }
         }
@@ -51,7 +56,7 @@ class SponsorBlockController private constructor(context: Context) {
         c.setRequestProperty("User-Agent", "MackWebBrowser-SponsorBlock")
         try {
             return when (c.responseCode) {
-                200 -> SponsorBlock.segmentsFor(id, cats, c.inputStream.bufferedReader().use { it.readText() })
+                200 -> c.inputStream.use(SponsorBlock::readReply)?.let { SponsorBlock.segmentsFor(id, cats, it) } ?: emptyList() // too large: ignored
                 404 -> emptyList() // no segments for any video with this prefix
                 else -> throw java.io.IOException("HTTP ${c.responseCode}")
             }

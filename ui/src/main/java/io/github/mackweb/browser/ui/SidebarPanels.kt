@@ -235,9 +235,16 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
     private fun dp(v: Int) = k.dp(v)
     private val store get() = env.store()
 
+    init { downloads.watchTabs(env.model) }   // which tab is in front decides whether private downloads are listed
+
     override fun render(body: LinearLayout, query: String) {
         val list = downloads.rows().filter { k.matches(query, it.d.name, it.d.url) }
-        if (list.isEmpty()) { k.emptyState(body, "download", if (query.isEmpty()) "No downloads yet" else "No matches", if (query.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches that search."); return }
+        if (list.isEmpty()) {
+            k.emptyState(body, "download", if (query.isEmpty()) "No downloads yet" else "No matches", if (query.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches that search.")
+            lastSig = signature(downloads.rows()); env.ui.removeCallbacks(tick)
+            if (downloads.hasPrivate()) env.ui.postDelayed(tick, 500)
+            return
+        }
         var active = false
         views.clear(); segBars.clear(); chips.clear(); lastSig = signature(downloads.rows())
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
@@ -249,7 +256,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         list.forEachIndexed { i, r -> if (i > 0) card.addView(kit.hairline(12)); if (row(card, r)) active = true }
         body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         env.ui.removeCallbacks(tick)
-        if (active) env.ui.postDelayed(tick, 500)
+        if (active || downloads.hasPrivate()) env.ui.postDelayed(tick, 500)
     }
 
     // Progress is updated in place. Rebuilding the rows twice a second would replace the buttons under a finger and lose the press.
@@ -265,7 +272,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
             val rows = downloads.rows()
             if (signature(rows) != lastSig) { env.sidebar().renderBody(); return }
             rows.forEach { r -> views[r.d.id]?.let { (t, p) -> t.text = statusText(r); p?.progress = if (r.total > 0) (r.done * 1000 / r.total).toInt().coerceIn(0, 1000) else 0 }; segBars[r.d.id]?.set(r.segs, r.total); chips[r.d.id]?.text = chipText(r) }
-            if (rows.any { it.state.isActive }) env.ui.postDelayed(this, 500)
+            if (rows.any { it.state.isActive } || downloads.hasPrivate()) env.ui.postDelayed(this, 500)
         }
     }
 
@@ -273,7 +280,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         val d = r.d
         return when (r.state) {
             DownloadState.COMPLETED -> "Saved to Downloads \u00B7 " + ByteFormat.size(maxOf(r.total, r.done))
-            DownloadState.FAILED -> "Failed" + (d.error?.let { " \u00B7 $it" } ?: "") + if (r.done > 0) " \u00B7 ${ByteFormat.size(r.done)} kept" else ""
+            DownloadState.FAILED -> "Failed" + (io.github.mackweb.browser.engine.DownloadFlyoutText.friendlyError(d.error)?.let { " \u00B7 $it" } ?: "") + if (r.done > 0) " \u00B7 ${ByteFormat.size(r.done)} kept" else ""
             DownloadState.CANCELED -> "Canceled"
             DownloadState.PAUSED -> (d.error?.takeIf { it.startsWith("Waiting for") } ?: "Paused") + " \u00B7 " + (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done))
             else -> {

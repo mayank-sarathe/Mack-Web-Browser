@@ -34,8 +34,14 @@ object ProjectsCatalog {
         val installed: Boolean get() = id == THIS_APP
     }
 
-    /** Plain text only: control characters go, runs of white space collapse, and the length is capped. */
-    private fun text(v: Any?, max: Int): String = (v as? String).orEmpty().replace(Regex("\\s+"), " ").filter { it >= ' ' && it != '\u007f' }.trim().take(max)
+    private val SPACES = Regex("[\\s\\u2028\\u2029]+")
+
+    /**
+     * Plain text only: control characters and invisible format characters go (bidirectional overrides and zero-width characters can make
+     * the text read as something else), runs of white space collapse, and the length is capped.
+     */
+    private fun text(v: Any?, max: Int): String = (v as? String).orEmpty().replace(SPACES, " ")
+        .filter { !it.isISOControl() && it.category != CharCategory.FORMAT }.trim().take(max)
 
     /** How new a list is (`revision`, 0 when it has none). A downloaded list that is older than the shipped one must not hide it. */
     fun revision(json: String): Int = ((try { MiniJson.parse(json.takeIf { it.length <= MAX_BYTES }.orEmpty()) } catch (_: Throwable) { null } as? Map<*, *>)?.get("revision") as? Number)?.toInt() ?: 0
@@ -87,9 +93,18 @@ class ProjectsUpdater(private val dir: File, private val http: FilterHttp, priva
 
     /** The projects to show: the downloaded list when it is still valid and not older than the shipped one, else the copy that ships with the app ([bundled]). */
     fun current(bundled: String): List<ProjectsCatalog.Project> =
-        (try { file.takeIf { it.isFile && it.length() in 1..ProjectsCatalog.MAX_BYTES }?.readText() } catch (_: IOException) { null })?.takeIf { ProjectsCatalog.revision(it) >= ProjectsCatalog.revision(bundled) }
+        stored()?.takeIf { ProjectsCatalog.revision(it) >= ProjectsCatalog.revision(bundled) }
             ?.let { ProjectsCatalog.parse(it) } ?: ProjectsCatalog.parse(bundled).orEmpty()
 
+    /** The text of the last list that was downloaded and kept, or null. */
+    private fun stored(): String? = try { file.takeIf { it.isFile && it.length() in 1..ProjectsCatalog.MAX_BYTES }?.readText() } catch (_: IOException) { null }
+
+    /**
+     * Fetches the list. A download whose `revision` is lower than the one already kept is refused, so an old copy (a stale cache, or
+     * someone replaying one) never replaces a newer one. Equal revisions are accepted. This is not a signature: it says nothing about
+     * who wrote the list.
+     */
+    @Synchronized
     fun update(force: Boolean = false): UpdateOutcome {
         if (!force && !due()) return UpdateOutcome.SKIPPED
         val m = meta(); val have = file.isFile
@@ -106,7 +121,10 @@ class ProjectsUpdater(private val dir: File, private val http: FilterHttp, priva
                 out.toByteArray()
             } catch (_: IOException) { return UpdateOutcome.FAILED }
             val textBody = String(bytes, Charsets.UTF_8)
-            if (ProjectsCatalog.parse(textBody) == null) { saveMeta(m.getProperty("etag"), m.getProperty("lm")); return UpdateOutcome.REJECTED }   // keep the previous list
+            val kept = stored()?.takeIf { ProjectsCatalog.parse(it) != null }
+            if (ProjectsCatalog.parse(textBody) == null || (kept != null && ProjectsCatalog.revision(textBody) < ProjectsCatalog.revision(kept))) {
+                saveMeta(m.getProperty("etag"), m.getProperty("lm")); return UpdateOutcome.REJECTED   // keep the previous list
+            }
             val tmp = File(dir, "projects.json.tmp")
             return try {
                 tmp.writeBytes(bytes)

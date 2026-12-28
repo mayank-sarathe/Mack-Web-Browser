@@ -101,15 +101,17 @@ class SitePolicy(
         if (undecided.isEmpty()) { finishMedia(kinds.filter { cache[it] == true }.toSet(), decision); return }
         val what = undecided.joinToString(" and ") { if (it == MediaKind.CAMERA) "camera" else "microphone" }
         var answered = false
-        fun answer(allow: Boolean) {
+        // [remember] is false when the question just went away (Back): refused this time, asked again next time.
+        fun answer(allow: Boolean, remember: Boolean) {
             if (answered) return
             answered = true
-            undecided.forEach { cache[it] = allow }
+            if (remember) undecided.forEach { cache[it] = allow }
             finishMedia(kinds.filter { cache[it] == true }.toSet(), decision)
         }
         StyledDialog.show(context, theme.kit, "Use your $what?",
             "$origin wants to use your $what. Your choice is remembered for this site until you close the browser.",
-            positive = "Allow", negative = "Block", consent = true, onDecline = { answer(false) }, onPositive = { answer(true) })
+            positive = "Allow", negative = "Block", consent = true, onDecline = { answer(false, remember = false) }, onNegative = { answer(false, remember = true) },
+            onPositive = { answer(true, remember = true) })
     }
 
     /** Keeps only the kinds Android itself lets us use, asking the system once if needed (the user answers that dialog). */

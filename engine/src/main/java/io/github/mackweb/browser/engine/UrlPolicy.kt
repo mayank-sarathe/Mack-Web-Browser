@@ -19,7 +19,8 @@ object UrlPolicy {
 
     private val DANGEROUS = Regex("^\\s*(javascript|data|file|content|intent|blob|view-source|vbscript|filesystem):", RegexOption.IGNORE_CASE)
     private val HAS_HTTP_SCHEME = Regex("^https?://\\S+$", RegexOption.IGNORE_CASE)
-    private val HOST_LIKE = Regex("^([\\w-]+\\.)+[a-zA-Z]{2,}(:\\d{1,5})?([/?#]\\S*)?$")
+    // Any script, not only Latin (пример.рф): \p{M} keeps the vowel marks of scripts such as Devanagari.
+    private val HOST_LIKE = Regex("^([\\p{L}\\p{M}\\p{N}_-]+\\.)+(xn--[a-zA-Z0-9-]+|\\p{L}[\\p{L}\\p{M}]+)(:\\d{1,5})?([/?#]\\S*)?$")
     private val IPV4 = Regex("^(\\d{1,3}\\.){3}\\d{1,3}(:\\d{1,5})?([/?#]\\S*)?$")
     private val LOCALHOST = Regex("^localhost(:\\d{1,5})?([/?#]\\S*)?$", RegexOption.IGNORE_CASE)
 

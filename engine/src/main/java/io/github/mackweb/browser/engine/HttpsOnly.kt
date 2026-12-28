@@ -53,6 +53,12 @@ object HttpsOnly {
     /** The same address as the engine writes it: scheme and host in any case, `/` for no path, no default port, no fragment. */
     fun sameAddress(a: String, b: String): Boolean = a.isNotEmpty() && canonical(a) == canonical(b)
 
+    /** [sameAddress], http and https alike; false when [b] is null. */
+    fun sameDocument(a: String, b: String?): Boolean {
+        fun secure(u: String) = if (u.startsWith("http://", ignoreCase = true)) "https://" + u.substring(7) else u
+        return b != null && sameAddress(secure(a), secure(b))
+    }
+
     private val PARTS = Regex("^([a-zA-Z]+)://([^/?]*)(.*)$")
     private fun canonical(url: String): String {
         val whole = url.substringBefore('#')

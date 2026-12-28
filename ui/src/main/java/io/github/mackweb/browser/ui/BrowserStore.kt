@@ -13,8 +13,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Bookmarks (max 2000) and their folders, history (max 500) and download records (max 50), kept as JSON in app-private preferences. */
-class BrowserStore(private val prefs: SharedPreferences) {
-    constructor(context: Context, suffix: String = "") : this(context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE))
+class BrowserStore(private val prefs: SharedPreferences, /** The profile's part of the file name (empty for the first profile). */ val suffix: String = "") {
+    constructor(context: Context, suffix: String = "") : this(context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE), suffix) {
+        val app = context.applicationContext
+        onBookmarkDropped = { title -> android.widget.Toast.makeText(app, "Bookmarks are full ($MAX_BOOKMARKS). \u201C${title.take(40)}\u201D was removed to make room.", android.widget.Toast.LENGTH_LONG).show() }
+    }
+
+    /** A new bookmark pushed this one off a full list: the user is told, never left to find it gone. */
+    var onBookmarkDropped: (title: String) -> Unit = {}
 
     /** [folder] is the bookmark folder (empty = top level) and [moved] when it was put there; history entries use neither. */
     data class Entry(val title: String, val url: String, val time: Long = 0L, val folder: String = "", val moved: Long = 0L)
@@ -31,10 +37,23 @@ class BrowserStore(private val prefs: SharedPreferences) {
     /** Deleted bookmarks, so a sync does not bring them back. */
     private val tombs = load("bookmark_tombs") { SyncTomb(it.getString("u"), it.optLong("w", 0L)) }
     private val history = load("history") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L)) }
-    private val downloads = load("downloads2") { Download(
-        it.getLong("i"), it.getString("n"), it.getString("u"), it.optString("k", "http"), it.optString("m").ifBlank { null }, it.optString("s", "COMPLETED"),
-        it.optLong("d"), it.optLong("t", -1), it.optString("r").ifBlank { null }, it.optString("e").ifBlank { null }, it.optString("p", "default"),
-        it.optString("a").ifBlank { null }, it.optString("x").ifBlank { null }) }
+    /**
+     * Download records are read again whenever the saved text changed: more than one store of a profile can be alive (a download that
+     * outlives a profile switch writes through its own), and a list held in memory would write the other one's rows away.
+     */
+    private var downloadText: String? = null
+    private var downloadCache: MutableList<Download> = ArrayList()
+    private val downloads: MutableList<Download> get() {
+        val text = prefs.getString("downloads2", "[]")
+        if (text != downloadText) {
+            downloadText = text
+            downloadCache = load("downloads2") { Download(
+                it.getLong("i"), it.getString("n"), it.getString("u"), it.optString("k", "http"), it.optString("m").ifBlank { null }, it.optString("s", "COMPLETED"),
+                it.optLong("d"), it.optLong("t", -1), it.optString("r").ifBlank { null }, it.optString("e").ifBlank { null }, it.optString("p", "default"),
+                it.optString("a").ifBlank { null }, it.optString("x").ifBlank { null }) }
+        }
+        return downloadCache
+    }
 
     fun bookmarks(): List<Entry> = bookmarks.toList()
     fun folders(): List<BookmarkFolder> = folders.toList()
@@ -57,7 +76,7 @@ class BrowserStore(private val prefs: SharedPreferences) {
         tombs.removeAll { it.url == url }; saveTombs()
         val now = System.currentTimeMillis()
         bookmarks.add(0, Entry(title.ifBlank { url }, url, now, BookmarkFolders.resolve(folders, folder), now))
-        while (bookmarks.size > MAX_BOOKMARKS) bookmarks.removeAt(bookmarks.lastIndex)
+        while (bookmarks.size > MAX_BOOKMARKS) onBookmarkDropped(bookmarks.removeAt(bookmarks.lastIndex).title)
         saveBookmarks(); onLocalChange()
         return true
     }
@@ -172,11 +191,16 @@ class BrowserStore(private val prefs: SharedPreferences) {
             .put("t", it.total).put("r", it.uri ?: "").put("e", it.etag ?: "").put("p", it.profile).put("a", it.ua ?: "").put("x", it.error ?: "")
     }
 
-    /** Adds a download record, or replaces the one with the same id. */
+    /** Adds a download record, or replaces the one with the same id. Only finished rows are dropped to keep the list short. */
     fun putDownload(d: Download) {
         val i = downloads.indexOfFirst { it.id == d.id }
         if (i >= 0) downloads[i] = d else downloads.add(0, d)
-        while (downloads.size > MAX_DOWNLOADS) downloads.removeAt(downloads.lastIndex)
+        // A running, queued or paused row is never pushed out: its file would be lost track of.
+        var at = downloads.lastIndex
+        while (downloads.size > MAX_DOWNLOADS && at >= 0) {
+            if (downloads[at].id != d.id && downloads[at].state in FINISHED) downloads.removeAt(at)
+            at--
+        }
         saveDownloads()
     }
 
@@ -228,5 +252,6 @@ class BrowserStore(private val prefs: SharedPreferences) {
         const val MAX_BOOKMARKS = BookmarkSync.MAX_BOOKMARKS
         const val MAX_HISTORY = 500
         const val MAX_DOWNLOADS = 50
+        val FINISHED = listOf("COMPLETED", "FAILED", "CANCELED")
     }
 }

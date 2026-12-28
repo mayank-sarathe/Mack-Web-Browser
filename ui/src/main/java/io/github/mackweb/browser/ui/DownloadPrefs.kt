@@ -32,4 +32,15 @@ class DownloadPrefs(private val prefs: SharedPreferences) {
     fun targetOf(id: Long): SaveTarget = SaveTarget.decode(prefs.getString(PrefKeys.DL_TARGET_PREFIX + id, null))
     fun setTargetOf(id: Long, t: SaveTarget) = prefs.edit { putString(PrefKeys.DL_TARGET_PREFIX + id, t.encode()) }
     fun forgetTarget(id: Long) = prefs.edit { remove(PrefKeys.DL_TARGET_PREFIX + id) }
+
+    /** A passcode is set on the private tabs ("Lock private tabs"), so some may be held out of the tab list. */
+    val privateLockOn: Boolean get() = prefs.getString(PrefKeys.PRIVATE_LOCK_HASH, null) != null
+
+    private var wifiWatch: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    /** Calls [changed] whenever "Wi-Fi only" is switched, from whichever screen. Kept here: the preferences hold listeners weakly. */
+    fun onWifiOnlyChanged(changed: () -> Unit) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == PrefKeys.DL_WIFI_ONLY) changed() }
+        wifiWatch = listener
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
 }

@@ -89,8 +89,8 @@ in a private tab is kept in memory only. It sends nothing anywhere and does not 
   profile (its private tabs included), and that site's history, saved site choices and open tabs. Bookmarks, downloads, saved pages and the small
   site icons Mack has saved stay. Private tabs that are locked at that moment are not closed. A name and password typed into a site's
   sign-in box (HTTP sign-in) may stay in memory until Mack closes: Android WebView offers no way to remove it for one site.
-- **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or both. It runs when Mack is closed
-  and again at its next start, because Android can end an app without telling it. It does not sign you out of websites.
+- **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or cookies and site data, whichever you choose. It runs when Mack is closed
+  and again at its next start, because Android can end an app without telling it. Only the cookies choice signs you out of websites; it does not remove bookmarks, downloads or saved pages.
 
 Neither sends anything anywhere.
 
@@ -99,6 +99,14 @@ Neither sends anything anywhere.
 - **Early connections (preconnect):** only when you act. Focusing the address bar on the Start Page opens a connection to your
   default search engine's address; pressing a Start Page shortcut or a bookmark opens one to that site's address, a moment before the
   page loads. Nothing is contacted at startup, while idle or in the background, and typed text is never used for it.
+- **Site icons:** to show the small icon next to a bookmark, shortcut, favourite, history entry or search engine you added, Mack fetches
+  it from that site itself over HTTPS (its front page, to find the icon link, then the icon file that page names, which the site may keep
+  on another server, or `/favicon.ico`). This happens when the
+  list is shown, so the site can be contacted without you opening it. When the site gives no icon, Mack by default asks DuckDuckGo's icon
+  service, `icons.duckduckgo.com`, **with only the site's host name** (for example `example.com`), never for local or numeric addresses.
+  So DuckDuckGo can see some of the host names in your bookmarks and history, and your IP address. These requests carry no cookies and no
+  identifier; the user agent is the generic `MackWebBrowser/1.0`. Turn **Icon service fallback** off (Settings → Privacy & Shields) and
+  only the sites themselves are contacted. Icons are kept in the app's private storage; one that was not found is not asked for again for a day.
 - **Data Saver / Fast Browse (off by default):** when you turn it on in Settings, page loads carry a `Save-Data: on` request header
   and pages are asked to lazy-load images and not autoplay video. No request is blocked and nothing is sent anywhere new.
 - **Filter-list updates (on by default, Wi-Fi/unmetered only, can be turned off in Settings → Privacy & Shields):** the app downloads public ad-blocking
@@ -108,9 +116,10 @@ Neither sends anything anywhere.
 - **Cookie-banner lists (only while cookie-banner hiding is on: by default in Strict and Maximum):** two more lists, the EasyList Cookie List
   and uBlock's cookie notices, download from `ublockorigin.github.io` under the same conditions; switching hiding on fetches them at once
   on an unmetered network. Hiding happens on your device: Mack reads the class and id names of the page to match the lists and sends them
-  nowhere. On sites the uBlock cookie list names, Mack also presses a button in the banner, so **the site receives that answer** and may
-  store it in a cookie. The list usually picks "reject"; Mack does not check each rule, and only skips buttons that read as a plain
-  "accept" in a few common languages. Switching "Hide cookie banners" off stops both.
+  nowhere. Where the uBlock cookie list or DuckDuckGo's autoconsent rules (both run on your device; the rules ship with Mack) know a
+  banner, Mack also presses its buttons, so **the site receives that answer** and may store it in a cookie. autoconsent is set to refuse;
+  the uBlock list usually picks "reject". Mack does not check each rule, and only skips uBlock buttons that read as a plain "accept" in a
+  few common languages. Switching "Hide cookie banners" off stops all of it.
 - **The developer's project list (rides with the filter-list updates):** the Start Page and About & Support show a short list of the
   developer's other projects ("More from Dynamic Mack"). A copy ships inside the app. About once a day, under the same conditions as the
   filter lists (HTTPS, Wi-Fi/unmetered only, only while "Auto-update filter lists" is on), the app downloads one small public file,
@@ -174,7 +183,8 @@ but leaves its last upload in Drive.
 
 ## Screen sharing (optional, asked every time)
 
-A website can ask to share your screen (for example in a meeting). The browser shows its own consent dialog first. Then
+A website can ask to share your screen (for example in a meeting), only from the tab you are looking at and right after you
+press something on it. The browser shows its own consent dialog first. Then
 Android shows its own screen-capture prompt, which you must accept. You choose one app or the entire screen; the entire screen includes notifications. Frames go only to the page you
 allowed, for as long as you share; they are not stored and not sent to the developer.
 

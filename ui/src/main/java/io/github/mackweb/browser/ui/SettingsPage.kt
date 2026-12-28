@@ -144,6 +144,7 @@ interface SettingsHost {
     /** "Clear when Mack closes", for the active profile. */
     var clearHistoryOnClose: Boolean
     var clearTabsOnClose: Boolean
+    var clearCookiesOnClose: Boolean
     fun resetAppearance()
     fun resetSitePermissions()
     fun prompt(title: String, initial: String, ok: (String) -> Unit)
@@ -456,11 +457,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     }, 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
-            Entry("hide cookie banners consent notices popups gdpr") { kit.toggleRow("Hide cookie banners", "Hides banners, and on sites uBlock's cookie list names presses their own button, usually to reject. Off in Standard and on in Strict and Maximum until you switch it here, or per site in the Shields card. Its two lists download from ublockorigin.github.io on unmetered networks, or with Check now.", host.cookieBanners, { host.cookieBanners = it }, kit.icon("shield", kit.accent)) },
+            Entry("hide cookie banners consent notices popups gdpr") { kit.toggleRow("Hide cookie banners", "Hides banners, and presses their buttons to refuse where DuckDuckGo's autoconsent or uBlock's cookie list knows the banner. Off in Standard and on in Strict and Maximum until you switch it here, or per site in the Shields card. Its two lists download from ublockorigin.github.io on unmetered networks, or with Check now.", host.cookieBanners, { host.cookieBanners = it }, kit.icon("shield", kit.accent)) },
             Entry("fingerprinting protection canvas audio tracking privacy") { kit.toggleRow("Fingerprinting protection", "Off by default, and partial. Adds small noise to what sites read back from canvas and audio and rounds down two device values, differently for each site and each time Mack starts. Fonts, graphics card details, screen size and your connection are not covered. Never on sign-in, payment and meeting sites. Applies from the next page load; per site in the Shields card.", host.fingerprintProtection, { host.fingerprintProtection = it }, kit.icon("shield", kit.accent)) },
             Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
-            Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
+            Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks, shortcuts and history load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
             *(host.openPrivateTabs?.let { open -> arrayOf(Entry("private tabs incognito") {
                 val button = kit.smallButton("Open") { open() }.apply {
                     minHeight = kit.dp(48); minimumHeight = kit.dp(48); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -608,6 +609,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
     private fun closeEntries(): List<Entry> = if (host.profiles.isGuest) emptyList() else listOf(
         Entry("clear when mack closes on exit history automatically") { block(ClearOnClose.TITLE, kit.text(ClearOnClose.NOTE, 12.5f, kit.mute)) },
         Entry("clear when mack closes on exit history") { kit.toggleRow(ClearOnClose.HISTORY, ClearOnClose.HISTORY_NOTE, host.clearHistoryOnClose, { host.clearHistoryOnClose = it }, kit.icon("history", kit.mute)) },
+        Entry("clear when mack closes on exit cookies site data sign out") { kit.toggleRow(ClearOnClose.COOKIES, ClearOnClose.COOKIES_NOTE, host.clearCookiesOnClose, { host.clearCookiesOnClose = it }, kit.icon("shield", kit.mute)) },
         Entry("clear when mack closes on exit open tabs") { kit.toggleRow(ClearOnClose.TABS, ClearOnClose.TABS_NOTE, host.clearTabsOnClose, { host.clearTabsOnClose = it }, kit.icon("tab", kit.mute)) },
     )
 

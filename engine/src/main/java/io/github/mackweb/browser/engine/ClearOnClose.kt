@@ -6,7 +6,7 @@ package io.github.mackweb.browser.engine
  * Private tabs are not part of it: they follow the private lock's own "on close" choice. Pure.
  */
 object ClearOnClose {
-    data class Choice(val history: Boolean = false, val tabs: Boolean = false) { val any get() = history || tabs }
+    data class Choice(val history: Boolean = false, val tabs: Boolean = false, val cookies: Boolean = false) { val any get() = history || tabs || cookies }
 
     /** One per process: says whether the start happening now follows a close. */
     class Starts {
@@ -21,6 +21,8 @@ object ClearOnClose {
     const val NOTE = "For this profile. Android ending Mack in the background counts as closing it. Private tabs follow their own setting."
     const val HISTORY = "History"
     const val HISTORY_NOTE = "Visited pages. Tabs that come back are added again when they load."
+    const val COOKIES = "Cookies and site data"
+    const val COOKIES_NOTE = "Signs you out of sites. Cookies, stored site data and cache."
     const val TABS = "Open tabs"
     const val TABS_NOTE = "Including pinned tabs and tab groups. Mack starts on a new tab."
 }

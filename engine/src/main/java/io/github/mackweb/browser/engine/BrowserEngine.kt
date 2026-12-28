@@ -32,7 +32,10 @@ interface BrowserEngine {
     /** What this WebView supports for passkeys (WebAuthn), as measured at runtime. Shown in Settings. */
     val webAuthenticationStatus: String get() = "Unknown"
 
-    /** Deletes a named profile's cookies, storage and cache. Refused (returns false) while a tab still uses it. */
+    /**
+     * Deletes a named profile's cookies, storage and cache. True when nothing of it is left. False when it is in use: it is emptied
+     * as far as possible now and removed at the next start.
+     */
     fun deleteProfile(name: String): Boolean
 
     /** Deletes cookies and site storage of one profile but keeps the profile itself. */
@@ -247,6 +250,10 @@ interface EngineTab {
 
     /** A sleeping tab has no WebView running; [view] must be re-added to its parent after [wake]. */
     val isSleeping: Boolean
+
+    /** Whether the user touched, keyed or sent this tab somewhere just now. True where a tab cannot tell. */
+    val usedRecently: Boolean get() = true
+
     fun sleep()
     fun wake()
 

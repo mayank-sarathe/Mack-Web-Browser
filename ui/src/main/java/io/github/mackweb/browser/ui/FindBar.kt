@@ -14,7 +14,7 @@ import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
 
 /** Find in page: a bar with a text field, match count, previous, next and close. */
-class FindBar(private val context: Context, private val theme: ChromeTheme, private val model: TabsModel) {
+class FindBar(private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val toast: (String) -> Unit) {
     private val kit get() = theme.kit
     private fun dp(v: Int) = context.dpPx(v)
     private val current get() = model.current
@@ -47,6 +47,8 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
     }
 
     fun open() {
+        // Mack's own pages are not web pages: there is nothing to search, so say so instead of a bar that answers nothing.
+        if (current?.let { io.github.mackweb.browser.engine.InternalPage.isInternal(it.url) } == true) { toast("Find isn’t available on this page"); return }
         view.isVisible = true; input.requestFocus(); input.selectAll()
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(input, 0)
     }

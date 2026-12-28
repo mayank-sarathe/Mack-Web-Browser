@@ -39,7 +39,7 @@ class BrowserTabListener(
     /** SponsorBlock (off by default; the controller does nothing until the user turns it on). */
     val sponsorBlock = SponsorBlockController.of(context)
 
-    private val cookiePolls = CookieBannerPolls(shields, signals)
+    private val cookiePolls = CookieBannerPolls(shields, signals) { path -> context.assets.open(path).bufferedReader().use { it.readText() } }
 
     override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; reader?.onUrlChanged(tab, url); translate?.onUrlChanged(tab, url); if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackweb.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
@@ -108,14 +108,27 @@ class BrowserTabListener(
             // A one-for-one swap: it must work at the tab limit too, and a private tab stays private (its address must never reach the saved session).
             val shown = tabs.openTab(null, select = model.current === tab, private = tab.isPrivate, popup = ok, insertAt = if (at >= 0) at else null, replacing = true)
             if (ok) shown?.showCrashed(url)
+            val pinned = model.isPinned(tab)
+            // The replacement takes the dead tab's group, workspace and pin with it, joined before the old one leaves so the group survives.
+            shown?.let { n ->
+                model.groups.groupOf(tab.id)?.let { model.groups.assign(n.id, it) }
+                model.workspaces[tab.id]?.let { model.workspaces[n.id] = it }
+                if (pinned) model.pin(n)
+            }
             tabs.closeTab(tab)   // the dead WebView goes away even if no replacement could be made
+            if (pinned && shown != null && at >= 0) { // pinning put it last among the pinned ones: back to the dead tab's place
+                val ids = model.tabs.map { it.id }.toMutableList()
+                ids.remove(shown.id); ids.add(at.coerceAtMost(ids.size), shown.id)
+                model.reorder(ids)
+            }
+            signals.refreshStrip(); signals.sessionChanged()
         }
     }
 
     /** A locked private tab is out of the model: its page may open no window and ask for nothing. */
     private fun heldByLock(tab: EngineTab) = tab.isPrivate && tab !in model.tabs
-    override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true)
-    override fun onCloseRequested(tab: EngineTab) = tabs.closeTab(tab)
+    override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true)?.also { tabs.openedBy(it, opener) }
+    override fun onCloseRequested(tab: EngineTab) = tabs.closeRequested(tab)
     override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast("Upgraded to https") }
     /** Only the tab in front may ask: a background tab cannot raise a dialog over the page the user is looking at. */
     override fun onExternalLink(tab: EngineTab, link: io.github.mackweb.browser.engine.ExternalLinks.Link) { if (tab === current) overlays.externalLinks.ask(tab, link) }

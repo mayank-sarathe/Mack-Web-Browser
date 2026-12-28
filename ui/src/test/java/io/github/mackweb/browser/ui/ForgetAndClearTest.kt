@@ -66,6 +66,16 @@ class ForgetAndClearTest {
         assertEquals("https://example.com", prefs.getString(PrefKeys.SESSION + "_$work", null))
     }
 
+    @Test fun cookiesAreClearedOnlyForTheProfilesThatAskedForIt() {
+        val work = profiles.add("Work").id
+        val wiped = ArrayList<String>()
+        val c = CloseCleaner(prefs, profiles, { wiped += it })
+        c.set(ClearOnClose.Choice(cookies = true), work)
+        c.onDestroy(true) { cleared += "active" }
+        assertEquals(listOf(profiles.engineProfile(work)), wiped); assertTrue(cleared.isEmpty())
+        c.forget(work); assertTrue(!c.choice(work).cookies)
+    }
+
     @Test fun theProfileInUseIsClearedThroughItsOpenStore() {
         val c = cleaner(); c.set(ClearOnClose.Choice(history = true))
         c.onDestroy(true) { cleared += "active" }
@@ -102,6 +112,6 @@ class ForgetAndClearTest {
         assertTrue(read("SitePanels.kt").contains("forgetSite(h)"))
         assertTrue(read("BrowserComponent.kt").contains("sitePanels.forgetSite = SiteForgetter("))
         val s = read("SettingsPage.kt")
-        assertTrue(s.contains("host.clearHistoryOnClose")); assertTrue(s.contains("host.clearTabsOnClose"))
+        assertTrue(s.contains("host.clearHistoryOnClose")); assertTrue(s.contains("host.clearTabsOnClose")); assertTrue(s.contains("host.clearCookiesOnClose"))
     }
 }

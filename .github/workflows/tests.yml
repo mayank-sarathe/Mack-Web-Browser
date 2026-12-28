@@ -1,0 +1,40 @@
+# Unit tests for every module that has them, and the Rust tests of the filter engine. Uses no secrets: it builds no release and signs nothing.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Kotlin unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - run: ./gradlew --no-daemon :engine:testDebugUnitTest :screenshare:testDebugUnitTest :shields:testDebugUnitTest :ui:testDebugUnitTest :userscripts:testDebugUnitTest
+
+  rust:
+    name: Filter engine (cargo test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+        working-directory: shields/rust
+      - name: Known advisories in the Rust dependencies
+        run: cargo install cargo-audit --locked && cargo audit
+        working-directory: shields/rust

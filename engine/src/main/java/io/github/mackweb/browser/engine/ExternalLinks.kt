@@ -11,7 +11,7 @@ object ExternalLinks {
 
     /** Never handed to another app: these either run code, read local data, or are the browser's own. */
     private val REFUSED = setOf("javascript", "data", "file", "content", "blob", "view-source", "vbscript", "filesystem", "about", "chrome", "chrome-extension",
-        "http", "https", "ws", "wss", "ftp", InternalPage.SCHEME, InternalPage.LEGACY_SCHEME, "mdxhttp", CrashRecovery.EXTERNAL_SCHEME)
+        "http", "https", "ws", "wss", "ftp", InternalPage.SCHEME, InternalPage.LEGACY_SCHEME, "mdxhttp", "mdxhttpalways", "mdxback", CrashRecovery.EXTERNAL_SCHEME)
 
     private val WORDS = mapOf(
         "tel" to "a phone call", "sms" to "a text message", "smsto" to "a text message", "mms" to "a text message", "mailto" to "an email",
@@ -41,6 +41,36 @@ object ExternalLinks {
      * arrived as a redirect of a navigation (a payment page that answers with `upi:`). A frame, an ad or a timer cannot.
      */
     fun mayAsk(mainFrame: Boolean, gesture: Boolean, redirect: Boolean): Boolean = mainFrame && (gesture || redirect)
+
+    /**
+     * One tab's limit on the question, on top of [mayAsk]. A tapped link always may ask. A redirect needs no tap, so it only counts
+     * shortly after a real touch (or key press) on the page, and at most [MAX_ASKS] times until the next one.
+     */
+    class AskGate {
+        private var touchedAt: Long? = null
+        private var asked = 0
+
+        fun touched(now: Long) { touchedAt = now; asked = 0 }
+
+        /** Whether the user did something with this tab just now. */
+        fun touchedRecently(now: Long): Boolean = touchedAt?.let { now - it <= RECENT_TOUCH_MS } ?: false
+
+        fun mayAsk(mainFrame: Boolean, gesture: Boolean, redirect: Boolean, now: Long): Boolean {
+            if (!ExternalLinks.mayAsk(mainFrame, gesture, redirect)) return false
+            if (gesture && !redirect) return true
+            val at = touchedAt ?: return false
+            if (now - at > REDIRECT_TOUCH_MS || asked >= MAX_ASKS) return false
+            asked++
+            return true
+        }
+
+        companion object {
+            const val RECENT_TOUCH_MS = 10_000L
+            /** A sign-in or payment can take minutes before it sends the user back to its app; [MAX_ASKS] is what stops a loop. */
+            const val REDIRECT_TOUCH_MS = 5 * 60_000L
+            const val MAX_ASKS = 2
+        }
+    }
 
     /**
      * Stops a page asking again and again. A redirect needs no tap, so a script could raise the question in a loop; after the user says

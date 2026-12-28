@@ -158,9 +158,10 @@ class MainActivity : AppCompatActivity(), BrowserHost {
             }
         })
         ContextCompat.registerReceiver(this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
-        browser.setLaunchContext(referrer?.host == "io.github.mackdex", intent.getStringExtra(EXTRA_LAYOUT))
-        // Reopened from Recents, a shared text would be opened or searched again.
-        val replayed = intent.action == io.github.mackweb.browser.engine.IncomingIntent.ACTION_OPEN_TEXT && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val dex = mackDexTrusted()
+        browser.setLaunchContext(dex && referrer?.host == MACKDEX, intent.getStringExtra(EXTRA_LAYOUT)?.takeIf { dex })
+        // Reopened from Recents, a link or a shared text would be opened or searched again.
+        val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         browser.start(if (savedInstanceState == null && !replayed) intent else null)
         // reopening from Recents replays the old intent: that is not a tap on a reminder
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openReminder(intent)
@@ -169,9 +170,15 @@ class MainActivity : AppCompatActivity(), BrowserHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (referrer?.host == "io.github.mackdex" || intent.hasExtra(EXTRA_LAYOUT)) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
+        if ((referrer?.host == MACKDEX || intent.hasExtra(EXTRA_LAYOUT)) && mackDexTrusted()) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
         if (!openReminder(intent)) browser.handleIntent(intent)
     }
+
+    /**
+     * Whether a launch may say it is MackDex's. The caller sets both the referrer and the extra, so they are hints, taken only while
+     * a MackDex signed like Mack is installed. Nothing is trusted because of them.
+     */
+    private fun mackDexTrusted() = MackDexPresence.isMackDexTrusted(this)
 
     /** A tap on a To-Do reminder, which can only come through the non-exported alias. */
     private fun openReminder(intent: Intent): Boolean {
@@ -205,5 +212,5 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 
-    private companion object { const val TAG = "MackWebBrowser"; const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT" }
+    private companion object { const val TAG = "MackWebBrowser"; const val MACKDEX = "io.github.mackdex"; const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT" }
 }

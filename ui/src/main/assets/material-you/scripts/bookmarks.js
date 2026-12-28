@@ -983,16 +983,22 @@ newBookmarkFolderName.addEventListener("keydown", function (event) {
 [editBookmarkFolder, newBookmarkFolderName].forEach(field =>
     field.addEventListener("keydown", event => event.stopPropagation()));
 
+// Only these may become a link or be opened: a stored "javascript:" address would run inside this page.
+function isWebAddress(url) {
+    return /^https?:\/\//i.test(url || "");
+}
+
 function normalizeBookmarkUrl(raw) {
     const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /^(about|mailto|data|javascript|view-source|file):/i.test(raw);
     return hasScheme ? raw : "https://" + raw;
 }
 
 // The address that is stored. new URL().href percent-encodes only what needs it (encodeURI would turn
-// "a%20b" into "a%2520b"). null when it is not a valid URL.
+// "a%20b" into "a%2520b"). null when it is not a valid web address (the browser stores http and https only).
 function toBookmarkHref(url) {
     try {
-        return new URL(url).href;
+        const href = new URL(url).href;
+        return isWebAddress(href) ? href : null;
     } catch {
         return null;
     }
@@ -1703,7 +1709,7 @@ function createBookmarkItem(node) {
     }
 
     const link = document.createElement("a");
-    link.href = node.url;
+    if (isWebAddress(node.url)) link.href = node.url;
     link.title = node.title ? `${node.title}\n${node.url}` : node.url;
 
     const favicon = document.createElement("img");
@@ -1736,6 +1742,7 @@ function createBookmarkItem(node) {
 // Open links in the current tab, or in a new background tab when ctrl / cmd is pressed
 function openBookmarkLink(event, url) {
     event.preventDefault();
+    if (!isWebAddress(url)) return;
     if (event.ctrlKey || event.metaKey) {
         if (isFirefox) {
             browser.tabs.create({ url: url, active: false });

@@ -204,7 +204,9 @@ class PrivateTabLock(
         return SavedPrivateTab(tab.url, tab.title, position, model.isPinned(tab), tab.isMuted, model.workspaces[tab.id], group?.name, group?.color ?: 0)
     }
 
-    private fun recentNormal(): EngineTab? = PrivateSession.tabAfterLock(tabs.recent, model.tabs.filter { !it.isPrivate }.map { it.id })?.let { model.byId(it) }
+    /** A tab of the shown group when there is one, so that locking does not change what is shown. */
+    private fun recentNormal(): EngineTab? = (model.visible().filter { !it.isPrivate }.ifEmpty { model.tabs.filter { !it.isPrivate } })
+        .let { normal -> PrivateSession.tabAfterLock(tabs.recent, normal.map { it.id }) }?.let { model.byId(it) }
 
     /** Takes every locked private tab that is not in a call or sharing out of the list, and brings a normal tab to the front. */
     private fun hold() {
@@ -236,7 +238,8 @@ class PrivateTabLock(
         val list = held.sortedBy { it.record.position }
         held.clear()
         val workspace = model.activeWorkspace
-        model.activeWorkspace = null
+        val shownGroup = model.activeGroup
+        model.activeWorkspace = null; model.activeGroup = null // a kept tab goes back to its own group, not to the one shown
         val back = ArrayList<Pair<Int, Int>>()
         val open = model.tabs.map { it.id }
         val places = ArrayList<Pair<Int, Int>>()
@@ -256,6 +259,7 @@ class PrivateTabLock(
         }
         model.reorder(PrivateSession.restoreOrder(open, places, model.tabs.filter { model.isPinned(it) }.map { it.id }.toSet()))
         model.activeWorkspace = workspace
+        if (shownGroup != null) model.activeGroup = shownGroup
         back.sortedBy { it.first }.forEach { (_, id) -> tabs.recent.remove(id); tabs.recent.add(id) }
     }
 
@@ -424,8 +428,9 @@ class PrivateTabLock(
             }
             // The user's own screen share is not blacked out while the private tabs are unlocked: they chose to show the screen, and are told once.
             val shared = sharing()
-            val want = session.secureWindow(on, profiles.isGuest, front, gridOpen(), n, shared, recentsByFlag = android.os.Build.VERSION.SDK_INT < 33)
-            if (session.warnsShare(on, profiles.isGuest, front, gridOpen(), n, shared)) signals.toast(PrivateLock.SHARE_WARNING)
+            val blockShots = prefs.getBoolean(PrefKeys.PRIVATE_BLOCK_SHOTS, true)
+            val want = session.secureWindow(on, profiles.isGuest, front, gridOpen(), n, shared, recentsByFlag = android.os.Build.VERSION.SDK_INT < 33, blockShots = blockShots)
+            if (session.warnsShare(on, profiles.isGuest, front, gridOpen(), n, shared, blockShots)) signals.toast(PrivateLock.SHARE_WARNING)
             // Once away the flag only goes up: Android may still be picturing the window as it was left.
             if (want != secure && (want || !away)) {
                 secure = want

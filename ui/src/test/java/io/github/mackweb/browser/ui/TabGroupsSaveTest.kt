@@ -9,6 +9,6 @@ class TabGroupsSaveTest {
     private val src = File("src/main/java/io/github/mackweb/browser/ui/SessionStore.kt").readText()
 
     @Test fun onlyGroupsOfSavedTabsAreWritten() {
-        assertTrue(src.contains("model.groups.toJson(only = tabs.filter { restorable(it) }.mapNotNull { model.groups.groupOf(it.id) }.toSet())"))
+        assertTrue(src.contains("model.groups.toJson(only = model.groups.savedIds())"))
     }
 }

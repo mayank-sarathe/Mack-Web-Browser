@@ -169,6 +169,13 @@ class BrowserComponent(
         override fun showInSplit(tab: EngineTab) = split.showInSplit(tab)
         override fun about() = overlays.openAbout()
         override fun move(tab: EngineTab, step: Int) = tabs.move(tab, step)
+        override fun showGroup(id: Int?) = tabs.showGroup(id)
+        override fun showWorkspace(name: String) = tabs.showWorkspace(name)
+        override fun newGroup(name: String) = tabs.newGroup(name)
+        override fun newGroupWith(tab: EngineTab, name: String) { tabs.newGroupWith(tab, name) }
+        override fun moveToGroup(tab: EngineTab, id: Int?) = tabs.moveToGroup(tab, id)
+        override fun deleteGroup(id: Int, closeTabs: Boolean) = tabs.deleteGroup(id, closeTabs)
+        override fun groupsChanged() = signals.sessionChanged()
         override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
         override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
     }

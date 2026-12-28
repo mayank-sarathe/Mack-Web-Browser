@@ -89,7 +89,8 @@ class SitePanels(
                 sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW,
                 shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName,
                 cookies = { m -> shields.sites.hidesCookieBanners(h, m, private = priv) },
-                fingerprint = if (Fingerprint.exempt(h)) null else { m -> shields.sites.protectsFingerprint(h, priv, m) }),
+                fingerprint = if (Fingerprint.exempt(h)) null else { m -> shields.sites.protectsFingerprint(h, priv, m) },
+                cookiesBlocked = { m -> !policy.cookiesAllowed(h, m, siteAllowed = false) }, thirdPartyAllowed = shields.sites.thirdPartyAllowed(h, priv)),
             onMode = { m ->
                 shields.sites.setMode(h, m, priv); tab.setThirdPartyCookies(policy.cookiesAllowed(h, priv)); refreshToolbar()
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
@@ -105,6 +106,10 @@ class SitePanels(
             },
             onFingerprint = { v ->
                 shields.sites.setFingerprint(h, v, priv)
+                ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
+            },
+            onThirdParty = { v ->
+                shields.sites.setThirdPartyAllowed(h, v, priv); tab.setThirdPartyCookies(policy.cookiesAllowed(h, priv))
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
             })
     }

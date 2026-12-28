@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.NetRoute
 import io.github.mackweb.browser.engine.SponsorBlock
 import java.net.HttpURLConnection
 import java.net.URL
@@ -51,7 +52,7 @@ class SponsorBlockController private constructor(context: Context) {
     }
 
     private fun fetch(id: String, cats: Set<String>): List<SponsorBlock.Segment> {
-        val c = URL(SponsorBlock.requestUrl(id, cats)).openConnection() as HttpURLConnection
+        val c = NetRoute.open(URL(SponsorBlock.requestUrl(id, cats)))
         c.connectTimeout = 8000; c.readTimeout = 8000
         c.setRequestProperty("User-Agent", "MackWebBrowser-SponsorBlock")
         try {

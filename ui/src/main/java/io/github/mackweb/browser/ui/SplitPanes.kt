@@ -134,7 +134,7 @@ class SplitPanes(
     /** "Move to Split View": shows [tab] beside the current one (or, if it is the current one, beside another tab). */
     fun showInSplit(tab: EngineTab) {
         if (!canSplit()) { signals.toast("Not enough room for two pages side by side"); return }
-        val shown = if (tab === model.current) (model.tabs.firstOrNull { it !== tab } ?: return) else tab
+        val shown = if (tab === model.current) (model.visible().firstOrNull { it !== tab } ?: model.tabs.firstOrNull { it !== tab } ?: return) else tab
         if (shown !== tab) { model.split = shown; model.currentOnRight = false }
         else { model.split = tab; model.currentOnRight = false }
         tabs.ensureAwake(shown); shown.onResume()

@@ -59,8 +59,8 @@ class TabSwitcher(
     private var shownMobile = false
     /** What the grid was drawn from, so it is redrawn only when something on it really changed. */
     private var shownSig: Any? = null
-    private fun signature(): Any = listOf(model.current?.id, private.shown, private.area?.on, private.area?.locked) +
-        model.tabs.map { listOf(it.id, chips.tabTitle(it), it.isSleeping, it.isMuted, it.isAudible, model.isPinned(it), model.workspaces[it.id]) }
+    private fun signature(): Any = listOf(model.current?.id, private.shown, private.area?.on, private.area?.locked, chips.switcher.signature()) +
+        model.tabs.map { listOf(it.id, chips.tabTitle(it), it.isSleeping, it.isMuted, it.isAudible, model.isPinned(it), model.workspaces[it.id], model.groups.groupOf(it.id)) }
 
     init {
         // The large-screen grid has its columns worked out from the width: a turned or resized window draws it again.
@@ -128,7 +128,7 @@ class TabSwitcher(
             }.apply { contentDescription = rules.AREA_TITLE })
             if (area?.canLockNow == true) add(chip(rules.LOCK_NOW, icon = "lock") { area.lockNow() })
         }
-        if (!private.shown) add(chips.groupChip().apply { minimumHeight = ui.touch; (this as TextView).minHeight = ui.touch })
+        if (!private.shown) add(chips.switcher.chip().apply { minimumHeight = ui.touch })
         bar.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(buttons) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(chip("Done") { hide() })
         body.addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -165,6 +165,9 @@ class TabSwitcher(
                 if (priv) contentDescription = listOfNotNull("Private tab, ${chips.tabTitle(tab)}", "selected".takeIf { sel }, "sleeping".takeIf { tab.isSleeping }, "playing sound".takeIf { tab.isAudible && !tab.isMuted },
                     "muted".takeIf { tab.isMuted }, "pinned".takeIf { model.isPinned(tab) }).joinToString(", ")
                 setOnClickListener { actions.select(tab) }
+                // The tab's menu (move it to a group, pin, close): long press, or a mouse right-click.
+                setOnLongClickListener { chips.tabMenu(tab, this); true }
+                setOnContextClickListener { chips.tabMenu(tab, this); true }
             }
             val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             top.addView(chips.faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })

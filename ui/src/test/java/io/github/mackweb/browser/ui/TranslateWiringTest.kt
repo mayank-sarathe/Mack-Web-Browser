@@ -19,6 +19,21 @@ class TranslateWiringTest {
         assertTrue(bar.substringAfter("fun rows()").take(120).contains("usable(it)"))
     }
 
+    @Test fun theOfferReadsOnlyTheDeclaredLanguageAndDownloadsNothingByItself() {
+        val bar = src("TranslateBar.kt")
+        val loaded = bar.substringAfter("fun onPageLoaded(").substringBefore("private fun offerFor(")
+        assertTrue(loaded.contains("if (!offering || !usable(tab)"))
+        assertTrue(loaded.contains("tab.evaluate(PageTranslate.DECLARED)"))
+        assertFalse(loaded.contains("collect("))
+        assertFalse(loaded.contains("start("))
+        assertFalse(loaded.contains("download"))
+        // Accepting goes through the same question before any download as the menu does.
+        assertTrue(bar.substringAfter("private fun acceptOffer()").substringBefore("private fun showNever()").contains("start(offer.tab, offer.source)"))
+        assertTrue(bar.contains("neverOffer.isVisible = offer != null && !profiles.isGuest"))
+        assertTrue(bar.contains("getBoolean(OFFER_KEY, true)"))
+        assertTrue(src("BrowserTabListener.kt").contains("if (progress == 100) translate?.onPageLoaded(tab)"))
+    }
+
     @Test fun theEnginePageHasNoNetworkAndNoBridge() {
         val host = src("BergamotTranslator.kt")
         assertFalse(host.contains("addJavascriptInterface"))

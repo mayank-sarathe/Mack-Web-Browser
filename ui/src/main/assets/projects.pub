@@ -1,0 +1,2 @@
+# The public key that signed project lists are checked with. Empty: no downloaded list is used, only the one inside the app.
+# `tools/sign-projects.py keygen` writes the key here. This is the public half only; never put a private key in this repository.

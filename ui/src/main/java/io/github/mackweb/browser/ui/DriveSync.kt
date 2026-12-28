@@ -37,7 +37,7 @@ internal interface SyncRemote {
  */
 internal class DriveAppDataRemote : SyncRemote, DeviceRemote {
     private fun open(url: String, token: String, method: String = "GET"): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
+        io.github.mackweb.browser.engine.NetRoute.open(URL(url)).apply {
             requestMethod = if (method == "PATCH") "POST" else method
             if (method == "PATCH") setRequestProperty("X-HTTP-Method-Override", "PATCH")
             setRequestProperty("Authorization", "Bearer $token"); connectTimeout = 10_000; readTimeout = 15_000

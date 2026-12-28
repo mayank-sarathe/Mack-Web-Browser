@@ -50,6 +50,8 @@
         android:supportsRtl="true">
 
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />
+        <!-- The WebView sends Google no usage or crash reports about Mack. -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <activity
             android:name=".MainActivity"

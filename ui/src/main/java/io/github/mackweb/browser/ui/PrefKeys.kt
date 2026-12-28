@@ -34,11 +34,15 @@ internal object PrefKeys {
     const val DEFAULT_ASKED_DAY = "default_asked_day"
     /** Per profile (the id is appended): the user answered "Don't ask" to signing the profile in after a Google web sign-in. */
     const val LINK_OFFER_DECLINED = "link_offer_declined_"
+    /** What profiles deleted by earlier versions had left was removed; it is looked for once. */
+    const val ORPHANS_REMOVED = "orphan_profiles_removed"
     /** Bookmark sync runs by itself for a signed-in profile. On unless the user turns it off. */
     const val AUTO_SYNC = "auto_sync"
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"
+    /** The id of the group being shown, 0 for all tabs. */
+    const val TGROUP_SHOWN = "session_tab_group_shown"
     const val PINNED = "session_pinned"
     const val MUTED = "session_muted"
     const val MODE = "layout_mode"
@@ -97,6 +101,8 @@ internal object PrefKeys {
     const val PRIVATE_LOCK_RETRY_AT = "private_lock_retry_elapsed"
     const val PRIVATE_LOCK_BOOT = "private_lock_boot"
     /** Name of the page bridge the Meetings home page talks through. */
+    /** "Block screenshots in private tabs", on by default. */
+    const val PRIVATE_BLOCK_SHOTS = "private_block_screenshots"
     /** "Clear when Mack closes": both end in the profile's suffix. */
     const val CLOSE_CLEARS_HISTORY = "close_clears_history"; const val CLOSE_CLEARS_TABS = "close_clears_tabs"; const val CLOSE_CLEARS_COOKIES = "close_clears_cookies"
     const val CLOSE_KEEP_ONCE = "close_keep_once"

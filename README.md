@@ -226,7 +226,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 
 ### Everyday browsing
 
-- Tab groups, pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
+- Tab groups you can switch between ('All tabs' or one group, remembered per profile), pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
 - **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view. A call or screen share keeps running while locked; **End call** and **Stop sharing** on the lock screen and the notification end it without the passcode. Swiping Mack away from Recents ends a screen share.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
@@ -237,6 +237,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Upload from the camera**: a file field offers Take photo, Record video or Choose file.
 - **Long-press** a link or picture to share it or download it.
 - **History**: up to 20,000 pages per profile, searchable; remove one entry (with undo), clear the last hour or everything, and reopen recently closed tabs.
+- **Third-party cookies are blocked** (sign-in sites keep them), with a per-site switch in the Shields card. Private tabs can block screenshots, and a **proxy** can be set under Settings → Privacy & Shields.
 - **Up to 100 tabs**: tabs you have not used go to sleep to save memory and load again when you open them. Back, the scroll position and what you typed into forms come back after Android closes Mack.
 - **Force zoom** (Settings, Appearance) lets you pinch on pages that block it.
 - **From the home screen**: a search widget, and shortcuts on the app icon for a new tab, a private tab, search and the QR scanner.
@@ -244,10 +245,10 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Scan a QR code** from the address bar, before you type. The camera is on only while the scanner is open; you see what was read, with the site's name in bold, and nothing opens until you press **Open**.
 - **Voice search**: tap the mic in the address bar and say an address or a search; the words show as you speak and it opens about a second after you stop. Not in private tabs; you can switch it off under Settings, Search. Your device's speech service turns your voice into text.
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
-- **PDFs open in Mack.** A PDF a page links to is shown in a tab, with scrolling, zoom and a **Download** button, drawn by Android's own PDF renderer in an isolated process. A file the site sends to be saved, one over 100 MB or 5,000 pages, a password-protected or damaged one and any fetch that fails go to the download prompt as before. Viewing only: no text search, selection, links or forms. Switch: Settings → Downloads → **Open PDFs in Mack** (on).
+- **PDFs open in Mack.** A PDF a page links to is shown in a tab, with scrolling, zoom and a **Download** button, drawn by Android's own PDF renderer in an isolated process. On Android 12 and newer you can also **find text**, select and copy it and follow links (Android 12 to 14 may need the latest Google Play system update). A file the site sends to be saved, one over 100 MB or 5,000 pages, a password-protected or damaged one and any fetch that fails go to the download prompt as before. Forms in a PDF cannot be filled in. Switch: Settings → Downloads → **Open PDFs in Mack** (on).
 - **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page. It goes on after you leave Mack, with a media notification to pause or stop it.
 - **Play in background** (Settings, off by default): sound from the tab in front goes on after you leave Mack, one tab at a time, and is let go 10 minutes after a pause. A locked private tab stops; a private tab's notification shows no title.
-- **Translate page** (menu → More tools, or the menu sheet on a phone): translates the text of the page you are on, on your device, with Bergamot, the open-source translator Firefox uses; **Original** shows it as it was. A language model is downloaded from Mozilla once for each direction (about 15 to 40 MB, the size is shown first), on Wi-Fi unless you allow mobile data, and deletable in Settings → Privacy & Shields → Translate pages. Languages other than English go through English. You can switch it off per site. Not in private tabs.
+- **Translate page** (menu → More tools, or the menu sheet on a phone): translates the text of the page you are on, on your device, with Bergamot, the open-source translator Firefox uses; **Original** shows it as it was. A language model is downloaded from Mozilla once for each direction (about 15 to 40 MB, the size is shown first), on Wi-Fi unless you allow mobile data, and deletable in Settings → Privacy & Shields → Translate pages. Languages other than English go through English. Mack offers to translate a page in another language; you can refuse for a language or a site, or turn the offer off. You can switch translation off per site. Not in private tabs.
 - **Bookmark folders**: up to 2000 bookmarks in 200 folders, eight levels deep. HTML import and export keep the folders (the file's bookmarks bar folder becomes Mack's top level). Devices still on 2.0.10 keep syncing the flat list: they show no folders and at most 300 bookmarks, newest first.
 - **Save page for offline** (menu): up to 100 pages per profile, listed at `mack://saved`, read with no connection. A saved copy shows its date, runs no scripts and loads nothing from the network. Not offered in private or guest tabs.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
@@ -401,8 +402,9 @@ Mack tells you what it cannot do instead of hiding it.
 - **Ads.** YouTube ad blocking was checked on YouTube's desktop site for ads that play before a video; ads in the middle of a video, on other sites' players, and YouTube's future changes are not guaranteed. Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
 - **Cookie banners.** Some are only hidden, not answered: such a site may keep asking, stay dimmed or refuse to scroll until you answer. Buttons are pressed only where DuckDuckGo's autoconsent rules or uBlock's cookie list know the banner, and never inside frames. Mack does not check each rule. Turn the switch off for that site. Banners drawn inside closed shadow DOM or added long after the page finished can be missed.
 - **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.
-- **Translation.** Only what is on the page when you ask: text that appears later, text inside frames, images and closed or open shadow DOM stays as it is (**Options → Translate again** picks up new text). Very long pages are translated up to about 120,000 characters. Machine translation makes mistakes, more of them between two languages that are not English.
-- **PDF viewer.** New and not yet tried on a device. PDFs behind a form submission, `blob:` and `data:` PDFs are downloaded instead, and a screen reader hears only the page number.
+- **Translation.** Only what is on the page when you ask: text that appears later, images, frames from other sites and closed or open shadow DOM stay as they are (**Options → Translate again** picks up new text). Very long pages are translated up to about 120,000 characters. Machine translation makes mistakes, more of them between two languages that are not English.
+- **PDF viewer.** Text search and selection stay within what the PDF holds as text, so a scanned page has none. PDFs behind a form submission, `blob:` and `data:` PDFs are downloaded instead, and a screen reader hears only the page number.
+- **Proxy.** HTTP, HTTPS and SOCKS5 proxies without a password. It is not a VPN: other apps are not affected, and calls inside a page (WebRTC) can still show your real address. Only an HTTP proxy has been tried on a device.
 - **Not built yet:** a download-link sniffer, Android TV support and automated UI tests.
 - **Tested on** a Redmi Pad Pro 5G (Android 16, HyperOS 3) and at mocked phone sizes. A real phone, 1080p screens and other brands are not verified. If you try it, please tell us on [Discord](https://discord.gg/8YBNjNqHh2) or in an [issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new).
 
@@ -427,6 +429,8 @@ tools/build-rust.sh
 ./gradlew assembleRelease
 ```
 
+- Right after a release build, `tools/keep-release.py` keeps the APK, R8's `mapping.txt`, the unstripped native libraries and `SHA256SUMS` in `~/mack-releases/`, so crash reports of that release can be read. It signs nothing and reads no keys.
+- The uBlock and adblock-rust revisions and the hashes of the bundled filter files are recorded in `shields/filter-sources.json`; after changing one of them run `tools/record-filter-sources.py`.
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
 - The 2.0.15 release has **1,891** Debug tests, **1,891** Release tests and **14** Rust tests, all passing.
@@ -443,7 +447,7 @@ tools/build-rust.sh
 | `screenshare` | Screen sharing, with and without MackDex |
 | `userscripts` | The userscript runtime |
 
-**The project list.** The "More from Dynamic Mack" section is drawn from [docs/projects.json](docs/projects.json). To list another public repository of the developer, run `tools/add-project.py https://github.com/mayank-sarathe/<repo>` and commit. Browsers pick the new list up with their next filter-list update, with no app release. The app accepts plain text and links to `github.com/mayank-sarathe` only.
+**The project list.** The "More from Dynamic Mack" section is drawn from [docs/projects.json](docs/projects.json). To list another public repository of the developer, run `tools/add-project.py https://github.com/mayank-sarathe/<repo>`, sign with `tools/sign-projects.py sign` and commit. Browsers pick the new list up with their next filter-list update, with no app release. The app accepts a downloaded list only with that signature (checked against the public key in `ui/src/main/assets/projects.pub`; while the file holds no key, only the list inside the app is shown), and only plain text and links to `github.com/mayank-sarathe`.
 
 Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 

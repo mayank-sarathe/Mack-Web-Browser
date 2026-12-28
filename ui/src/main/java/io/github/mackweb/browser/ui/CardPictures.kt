@@ -22,7 +22,9 @@ class CardPictures(private val scroll: ScrollView, private val load: (EngineTab,
 
     init {
         scroll.setOnScrollChangeListener { _, _, _, _, _ -> update() }
-        scroll.viewTreeObserver.addOnGlobalLayoutListener { update() } // the cards have their places, or the grid is shown
+        // The cards have their places, or the grid is shown. After that frame, so what is built shows before more cards are made.
+        val later = Runnable { update() }
+        scroll.viewTreeObserver.addOnGlobalLayoutListener { scroll.removeCallbacks(later); scroll.post(later) }
     }
 
     fun add(view: ImageView, tab: EngineTab) { cards += Card(view, tab) }

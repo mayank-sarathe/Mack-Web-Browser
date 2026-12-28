@@ -34,6 +34,7 @@ class BrowserTabListener(
     var translate: TranslateBar? = null
     var playback: PlaybackController? = null
     var pdf: PdfViewerHost? = null
+        set(value) { field = value; value?.onFindResult = ::onFindResult }
     var scriptInstaller: UserscriptInstaller? = null
     var fileUpload: FileUpload? = null
     private val ui get() = signals.ui
@@ -60,6 +61,7 @@ class BrowserTabListener(
         if (progress in 30..100) sponsorBlock.onPage(tab, tab.url)
         cookiePolls.onProgress(tab, progress)
         if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab); tabs.residency.enforceSoon() } // a page that has loaded may sleep
+        if (progress == 100) translate?.onPageLoaded(tab)
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackweb.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackweb.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()
         if (progress == 100 && !tab.isErrorPage) session.noteGoogleWeb(tab)
@@ -147,15 +149,11 @@ class BrowserTabListener(
             val at = model.tabs.indexOf(tab)
             val ok = UrlPolicy.isNavigable(url) && url != UrlPolicy.BLANK
             // A one-for-one swap: it must work at the tab limit too, and a private tab stays private (its address must never reach the saved session).
-            val shown = tabs.openTab(null, select = model.current === tab, private = tab.isPrivate, popup = ok, insertAt = if (at >= 0) at else null, replacing = true)
+            // The replacement takes the dead tab's group and workspace, joined before the old one leaves so the group survives.
+            val shown = tabs.openTab(null, select = model.current === tab, private = tab.isPrivate, popup = ok, insertAt = if (at >= 0) at else null, replacing = true, place = { tabs.sameHome(it, tab) })
             if (ok) shown?.showCrashed(url)
             val pinned = model.isPinned(tab)
-            // The replacement takes the dead tab's group, workspace and pin with it, joined before the old one leaves so the group survives.
-            shown?.let { n ->
-                model.groups.groupOf(tab.id)?.let { model.groups.assign(n.id, it) }
-                model.workspaces[tab.id]?.let { model.workspaces[n.id] = it }
-                if (pinned) model.pin(n)
-            }
+            if (pinned) shown?.let { model.pin(it) }
             tabs.closeTab(tab)   // the dead WebView goes away even if no replacement could be made
             if (pinned && shown != null && at >= 0) { // pinning put it last among the pinned ones: back to the dead tab's place
                 val ids = model.tabs.map { it.id }.toMutableList()
@@ -168,7 +166,7 @@ class BrowserTabListener(
 
     /** A locked private tab is out of the model: its page may open no window and ask for nothing. */
     private fun heldByLock(tab: EngineTab) = tab.isPrivate && tab !in model.tabs
-    override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true)?.also { tabs.openedBy(it, opener) }
+    override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true, place = { tabs.sameHome(it, opener) })?.also { tabs.openedBy(it, opener) }
     override fun onCloseRequested(tab: EngineTab) = tabs.closeRequested(tab)
     override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast("Upgraded to https") }
     /** Only the tab in front may ask: a background tab cannot raise a dialog over the page the user is looking at. */

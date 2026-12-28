@@ -108,6 +108,30 @@ from canvas and audio and rounds down the processor-core and memory values. The 
 memory only and is different after Mack restarts. Your switches are kept with the profile's settings on your device; a switch changed
 in a private tab is kept in memory only. It sends nothing anywhere and does not stop a site from identifying you by other means.
 
+## Cookies, screenshots and the keyboard
+
+Mack blocks third-party cookies by default, in normal and private tabs: a site shown inside another site's page cannot use its
+cookies. Sign-in pages of Google, Microsoft, Apple, Meet and Teams keep them unless you turn off **Allow sign-in & SSO cookies**.
+You can allow them for one site in the Shields card, turn Shields off for that site, or turn the blocking off in Settings → Privacy &
+Shields. Strict and Maximum Shields block them even with that setting turned off. A site you allow from a private tab is remembered in
+memory only.
+
+**Block screenshots in private tabs** (on by default) keeps a private tab that is in front out of screenshots, screen recordings and
+the Recents picture; a screen share you start from Mack still shows it. In private and Guest tabs Mack also asks the keyboard not to
+learn what you type into pages and into Find in page; the keyboard may ignore that.
+
+Mack opts out of Android System WebView's upload of diagnostic data to Google.
+
+## Proxy (off by default)
+
+If you set a proxy (Settings → Privacy & Shields → Proxy), pages and Mack's own requests go to it, for every profile and for private
+tabs, except for the hosts you list and your device itself. Whoever runs the proxy sees your IP address and the hosts you connect to,
+and over plain HTTP everything sent and received. If the proxy cannot be reached, loads fail instead of going direct. It is not a
+VPN: other apps are not affected, calls and screen sharing inside a page (WebRTC) can still reveal your real address, and Google
+sign-in, voice search and Safe Browsing checks are done by Google and Android services outside the proxy. With an HTTPS proxy, Mack
+stops its own requests (downloads, update and filter checks, usage counts, icons, search suggestions, translation models and sync).
+While any proxy is on, userscripts cannot make requests of their own or be installed. The proxy's address is kept on your device.
+
 ## Crash log (on your device only)
 
 When Mack's own code fails, it writes a short note to the app's private storage: the time, the Mack and Android versions, whether it

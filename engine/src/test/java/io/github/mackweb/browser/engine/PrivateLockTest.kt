@@ -414,4 +414,22 @@ class PrivateLockTest {
         assertEquals(listOf(PrivateLock.STOP_SHARING, PrivateLock.END_CALL), PrivateLock.liveActions(inCall = true, sharing = true))
         assertTrue(PrivateLock.SETTING_NOTE.contains("Calls and screen shares keep running while locked"))
     }
+    @Test fun screenshotsAreBlockedInPrivateTabsWithoutTheLock() {
+        val s = PrivateLock.Session()
+        fun secure(block: Boolean = true, guest: Boolean = false, front: Boolean = true, grid: Boolean = false, n: Int = 1, sharing: Boolean = false) =
+            s.secureWindow(false, guest, front, grid, n, sharing, blockShots = block)
+        assertTrue(secure())
+        assertTrue(secure(front = false, grid = true))
+        assertFalse(secure(front = false))
+        assertFalse(secure(n = 0))
+        assertFalse(secure(guest = true))
+        assertFalse(secure(block = false))
+        assertFalse(secure(sharing = true)) // the user's own share is not blacked out
+        assertTrue(s.warnsShare(false, false, true, false, 1, true, blockShots = true))
+    }
+
+    @Test fun turningTheScreenshotSwitchOffDoesNotUnblockALockedSession() {
+        val s = PrivateLock.Session()
+        assertTrue(s.secureWindow(true, false, privateInFront = true, gridOpen = false, privateTabs = 1, blockShots = false))
+    }
 }

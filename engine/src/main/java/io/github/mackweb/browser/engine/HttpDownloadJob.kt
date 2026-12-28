@@ -25,7 +25,7 @@ object HttpHops {
     fun open(address: String): HttpURLConnection {
         val u = URL(address)
         if (!u.protocol.equals("http", true) && !u.protocol.equals("https", true)) throw IOException("The server redirected to a ${u.protocol}: address, which cannot be downloaded")
-        return u.openConnection() as? HttpURLConnection ?: throw IOException("Not a web address")
+        return NetRoute.open(u)
     }
     /**
      * The validator to send as `If-Range`, or null. A weak ETag (`W/"..."`) is not allowed there: strict servers answer 200 with the whole

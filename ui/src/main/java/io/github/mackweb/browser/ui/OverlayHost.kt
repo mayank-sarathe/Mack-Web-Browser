@@ -358,6 +358,8 @@ class OverlayHost(
     /** What this window gets from the saved tab layout right now ([TabBarHost.decision]); set by the composition root. */
     var tabLayoutNow: () -> io.github.mackweb.browser.engine.TabLayoutPolicy.Decision = { io.github.mackweb.browser.engine.TabLayoutPolicy.resolve(io.github.mackweb.browser.engine.TabLayoutPolicy.Request(false, 0, io.github.mackweb.browser.engine.TabBarPosition.TOP)) }
 
+    private fun refreshSettings() { settings.refresh() } // the page's own host cannot name it
+
     val settings: SettingsPage = SettingsPage(context, kit, object : SettingsHost {
         override val touchChrome get() = touchProbe()
         override val openPrivateTabs: (() -> Unit)? get() = this@OverlayHost.openPrivateTabs.takeUnless { session.profiles.isGuest } // a Guest has no private area
@@ -420,7 +422,17 @@ class OverlayHost(
             set(v) { shields.sites.ssoProtection = v }
         override var ssoCookies: Boolean
             get() = shields.sites.ssoCookies
-            set(v) { shields.sites.ssoCookies = v }
+            set(v) { shields.sites.ssoCookies = v; applyCookiePolicy() }
+        override var blockThirdPartyCookies: Boolean
+            get() = shields.sites.blockThirdPartyCookies
+            set(v) { shields.sites.blockThirdPartyCookies = v; applyCookiePolicy() }
+        /** Open pages follow the switch at once, for what they load next. */
+        private fun applyCookiePolicy() = model.tabs.forEach { t -> ShieldsRequestFilter.hostOf(t.url)?.let { t.setThirdPartyCookies(policy.cookiesAllowed(it, t.isPrivate)) } }
+        override var blockPrivateScreenshots: Boolean
+            get() = prefs.getBoolean(PrefKeys.PRIVATE_BLOCK_SHOTS, true)
+            set(v) { prefs.edit().putBoolean(PrefKeys.PRIVATE_BLOCK_SHOTS, v).apply(); privateLock?.sync() }
+        override val proxySummary get() = ProxyStore.summary(context)
+        override fun openProxySettings() = ProxyStore.show(context, kit, engine) { refreshSettings() }
         override var deadlineReminders: Boolean
             get() = TodoReminderCenter.enabled(context)
             set(v) { TodoReminderCenter.setEnabled(context, v) }

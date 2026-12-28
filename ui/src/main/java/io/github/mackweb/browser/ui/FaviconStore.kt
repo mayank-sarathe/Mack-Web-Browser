@@ -123,7 +123,7 @@ class FaviconStore(private val context: Context, private val prefs: android.cont
     private fun download(url: String, max: Int): ByteArray? {
         if (!url.startsWith("https://")) return null
         return try {
-            val c = URL(url).openConnection() as HttpURLConnection
+            val c = io.github.mackweb.browser.engine.NetRoute.open(URL(url))
             c.connectTimeout = 6000; c.readTimeout = 6000; c.instanceFollowRedirects = true
             c.setRequestProperty("User-Agent", "MackWebBrowser/1.0"); c.setRequestProperty("Accept", "text/html,image/*,*/*;q=0.5")
             try {

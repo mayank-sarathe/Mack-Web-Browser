@@ -65,7 +65,7 @@ object UsageAssets {
      * One attempt at one anonymous GET, following GitHub's redirect. No cookie, token or referrer is set; the user agent is fixed.
      * True when the file came back. Blocking: call off the main thread.
      */
-    fun get(url: String, open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }): Boolean = try {
+    fun get(url: String, open: (URL) -> HttpURLConnection = NetRoute::open): Boolean = try {
         var next = url
         var result: Boolean? = null
         var hops = 0

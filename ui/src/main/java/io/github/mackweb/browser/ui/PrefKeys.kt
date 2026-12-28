@@ -99,6 +99,8 @@ internal object PrefKeys {
     const val PRIVATE_LOCK_RETRY_AT = "private_lock_retry_elapsed"
     const val PRIVATE_LOCK_BOOT = "private_lock_boot"
     /** Name of the page bridge the Meetings home page talks through. */
+    /** "Block screenshots in private tabs", on by default. */
+    const val PRIVATE_BLOCK_SHOTS = "private_block_screenshots"
     /** "Clear when Mack closes": both end in the profile's suffix. */
     const val CLOSE_CLEARS_HISTORY = "close_clears_history"; const val CLOSE_CLEARS_TABS = "close_clears_tabs"; const val CLOSE_CLEARS_COOKIES = "close_clears_cookies"
     const val CLOSE_KEEP_ONCE = "close_keep_once"

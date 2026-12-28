@@ -67,7 +67,7 @@ class AvatarLoader(
 
     companion object {
         fun httpGet(url: String): ByteArray? {
-            val c = URL(url).openConnection() as HttpURLConnection
+            val c = io.github.mackweb.browser.engine.NetRoute.open(URL(url))
             c.connectTimeout = 6000; c.readTimeout = 8000
             return if (c.responseCode in 200..299) c.inputStream.use { it.readBytes() } else null
         }

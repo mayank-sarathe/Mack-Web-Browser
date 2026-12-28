@@ -207,8 +207,10 @@ object PrivateLock {
          */
         fun secureWindow(enabled: Boolean, guest: Boolean, privateInFront: Boolean, gridOpen: Boolean, privateTabs: Int, sharing: Boolean = false,
             /** True where the flag is the only way to keep titles out of Recents (before Android 13): it then stays up while private tabs are unlocked. */
-            recentsByFlag: Boolean = false): Boolean =
-            (wantsSecure(enabled, guest, privateInFront, gridOpen, privateTabs) || (recentsByFlag && enabled && !guest && !locked && privateTabs > 0)) && !(sharing && !locked)
+            recentsByFlag: Boolean = false,
+            /** "Block screenshots in private tabs": the same flag, with or without the lock ([enabled]). */
+            blockShots: Boolean = false): Boolean =
+            (wantsSecure(enabled || blockShots, guest, privateInFront, gridOpen, privateTabs) || (recentsByFlag && enabled && !guest && !locked && privateTabs > 0)) && !(sharing && !locked)
 
         private fun wantsSecure(enabled: Boolean, guest: Boolean, privateInFront: Boolean, gridOpen: Boolean, privateTabs: Int) =
             enabled && !guest && privateTabs > 0 && (privateInFront || (gridOpen && !locked))
@@ -219,9 +221,9 @@ object PrivateLock {
          * True once per screen share, at the moment private content first shows in it because [secureWindow] stood down: the caller
          * then says [SHARE_WARNING]. A share that ended arms it again.
          */
-        fun warnsShare(enabled: Boolean, guest: Boolean, privateInFront: Boolean, gridOpen: Boolean, privateTabs: Int, sharing: Boolean): Boolean {
+        fun warnsShare(enabled: Boolean, guest: Boolean, privateInFront: Boolean, gridOpen: Boolean, privateTabs: Int, sharing: Boolean, blockShots: Boolean = false): Boolean {
             if (!sharing) { shareWarned = false; return false }
-            if (shareWarned || locked || !wantsSecure(enabled, guest, privateInFront, gridOpen, privateTabs)) return false
+            if (shareWarned || locked || !wantsSecure(enabled || blockShots, guest, privateInFront, gridOpen, privateTabs)) return false
             shareWarned = true
             return true
         }

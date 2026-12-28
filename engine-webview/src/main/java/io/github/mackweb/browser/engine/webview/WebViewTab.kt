@@ -155,6 +155,8 @@ internal class WebViewTab(
     private val scriptletKey = WarningLinks.newToken()
     /** A POST on its way, so a certificate error where it was redirected to still shows the warning. */
     private val sentForm = io.github.mackweb.browser.engine.SentForm(android.os.SystemClock::elapsedRealtime)
+    /** Made up for each tab, so that no page can tell Mack by this name. */
+    private val scriptletBridgeName = "_" + WarningLinks.newToken()
     private var issue: SecurityIssue? = null
     private var downgradeOffer: String? = null
     /** The https address of the last host typed without a scheme. */
@@ -203,20 +205,13 @@ internal class WebViewTab(
         // Leave the bypassed page first, then clear again and load: a reload of the page that was opened with the exception can reuse its accepted certificate.
         webView.loadUrl("about:blank")
         // A connection that was opened with the exception stays in Chromium's pool and is reused without checking the certificate again, so the warning would never come
-        // back. Changing the proxy config (to the same "direct" and back) makes the network stack drop its pooled connections.
+        // back. Changing the proxy config and changing it back makes the network stack drop its pooled connections.
         flushPooledConnections {
             webView.postDelayed({ if (!destroyed && web === webView) { webView.clearSslPreferences(); webView.loadUrl(i.failingUrl) } }, 200) // the certificate is checked again, so the error page comes back
         }
     }
-    private fun flushPooledConnections(then: () -> Unit) {
-        val ok = try { androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.PROXY_OVERRIDE) } catch (_: Throwable) { false }
-        if (!ok) { then(); return }
-        try {
-            val pc = androidx.webkit.ProxyController.getInstance()
-            val direct = androidx.webkit.ProxyConfig.Builder().addDirect().build()
-            pc.setProxyOverride(direct, { it.run() }) { pc.clearProxyOverride({ it.run() }) { then() } }
-        } catch (_: Throwable) { then() }
-    }
+    /** Changes the proxy override and back; [ProxyApplier] puts the user's own proxy back, and never lets it lapse to direct. */
+    private fun flushPooledConnections(then: () -> Unit) = ProxyApplier.flush(then)
     override val isPrivate: Boolean = request.isPrivate
     override val profile: String get() = request.profile
     override val userAgent: String get() = web?.settings?.userAgentString.orEmpty()
@@ -308,6 +303,7 @@ internal class WebViewTab(
     private fun setup() {
         val webView = web ?: return
         Hardening.harden(webView, request.profile)
+        (webView as? ShareAwareWebView)?.noLearning = request.isPrivate
         profileAddsGpc = Hardening.gpcOnProfile(webView, gpcEverywhere)
         sentDesktop = desktopMode; uaOverridden = false // a new WebView has no device-mode user agent
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa)
@@ -374,8 +370,8 @@ internal class WebViewTab(
     private fun installScriptlets() {
         val webView = web ?: return
         if (!docStart) return
-        webView.addJavascriptInterface(ScriptletBridge(), "__mdxsh")
-        WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP.replace("KEY", scriptletKey), setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
+        webView.addJavascriptInterface(ScriptletBridge(), scriptletBridgeName)
+        WebViewCompat.addDocumentStartJavaScript(webView, SCRIPTLET_BOOTSTRAP.replace("BRIDGE", scriptletBridgeName).replace("KEY", scriptletKey), setOf("*")) // the API takes no scheme wildcards; the bootstrap itself refuses everything but http(s) and the bundled-asset host
     }
 
     /** Keeps the fingerprinting-protection script of this tab in step with the switches, for the documents that load from now on. */
@@ -433,7 +429,7 @@ internal class WebViewTab(
     /** Warms [origin] by adding a preconnect hint, but only into the bundled Start Page: a page of another site never gets elements added by the browser. */
     override fun preconnect(origin: String) {
         val webView = web ?: return
-        if (destroyed) return
+        if (destroyed || !ProxyApplier.ready) return
         val o = io.github.mackweb.browser.engine.Preconnect.originOf(origin) ?: return
         if (!isHomeUrl(currentUrl) && currentUrl != UrlPolicy.BLANK) return
         if (!gate.allow(o, android.os.SystemClock.uptimeMillis())) return
@@ -1100,6 +1096,7 @@ internal class WebViewTab(
                 if (request.isForMainFrame) loadingUrl = null // no web page any more: nothing left over from it judges what the Start Page asks for
                 return assetLoader.shouldInterceptRequest(request.url) ?: refused(404, "Not found")
             }
+            ProxyApplier.refusal(request)?.let { return it }
             if (request.isForMainFrame) { authPage = target; auth.started(); noteRetry(target); sentForm.mainRequest(request.method.orEmpty()) }
             else sentForm.otherRequest(target)
             // The page a sub-resource belongs to is the main-frame request that began this load: currentUrl only moves once the page commits,
@@ -1328,7 +1325,7 @@ internal class WebViewTab(
 
 private const val HTTP_RISK = "Over HTTP, others on the network can read or change what you see and send."
 /** Document-start bootstrap for scriptlets (main frame only). `KEY` is replaced by the tab's secret for [WebViewTab]'s bridge. */
-private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.__mdxsh;if(!b)return;var c=b.s('KEY',location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f('KEY')}catch(_){}}}catch(e){}})();"
+private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.BRIDGE;if(!b)return;var c=b.s('KEY',location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f('KEY')}catch(_){}}}catch(e){}})();"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"
 
 /** Remembers the `download` attribute of the last anchor that was clicked (by the user or by script) so a blob: or data: download keeps its file name. */

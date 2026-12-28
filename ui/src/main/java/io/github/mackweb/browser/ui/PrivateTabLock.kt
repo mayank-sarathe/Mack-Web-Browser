@@ -424,8 +424,9 @@ class PrivateTabLock(
             }
             // The user's own screen share is not blacked out while the private tabs are unlocked: they chose to show the screen, and are told once.
             val shared = sharing()
-            val want = session.secureWindow(on, profiles.isGuest, front, gridOpen(), n, shared, recentsByFlag = android.os.Build.VERSION.SDK_INT < 33)
-            if (session.warnsShare(on, profiles.isGuest, front, gridOpen(), n, shared)) signals.toast(PrivateLock.SHARE_WARNING)
+            val blockShots = prefs.getBoolean(PrefKeys.PRIVATE_BLOCK_SHOTS, true)
+            val want = session.secureWindow(on, profiles.isGuest, front, gridOpen(), n, shared, recentsByFlag = android.os.Build.VERSION.SDK_INT < 33, blockShots = blockShots)
+            if (session.warnsShare(on, profiles.isGuest, front, gridOpen(), n, shared, blockShots)) signals.toast(PrivateLock.SHARE_WARNING)
             // Once away the flag only goes up: Android may still be picturing the window as it was left.
             if (want != secure && (want || !away)) {
                 secure = want

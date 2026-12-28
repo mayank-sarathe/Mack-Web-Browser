@@ -71,8 +71,12 @@ class SitePolicy(
     /** Forgets this session's camera/microphone answers (all of them, or only those for [hostName]). */
     fun forgetMediaChoices(hostName: String? = null) { if (hostName == null) mediaChoices.clear() else mediaChoices.keys.filter { hostOf(it.removePrefix("private:")) == hostName }.forEach { mediaChoices.remove(it) } }
 
-    /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
-    fun cookiesAllowed(h: String, private: Boolean) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h, private).strictLike, shields.sites.ssoCookies)
+    /** Third-party cookies for a page on [h], by [AuthCookiePolicy.allowThirdParty]. */
+    fun cookiesAllowed(h: String, private: Boolean) = cookiesAllowed(h, shields.sites.modeFor(h, private), shields.sites.thirdPartyAllowed(h, private))
+
+    /** The same for a given Shields mode and per-site "Allow", so the Shields card can ask before either is saved. */
+    fun cookiesAllowed(h: String, mode: ShieldsMode, siteAllowed: Boolean) = AuthCookiePolicy.allowThirdParty(
+        h, mode.strictLike, shields.sites.ssoCookies, shields.sites.blockThirdPartyCookies, mode == ShieldsMode.OFF, siteAllowed)
 
     /** The profile's "Always allow HTTP" list. */
     fun allowsHttp(h: String) = sites.httpAllowed(h)

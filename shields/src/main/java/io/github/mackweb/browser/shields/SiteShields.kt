@@ -24,6 +24,7 @@ class SiteShields(private val context: Context) {
     private val fpSites = ConcurrentHashMap<String, Boolean>()
     private val fpPrivateSites = ConcurrentHashMap<String, Boolean>() // private tabs: memory only
     private val fpKeys = ConcurrentHashMap<String, IntArray>() // this run's noise secret, per profile and for private tabs
+    private val cookieAllowedSites = HostChoices<Boolean>() // "Allow third-party cookies" on this site
     @Volatile private var fpGlobal = false
     private var suffix = ""
     private val fpRevision = AtomicInteger()
@@ -48,6 +49,8 @@ class SiteShields(private val context: Context) {
         fpSites.clear(); fpPrivateSites.clear()
         try { JSONObject(prefs.getString("fp_sites", "{}")).let { j -> j.keys().forEach { k -> fpSites[k] = j.getBoolean(k) } } } catch (_: Exception) {}
         fpGlobal = prefs.getBoolean("fp_global", false)
+        cookieAllowedSites.clear()
+        try { JSONObject(prefs.getString("tp_sites", "{}")).let { j -> j.keys().forEach { k -> cookieAllowedSites.saved[k] = j.getBoolean(k) } } } catch (_: Exception) {}
         fpRevision.incrementAndGet()
         onChanged?.invoke()
     }
@@ -61,7 +64,25 @@ class SiteShields(private val context: Context) {
         get() = prefs.getBoolean("sso_protection", true)
         set(v) { prefs.edit().putBoolean("sso_protection", v).apply() }
 
-    /** Allow third-party cookies on sign-in and meeting origins in Strict mode. On by default. */
+    /** "Block third-party cookies", in normal and private tabs. On by default. */
+    var blockThirdPartyCookies: Boolean
+        get() = prefs.getBoolean("block_3p", true)
+        set(v) { prefs.edit().putBoolean("block_3p", v).apply() }
+
+    fun thirdPartyAllowed(host: String, private: Boolean = false): Boolean = cookieAllowedSites.get(host.lowercase(), private) == true
+
+    /** The per-site "Allow". From a private tab it is kept in memory only. */
+    fun setThirdPartyAllowed(host: String, allow: Boolean, private: Boolean = false) {
+        cookieAllowedSites.set(host.lowercase(), allow, false, private)
+        if (!private) saveCookieAllowed()
+    }
+
+    private fun saveCookieAllowed() {
+        val j = JSONObject(); cookieAllowedSites.saved.forEach { (k, v) -> j.put(k, v) }
+        prefs.edit().putString("tp_sites", j.toString()).apply()
+    }
+
+    /** Allow third-party cookies on sign-in and meeting origins even while they are blocked. On by default. */
     var ssoCookies: Boolean
         get() = prefs.getBoolean("sso_cookies", true)
         set(v) { prefs.edit().putBoolean("sso_cookies", v).apply() }
@@ -71,7 +92,7 @@ class SiteShields(private val context: Context) {
     fun modeFor(host: String, private: Boolean = false): ShieldsMode = modes.get(host.lowercase(), private) ?: defaultMode
 
     /** Forget everything in the currently loaded profile scope (used for the guest session). */
-    fun clearAll() { modes.clear(); def = ShieldsMode.STANDARD; cookieSites.clear(); cookieGlobal = null; fpSites.clear(); fpPrivateSites.clear(); fpGlobal = false; fpKeys.remove(suffix); fpRevision.incrementAndGet(); prefs.edit().clear().apply() }
+    fun clearAll() { modes.clear(); def = ShieldsMode.STANDARD; cookieSites.clear(); cookieGlobal = null; fpSites.clear(); fpPrivateSites.clear(); fpGlobal = false; cookieAllowedSites.clear(); fpKeys.remove(suffix); fpRevision.incrementAndGet(); prefs.edit().clear().apply() }
 
     /** Drops the per-site modes, cookie-banner and fingerprinting switches of the hosts [gone] answers true for. */
     fun forget(gone: (String) -> Boolean) {
@@ -80,6 +101,8 @@ class SiteShields(private val context: Context) {
         fpPrivateSites.keys.removeAll { gone(it) }
         if (fpSites.keys.removeAll { gone(it) }) saveFingerprintSites()
         fpRevision.incrementAndGet()
+        val allowed = cookieAllowedSites.hosts().filter(gone)
+        if (allowed.isNotEmpty()) { allowed.forEach { cookieAllowedSites.remove(it) }; saveCookieAllowed() }
         val switched = cookieSites.hosts().filter(gone)
         if (switched.isEmpty()) return
         switched.forEach { cookieSites.remove(it) }

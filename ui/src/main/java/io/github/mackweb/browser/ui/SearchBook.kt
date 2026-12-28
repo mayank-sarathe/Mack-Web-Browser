@@ -53,7 +53,7 @@ class SearchBook(context: Context) : MySearch {
     override fun fetchSuggestions(q: String): List<String> {
         val u = default.suggestUrl?.replace("%s", java.net.URLEncoder.encode(q, "UTF-8")) ?: return emptyList()
         return try {
-            val c = URL(u).openConnection() as HttpURLConnection; c.connectTimeout = 3000; c.readTimeout = 3000; c.setRequestProperty("User-Agent", "MackWebBrowser")
+            val c = io.github.mackweb.browser.engine.NetRoute.open(URL(u)); c.connectTimeout = 3000; c.readTimeout = 3000; c.setRequestProperty("User-Agent", "MackWebBrowser")
             val body = c.inputStream.bufferedReader().use { it.readText() }
             val arr = JSONArray(body).getJSONArray(1)
             (0 until minOf(6, arr.length())).map { arr.getString(it) }

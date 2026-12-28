@@ -5,6 +5,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.Inet6Address
+import io.github.mackweb.browser.engine.NetRoute
 import java.net.InetAddress
 import java.net.URL
 
@@ -67,7 +68,7 @@ object ScriptNet {
 
     class Fetcher(
         private val resolve: (String) -> Array<InetAddress> = { InetAddress.getAllByName(it) },
-        private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+        private val open: (URL) -> HttpURLConnection = NetRoute::open,
     ) {
         /** Throws [IOException] ([Refused] when a rule says no). [allowed] is asked about the first address and every redirect. */
         fun fetch(request: Request, maxBytes: Int, cancel: Cancel = Cancel(), allowed: (String) -> Boolean): Response {
@@ -80,6 +81,8 @@ object ScriptNet {
                 if (cancel.cancelled) throw IOException("Cancelled")
                 val host = hostOf(url)
                 if (host == null || !allowed(url)) throw Refused("Not an address this script may use")
+                // The address check below looks the name up on this device, outside the proxy.
+                if (NetRoute.proxied(host)) throw Refused("Userscript downloads and requests are off while a proxy is on")
                 val addresses = resolve(host)
                 if (addresses.isEmpty() || addresses.any { !publicAddress(it) }) throw Refused("That name points into the local network")
                 val c = open(URL(url.substringBefore('#')))

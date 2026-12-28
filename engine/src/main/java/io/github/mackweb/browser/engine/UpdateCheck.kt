@@ -79,7 +79,7 @@ object UpdateCheck {
      * One attempt: the latest release's tag, or null on any failure (offline, rate limit, odd answer). No cookie, token or referrer is
      * set and no redirect is followed. Blocking: call off the main thread.
      */
-    fun fetch(open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }): String? = try {
+    fun fetch(open: (URL) -> HttpURLConnection = NetRoute::open): String? = try {
         val c = open(URL(API_URL))
         try {
             c.instanceFollowRedirects = false

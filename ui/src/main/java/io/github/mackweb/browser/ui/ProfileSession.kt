@@ -122,16 +122,23 @@ class ProfileSession(
         scopeStores()
         clearOnStart()
         restoreTabs()
-        if (!openIntent() && model.tabs.isEmpty()) tabsCtl.openTab(null)
+        if (!openIntent() && model.current == null) tabsCtl.openTab(null) // nothing saved, or the shown group is empty
+        if (model.current == null) model.tabs.lastOrNull()?.let(tabsCtl::select) // the tab limit refused one: a tab is in front all the same
         signals.ui.postDelayed({ autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }, 3000) // after the first page is on screen
         signals.ui.postDelayed({ removeOldLeftovers() }, 6000)
     }
 
     private fun restoreTabs() {
         session.restore { u, pdf, title -> tabsCtl.restoreSaved(u, title, pdf) }
-        val front = session.savedIndex(model.tabs.size)
+        val index = session.savedIndex(model.tabs.size)
+        val shown = session.savedGroup()?.takeIf { model.groups.get(it) != null }
         restorePrivate()
-        if (model.tabs.isNotEmpty()) tabsCtl.select(model.tabs[front.coerceAtMost(model.tabs.lastIndex)])
+        val front = model.tabs.getOrNull(index.coerceAtMost(model.tabs.lastIndex))
+        // The group shown last comes back with a tab of its own in front. An empty one is left without a tab here: [start] opens it.
+        if (shown != null) {
+            model.activeGroup = shown
+            if (model.visible().isNotEmpty()) tabsCtl.showGroup(shown, front)
+        } else front?.let(tabsCtl::select)
     }
 
     /** Leaves the current profile (its open tabs are saved first) and opens [id] with its own cookies, history, bookmarks and tabs. */
@@ -145,7 +152,7 @@ class ProfileSession(
         if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
         profiles.activate(id); scopeStores()
         store = BrowserStore(context, profiles.suffix())
-        restoreTabs(); if (model.tabs.isEmpty()) tabsCtl.openTab(null)
+        restoreTabs(); if (model.current == null) tabsCtl.openTab(null)
         listener.profileChanged(); listener.refreshSettings()
         toast("Profile: ${profiles.active.name}")
         onSwitched()

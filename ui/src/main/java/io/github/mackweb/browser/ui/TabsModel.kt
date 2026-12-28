@@ -1,6 +1,7 @@
 package io.github.mackweb.browser.ui
 
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.TabGroupScope
 import io.github.mackweb.browser.engine.TabOrder
 
 /** The two built-in workspaces tabs can be filed under (separate from coloured tab groups). */
@@ -23,6 +24,8 @@ interface TabsModel {
     /** Tab id to workspace name. */
     val workspaces: MutableMap<Int, String>
     var activeWorkspace: String?
+    /** The group being shown, null for all tabs. Choosing a group ends a workspace choice and the other way round. */
+    var activeGroup: Int?
     /** Tabs given a URL that has not reported it yet. */
     val loadingRequested: MutableSet<Int>
 
@@ -44,11 +47,12 @@ interface TabsModel {
     fun reorder(ids: List<Int>): Boolean
     /** Removes [tab] and everything attached to it; returns its former index, or -1 if it was not open. */
     fun remove(tab: EngineTab): Int
-    fun clear()
+    /** [keepGroups]: every tab goes, the groups stay, empty. */
+    fun clear(keepGroups: Boolean = false)
     fun byId(id: Int): EngineTab?
-    /** Tabs of the active workspace (all tabs when none is chosen). */
+    /** Tabs of the group or workspace being shown (all tabs when none is chosen). */
     fun visible(): List<EngineTab>
-    /** The tab [step] places after the current one, wrapping around; null with fewer than two tabs. */
+    /** The shown tab [step] places after the current one, wrapping around; null with fewer than two of them. */
     fun neighbour(step: Int): EngineTab?
 }
 
@@ -60,15 +64,24 @@ class DefaultTabsModel(override val groups: TabGroups = TabGroups()) : TabsModel
     override var currentOnRight = false
     override val workspaces = HashMap<Int, String>()
     override var activeWorkspace: String? = null
+        set(v) { field = v; if (v != null) activeGroup = null }
+    override var activeGroup: Int? = null
+        get() = field?.takeIf { groups.get(it) != null } // a group that is gone shows nothing: all tabs then
+        set(v) { field = v; if (v != null) activeWorkspace = null }
     override val loadingRequested = mutableSetOf<Int>()
 
     override val pinned = mutableSetOf<Int>()
 
-    override fun add(tab: EngineTab) { list += tab; activeWorkspace?.let { workspaces[tab.id] = it } }
+    init { groups.isPrivate = { id -> byId(id)?.isPrivate == true } }
+
+    /** A tab opened while a workspace or a group is shown joins it. */
+    private fun join(tab: EngineTab) { activeWorkspace?.let { workspaces[tab.id] = it }; activeGroup?.let { groups.assign(tab.id, it) } }
+
+    override fun add(tab: EngineTab) { list += tab; join(tab) }
 
     override fun addAt(tab: EngineTab, index: Int) {
         val floor = if (tab.id in pinned) 0 else list.count { it.id in pinned }
-        list.add(index.coerceIn(floor, list.size), tab); activeWorkspace?.let { workspaces[tab.id] = it }
+        list.add(index.coerceIn(floor, list.size), tab); join(tab)
     }
 
     override fun pin(tab: EngineTab) {
@@ -111,8 +124,14 @@ class DefaultTabsModel(override val groups: TabGroups = TabGroups()) : TabsModel
         return i
     }
 
-    override fun clear() { list.clear(); pinned.clear(); current = null; split = null; activeWorkspace = null; workspaces.clear(); loadingRequested.clear(); groups.clear() }
+    override fun clear(keepGroups: Boolean) {
+        list.clear(); pinned.clear(); current = null; split = null; activeWorkspace = null; activeGroup = null; workspaces.clear(); loadingRequested.clear()
+        if (keepGroups) groups.forgetMembers() else groups.clear()
+    }
     override fun byId(id: Int) = list.firstOrNull { it.id == id }
-    override fun visible(): List<EngineTab> = activeWorkspace.let { w -> if (w == null) list else list.filter { workspaces[it.id] == w } }
-    override fun neighbour(step: Int): EngineTab? = if (list.size < 2) null else list[(list.indexOf(current) + step + list.size) % list.size]
+    override fun visible(): List<EngineTab> {
+        activeGroup?.let { g -> return list.filter { groups.groupOf(it.id) == g } }
+        return activeWorkspace.let { w -> if (w == null) list else list.filter { workspaces[it.id] == w } }
+    }
+    override fun neighbour(step: Int): EngineTab? = TabGroupScope.neighbour(visible().map { it.id }, current?.id, step)?.let(::byId)
 }

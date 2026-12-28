@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.ClosedTab
 import io.github.mackweb.browser.engine.ClosedTabs
+import io.github.mackweb.browser.engine.TabGroupScope
 import io.github.mackweb.browser.engine.TabOrder
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.HistoryRemoval
@@ -154,11 +155,12 @@ class TabController(
     /** Opens a tab (the home page when [url] is null), or returns null with a toast at the tab limit (`mack://` pages are exempt). */
     /** [popup]: the page the opener asked for arrives through the WebView transport, so a popup tab must stay un-navigated (no start page). */
     /** [replacing]: the new tab takes the place of one that is closed right after (a crashed tab), so the tab limit does not apply. */
-    fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null, popup: Boolean = false, replacing: Boolean = false): EngineTab? {
+    /** [place]: puts the new tab where it belongs (group, workspace) before it can come to the front. */
+    fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null, popup: Boolean = false, replacing: Boolean = false, place: ((EngineTab) -> Unit)? = null): EngineTab? {
         // Without separate WebView profiles a "private" tab would share the normal cookies and storage. Refuse it instead of pretending.
         if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast("Private tabs need a newer Android System WebView. Update it."); return null }
         // The user asks for another private tab while they are locked: the passcode first, then this same call again. Popups and replacements of a locked tab stay locked with the rest.
-        if (private && !profiles.isGuest && !popup && !replacing && privateGate?.invoke { openTab(url, select, private, insertAt) } == true) return null
+        if (private && !profiles.isGuest && !popup && !replacing && privateGate?.invoke { openTab(url, select, private, insertAt, place = place) } == true) return null
         if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast(if (popup) io.github.mackweb.browser.engine.TabLimit.POPUP_REFUSED else "Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
@@ -167,6 +169,7 @@ class TabController(
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
         if (insertAt != null) model.addAt(tab, insertAt) else model.add(tab)
+        place?.invoke(tab)
         hooks.created(tab)
         if (tab is InternalTab) Unit
         else if (url != null) { model.loadingRequested += tab.id; tab.loadUrl(url) } else if (!popup) tab.loadHomePage(home.html(tab.isPrivate && !profiles.isGuest))
@@ -177,15 +180,23 @@ class TabController(
     }
 
     /** Adds a tab that was built elsewhere ([PdfViewerHost]). False at the tab limit; [replacing] a tab that is dropped right after. */
-    fun adopt(tab: EngineTab, insertAt: Int, select: Boolean, replacing: Boolean): Boolean {
+    fun adopt(tab: EngineTab, insertAt: Int, select: Boolean, replacing: Boolean, place: ((EngineTab) -> Unit)? = null): Boolean {
         if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(tab.url, model.size)) return false
         if (tab.isPrivate) privateDataLeft = true
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
         model.addAt(tab, insertAt)
+        place?.invoke(tab)
         hooks.created(tab)
         if (select) select(tab)
         return true
+    }
+
+    /** [tab] takes the group and the workspace of [like], or none as it does: a pop-up stays with the page that opened it. */
+    fun sameHome(tab: EngineTab, like: EngineTab) {
+        model.groups.ungroup(tab.id); model.workspaces.remove(tab.id)
+        model.groups.groupOf(like.id)?.let { model.groups.assign(tab.id, it) }
+        model.workspaces[like.id]?.let { model.workspaces[tab.id] = it }
     }
 
     /** Tab id of a window a page opened, to the id of the tab that opened it. */
@@ -207,6 +218,7 @@ class TabController(
     fun closeTab(tab: EngineTab) {
         if (tab !in model.tabs) return
         val wasSplit = model.split === tab
+        val shownBefore = model.visible().map { it.id }
         remember(tab)
         hooks.closing(tab)
         val i = model.remove(tab)
@@ -219,7 +231,15 @@ class TabController(
         pageGone(tab)
         if (tab.isPrivate && model.tabs.none { it.isPrivate } && hiddenPrivate() == 0) wipePrivateData()
         if (model.tabs.isEmpty()) { model.current = null; openTab(null) }
-        else if (model.current === tab) select(model.tabs[minOf(i, model.tabs.lastIndex)]) else signals.refreshStrip()
+        else if (model.current === tab) {
+            val next = TabGroupScope.afterClose(shownBefore, tab.id)?.let(model::byId)
+            when {
+                next != null -> select(next)
+                // The shown group's last tab: the group stays, with a new tab in it.
+                model.activeGroup != null -> { model.current = null; if (openTab(null) == null) select(model.tabs[minOf(i, model.tabs.lastIndex)]) }
+                else -> select(model.tabs[minOf(i, model.tabs.lastIndex)])
+            }
+        } else signals.refreshStrip()
         // A closed tab must be gone from the saved session at once. It used to be written only on the next address change or when the
         // app paused, so a tab closed just before the process was killed came back on the next start (seen with an About & Support tab).
         signals.sessionChanged()
@@ -246,10 +266,11 @@ class TabController(
     fun reopenClosed(c: ClosedTab): EngineTab? {
         val stack = closed.of(profiles.activeId)
         if (c !in stack) return null // already reopened from a list drawn before
-        val t = openTab(c.url) ?: return null
+        val t = openTab(c.url, place = { n ->
+            c.groupId?.takeIf { model.groups.get(it) != null }?.let { model.groups.assign(n.id, it) }
+            c.workspace?.takeIf { it in Workspaces.NAMES }?.let { model.workspaces[n.id] = it }
+        }) ?: return null
         stack.remove(c)
-        c.groupId?.takeIf { model.groups.get(it) != null }?.let { model.groups.assign(t.id, it) }
-        c.workspace?.takeIf { it in Workspaces.NAMES }?.let { model.workspaces[t.id] = it }
         if (c.pinned) model.pin(t)
         if (c.scrollY > 0) pendingScroll[t.id] = c.scrollY
         signals.refreshStrip()
@@ -266,9 +287,7 @@ class TabController(
     fun duplicate(tab: EngineTab): EngineTab? {
         if (!UrlPolicy.isNavigable(tab.url) || tab.url == UrlPolicy.BLANK) return openTab(null)
         val idx = TabOrder.duplicateIndex(model.tabs.map { it.id }, tab.id)
-        val t = openTab(tab.url, private = tab.isPrivate, insertAt = idx) ?: return null
-        model.groups.groupOf(tab.id)?.let { model.groups.assign(t.id, it) }
-        model.workspaces[tab.id]?.let { model.workspaces[t.id] = it }
+        val t = openTab(tab.url, private = tab.isPrivate, insertAt = idx, place = { sameHome(it, tab) }) ?: return null
         signals.refreshStrip(); return t
     }
 
@@ -276,7 +295,7 @@ class TabController(
     /** Moves a tab one place in the strip or the side list. The new order is saved with the session at once. */
     fun move(tab: EngineTab, step: Int) {
         // Grouped tabs are drawn together wherever they sit in the list, so one place in the list is not always one place on screen: keep going until the shown order changes.
-        fun shown() = io.github.mackweb.browser.engine.TabGroupLogic.order(model.tabs.map { it.id }) { model.groups.groupOf(it) }
+        fun shown() = io.github.mackweb.browser.engine.TabGroupLogic.order(model.visible().map { it.id }) { model.groups.groupOf(it) }
         val before = shown(); var moved = false
         while (model.move(tab, step)) { moved = true; if (shown() != before) break }
         if (moved) { signals.refreshStrip(); signals.sessionChanged() }
@@ -289,7 +308,8 @@ class TabController(
     fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean {
         val plan = io.github.mackweb.browser.engine.TabReorder.drop(entries, model.tabs.map { it.id }, model.pinned, { model.groups.groupOf(it) }, tab.id, over, after) ?: return false
         model.reorder(plan.ids)
-        if (!model.isPinned(tab) && plan.groupId != model.groups.groupOf(tab.id)) {
+        // While one group is shown a drag only reorders: dropping a tab below the last one must not take it out of the group and out of sight.
+        if (model.activeGroup == null && !model.isPinned(tab) && plan.groupId != model.groups.groupOf(tab.id)) {
             model.groups.ungroup(tab.id) // also drops a group this tab was the last of
             plan.groupId?.let { model.groups.assign(tab.id, it) }
         }
@@ -298,15 +318,92 @@ class TabController(
     }
     fun toggleMute(tab: EngineTab) { tab.setMuted(!tab.isMuted); signals.refreshStrip() }
 
-    fun closeOthers(tab: EngineTab) { TabOrder.others(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }
-    fun closeToTheRight(tab: EngineTab) { TabOrder.toTheRight(model.tabs.map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }.forEach { closeTab(it) } }
+    // Only the shown tabs: "other tabs" never means ones that are out of sight in another group.
+    fun closeOthers(tab: EngineTab) { closeThese(TabOrder.others(model.visible().map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }) }
+    fun closeToTheRight(tab: EngineTab) { closeThese(TabOrder.toTheRight(model.visible().map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }) }
+
+    /** The tab in front goes last, so that closing many does not wake one after the other just to close it. */
+    private fun closeThese(tabs: List<EngineTab>) = tabs.sortedBy { it === model.current }.forEach { closeTab(it) }
+
+    /** Closes the tabs of the shown group (pinned ones too); a shown group stays, with a new tab. */
+    fun closeShown() = closeThese(model.visible().toList())
+
+    // ---- groups ----
+
+    /** True while the shown group is being changed: the tab overview and a floating tab panel stay open. */
+    var switchingScope = false
+        private set
+
+    /** Shows one group, or all tabs (null). An empty group gets a new tab. [preferred]: the tab to show if none is in front yet. */
+    fun showGroup(id: Int?, preferred: EngineTab? = null) = show(id?.takeIf { model.groups.get(it) != null }, null, preferred)
+    fun showWorkspace(name: String) = show(null, name, null)
+
+    private inline fun changingScope(block: () -> Unit) {
+        val was = switchingScope; switchingScope = true
+        try { block() } finally { switchingScope = was }
+    }
+
+    private fun show(group: Int?, workspace: String?, preferred: EngineTab?) {
+        val oldGroup = model.activeGroup; val oldWorkspace = model.activeWorkspace
+        fun choose(g: Int?, w: String?) { model.activeWorkspace = null; model.activeGroup = null; if (g != null) model.activeGroup = g else model.activeWorkspace = w }
+        changingScope {
+            choose(group, workspace)
+            group?.let(model.groups::expand)
+            val shown = model.visible()
+            val front = model.current ?: preferred
+            val next = TabGroupScope.pick(shown.map { it.id }, front?.id, recent) { model.byId(it)?.isPrivate == true }?.let(model::byId)
+            when {
+                next != null -> { endSplitOutside(shown); if (next !== model.current) select(next) }
+                openTab(null) != null -> endSplitOutside(model.visible())
+                else -> choose(oldGroup, oldWorkspace) // the tab limit: the tab in front stays in sight
+            }
+        }
+        signals.refreshStrip(); signals.sessionChanged()
+    }
+
+    private fun endSplitOutside(shown: List<EngineTab>) {
+        val other = model.split?.takeIf { it !in shown } ?: return
+        if (other === model.current) return
+        model.split = null; other.onPause(); signals.layoutPanes()
+    }
+
+    /** A new empty group, shown at once with a new tab in it. */
+    fun newGroup(name: String) { showGroup(model.groups.create(name = name).id) }
+
+    fun newGroupWith(tab: EngineTab, name: String): Int {
+        val g = model.groups.create(tab.id, name)
+        moved(tab)
+        return g.id
+    }
+
+    /** Null takes the tab out of its group. */
+    fun moveToGroup(tab: EngineTab, id: Int?) {
+        if (id == null) model.groups.ungroup(tab.id) else model.groups.assign(tab.id, id)
+        moved(tab)
+    }
+
+    /** The front tab takes the shown group with it: it is never left out of sight. */
+    private fun moved(tab: EngineTab) {
+        if (tab === model.current) model.activeGroup = TabGroupScope.follow(model.activeGroup, model.groups.groupOf(tab.id))
+        endSplitOutside(model.visible())
+        signals.refreshStrip(); signals.sessionChanged()
+    }
+
+    /** Deletes a group; [closeTabs] closes its tabs, otherwise they stay open with no group. */
+    fun deleteGroup(id: Int, closeTabs: Boolean) {
+        val members = model.tabs.filter { model.groups.groupOf(it.id) == id }
+        if (model.activeGroup == id) model.activeGroup = null
+        model.groups.disband(id)
+        if (closeTabs) changingScope { closeThese(members) }
+        signals.refreshStrip(); signals.sessionChanged()
+    }
 
     /**
      * Destroys every tab (profile switch, Guest, "Close all tabs"). The model is cleared; the caller opens the next tabs.
      * Private tabs closed this way leave nothing behind, exactly as when the last one is closed by hand. [keepHidden]: the locked
      * private tabs, which the user cannot see, stay.
      */
-    fun closeAll(keepHidden: Boolean = false) {
+    fun closeAll(keepHidden: Boolean = false, keepGroups: Boolean = false) {
         val hadPrivate = (privateDataLeft || model.tabs.any { it.isPrivate }) && !(keepHidden && hiddenPrivate() > 0)
         model.split = null
         hooks.closingAll()
@@ -318,7 +415,7 @@ class TabController(
             t.destroy()
             pageGone(t)
         }
-        model.clear()
+        model.clear(keepGroups)
         if (hadPrivate) wipePrivateData()
     }
 
@@ -332,6 +429,7 @@ class TabController(
         recent.remove(tab.id); recent.add(0, tab.id)
         val g = model.workspaces[tab.id]
         if (model.activeWorkspace != null && g != model.activeWorkspace) model.activeWorkspace = g
+        model.activeGroup = TabGroupScope.follow(model.activeGroup, model.groups.groupOf(tab.id))
         model.groups.groupOf(tab.id)?.let { model.groups.expand(it) }
         signals.layoutPanes()
         if (!privateHidden(tab)) tab.onResume()

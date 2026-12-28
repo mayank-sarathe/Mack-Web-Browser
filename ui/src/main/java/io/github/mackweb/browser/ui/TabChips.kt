@@ -52,6 +52,16 @@ interface TabActions {
     /** Moves a tab one place: -1 is up in the side panel and towards the start in the strip. */
     fun move(tab: EngineTab, step: Int)
     /** A dragged tab was dropped on entry [over] of [entries] (its later half when [after]). False when that changes nothing. */
+    /** Shows one group, or all tabs (null). */
+    fun showGroup(id: Int?)
+    fun showWorkspace(name: String)
+    fun newGroup(name: String)
+    fun newGroupWith(tab: EngineTab, name: String)
+    /** Null takes the tab out of its group. */
+    fun moveToGroup(tab: EngineTab, id: Int?)
+    fun deleteGroup(id: Int, closeTabs: Boolean)
+    /** A group was renamed or recoloured: saved with the session. */
+    fun groupsChanged()
     fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean
     /** The tab layout menu (top, left, right; expanded, compact, auto-hide), opened from the empty strip, the panel background or its gear. */
     fun layoutMenu(anchor: View)
@@ -66,9 +76,8 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     private val splitTab get() = model.split
     private val tgroups get() = model.groups
     private val tabGroup get() = model.workspaces
-    private var activeGroup: String?
-        get() = model.activeWorkspace
-        set(v) { model.activeWorkspace = v }
+    /** The switcher between "All tabs" and the groups, and everything done to a group. */
+    val switcher = GroupSwitcher(context, theme, model, actions)
     private val GROUPS = Workspaces.NAMES
     private val GROUP_COLORS = Workspaces.COLORS
     private fun dp(v: Int) = context.dpPx(v)
@@ -76,8 +85,6 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     private fun select(tab: EngineTab) = actions.select(tab)
     private fun closeTab(tab: EngineTab) = actions.close(tab)
     private fun refreshStrip() = actions.refreshStrip()
-    private fun visibleTabs() = model.visible()
-    private fun tabById(id: Int) = model.byId(id)
     private fun hostOf(url: String) = ShieldsRequestFilter.hostOf(url)
 
     fun iconColor(host: String): Int = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())[(host.hashCode() and 0x7fffffff) % 6]
@@ -184,19 +191,29 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         }
     }
 
-    fun arrangeTabs(vis: List<EngineTab>) = TabGroupLogic.arrange(vis.map { it.id }, { tgroups.groupOf(it) }, { tgroups.get(it)?.collapsed == true }, current?.id)
+    /** A group that is shown on its own is never drawn closed. */
+    fun isCollapsed(groupId: Int) = model.activeGroup == null && tgroups.get(groupId)?.collapsed == true
+
+    /** A tap on a group's header: closes or opens it, or its menu when it is the group being shown. */
+    fun headerPressed(groupId: Int, anchor: View) {
+        val g = tgroups.get(groupId) ?: return
+        if (model.activeGroup != null) groupMenu(g, anchor) else { tgroups.toggle(groupId); refreshStrip() }
+    }
+
+    fun arrangeTabs(vis: List<EngineTab>) = TabGroupLogic.arrange(vis.map { it.id }, { tgroups.groupOf(it) }, ::isCollapsed, current?.id)
 
     /** The coloured name pill that starts a group. Tap collapses or expands; long-press edits. */
     fun groupHeader(item: TabGroupLogic.Item): View {
         val g = tgroups.get(item.groupId) ?: return View(context)
         val col = tgroups.color(g)
         return TextView(context).apply {
-            text = if (g.collapsed) "${g.name} · ${item.count}" else g.name
+            val closed = isCollapsed(g.id)
+            text = if (closed) "${g.name} · ${item.count}" else g.name
             textSize = 12f; gravity = Gravity.CENTER_VERTICAL; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE); setPadding(dp(10), 0, dp(10), 0)
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(if (g.collapsed) col else (col and 0x00FFFFFF) or (0xDD shl 24)) }
-            contentDescription = "Tab group ${g.name}, ${if (g.collapsed) "collapsed" else "expanded"}"
-            setOnClickListener { tgroups.toggle(g.id); if (g.collapsed && current?.let { tgroups.groupOf(it.id) } == g.id) { /* the tab in use stays visible */ }; refreshStrip() }
+            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(if (closed) col else (col and 0x00FFFFFF) or (0xDD shl 24)) }
+            contentDescription = "Tab group ${g.name}, ${if (closed) "collapsed" else "expanded"}"
+            setOnClickListener { headerPressed(g.id, this) }
             setOnLongClickListener { groupMenu(g, this); true }
             setOnContextClickListener { groupMenu(g, this); true } // mouse right-click
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(3); gravity = Gravity.CENTER_VERTICAL; bottomMargin = dp(4) }
@@ -207,20 +224,21 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     fun tabMenu(tab: EngineTab, anchor: View, vertical: Boolean = false) {
         PopupMenu(context, anchor).apply {
             val cur = tgroups.groupOf(tab.id)
-            val idx = tabs.indexOf(tab)
-            val block = tabs.filter { model.isPinned(it) == model.isPinned(tab) }
+            val shown = model.visible()
+            val idx = shown.indexOf(tab)
+            val block = shown.filter { model.isPinned(it) == model.isPinned(tab) }
             menu.add(0, 20, 40, if (vertical) "Move up" else "Move left").isEnabled = block.firstOrNull() !== tab
             menu.add(0, 21, 41, if (vertical) "Move down" else "Move right").isEnabled = block.lastOrNull() !== tab
             menu.add(0, 10, 0, "Duplicate tab")
             menu.add(0, 11, 1, if (model.isPinned(tab)) "Unpin tab" else "Pin tab")
             menu.add(0, 12, 2, if (tab.isMuted) "Unmute tab" else "Mute tab")
-            menu.add(0, 1, 3, "Add to new group")
-            tgroups.all().filter { it.id != cur }.forEachIndexed { i, g -> menu.add(0, 100 + g.id, 10 + i, "Add to ${g.name}") }
+            menu.add(0, 1, 3, "New group with this tab…")
+            tgroups.all().filter { it.id != cur }.forEachIndexed { i, g -> menu.add(0, 100 + g.id, 10 + i, "${if (cur == null) "Add" else "Move"} to ${g.name}") }
             if (cur != null) menu.add(0, 2, 5, "Remove from group")
             menu.add(0, 3, 50, "Move to workspace…")
             menu.add(0, 13, 51, "Move to Split View").isEnabled = tabs.size > 1
-            menu.add(0, 14, 52, "Close other tabs").isEnabled = tabs.any { it !== tab && !model.isPinned(it) }
-            menu.add(0, 15, 53, if (vertical) "Close tabs below" else "Close tabs to the right").isEnabled = tabs.drop(idx + 1).any { !model.isPinned(it) }
+            menu.add(0, 14, 52, "Close other tabs").isEnabled = shown.any { it !== tab && !model.isPinned(it) }
+            menu.add(0, 15, 53, if (vertical) "Close tabs below" else "Close tabs to the right").isEnabled = idx >= 0 && shown.drop(idx + 1).any { !model.isPinned(it) }
             menu.add(0, 16, 54, "Reopen closed tab").isEnabled = actions.hasClosed()
             menu.add(0, 17, 55, "Close tab")
             setOnMenuItemClickListener { m ->
@@ -235,52 +253,27 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
                     m.itemId == 17 -> actions.close(tab)
                     m.itemId == 20 -> actions.move(tab, -1)
                     m.itemId == 21 -> actions.move(tab, 1)
-                    m.itemId == 1 -> { val g = tgroups.create(tab.id); refreshStrip(); renameGroup(g) }
-                    m.itemId == 2 -> { tgroups.ungroup(tab.id); refreshStrip() }
+                    m.itemId == 1 -> switcher.newGroupWith(tab)
+                    m.itemId == 2 -> actions.moveToGroup(tab, null)
                     m.itemId == 3 -> chooseGroup(tab)
-                    m.itemId >= 100 -> { tgroups.assign(tab.id, m.itemId - 100); refreshStrip() }
+                    m.itemId >= 100 -> actions.moveToGroup(tab, m.itemId - 100)
                 }
                 true
             }
         }.show()
     }
 
-    fun groupMenu(g: TabGroups.Group, anchor: View) {
-        PopupMenu(context, anchor).apply {
-            menu.add(0, 1, 1, "Rename group…"); menu.add(0, 2, 2, "Change colour…"); menu.add(0, 3, 3, "Ungroup"); menu.add(0, 4, 4, "Close group")
-            setOnMenuItemClickListener { m ->
-                when (m.itemId) {
-                    1 -> renameGroup(g)
-                    2 -> colourGroup(g)
-                    3 -> { tgroups.disband(g.id); refreshStrip() }
-                    4 -> { val ids = tgroups.membersOf(g.id); tgroups.disband(g.id); tabs.filter { it.id in ids }.forEach { closeTab(it) }; if (tabs.isEmpty()) actions.open(null) else refreshStrip() }
-                }
-                true
-            }
-        }.show()
-    }
-
-    private fun renameGroup(g: TabGroups.Group) {
-        val (box, edit) = kit.field("Group name", g.name, "Name")
-        kit.sheet("Rename group", box, "Save") { tgroups.rename(g.id, edit.text.toString()); refreshStrip(); true }.show()
-    }
-
-    private fun colourGroup(g: TabGroups.Group) {
-        val row = LinearLayout(context).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(6)) }
-        lateinit var dlg: android.app.Dialog
-        TabGroupLogic.PALETTE.forEachIndexed { i, hex ->
-            row.addView(View(context).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#FF" + hex.removePrefix("#"))); if (i == g.color) setStroke(dp(3), kit.ink) }
-                contentDescription = "Colour ${i + 1}"; setOnClickListener { tgroups.recolor(g.id, i); refreshStrip(); dlg.dismiss() }
-            }, LayoutParams(dp(30), dp(30)).apply { marginStart = dp(4); marginEnd = dp(4) })
-        }
-        dlg = kit.sheet("Group colour", row, "Close", null) { true }; dlg.show()
-    }
+    fun groupMenu(g: TabGroups.Group, anchor: View) = switcher.groupMenu(g, anchor)
 
     fun chooseGroup(tab: EngineTab) {
         val names = listOf("None") + GROUPS
         StyledDialog.choices(context, kit, "Move tab to workspace", buttons = names.mapIndexed { i, n ->
-            StyledDialog.Btn(n) { if (i == 0) tabGroup.remove(tab.id) else tabGroup[tab.id] = n; refreshStrip() }
+            StyledDialog.Btn(n) {
+                if (i == 0) tabGroup.remove(tab.id) else tabGroup[tab.id] = n
+                // The tab in front takes the shown workspace with it: it is never left out of sight.
+                if (tab === current && model.activeWorkspace != null) model.activeWorkspace = tabGroup[tab.id]
+                refreshStrip()
+            }
         } + StyledDialog.Btn("Cancel", StyledDialog.Btn.Kind.PLAIN))
     }
 
@@ -297,26 +290,4 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat() }) // no fill: only the press ripple, clipped to the rounded mask
         setOnClickListener { actions.about() }
     }
-
-    fun groupChip(): View = TextView(context).apply {
-        text = (activeGroup ?: "All tabs") + " \u25BE"; textSize = 12f; gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
-        setTextColor(GROUP_COLORS[activeGroup]?.let { Color.parseColor(it) } ?: kit.ink); contentDescription = "Tab group"
-        background = style.omnibox(this)
-        setOnClickListener { v -> workspaceMenu(v) }
-    }
-
-    /** The workspace picker: All tabs, Work, Meetings, Personal. Choosing one filters the strip or the side panel to it. */
-    fun workspaceMenu(anchor: View) {
-        PopupMenu(context, anchor).apply {
-            menu.add(0, 0, 0, "All tabs"); GROUPS.forEachIndexed { i, g -> menu.add(0, i + 1, i + 1, g) }
-            setOnMenuItemClickListener { m ->
-                activeGroup = if (m.itemId == 0) null else GROUPS[m.itemId - 1]
-                val vis = visibleTabs()
-                if (current != null && current !in vis && vis.isNotEmpty()) select(vis.first()) else refreshStrip()
-                true
-            }
-        }.show()
-    }
-    fun workspaceColor(name: String?): Int? = GROUP_COLORS[name]?.let { Color.parseColor(it) }
-
 }

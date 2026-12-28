@@ -66,6 +66,10 @@ class MobileTabGrid(
     /** Under the view row: the actions of the list on a phone on its side, where there is no room for the header. */
     private val privateBar = cappedScroll()
     private val chipSlot = FrameLayout(context)
+    /** The group switcher, in the view row. */
+    private val groupSlot = FrameLayout(context)
+    /** The group and tabs the grid was last drawn with: choosing or changing a group redraws it. */
+    private var shownGroups: Any? = null
     /** How many private tabs the private area was last drawn with. */
     private var shownPrivate = 0
     private val listView: Boolean get() = prefs.phoneTabView == PhoneTabView.LIST
@@ -80,6 +84,7 @@ class MobileTabGrid(
     private val viewSwitch = LinearLayout(context)
     private val viewRow = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), 0, dp(12), dp(4))
+        addView(groupSlot, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(countLabel, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(chipSlot, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         addView(viewSwitch, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
@@ -133,6 +138,7 @@ class MobileTabGrid(
         view.setBackgroundColor(kit.surfaceCanvas)
         renderPills(); pills.isVisible = !privateOnly; renderViewRow()
         shownPrivate = model.tabs.count { it.isPrivate }
+        shownGroups = groupsSignature()
         // An empty private area says so in both views, in place of a blank list.
         val list = listView && !(privateOnly && shownPrivate == 0)
         pictures.clear()
@@ -185,9 +191,12 @@ class MobileTabGrid(
         if (!view.isVisible) return
         // The header's count, "Close all" and the empty state follow the number of private tabs.
         if (privateOnly && model.tabs.count { it.isPrivate } != shownPrivate) { render(); return }
+        if (groupsSignature() != shownGroups) { render(); return }
         setCount()
         if (listView) tabList.render()
     }
+
+    private fun groupsSignature(): Any = listOf(chips.switcher.signature(), model.visible().map { listOf(it.id, model.groups.groupOf(it.id)) })
 
     /** The switcher closed: a filter or a half-finished drag must not be waiting the next time it opens. */
     fun closed() { pictures.clear(); privateOnly = false; tabList.only = null; tabList.cancelDrag(); tabList.reset() }
@@ -209,6 +218,18 @@ class MobileTabGrid(
         // The private area's header already says how many: the count stays only where there is no header, and an empty area has no view to choose.
         countLabel.visibility = if (privateOnly && (n == 0 || !short(PrivateUi(context, theme.kit)))) View.INVISIBLE else View.VISIBLE
         viewSwitch.visibility = if (privateOnly && n == 0) View.INVISIBLE else View.VISIBLE
+        // Outside the private area the group switcher stands where the count is, and carries the count.
+        if (!privateOnly) countLabel.visibility = View.GONE
+        groupSlot.isVisible = !privateOnly
+        if (privateOnly) return
+        val full = !TabLimit.allows(null, model.size)
+        val label = chips.switcher.name() + " \u00B7 " + if (full) s else model.visible().size.toString()
+        // Made again only when what it shows changed, so a screen reader is not thrown off it by every title that arrives.
+        val key = listOf(label, chips.switcher.signature(), kit.ink, kit.surfacePill)
+        if (groupSlot.tag != key) {
+            groupSlot.tag = key; groupSlot.removeAllViews()
+            groupSlot.addView(chips.switcher.chip(label, if (full) kit.warn else kit.ink), FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        }
     }
 
     /** The count ("7 of 12 tabs") and the Cards | List choice. */
@@ -364,6 +385,8 @@ class MobileTabGrid(
         // A phone on its side: the private cards are wider than tall, so more than one row can be seen.
         val previewH = if (privateOnly && short(ui)) (cardW * .62f).toInt().coerceAtMost(dp(130)) else cardW.coerceAtMost(dp(230))
         card.addView(preview(tab, priv), LayoutParams(-1, previewH))
+        // The tab's menu (move it to a group, pin, close) on a long press, as a row of the list has it.
+        card.setOnLongClickListener { chips.tabMenu(tab, it); true }
         attachSwipe(card, tab, cardW, pinned)
         return card
     }
@@ -415,7 +438,7 @@ class MobileTabGrid(
                 MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; dragging = false }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = ev.rawX - downX; val dy = ev.rawY - downY
-                    if (!dragging && abs(dx) > slop * 2 && abs(dx) > abs(dy) * 1.5f) { dragging = true; v.parent?.requestDisallowInterceptTouchEvent(true) }
+                    if (!dragging && abs(dx) > slop * 2 && abs(dx) > abs(dy) * 1.5f) { dragging = true; v.cancelLongPress(); v.parent?.requestDisallowInterceptTouchEvent(true) }
                     if (dragging) { v.translationX = if (pinned) dx * .25f else dx; v.alpha = 1f - (abs(v.translationX) / (cardW * 1.2f)).coerceAtMost(.7f) }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
@@ -507,16 +530,22 @@ class MobileTabGrid(
     }
 
     private fun confirmCloseAll() {
-        val n = model.size
-        StyledDialog.show(context, theme.kit, "Close all $n tabs?", "Pinned tabs close too. You can reopen recent ones from the tab menu.", positive = "Close all", danger = true) {
-            tabs.closeAll(keepHidden = true); actions.open(null, private = session.profiles.isGuest); done()
+        val group = model.groups.get(model.activeGroup)
+        val inGroup = group != null
+        val n = if (inGroup) model.visible().size else model.size
+        val title = if (group != null) "Close the $n ${if (n == 1) "tab" else "tabs"} of ${group.name}?" else "Close all $n tabs?"
+        StyledDialog.show(context, theme.kit, title, "Pinned tabs close too. You can reopen recent ones from the tab menu.", positive = "Close all", danger = true) {
+            // With one group shown only its tabs close; "All tabs" closes every tab and keeps the groups.
+            if (inGroup) tabs.closeShown() else { tabs.closeAll(keepHidden = true, keepGroups = true); actions.open(null, private = session.profiles.isGuest) }
+            done()
         }
     }
 
     private fun groupCurrent() {
         val cur = model.current ?: return
-        if (model.groups.groupOf(cur.id) == null) { val g = model.groups.create(cur.id); signals.toast("Created ${g.name}"); signals.refreshStrip() }
-        mode = GridMode.GROUPS; render()
+        mode = GridMode.GROUPS
+        if (model.groups.groupOf(cur.id) == null) chips.switcher.newGroupWith(cur) // the grid redraws once the group is made
+        else render()
     }
 
     private companion object { const val COLS = 2; const val ROWS_AT_ONCE = 3; const val LIST_MAX_DP = 640; const val TIGHT_DP = 430 }

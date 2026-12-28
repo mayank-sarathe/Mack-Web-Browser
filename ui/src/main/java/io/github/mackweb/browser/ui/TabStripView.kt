@@ -57,9 +57,12 @@ class TabStripView(
     private val anchorHost = FrameLayout(context).apply { addView(menuAnchor, FrameLayout.LayoutParams(1, 1, Gravity.BOTTOM or Gravity.START)) }
     /** The Support heart stays put at the start; only the tabs scroll beside it. */
     private val heartHost = FrameLayout(context)
+    /** The group switcher, fixed beside the heart. */
+    private val groupHost = FrameLayout(context)
     val scroll = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         addView(heartHost, LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
+        addView(groupHost, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         addView(anchorHost.apply { addView(tabsScroll, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
     }
     init {
@@ -85,6 +88,7 @@ class TabStripView(
     private var shown: List<TabPanelList.Entry> = emptyList()
     private var views: List<View> = emptyList()
     private var sig: Any? = null
+    private var groupChipSig: Any? = null
     private var pending = false
     private var lastWidth = 0
     private var lastCurrent: Int? = null
@@ -124,10 +128,15 @@ class TabStripView(
         val vis = model.visible()
         val pinnedCount = vis.count { model.isPinned(it) }
         val pinnedW = dp(44)
-        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(44) - pinnedCount * pinnedW
+        // The switcher's pill is made again only when what it says or the look changed; its width comes off the tabs' room.
+        val groupSig = listOf(chips.switcher.signature(), lookGen)
+        val groupChip = groupHost.getChildAt(0)?.takeIf { groupSig == groupChipSig }
+            ?: chips.switcher.chip().also { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
+        groupChipSig = groupSig
+        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(44) - groupChip.measuredWidth - dp(6) - pinnedCount * pinnedW
         val tabW = (avail / (vis.size - pinnedCount).coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
         val items = chips.arrangeTabs(vis)
-        val now = listOf(tabW, lookGen, strip.layoutDirection, model.current?.id, model.split?.id, model.activeWorkspace) + items.map { it.tabId?.let { id -> model.byId(id) }?.let { t ->
+        val now = listOf(tabW, lookGen, strip.layoutDirection, model.current?.id, model.split?.id, groupSig) + items.map { it.tabId?.let { id -> model.byId(id) }?.let { t ->
             listOf(t.id, chips.tabLabel(t), System.identityHashCode(t.favicon), t.url == io.github.mackweb.browser.engine.UrlPolicy.BLANK, t.isAudible, t.isMuted, t.isPrivate, model.isPinned(t), model.workspaces[t.id], it.groupId, model.groups.get(it.groupId)?.color)
         } ?: model.groups.get(it.groupId).let { g -> listOf("group", it.groupId, it.count, g?.name, g?.color, g?.collapsed) } }
         if (now == sig && strip.childCount > 0) return
@@ -135,6 +144,8 @@ class TabStripView(
         strip.removeAllViews()
         heartHost.removeAllViews()
         heartHost.addView(chips.supportHeart(34), FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(4) })
+        if (groupHost.getChildAt(0) !== groupChip) groupHost.removeAllViews()
+        if (groupChip.parent == null) groupHost.addView(groupChip, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(6) })
         val headers = HashMap<Int, View>()
         val entries = ArrayList<TabPanelList.Entry>(); val made = ArrayList<View>()
         for (it in items) {
@@ -143,7 +154,7 @@ class TabStripView(
                 else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id) }
             strip.addView(v)
             entries += when {
-                t == null -> TabPanelList.Entry.Group(it.groupId ?: -1, it.count, model.groups.get(it.groupId)?.collapsed == true)
+                t == null -> TabPanelList.Entry.Group(it.groupId ?: -1, it.count, it.groupId?.let(chips::isCollapsed) == true)
                 model.isPinned(t) -> TabPanelList.Entry.Pinned(t.id)
                 else -> TabPanelList.Entry.Tab(t.id, it.groupId)
             }

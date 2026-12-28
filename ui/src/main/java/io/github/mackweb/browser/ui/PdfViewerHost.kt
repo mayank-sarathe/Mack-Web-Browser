@@ -111,10 +111,8 @@ class PdfViewerHost(
             leave = ::leave, download = { downloads.request(it, it.url, it.userAgent, null, "application/pdf", -1L) },
             found = { viewer, at, total -> onFindResult(viewer, at, total) }, toast = signals::toast, openLink = ::openLink)
         val at = model.tabs.indexOf(from)
-        val group = model.groups.groupOf(from.id)
         val pin = model.isPinned(from)
-        if (!tabs.adopt(tab, at + 1, select = model.current === from, replacing = replace)) return false
-        group?.let { model.groups.assign(tab.id, it) }
+        if (!tabs.adopt(tab, at + 1, select = model.current === from, replacing = replace, place = { tabs.sameHome(it, from) })) return false
         if (replace) {
             if (pin) model.pin(tab)
             tabs.discard(from) // not a closed tab to reopen: it never showed anything
@@ -133,7 +131,7 @@ class PdfViewerHost(
     private fun leave(tab: PdfTab, url: String?) {
         val at = model.tabs.indexOf(tab)
         if (at < 0) return
-        tabs.openTab(url, private = tab.isPrivate, insertAt = at + 1, replacing = true)
+        tabs.openTab(url, private = tab.isPrivate, insertAt = at + 1, replacing = true, place = { tabs.sameHome(it, tab) })
         tabs.closeTab(tab)
     }
 }

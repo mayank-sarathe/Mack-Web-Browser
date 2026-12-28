@@ -54,7 +54,7 @@ interface TabPanelHost {
 }
 
 /**
- * The side tab panel: workspace picker and search on top, pinned tabs as a tile grid, groups as collapsible sections, one row per tab,
+ * The side tab panel: group switcher and search on top, pinned tabs as a tile grid, groups as collapsible sections, one row per tab,
  * and a footer that never scrolls away (New tab, Support heart, the tab count, the layout gear, the collapse handle).
  * With [compact] it draws as a 56 dp rail of icons. [TabBarHost] owns two of these: the one beside the page, and a [floating] one
  * that opens over the page from the rail or from hidden.
@@ -116,7 +116,7 @@ class TabPanelView(
         addView(wsDot, LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
         addView(wsText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(wsChevron, LayoutParams(dp(14), dp(14)))
-        setOnClickListener { chips.workspaceMenu(it) }
+        setOnClickListener { chips.switcher.show() }
     }
     private val searchBtn = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = "Search tabs"; tooltipText = "Search tabs"
@@ -332,9 +332,17 @@ class TabPanelView(
         edge.isVisible = style.sidePanelLine && !floating
         (edge.layoutParams as FrameLayout.LayoutParams).let { it.gravity = if (atEnd) Gravity.START else Gravity.END; edge.layoutParams = it }
         header.setPadding(if (compact) 0 else pad, 0, if (compact) 0 else dp(4), 0); header.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
-        (header.layoutParams as LayoutParams).let { it.height = dp(if (touch) 56 else 48); header.layoutParams = it }
-        workspace.isVisible = !compact
-        (workspace.layoutParams as LayoutParams).let { it.height = dp(if (touch) 48 else 34); workspace.layoutParams = it }
+        // In the rail the group switcher is its colour alone, above the search button.
+        header.orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        (header.layoutParams as LayoutParams).let { it.height = if (compact) LayoutParams.WRAP_CONTENT else dp(if (touch) 56 else 48); header.layoutParams = it }
+        wsText.isVisible = !compact; wsChevron.isVisible = !compact
+        workspace.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        workspace.setPadding(if (compact) 0 else dp(10), 0, if (compact) 0 else dp(8), 0)
+        (wsDot.layoutParams as LayoutParams).let { it.marginEnd = if (compact) 0 else dp(8); it.width = dp(if (compact) 14 else 8); it.height = it.width; wsDot.layoutParams = it }
+        (workspace.layoutParams as LayoutParams).let {
+            it.width = if (compact) target else 0; it.weight = if (compact) 0f else 1f
+            it.height = dp(if (touch) 48 else if (compact) 40 else 34); it.marginEnd = if (compact) 0 else dp(4); workspace.layoutParams = it
+        }
         (searchBtn.layoutParams as LayoutParams).let { it.width = target; it.height = target; searchBtn.layoutParams = it }
         searchBox.isVisible = showSearch
         (searchBox.layoutParams as LayoutParams).let { it.height = dp(if (touch) 48 else 36); it.setMargins(pad, 0, pad, dp(4)); searchBox.layoutParams = it }
@@ -370,13 +378,13 @@ class TabPanelView(
         if (compact && (query.isNotEmpty() || searchAsked)) { searchAsked = false; query = ""; searchEdit.setText("") } // the rail has no field: a filter must not hide tabs there
         val vis = only?.let { model.tabs.filter(it) } ?: model.visible()
         val cur = model.current
-        entries = TabPanelList.build(vis.map { it.id }, model.pinned, { model.groups.groupOf(it) }, { model.groups.get(it)?.collapsed == true }, cur?.id, query) { id ->
+        entries = TabPanelList.build(vis.map { it.id }, model.pinned, { model.groups.groupOf(it) }, chips::isCollapsed, cur?.id, query) { id ->
             model.byId(id)?.let { TabListFilter.matches(chips.tabTitle(it), chips.shownUrl(it), query) } == true
         }
         applyChrome(touch)
-        setTextIfChanged(wsText, model.activeWorkspace ?: "All tabs")
-        workspace.contentDescription = "Workspace: ${model.activeWorkspace ?: "All tabs"}"
-        wsDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(chips.workspaceColor(model.activeWorkspace) ?: kit.accent) }
+        setTextIfChanged(wsText, chips.switcher.name())
+        workspace.contentDescription = chips.switcher.description(); workspace.tooltipText = "Tab groups"
+        wsDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(chips.switcher.color()) }
         val full = !TabLimit.allows(null, model.size)
         setTextIfChanged(count, TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)); count.setTextColor(if (full) kit.warn else kit.mute)
         newTab.alpha = if (full) .5f else 1f
@@ -724,7 +732,7 @@ class TabPanelView(
             addView(name, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10) })
             addView(num, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5) })
             addView(chevron, LayoutParams(dp(14), dp(14)).apply { marginStart = dp(6) })
-            setOnClickListener { model.groups.toggle(groupId); actions.refreshStrip() }
+            setOnClickListener { chips.headerPressed(groupId, this) }
             setOnLongClickListener { model.groups.get(groupId)?.let { g -> chips.groupMenu(g, this) }; true }
             setOnContextClickListener { model.groups.get(groupId)?.let { g -> chips.groupMenu(g, this) }; true } // mouse right-click
             setOnKeyListener(navKeys(null, groupId))

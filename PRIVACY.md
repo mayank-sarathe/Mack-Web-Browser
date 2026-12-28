@@ -265,6 +265,9 @@ anything else is sent to your chosen search engine as a search. It opens in a no
 clear browsing data. It is not offered for private or guest tabs. **Show QR for this page** builds the code on your device; **Copy
 link** in that window puts the address on the clipboard.
 
+**Uploading from the camera.** When a page asks for a file you can take a photo or record a video. The file is kept in Mack's cache
+only while its tab is open, and is deleted when the tab's page is closed or when you clear data. The same goes for a picture you share.
+
 **Scan a QR code** uses the camera only while the scanner is on screen, and reads the picture on your device. No picture is saved or
 sent. What the code says is shown to you first; a web address is loaded only if you press **Open**, and **Copy** puts the text on the
 clipboard.

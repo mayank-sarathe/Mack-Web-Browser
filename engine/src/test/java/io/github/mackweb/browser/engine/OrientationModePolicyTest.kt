@@ -206,6 +206,11 @@ class SslPolicyTest {
         val i = SslPolicy.certIssue("https://Expired.BadSSL.com/x", 1)
         assertEquals(SslKind.CERT, i.kind); assertEquals("expired.badssl.com", i.host); assertFalse(i.bypassed)
     }
+    @Test fun `a site with no HTTPS is not called outdated`() {
+        assertTrue("did not answer with a secure" in SslPolicy.protocolIssue("https://a.test/", "net::ERR_SSL_PROTOCOL_ERROR").reason)
+        assertTrue("outdated" in SslPolicy.protocolIssue("https://a.test/", "net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH").reason)
+    }
+
     @Test fun cipherAndProtocolFailuresAreNotCertificateErrors() {
         assertTrue(SslPolicy.isProtocolError(-11, null))
         assertTrue(SslPolicy.isProtocolError(-2, "net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH"))

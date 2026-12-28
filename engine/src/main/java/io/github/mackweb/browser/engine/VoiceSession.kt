@@ -16,6 +16,8 @@ class VoiceSession {
         object Stop : Step()
         data class Search(val words: String) : Step()
         data class Fail(val problem: Problem, val words: String) : Step()
+        /** The service gave up before the user had a fair chance to speak: start it again, and the timer. */
+        object Again : Step()
         object Ignore : Step()
     }
 
@@ -23,6 +25,8 @@ class VoiceSession {
     private var heard = false
     private var finishing = false
     private var over = false
+    private var tapped = false
+    private var again = 0
 
     var waitMs = SILENT_MS
         private set
@@ -52,7 +56,11 @@ class VoiceSession {
     }
 
     /** The user taps the mic to say they are done. */
-    fun stopAsked(): Step = if (over || finishing || (words.isEmpty() && !heard)) Step.Ignore else stop()
+    fun stopAsked(): Step {
+        if (over || finishing || (words.isEmpty() && !heard)) return Step.Ignore
+        tapped = true
+        return stop()
+    }
 
     fun timedOut(): Step = when {
         over -> Step.Ignore
@@ -62,15 +70,15 @@ class VoiceSession {
         else -> settle(Problem.NOTHING_HEARD)
     }
 
-    /** The final text. An empty one keeps what was shown. */
-    fun result(text: String?): Step {
+    /** The final text, [elapsedMs] after listening began. An empty one keeps what was shown. */
+    fun result(text: String?, elapsedMs: Long): Step {
         if (over) return Step.Ignore
         words = text?.trim().orEmpty().ifEmpty { words }
-        return settle(Problem.NOTHING_HEARD)
+        return listenAgain(elapsedMs) ?: settle(Problem.NOTHING_HEARD)
     }
 
-    /** [code] is one of `SpeechRecognizer.ERROR_*`. */
-    fun error(code: Int): Step {
+    /** [code] is one of `SpeechRecognizer.ERROR_*`, [elapsedMs] after listening began. */
+    fun error(code: Int, elapsedMs: Long): Step {
         if (over) return Step.Ignore
         val problem = when (code) {
             NO_MATCH, SPEECH_TIMEOUT -> Problem.NOTHING_HEARD
@@ -78,10 +86,20 @@ class VoiceSession {
             AUDIO, BUSY -> Problem.MIC_BUSY
             else -> Problem.USE_SYSTEM
         }
+        // A service still closing its last turn answers "busy" to the next one.
+        if (problem == Problem.NOTHING_HEARD || (code == BUSY && again > 0)) listenAgain(elapsedMs)?.let { return it }
         // After the user has finished, or when the service merely failed to tidy the words up, what was shown is what they said.
         if (words.isNotEmpty() && (finishing || problem == Problem.NOTHING_HEARD)) return settle(problem)
         over = true
         return Step.Fail(problem, words)
+    }
+
+    /** Null once the user has been given long enough, has said something, or has tapped to say they are done. */
+    private fun listenAgain(elapsedMs: Long): Step? {
+        if (tapped || words.isNotEmpty() || elapsedMs >= LISTEN_AT_LEAST_MS || again >= MAX_AGAIN) return null
+        again++; heard = false; finishing = false
+        waitMs = (SILENT_MS - elapsedMs).coerceAtLeast(MIN_WAIT_MS)
+        return Step.Again
     }
 
     private fun stop(): Step {
@@ -100,6 +118,10 @@ class VoiceSession {
         const val FINAL_MS = 1500L
         const val SILENT_MS = 8000L
         const val SPEAKING_MS = 15000L
+        /** A service that hears nothing is started again until this long has passed. */
+        const val LISTEN_AT_LEAST_MS = 6000L
+        private const val MIN_WAIT_MS = 2000L
+        private const val MAX_AGAIN = 5
         // The values of SpeechRecognizer.ERROR_*.
         private const val NETWORK_TIMEOUT = 1
         private const val NETWORK = 2

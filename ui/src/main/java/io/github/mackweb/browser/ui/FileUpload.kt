@@ -32,7 +32,8 @@ class MackFileProvider : FileProvider() {
 /**
  * A page's file field: the camera, a sheet with the ways to fill it, or the file picker. [UploadPlan] decides which and [UploadFlow]
  * makes sure the page is answered once; this class is their Android side. The camera writes to a file in Mack's cache that only it
- * is let into, and that goes again when nothing was taken, when its tab is closed, with the private session and at the next start.
+ * is let into, and that goes again when nothing was taken, when its tab is closed, when browsing data is cleared, with the private
+ * session and at the next start. What a private tab's camera made while the lock took the tab away is kept and handed over at unlock.
  */
 class FileUpload(
     private val context: Context, private val theme: ChromeTheme, private val host: BrowserHost, private val model: TabsModel,
@@ -41,6 +42,12 @@ class FileUpload(
     private val files = UploadFiles(File(context.cacheDir, "uploads")).also { it.clear() }
     private val flow = UploadFlow()
     private var sheet: Dialog? = null
+    /** The file waiting for [tab] to be unlocked. One at most: a locked tab cannot open the camera. */
+    private class Kept(val tab: EngineTab, val give: () -> Unit) {
+        /** The view that asked. A page unloaded and loaded again has a new one, and its file field is gone. */
+        val page = tab.view
+    }
+    private var kept: Kept? = null
 
     init {
         // With the window gone no page is left to read them.
@@ -50,13 +57,32 @@ class FileUpload(
     }
 
     fun choose(tab: EngineTab, acceptTypes: List<String>, capture: Boolean, multiple: Boolean, result: (List<String>?) -> Unit) {
-        sheet?.dismiss(); sheet = null
+        dismissSheet()
         files.dropClosed(model.tabs.mapTo(HashSet()) { it.id }, includePrivate = tab.isPrivate)
         val plan = UploadPlan.of(acceptTypes, capture, multiple) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
         flow.start(plan, Ports(tab), result)
     }
 
-    fun privateSessionEnded() = files.clearPrivate()
+    /** True when the sheet was open. Its file field is then answered with nothing. */
+    fun dismissSheet(): Boolean {
+        val open = sheet?.isShowing == true
+        sheet?.dismiss(); sheet = null
+        return open
+    }
+
+    fun tabClosed(tab: EngineTab) = files.dropTab(tab.id)
+
+    /** Browsing data is being cleared: every captured file goes, also one that still waits. */
+    fun clear() { kept = null; files.clear() }
+
+    fun privateSessionEnded() { kept = null; files.clearPrivate() }
+
+    /** The private tabs are back: a waiting file goes to its page. A page lost meanwhile is said, never passed over. */
+    fun privateUnlocked() {
+        val k = kept?.takeUnless { hidden(it.tab) } ?: return
+        kept = null
+        if (k.tab in model.tabs && !k.tab.isSleeping && k.tab.view === k.page) k.give() else signals.toast(UploadFlow.LOST)
+    }
 
     private inner class Ports(private val tab: EngineTab) : UploadPorts {
         /** Only the tab on screen may raise the camera or be given its picture. */
@@ -105,6 +131,14 @@ class FileUpload(
             dialog.setTitle(TITLE) // what TalkBack announces
             // Posted, so that a button's own action has run whatever order Android reports the two in.
             dialog.setOnDismissListener { signals.ui.post { if (!picked) onDismiss() } }
+        }
+
+        override fun keepUntilUnlocked(give: () -> Unit): Boolean {
+            if (!hidden(tab)) return false
+            // The lock unloads a page it cannot silence: there is nothing left to hand the file to.
+            if (tab.isSleeping) { note(UploadFlow.LOST); return false }
+            kept = Kept(tab, give)
+            return true
         }
 
         override fun note(text: String) = signals.toast(text)

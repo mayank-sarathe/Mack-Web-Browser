@@ -57,4 +57,30 @@ class CrashLogTest {
         assertTrue(all[1].contains("java.lang.RuntimeException"))
         assertTrue(all[2].contains("memory"))
     }
+
+    @Test fun androidsRecordsNeverPushOutMacksOwn() {
+        var log = ""
+        for (i in 1..CrashLog.MAX_ENTRIES) log = CrashLog.add(log, entry(RuntimeException(), at + i * 1000L))
+        val exits = (1..20).map { CrashLog.Exit.LOW_MEMORY to at + 1_000_000 + it * 1000L }
+        val all = CrashLog.report(log, exits)
+        assertEquals(CrashLog.MAX_ENTRIES, all.count { it.contains("java.lang.RuntimeException") })
+        assertEquals(CrashLog.MAX_EXITS, all.count { it.contains("memory") })
+        assertEquals("the newest of them", CrashLog.exit(CrashLog.Exit.LOW_MEMORY, at + 1_020_000), all.first())
+    }
+
+    @Test fun aCachedAppTakenForMemoryIsNotNoted() {
+        assertFalse(CrashLog.noted(CrashLog.Exit.LOW_MEMORY, 400))
+        assertFalse(CrashLog.noted(CrashLog.Exit.LOW_MEMORY, 1000))
+        assertTrue(CrashLog.noted(CrashLog.Exit.LOW_MEMORY, 100))
+        assertTrue(CrashLog.noted(CrashLog.Exit.LOW_MEMORY, 300))
+        assertTrue(CrashLog.noted(CrashLog.Exit.NATIVE_CRASH, 400))
+    }
+
+    @Test fun aMemoryCloseIsNeverCalledACrash() {
+        val memory = CrashLog.exit(CrashLog.Exit.LOW_MEMORY, at)
+        assertEquals("1 entry. Memory closes are not crashes.", CrashLog.summary(listOf(memory)))
+        assertEquals("2 entries, newest first.", CrashLog.summary(listOf("a", "b")))
+        assertEquals("No crashes recorded.", CrashLog.summary(emptyList()))
+        assertTrue(memory.contains("(not a crash)"))
+    }
 }

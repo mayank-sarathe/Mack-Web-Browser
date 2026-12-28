@@ -10,7 +10,12 @@ import java.time.temporal.ChronoUnit
  * characters of a Java name, so no address can be written even by a made-up stack frame.
  */
 object CrashLog {
+    /** Mack's own entries. */
     const val MAX_ENTRIES = 10
+    /** Android's records shown beside them: they never push one of Mack's own out. */
+    const val MAX_EXITS = 3
+    /** `RunningAppProcessInfo.IMPORTANCE_CACHED`: from here up nobody was using the app. */
+    private const val IMPORTANCE_CACHED = 400
     /** The whole log. Entries are plain ASCII, so characters are bytes. */
     const val MAX_CHARS = 64 * 1024
     private const val MAX_FRAMES = 40
@@ -22,7 +27,7 @@ object CrashLog {
     enum class Exit(val text: String) {
         NOT_RESPONDING("Android ended Mack: it stopped responding"),
         NATIVE_CRASH("Android ended Mack: native code crashed"),
-        LOW_MEMORY("Android ended Mack: the device ran low on memory"),
+        LOW_MEMORY("Android closed Mack to free memory (not a crash)"),
     }
 
     fun entry(error: Throwable, at: Long, version: String, sdk: Int, mainThread: Boolean): String {
@@ -43,6 +48,15 @@ object CrashLog {
 
     fun exit(kind: Exit, at: Long) = "${time(at)} | ${kind.text}"
 
+    /** Whether an ending is worth noting. Android reclaiming an app that was only cached is ordinary housekeeping. */
+    fun noted(kind: Exit, importance: Int) = kind != Exit.LOW_MEMORY || importance < IMPORTANCE_CACHED
+
+    /** The line above the buttons of the card. A memory close is counted as an entry and never called a crash. */
+    fun summary(entries: List<String>): String {
+        val count = when (entries.size) { 0 -> return "No crashes recorded."; 1 -> "1 entry."; else -> "${entries.size} entries, newest first." }
+        return if (entries.none { it.endsWith(Exit.LOW_MEMORY.text) }) count else "$count Memory closes are not crashes."
+    }
+
     /** The entries of a stored log, newest first. */
     fun entries(log: String): List<String> = log.split(SEPARATOR).map { it.trim('\n') }.filter { it.isNotEmpty() }
 
@@ -58,9 +72,10 @@ object CrashLog {
         return kept.joinToString(SEPARATOR)
     }
 
-    /** Mack's own entries and Android's endings together, newest first (every entry starts with its time). */
+    /** Mack's own entries and Android's newest [MAX_EXITS] endings together, newest first (every entry starts with its time). */
     fun report(log: String, exits: List<Pair<Exit, Long>>): List<String> =
-        (entries(log) + exits.map { exit(it.first, it.second) }).sortedByDescending { it.substringBefore(' ') }.take(MAX_ENTRIES)
+        (entries(log).take(MAX_ENTRIES) + exits.sortedByDescending { it.second }.take(MAX_EXITS).map { exit(it.first, it.second) })
+            .sortedByDescending { it.substringBefore(' ') }
 
     private fun time(at: Long) = Instant.ofEpochMilli(at).truncatedTo(ChronoUnit.SECONDS).toString()
 

@@ -279,7 +279,9 @@ class DownloadController(
 
     /**
      * "Download link" on a long-press. The address alone often names a file badly, so the server is asked for its name and type
-     * first; unlike [probeSize] with the tab's cookies, as the user has asked for this file.
+     * first; unlike [probeSize] with the tab's cookies, as the user has asked for this file. That holds for a tab that blocks
+     * third-party cookies too, and on every redirect: an explicit download must reach a file behind a sign-in on another site.
+     * ("Share image" does not: see [io.github.mackweb.browser.engine.ImageShare.cookies].)
      */
     fun requestLink(tab: EngineTab, url: String) {
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return

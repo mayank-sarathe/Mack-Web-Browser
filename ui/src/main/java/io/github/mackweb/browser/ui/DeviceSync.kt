@@ -12,6 +12,7 @@ import io.github.mackweb.browser.engine.DevicePayload
 import io.github.mackweb.browser.engine.DeviceSyncCrypto
 import io.github.mackweb.browser.engine.DeviceSyncRules
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.HistoryRemoval
 import io.github.mackweb.browser.engine.OpenPage
 import io.github.mackweb.browser.engine.PrivateSession
 import io.github.mackweb.browser.engine.SentTab
@@ -386,10 +387,11 @@ class DeviceSync(
         private const val KEYSTORE = "AndroidKeyStore"
         private const val ALIAS = "mack_device_sync"
 
-        /** History was cleared: it must not reach Drive from a list that waits. Needs no window. */
-        fun dropPendingHistory(context: Context) {
+        /** History of profile [id] was deleted: it must not reach Drive from a list that waits. Needs no window. */
+        fun followRemoval(context: Context, id: String, removal: HistoryRemoval) {
             val state = context.getSharedPreferences(DeviceSyncQueue.PREFS, Context.MODE_PRIVATE)
-            DeviceSyncQueue(state).dropHistory { unwrap(state, it) }
+            DeviceSyncQueue(state).follow(id, removal) { unwrap(state, it) }
+            DeviceSyncJob.cancelIfIdle(context)
         }
 
         private fun unwrap(state: android.content.SharedPreferences, id: String): ByteArray? =

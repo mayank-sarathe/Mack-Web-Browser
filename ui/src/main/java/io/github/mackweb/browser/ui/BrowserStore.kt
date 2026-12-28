@@ -7,6 +7,7 @@ import io.github.mackweb.browser.engine.BookmarkFolders
 import io.github.mackweb.browser.engine.BookmarkIO
 import io.github.mackweb.browser.engine.BookmarkSync
 import io.github.mackweb.browser.engine.HistoryLogic
+import io.github.mackweb.browser.engine.HistoryRemoval
 import io.github.mackweb.browser.engine.SyncBookmark
 import io.github.mackweb.browser.engine.SyncState
 import io.github.mackweb.browser.engine.SyncTomb
@@ -168,6 +169,7 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     fun wipe() {
         bookmarks.clear(); folders.clear(); folderTombs.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply()
         historyEpoch++; historyRangeCleared(suffix, null, System.currentTimeMillis())
+        historyRemoved(suffix, HistoryRemoval.All)
     }
 
     /** Counts the times entries were cleared in bulk, after which an earlier single removal can no longer be undone. */
@@ -176,6 +178,7 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     override fun removeHistoryEntry(url: String, time: Long): RemovedVisit? {
         val i = history.indexOfFirst { it.url == url && it.time == time }; if (i < 0) return null
         val gone = history.removeAt(i); saveHistory(); historyCleared()
+        historyRemoved(suffix, HistoryRemoval.Visit(gone.url, gone.time))
         return RemovedVisit(gone, i, historyEpoch)
     }
 
@@ -192,9 +195,13 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     override fun clearHistory() {
         history.clear(); saveHistory(); historyEpoch++
         historyCleared(); historyRangeCleared(suffix, null, System.currentTimeMillis())
+        historyRemoved(suffix, HistoryRemoval.All)
     }
 
-    override fun removeHistory(gone: (String) -> Boolean) { if (history.removeAll { gone(it.url) }) { historyEpoch++; saveHistory() } }
+    override fun removeHistory(gone: (String) -> Boolean) {
+        if (history.removeAll { gone(it.url) }) { historyEpoch++; saveHistory() }
+        historyRemoved(suffix, HistoryRemoval.Addresses(gone)) // told even with no visit here: a waiting upload may still list a tab
+    }
 
     override fun clearHistorySince(windowMs: Long?, now: Long): Int {
         val before = history.size
@@ -203,6 +210,7 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
         history.clear(); history.addAll(keep); saveHistory(); historyEpoch++
         val n = before - keep.size
         if (n > 0) historyCleared()
+        historyRemoved(suffix, HistoryRemoval.Since(windowMs, now))
         historyRangeCleared(suffix, windowMs, now) // tabs closed in that time go even when no visit was that recent
         return n
     }
@@ -300,6 +308,8 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     companion object {
         /** Runs after visits were cleared from any store: what else remembers visited sites goes too. Set by the composition root. */
         var historyCleared: () -> Unit = {}
+        /** Runs for every deletion from the history of the profile with this [suffix], saying what went. */
+        var historyRemoved: (suffix: String, removal: HistoryRemoval) -> Unit = { _, _ -> }
         /** Runs when the history of the profile with this [suffix] was cleared for the last [windowMs] (null = all time): recently closed tabs go with it. */
         var historyRangeCleared: (suffix: String, windowMs: Long?, now: Long) -> Unit = { _, _, _ -> }
 

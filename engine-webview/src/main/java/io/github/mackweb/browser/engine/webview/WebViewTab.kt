@@ -273,7 +273,7 @@ internal class WebViewTab(
     // ---- userscripts (declared before init: setup() installs them) ----
     private var userScripts: io.github.mackweb.browser.engine.PageScripts.Tab? = null
     private var scriptHandlers: List<androidx.webkit.ScriptHandler> = emptyList()
-    private val scriptBridge = "__mk" + java.util.UUID.randomUUID().toString().replace("-", "")
+    private val scriptBridge = io.github.mackweb.browser.engine.PageScripts.BRIDGE
     override val runsUserscripts: Boolean get() = userScripts != null && docStart
 
     /** The one method userscripts call. It answers by return value only, and only to a caller that knows a script's token. */
@@ -377,6 +377,7 @@ internal class WebViewTab(
     }
 
     override fun setForceZoom(on: Boolean) {
+        if (forceZoom == on) return // told again (a tab back from the private-tab lock): the open page is not changed twice
         forceZoom = on
         if (isSleeping || destroyed) return // a sleeping tab takes it when it wakes
         applyForceZoom()

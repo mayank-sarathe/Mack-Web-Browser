@@ -49,4 +49,11 @@ class FrameAudioTest {
         assertEquals(js.count { it == '{' }, js.count { it == '}' })
         assertEquals(js.count { it == '(' }, js.count { it == ')' })
     }
+
+    @Test fun theNameASiteCanSeeIsTheSameForEveryTab() {
+        val js = FrameAudio.script()
+        assertEquals(js, FrameAudio.script())
+        assertTrue(js.contains("window['${FrameAudio.PORT}']"))
+        assertFalse("nothing made up per tab or install", Regex("[0-9a-f]{16,}").containsMatchIn(js + FrameAudio.PORT + PageScripts.BRIDGE))
+    }
 }

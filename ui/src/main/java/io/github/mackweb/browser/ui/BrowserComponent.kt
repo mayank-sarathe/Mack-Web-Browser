@@ -183,7 +183,7 @@ class BrowserComponent(
         override fun switchToTab(id: Int) { model.byId(id)?.let { tabs.select(it) } }
         override fun openInternal(page: io.github.mackweb.browser.engine.InternalPage, section: String?) { internal.open(page, section) }
         override val voiceSearchOn get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
-        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?) { this@BrowserComponent.voiceSearch.start(engine) }
+        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?, fill: (String) -> Unit) { this@BrowserComponent.voiceSearch.start(engine, fill) }
         override val canScan get() = this@BrowserComponent.qrScanner.available
         override fun scanQr() { this@BrowserComponent.qrScanner.start() }
         override fun bookmarkedPages() = profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) }
@@ -242,8 +242,12 @@ class BrowserComponent(
             (kept + engines).mapNotNull { favicons.hostOf(it) }
         }
         // Locals only: this is held by a static, which must not keep the whole component.
-        val icons = favicons; val app = context.applicationContext
-        BrowserStore.historyCleared = { icons.forgetVisited(); DeviceSync.dropPendingHistory(app) }
+        val icons = favicons; val app = context.applicationContext; val repo = profiles
+        BrowserStore.historyCleared = { icons.forgetVisited() }
+        // What still waits for Google Drive follows the deletion, in that profile only.
+        BrowserStore.historyRemoved = { suffix, removal ->
+            repo.all().filter { repo.suffix(it.id) == suffix }.forEach { DeviceSync.followRemoval(app, it.id, removal) }
+        }
     }
     /** Clearing history also drops the tabs closed in that time. Captures no view, as it outlives this activity. */
     init {
@@ -336,8 +340,15 @@ class BrowserComponent(
     }
     // ---- files in and out of pages ----
     val fileUpload = FileUpload(context, theme, host, model, signals, privateLock::hides)
-    val shareImage = ShareImage(context, engine, model, signals, host::isInFront, privateLock::hides)
+    val shareImage = ShareImage(context, engine, model, signals, host::isInFront, privateLock::hides) { tab ->
+        !policy.cookiesAllowed(ShieldsRequestFilter.hostOf(tab.url).orEmpty(), tab.isPrivate)
+    }
     init { val wiped = tabs.privateWiped; tabs.privateWiped = { wiped(); fileUpload.privateSessionEnded(); shareImage.privateSessionEnded() } }
+    init {
+        tabs.pageGone = { fileUpload.tabClosed(it); shareImage.tabClosed(it) }
+        tabs.cachedFilesCleared = { fileUpload.clear(); shareImage.clear() }
+        privateLock.onReleased = fileUpload::privateUnlocked
+    }
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals, shareImage)
 
     /** Builds the chrome. Call once, on the main thread. */

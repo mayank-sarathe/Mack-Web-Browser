@@ -91,6 +91,18 @@ object ImageShare {
         "image/bmp" to "bmp", "image/avif" to "avif", "image/heic" to "heic", "image/x-icon" to "ico", "image/vnd.microsoft.icon" to "ico",
     )
 
+    /**
+     * The cookie jar "Share image" may read. In a tab that blocks third-party cookies, only a host on the same site as [page] gets
+     * its cookies. [PageFetch] asks for every address it goes to, so a redirect to another site carries none either.
+     */
+    fun cookies(page: String?, blockThirdParty: Boolean, jar: (String) -> String?): (String) -> String? {
+        if (!blockThirdParty) return jar
+        val site = siteOfUrl(page)
+        return { url -> if (site != null && siteOfUrl(url) == site) jar(url) else null }
+    }
+
+    private fun siteOfUrl(url: String?): String? = UrlPolicy.hostOf(url).takeIf { it.isNotEmpty() }?.let(SiteForget::siteOf)
+
     /** The image type a Content-Type names, or null when it names anything else. */
     fun imageMime(contentType: String?): String? = contentType?.substringBefore(';')?.trim()?.lowercase()?.takeIf { IMAGE.matches(it) }
 

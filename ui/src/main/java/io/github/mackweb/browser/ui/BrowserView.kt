@@ -135,6 +135,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
             c.translate.dismiss(); c.dlFlyout.dismiss(); c.dlPrompt.dismiss()
             c.qrScanner.dismiss()
+            c.fileUpload.dismissSheet() // "Add a file" must not be left above the lock screen
             c.playback.onPrivateLock()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
         }
@@ -511,6 +512,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun closeOverlays(): Boolean {
         if (c.contextMenu.isShowing()) { c.contextMenu.dismiss(); return true }
         if (c.omnibox.dismissIfShowing()) return true
+        if (c.fileUpload.dismissSheet()) return true
         if (customView != null) { hideCustomView(callEngine = true); return true }
         if (chromeFs) { setChromeFullscreen(false); return true }
         if (c.tabBar.onEscape()) return true // clears the tab filter, then closes the panel over the page, then hands the focus back to the page

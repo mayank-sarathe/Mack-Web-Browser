@@ -11,13 +11,14 @@ class AddressBarEntryWiringTest {
 
     @Test fun theButtonsFollowTheSharedRules() {
         val show = read("Omnibox.kt").substringAfter("private fun showEntryButtons()").substringBefore("\n    }")
-        assertTrue(show.contains("VoiceSearch.micOffered(host.voiceSearchOn, omniFocused, empty, host.currentTab?.isPrivate != false)"))
+        assertTrue(show.contains("VoiceSearch.micOffered(host.voiceSearchOn, omniFocused, empty, host.currentTab?.isPrivate != false, host.currentTab?.url == UrlPolicy.BLANK)"))
         assertTrue(show.contains("VoiceSearch.scanOffered(omniFocused, empty, host.canScan)"))
     }
 
-    @Test fun voiceSearchIsOffUntilSwitchedOnAndSaysWhoHearsIt() {
+    @Test fun voiceSearchSaysWhoHearsItAndFillsTheBar() {
         for (f in listOf("BrowserComponent.kt", "OverlayHost.kt")) assertTrue(f, read(f).contains("getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)"))
         assertTrue(read("SettingsPage.kt").contains("usually Google's, which may send audio to its servers. Mack receives only the text."))
+        assertTrue(read("Omnibox.kt").contains("host.startVoiceSearch(engine) { fillSpoken(it, engine) }"))
     }
 
     @Test fun voiceSearchNeverStartsFromAPrivateTabAndDoesNotHoldOffTheLock() {

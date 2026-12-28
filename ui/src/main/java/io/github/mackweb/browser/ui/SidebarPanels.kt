@@ -231,7 +231,7 @@ class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<Clo
             k.emptyState(body, "history", if (query.isEmpty()) "History is empty" else "No matches", if (query.isEmpty()) "Pages you visit show up here. Private tabs are never recorded." else "Nothing in your history matches that search.")
             return
         }
-        if (list.isNotEmpty()) body.addView(clearBar(list.size, query))
+        if (list.isNotEmpty()) body.addView(clearBar(list.size, query, below = recent.isNotEmpty()))
         val shown = if (undo == null) list else list.toMutableList().apply {
             add(HistoryLogic.restoreIndex(list.map { it.time }, undo.removed.entry.time, undo.removed.index), undo.removed.entry)
         }
@@ -273,8 +273,8 @@ class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<Clo
         return kit.row(null, "Removed from history", null, button)
     }
 
-    private fun clearBar(count: Int, query: String): View {
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
+    private fun clearBar(count: Int, query: String, below: Boolean): View {
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(if (below) 16 else 4), 0, dp(8)) }
         bar.addView(kit.text("$count ${if (count == 1) "page" else "pages"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(kit.smallButton("Clear last hour") { confirmClearHour() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Clear all", danger = true) {

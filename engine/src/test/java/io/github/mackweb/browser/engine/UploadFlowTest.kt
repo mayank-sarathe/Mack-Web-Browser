@@ -13,6 +13,8 @@ class UploadFlowTest {
         var choose: ((UploadOption) -> Unit)? = null; var dismiss: (() -> Unit)? = null
         var pickedTypes: List<String>? = null; var kind: CaptureKind? = null
         val notes = ArrayList<String>()
+        var holds = false; var later: (() -> Unit)? = null
+        override fun keepUntilUnlocked(give: () -> Unit): Boolean { if (holds) later = give; return holds }
         override fun stillWanted() = wanted
         override fun hasCamera() = camera
         override fun askCamera(done: (Boolean) -> Unit) = done(allowed)
@@ -90,5 +92,67 @@ class UploadFlowTest {
         val normal = f.create(1, false, CaptureKind.PHOTO, 1).written(); val private = f.create(2, true, CaptureKind.PHOTO, 1).written()
         f.clearPrivate(); assertFalse(private.exists()); assertTrue(normal.exists())
         f.clear(); assertFalse(root.exists())
+    }
+
+    private fun lockDuringCamera(holds: Boolean): Pair<Boolean, (() -> Unit)?> {
+        start("video/*", capture = true)
+        ports.wanted = false; ports.holds = holds
+        val kept = ports.captured!!("content://mine/v.mp4")
+        return kept to ports.later
+    }
+    @Test fun aRecordingForATabTheLockHoldsIsKeptAndHandedOverLater() {
+        val (kept, give) = lockDuringCamera(holds = true)
+        assertTrue("the file must not be deleted", kept)
+        assertTrue("nothing reaches the page while it is locked", answers.isEmpty())
+        assertEquals(listOf(UploadFlow.KEPT_VIDEO), ports.notes)
+        ports.wanted = true
+        start("application/pdf"); ports.picked!!(null) // another field meanwhile does not end the waiting one
+        assertEquals(listOf<List<String>?>(null), answers)
+        val hand = give!!
+        hand(); hand()
+        assertEquals(listOf(null, listOf("content://mine/v.mp4")), answers)
+    }
+    @Test fun aTabThatCannotBeHandedTheFileLaterGetsNothingAndTheFileGoes() {
+        val (kept, _) = lockDuringCamera(holds = false)
+        assertFalse(kept); assertEquals(listOf<List<String>?>(null), answers)
+    }
+    @Test fun messagesFitTwoLines() {
+        for (text in listOf(UploadFlow.KEPT_PHOTO, UploadFlow.KEPT_VIDEO, UploadFlow.LOST)) assertTrue(text, text.length <= 60)
+    }
+
+    @Test fun aClosedTabsFilesGoAtOnce() = files { f, _ ->
+        val mine = f.create(1, true, CaptureKind.VIDEO, 1).written(); val also = f.create(1, false, CaptureKind.PHOTO, 2).written()
+        val other = f.create(2, false, CaptureKind.PHOTO, 3).written()
+        f.dropTab(1)
+        assertFalse(mine.exists()); assertFalse(also.exists()); assertTrue(other.exists())
+    }
+
+    private fun shared(test: (SharedImage, File) -> Unit) {
+        val root = Files.createTempDirectory("shared").toFile()
+        try { test(SharedImage(File(root, "s")), File(root, "s")) } finally { root.deleteRecursively() }
+    }
+    private fun SharedImage.put(tab: Int, private: Boolean): Pair<Int, File> {
+        val id = begin(tab, private)
+        return id to File(folder(id).apply { mkdirs() }, "a.png").written()
+    }
+    @Test fun theSharedImageGoesWithItsTabAndNoOther() = shared { s, _ ->
+        val (id, file) = s.put(1, false)
+        s.tabClosed(2); s.privateSessionEnded()
+        assertTrue(file.exists()); assertEquals(id, s.current)
+        s.tabClosed(1)
+        assertFalse(file.exists()); assertNotEquals("a fetch still running is stale", id, s.current)
+    }
+    @Test fun theSharedImageGoesWithItsPrivateSessionOrWhenDataIsCleared() = shared { s, _ ->
+        val private = s.put(1, true).second
+        s.privateSessionEnded(); assertFalse(private.exists())
+        val normal = s.put(1, false).second
+        s.clear(); assertFalse(normal.exists())
+    }
+    @Test fun aWindowThatIsOnlyRebuiltLeavesANormalImage() = shared { s, _ ->
+        val normal = s.put(1, false).second
+        s.windowGone(closing = false); assertTrue(normal.exists())
+        s.windowGone(closing = true); assertFalse(normal.exists())
+        val private = s.put(1, true).second
+        s.windowGone(closing = false); assertFalse(private.exists())
     }
 }

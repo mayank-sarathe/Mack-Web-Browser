@@ -25,6 +25,21 @@ data class DevicePayload(
     val outbox: List<SentTab> = emptyList(), val history: List<SyncPage>? = null,
 )
 
+/** What was deleted from the history of this device, so that an upload still waiting can follow. */
+sealed interface HistoryRemoval {
+    /** One entry, taken out by hand. */
+    class Visit(val url: String, val time: Long) : HistoryRemoval
+    /** Every address [covers] answers true for ("Forget this site"). */
+    class Addresses(val covers: (String) -> Boolean) : HistoryRemoval
+    /** What was visited in the [windowMs] before [now]. */
+    class Since(val windowMs: Long, val now: Long) : HistoryRemoval
+    /** All of history. */
+    object All : HistoryRemoval
+
+    /** Whether open tabs in the waiting upload are concerned too: clearing by time closes no tab. */
+    val reachesTabs: Boolean get() = this is Visit || this is Addresses
+}
+
 object DeviceSyncRules {
     const val MAX_TABS = 100
     const val MAX_HISTORY = 500
@@ -69,6 +84,31 @@ object DeviceSyncRules {
     fun history(entries: List<SyncPage>): List<SyncPage> = entries.asSequence().mapNotNull { page(it.title, it.url, it.time) }.take(MAX_HISTORY).toList()
 
     private fun alive(time: Long, now: Long) = now - time <= KEEP_MS
+
+    /**
+     * The waiting upload [p] without what [removal] deleted: [p] itself when nothing of it is concerned. Null when sending it is
+     * not safe and it must be dropped instead: the deletion would leave its history empty, and an empty list uploaded in the
+     * background wipes what Drive holds. The next sync of the running app, built from the history as it is then, puts Drive right.
+     * [HistoryRemoval.All] is the one case that is meant to empty it.
+     */
+    fun without(p: DevicePayload, removal: HistoryRemoval): DevicePayload? {
+        val url = (removal as? HistoryRemoval.Visit)?.let { cleanUrl(it.url) }
+        fun goneTab(t: SyncPage) = when (removal) {
+            is HistoryRemoval.Visit -> t.url == url
+            is HistoryRemoval.Addresses -> removal.covers(t.url)
+            else -> false
+        }
+        fun goneVisit(h: SyncPage) = when (removal) {
+            is HistoryRemoval.Visit -> h.url == url && h.time == removal.time
+            is HistoryRemoval.Addresses -> removal.covers(h.url)
+            is HistoryRemoval.Since -> HistoryLogic.inRange(h.time, removal.now, removal.windowMs)
+            HistoryRemoval.All -> true
+        }
+        val tabs = p.tabs.filterNot(::goneTab)
+        val history = p.history?.filterNot(::goneVisit)
+        if (removal !== HistoryRemoval.All && history != null && history.isEmpty() && !p.history.isNullOrEmpty()) return null
+        return if (tabs.size == p.tabs.size && history?.size == p.history?.size) p else p.copy(tabs = tabs, history = history)
+    }
 
     fun outbox(all: List<SentTab>, now: Long): List<SentTab> = all.filter { alive(it.time, now) }.takeLast(MAX_OUTBOX)
 

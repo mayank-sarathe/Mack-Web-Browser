@@ -165,6 +165,7 @@ class MainMenu(
 
     private fun clearData(choice: ClearSelection) {
         if (choice.history) session.store.clearHistorySince(choice.range.windowMs)
+        if (choice.history || choice.siteData) tabs.cachedFilesCleared()
         if (choice.siteData) {
             // The profile's own store and the one its private tabs use (in Guest both are the Guest's).
             setOf(session.profiles.engineProfile(), tabs.privateProfile()).forEach(engine::clearProfileData)

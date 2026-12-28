@@ -67,6 +67,13 @@ class TabController(
     /** The renderer of a tab held by the lock died. */
     var hiddenCrashed: (EngineTab) -> Unit = {}
 
+    /** A tab's page is destroyed for good: the files Mack's cache holds for it go with it. */
+    var pageGone: (EngineTab) -> Unit = {}
+    /** Cookies, site data or history are being cleared: the cached files handed to pages and apps go too. */
+    var cachedFilesCleared: () -> Unit = {}
+    /** A tab the private-tab lock held was not in [model] when a page default changed: it takes it on its way back. */
+    fun applyDefaults(tab: EngineTab) = tab.setForceZoom(defaults.forceZoom)
+
     /** Deletes the private tabs' cookies and site data. Twice: a WebView that was just destroyed may still write for a moment. */
     fun wipePrivateData() {
         val name = privateProfile()
@@ -95,6 +102,7 @@ class TabController(
         model.remove(tab)
         if (model.current === tab) model.current = null
         tab.destroy()
+        pageGone(tab)
     }
 
     /** A saved private tab as a sleeping one: it loads when it is first chosen. The caller places it in the model. */
@@ -192,6 +200,7 @@ class TabController(
         if (wasSplit) signals.layoutPanes()
         if (!tab.isSleeping) pages.removeView(tab.view)
         tab.destroy()
+        pageGone(tab)
         if (tab.isPrivate && model.tabs.none { it.isPrivate } && hiddenPrivate() == 0) wipePrivateData()
         if (model.tabs.isEmpty()) { model.current = null; openTab(null) }
         else if (model.current === tab) select(model.tabs[minOf(i, model.tabs.lastIndex)]) else signals.refreshStrip()
@@ -290,6 +299,7 @@ class TabController(
             thumbs.dropThumb(t, model.tabs - t)
             if (!t.isSleeping) pages.removeView(t.view)
             t.destroy()
+            pageGone(t)
         }
         model.clear()
         if (hadPrivate) wipePrivateData()

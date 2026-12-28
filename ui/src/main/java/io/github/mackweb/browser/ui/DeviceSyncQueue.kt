@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.mackweb.browser.engine.DevicePayload
 import io.github.mackweb.browser.engine.DeviceSyncRules
+import io.github.mackweb.browser.engine.HistoryRemoval
 import io.github.mackweb.browser.engine.SyncRetryPolicy
 import org.json.JSONObject
 import java.util.Base64
@@ -72,18 +73,19 @@ internal class DeviceSyncQueue(private val state: SharedPreferences) {
     fun stillSetUp(p: PendingUpload) = state.getString("${p.profile}.email", null) == p.email &&
         state.getString("${p.profile}.salt", null) == p.salt && state.contains("${p.profile}.key")
 
-    /** History was cleared: it leaves what is waiting too. A payload that cannot be rewritten is dropped whole. */
-    fun dropHistory(keyOf: (String) -> ByteArray?) = synchronized(LOCK) {
-        for (profile in profiles()) {
-            val p = get(profile)
-            if (p == null) { drop(profile); continue }
-            if (!p.history) continue
-            val key = keyOf(profile)
-            val mine = key?.let { DeviceCodec.open(p.data, DeviceSyncRules.fileName(p.device), it) }
-            if (key == null || mine == null) { drop(profile); continue }
-            val clean = mine.copy(history = emptyList())
-            write(p.copy(data = DeviceCodec.seal(clean, key), digest = DeviceCodec.digest(clean), history = false))
-        }
+    /**
+     * History was deleted: the upload waiting for [profile] follows ([DeviceSyncRules.without]). One that cannot be read or
+     * rewritten, or must not be sent as it would be left, is dropped whole.
+     */
+    fun follow(profile: String, removal: HistoryRemoval, keyOf: (String) -> ByteArray?) = synchronized(LOCK) {
+        if (!state.contains(profile + PENDING)) return@synchronized
+        val p = get(profile)
+        if (p != null && !p.history && !removal.reachesTabs) return@synchronized
+        val key = p?.let { keyOf(profile) }
+        val mine = key?.let { DeviceCodec.open(p.data, DeviceSyncRules.fileName(p.device), it) }
+        val clean = mine?.let { DeviceSyncRules.without(it, removal) }
+        if (p == null || key == null || clean == null) { drop(profile); return@synchronized }
+        if (clean !== mine) write(p.copy(data = DeviceCodec.seal(clean, key), digest = DeviceCodec.digest(clean), history = !clean.history.isNullOrEmpty()))
     }
 
     /** Everything this device keeps for [profile], the waiting upload included. */

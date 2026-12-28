@@ -28,6 +28,11 @@ interface UploadPorts {
     fun capture(kind: CaptureKind, done: (String?) -> Boolean): Boolean
     fun pick(mimes: List<String>, multiple: Boolean, done: (List<String>?) -> Unit)
     fun showOptions(options: List<UploadOption>, onPick: (UploadOption) -> Unit, onDismiss: () -> Unit)
+    /**
+     * Asked when the camera has made a file and the tab is not [stillWanted]. True when the private-tab lock only holds the tab
+     * away: [give] is then kept, with the file, and run once the tab is unlocked. False and the file is thrown away.
+     */
+    fun keepUntilUnlocked(give: () -> Unit): Boolean = false
     fun note(text: String)
 }
 
@@ -62,7 +67,17 @@ class UploadFlow {
             if (!ports.stillWanted()) { once.answer(null); return@askCamera }
             if (!granted) { ports.note(NO_PERMISSION); pick(plan, ports, once); return@askCamera }
             val opened = ports.capture(kind) { uri ->
-                if (uri != null && ports.stillWanted()) once.answer(listOf(uri)) else { once.answer(null); false }
+                when {
+                    uri == null -> { once.answer(null); false }
+                    once.done -> false
+                    ports.stillWanted() -> once.answer(listOf(uri))
+                    ports.keepUntilUnlocked { once.answer(listOf(uri)) } -> {
+                        if (pending === once) pending = null // a file field elsewhere must not end this one
+                        ports.note(if (kind == CaptureKind.PHOTO) KEPT_PHOTO else KEPT_VIDEO)
+                        true
+                    }
+                    else -> { once.answer(null); false }
+                }
             }
             if (!opened) { ports.note(NO_CAMERA_APP); pick(plan, ports, once) }
         }
@@ -79,5 +94,8 @@ class UploadFlow {
         const val NO_PERMISSION = "Camera permission is off. Choose a file instead."
         const val NO_CAMERA_APP = "The camera could not be opened. Choose a file instead."
         const val NO_PICKER = "No app on this device can choose files"
+        const val KEPT_PHOTO = "Unlock your private tabs to attach the photo."
+        const val KEPT_VIDEO = "Unlock your private tabs to attach the video."
+        const val LOST = "The page was unloaded, so the file wasn\u2019t attached."
     }
 }

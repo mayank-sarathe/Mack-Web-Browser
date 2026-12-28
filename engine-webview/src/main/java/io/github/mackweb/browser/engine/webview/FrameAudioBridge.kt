@@ -15,7 +15,6 @@ import io.github.mackweb.browser.engine.FrameBeats
  * of the browser. All calls, the message callback included, are on the main thread.
  */
 internal class FrameAudioBridge {
-    private val port = "__mka" + java.util.UUID.randomUUID().toString().replace("-", "")
     private val beats = FrameBeats<JavaScriptReplyProxy>()
 
     val audible get() = beats.audible(SystemClock.elapsedRealtime())
@@ -25,10 +24,10 @@ internal class FrameAudioBridge {
         beats.clear()
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         try {
-            WebViewCompat.addWebMessageListener(view, port, setOf("*")) { _, message, _, isMainFrame, reply ->
+            WebViewCompat.addWebMessageListener(view, FrameAudio.PORT, setOf("*")) { _, message, _, isMainFrame, reply ->
                 if (!isMainFrame && message.type == WebMessageCompat.TYPE_STRING) beats.message(reply, message.data.orEmpty(), SystemClock.elapsedRealtime())
             }
-            WebViewCompat.addDocumentStartJavaScript(view, FrameAudio.script(port), setOf("*"))
+            WebViewCompat.addDocumentStartJavaScript(view, FrameAudio.script(), setOf("*"))
         } catch (e: IllegalArgumentException) {
             Log.w("MackDexTab", "frame audio not installed: ${e.javaClass.simpleName}")
         }

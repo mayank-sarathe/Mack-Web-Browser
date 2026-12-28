@@ -341,7 +341,7 @@ class ProfileSession(
                 SavedPageStore(context, profiles.suffix(id)).wipe()
                 engine.clearProfileData(profiles.engineProfile(id))
                 accounts.forget(id)
-                if (id == profiles.activeId) tabsCtl.clearLockedPrivate() else forgetPrivate(id)
+                if (id == profiles.activeId) { tabsCtl.cachedFilesCleared(); tabsCtl.clearLockedPrivate() } else forgetPrivate(id)
                 if (id == profiles.activeId) store = BrowserStore(context, profiles.suffix())
                 listener.profileChanged(); listener.refreshSettings(); toast("Data cleared for ${p.name}")
             }

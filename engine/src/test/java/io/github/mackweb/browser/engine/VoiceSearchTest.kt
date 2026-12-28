@@ -10,13 +10,25 @@ class VoiceSearchTest {
     private val engines = SearchEngines.BUILT_IN
     private val engine = engines.first { it.id == SearchEngines.DEFAULT_ID }
 
-    @Test fun theMicIsOffByDefaultAndNeverInAPrivateTab() {
-        assertFalse(VoiceSearch.DEFAULT_ON)
+    @Test fun theMicIsOnByDefaultAndNeverInAPrivateTab() {
+        assertTrue(VoiceSearch.DEFAULT_ON)
+        assertTrue(VoiceSearch.micOffered(enabled = true, focused = false, textEmpty = true, privateTab = false, startPage = true))
+        assertFalse(VoiceSearch.micOffered(enabled = true, focused = false, textEmpty = true, privateTab = true, startPage = true))
         assertTrue(VoiceSearch.micOffered(enabled = true, focused = true, textEmpty = true, privateTab = false))
         assertFalse(VoiceSearch.micOffered(enabled = false, focused = true, textEmpty = true, privateTab = false))
         assertFalse(VoiceSearch.micOffered(enabled = true, focused = false, textEmpty = true, privateTab = false))
         assertFalse(VoiceSearch.micOffered(enabled = true, focused = true, textEmpty = false, privateTab = false))
         assertFalse(VoiceSearch.micOffered(enabled = true, focused = true, textEmpty = true, privateTab = true))
+    }
+
+    @Test fun anAddressSaidAloudIsWrittenAsOne() {
+        assertEquals("google.com", VoiceSearch.addressText("Google dot com"))
+        assertEquals("google.com", VoiceSearch.addressText(" Google.com "))
+        assertEquals("bbc.co.uk", VoiceSearch.addressText("bbc dot co dot uk"))
+        assertEquals("What is a dot com bubble", VoiceSearch.addressText("What is a dot com bubble"))
+        assertEquals("weather today", VoiceSearch.addressText("weather today"))
+        assertNull(VoiceSearch.addressText("  "))
+        assertNull(VoiceSearch.addressText(null))
     }
 
     @Test fun theScanButtonNeedsACameraAndAnEmptyFocusedBar() {

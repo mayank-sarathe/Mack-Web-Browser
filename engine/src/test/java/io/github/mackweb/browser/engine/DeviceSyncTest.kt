@@ -4,6 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class DeviceSyncTest {
@@ -87,5 +88,40 @@ class DeviceSyncTest {
         assertNull(DeviceSyncCrypto.open(key, "mack-dev-a.json", sealed.copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() }))
         assertNull(DeviceSyncCrypto.open(key, "mack-dev-a.json", sealed.copyOf(10)))
         assertNotNull(sealed)
+    }
+
+    // ---- an upload that waits follows what was deleted
+
+    private fun page(host: String, time: Long = 0) = SyncPage(host, "https://$host/", time)
+    private fun waiting(tabs: List<SyncPage>, history: List<SyncPage>?) = DevicePayload("aaaaaaaaaaaaaaaa", "Phone", 1, tabs, history = history)
+
+    @Test fun oneDeletedVisitLeavesAloneWhatElseWaits() {
+        val p = waiting(listOf(page("a.example"), page("b.example")), listOf(page("a.example", 2), page("b.example", 3), page("a.example", 4)))
+        val got = DeviceSyncRules.without(p, HistoryRemoval.Visit("https://bob:pw@a.example/", 2))!!
+        assertEquals(listOf(page("b.example")), got.tabs)
+        assertEquals(listOf(page("b.example", 3), page("a.example", 4)), got.history)
+        assertSame(p, DeviceSyncRules.without(p, HistoryRemoval.Visit("https://c.example/", 2)))
+    }
+
+    @Test fun aForgottenSiteLeavesTabsAndHistory() {
+        val p = waiting(listOf(page("mail.a.example"), page("b.example")), listOf(page("a.example", 2), page("b.example", 3)))
+        val got = DeviceSyncRules.without(p, HistoryRemoval.Addresses { SiteForget.coversUrl("a.example", it) })!!
+        assertEquals(listOf(page("b.example")), got.tabs); assertEquals(listOf(page("b.example", 3)), got.history)
+    }
+
+    @Test fun aDeletionNeverTurnsIntoAnEmptyHistoryUpload() {
+        val p = waiting(listOf(page("a.example")), listOf(page("a.example", 2)))
+        assertNull(DeviceSyncRules.without(p, HistoryRemoval.Visit("https://a.example/", 2)))
+        assertNull(DeviceSyncRules.without(p, HistoryRemoval.Addresses { true }))
+        assertNull(DeviceSyncRules.without(p, HistoryRemoval.Since(10, 5)))
+        // With history off there is nothing to wipe: the tabs that are left still go.
+        assertEquals(emptyList<SyncPage>(), DeviceSyncRules.without(waiting(listOf(page("a.example")), null), HistoryRemoval.Addresses { true })!!.tabs)
+    }
+
+    @Test fun aClearedRangeTakesOnlyItsVisitsAndAllOfHistoryIsStillEmptied() {
+        val p = waiting(listOf(page("a.example")), listOf(page("a.example", 100), page("b.example", 10)))
+        val got = DeviceSyncRules.without(p, HistoryRemoval.Since(windowMs = 50, now = 120))!!
+        assertEquals(listOf(page("b.example", 10)), got.history); assertEquals(p.tabs, got.tabs)
+        assertEquals(emptyList<SyncPage>(), DeviceSyncRules.without(p, HistoryRemoval.All)!!.history)
     }
 }

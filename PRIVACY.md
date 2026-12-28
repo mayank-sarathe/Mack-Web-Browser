@@ -106,8 +106,9 @@ When Mack's own code fails, it writes a short note to the app's private storage:
 was the main or a background thread, and the names of the error types and code locations (class, method, file and line). It **never**
 records an error's message, and so no web addresses, page text, searches, account details or tokens. At most 10 entries and 64 KB are
 kept, the oldest dropped first. **Nothing is ever sent by itself.** About & Support → Contact → **Crash log** shows the entries, together
-with the times Android says it ended Mack because it stopped responding, crashed in native code or ran out of memory (Android's own
-record, of which Mack shows only the reason and the time). **Share** hands the text you can see under **View**, with your Android
+with up to 3 of the latest times Android says it ended Mack because it stopped responding, crashed in native code or needed the memory
+(Android's own record, of which Mack shows only the reason and the time). Closing an app that was only waiting in the background to free
+memory is ordinary and is not listed. **Share** hands the text you can see under **View**, with your Android
 version, device model and web engine, to the app you pick. **Delete** removes it. A crash of a website's page process is not
 recorded.
 
@@ -212,8 +213,9 @@ Google can see the files' names, sizes and times, not what is in them. Nothing i
 The files are updated when you open or leave Mack and when you send a tab; clearing history or closing tabs reaches Drive at the next
 such update. If that upload does not get through (no network, or Android ended Mack), the file stays on your device, encrypted exactly
 as it would be in Drive, and Android runs it again when there is a network: at most five tries within a day, waiting longer each time,
-and none after Google refuses the sign-in or asks for your permission. It is removed once sent, or when you turn sync off; clearing
-history also takes the history out of it. The passphrase is never stored or uploaded; the device keeps the key made from it, encrypted by the Android Keystore.
+and none after Google refuses the sign-in or asks for your permission. It is removed once sent, or when you turn sync off. Deleting
+history or using **Forget this site** takes the same entries out of it (and, except when clearing by time, the matching tabs); if that
+would leave an empty history you did not ask for, the waiting file is discarded instead. The passphrase is never stored or uploaded; the device keeps the key made from it, encrypted by the Android Keystore.
 A forgotten passphrase cannot be recovered. **Turn off** deletes this device's file, **Remove** another device's file (it returns if
 sync is still on there) and **Delete all** every file of this feature. Signing the profile out turns the feature off on this device
 but leaves its last upload in Drive.
@@ -268,7 +270,7 @@ sent. What the code says is shown to you first; a web address is loaded only if 
 clipboard.
 
 ## Voice search
-Voice search is off until you switch it on in Settings, and is not offered in private tabs. Tapping the mic opens your device's own
+The address bar has a mic unless you switch voice search off in Settings; private tabs never have it. Nothing listens until you tap it. Tapping the mic opens your device's own
 speech screen. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers under its
 own privacy policy. Mack receives only the text, and opens it as a web address or searches it with your chosen search engine, so it is
 kept in history like any page.

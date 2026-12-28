@@ -101,4 +101,28 @@ class PageFetchTest {
         assertNull(ImageShare.fromData("data:text/html,<p>"))
         assertNull(ImageShare.fromData("data:image/png;base64,!!!!"))
     }
+
+    @Test fun aTabThatBlocksThirdPartyCookiesSendsNoneAcrossSitesOnAnyHop() {
+        lateinit var first: Server
+        Server { if (it == "/b") moved("${first.url}/c.png") else ok("image/png", "PNG") }.use { other ->
+            val otherUrl = other.url.replace("127.0.0.1", "localhost") // another site, the same machine
+            Server { if (it == "/a.png") moved("$otherUrl/b") else ok("image/png", "PNG") }.use { s ->
+                first = s
+                PageFetch("UA", "${s.url}/page", ImageShare.cookies("${s.url}/page", true) { "c=1" }).image("${s.url}/a.png", ByteArrayOutputStream())
+                assertEquals("c=1", s.header(0, "Cookie"))
+                assertNull("the other site's hop", other.header(0, "Cookie"))
+                assertEquals("back on the page's site", "c=1", s.header(1, "Cookie"))
+            }
+        }
+    }
+
+    @Test fun sameSiteHostsKeepTheirCookiesAndATabThatAllowsThemIsUnchanged() {
+        val jar: (String) -> String? = { "c=1" }
+        val blocking = ImageShare.cookies("https://www.example.co.uk/page", true, jar)
+        assertEquals("c=1", blocking("https://img.example.co.uk/a.png"))
+        assertNull(blocking("https://other.co.uk/a.png"))
+        assertNull(blocking("not an address"))
+        assertNull(ImageShare.cookies("about:blank", true, jar)("https://example.com/a.png"))
+        assertEquals("c=1", ImageShare.cookies("https://example.com/", false, jar)("https://tracker.test/a.png"))
+    }
 }

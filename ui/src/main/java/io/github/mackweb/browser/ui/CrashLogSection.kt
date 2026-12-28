@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import io.github.mackweb.browser.engine.CrashLog
 
 /** The "Crash log" card of About > Contact: view, share or delete what [CrashReports] keeps on the device. */
 internal class CrashLogSection(private val context: Context, private val kit: Kit, private val host: AboutHost, private val changed: () -> Unit) {
@@ -17,8 +18,7 @@ internal class CrashLogSection(private val context: Context, private val kit: Ki
         val entries = CrashReports.entries(context)
         val card = kit.card(14)
         card.addView(kit.text("Kept only on this device. Mack never sends it: you choose whether to share it. It says where Mack's own code failed, with no web addresses, page text or account details.", 13f, kit.mute))
-        val count = when (entries.size) { 0 -> "No crashes recorded."; 1 -> "1 entry."; else -> "${entries.size} entries, newest first." }
-        card.addView(kit.text(count, 13f, kit.ink, true).apply { setPadding(0, kit.dp(8), 0, 0) })
+        card.addView(kit.text(CrashLog.summary(entries), 13f, kit.ink, true).apply { setPadding(0, kit.dp(8), 0, 0) })
         if (entries.isEmpty()) return card
         val row = LinearLayout(context)
         fun add(label: String, spoken: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {

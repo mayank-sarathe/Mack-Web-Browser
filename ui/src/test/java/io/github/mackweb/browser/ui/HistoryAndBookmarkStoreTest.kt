@@ -4,6 +4,7 @@ import io.github.mackweb.browser.engine.BookmarkSync
 import io.github.mackweb.browser.engine.ClearRange
 import java.io.File
 import org.json.JSONArray
+import io.github.mackweb.browser.engine.HistoryRemoval
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -126,5 +127,25 @@ class HistoryAndBookmarkStoreTest {
         val component = read("BrowserComponent.kt")
         assertTrue(component.contains("BrowserStore.historyRangeCleared = {"))
         assertEquals("both History pages get the list", 2, Regex("[ {]historyPanel\\((it|panelEnv)\\)").findAll(component).count())
+    }
+
+    @Test fun everyDeletionSaysWhoseHistoryLostWhat() {
+        val before = BrowserStore.historyRemoved
+        val told = ArrayList<Pair<String, HistoryRemoval>>()
+        BrowserStore.historyRemoved = { suffix, removal -> told += suffix to removal }
+        try {
+            val store = BrowserStore(three(), "_work")
+            store.removeHistoryEntry("https://b.test/", now - 2 * 3_600_000L)
+            store.removeHistory { it.contains("c.test") }
+            store.clearLastHour(now)
+            store.clearHistory()
+            store.wipe()
+        } finally { BrowserStore.historyRemoved = before }
+        assertTrue(told.all { it.first == "_work" })
+        val (visit, site, range) = told.map { it.second }
+        assertEquals("https://b.test/", (visit as HistoryRemoval.Visit).url)
+        assertTrue((site as HistoryRemoval.Addresses).covers("https://c.test/"))
+        assertEquals(3_600_000L, (range as HistoryRemoval.Since).windowMs)
+        assertEquals(listOf(HistoryRemoval.All, HistoryRemoval.All), told.drop(3).map { it.second })
     }
 }

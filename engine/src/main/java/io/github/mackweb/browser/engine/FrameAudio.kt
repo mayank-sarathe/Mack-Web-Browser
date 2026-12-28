@@ -16,9 +16,14 @@ object FrameAudio {
     const val HOLD_MS = 3_000L
     /** Frames remembered per tab. A page full of frames cannot grow this without end. */
     const val MAX_FRAMES = 32
+    /**
+     * The name of the object a frame talks through. Every site can read it, so it is one fixed name for every install and tab: a
+     * name made up per tab would let sites recognise the tab again. Nothing rests on it being secret.
+     */
+    const val PORT = "__mdxfa"
 
-    /** [port] is the object the frame talks through, under a name no page can guess. In the top page the script does nothing. */
-    fun script(port: String): String = "(function(){try{var p=window['$port'];if(!p||window.top===window)return;" +
+    /** [port] is the object the frame talks through ([PORT]). In the top page the script does nothing. */
+    fun script(port: String = PORT): String = "(function(){try{var p=window['$port'];if(!p||window.top===window)return;" +
         "var E=['play','playing','timeupdate','pause','ended','volumechange','emptied'],live=new Set(),held=[],sent=0;" +
         "function say(t){try{p.postMessage(t)}catch(e){}}" +
         "function beat(){var a=false;live.forEach(function(m){if(m.paused||m.ended)live.delete(m);else if(!m.muted&&m.volume>0&&m.readyState>2)a=true});" +

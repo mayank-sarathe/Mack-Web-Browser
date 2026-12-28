@@ -3,6 +3,7 @@ package io.github.mackweb.browser.ui
 import io.github.mackweb.browser.engine.DevicePayload
 import io.github.mackweb.browser.engine.DeviceSyncCrypto
 import io.github.mackweb.browser.engine.DeviceSyncRules
+import io.github.mackweb.browser.engine.HistoryRemoval
 import io.github.mackweb.browser.engine.PasscodeHash
 import io.github.mackweb.browser.engine.SyncPage
 import io.github.mackweb.browser.engine.SyncRetryPolicy
@@ -123,7 +124,7 @@ class PendingUploadsTest {
 
     @Test fun clearedHistoryLeavesWhatWaits() {
         setUp(); put("https://one.example/", history = listOf(SyncPage("h", "https://hist.example/", 5)))
-        queue.dropHistory { key }
+        queue.follow("p", HistoryRemoval.All) { key }
         attempt()
         assertEquals(listOf("https://one.example/"), inDrive().tabs.map { it.url })
         assertEquals(emptyList<SyncPage>(), inDrive().history)
@@ -131,7 +132,31 @@ class PendingUploadsTest {
 
     @Test fun withoutTheKeyAListWithHistoryIsDroppedWhole() {
         setUp(); put("https://one.example/", history = emptyList())
-        queue.dropHistory { null }
+        queue.follow("p", HistoryRemoval.All) { null }
         assertTrue(queue.isEmpty)
+    }
+
+    @Test fun oneDeletedEntryLeavesTheRestOfTheWaitingHistory() {
+        setUp(); put("https://one.example/", history = listOf(SyncPage("g", "https://gone.example/", 5), SyncPage("k", "https://kept.example/", 6)))
+        queue.follow("p", HistoryRemoval.Visit("https://gone.example/", 5)) { key }
+        assertEquals(DeviceCodec.digest(DeviceCodec.open(queue.get("p")!!.data, file, key)!!), queue.get("p")!!.digest)
+        attempt()
+        assertEquals(listOf("https://kept.example/"), inDrive().history!!.map { it.url })
+    }
+
+    @Test fun aDeletionThatWouldEmptyTheHistoryDropsTheUpload() {
+        setUp(); put("https://one.example/", history = listOf(SyncPage("g", "https://gone.example/", 5)))
+        queue.follow("p", HistoryRemoval.Visit("https://gone.example/", 5)) { key }
+        assertTrue(queue.isEmpty)
+    }
+
+    @Test fun aForgottenSiteLeavesTheWaitingTabsAlsoWithHistoryOff() {
+        setUp(); put("https://one.example/")
+        queue.follow("other", HistoryRemoval.All) { key }
+        queue.follow("p", HistoryRemoval.Since(10, 20)) { null } // tabs are not history: nothing to open
+        assertFalse(queue.isEmpty)
+        queue.follow("p", HistoryRemoval.Addresses { it.contains("one.example") }) { key }
+        attempt()
+        assertTrue(inDrive().tabs.isEmpty())
     }
 }

@@ -72,7 +72,7 @@ object CrashReports {
                 ApplicationExitInfo.REASON_LOW_MEMORY -> CrashLog.Exit.LOW_MEMORY
                 else -> null
             }
-            kind?.takeIf { info.timestamp > after }?.let { it to info.timestamp }
+            kind?.takeIf { info.timestamp > after && CrashLog.noted(it, info.importance) }?.let { it to info.timestamp }
         }
     } catch (_: Exception) { emptyList() }
 }

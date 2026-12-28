@@ -149,13 +149,13 @@ class Kit(val context: Context, val style: ChromeStyle) {
     }
 
     /** Leading visual + title + subtitle + optional trailing view; the whole row is the tap target. */
-    fun row(lead: View?, title: String, sub: String? = null, trailing: View? = null, onClick: (() -> Unit)? = null, subLines: Int = 1): LinearLayout =
+    fun row(lead: View?, title: String, sub: String? = null, trailing: View? = null, onClick: (() -> Unit)? = null): LinearLayout =
         LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10)); minimumHeight = dp(52)
             if (lead != null) addView(lead, LinearLayout.LayoutParams(lead.layoutParams?.width ?: dp(24), lead.layoutParams?.height ?: dp(24)).apply { marginEnd = dp(12) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             col.addView(text(title, 14f, ink, false, 1))
-            if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, mute, false, subLines))
+            if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, mute, false, 1))
             addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (trailing != null) addView(trailing, LinearLayout.LayoutParams(trailing.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT, trailing.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
             if (onClick != null) { background = ripple(null); isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
@@ -168,7 +168,14 @@ class Kit(val context: Context, val style: ChromeStyle) {
             thumbTintList = ColorStateList(states, intArrayOf(accent, faint))
             trackTintList = ColorStateList(states, intArrayOf((accent and 0x00FFFFFF) or 0x66000000, surfacePill))
         }
-        return row(lead, title, sub, sw, { sw.toggle() }, subLines)
+        return row(lead, title, sub, sw) { sw.toggle() }.also { if (subLines != 1) unclamp(it, sub) }
+    }
+
+    /** A switch whose description has to be read in full wraps instead of ending in "…". */
+    private fun unclamp(row: ViewGroup, sub: String?) {
+        val col = (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<LinearLayout>().firstOrNull() ?: return
+        (0 until col.childCount).map { col.getChildAt(it) }.filterIsInstance<TextView>().filter { it.text == sub }
+            .forEach { it.maxLines = Int.MAX_VALUE; it.ellipsize = null }
     }
 
     fun smallButton(label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) = TextView(context).apply {

@@ -18,11 +18,11 @@ internal fun pressFeedback(context: Context): Drawable {
     return context.getDrawable(tv.resourceId)!!.mutate()
 }
 
-/** A 40 dp icon button tinted from the theme; call [tintToolButton] again after a theme change. */
+/** A 48 dp icon button tinted from the theme; call [tintToolButton] again after a theme change. */
 internal fun toolButton(context: Context, kit: Kit, icon: Int, description: String, onClick: (View) -> Unit) = ImageButton(context).apply {
     setImageResource(icon); contentDescription = description; background = pressFeedback(context)
-    val p = context.dpPx(8); setPadding(p, p, p, p); scaleType = ImageView.ScaleType.FIT_CENTER
-    layoutParams = android.widget.LinearLayout.LayoutParams(context.dpPx(40), context.dpPx(40))
+    val p = context.dpPx(12); setPadding(p, p, p, p); scaleType = ImageView.ScaleType.FIT_CENTER
+    layoutParams = android.widget.LinearLayout.LayoutParams(context.dpPx(48), context.dpPx(48))
     isFocusable = true; imageTintList = ColorStateList.valueOf(kit.ink)
     setOnClickListener(onClick)
 }

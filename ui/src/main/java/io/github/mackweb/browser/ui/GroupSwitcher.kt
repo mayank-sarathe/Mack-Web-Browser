@@ -45,15 +45,15 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
         gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
         minimumHeight = dp(48); minimumWidth = dp(48)
         background = InsetDrawable(kit.ripple(kit.shape(kit.surfacePill, dp(18)), dp(18)), 0, dp(6), 0, dp(6))
-        setPadding(dp(12), 0, dp(8), 0)
+        setPaddingRelative(dp(12), 0, dp(8), 0)
         addView(dot(color()), LayoutParams(dp(9), dp(9)).apply { marginEnd = dp(8) })
         addView(TextView(context).apply {
             text = label; textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(128)
             setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(labelColor)
         }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        addView(kit.icon("chevron", kit.mute, 14).apply { rotation = 90f }, LayoutParams(dp(14), dp(14)).apply { marginStart = dp(6) })
+        addView(kit.icon("chevronDown", kit.mute, 14), LayoutParams(dp(14), dp(14)).apply { marginStart = dp(6) })
         contentDescription = description(); tooltipText = "Tab groups"
-        setOnClickListener { show() }
+        setOnClickListener { show() }; announceAs()
     }
 
     /** The switcher itself. */
@@ -65,11 +65,11 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
         fun row(lead: View, label: String, count: Int?, selected: Boolean, options: TabGroups.Group?, onPick: () -> Unit) {
             val line = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             val main = LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; minimumHeight = dp(48); setPadding(dp(12), 0, dp(10), 0)
+                gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; minimumHeight = dp(48); setPaddingRelative(dp(12), 0, dp(10), 0)
                 background = kit.ripple(kit.shape(if (selected) kit.surfacePill else Color.TRANSPARENT, dp(12)), dp(12))
                 addView(lead, LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(12) })
                 addView(kit.text(label, 15f, kit.ink, selected, lines = 2), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                if (count != null) addView(kit.text(count.toString(), 13f, kit.mute).apply { setPadding(dp(8), 0, 0, 0) })
+                if (count != null) addView(kit.text(count.toString(), 13f, kit.mute).apply { setPaddingRelative(dp(8), 0, 0, 0) })
                 if (selected) addView(kit.icon("check", kit.accent, 18), LayoutParams(dp(18), dp(18)).apply { marginStart = dp(8) })
                 contentDescription = listOfNotNull(label, count?.let { tabsWord(it) }, "shown".takeIf { selected }).joinToString(", ")
                 accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -97,7 +97,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
         // The workspaces that have tabs (tabs are filed in them from a tab's menu).
         val spaces = Workspaces.NAMES.filter { w -> w == model.activeWorkspace || model.tabs.any { model.workspaces[it.id] == w } }
         if (spaces.isNotEmpty()) {
-            list.addView(kit.text("Workspaces", 12f, kit.mute, bold = true).apply { setPadding(dp(12), dp(10), 0, dp(4)) })
+            list.addView(kit.text("Workspaces", 12f, kit.mute, bold = true).apply { setPaddingRelative(dp(12), dp(10), 0, dp(4)) })
             spaces.forEach { w -> row(leadDot(Color.parseColor(Workspaces.COLORS.getValue(w))), w, model.tabs.count { model.workspaces[it.id] == w }, w == model.activeWorkspace, null) { actions.showWorkspace(w) } }
         }
         list.addView(View(context).apply { setBackgroundColor(kit.line) }, LayoutParams(LayoutParams.MATCH_PARENT, 1).apply { topMargin = dp(8); bottomMargin = dp(8) })

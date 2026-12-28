@@ -6,10 +6,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.view.View
 import androidx.core.graphics.PathParser
 
 /** MackDex's own line-icon set: 24 x 24 grid, 1.8 stroke, round caps. Drawn from path data so the APK carries no extra image files. */
-class PathIcon(private val paths: List<Path>, color: Int) : Drawable() {
+class PathIcon(private val paths: List<Path>, color: Int, private var mirrors: Boolean = false) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 1.8f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; this.color = color
     }
@@ -20,10 +21,14 @@ class PathIcon(private val paths: List<Path>, color: Int) : Drawable() {
         val save = canvas.save()
         canvas.translate(b.left.toFloat(), b.top.toFloat())
         canvas.scale(b.width() / 24f, b.height() / 24f)
+        if (mirrors && layoutDirection == View.LAYOUT_DIRECTION_RTL) canvas.scale(-1f, 1f, 12f, 12f)
         paths.forEach { canvas.drawPath(it, paint) }
         canvas.restoreToCount(save)
     }
 
+    override fun isAutoMirrored() = mirrors
+    override fun setAutoMirrored(mirrored: Boolean) { mirrors = mirrored }
+    override fun onLayoutDirectionChanged(layoutDirection: Int): Boolean { if (mirrors) invalidateSelf(); return mirrors }
     override fun setAlpha(alpha: Int) { paint.alpha = alpha }
     override fun setColorFilter(cf: ColorFilter?) { paint.colorFilter = cf }
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
@@ -109,6 +114,7 @@ object Icons {
         "back" to "M15 6l-6 6 6 6 M9 12h11",
         "forward" to "M9 6l6 6-6 6 M15 12H4",
         "chevron" to "M9 6l6 6-6 6",
+        "chevronDown" to "M6 9l6 6 6-6",
         "check" to "M5 12.5l4.5 4.5L19 7.5",
         "home" to "M4 11l8-6.5 8 6.5 M6 10v9h4v-5h4v5h4v-9",
         "trackers" to "M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z M8.5 9l7 6 M15.5 9l-7 6",
@@ -116,6 +122,8 @@ object Icons {
         "external" to "M14 4h6v6 M20 4l-9 9 M18 14v5H5V6h5",
     )
 
+    /** Icons that point along the reading direction: turned over in a right-to-left layout. */
+    private val directional = setOf("back", "forward", "chevron", "external")
     private val cache = HashMap<String, List<Path>>()
 
     fun get(name: String, color: Int): Drawable {
@@ -123,7 +131,7 @@ object Icons {
             // One path string may hold several sub-paths ("M ... M ..."): parse them together so the file stays compact.
             listOf(PathParser.createPathFromPathData(data[name] ?: data.getValue("info")))
         }
-        return PathIcon(paths, color)
+        return PathIcon(paths, color, name in directional)
     }
 
     fun has(name: String) = name in data

@@ -76,7 +76,7 @@ class TabBarHost(
     private val hoverOpen = Runnable { showFloating(byHover = true) }
     private val hoverClose = Runnable { if (floatByHover && !floating.dragging) closeFloating() }
     /** Catches the tap outside a floating panel. Not shown for a panel the pointer opened: that one closes when the pointer leaves. */
-    private val scrim = View(context).apply { isVisible = false; contentDescription = "Close tab panel"; setOnClickListener { closeFloating() } }
+    private val scrim = View(context).apply { isVisible = false; contentDescription = "Close tab panel"; setOnClickListener { closeFloating() }; announceAs() }
     /** Auto-hide: the pointer resting on the window edge shows the panel. It takes no clicks, so the page under it still works. */
     private val edgeSensor = View(context).apply {
         isVisible = false

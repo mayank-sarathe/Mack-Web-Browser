@@ -85,7 +85,7 @@ class PrivateUi(val context: Context, val kit: Kit) {
     fun statusChip(status: Status): TextView {
         val color = when (status) { Status.UNLOCKED -> kit.ok; Status.LOCKED -> kit.accent; Status.OFF -> kit.warn }
         return kit.text(status.label, 12f, kit.ink, true, 1).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(4), dp(12), dp(4)); minHeight = dp(28)
+            gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(10), dp(4), dp(12), dp(4)); minHeight = dp(28)
             background = kit.shape((color and 0x00FFFFFF) or 0x24000000, buttonRadius, color, dp(1))
             setCompoundDrawablesRelative(Icons.get(status.icon, color).apply { setBounds(0, 0, dp(14), dp(14)) }, null, null, null)
             compoundDrawablePadding = dp(6)
@@ -165,7 +165,7 @@ class PrivateUi(val context: Context, val kit: Kit) {
                     info.className = android.widget.RadioButton::class.java.name; info.isCheckable = true; info.isChecked = chosen == i
                 }
             }
-            card.gravity = Gravity.CENTER_VERTICAL; card.minimumHeight = dp(56); card.setPadding(dp(14), dp(10), dp(12), dp(10))
+            card.gravity = Gravity.CENTER_VERTICAL; card.minimumHeight = dp(56); card.setPaddingRelative(dp(14), dp(10), dp(12), dp(10))
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             col.addView(kit.text(title, 14.5f, kit.ink, true))
             if (note.isNotEmpty()) col.addView(kit.text(note, 12.5f, kit.mute).apply { setPadding(0, dp(2), 0, 0) })

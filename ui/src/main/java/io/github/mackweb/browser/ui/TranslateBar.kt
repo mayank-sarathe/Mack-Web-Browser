@@ -96,11 +96,11 @@ class TranslateBar(
 
     private val buttons = ArrayList<TextView>()
     private fun button(label: String, description: String, onClick: () -> Unit) = TextView(context).apply {
-        text = label; contentDescription = description; textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(44); setPadding(dp(8), 0, dp(8), 0)
-        isClickable = true; isFocusable = true; setOnClickListener { onClick() }
+        text = label; contentDescription = description; textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(48); setPadding(dp(8), 0, dp(8), 0)
+        isClickable = true; isFocusable = true; setOnClickListener { onClick() }; announceAs()
     }.also { buttons += it }
 
-    private val label = TextView(context).apply { textSize = 13f; maxLines = 2; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, dp(4), 0) }
+    private val label = TextView(context).apply { textSize = 13f; maxLines = 2; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, dp(4), 0); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
     private val retry = button("Retry", "Translate the page again") { translateAgain() }
     private val original = button("Original", "Show the original text") { toggleOriginal() }
     private val options = button("Options", "Translation options") { showOptions() }
@@ -111,8 +111,8 @@ class TranslateBar(
 
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
-        addView(label, LayoutParams(0, dp(44), 1f))
-        for (b in listOf(neverOffer, notNow, accept, retry, original, options, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        addView(label, LayoutParams(0, dp(48), 1f))
+        for (b in listOf(neverOffer, notNow, accept, retry, original, options, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
     }
     val isVisible get() = view.isVisible
 

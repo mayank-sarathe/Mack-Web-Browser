@@ -456,7 +456,7 @@ class PrivateTabLock(
         val ui = PrivateUi(context, k)
         val running = model.current?.let(::keepsRunning) == true
         val live = PrivateLock.liveActions(model.tabs.any { hides(it) && onCall(it) }, sharingTab()?.let(::hides) == true)
-        val wanted: List<Any> = listOf(theme.dark, ui.size, context.resources.configuration.fontScale, running, live)
+        val wanted: List<Any> = listOf(theme.dark, ui.size, lookOf(context.resources.configuration), running, live) // drawn again for a new display size, font size or language
         if (cover?.parent != null && coverFor == wanted) return
         hideCover()
         val short = ui.size == PrivateUi.Size.SHORT
@@ -489,7 +489,7 @@ class PrivateTabLock(
             else { setPadding(k.dp(32), k.dp(32), k.dp(32), k.dp(32)); background = k.shape(k.surfaceCard, k.popRadius, k.line, k.dp(1)) }
         }
         val holder = ui.column(box, if (short) 720 else if (ui.size == PrivateUi.Size.COMPACT) 360 else 440)
-        holder.setPadding(holder.paddingLeft, ui.gap, holder.paddingRight, ui.gap)
+        holder.setPaddingRelative(holder.paddingStart, ui.gap, holder.paddingEnd, ui.gap)
         val v = ScrollView(context).apply {
             isFillViewport = true; setBackgroundColor(k.surfaceCanvas or 0xFF000000.toInt()) // opaque whatever the theme says
             isClickable = true; isFocusable = true; elevation = k.dp(24).toFloat()
@@ -689,10 +689,10 @@ class PrivateTabLock(
     /** A passcode field with an eye: hidden until the user asks, and hidden again with the next dialog. */
     private fun withEye(field: EditText): View = FrameLayout(context).apply {
         val k = kit
-        field.setPadding(field.paddingLeft, field.paddingTop, k.dp(52), field.paddingBottom)
+        field.setPaddingRelative(field.paddingStart, field.paddingTop, k.dp(52), field.paddingBottom)
         val eye = k.icon("eye", k.mute, 20).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE; setPadding(k.dp(13), k.dp(10), k.dp(13), k.dp(10))
-            background = k.ripple(null, k.dp(22)); isFocusable = true; isClickable = true; contentDescription = "Show passcode"
+            background = k.ripple(null, k.dp(22)); isFocusable = true; isClickable = true; contentDescription = "Show passcode"; announceAs()
         }
         var shown = false
         eye.setOnClickListener {
@@ -779,7 +779,7 @@ class PrivateTabLock(
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(withEye(a)); addView(withEye(b), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(10) })
-            addView(kit.text(PrivateLock.CLOSE_TITLE, 14f, kit.ink, true).apply { setPadding(kit.dp(2), kit.dp(12), 0, kit.dp(2)); isAccessibilityHeading = true })
+            addView(kit.text(PrivateLock.CLOSE_TITLE, 14f, kit.ink, true).apply { setPaddingRelative(kit.dp(2), kit.dp(12), 0, kit.dp(2)); isAccessibilityHeading = true })
             addView(choices)
             addView(kit.text(PrivateLock.CLOSE_NOTE, 12f, kit.faint).apply { setPadding(kit.dp(2), kit.dp(4), kit.dp(2), 0) })
             addView(msg); bio?.let { addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(8) }) }

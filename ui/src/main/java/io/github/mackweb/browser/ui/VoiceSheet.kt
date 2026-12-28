@@ -31,7 +31,7 @@ internal class VoiceSheet(private val context: Context, private val kit: Kit, pr
     private val mic = FrameLayout(context).apply {
         background = kit.ripple(null, kit.dp(48))
         contentDescription = "Stop listening and search"; isClickable = true; isFocusable = true
-        setOnClickListener { tapMic() }
+        setOnClickListener { tapMic() }; announceAs()
         addView(halo, FrameLayout.LayoutParams(kit.dp(72), kit.dp(72), Gravity.CENTER))
         addView(kit.icon("mic", kit.accent, 32), FrameLayout.LayoutParams(kit.dp(32), kit.dp(32), Gravity.CENTER))
     }

@@ -257,7 +257,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             val bars = LinearLayout(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
             for (i in 1..progress.second) bars.addView(View(context).apply { background = kit.shape(if (i <= progress.first) kit.accent else kit.surfacePill, dp(2)) }, LinearLayout.LayoutParams(0, dp(4), 1f).apply { marginEnd = dp(4) })
             header.addView(bars, LinearLayout.LayoutParams(0, WRAP, 1f))
-            header.addView(kit.text(GuideText.progress(progress.first, progress.second), 13f, kit.mute).apply { setPadding(dp(8), 0, dp(4), 0) })
+            header.addView(kit.text(GuideText.progress(progress.first, progress.second), 13f, kit.mute).apply { setPaddingRelative(dp(8), 0, dp(4), 0) })
             header.addView(textButton(GuideText.SKIP_ALL, kit.ink, GuideText.SKIP_ALL_A11Y, "skipAll") { skipAll() }.apply { id = skipAllId; nextFocusForwardId = titleId })
         }
 
@@ -384,7 +384,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
     }.focusRing(dp(14))
 
     private fun softButton(label: String, icon: String?, tag: String, onClick: () -> Unit) = LinearLayout(context).apply {
-        this.tag = tag; gravity = Gravity.CENTER; minimumHeight = dp(48); setPadding(dp(16), dp(8), dp(18), dp(8))
+        this.tag = tag; gravity = Gravity.CENTER; minimumHeight = dp(48); setPaddingRelative(dp(16), dp(8), dp(18), dp(8))
         background = kit.ripple(kit.shape(kit.surfaceCard, dp(14), kit.line), dp(14)); isClickable = true; isFocusable = true; contentDescription = label
         if (icon != null) addView(kit.icon(icon, kit.ink, 20), LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(10) })
         addView(kit.text(label, 14.5f, kit.ink, true))
@@ -475,12 +475,12 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
     /** A segmented control in a 48 dp track; labels wrap to a second line at large font sizes instead of being cut. */
     private fun segments(b: GuideBlock.Segments): View {
         val wrap = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        if (b.caption != null) wrap.addView(kit.text(b.caption!!, 14f, kit.ink, true).apply { setPadding(dp(2), 0, 0, dp(8)) })
+        if (b.caption != null) wrap.addView(kit.text(b.caption!!, 14f, kit.ink, true).apply { setPaddingRelative(dp(2), 0, 0, dp(8)) })
         // At large font sizes a long single word ("Standard", "Maximum") does not fit a third of a phone: the segments are then stacked.
         val stacked = bigText && b.options.size > 2 && b.options.any { o -> o.label.split(' ').any { it.length > 6 } }
         val track = LinearLayout(context).apply { orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; background = kit.shape(kit.surfacePill, dp(14)); setPadding(dp(2), dp(2), dp(2), dp(2)); minimumHeight = dp(48) }
         val cells = b.options.map { o ->
-            kit.text(o.label, 14f, kit.ink).apply { gravity = Gravity.CENTER; minHeight = dp(44); maxLines = 2; setPadding(dp(4), dp(4), dp(4), dp(4)) }.focusRing(dp(12))
+            kit.text(o.label, 14f, kit.ink).apply { gravity = Gravity.CENTER; minHeight = dp(48); maxLines = 2; setPadding(dp(4), dp(4), dp(4), dp(4)) }.focusRing(dp(12))
                 .also { track.addView(it, if (stacked) LinearLayout.LayoutParams(MATCH, WRAP) else LinearLayout.LayoutParams(0, MATCH, 1f)) }
         }
         wrap.addView(track)

@@ -54,8 +54,8 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
 
     private val buttons = ArrayList<TextView>()
     private fun button(label: String, description: String, onClick: () -> Unit) = TextView(context).apply {
-        text = label; contentDescription = description; textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(44); setPadding(dp(8), 0, dp(8), 0)
-        isClickable = true; isFocusable = true; setOnClickListener { onClick() }
+        text = label; contentDescription = description; textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(48); setPadding(dp(8), 0, dp(8), 0)
+        isClickable = true; isFocusable = true; setOnClickListener { onClick() }; announceAs()
     }.also { buttons += it }
 
     private val listen = button("Listen", "Read aloud") { toggleSpeech() }
@@ -67,9 +67,9 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
 
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
-        addView(listen, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44))); addView(speed, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        addView(listen, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48))); addView(speed, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
         addView(View(context), LayoutParams(0, 1, 1f))
-        for (b in listOf(smaller, larger, colours, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        for (b in listOf(smaller, larger, colours, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
     }
     val isVisible get() = view.isVisible
 

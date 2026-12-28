@@ -103,7 +103,7 @@ class DevCtx(val context: Context, var kit: Kit, val host: DevHost, private val 
     val OK get() = kit.ok
 
     fun mono(t: CharSequence, color: Int = kit.ink, sp: Float = 11.5f) = TextView(context).apply {
-        text = t; textSize = sp; setTextColor(color); typeface = Typeface.MONOSPACE; setPadding(kit.dp(10), kit.dp(if (compact) 1 else 3), kit.dp(10), kit.dp(if (compact) 1 else 3)); fontFeatureSettings = "tnum"
+        text = t; textSize = sp; setTextColor(color); typeface = Typeface.MONOSPACE; layoutDirection = View.LAYOUT_DIRECTION_LTR; setPadding(kit.dp(10), kit.dp(if (compact) 1 else 3), kit.dp(10), kit.dp(if (compact) 1 else 3)); fontFeatureSettings = "tnum"
     }
 
     fun vlist() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }

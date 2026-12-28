@@ -43,7 +43,7 @@ class TabSwitcher(
     private fun dp(v: Int) = context.dpPx(v)
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
     private val scroll = android.widget.ScrollView(context).apply { addView(body) }
-    val root = FrameLayout(context).apply { isVisible = false; addView(scroll, FrameLayout.LayoutParams(-1, -1)); elevation = dp(6).toFloat() }
+    val root = FrameLayout(context).apply { isVisible = false; accessibilityPaneTitle = "Tabs"; addView(scroll, FrameLayout.LayoutParams(-1, -1)); elevation = dp(6).toFloat() }
     private val pictures = CardPictures(scroll, thumbs::loadThumb)
     private companion object { const val ROWS_AT_ONCE = 3 }
     /** The phone card grid; used instead of the desktop grid while [touchMode] is true. Set once by the composition root. */
@@ -168,11 +168,12 @@ class TabSwitcher(
                 // The tab's menu (move it to a group, pin, close): long press, or a mouse right-click.
                 setOnLongClickListener { chips.tabMenu(tab, this); true }
                 setOnContextClickListener { chips.tabMenu(tab, this); true }
+                announceAs(selected = { sel })
             }
             val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             top.addView(chips.faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
             top.addView(TextView(context).apply {
-                text = chips.tabTitle(tab); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+                text = chips.tabTitle(tab); contentDescription = if (!priv && tab.isSleeping) "Sleeping: ${chips.tabTitle(tab)}" else null; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(if (priv) ui.onSurface else kit.ink)
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             // Pinned and sound, as icons; the card's description says them.
@@ -181,7 +182,7 @@ class TabSwitcher(
             }
             model.workspaces[tab.id]?.let { g -> top.addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Workspaces.COLORS[g]?.let { Color.parseColor(it) } ?: kit.ink) } }, LayoutParams(dp(8), dp(8)).apply { marginStart = dp(4) }) }
             top.addView(ImageButton(context).apply {
-                setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab"; setPadding(dp(16), dp(16), dp(16), dp(16))
+                setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab: ${chips.tabTitle(tab)}"; setPadding(dp(16), dp(16), dp(16), dp(16))
                 setColorFilter(if (priv) ui.onSurfaceMute else kit.mute)
                 setOnClickListener { actions.close(tab); if (root.isVisible) render() }
             }, LayoutParams(ui.touch, ui.touch))
@@ -207,7 +208,7 @@ class TabSwitcher(
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             card.addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, previewH).apply { topMargin = dp(4) })
             card.addView(TextView(context).apply {
-                text = if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE; textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(soft); setPadding(dp(2), dp(6), 0, 0)
+                text = if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE; textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(soft); setPaddingRelative(dp(2), dp(6), 0, 0)
             })
             return card
         }

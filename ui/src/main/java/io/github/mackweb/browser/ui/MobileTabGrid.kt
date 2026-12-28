@@ -83,7 +83,7 @@ class MobileTabGrid(
     private val countLabel = TextView(context).apply { textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; fontFeatureSettings = "tnum"; gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48) }
     private val viewSwitch = LinearLayout(context)
     private val viewRow = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), 0, dp(12), dp(4))
+        gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(18), 0, dp(12), dp(4))
         addView(groupSlot, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(countLabel, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(chipSlot, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
@@ -254,6 +254,7 @@ class MobileTabGrid(
                 contentDescription = "Show tabs as ${v.label.lowercase()}"; isSelected = sel; isClickable = true; isFocusable = true
                 minHeight = dp(48); minimumHeight = dp(48); minWidth = dp(48)
                 setOnClickListener { if (prefs.phoneTabView != v) { prefs.phoneTabView = v; render() } }
+                announceAs()
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
     }
@@ -284,10 +285,10 @@ class MobileTabGrid(
             val sel = m == mode
             val label = if (m == GridMode.TABS) "Tabs (${model.visible().size})" else m.label
             track.addView(TextView(context).apply {
-                text = label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; contentDescription = label; minHeight = dp(44)
+                text = label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; contentDescription = label; minHeight = dp(48); isFocusable = true
                 setTextColor(if (sel) kit.ink else kit.mute); if (sel) setTypeface(typeface, android.graphics.Typeface.BOLD)
                 background = if (sel) GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(kit.surfaceCard); setStroke(dp(1), kit.line) } else null
-                setOnClickListener { pick(m) }
+                setOnClickListener { pick(m) }; announceAs(selected = { sel })
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         }
         pills.addView(track, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -339,7 +340,7 @@ class MobileTabGrid(
     private fun header(name: String, n: Int, color: Int) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(12), dp(6), dp(2))
         addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) } }, LayoutParams(dp(10), dp(10)).apply { marginEnd = dp(8) })
-        addView(kit.text("$name \u00B7 $n", 13f, kit.ink, bold = true))
+        addView(kit.text("$name \u00B7 $n", 13f, kit.ink, bold = true).apply { isAccessibilityHeading = true })
     }
     private fun banner(t: String) = kit.text(t, 12.5f, kit.mute).apply { setPadding(dp(6), dp(4), dp(6), dp(6)) }
     private fun empty(a: String, b: String) = LinearLayout(context).apply {
@@ -376,17 +377,18 @@ class MobileTabGrid(
             }
             isFocusable = true
             setOnClickListener { actions.select(tab); done() }
+            announceAs(selected = { sel })
         }
-        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, 0); minimumHeight = dp(48) }
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(4), 0, 0, 0); minimumHeight = dp(48) }
         head.addView(chips.faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(6) })
-        head.addView(TextView(context).apply { text = if (priv) chips.tabTitle(tab) else chips.tabLabel(tab); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 12.5f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(if (priv) ui.onSurface else kit.ink) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(TextView(context).apply { text = if (priv) chips.tabTitle(tab) else chips.tabLabel(tab); contentDescription = if (priv) null else chips.spokenLabel(tab); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 12.5f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(if (priv) ui.onSurface else kit.ink) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         fun badge(icon: String, label: String) = head.addView(kit.icon(icon, muteInk, 14).apply { contentDescription = label }, LayoutParams(dp(18), dp(18)))
         if (pinned) badge("pin", "Pinned")
         if (tab.isMuted) badge("mute", "Muted") else if (priv && tab.isAudible) badge("volume", "Playing sound")
         if (priv && tab.isSleeping) badge("moon", "Sleeping")
         head.addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab"; setPadding(dp(16), dp(16), dp(16), dp(16)); setColorFilter(muteInk)
-            setOnClickListener { closeWithUndo(tab) }
+            setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab: ${chips.tabTitle(tab)}"; setPadding(dp(16), dp(16), dp(16), dp(16)); setColorFilter(muteInk)
+            setOnClickListener { closeWithUndo(tab) }; announceAs()
         }, LayoutParams(dp(48), dp(48)))
         card.addView(head, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
         // A phone on its side: the private cards are wider than tall, so more than one row can be seen.
@@ -474,13 +476,14 @@ class MobileTabGrid(
         hideSnack?.let { signals.ui.removeCallbacks(it) }
         snackRow.removeAllViews()
         snackRow.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xF2202733.toInt()) }
-        snackRow.setPadding(dp(16), 0, dp(6), 0)
+        snackRow.setPaddingRelative(dp(16), 0, dp(6), 0)
         snackRow.addView(TextView(context).apply { this.text = if (action != null) "$text \u00B7" else text; setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER_VERTICAL }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
         if (action != null) snackRow.addView(TextView(context).apply {
             this.text = action; setTextColor(0xFF8AB4FF.toInt()); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0)
-            background = pressFeedback(context); contentDescription = action
-            setOnClickListener { snackRow.isVisible = false; onAction() }
+            background = pressFeedback(context); contentDescription = action; isFocusable = true
+            setOnClickListener { snackRow.isVisible = false; onAction() }; announceAs()
         }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
+        snackRow.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         snackRow.isVisible = true
         hideSnack = Runnable { snackRow.isVisible = false }.also { signals.ui.postDelayed(it, 6000) }
     }
@@ -489,21 +492,21 @@ class MobileTabGrid(
         actionBar.removeAllViews()
         fun text(label: String, onClick: () -> Unit) = TextView(context).apply {
             text = label; textSize = 13.5f; setTextColor(kit.ink); gravity = Gravity.CENTER; maxLines = 1; setPadding(dp(10), 0, dp(10), 0); minHeight = dp(48); minWidth = dp(48)
-            background = pressFeedback(context); isClickable = true; setOnClickListener { onClick() }
+            background = pressFeedback(context); isClickable = true; isFocusable = true; setOnClickListener { onClick() }; announceAs()
         }
         fun private() = LinearLayout(context).apply {
-            gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(16), 0); isClickable = true; isFocusable = true; minimumHeight = dp(48)
+            gravity = Gravity.CENTER; setPaddingRelative(dp(14), 0, dp(16), 0); isClickable = true; isFocusable = true; minimumHeight = dp(48)
             contentDescription = "New private tab"
             if (private.area != null) contentDescription = "Private tabs"
             background = kit.ripple(GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.surfacePill) }, dp(24))
             addView(kit.icon("private", kit.ink, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
             addView(kit.text("Private", 13.5f, kit.ink, bold = true))
-            setOnClickListener { privatePressed() }
+            setOnClickListener { privatePressed() }; announceAs()
         }
         fun newTab(private: Boolean) = TextView(context).apply {
             text = "+ New tab"; if (privateOnly) { text = "+ Private tab" }
-            textSize = 14f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0); minHeight = dp(48)
-            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.accent) }; isClickable = true
+            textSize = 14f; setTextColor(style.onAccent); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0); minHeight = dp(48)
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.accent) }; isClickable = true; isFocusable = true; announceAs()
             setOnClickListener { if (actions.open(null, private = private) != null || !private) done() }
         }
         // Cards on a narrow screen: five controls do not fit one line, so Close all and Group get their own above.

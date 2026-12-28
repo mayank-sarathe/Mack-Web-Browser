@@ -567,7 +567,7 @@ class OverlayHost(
 
     /** Every overlay view, added on top of the page area in this order. */
     val views: List<Pair<View, FrameLayout.LayoutParams>> get() = listOf(
-        deviceMode.bar to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(46), Gravity.TOP),
+        deviceMode.bar to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(52), Gravity.TOP),
         devTools.root to FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(260), Gravity.BOTTOM),
         taskManager.root to full(),
         coordTool.pill to FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(14) },
@@ -614,20 +614,21 @@ class OverlayHost(
         val bodyV = pages.parent as? View ?: return
         val bw = bodyV.width; val bh = bodyV.height
         if (bw <= 0 || bh <= 0) return
-        val rightInset = if (devTools.isOpen && dockSide == 1) dockInset else 0
+        val sideInset = if (devTools.isOpen && dockSide == 1) dockInset else 0 // DevTools docked at the end: the left edge right to left
+        val leftInset = if (bodyV.layoutDirection == View.LAYOUT_DIRECTION_RTL) sideInset else 0
         val bottomInset = if (devTools.isOpen && dockSide == 0) dockInset else 0
-        val topInset = if (deviceMode.isOn) dp(46) else 0
-        val availW = bw - rightInset; val availH = bh - bottomInset - topInset
+        val topInset = if (deviceMode.isOn) dp(52) else 0
+        val availW = bw - sideInset; val availH = bh - bottomInset - topInset
         if (deviceMode.isOn) {
             val w = dp(deviceMode.effW); val h = dp(deviceMode.effH)
             val sc = minOf(1f, availW.toFloat() / w, availH.toFloat() / h)
-            lp.width = w; lp.height = h; lp.gravity = Gravity.TOP or Gravity.START
-            lp.leftMargin = ((availW - w * sc) / 2f - w * (1 - sc) / 2f).toInt(); lp.topMargin = topInset + ((availH - h * sc) / 2f - h * (1 - sc) / 2f).toInt(); lp.rightMargin = 0; lp.bottomMargin = 0
+            lp.width = w; lp.height = h; lp.gravity = Gravity.TOP or Gravity.LEFT // placed by leftMargin, in both directions
+            lp.leftMargin = leftInset + ((availW - w * sc) / 2f - w * (1 - sc) / 2f).toInt(); lp.topMargin = topInset + ((availH - h * sc) / 2f - h * (1 - sc) / 2f).toInt(); lp.rightMargin = 0; lp.bottomMargin = 0
             pages.pivotX = w / 2f; pages.pivotY = h / 2f; pages.scaleX = sc; pages.scaleY = sc
             pages.elevation = dp(6).toFloat()
         } else {
             lp.width = FrameLayout.LayoutParams.MATCH_PARENT; lp.height = FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.NO_GRAVITY
-            lp.leftMargin = 0; lp.topMargin = 0; lp.rightMargin = rightInset; lp.bottomMargin = bottomInset
+            lp.leftMargin = leftInset; lp.topMargin = 0; lp.rightMargin = sideInset - leftInset; lp.bottomMargin = bottomInset
             pages.scaleX = 1f; pages.scaleY = 1f; pages.elevation = 0f
         }
         pages.layoutParams = lp

@@ -35,6 +35,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     private val style get() = theme.style
     private fun dp(v: Int) = context.dpPx(v)
     private val icons = HashMap<MobileNavItem, ImageView>()
+    private val cells = HashMap<MobileNavItem, View>()
     private val countText = TextView(context).apply { gravity = Gravity.CENTER; textSize = 12f; setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)) }
     private var count = 0
     private var insetBottom = 0; private var insetLeft = 0; private var insetRight = 0
@@ -54,7 +55,12 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     }
     /** The one switch [BrowserView.syncBottomNavVisibility] drives: true while the keyboard, the tab grid or full-screen content owns the screen. */
     fun setSuppressed(v: Boolean) { if (suppressed != v) { suppressed = v; applyVisibility() } }
-    fun setBookmarked(b: Boolean) { if (bookmarked != b) { bookmarked = b; restyle() } }
+    fun setBookmarked(b: Boolean) {
+        if (bookmarked == b) return
+        bookmarked = b
+        cells[MobileNavItem.BOOKMARKS]?.contentDescription = MobileNavItem.BOOKMARKS.label + if (b) ". This page is bookmarked" else ""
+        restyle()
+    }
 
     val bar = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     /** The live download ring around the menu dots (the phone layout has no toolbar Download button). */
@@ -66,7 +72,9 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
                 contentDescription = item.label; isClickable = true; isFocusable = true; background = pressFeedback(context)
                 setOnClickListener { fire(item, it) }
                 if (item.longPress != null) setOnLongClickListener { longFire(item, it); true }
+                announceAs()
             }
+            cells[item] = cell
             if (item == MobileNavItem.TABS) cell.addView(countText, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
             else cell.addView(ImageView(context).also { icons[item] = it }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             if (item == MobileNavItem.MENU) cell.addView(menuRing, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
@@ -96,6 +104,8 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
 
     fun setTabCount(n: Int) {
         count = n; countText.text = n.toString()
+        countText.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        cells[MobileNavItem.TABS]?.contentDescription = "${MobileNavItem.TABS.label}, $n open"
         // A 22 dp rounded square (4 dp corners) inside the 30 dp cell.
         countText.background = InsetDrawable(GradientDrawable().apply { cornerRadius = dp(5).toFloat(); setStroke(dp(2), ink()); setColor(Color.TRANSPARENT) }, dp(4))
     }

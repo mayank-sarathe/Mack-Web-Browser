@@ -791,7 +791,7 @@ internal class WebViewTab(
         if (!destroyed) applyTextZoom() // a sleeping tab takes it when it wakes
     }
 
-    // A changed font size rebuilds the activity and its tabs, so reading it here is enough.
+    // The activity is not rebuilt for a changed font size: the chrome sets the zoom again, and the size is read here.
     private fun applyTextZoom() { web?.settings?.textZoom = io.github.mackweb.browser.engine.TextZoom.effective(zoomPercent, ctx.resources.configuration.fontScale) }
 
     override fun find(query: String) { val webView = web ?: return; if (query.isEmpty()) webView.clearMatches() else webView.findAllAsync(query) }

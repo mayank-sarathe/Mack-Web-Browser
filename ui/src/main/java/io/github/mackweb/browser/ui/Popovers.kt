@@ -47,15 +47,16 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
 
     private fun itemView(icon: String, label: String, hint: String?, enabled: Boolean, checked: Boolean?, onClick: () -> Unit, into: LinearLayout): View =
         LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(36); setPadding(kit.dp(10), 0, kit.dp(10), 0)
+            gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(48); setPadding(kit.dp(10), 0, kit.dp(10), 0)
             alpha = if (enabled) 1f else .4f
             addView(kit.icon(icon, kit.ink, 19), LinearLayout.LayoutParams(kit.dp(19), kit.dp(19)).apply { marginEnd = kit.dp(12) })
             addView(kit.text(label, 14f, kit.ink, false, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (checked == true) addView(kit.icon("check", kit.accent, 16), LinearLayout.LayoutParams(kit.dp(16), kit.dp(16)).apply { marginStart = kit.dp(8) })
-            if (hint != null) addView(kit.text(hint, 12f, kit.faint, false, 1).apply { setPadding(kit.dp(14), 0, 0, 0) })
+            if (hint != null) addView(kit.text(hint, 12f, kit.faint, false, 1).apply { setPaddingRelative(kit.dp(14), 0, 0, 0) })
             background = kit.ripple(null, kit.dp(8))
-            isClickable = enabled; isFocusable = enabled
-            if (enabled) setOnClickListener { dismiss(); onClick() }
+            isClickable = enabled; isFocusable = enabled; isEnabled = enabled
+            if (enabled) setOnClickListener { dismiss(); onClick() } else isScreenReaderFocusable = true // still named, and said to be disabled
+            announceAs(checked = checked?.let { c -> { c } })
         }
 
     /** A row of icon buttons (back, forward, reload, bookmark...). Disabled ones are dimmed. */
@@ -66,7 +67,8 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
                 contentDescription = desc; alpha = if (st.first) 1f else .35f; setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10))
                 background = kit.ripple(null, kit.dp(10)); isClickable = st.first; isFocusable = st.first
                 if (st.first) setOnClickListener { dismiss(); st.second() }
-            }, LinearLayout.LayoutParams(0, kit.dp(44), 1f))
+                isEnabled = st.first; announceAs()
+            }, LinearLayout.LayoutParams(0, kit.dp(48), 1f))
         }
         column.addView(row)
         divider()
@@ -75,17 +77,17 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
     /** Label, minus, percent, plus and a full-screen button, all in one line. [step] returns the new percent. */
     fun zoomRow(percent: Int, step: (Int) -> Int, reset: () -> Int, fullscreen: () -> Unit) {
         val pct = kit.text("$percent%", 13f, kit.ink, true).apply { gravity = Gravity.CENTER; minWidth = kit.dp(48); contentDescription = "Reset zoom"
-            background = kit.ripple(null, kit.dp(8)); isClickable = true; setOnClickListener { text = "${reset()}%" } }
+            background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; minHeight = kit.dp(48); setOnClickListener { text = "${reset()}%" }; announceAs(); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         fun btn(icon: String, desc: String, click: () -> Unit) = kit.icon(icon, kit.ink, 18).apply {
-            contentDescription = desc; setPadding(kit.dp(9), kit.dp(9), kit.dp(9), kit.dp(9)); background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; setOnClickListener { click() }
+            contentDescription = desc; setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; setOnClickListener { click() }; announceAs()
         }
-        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(40); setPadding(kit.dp(10), 0, kit.dp(6), 0) }
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(40); setPaddingRelative(kit.dp(10), 0, kit.dp(6), 0) }
         row.addView(kit.text("Zoom", 14f, kit.ink), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(btn("zoomOut", "Zoom out") { pct.text = "${step(-1)}%" }, LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
-        row.addView(pct, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)))
-        row.addView(btn("zoomIn", "Zoom in") { pct.text = "${step(+1)}%" }, LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+        row.addView(btn("zoomOut", "Zoom out") { pct.text = "${step(-1)}%" }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
+        row.addView(pct, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(48)))
+        row.addView(btn("zoomIn", "Zoom in") { pct.text = "${step(+1)}%" }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         row.addView(View(context).apply { setBackgroundColor(kit.line) }, LinearLayout.LayoutParams(1, kit.dp(20)).apply { marginStart = kit.dp(6); marginEnd = kit.dp(4) })
-        row.addView(btn("fullscreen", "Full screen") { dismiss(); fullscreen() }, LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+        row.addView(btn("fullscreen", "Full screen") { dismiss(); fullscreen() }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         column.addView(row)
     }
 
@@ -93,14 +95,14 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
 
     /** A collapsible group ("More tools"). Starts closed; the chevron turns when open. */
     fun group(icon: String, label: String, build: LinearLayout.(MenuPopover) -> Unit) {
-        val inner = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(kit.dp(14), 0, 0, 0) }
+        val inner = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPaddingRelative(kit.dp(14), 0, 0, 0) }
         val chev = kit.icon("chevron", kit.faint, 16)
         val head = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(36); setPadding(kit.dp(10), 0, kit.dp(10), 0); background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true
+            gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(48); setPadding(kit.dp(10), 0, kit.dp(10), 0); background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; announceAs(); stateDescription = "Collapsed"
             addView(kit.icon(icon, kit.ink, 19), LinearLayout.LayoutParams(kit.dp(19), kit.dp(19)).apply { marginEnd = kit.dp(12) })
             addView(kit.text(label, 14f, kit.ink), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(chev, LinearLayout.LayoutParams(kit.dp(16), kit.dp(16)))
-            setOnClickListener { val open = inner.visibility != View.VISIBLE; inner.visibility = if (open) View.VISIBLE else View.GONE; chev.rotation = if (open) 90f else 0f; if (open) column.post { (column.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) } }
+            setOnClickListener { val open = inner.visibility != View.VISIBLE; inner.visibility = if (open) View.VISIBLE else View.GONE; chev.setImageDrawable(Icons.get(if (open) "chevronDown" else "chevron", kit.faint)); stateDescription = if (open) "Expanded" else "Collapsed"; if (open) column.post { (column.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) } }
         }
         column.addView(head); column.addView(inner)
         inner.build(this)
@@ -122,7 +124,8 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
         if (touchLayout) {
             // Anchor from the browser view's own left edge, not the window's right edge: a side navigation rail (3-button nav in a rotated phone) would otherwise push the card off-screen.
             val at = IntArray(2); host.getLocationOnScreen(at)
-            pw.showAtLocation(host, Gravity.BOTTOM or Gravity.START, (at[0] + host.width - host.paddingRight - w - kit.dp(8)).coerceAtLeast(at[0] + host.paddingLeft), bottomOffset + kit.dp(4))
+            val rtl = host.layoutDirection == View.LAYOUT_DIRECTION_RTL // the menu sits at the end of the bar: the left, right to left
+            pw.showAtLocation(host, Gravity.BOTTOM or Gravity.LEFT, if (rtl) at[0] + host.paddingLeft + kit.dp(8) else (at[0] + host.width - host.paddingRight - w - kit.dp(8)).coerceAtLeast(at[0] + host.paddingLeft), bottomOffset + kit.dp(4))
         }
         else pw.showAsDropDown(anchor, 0, kit.dp(4), Gravity.END)
     }
@@ -170,19 +173,19 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         val nameRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         nameRow.addView(kit.text(if (acct != null && acct.displayName.isNotBlank()) acct.displayName else a.name, 17f, kit.ink, true, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (!book.isGuest) nameRow.addView(kit.icon("pencil", kit.mute, 18).apply {
-            contentDescription = "Edit profile"; setPadding(kit.dp(8), kit.dp(8), kit.dp(8), kit.dp(8)); background = kit.ripple(null, kit.dp(20)); isClickable = true; isFocusable = true
-            setOnClickListener { dismiss(); act.onEdit() }
-        }, LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+            contentDescription = "Edit profile"; setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(20)); isClickable = true; isFocusable = true
+            setOnClickListener { dismiss(); act.onEdit() }; announceAs()
+        }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         t.addView(nameRow)
         t.addView(kit.text(when { book.isGuest -> "Guest \u00b7 nothing is saved"; acct != null -> acct.email; else -> "Not signed in \u00b7 local profile" }, 12.5f, kit.mute, false, 1))
         top.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(top)
         val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(8), 0, 0) }
         if (acct == null && googleAvailable && !book.isGuest) {
-            actions.addView(kit.smallButton("Sign in with Google", primary = true) { dismiss(); act.onSignIn() }, LinearLayout.LayoutParams(0, kit.dp(34), 1f))
+            actions.addView(kit.smallButton("Sign in with Google", primary = true) { dismiss(); act.onSignIn() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         } else if (acct != null) {
-            if (canSync) actions.addView(kit.smallButton("Sync") { dismiss(); act.onSync() }, LinearLayout.LayoutParams(0, kit.dp(34), 1f).apply { marginEnd = kit.dp(8) })
-            actions.addView(kit.smallButton("Sign out", danger = true) { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(0, kit.dp(34), 1f))
+            if (canSync) actions.addView(kit.smallButton("Sync") { dismiss(); act.onSync() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = kit.dp(8) })
+            actions.addView(kit.smallButton("Sign out", danger = true) { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         if (actions.childCount > 0) head.addView(actions)
         if (acct != null && canSync) head.addView(kit.text(syncStatus, 11f, kit.faint, false, 1).apply { setPadding(0, kit.dp(4), 0, 0) })
@@ -210,7 +213,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
                 val cell = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, kit.dp(4), 0, kit.dp(3))
                     background = kit.ripple(null, kit.dp(12)); isClickable = true; isFocusable = true; contentDescription = svc.label
-                    setOnClickListener { dismiss(); act.onTile("url:${svc.url}") }
+                    setOnClickListener { dismiss(); act.onTile("url:${svc.url}") }; announceAs()
                 }
                 cell.addView(android.widget.ImageView(context).apply { setImageDrawable(ServiceGlyphs.brand(context, svc.id, svc.color)) }, LinearLayout.LayoutParams(kit.dp(34), kit.dp(34)))
                 cell.addView(kit.text(svc.label, 11f, kit.ink, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, kit.dp(3), 0, 0) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -227,7 +230,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
             val cell = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(kit.dp(6), kit.dp(8), kit.dp(6), kit.dp(8))
                 background = kit.ripple(kit.shape(kit.surfaceCard, kit.radius, kit.line)); isClickable = true; isFocusable = true; contentDescription = label
-                setOnClickListener { dismiss(); go() }
+                setOnClickListener { dismiss(); go() }; minimumHeight = kit.dp(48); announceAs()
             }
             cell.addView(kit.icon(ic, kit.ink, 18), LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)).apply { marginEnd = kit.dp(8) })
             cell.addView(kit.text(label, 12.5f, kit.ink, false, 1))
@@ -240,7 +243,7 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
             gravity = Gravity.CENTER; setPadding(0, kit.dp(9), 0, kit.dp(9)); background = kit.ripple(null, kit.dp(10)); isClickable = true; isFocusable = true; contentDescription = "Manage profiles"
             addView(kit.icon("settings", kit.accent, 16), LinearLayout.LayoutParams(kit.dp(16), kit.dp(16)).apply { marginEnd = kit.dp(8) })
             addView(kit.text("Manage profiles", 13f, kit.accent, true, 1))
-            setOnClickListener { dismiss(); act.onManage() }
+            setOnClickListener { dismiss(); act.onManage() }; minimumHeight = kit.dp(48); announceAs()
         }, lp().apply { topMargin = kit.dp(2) })
 
         val scroll = CappedScroll(context).apply { addView(col); maxHeightPx = maxHeight }
@@ -255,7 +258,8 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         if (touchLayout) {
             // Anchor from the browser view's own left edge, not the window's right edge: a side navigation rail (3-button nav in a rotated phone) would otherwise push the card off-screen.
             val at = IntArray(2); host.getLocationOnScreen(at)
-            pw.showAtLocation(host, Gravity.BOTTOM or Gravity.START, (at[0] + host.width - host.paddingRight - cardWidth - kit.dp(8)).coerceAtLeast(at[0] + host.paddingLeft), bottomOffset + kit.dp(4))
+            val rtl = host.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            pw.showAtLocation(host, Gravity.BOTTOM or Gravity.LEFT, if (rtl) at[0] + host.paddingLeft + kit.dp(8) else (at[0] + host.width - host.paddingRight - cardWidth - kit.dp(8)).coerceAtLeast(at[0] + host.paddingLeft), bottomOffset + kit.dp(4))
         }
         else pw.showAsDropDown(anchor, 0, kit.dp(4), Gravity.END)
         kit.animateIn(card, !touchLayout)
@@ -302,7 +306,7 @@ object ShieldsCard {
         // header
         val icon: View = st.favicon?.let { b -> android.widget.ImageView(context).apply { setImageBitmap(b); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; background = kit.shape(kit.surfacePill, kit.dp(10)); setPadding(kit.dp(6), kit.dp(6), kit.dp(6), kit.dp(6)) } }
             ?: kit.text(st.host.removePrefix("www.").firstOrNull()?.uppercase() ?: "\uD83C\uDF10", 17f, kit.accent, true).apply { gravity = Gravity.CENTER; background = kit.shape(kit.surfacePill, kit.dp(10)) }
-        val hostText = kit.text(st.host, 17f, kit.ink, true, 1).apply { ellipsize = TextUtils.TruncateAt.MIDDLE }
+        val hostText = kit.text(st.host, 17f, kit.ink, true, 1).apply { ellipsize = TextUtils.TruncateAt.MIDDLE; isAccessibilityHeading = true }
         val status = kit.text("", 13f, kit.mute, false, 1)
         val sw = android.widget.Switch(context).apply {
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
@@ -313,6 +317,7 @@ object ShieldsCard {
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(icon, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)).apply { marginEnd = kit.dp(12) })
         header.addView(LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(hostText); addView(status) }, LinearLayout.LayoutParams(0, wrap, 1f))
+        sw.minHeight = kit.dp(48); sw.minWidth = kit.dp(48)
         header.addView(sw, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = kit.dp(8) })
         root.addView(header, LinearLayout.LayoutParams(matchW, wrap).apply { bottomMargin = kit.dp(14) })
 
@@ -349,7 +354,7 @@ object ShieldsCard {
             segHolder.removeAllViews()
             segHolder.addView(kit.segmented(modes.map { it.label }, modes.indexOf(mode)) { i -> val m = modes[i]; mode = m; refreshRef(); onMode(m) })
         }
-        adv.addView(kit.text("Mode for this site", 12f, kit.mute).apply { setPadding(kit.dp(2), kit.dp(10), 0, kit.dp(6)) })
+        adv.addView(kit.text("Mode for this site", 12f, kit.mute).apply { setPaddingRelative(kit.dp(2), kit.dp(10), 0, kit.dp(6)) })
         adv.addView(segHolder); adv.addView(note)
         val cookieRow = android.widget.FrameLayout(context)
         val fingerprintRow = android.widget.FrameLayout(context)
@@ -406,7 +411,8 @@ object ShieldsCard {
                 setSpan(object : ClickableSpan() { override fun onClick(v: View) { dialog.dismiss(); onLearnMore() }; override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = true; ds.color = kit.ink } }, s, e, 0)
             }
         }
-        fun applyExpanded() { adv.visibility = if (expanded) View.VISIBLE else View.GONE; chevron.rotation = if (expanded) -90f else 90f; advHead.contentDescription = if (expanded) "Advanced options, expanded" else "Advanced options, collapsed" }
+        fun applyExpanded() { adv.visibility = if (expanded) View.VISIBLE else View.GONE; chevron.setImageDrawable(Icons.get("chevronDown", kit.mute)); chevron.rotation = if (expanded) 180f else 0f; advHead.stateDescription = if (expanded) "Expanded" else "Collapsed" }
+        advHead.announceAs()
         advHead.setOnClickListener { expanded = !expanded; applyExpanded() }
         refreshRef = { refresh() }; refresh(); applyExpanded()
 

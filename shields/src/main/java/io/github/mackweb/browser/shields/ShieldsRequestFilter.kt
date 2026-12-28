@@ -169,6 +169,7 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     override fun shouldBlock(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean): Boolean =
         blocks(tabId, url, sourceUrl, isMainFrame, private = false)
 
+    @android.annotation.SuppressLint("LogTagMismatch") // both calls pass the same literal tag
     private fun blocks(tabId: Int, url: String, sourceUrl: String?, isMainFrame: Boolean, private: Boolean): Boolean {
         pendingReplacement.set(null)
         if (isMainFrame || sourceUrl == null) return false

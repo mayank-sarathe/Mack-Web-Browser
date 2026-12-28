@@ -29,6 +29,7 @@ internal object Hardening {
         }.getOrDefault(false)
     }
 
+    @android.annotation.SuppressLint("RestrictedApi") // the X-Requested-With allow list, restricted since webkit 1.18; checked before use
     fun harden(webView: WebView, profile: String) {
         // Profile first: it must be chosen before the WebView loads anything. A pre-built warm view already has it; never set it twice.
         if (profiled[webView] != profile && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {

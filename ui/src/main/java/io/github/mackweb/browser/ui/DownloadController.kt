@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
  * then one copy into the public Downloads folder through [MediaSaver]. Private-tab downloads are listed for this session only.
  * Downloads run while the browser process lives; after a restart unfinished http downloads show as Paused and can be resumed.
  */
+@android.annotation.SuppressLint("MissingPermission") // ACCESS_NETWORK_STATE is in the app manifest
 class DownloadController(
     private val context: Context, private val engine: BrowserEngine, private val store: () -> BrowserStore, private val signals: UiSignals,
     private val saver: MediaSaver, private val dlPrefs: DownloadPrefs,

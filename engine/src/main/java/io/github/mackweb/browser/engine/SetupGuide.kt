@@ -351,6 +351,12 @@ object GuideLaunch {
 /** What changed, by the version that brought it. Ships inside the app: nothing is fetched. */
 object WhatsNewItems {
     val BY_VERSION: Map<Int, List<String>> = mapOf(
+        21100 to listOf(
+            "Translate pages on your device, save them offline, read PDFs.",
+            "Userscripts, bookmark folders, voice search and a QR scanner.",
+            "Encrypted tabs on your other devices, and Share into Mack.",
+            "Anonymous usage counts are on. Turn them off in Settings.",
+        ),
         21000 to listOf(
             "Lock private tabs with a passcode.",
             "Locked tabs can stay signed in, sign out, or be deleted on close.",

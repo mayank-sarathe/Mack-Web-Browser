@@ -57,6 +57,7 @@ interface OmniboxHost {
 }
 
 /** The address bar: text field, security icon, search-engine chip and picker, bookmark star, and the suggestion drop-down. */
+@android.annotation.SuppressLint("AppCompatCustomView") // Mack does not use AppCompat
 class OmniboxController(
     private val context: Context, private val theme: ChromeTheme, private val search: SearchBook,
     private val provider: OmniboxSuggestionProvider, private val signals: UiSignals, private val host: OmniboxHost,

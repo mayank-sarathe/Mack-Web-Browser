@@ -34,6 +34,7 @@ class FilterManager private constructor(private val context: Context, val files:
     val lastUpdated: Long get() = prefs.getLong("last_updated", 0)
     val lastSummary: String get() = prefs.getString("last_summary", "") ?: ""
 
+    @android.annotation.SuppressLint("MissingPermission") // ACCESS_NETWORK_STATE is in the app manifest
     private fun unmetered(): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val n = cm.activeNetwork ?: return false

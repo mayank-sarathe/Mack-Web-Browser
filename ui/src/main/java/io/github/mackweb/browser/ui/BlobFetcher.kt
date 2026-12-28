@@ -23,6 +23,9 @@ class BlobFetcher(private val tab: EngineTab, private val url: String, private v
 
     private fun state() = "(window.__mdxB||{})['$key']"
 
+    /** The file is still being read out of [page], which therefore must not sleep. */
+    fun reading(page: EngineTab) = !finished && tab === page
+
     fun start() {
         part.parentFile?.mkdirs(); part.delete(); out = FileOutputStream(part)
         tab.evaluate("""(function(){var w=window.__mdxB=window.__mdxB||{};var S=w['$key']={r:0};

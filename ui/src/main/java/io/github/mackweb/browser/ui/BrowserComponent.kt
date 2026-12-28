@@ -135,6 +135,24 @@ class BrowserComponent(
         p.lockOn = { privateLock.on }; p.lockWhen = { privateLock.lockWhen }
     }
 
+    // ---- sleeping tabs ----
+    /** Pages that keep a WebView at once; more tabs than this sleep until they are chosen. */
+    private val awakeLimit: Int = context.getSystemService(android.app.ActivityManager::class.java).let { am ->
+        val memory = android.app.ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+        io.github.mackweb.browser.engine.AwakeTabs.limit(memory.totalMem, am.isLowRamDevice)
+    }
+    val sleeper = io.github.mackweb.browser.engine.TabSleeper(object : io.github.mackweb.browser.engine.TabFacts {
+        override fun pages() = model.tabs.filter { it !is InternalTab && it !is PdfTab }
+        override fun inUse(tab: EngineTab) = tab === model.current || tab === model.split || tab.isAudible ||
+            share.keepsRunning(tab) || playback.uses(tab) || downloads.fetchingFrom(tab) ||
+            io.github.mackweb.browser.engine.MeetingSites.needsDesktop(tab.url) || // listening only: no microphone to tell a call by
+            tab.progress in 1..99 || tab.id in model.loadingRequested
+        override fun pinned(tab: EngineTab) = model.isPinned(tab)
+        override fun openedBy(tab: EngineTab) = tabs.windowsOf(tab)
+        override fun freeUnseen() { privateLock.sleepHidden() }
+        override fun slept() = signals.refreshStrip()
+    }, { awakeLimit }, { signals.ui.post(it) }).also { tabs.residency = it }
+
     // ---- the tab strips ----
     private val tabActions = object : TabActions {
         override fun select(tab: EngineTab) = tabs.select(tab)

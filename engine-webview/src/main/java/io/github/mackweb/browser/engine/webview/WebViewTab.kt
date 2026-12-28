@@ -324,6 +324,7 @@ internal class WebViewTab(
             WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + io.github.mackweb.browser.engine.GeoScript.JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.MeetSpeechShim.JS, io.github.mackweb.browser.engine.MeetSpeechShim.ORIGIN_RULES) // Meet only: no Web Speech API, so no on-device speech Mojo kill
+        if (docStart) WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.UnsentInput.MARK, setOf("*")) // asked before the tab sleeps
         captureHandlers = emptyList(); applyCapture()
         installScriptlets()
         fingerprintHandler = null; fingerprintText = "" // a new WebView has no script

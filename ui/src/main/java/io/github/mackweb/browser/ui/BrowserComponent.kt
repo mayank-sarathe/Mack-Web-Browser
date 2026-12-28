@@ -168,7 +168,7 @@ class BrowserComponent(
         local = listOf(
             OpenTabsSource { model.tabs.filter { !privateLock.hides(it) }.map { OpenTab(it.id, it.title, it.url) }.filter { UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK } },
             BookmarkSource { profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) } },
-            HistorySource({ profileSession.store.history().map { PageEntry(it.title, it.url, it.time) } }),
+            HistorySource({ q -> profileSession.store.searchHistory(q, io.github.mackweb.browser.engine.HistoryLimits.SHOWN).map { PageEntry(it.title, it.url, it.time) } }),
         ),
         search = SearchSuggestionSource(search), engines = EngineKeywordSource { search.all() },
     )

@@ -35,6 +35,7 @@ class BrowserTabListener(
     var playback: PlaybackController? = null
     var pdf: PdfViewerHost? = null
     var scriptInstaller: UserscriptInstaller? = null
+    var fileUpload: FileUpload? = null
     private val ui get() = signals.ui
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
@@ -250,7 +251,10 @@ class BrowserTabListener(
         downloads.request(tab, url, userAgent, contentDisposition, mimeType, contentLength)
     }
 
-    override fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) = if (heldByLock(tab)) result(null) else host.pickFiles(acceptTypes, multiple, result)
+    override fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, capture: Boolean, multiple: Boolean, result: (List<String>?) -> Unit) {
+        val upload = fileUpload
+        if (heldByLock(tab) || upload == null) result(null) else upload.choose(tab, acceptTypes, capture, multiple, result)
+    }
 
     override fun onShowCustomView(tab: EngineTab, view: View, onHidden: () -> Unit) = if (heldByLock(tab)) onHidden() else shell().showCustomView(view, onHidden)
     override fun onHideCustomView(tab: EngineTab) = shell().hideCustomView(callEngine = false)

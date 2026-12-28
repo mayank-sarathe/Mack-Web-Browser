@@ -100,6 +100,18 @@ from canvas and audio and rounds down the processor-core and memory values. The 
 memory only and is different after Mack restarts. Your switches are kept with the profile's settings on your device; a switch changed
 in a private tab is kept in memory only. It sends nothing anywhere and does not stop a site from identifying you by other means.
 
+## Crash log (on your device only)
+
+When Mack's own code fails, it writes a short note to the app's private storage: the time, the Mack and Android versions, whether it
+was the main or a background thread, and the names of the error types and code locations (class, method, file and line). It **never**
+records an error's message, and so no web addresses, page text, searches, account details or tokens. At most 10 entries and 64 KB are
+kept, the oldest dropped first. **Nothing is ever sent by itself.** About & Support → Contact → **Crash log** shows the entries, together
+with up to 3 of the latest times Android says it ended Mack because it stopped responding, crashed in native code or needed the memory
+(Android's own record, of which Mack shows only the reason and the time). Closing an app that was only waiting in the background to free
+memory is ordinary and is not listed. **Share** hands the text you can see under **View**, with your Android
+version, device model and web engine, to the app you pick. **Delete** removes it. A crash of a website's page process is not
+recorded.
+
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
@@ -199,7 +211,11 @@ password written before the host name is removed. **Never included:** private ta
 Google can see the files' names, sizes and times, not what is in them. Nothing is sent to the developer.
 
 The files are updated when you open or leave Mack and when you send a tab; clearing history or closing tabs reaches Drive at the next
-such update. The passphrase is never stored or uploaded; the device keeps the key made from it, encrypted by the Android Keystore.
+such update. If that upload does not get through (no network, or Android ended Mack), the file stays on your device, encrypted exactly
+as it would be in Drive, and Android runs it again when there is a network: at most five tries within a day, waiting longer each time,
+and none after Google refuses the sign-in or asks for your permission. It is removed once sent, or when you turn sync off. Deleting
+history or using **Forget this site** takes the same entries out of it (and, except when clearing by time, the matching tabs); if that
+would leave an empty history you did not ask for, the waiting file is discarded instead. The passphrase is never stored or uploaded; the device keeps the key made from it, encrypted by the Android Keystore.
 A forgotten passphrase cannot be recovered. **Turn off** deletes this device's file, **Remove** another device's file (it returns if
 sync is still on there) and **Delete all** every file of this feature. Signing the profile out turns the feature off on this device
 but leaves its last upload in Drive.
@@ -234,6 +250,9 @@ translation are not sent to anyone, and the translator has no network access. It
 
 ## Sound in the background
 
+To show which tab is playing, and to pause it from the notification, a script in each embedded frame of a page tells Mack only that
+something in it is audible. It reads nothing from the page and nothing is stored.
+
 Read aloud, and with **Play in background** on (off by default) the sound of the tab in front, go on after you leave Mack. A media
 notification, which Android can also show on the lock screen and pass to connected devices such as a watch or car, then carries the
 page's title. For a private tab it says only "Reading aloud" or "Playing audio", and locking the private tabs ends it. Mack stores
@@ -246,12 +265,15 @@ anything else is sent to your chosen search engine as a search. It opens in a no
 clear browsing data. It is not offered for private or guest tabs. **Show QR for this page** builds the code on your device; **Copy
 link** in that window puts the address on the clipboard.
 
+**Uploading from the camera.** When a page asks for a file you can take a photo or record a video. The file is kept in Mack's cache
+only while its tab is open, and is deleted when the tab's page is closed or when you clear data. The same goes for a picture you share.
+
 **Scan a QR code** uses the camera only while the scanner is on screen, and reads the picture on your device. No picture is saved or
 sent. What the code says is shown to you first; a web address is loaded only if you press **Open**, and **Copy** puts the text on the
 clipboard.
 
 ## Voice search
-Voice search is off until you switch it on in Settings, and is not offered in private tabs. Tapping the mic opens your device's own
+The address bar has a mic unless you switch voice search off in Settings; private tabs never have it. Nothing listens until you tap it. Tapping the mic opens your device's own
 speech screen. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers under its
 own privacy policy. Mack receives only the text, and opens it as a web address or searches it with your chosen search engine, so it is
 kept in history like any page.

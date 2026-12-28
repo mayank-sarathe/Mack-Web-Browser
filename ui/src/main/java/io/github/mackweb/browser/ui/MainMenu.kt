@@ -11,6 +11,8 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.ScrollView
 import io.github.mackweb.browser.engine.BrowserEngine
+import io.github.mackweb.browser.engine.ClearDataText
+import io.github.mackweb.browser.engine.ClearSelection
 import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.GuideText
 import io.github.mackweb.browser.engine.UrlPolicy
@@ -145,17 +147,34 @@ class MainMenu(
 
     var privateRows: () -> List<PrivateMenuRow> = { emptyList() }
     var pageRows: () -> List<PageMenuRow> = { emptyList() }
-    /** Runs after Clear browsing data: the Shields history is browsing data too. */
+    /** Runs after all of history was cleared: the Shields history is browsing data too. */
     var onDataCleared: () -> Unit = {}
-    /** What else Clear browsing data closes, said in its question. */
+    /** Runs after cookies and site data were cleared: the locked private tabs go with them. */
+    var onSiteDataCleared: () -> Unit = {}
+    /** Takes the finished entries of the last [windowMs] (null = all time) off the download list. */
+    var clearDownloads: (windowMs: Long?) -> Unit = {}
+    /** What else clearing site data closes, said in the question. */
     var clearNote: () -> String = { "" }
 
+    /** "Clear browsing data": the current profile only. */
     fun confirmClearData() {
-        StyledDialog.show(context, theme.kit, "Clear browsing data?", "Cookies, site data, cache and history will be deleted. Bookmarks are kept. You will be signed out of sites." + clearNote(), positive = "Clear", danger = true) {
-                engine.clearBrowsingData(); session.store.clearHistory(); onDataCleared()
-                signals.renderPanel()
-                signals.toast("Browsing data cleared")
-            }
+        val profiles = session.profiles
+        val scope = ClearDataText.scope(profiles.active.name, profiles.isGuest, sharedSiteData = !tabs.supportsProfiles)
+        ClearDataDialog.show(context, theme.kit, scope, clearNote, ::clearData)
+    }
+
+    private fun clearData(choice: ClearSelection) {
+        if (choice.history) session.store.clearHistorySince(choice.range.windowMs)
+        if (choice.history || choice.siteData) tabs.cachedFilesCleared()
+        if (choice.siteData) {
+            // The profile's own store and the one its private tabs use (in Guest both are the Guest's).
+            setOf(session.profiles.engineProfile(), tabs.privateProfile()).forEach(engine::clearProfileData)
+            onSiteDataCleared()
+        }
+        if (choice.downloads) clearDownloads(choice.range.windowMs)
+        if (choice.shieldsRecord) onDataCleared()
+        signals.renderPanel()
+        signals.toast("Browsing data cleared")
     }
 
     private fun openExternally() {

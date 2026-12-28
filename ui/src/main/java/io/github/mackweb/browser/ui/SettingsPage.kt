@@ -101,6 +101,8 @@ interface SettingsHost {
     var hideSystemBars: Boolean
     var bookmarksBar: io.github.mackweb.browser.engine.BookmarksBarMode
     var desktopByDefault: Boolean
+    /** "Force zoom": pinch to zoom even where a site blocks it, off by default. */
+    var forceZoom: Boolean
     val canSplit: Boolean
     val splitOn: Boolean
     fun setSplit(on: Boolean)
@@ -402,7 +404,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             kit.toggleRow("Search suggestions", "Off by default. When on, what you type in the address bar is sent to ${sb.default.name} to suggest searches.", sb.suggestions, { sb.suggestions = it }, kit.icon("search", kit.mute))
         }
         list += Entry("voice search microphone mic speech speak") {
-            kit.toggleRow("Voice search", "Off by default. Adds a mic to the address bar before you type, not in private tabs. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
+            kit.toggleRow("Voice search", "A mic in the address bar, not in private tabs. It listens only when you tap it. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
         }
         return list
     }
@@ -579,6 +581,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("full screen hide system navigation buttons status bar immersive") { kit.toggleRow("Full-screen", "Hide Android's navigation buttons and status bar. Swipe from the screen edge to show them for a moment.", host.hideSystemBars, { host.hideSystemBars = it }, kit.icon("fullscreen", kit.mute)) },
             Entry("split view") { kit.toggleRow("Split view", if (host.canSplit) "Two pages side by side" else "Needs a wider window", host.splitOn, { host.setSplit(it) }, kit.icon("split", kit.mute)).apply { alpha = if (host.canSplit) 1f else .5f; isEnabled = host.canSplit } },
             Entry("desktop site user agent") { kit.toggleRow("Request desktop sites", "Automatic layout: portrait uses mobile sites, landscape desktop sites, switched on each rotation. Your toggle holds until the next rotation or restart.", host.desktopByDefault, { host.desktopByDefault = it }, kit.icon("layout", kit.mute)) },
+            Entry("force zoom pinch magnify enlarge text accessibility") { kit.toggleRow("Force zoom", "Pinch to zoom even when a site blocks it. Maps keep their own pinch. After turning it off, reload a page to restore its own setting.", host.forceZoom, { host.forceZoom = it }, kit.icon("zoomIn", kit.mute)) },
             Entry("layout readout window size aspect pointer keyboard") {
                 block("Layout readout", kit.text(host.layoutReadout(), 11.5f, kit.ink).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) })
             },
@@ -608,7 +611,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("passwords stored never") { note("Mack Web Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )
         Section.RESET -> closeEntries() + listOf(
-            Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
+            Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "History, cookies, site data and cache of the current profile only", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
             Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
             Entry("reset appearance layout vertical tabs side tabs tab layout style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, tabs on top", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), "Reset site permissions", "Forget every saved site choice", kit.smallButton("Reset", danger = true) { host.resetSitePermissions(); refresh() }) },

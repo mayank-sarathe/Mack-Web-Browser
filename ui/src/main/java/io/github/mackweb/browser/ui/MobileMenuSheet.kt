@@ -167,6 +167,8 @@ class MobileMenuSheet(
                 MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
                 MobileTile.SETTINGS -> overlays.openSettings(null)
                 MobileTile.READER -> actions.readerMode()
+                MobileTile.SCRIPTS -> shell().showPanel("scripts")
+                MobileTile.DEVICES -> shell().showPanel("devices")
             }
         }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS || t == MobileTile.READER) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
     }

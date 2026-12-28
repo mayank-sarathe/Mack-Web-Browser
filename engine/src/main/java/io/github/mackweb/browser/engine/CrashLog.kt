@@ -1,0 +1,88 @@
+package io.github.mackweb.browser.engine
+
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+/**
+ * The text of the crash log that stays on the device. It holds where the code failed and nothing about what the user was doing:
+ * exception **class names and stack frames only, never a message** (messages can carry addresses, page text, file names, account
+ * names or tokens), and never a thread's name (libraries put host names in them). Every word taken from an error is reduced to the
+ * characters of a Java name, so no address can be written even by a made-up stack frame.
+ */
+object CrashLog {
+    /** Mack's own entries. */
+    const val MAX_ENTRIES = 10
+    /** Android's records shown beside them: they never push one of Mack's own out. */
+    const val MAX_EXITS = 3
+    /** `RunningAppProcessInfo.IMPORTANCE_CACHED`: from here up nobody was using the app. */
+    private const val IMPORTANCE_CACHED = 400
+    /** The whole log. Entries are plain ASCII, so characters are bytes. */
+    const val MAX_CHARS = 64 * 1024
+    private const val MAX_FRAMES = 40
+    private const val MAX_CAUSES = 4
+    private const val MAX_WORD = 200
+    private const val SEPARATOR = "\n\n"
+
+    /** Why Android ended the app without an error Mack could catch. */
+    enum class Exit(val text: String) {
+        NOT_RESPONDING("Android ended Mack: it stopped responding"),
+        NATIVE_CRASH("Android ended Mack: native code crashed"),
+        LOW_MEMORY("Android closed Mack to free memory (not a crash)"),
+    }
+
+    fun entry(error: Throwable, at: Long, version: String, sdk: Int, mainThread: Boolean): String {
+        val out = StringBuilder("${time(at)} | Mack ${word(version)} | Android API $sdk | ${if (mainThread) "main" else "background"} thread")
+        val seen = ArrayList<Throwable>()
+        var next: Throwable? = error
+        while (next != null && seen.size <= MAX_CAUSES && seen.none { it === next }) {
+            val t: Throwable = next
+            out.append('\n').append(if (seen.isEmpty()) "" else "Caused by: ").append(word(t.javaClass.name))
+            val frames = t.stackTrace
+            frames.take(MAX_FRAMES).forEach { out.append("\n  at ").append(frame(it)) }
+            if (frames.size > MAX_FRAMES) out.append("\n  ... ").append(frames.size - MAX_FRAMES).append(" more")
+            seen += t
+            next = t.cause
+        }
+        return out.toString().take(MAX_CHARS)
+    }
+
+    fun exit(kind: Exit, at: Long) = "${time(at)} | ${kind.text}"
+
+    /** Whether an ending is worth noting. Android reclaiming an app that was only cached is ordinary housekeeping. */
+    fun noted(kind: Exit, importance: Int) = kind != Exit.LOW_MEMORY || importance < IMPORTANCE_CACHED
+
+    /** The line above the buttons of the card. A memory close is counted as an entry and never called a crash. */
+    fun summary(entries: List<String>): String {
+        val count = when (entries.size) { 0 -> return "No crashes recorded."; 1 -> "1 entry."; else -> "${entries.size} entries, newest first." }
+        return if (entries.none { it.endsWith(Exit.LOW_MEMORY.text) }) count else "$count Memory closes are not crashes."
+    }
+
+    /** The entries of a stored log, newest first. */
+    fun entries(log: String): List<String> = log.split(SEPARATOR).map { it.trim('\n') }.filter { it.isNotEmpty() }
+
+    /** [log] with [entry] added, the oldest dropped to stay within [MAX_ENTRIES] and [MAX_CHARS]. */
+    fun add(log: String, entry: String): String {
+        val kept = ArrayList<String>()
+        var size = 0
+        for (e in (listOf(entry.take(MAX_CHARS)) + entries(log)).take(MAX_ENTRIES)) {
+            val grown = size + e.length + if (kept.isEmpty()) 0 else SEPARATOR.length
+            if (grown > MAX_CHARS) break
+            kept += e; size = grown
+        }
+        return kept.joinToString(SEPARATOR)
+    }
+
+    /** Mack's own entries and Android's newest [MAX_EXITS] endings together, newest first (every entry starts with its time). */
+    fun report(log: String, exits: List<Pair<Exit, Long>>): List<String> =
+        (entries(log).take(MAX_ENTRIES) + exits.sortedByDescending { it.second }.take(MAX_EXITS).map { exit(it.first, it.second) })
+            .sortedByDescending { it.substringBefore(' ') }
+
+    private fun time(at: Long) = Instant.ofEpochMilli(at).truncatedTo(ChronoUnit.SECONDS).toString()
+
+    private fun frame(f: StackTraceElement): String {
+        val where = f.fileName?.let { word(it) + if (f.lineNumber >= 0) ":${f.lineNumber}" else "" } ?: if (f.isNativeMethod) "native" else "unknown"
+        return "${word(f.className)}.${word(f.methodName)}($where)"
+    }
+
+    private fun word(s: String) = s.take(MAX_WORD).map { c -> if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "_$.<>-") c else '?' }.joinToString("")
+}

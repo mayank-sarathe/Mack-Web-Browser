@@ -13,7 +13,8 @@ import io.github.mackweb.browser.engine.VoiceSearch
  * microphone permission for this. Never from a private tab.
  */
 class VoiceSearchStart(private val host: BrowserHost, private val model: TabsModel, private val search: SearchBook, private val signals: UiSignals) {
-    fun start(chip: SearchEngine?) {
+    /** [fill] puts the words in the address bar to be checked first; without it they are searched or opened at once. */
+    fun start(chip: SearchEngine?, fill: ((String) -> Unit)? = null) {
         val tab = model.current ?: return
         if (tab.isPrivate) return
         val id = tab.id
@@ -25,7 +26,8 @@ class VoiceSearchStart(private val host: BrowserHost, private val model: TabsMod
                 if (code != Activity.RESULT_OK) return@startForResult
                 val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
                 val now = model.current?.takeIf { it.id == id } ?: return@startForResult // the words were meant for the tab that asked
-                VoiceSearch.target(spoken, chip, search.default, search.all())?.let { now.loadUrl(it) }
+                if (fill != null) VoiceSearch.addressText(spoken)?.let(fill)
+                else VoiceSearch.target(spoken, chip, search.default, search.all())?.let { now.loadUrl(it) }
             }
             // The speech screen gets no allowance from "Lock private tabs": if it takes Mack off the screen, they lock as usual.
             PrivateLock.away.left()

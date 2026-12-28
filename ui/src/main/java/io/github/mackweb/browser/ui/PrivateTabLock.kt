@@ -70,6 +70,8 @@ class PrivateTabLock(
     private var inArea = false
     /** Set by the chrome: a tab was taken out of the list. */
     var onHidden: (EngineTab) -> Unit = {}
+    /** Set by the composition root: the held tabs are back after an unlock. */
+    var onReleased: () -> Unit = {}
 
     init {
         tabs.hiddenPrivate = { held.size + if (unread) 1 else 0 }
@@ -241,7 +243,7 @@ class PrivateTabLock(
         for (e in list) {
             val r = e.record
             val t = e.tab ?: tabs.sleepingPrivate(r.url, r.title)
-            t.setMuted(r.muted); t.setDarkTheme(theme.dark)
+            t.setMuted(r.muted); t.setDarkTheme(theme.dark); tabs.applyDefaults(t)
             model.add(t) // past the tab limit if need be: a kept tab is never dropped
             if (r.pinned) model.pin(t)
             r.workspace?.takeIf { it in Workspaces.NAMES }?.let { model.workspaces[t.id] = it }
@@ -260,7 +262,7 @@ class PrivateTabLock(
     private fun dropHeld() {
         val gone = held.mapNotNull { it.tab }
         held.clear(); unread = false
-        gone.forEach { (it.view.parent as? ViewGroup)?.removeView(it.view); it.destroy() }
+        gone.forEach { (it.view.parent as? ViewGroup)?.removeView(it.view); it.destroy(); tabs.pageGone(it) }
     }
 
     /** A held tab's renderer died: it is kept as an address and loads again after unlock. */
@@ -269,6 +271,7 @@ class PrivateTabLock(
         e.record = e.record.copy(url = tab.url, title = tab.title); e.tab = null
         (tab.view.parent as? ViewGroup)?.removeView(tab.view)
         tab.destroy()
+        tabs.pageGone(tab)
     }
 
     /** Low memory: held tabs give up their WebViews too. */
@@ -626,6 +629,7 @@ class PrivateTabLock(
         apply()
         signals.sessionChanged()
         model.tabs.filter { it.isPrivate && !it.isSleeping && (it === model.current || it === model.split) }.forEach { it.onResume() }
+        onReleased()
         model.current?.takeIf { it.isPrivate && !it.isSleeping }?.view?.requestFocus()
         return true
     }

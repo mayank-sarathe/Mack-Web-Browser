@@ -137,7 +137,10 @@ internal class WebViewTab(
     private var captureHandlers: List<androidx.webkit.ScriptHandler> = emptyList()
     private var fingerprintHandler: androidx.webkit.ScriptHandler? = null
     private var fingerprintText = ""
+    private var forceZoom = request.forceZoom
+    private var forceZoomHandler: androidx.webkit.ScriptHandler? = null
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
+    private val frameAudio = FrameAudioBridge()
     private var sentDesktop: Boolean? = null
     /** The browser's zoom for this tab. The text is drawn at this times Android's font size ([TextZoom]). */
     private var zoomPercent = request.zoomPercent
@@ -270,7 +273,7 @@ internal class WebViewTab(
     // ---- userscripts (declared before init: setup() installs them) ----
     private var userScripts: io.github.mackweb.browser.engine.PageScripts.Tab? = null
     private var scriptHandlers: List<androidx.webkit.ScriptHandler> = emptyList()
-    private val scriptBridge = "__mk" + java.util.UUID.randomUUID().toString().replace("-", "")
+    private val scriptBridge = io.github.mackweb.browser.engine.PageScripts.BRIDGE
     override val runsUserscripts: Boolean get() = userScripts != null && docStart
 
     /** The one method userscripts call. It answers by return value only, and only to a caller that knows a script's token. */
@@ -311,8 +314,10 @@ internal class WebViewTab(
         fingerprintHandler = null; fingerprintText = "" // a new WebView has no script
         dataSaverScript = null
         applyFingerprint()
+        forceZoomHandler = null; applyForceZoom()
         scriptHandlers = emptyList(); installUserScripts() // a new WebView has none of the old handlers
         bridges.forEach { installBridge(it) }
+        frameAudio.install(webView)
         applyDataSaver(dataSaver())
     }
 
@@ -362,6 +367,21 @@ internal class WebViewTab(
         fingerprintHandler?.remove()
         fingerprintHandler = if (js.isEmpty()) null else WebViewCompat.addDocumentStartJavaScript(webView, js, setOf("*"))
         fingerprintText = js
+    }
+
+    /** Adds or removes [io.github.mackweb.browser.engine.ForceZoom] for the documents that load from now on. */
+    private fun applyForceZoom() {
+        if (destroyed || !docStart) return // without document-start support it runs after the load (onPageFinished)
+        if (forceZoom) { if (forceZoomHandler == null) forceZoomHandler = WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.ForceZoom.SCRIPT, setOf("*")) }
+        else { forceZoomHandler?.remove(); forceZoomHandler = null }
+    }
+
+    override fun setForceZoom(on: Boolean) {
+        if (forceZoom == on) return // told again (a tab back from the private-tab lock): the open page is not changed twice
+        forceZoom = on
+        if (isSleeping || destroyed) return // a sleeping tab takes it when it wakes
+        applyForceZoom()
+        if (on) webView.evaluateJavascript(io.github.mackweb.browser.engine.ForceZoom.SCRIPT, null) // the page already open, without reloading it
     }
 
     /** (Re)installs the userscripts for pages this tab loads next. Without document-start support the UI runs them after the load instead. */
@@ -491,8 +511,12 @@ internal class WebViewTab(
 
     override fun refreshAudio() {
         if (isSleeping || destroyed) return
-        webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = !isMuted && (r?.trim('"')?.toIntOrNull() ?: 0) > 0 }
+        // The top page is counted by script; embedded frames report for themselves.
+        webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = !isMuted && ((r?.trim('"')?.toIntOrNull() ?: 0) > 0 || frameAudio.audible) }
     }
+
+    override fun pauseMedia() { if (!isSleeping && !destroyed) frameAudio.pause() }
+    override fun resumeMedia() { if (!isSleeping && !destroyed) frameAudio.resume() }
 
     override fun saveArchive(path: String, done: (Boolean) -> Unit) {
         if (isSleeping || destroyed || isErrorPage) { done(false); return }
@@ -760,6 +784,7 @@ internal class WebViewTab(
         val b = Bundle(); webView.saveState(b); sleepState = b
         keptState = null
         jsDialog?.dismiss()
+        frameAudio.clear()
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading(); webView.webChromeClient = null; webView.destroy()
         isSleeping = true
@@ -775,6 +800,7 @@ internal class WebViewTab(
         keptState = null
         isSleeping = true
         sharing = false; playingBehind = false // the call, share or sound ended with the page
+        frameAudio.clear()
         errorUrl = null; retrying = false
         if (sleepState == null) { navBack = false; navForward = false }
         progress = 100; isAudible = false
@@ -978,6 +1004,7 @@ internal class WebViewTab(
             // A sign-in form was probably just submitted: tell the autofill service so it can offer to save the credentials.
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
+            frameAudio.clear() // and so do its frames
             if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
                 committedPage = true
                 dialogs.onPage(UrlPolicy.hostOf(url))
@@ -995,6 +1022,7 @@ internal class WebViewTab(
         override fun onPageFinished(view: WebView, url: String?) {
             progress = 100
             pageChain = false
+            if (forceZoom && !docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) view.evaluateJavascript(io.github.mackweb.browser.engine.ForceZoom.SCRIPT, null)
             // A reload keeps the title, so onReceivedTitle stays quiet after onPageStarted cleared it. Untitled pages report their address.
             if (currentTitle.isEmpty() && url != null && !isHomeUrl(url)) view.title?.takeIf { it.isNotEmpty() && !url.endsWith(it) }?.let { currentTitle = it; listener.onTitleChanged(this@WebViewTab, it) }
             listener.onProgressChanged(this@WebViewTab, 100)
@@ -1152,7 +1180,7 @@ internal class WebViewTab(
 
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             val multiple = params.mode == FileChooserParams.MODE_OPEN_MULTIPLE
-            listener.onFileChooser(this@WebViewTab, params.acceptTypes.filter { it.isNotBlank() }, multiple) { uris ->
+            listener.onFileChooser(this@WebViewTab, params.acceptTypes.filter { it.isNotBlank() }, params.isCaptureEnabled, multiple) { uris ->
                 callback.onReceiveValue(uris?.map { Uri.parse(it) }?.toTypedArray())
             }
             return true

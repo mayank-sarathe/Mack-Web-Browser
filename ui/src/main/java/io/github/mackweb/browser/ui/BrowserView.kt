@@ -22,6 +22,7 @@ import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.IncomingIntent
 import io.github.mackweb.browser.engine.InternalPage
+import io.github.mackweb.browser.engine.LaunchAction
 import io.github.mackweb.browser.engine.PageBridge
 import io.github.mackweb.browser.engine.TabListener
 import io.github.mackweb.browser.engine.UrlPolicy
@@ -55,7 +56,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val toolbar = ToolbarView(context, theme, c.omnibox, this)
     private val menu = MainMenu(context, theme, c.engine, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, signals, { this }, { this }, this, c.capture, c.media)
     init {
-        menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs); c.privateLock.onDataCleared() }
+        menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs) }
+        menu.onSiteDataCleared = { c.privateLock.onDataCleared() }
+        menu.clearDownloads = { windowMs ->
+            val now = System.currentTimeMillis()
+            // A download's id starts with the time it was asked for, in milliseconds times a thousand.
+            c.downloads.clear(all = false, deleteFiles = false) { io.github.mackweb.browser.engine.HistoryLogic.inRange(it.id / 1000, now, windowMs) }
+        }
         menu.clearNote = { c.privateLock.clearNote() }
         // A page that is replaced while it has the keyboard focus would hand it to the address bar, which would open its panel
         // as if tapped. This view takes that stray focus instead.
@@ -128,6 +135,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
             c.translate.dismiss(); c.dlFlyout.dismiss(); c.dlPrompt.dismiss()
             c.qrScanner.dismiss()
+            c.fileUpload.dismissSheet() // "Add a file" must not be left above the lock screen
             c.playback.onPrivateLock()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
         }
@@ -198,12 +206,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         post { applyLayout() }
     }
 
-    /** Restore the last session, or open a home tab. Call once. */
-    fun start(launchIntent: Intent?) {
+    /** Restore the last session, or open a home tab. Call once. [launch] is what a widget or shortcut that started Mack asked for. */
+    fun start(launchIntent: Intent?, launch: LaunchAction? = null) {
         c.profileSession.start { handleIntent(launchIntent) }
         TodoReminderCenter.sync(context)   // the alarm is set again at every start, and anything missed is said now
+        launch?.let(::openLaunchAction)
         // The first page is opened first and loads on its own; the guide comes after it and never in its place. A launch that carries a link shows the link.
-        val link = launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK } == true ||
+        val link = launch != null || launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { UrlPolicy.isNavigable(it) && it != UrlPolicy.BLANK } == true ||
             launchIntent?.action == IncomingIntent.ACTION_OPEN_TEXT // text shared into Mack shows its page too
         ui.postDelayed({ overlays.launch(launchHasLink = link) }, 700)
         ui.postDelayed({ c.thumbs.pruneThumbs() }, 3000)
@@ -244,10 +253,58 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (c.profiles.isGuest) { signals.toast("Leave the Guest session to open To-Do"); return }   // never end a Guest session by itself
         closeOverlays()
         if (profile != c.profiles.activeId && c.profiles.get(profile) != null) c.profileSession.switchProfile(profile)
-        fun start(t: io.github.mackweb.browser.engine.EngineTab) = t.url == UrlPolicy.BLANK && !t.isPrivate
-        val open = model.current?.takeIf(::start) ?: model.tabs.firstOrNull(::start)
-        if (open != null) tabs.select(open) else tabs.openTab(null)
-        model.current?.takeIf(::start)?.let { c.newTab.openTodo(it) }
+        if (showStartTab()) model.current?.let { c.newTab.openTodo(it) }
+    }
+
+    /** Brings an empty tab of the normal (or Guest) kind to the front, opening one if there is none; false when no tab could be opened. */
+    private fun showStartTab(): Boolean {
+        fun empty(t: EngineTab) = t.url == UrlPolicy.BLANK && (c.profiles.isGuest || !t.isPrivate)
+        val open = model.current?.takeIf(::empty) ?: model.tabs.firstOrNull(::empty) ?: return tabs.openTab(null) != null
+        tabs.select(open)
+        return true
+    }
+
+    // ---- the search widget and launcher shortcuts ----
+
+    /** What needs the window to have the focus (the keyboard, the camera, the speech screen). Dropped when Mack is left first. */
+    private var whenFocused: (() -> Unit)? = null
+
+    /**
+     * A tap on the search widget or a launcher shortcut; only Mack's non-exported entry passes these on (see MainActivity).
+     * It runs after [onResume], when "Lock private tabs" has had its say.
+     */
+    fun openLaunchAction(action: LaunchAction) {
+        openedByLink = true // what was asked for comes first: no question on top of it
+        post { runLaunchAction(action) }
+    }
+
+    /**
+     * Nothing happens over the setup guide. Everything but a new private tab goes to a normal tab, so a locked private tab stays
+     * locked and unseen, as with a link from another app; a private tab asks for the passcode as it always does.
+     */
+    private fun runLaunchAction(action: LaunchAction) {
+        if (overlays.guide.isOpen) return
+        closeForLaunch()
+        if (action == LaunchAction.NEW_PRIVATE) { tabs.openTab(null, private = true); return }
+        if (!showStartTab() || action == LaunchAction.NEW_TAB) return
+        whenFocused = {
+            if (!c.privateLock.coverShown && !overlays.guide.isOpen) when (action) {
+                LaunchAction.SEARCH -> focusOmnibox()
+                // As in the address bar: no voice search in a private or Guest tab.
+                LaunchAction.VOICE -> if (model.current?.isPrivate == true) signals.toast("Voice search is off in Guest sessions") else c.voiceSearch.start(null)
+                LaunchAction.SCAN -> if (c.qrScanner.available) c.qrScanner.start() else signals.toast("This device has no camera")
+                LaunchAction.NEW_TAB, LaunchAction.NEW_PRIVATE -> Unit
+            }
+        }
+        if (hasWindowFocus()) post { runWhenFocused() }
+    }
+
+    private fun runWhenFocused() { val run = whenFocused ?: return; whenFocused = null; run() }
+
+    /** Menus, panels, dialogs of the last visit and full screen all give way to what was asked for. */
+    private fun closeForLaunch() {
+        mobileMenu.dismiss(); c.pageEntry.dismiss(); c.qrScanner.dismiss(); c.dlFlyout.dismiss(); overlays.closeAll()
+        var n = 0; while (closeOverlays() && n++ < 12) Unit
     }
 
     /** Returns true if the back press was consumed (overlay, panel, find bar, page history or tab close). */
@@ -340,6 +397,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.omnibox.panel.hide() // nor copied text the panel was showing
         c.qrScanner.dismiss()
         c.deviceSync.onLeave()
+        whenFocused = null // a widget tap that never got the focus must not act on a later visit
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
         c.engine.flushCookies(); sessionSaver.flush()
@@ -454,6 +512,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun closeOverlays(): Boolean {
         if (c.contextMenu.isShowing()) { c.contextMenu.dismiss(); return true }
         if (c.omnibox.dismissIfShowing()) return true
+        if (c.fileUpload.dismissSheet()) return true
         if (customView != null) { hideCustomView(callEngine = true); return true }
         if (chromeFs) { setChromeFullscreen(false); return true }
         if (c.tabBar.onEscape()) return true // clears the tab filter, then closes the panel over the page, then hands the focus back to the page
@@ -727,7 +786,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     // ---- responsive layout ----
 
     /** Coming back from another app: what was copied there is offered by the panel of a bar that is still focused. */
-    override fun onWindowFocusChanged(hasWindowFocus: Boolean) { super.onWindowFocusChanged(hasWindowFocus); if (hasWindowFocus) c.omnibox.refreshPanel() }
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) { c.omnibox.refreshPanel(); post { runWhenFocused() } }
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { applyLayout() } }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); theme.onSystemUiModeChanged(); post { applyLayout() } }

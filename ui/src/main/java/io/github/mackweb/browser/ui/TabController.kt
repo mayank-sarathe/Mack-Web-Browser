@@ -105,6 +105,17 @@ class TabController(
         return tab
     }
 
+    /** A saved normal tab that must not load until it is chosen (one that showed a PDF); null at the tab limit. */
+    fun openAsleep(url: String): EngineTab? {
+        if (!io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) return null
+        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        tab.view.visibility = View.GONE
+        model.add(tab)
+        hooks.created(tab)
+        tab.restoreAsleep(url, io.github.mackweb.browser.engine.DownloadNames.resolve(url, null, "application/pdf"))
+        return tab
+    }
+
     /** Saved private tabs exist from before this start, so their cookies do too. */
     fun markPrivateData() { privateDataLeft = true }
 

@@ -122,7 +122,7 @@ class ProfileSession(
     }
 
     private fun restoreTabs() {
-        session.restore { u -> tabsCtl.openTab(u, select = false) }
+        session.restore { u, pdf -> if (pdf) tabsCtl.openAsleep(u) else tabsCtl.openTab(u, select = false) }
         val front = session.savedIndex(model.tabs.size)
         restorePrivate()
         if (model.tabs.isNotEmpty()) tabsCtl.select(model.tabs[front.coerceAtMost(model.tabs.lastIndex)])

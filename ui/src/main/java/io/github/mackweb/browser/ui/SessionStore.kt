@@ -18,15 +18,25 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
     /** The tab to come back to after a restart: never a locked one. */
     var front: () -> EngineTab? = { model.current }
 
-    fun restore(open: (url: String) -> EngineTab?) {
+    /** Tabs brought back asleep because they showed a PDF: they still count as one until they load. */
+    private val asleepPdf = HashSet<Int>()
+    private fun showsPdf(t: EngineTab) = t is PdfTab || (t.isSleeping && t.id in asleepPdf)
+
+    /**
+     * [open] gets [pdf] true for a tab that showed a PDF. That one must come back without loading: loading it behind another tab would
+     * ask to download the file at every start, or save it again without asking.
+     */
+    fun restore(open: (url: String, pdf: Boolean) -> EngineTab?) {
         val urls = prefs.getString(sk(PrefKeys.SESSION), "").orEmpty().split("\n")
         val gs = prefs.getString(sk(PrefKeys.GROUPS), "").orEmpty().split("\n")
         model.groups.load(prefs.getString(sk(PrefKeys.TGROUPS), "[]"))
         val tg = prefs.getString(sk(PrefKeys.TGROUP_OF), "").orEmpty().split("\n")
         val pins = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.PINNED), null), urls.size)
         val mutes = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.MUTED), null), urls.size)
+        val pdfs = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.PDF_TABS), null), urls.size)
         urls.forEachIndexed { i, u ->
-            if (ok(u)) open(u)?.let { t ->
+            if (ok(u)) open(u, pdfs[i])?.let { t ->
+                if (pdfs[i]) asleepPdf += t.id
                 if (pins[i]) model.pin(t)
                 if (mutes[i]) t.setMuted(true)
                 gs.getOrNull(i)?.takeIf { it in Workspaces.NAMES }?.let { g -> model.workspaces[t.id] = g }
@@ -66,6 +76,7 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
             putString(sk(PrefKeys.TGROUP_OF), tabs.filter { restorable(it) }.joinToString("\n") { model.groups.groupOf(it.id)?.toString().orEmpty() })
             putString(sk(PrefKeys.PINNED), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { model.isPinned(it) }))
             putString(sk(PrefKeys.MUTED), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { it.isMuted }))
+            putString(sk(PrefKeys.PDF_TABS), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { showsPdf(it) }))
             putInt(sk(PrefKeys.INDEX), frontIndex(tabs.map { restorable(it) }, tabs.indexOf(front())))
         }
     }

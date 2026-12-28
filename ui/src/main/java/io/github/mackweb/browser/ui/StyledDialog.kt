@@ -62,8 +62,16 @@ object StyledDialog {
             shownAt = android.os.SystemClock.uptimeMillis(); if (consent) no?.requestFocus()
             scroller?.post { scroller.scrollTo(0, 0) } // focusing the safe button must not scroll what is being asked out of sight
         }
-        dialog.show()
+        showIfAlive(context, dialog)
         return dialog
+    }
+
+    /**
+     * A question that was waiting on the network can arrive after its activity is gone (Back, or a rebuild): showing it then would
+     * crash. It is left unshown, which answers nothing: neither button runs.
+     */
+    private fun showIfAlive(context: Context, dialog: Dialog) {
+        if (GoogleProfileAuth.activityOf(context)?.isDestroyed != true) dialog.show()
     }
 
     /** One button of [choices]: [kind] decides how it is drawn. */
@@ -103,7 +111,7 @@ object StyledDialog {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(minOf(context.resources.displayMetrics.widthPixels - kit.dp(32), kit.dp(440)), WindowManager.LayoutParams.WRAP_CONTENT)
         }
-        dialog.show()
+        showIfAlive(context, dialog)
         return dialog
     }
 

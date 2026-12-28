@@ -4,6 +4,8 @@ package io.github.mackweb.browser.ui
 internal object PrefKeys {
     const val DESKTOP = "desktop_mode"
     const val PDF_IN_MACK = "pdf_in_mack"
+    /** Which saved tabs showed a PDF (ends in the profile's suffix, like the rest of the session). */
+    const val PDF_TABS = "session_pdfs"
     const val BACKGROUND_PLAY = "background_play"
     const val READER_THEME = "reader_theme"
     const val READER_SIZE = "reader_size"

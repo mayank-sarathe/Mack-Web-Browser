@@ -380,7 +380,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     fun destroy() {
-        c.playback.close(); c.qrScanner.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
+        c.playback.close(); c.translate.close(); c.qrScanner.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
         sessionSaver.drop() // nothing may write the tabs back after this
         c.closeCleaner.onDestroy(GoogleProfileAuth.activityOf(context)?.isFinishing != false) { c.profileSession.store.clearHistory() }
     }

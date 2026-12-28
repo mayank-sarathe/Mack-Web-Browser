@@ -54,7 +54,7 @@ class CloseCleaner(private val prefs: SharedPreferences, private val profiles: P
 
     private companion object {
         /** What [SessionStore] writes. */
-        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.INDEX)
+        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.PDF_TABS, PrefKeys.INDEX)
         val starts = ClearOnClose.Starts()
         var latest = 0
     }

@@ -316,6 +316,13 @@ class TranslateBar(
     /** Leaving Mack or locking: a dialog is a window of its own and would stay above the lock screen. */
     fun dismiss() { dialog?.dismiss(); dialog = null }
 
+    /** The activity is going: each translator holds a model in memory, and nothing more may be asked of the pages. */
+    fun close() {
+        dismiss()
+        jobs.values.forEach { it.run?.close() }
+        jobs.clear()
+    }
+
     // ---- Settings > Privacy & Shields > Translate pages ----
 
     fun showSettings() {

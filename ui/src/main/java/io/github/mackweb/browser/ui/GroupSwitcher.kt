@@ -102,7 +102,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
         }
         list.addView(View(context).apply { setBackgroundColor(kit.line) }, LayoutParams(LayoutParams.MATCH_PARENT, 1).apply { topMargin = dp(8); bottomMargin = dp(8) })
         row(leadIcon("plus", kit.accent), "New empty group", null, false, null) { newGroup() }
-        model.current?.let { tab -> row(leadIcon("folder", kit.accent), "New group with this tab", null, false, null) { newGroupWith(tab) } }
+        model.current?.let { tab -> row(leadIcon("folder", kit.accent), "New group with this tab", null, false, null) { newGroupWith(tab, show = true) } }
 
         dialog = StyledDialog.choices(context, kit, "Tab groups", content = list, buttons = listOf(StyledDialog.Btn("Done")))
     }
@@ -134,8 +134,11 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
 
     fun newGroup() = askName("New tab group", suggested(), "Create") { actions.newGroup(it) }
 
-    fun newGroupWith(tab: io.github.mackweb.browser.engine.EngineTab) = askName("New group with this tab", suggested(), "Create") { name ->
-        if (tab in model.tabs) actions.newGroupWith(tab, name)
+    /** [show] also switches to the group, as choosing it in the switcher would, so making one is seen to have done something. */
+    fun newGroupWith(tab: io.github.mackweb.browser.engine.EngineTab, show: Boolean = false) = askName("New group with this tab", suggested(), "Create") { name ->
+        if (tab !in model.tabs) return@askName
+        actions.newGroupWith(tab, name)
+        if (show) actions.showGroup(model.groups.groupOf(tab.id))
     }
 
     fun rename(g: TabGroups.Group) = askName("Rename group", g.name, "Save") { model.groups.rename(g.id, it); changed() }

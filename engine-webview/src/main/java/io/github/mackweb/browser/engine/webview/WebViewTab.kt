@@ -137,6 +137,8 @@ internal class WebViewTab(
     private var captureHandlers: List<androidx.webkit.ScriptHandler> = emptyList()
     private var fingerprintHandler: androidx.webkit.ScriptHandler? = null
     private var fingerprintText = ""
+    private var forceZoom = request.forceZoom
+    private var forceZoomHandler: androidx.webkit.ScriptHandler? = null
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
     private var sentDesktop: Boolean? = null
     /** The browser's zoom for this tab. The text is drawn at this times Android's font size ([TextZoom]). */
@@ -311,6 +313,7 @@ internal class WebViewTab(
         fingerprintHandler = null; fingerprintText = "" // a new WebView has no script
         dataSaverScript = null
         applyFingerprint()
+        forceZoomHandler = null; applyForceZoom()
         scriptHandlers = emptyList(); installUserScripts() // a new WebView has none of the old handlers
         bridges.forEach { installBridge(it) }
         applyDataSaver(dataSaver())
@@ -362,6 +365,20 @@ internal class WebViewTab(
         fingerprintHandler?.remove()
         fingerprintHandler = if (js.isEmpty()) null else WebViewCompat.addDocumentStartJavaScript(webView, js, setOf("*"))
         fingerprintText = js
+    }
+
+    /** Adds or removes [io.github.mackweb.browser.engine.ForceZoom] for the documents that load from now on. */
+    private fun applyForceZoom() {
+        if (destroyed || !docStart) return // without document-start support it runs after the load (onPageFinished)
+        if (forceZoom) { if (forceZoomHandler == null) forceZoomHandler = WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.ForceZoom.SCRIPT, setOf("*")) }
+        else { forceZoomHandler?.remove(); forceZoomHandler = null }
+    }
+
+    override fun setForceZoom(on: Boolean) {
+        forceZoom = on
+        if (isSleeping || destroyed) return // a sleeping tab takes it when it wakes
+        applyForceZoom()
+        if (on) webView.evaluateJavascript(io.github.mackweb.browser.engine.ForceZoom.SCRIPT, null) // the page already open, without reloading it
     }
 
     /** (Re)installs the userscripts for pages this tab loads next. Without document-start support the UI runs them after the load instead. */
@@ -995,6 +1012,7 @@ internal class WebViewTab(
         override fun onPageFinished(view: WebView, url: String?) {
             progress = 100
             pageChain = false
+            if (forceZoom && !docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) view.evaluateJavascript(io.github.mackweb.browser.engine.ForceZoom.SCRIPT, null)
             // A reload keeps the title, so onReceivedTitle stays quiet after onPageStarted cleared it. Untitled pages report their address.
             if (currentTitle.isEmpty() && url != null && !isHomeUrl(url)) view.title?.takeIf { it.isNotEmpty() && !url.endsWith(it) }?.let { currentTitle = it; listener.onTitleChanged(this@WebViewTab, it) }
             listener.onProgressChanged(this@WebViewTab, 100)

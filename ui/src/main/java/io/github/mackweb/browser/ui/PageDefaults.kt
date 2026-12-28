@@ -9,6 +9,15 @@ class PageDefaults(private val prefs: SharedPreferences, private val model: Tabs
         private set
     var zoom = prefs.getInt(PrefKeys.ZOOM, 100)
         private set
+    var forceZoom = prefs.getBoolean(PrefKeys.FORCE_ZOOM, false)
+        private set
+
+    /** Open pages take it at once, without a reload that would lose what was typed into them. */
+    fun setForceZoom(on: Boolean) {
+        forceZoom = on
+        prefs.edit { putBoolean(PrefKeys.FORCE_ZOOM, on) }
+        model.tabs.forEach { it.setForceZoom(on) }
+    }
 
     /** [reload] false is for an automatic orientation change: the page keeps its scroll position and the new flavour applies to the next load. */
     fun setDesktopMode(enabled: Boolean, reload: Boolean = true) {

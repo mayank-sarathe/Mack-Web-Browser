@@ -119,6 +119,7 @@ data class TabRequest(
     val zoomPercent: Int = 100,
     val popupsAllowed: Boolean = false,
     val blockThirdPartyCookies: Boolean = false,
+    val forceZoom: Boolean = false,
 ) {
     val isPrivate: Boolean get() = Profiles.isPrivate(profile)
 }
@@ -278,6 +279,8 @@ interface EngineTab {
     fun stop()
     fun setDesktopMode(enabled: Boolean)
     fun setZoomPercent(percent: Int)
+    /** [ForceZoom]. Turning it on changes the open page too; turning it off shows after the next load. */
+    fun setForceZoom(on: Boolean) {}
 
     /** Lets pages that do not have a dark theme of their own be darkened to match the browser (when the WebView supports it). */
     fun setDarkTheme(dark: Boolean) {}

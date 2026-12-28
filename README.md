@@ -236,7 +236,8 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **Tap the address bar** to share, copy or edit the page's address, open a link you copied (read only when you tap to show it) and reach your bookmarked and often visited sites. Private tabs show bookmarks only.
 - **Upload from the camera**: a file field offers Take photo, Record video or Choose file.
 - **Long-press** a link or picture to share it or download it.
-- **History**: remove one entry (with undo), clear the last hour or everything, and reopen recently closed tabs.
+- **History**: up to 20,000 pages per profile, searchable; remove one entry (with undo), clear the last hour or everything, and reopen recently closed tabs.
+- **Up to 100 tabs**: tabs you have not used go to sleep to save memory and load again when you open them. Back, the scroll position and what you typed into forms come back after Android closes Mack.
 - **Force zoom** (Settings, Appearance) lets you pinch on pages that block it.
 - **From the home screen**: a search widget, and shortcuts on the app icon for a new tab, a private tab, search and the QR scanner.
 - **Crash log** (About & Support, Contact): kept on your device; you choose whether to share it.
@@ -349,7 +350,7 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.14 is `19,489,271` bytes with SHA-256 `ee514ee4ec664a777b031bb9396c07b16a2550e838e6a09e3f80f7953209c1dd`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.15 is `19,538,423` bytes with SHA-256 `73c3e79309d45958000fe84abc45c91d2987c36fa59438c2507a912536e9701e`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Releases after 2.0.11 tell you once when a newer one is out ([how](PRIVACY.md#new-version-check-on-by-default)); installing it is still up to you. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
@@ -428,7 +429,7 @@ tools/build-rust.sh
 
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.14 release has **1,818** Debug tests, **1,818** Release tests and **14** Rust tests, all passing.
+- The 2.0.15 release has **1,891** Debug tests, **1,891** Release tests and **14** Rust tests, all passing.
 
 **Project layout**
 

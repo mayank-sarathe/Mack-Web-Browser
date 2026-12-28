@@ -161,14 +161,14 @@ class Kit(val context: Context, val style: ChromeStyle) {
             if (onClick != null) { background = ripple(null); isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
         }
 
-    fun toggleRow(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit, lead: View? = null, subLines: Int = 1): LinearLayout {
+    fun toggleRow(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit, lead: View? = null): LinearLayout {
         val sw = Switch(context).apply {
             isChecked = on; setOnCheckedChangeListener { _, v -> onChange(v) }
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
             thumbTintList = ColorStateList(states, intArrayOf(accent, faint))
             trackTintList = ColorStateList(states, intArrayOf((accent and 0x00FFFFFF) or 0x66000000, surfacePill))
         }
-        return row(lead, title, sub, sw) { sw.toggle() }.also { if (subLines != 1) unclamp(it, sub) }
+        return row(lead, title, sub, sw) { sw.toggle() }.also { unclamp(it, sub) }
     }
 
     /** A switch whose description has to be read in full wraps instead of ending in "…". */

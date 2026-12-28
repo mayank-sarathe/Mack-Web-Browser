@@ -117,12 +117,14 @@ class OmniboxController(
     /** Phone chrome: show only the site while the bar is not focused; the full address returns on focus. */
     var compactUnfocused = false
         set(v) { if (field != v) { field = v; host.currentTab?.let { showAddress(it) } } }
+    /** Everything selected, with the caret left at the start: a long address then shows its site name, not its tail. */
+    private fun selectAddress() { omnibox.text?.let { omnibox.setSelection(it.length, 0) } }
     private fun showAddress(tab: EngineTab) {
         val blank = tab.url == UrlPolicy.BLANK
         val next = if (blank) "" else io.github.mackweb.browser.engine.AddressDisplay.text(tab.url, compactUnfocused, omniFocused)
         if (omnibox.text.toString() == next) return // setting the same text again would drop the selection while the page loads
         settingText = true; omnibox.setText(next); settingText = false
-        if (omniFocused && !userEditing) omnibox.selectAll()
+        if (omniFocused && !userEditing) selectAddress()
     }
     private fun defaultHint(tab: EngineTab? = host.currentTab): String {
         val private = tab?.isPrivate == true
@@ -214,7 +216,7 @@ class OmniboxController(
             if (focused) io.github.mackweb.browser.engine.Preconnect.target(io.github.mackweb.browser.engine.Preconnect.Trigger.OMNIBOX_FOCUS, null, search.default.template)?.let { host.currentTab?.preconnect(it) }
             if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it) }
             // A tap selects the whole address, so typing replaces it. Posted: the tap that gave the focus places its caret after this.
-            if (focused && !userEditing) omnibox.post { if (!userEditing) omnibox.selectAll() }
+            if (focused && !userEditing) omnibox.post { if (!userEditing) selectAddress() }
             refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
             showEntryButtons(); applyKeyboardLearning()
             fitForEditing(); onEditingChanged(focused); refreshPanel()

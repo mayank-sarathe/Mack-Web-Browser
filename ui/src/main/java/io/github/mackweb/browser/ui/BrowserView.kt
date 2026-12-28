@@ -57,6 +57,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     init {
         menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs); c.privateLock.onDataCleared() }
         menu.clearNote = { c.privateLock.clearNote() }
+        // A page that is replaced while it has the keyboard focus would hand it to the address bar, which would open its panel
+        // as if tapped. This view takes that stray focus instead.
+        isFocusableInTouchMode = true
+        defaultFocusHighlightEnabled = false
     }
     private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val body = FrameLayout(context)
@@ -358,6 +362,12 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val now = TodoReminderCenter.blocked(context) to TodoReminderCenter.exactAllowed(context)
         if (reminderAccess != null && reminderAccess != now) { overlays.settings.refresh(); c.newTab.pushAll(model.tabs) }
         reminderAccess = now
+    }
+
+    /** A page's process can be lost while this view is still being attached, after [onResume] has looked for lost pages. */
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == View.VISIBLE) post { (tabListener as? BrowserTabListener)?.wakeReclaimed() }
     }
 
     fun onResume() {

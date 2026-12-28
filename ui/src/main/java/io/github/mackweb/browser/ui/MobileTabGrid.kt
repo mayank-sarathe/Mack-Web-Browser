@@ -114,7 +114,7 @@ class MobileTabGrid(
         col.addView(actionBar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(col, FrameLayout.LayoutParams(-1, -1))
                 // the column width follows the window (rotation, split screen, phone vs tablet)
-        addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (isVisible && ((r - l) != (or - ol) || (b - t) != (ob - ot))) post { if ((r - l) != (or - ol)) render() else fit() } }
+        addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (isVisible && ((r - l) != (or - ol) || (b - t) != (ob - ot))) post { if ((r - l) != builtFor) render() else fit() } }
         // keep the bottom bar clear of the navigation bar / gesture area
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             sysBottom = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).bottom
@@ -126,6 +126,10 @@ class MobileTabGrid(
     var extraBottomPx = 0
         set(v) { if (field != v) { field = v; padActionBar() } }
     private fun padActionBar() = actionBar.setPadding(dp(8), dp(8), dp(8), dp(8) + sysBottom + extraBottomPx)
+
+    /** The width the cards were last built for. Getting that width on screen is no reason to build them all again. */
+    private var builtFor = 0
+    private fun gridWidth() = view.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
 
     fun restyle() { view.setBackgroundColor(kit.surfaceCanvas); tabList.restyle(); if (view.isVisible) render() }
 
@@ -142,6 +146,7 @@ class MobileTabGrid(
         // An empty private area says so in both views, in place of a blank list.
         val list = listView && !(privateOnly && shownPrivate == 0)
         pictures.clear()
+        builtFor = gridWidth()
         scroll.isVisible = !list; tabList.root.isVisible = list
         if (list) { body.removeAllViews(); tabList.render() } else renderBody()
         renderPrivate()
@@ -223,7 +228,9 @@ class MobileTabGrid(
         groupSlot.isVisible = !privateOnly
         if (privateOnly) return
         val full = !TabLimit.allows(null, model.size)
-        val label = chips.switcher.name() + " \u00B7 " + if (full) s else model.visible().size.toString()
+        // At the limit, with every tab shown, the count alone says it: with the name before it, it would not fit a phone.
+        val all = model.activeGroup == null && model.activeWorkspace == null
+        val label = if (full && all) s else chips.switcher.name() + " \u00B7 " + model.visible().size
         // Made again only when what it shows changed, so a screen reader is not thrown off it by every title that arrives.
         val key = listOf(label, chips.switcher.signature(), kit.ink, kit.surfacePill)
         if (groupSlot.tag != key) {
@@ -341,7 +348,7 @@ class MobileTabGrid(
     }
 
     private fun grid(list: List<EngineTab>): View {
-        val avail = (view.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) - dp(20)
+        val avail = gridWidth() - dp(20)
         val cols = if (privateOnly) PrivateUi(context, theme.kit).columns(avail) else COLS
         val cardW = (avail - dp(8) * 2 * cols) / cols
         val g = GridLayout(context).apply { columnCount = cols; clipChildren = false }

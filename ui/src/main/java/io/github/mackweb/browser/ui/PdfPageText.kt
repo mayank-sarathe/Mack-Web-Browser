@@ -35,9 +35,9 @@ internal fun pdfTextUnavailable(): String? = PdfText.unavailable(
 )
 
 @RequiresApi(35)
+@SuppressLint("NewApi") // Android 15 includes S extension 13, which the helpers below ask for
 internal class PlatformPageText(private val pdf: PdfRenderer) : PdfPageText {
     override fun search(page: Int, query: String) = pdf.openPage(page).use { p -> p.searchText(query).map { rects(it.bounds) } }
-    @SuppressLint("NewApi") // Android 15 includes S extension 13, which the helpers below ask for
     override fun select(page: Int, from: PdfEdge, to: PdfEdge) = pdf.openPage(page).use { selection(it.selectContent(boundary(from), boundary(to))) }
     override fun hasText(page: Int) = pdf.openPage(page).use { anyText(it.textContents) }
     override fun links(page: Int) = pdf.openPage(page).use { links(it.linkContents, it.gotoLinks) }

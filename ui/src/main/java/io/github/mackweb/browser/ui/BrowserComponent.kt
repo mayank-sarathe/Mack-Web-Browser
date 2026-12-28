@@ -183,7 +183,7 @@ class BrowserComponent(
         override fun switchToTab(id: Int) { model.byId(id)?.let { tabs.select(it) } }
         override fun openInternal(page: io.github.mackweb.browser.engine.InternalPage, section: String?) { internal.open(page, section) }
         override val voiceSearchOn get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
-        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?, fill: (String) -> Unit) { this@BrowserComponent.voiceSearch.start(engine, fill) }
+        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?) { this@BrowserComponent.voiceSearch.start(engine) }
         override val canScan get() = this@BrowserComponent.qrScanner.available
         override fun scanQr() { this@BrowserComponent.qrScanner.start() }
         override fun bookmarkedPages() = profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) }

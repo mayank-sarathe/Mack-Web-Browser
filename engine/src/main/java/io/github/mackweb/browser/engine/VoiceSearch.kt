@@ -1,7 +1,7 @@
 package io.github.mackweb.browser.engine
 
 /**
- * The two buttons of an address bar not typed in (voice search and the QR scanner), and what spoken words become. The words
+ * The two buttons of an address bar not typed in (voice search and the QR scanner), and what spoken words open. The words
  * come from the device's speech screen: Mack receives only the text. `textEmpty` below means nothing has been typed: a page's own
  * address standing in the bar does not count.
  */
@@ -17,8 +17,8 @@ object VoiceSearch {
     private val SPOKEN_ADDRESS = Regex("""(?:[a-z0-9-]+(?:\s*\.\s*|\s+dot\s+))+(?:com|in|org|net|edu|gov|io|co|uk|ai|app|dev|info|me|tv)""")
 
     /**
-     * What goes into the address bar for the spoken [text]: an address said aloud is written as one, anything else stays as
-     * it was said. Null when nothing was said.
+     * The spoken [text] as it would have been typed: an address said aloud is written as one, anything else stays as it was
+     * said. Null when nothing was said.
      */
     fun addressText(text: CharSequence?): String? {
         val said = text?.take(MAX_QUERY)?.map { if (it.isISOControl()) ' ' else it }?.joinToString("")?.trim()

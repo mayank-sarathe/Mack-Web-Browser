@@ -15,10 +15,19 @@ class AddressBarEntryWiringTest {
         assertTrue(show.contains("VoiceSearch.scanOffered(omniFocused, empty, host.canScan)"))
     }
 
-    @Test fun voiceSearchSaysWhoHearsItAndFillsTheBar() {
+    @Test fun voiceSearchSaysWhoHearsItAndOpensWhatWasSaid() {
         for (f in listOf("BrowserComponent.kt", "OverlayHost.kt")) assertTrue(f, read(f).contains("getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)"))
         assertTrue(read("SettingsPage.kt").contains("usually Google's, which may send audio to its servers. Mack receives only the text."))
-        assertTrue(read("Omnibox.kt").contains("host.startVoiceSearch(engine) { fillSpoken(it, engine) }"))
+        // Filling the bar lost the words on the start page: coming back to the front closes the keyboard and the edit there.
+        val said = read("VoiceSearchStart.kt")
+        assertTrue(said.contains("VoiceSearch.addressText(spoken)"))
+        assertTrue(said.contains("now.loadTypedHost(url) else now.loadUrl(url)"))
+    }
+
+    @Test fun theStartPagesMicIsTheSameVoiceSearch() {
+        assertTrue(read("BrowserTabListener.kt").contains("message == \"voice\" -> if (tab === current) omnibox.voiceSearch()"))
+        val page = File("src/main/assets/material-you/scripts/my-mackdex.js").readText()
+        assertTrue(page.substringAfter("closest(\"#micIcon\")").substringBefore("}, true);").contains("send(\"voice\")"))
     }
 
     @Test fun voiceSearchNeverStartsFromAPrivateTabAndDoesNotHoldOffTheLock() {

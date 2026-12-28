@@ -138,6 +138,7 @@ internal class WebViewTab(
     private var fingerprintHandler: androidx.webkit.ScriptHandler? = null
     private var fingerprintText = ""
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
+    private val frameAudio = FrameAudioBridge()
     private var sentDesktop: Boolean? = null
     /** The browser's zoom for this tab. The text is drawn at this times Android's font size ([TextZoom]). */
     private var zoomPercent = request.zoomPercent
@@ -313,6 +314,7 @@ internal class WebViewTab(
         applyFingerprint()
         scriptHandlers = emptyList(); installUserScripts() // a new WebView has none of the old handlers
         bridges.forEach { installBridge(it) }
+        frameAudio.install(webView)
         applyDataSaver(dataSaver())
     }
 
@@ -491,8 +493,12 @@ internal class WebViewTab(
 
     override fun refreshAudio() {
         if (isSleeping || destroyed) return
-        webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = !isMuted && (r?.trim('"')?.toIntOrNull() ?: 0) > 0 }
+        // The top page is counted by script; embedded frames report for themselves.
+        webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = !isMuted && ((r?.trim('"')?.toIntOrNull() ?: 0) > 0 || frameAudio.audible) }
     }
+
+    override fun pauseMedia() { if (!isSleeping && !destroyed) frameAudio.pause() }
+    override fun resumeMedia() { if (!isSleeping && !destroyed) frameAudio.resume() }
 
     override fun saveArchive(path: String, done: (Boolean) -> Unit) {
         if (isSleeping || destroyed || isErrorPage) { done(false); return }
@@ -760,6 +766,7 @@ internal class WebViewTab(
         val b = Bundle(); webView.saveState(b); sleepState = b
         keptState = null
         jsDialog?.dismiss()
+        frameAudio.clear()
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading(); webView.webChromeClient = null; webView.destroy()
         isSleeping = true
@@ -775,6 +782,7 @@ internal class WebViewTab(
         keptState = null
         isSleeping = true
         sharing = false; playingBehind = false // the call, share or sound ended with the page
+        frameAudio.clear()
         errorUrl = null; retrying = false
         if (sleepState == null) { navBack = false; navForward = false }
         progress = 100; isAudible = false
@@ -978,6 +986,7 @@ internal class WebViewTab(
             // A sign-in form was probably just submitted: tell the autofill service so it can offer to save the credentials.
             runCatching { webView.context.getSystemService(android.view.autofill.AutofillManager::class.java)?.takeIf { it.isEnabled }?.commit() }
             replyProxies.clear() // proxies belong to the previous page
+            frameAudio.clear() // and so do its frames
             if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
                 committedPage = true
                 dialogs.onPage(UrlPolicy.hostOf(url))

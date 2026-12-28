@@ -104,6 +104,16 @@ internal object DeviceRounds {
         return Result.Done(others, digest, write)
     }
 
+    /**
+     * Writes an already sealed device file without reading the others: a retry from the background. False when the synced data was
+     * deleted, or set up again, by another device; nothing is written then.
+     */
+    fun push(remote: DeviceRemote, token: String, salt: ByteArray, deviceId: String, sealed: String): Boolean {
+        if (keyFile(remote, token)?.salt?.contentEquals(salt) != true) return false
+        remote.write(token, DeviceSyncRules.fileName(deviceId), sealed)
+        return true
+    }
+
     fun removeDevice(remote: DeviceRemote, token: String, deviceId: String) =
         remote.list(token).filter { it.name == DeviceSyncRules.fileName(deviceId) }.forEach { remote.delete(token, it.id) }
 

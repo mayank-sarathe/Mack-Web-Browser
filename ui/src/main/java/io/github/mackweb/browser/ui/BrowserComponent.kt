@@ -240,7 +240,9 @@ class BrowserComponent(
             val engines = search.all().filter { !it.builtIn }.map { it.template.substringBefore('?').substringBefore("%s") }
             (kept + engines).mapNotNull { favicons.hostOf(it) }
         }
-        BrowserStore.historyCleared = favicons::forgetVisited
+        // Locals only: this is held by a static, which must not keep the whole component.
+        val icons = favicons; val app = context.applicationContext
+        BrowserStore.historyCleared = { icons.forgetVisited(); DeviceSync.dropPendingHistory(app) }
     }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
     /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */

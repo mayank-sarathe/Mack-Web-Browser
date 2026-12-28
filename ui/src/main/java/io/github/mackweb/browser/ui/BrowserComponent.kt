@@ -183,7 +183,7 @@ class BrowserComponent(
         override fun switchToTab(id: Int) { model.byId(id)?.let { tabs.select(it) } }
         override fun openInternal(page: io.github.mackweb.browser.engine.InternalPage, section: String?) { internal.open(page, section) }
         override val voiceSearchOn get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
-        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?, fill: (String) -> Unit) { this@BrowserComponent.voiceSearch.start(engine, fill) }
+        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?) { this@BrowserComponent.voiceSearch.start(engine) }
         override val canScan get() = this@BrowserComponent.qrScanner.available
         override fun scanQr() { this@BrowserComponent.qrScanner.start() }
         override fun bookmarkedPages() = profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) }
@@ -326,7 +326,7 @@ class BrowserComponent(
         { overlays.router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
     val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage,
         SavePageAction(model, profiles, signals, ::savedPageStore) { internal.open(io.github.mackweb.browser.engine.InternalPage.SAVED) })
-    val voiceSearch = VoiceSearchStart(host, model, search, signals)
+    val voiceSearch = VoiceSearchStart(context, theme, host, model, search, signals)
     val qrScanner = QrScanner(context, theme, host, model, tabs, signals, { model.tabs.any(share::inCall) }, privateLock::hidesPage)
     init {
         overlays.deviceSync = deviceSync; pageEntry.moreRows = deviceSync::pageRows

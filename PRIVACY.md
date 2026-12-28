@@ -273,9 +273,10 @@ sent. What the code says is shown to you first; a web address is loaded only if 
 clipboard.
 
 ## Voice search
-The address bar has a mic unless you switch voice search off in Settings; private tabs never have it. Nothing listens until you tap it. Tapping the mic opens your device's own
-speech screen. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers under its
-own privacy policy. Mack receives only the text, and opens it as a web address or searches it with your chosen search engine, so it is
+The address bar has a mic unless you switch voice search off in Settings; private tabs never have it. Nothing listens until you tap it. The first tap asks for the microphone. If you
+allow it, Mack shows its own listening card, which listens through your device's speech service only while the card is open. If you refuse,
+your device's own speech screen is used instead. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers under its
+own privacy policy. Mack receives only the text and the loudness of your voice, records nothing, and opens the text as a web address or searches it with your chosen search engine, so it is
 kept in history like any page.
 
 ## Privacy stats on the Start Page

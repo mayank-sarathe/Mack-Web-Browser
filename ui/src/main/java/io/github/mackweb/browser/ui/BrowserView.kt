@@ -135,6 +135,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             c.pageEntry.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.switcher.hide(); c.tabBar.closeFloating()
             c.translate.dismiss(); c.dlFlyout.dismiss(); c.dlPrompt.dismiss()
             c.qrScanner.dismiss()
+            c.voiceSearch.dismiss()
             c.fileUpload.dismissSheet() // "Add a file" must not be left above the lock screen
             c.playback.onPrivateLock()
             if (model.current?.isPrivate == true) { overlays.closeAll(); var n = 0; while (closeOverlays() && n++ < 12) Unit }
@@ -393,6 +394,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         model.current?.onPause()
         model.current?.keepStateForReclaim(); model.split?.keepStateForReclaim() // while the views are alive: Android may take their process later
         c.translate.dismiss()
+        c.voiceSearch.dismiss() // the microphone is not used from the background
         c.pageEntry.dismiss() // a QR code must not be left above the lock screen
         c.omnibox.panel.hide() // nor copied text the panel was showing
         c.qrScanner.dismiss()
@@ -466,7 +468,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     fun destroy() {
-        c.playback.close(); c.translate.close(); c.qrScanner.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
+        c.playback.close(); c.translate.close(); c.qrScanner.dismiss(); c.voiceSearch.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
         sessionSaver.drop() // nothing may write the tabs back after this
         c.closeCleaner.onDestroy(GoogleProfileAuth.activityOf(context)?.isFinishing != false) { c.profileSession.store.clearHistory() }
     }

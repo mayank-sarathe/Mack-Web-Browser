@@ -241,7 +241,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 - **From the home screen**: a search widget, and shortcuts on the app icon for a new tab, a private tab, search and the QR scanner.
 - **Crash log** (About & Support, Contact): kept on your device; you choose whether to share it.
 - **Scan a QR code** from the address bar, before you type. The camera is on only while the scanner is open; you see what was read, with the site's name in bold, and nothing opens until you press **Open**.
-- **Voice search**: tap the mic in the address bar and speak; the words appear there, ready to open with Go. Not in private tabs; you can switch it off under Settings, Search. Your device's speech service turns your voice into text.
+- **Voice search**: tap the mic in the address bar and say an address or a search; the words show as you speak and it opens about a second after you stop. Not in private tabs; you can switch it off under Settings, Search. Your device's speech service turns your voice into text.
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
 - **PDFs open in Mack.** A PDF a page links to is shown in a tab, with scrolling, zoom and a **Download** button, drawn by Android's own PDF renderer in an isolated process. A file the site sends to be saved, one over 100 MB or 5,000 pages, a password-protected or damaged one and any fetch that fails go to the download prompt as before. Viewing only: no text search, selection, links or forms. Switch: Settings → Downloads → **Open PDFs in Mack** (on).
 - **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page. It goes on after you leave Mack, with a media notification to pause or stop it.
@@ -349,11 +349,11 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.13 is `19,489,151` bytes with SHA-256 `e20217877d5b70807f0ebfb7b473eeda638db2703db5408a92b7a84b78200415`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.14 is `19,489,271` bytes with SHA-256 `ee514ee4ec664a777b031bb9396c07b16a2550e838e6a09e3f80f7953209c1dd`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Releases after 2.0.11 tell you once when a newer one is out ([how](PRIVACY.md#new-version-check-on-by-default)); installing it is still up to you. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
-**Permissions.** The setup guide's last page has a switch for location and, on Android 13 and later, one for notifications, both on; when you press **Start browsing**, Android asks for the ones left on. Skipping the guide asks nothing. Camera and microphone are not asked at setup. Mack asks for camera, microphone and (if not already granted) location when a site asks and you allow it (both camera and microphone stay denied to sites until then), and for the camera when you first use its QR scanner. Voice search uses your device's speech screen and needs no microphone permission for Mack. To-Do deadline reminders are local notifications; Android asks to show them at setup, or the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
+**Permissions.** The setup guide's last page has a switch for location and, on Android 13 and later, one for notifications, both on; when you press **Start browsing**, Android asks for the ones left on. Skipping the guide asks nothing. Camera and microphone are not asked at setup. Mack asks for camera, microphone and (if not already granted) location when a site asks and you allow it (both camera and microphone stay denied to sites until then), and for the camera when you first use its QR scanner. Voice search asks for the microphone on its first use; if you refuse, it uses your device's own speech screen instead. To-Do deadline reminders are local notifications; Android asks to show them at setup, or the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
 
 ---
 
@@ -428,7 +428,7 @@ tools/build-rust.sh
 
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.13 release has **1,804** Debug tests, **1,804** Release tests and **14** Rust tests, all passing.
+- The 2.0.14 release has **1,818** Debug tests, **1,818** Release tests and **14** Rust tests, all passing.
 
 **Project layout**
 

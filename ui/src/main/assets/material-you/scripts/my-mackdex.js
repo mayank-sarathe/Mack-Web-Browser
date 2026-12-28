@@ -600,8 +600,8 @@
     function placeholder() {
         if (F !== "phone") return "Search, or paste a meeting link";
         if (root.classList.contains("mdx-land")) { var sb = $("searchbar"), w = sb ? sb.clientWidth : 0; return !w || w >= 520 ? "Search, or paste a meeting link" : w >= 380 ? "Search or paste a link" : w >= 300 ? "Search or link" : "Search"; }
-        if (root.classList.contains("mdx-port") && root.clientWidth < 340 && !root.classList.contains("mdx-no-voice")) return "Search";
-        return root.classList.contains("mdx-port") && root.clientWidth < (root.classList.contains("mdx-no-voice") ? 360 : 400) ? "Search or link" : "Search or paste a link";
+        if (root.classList.contains("mdx-port") && root.clientWidth < 340) return "Search";
+        return root.classList.contains("mdx-port") && root.clientWidth < 400 ? "Search or link" : "Search or paste a link";
     }
     function zone() {
         if (F !== "phone") return;
@@ -1439,7 +1439,12 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) send("my"); });
     window.addEventListener("focus", function () { send("my"); });
     setInterval(function () { if (!document.hidden) send("my"); }, 5000);
-    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) root.classList.add("mdx-no-voice");
+    // The page's mic is the browser's voice search, as in the address bar: it searches as soon as you stop speaking. Caught before
+    // the upstream page's own listener, which fills the box with WebView's speech API and waits for a second tap.
+    document.addEventListener("click", function (e) {
+        if (!(e.target && e.target.closest && e.target.closest("#micIcon"))) return;
+        e.stopPropagation(); e.preventDefault(); send("voice");
+    }, true);
     // names for the upstream icon-only buttons this page still shows
     [["micIcon", "Search by voice"], ["aiToolsEditButton", "AI tools settings"], ["bookmarkMenuButton", "Bookmark options"], ["backupBtn", "Back up settings"], ["restoreBtn", "Restore settings"]].forEach(function (p) { var e = $(p[0]); if (e && !e.getAttribute("aria-label")) e.setAttribute("aria-label", p[1]); });
 

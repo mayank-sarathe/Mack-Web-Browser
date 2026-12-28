@@ -11,7 +11,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewTreeObserver
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -60,7 +59,7 @@ interface OmniboxHost {
     /** "Voice search" is switched on. */
     val voiceSearchOn: Boolean get() = false
     /** The mic was tapped; [engine] is the one picked for this search, if any. */
-    fun startVoiceSearch(engine: SearchEngine?, fill: (String) -> Unit) {}
+    fun startVoiceSearch(engine: SearchEngine?) {}
     /** The device has a camera for the QR scanner. */
     val canScan: Boolean get() = false
     fun scanQr() {}
@@ -143,7 +142,7 @@ class OmniboxController(
         contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }
     }
     val star = toolButton(context, kit, R.drawable.ic_star_outline, "Bookmark this page") { host.toggleBookmark() }
-    private val micButton: ImageView = entryButton("Voice search") { val engine = chipEngine; setChip(null); dismissEdit(); host.startVoiceSearch(engine) { fillSpoken(it, engine) } }
+    private val micButton: ImageView = entryButton("Voice search") { voiceSearch() }
     private val scanButton = entryButton("Scan a QR code") { dismissEdit(); host.scanQr() }
     /** The current page, what was copied and the user's sites, while the focused bar has not been typed in. Placed in the page area by the chrome. */
     val panel: AddressPanelView = AddressPanelView(context, theme, object : AddressPanelView.Actions {
@@ -302,11 +301,11 @@ class OmniboxController(
         setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { onClick() }
     }
 
-    /** The mic and the QR scanner: only while nothing has been typed; the scanner needs the bar focused, the mic does not on the start page. */
+    /** The mic and the QR scanner: only while nothing has been typed. The scanner needs the bar focused; the mic is always there. */
     private fun showEntryButtons() {
         // "Empty" means untyped: the page's own address, selected when the bar is tapped, does not count.
         val empty = !userEditing || omnibox.text.isNullOrEmpty()
-        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, omniFocused, empty, host.currentTab?.isPrivate != false, host.currentTab?.url == UrlPolicy.BLANK)
+        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, empty, host.currentTab?.isPrivate != false)
         scanButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.scanOffered(omniFocused, empty, host.canScan)
     }
 
@@ -535,18 +534,10 @@ class OmniboxController(
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(omnibox, 0)
     }
 
-    /** What was said, put in the bar with its suggestions, to be checked and sent with Go. */
-    private fun fillSpoken(text: String, engine: SearchEngine?) {
-        setChip(engine)
-        omnibox.requestFocus(); editAddress(text); scheduleSuggestions(text)
-        // The speech screen has only just closed: the keyboard can open once this window has the focus again.
-        if (!omnibox.hasWindowFocus()) omnibox.viewTreeObserver.addOnWindowFocusChangeListener(object : ViewTreeObserver.OnWindowFocusChangeListener {
-            override fun onWindowFocusChanged(focused: Boolean) {
-                if (!focused) return
-                omnibox.viewTreeObserver.removeOnWindowFocusChangeListener(this)
-                if (omnibox.isFocused) omnibox.post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(omnibox, 0) }
-            }
-        })
+    /** The mic, here or on the start page: what is said is searched or opened by the device's voice search. */
+    fun voiceSearch() {
+        val engine = chipEngine
+        setChip(null); dismissEdit(); host.startVoiceSearch(engine)
     }
 
     private fun openFromPanel(typed: String, url: String) {

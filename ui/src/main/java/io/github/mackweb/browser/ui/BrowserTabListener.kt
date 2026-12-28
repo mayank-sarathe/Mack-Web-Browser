@@ -197,6 +197,7 @@ class BrowserTabListener(
                 if (io.github.mackweb.browser.engine.HttpsOnly.isBareHost(typed, url)) tab.loadTypedHost(url) else tab.loadUrl(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(typed, url))
             }
             message == "engine" -> omnibox.showEnginePicker(pages)
+            message == "voice" -> if (tab === current) omnibox.voiceSearch() // the start page's mic works as the address bar's
             message == "paste" -> {
                 val text = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
                     ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().take(2000)

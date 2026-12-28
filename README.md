@@ -427,6 +427,8 @@ tools/build-rust.sh
 ./gradlew assembleRelease
 ```
 
+- Right after a release build, `tools/keep-release.py` keeps the APK, R8's `mapping.txt`, the unstripped native libraries and `SHA256SUMS` in `~/mack-releases/`, so crash reports of that release can be read. It signs nothing and reads no keys.
+- The uBlock and adblock-rust revisions and the hashes of the bundled filter files are recorded in `shields/filter-sources.json`; after changing one of them run `tools/record-filter-sources.py`.
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
 - The 2.0.15 release has **1,891** Debug tests, **1,891** Release tests and **14** Rust tests, all passing.
@@ -443,7 +445,7 @@ tools/build-rust.sh
 | `screenshare` | Screen sharing, with and without MackDex |
 | `userscripts` | The userscript runtime |
 
-**The project list.** The "More from Dynamic Mack" section is drawn from [docs/projects.json](docs/projects.json). To list another public repository of the developer, run `tools/add-project.py https://github.com/mayank-sarathe/<repo>` and commit. Browsers pick the new list up with their next filter-list update, with no app release. The app accepts plain text and links to `github.com/mayank-sarathe` only.
+**The project list.** The "More from Dynamic Mack" section is drawn from [docs/projects.json](docs/projects.json). To list another public repository of the developer, run `tools/add-project.py https://github.com/mayank-sarathe/<repo>`, sign with `tools/sign-projects.py sign` and commit. Browsers pick the new list up with their next filter-list update, with no app release. The app accepts a downloaded list only with that signature (checked against the public key in `ui/src/main/assets/projects.pub`; while the file holds no key, only the list inside the app is shown), and only plain text and links to `github.com/mayank-sarathe`.
 
 Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 

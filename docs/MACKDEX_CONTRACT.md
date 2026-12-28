@@ -5,6 +5,9 @@ Status column: **done** = implemented and checked on `99c68969`, **todo** = stil
 
 ## Identity and launch
 - Package `io.github.mackweb.browser`, signed with MackDex's release keystore (`checkSignatures(...) == SIGNATURE_MATCH`). **done**
+- Mack follows MackDex's look (and reads `io.github.mackdex.extra.LAYOUT`) only when Android records `io.github.mackdex` as the
+  sender of the intent. So MackDex must start Mack itself (`startActivity` or `LauncherApps`), as it does today. The extra or a
+  referrer extra from any other sender (a shell command included) is ignored.
 - MackDex starts the browser with explicit, package-pinned intents (`FLAG_ACTIVITY_NEW_TASK`, no extras):
   - meeting link: `ACTION_VIEW` + https URL, open in a **new tab**. **done**
   - Work Mode: `ACTION_MAIN`/LAUNCHER, no data, open the **Meetings home** (New Tab dashboard). **done** (a fresh start and Ctrl+T show the Meetings home Start Page; a bare launch with saved tabs restores them, verified 2026-12-23 Part 5)

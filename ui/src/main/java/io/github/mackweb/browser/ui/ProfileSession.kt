@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.view.View
 import androidx.core.content.edit
 import io.github.mackweb.browser.engine.BrowserEngine
+import io.github.mackweb.browser.engine.OrphanProfiles
 import io.github.mackweb.browser.engine.ProfilePolicy
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
@@ -123,6 +124,7 @@ class ProfileSession(
         restoreTabs()
         if (!openIntent() && model.tabs.isEmpty()) tabsCtl.openTab(null)
         signals.ui.postDelayed({ autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }, 3000) // after the first page is on screen
+        signals.ui.postDelayed({ removeOldLeftovers() }, 6000)
     }
 
     private fun restoreTabs() {
@@ -333,6 +335,33 @@ class ProfileSession(
                     else -> "Profile deleted. What is left of its web data is removed the next time Mack starts."
                 })
             }
+    }
+
+    /**
+     * Once: removes what profiles deleted by earlier versions left on the device (web data, tab titles, pictures, counts).
+     * [OrphanProfiles] decides which, and keeps anything it has a doubt about. Not marked as done while the profile list cannot be
+     * relied on, so it is tried again at a later start.
+     */
+    private fun removeOldLeftovers() {
+        if (prefs.getBoolean(PrefKeys.ORPHANS_REMOVED, false)) return
+        fun text(name: String) = java.io.File(context.filesDir, name).let { f -> if (!f.exists()) null else runCatching { f.readText() }.getOrDefault("") }
+        val known = OrphanProfiles.knownIds(text("profiles.json"), text("profiles.json.bak")) ?: return
+        fun keys(file: String) = context.getSharedPreferences(file, Context.MODE_PRIVATE).all.keys.toSet()
+        val gone = OrphanProfiles.find(context.dataDir, context.filesDir, context.noBackupFilesDir, known + profiles.all().map { it.id },
+            OrphanProfiles.Keys(prefs.all.keys.toSet(), keys("web_accounts"), keys("newtab"), keys(DeviceSyncQueue.PREFS)))
+        for (id in gone) {
+            val suffix = profiles.suffix(id)
+            engine.deleteProfile(profiles.engineProfile(id)) // first: it is written down, so a process that dies half way still finishes it
+            prefs.edit { CloseCleaner.SESSION_KEYS.forEach { remove(it + suffix) } }
+            newTabData?.forget(id)
+            forgetStored(id)
+            profiles.avatarFile(id).delete()
+            java.io.File(context.filesDir, "saved_pages$suffix").delete() // only ever an empty folder here
+            listOf("site_settings", "shields", "saved_pages").forEach { context.deleteSharedPreferences("$it$suffix") }
+            context.deleteSharedPreferences("browser_data$suffix") // last: it is what gets the id found again
+        }
+        prefs.edit { putBoolean(PrefKeys.ORPHANS_REMOVED, true) }
+        if (gone.isNotEmpty()) android.util.Log.i("Profiles", "removed what ${gone.size} deleted profile(s) had left")
     }
 
     /** Bookmarks, history, saved pages and cookies of one profile; the profile, its name and its Google account stay. */

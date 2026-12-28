@@ -40,6 +40,11 @@ class AddressBarEntryWiringTest {
         assertTrue(v.contains("else listener.cancel()"))
     }
 
+    /** Google's service closed the microphone after one second when it was given a silence length. */
+    @Test fun theSpeechServiceIsNotToldHowLongSilenceMayLast() {
+        assertFalse(read("VoiceListener.kt").contains("SILENCE_LENGTH_MILLIS"))
+    }
+
     @Test fun theMicrophoneIsLetGoWheneverTheCardGoesOrMackLeaves() {
         assertTrue(read("VoiceSearchStart.kt").contains("gone = { listener?.cancel()"))
         assertTrue(read("VoiceListener.kt").substringAfter("fun cancel()").contains("mic.destroy()"))

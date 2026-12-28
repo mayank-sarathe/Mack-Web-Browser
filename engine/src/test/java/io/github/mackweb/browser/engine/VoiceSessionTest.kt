@@ -13,7 +13,7 @@ class VoiceSessionTest {
         assertEquals(1000L, turn.waitMs)
         assertEquals(Step.Show("google dot com", true), turn.partial("google dot com"))
         assertEquals(Step.Stop, turn.timedOut())
-        assertEquals(Step.Search("google.com"), turn.result("google.com"))
+        assertEquals(Step.Search("google.com"), turn.result("google.com", 2000))
     }
 
     @Test fun theSameWordsAgainDoNotRestartThePause() {
@@ -25,12 +25,30 @@ class VoiceSessionTest {
     @Test fun withoutAFinalTextTheShownWordsAreSearched() {
         turn.partial("weather today"); turn.timedOut()
         assertEquals(Step.Search("weather today"), turn.timedOut())
-        assertEquals(Step.Ignore, turn.result("late"))
+        assertEquals(Step.Ignore, turn.result("late", 9000))
     }
 
     @Test fun anEmptyFinalTextKeepsTheShownWords() {
         turn.partial("cricket score"); turn.speechEnded()
-        assertEquals(Step.Search("cricket score"), turn.result(""))
+        assertEquals(Step.Search("cricket score"), turn.result("", 2000))
+    }
+
+    @Test fun aServiceThatGivesUpEarlyIsStartedAgain() {
+        assertEquals(Step.Again, turn.error(7, 1000))
+        assertEquals(7000L, turn.waitMs)
+        turn.speechEnded()
+        assertEquals(Step.Again, turn.result("", 2500))
+        assertEquals(Step.Again, turn.error(8, 2700))
+        assertEquals(Step.Show("news", true), turn.partial("news"))
+        assertEquals(Step.Search("news"), turn.error(7, 3000))
+    }
+
+    @Test fun itGivesUpAfterSixSecondsOrFiveRestartsOrTheUsersTap() {
+        assertEquals(Step.Fail(Problem.NOTHING_HEARD, ""), VoiceSession().error(7, 6000))
+        repeat(5) { assertEquals(Step.Again, turn.error(7, 100)) }
+        assertEquals(Step.Fail(Problem.NOTHING_HEARD, ""), turn.error(7, 100))
+        val done = VoiceSession().apply { speaking(); stopAsked() }
+        assertEquals(Step.Fail(Problem.NOTHING_HEARD, ""), done.error(7, 1000))
     }
 
     @Test fun silenceSaysNothingWasHeard() {
@@ -42,19 +60,19 @@ class VoiceSessionTest {
         assertEquals(Step.Show("", true), turn.speaking())
         assertEquals(15000L, turn.waitMs)
         assertEquals(Step.Stop, turn.timedOut())
-        assertEquals(Step.Search("maps"), turn.result("maps"))
+        assertEquals(Step.Search("maps"), turn.result("maps", 9000))
     }
 
     @Test fun errorsNeverLoseWhatWasSaid() {
-        assertEquals(Step.Search("flight status"), VoiceSession().run { partial("flight status"); error(7) })
-        assertEquals(Step.Search("flight status"), VoiceSession().run { partial("flight status"); speechEnded(); error(2) })
-        assertEquals(Step.Fail(Problem.OFFLINE, "flight"), VoiceSession().run { partial("flight"); error(2) })
+        assertEquals(Step.Search("flight status"), VoiceSession().run { partial("flight status"); error(7, 2000) })
+        assertEquals(Step.Search("flight status"), VoiceSession().run { partial("flight status"); speechEnded(); error(2, 2000) })
+        assertEquals(Step.Fail(Problem.OFFLINE, "flight"), VoiceSession().run { partial("flight"); error(2, 2000) })
     }
 
     @Test fun errorsAreNamedForWhatTheUserCanDo() {
-        assertEquals(Step.Fail(Problem.NOTHING_HEARD, ""), VoiceSession().error(6))
-        assertEquals(Step.Fail(Problem.MIC_BUSY, ""), VoiceSession().error(8))
-        for (code in listOf(5, 9, 10, 12, 13)) assertEquals(Step.Fail(Problem.USE_SYSTEM, ""), VoiceSession().error(code))
+        assertEquals(Step.Fail(Problem.NOTHING_HEARD, ""), VoiceSession().error(6, 7000))
+        assertEquals(Step.Fail(Problem.MIC_BUSY, ""), VoiceSession().error(8, 100))
+        for (code in listOf(5, 9, 10, 12, 13)) assertEquals(Step.Fail(Problem.USE_SYSTEM, ""), VoiceSession().error(code, 100))
     }
 
     @Test fun theMicTapFinishesOnlyOnceSomethingWasHeard() {

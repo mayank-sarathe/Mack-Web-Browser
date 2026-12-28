@@ -203,19 +203,32 @@ class TabController(
     /** Puts a closing tab on its profile's closed-tab stack. Private tabs and the guest session leave nothing behind. */
     private fun remember(tab: EngineTab) {
         if (tab.isPrivate || profiles.isGuest || tab is InternalTab) return
-        closed.of(profiles.activeId).push(ClosedTab(tab.url, tab.title, model.groups.groupOf(tab.id), model.workspaces[tab.id], tab.scrollOffset, model.isPinned(tab)))
+        closed.of(profiles.activeId).push(ClosedTab(tab.url, tab.title, model.groups.groupOf(tab.id), model.workspaces[tab.id], tab.scrollOffset, model.isPinned(tab), System.currentTimeMillis()))
+        closedChanged()
     }
 
-    /** Ctrl+Shift+T: brings back the most recently closed tab of this profile, with its group, workspace, pin and scroll position. */
+    private val redrawClosed = Runnable { if (!disposed) signals.renderPanel() }
+    /** The History page lists closed tabs. Posted once, so that closing many tabs redraws it one time. */
+    private fun closedChanged() { signals.ui.removeCallbacks(redrawClosed); signals.ui.post(redrawClosed) }
+
+    /** Ctrl+Shift+T: brings back the most recently closed tab of this profile. */
     fun reopenClosed(): EngineTab? {
+        val c = closed.of(profiles.activeId).peek() ?: run { signals.toast("No recently closed tabs"); return null }
+        return reopenClosed(c)
+    }
+
+    /** Brings back one closed tab of this profile, with its group, workspace, pin and scroll position. It stays listed at the tab limit. */
+    fun reopenClosed(c: ClosedTab): EngineTab? {
         val stack = closed.of(profiles.activeId)
-        val c = stack.pop() ?: run { signals.toast("No recently closed tabs"); return null }
-        val t = openTab(c.url) ?: run { stack.push(c); return null }
+        if (c !in stack) return null // already reopened from a list drawn before
+        val t = openTab(c.url) ?: return null
+        stack.remove(c)
         c.groupId?.takeIf { model.groups.get(it) != null }?.let { model.groups.assign(t.id, it) }
         c.workspace?.takeIf { it in Workspaces.NAMES }?.let { model.workspaces[t.id] = it }
         if (c.pinned) model.pin(t)
         if (c.scrollY > 0) pendingScroll[t.id] = c.scrollY
         signals.refreshStrip()
+        closedChanged()
         return t
     }
 

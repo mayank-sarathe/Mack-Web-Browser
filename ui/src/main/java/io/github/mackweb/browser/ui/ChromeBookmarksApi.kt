@@ -13,6 +13,8 @@ interface BookmarkBackend {
     fun add(title: String, url: String)
     fun remove(url: String)
     fun rename(url: String, title: String)
+    /** A new address for a bookmark, in the same folder. False when it cannot be done. */
+    fun changeUrl(url: String, newUrl: String, title: String): Boolean = false
     fun folders(): List<BookmarkFolder> = emptyList()
     /** [folder] is a folder id, empty for the top level. */
     fun move(url: String, folder: String) {}
@@ -24,6 +26,7 @@ class StoreBookmarkBackend(private val store: () -> BrowserStore) : BookmarkBack
     override fun add(title: String, url: String) { if (!has(url)) store().toggleBookmark(title, url) }
     override fun remove(url: String) = store().removeBookmark(url)
     override fun rename(url: String, title: String) = store().renameBookmark(url, title)
+    override fun changeUrl(url: String, newUrl: String, title: String) = store().changeBookmark(url, newUrl, title)
     override fun folders() = store().folders()
     override fun move(url: String, folder: String) = store().moveBookmark(url, folder)
 }
@@ -77,13 +80,14 @@ class ChromeBookmarksApi(private val backend: BookmarkBackend) {
         "remove" -> { backend.remove(urlOf(args.optString(0))); JSONObject() }
         "update" -> {
             val url = urlOf(args.optString(0)); val ch = args.optJSONObject(1) ?: JSONObject()
-            ch.optString("url").takeIf { it.isNotBlank() && it != url }?.let(::requireWeb) // before anything is changed
-            if (ch.has("title")) backend.rename(url, ch.optString("title"))
-            if (ch.optString("url").let { it.isNotBlank() && it != url }) {
-                val title = ch.optString("title").ifBlank { backend.list().firstOrNull { it.url == url }?.title ?: url }
-                backend.remove(url); backend.add(title, ch.getString("url"))
-            }
-            node(backend.list().first { it.url == (ch.optString("url").ifBlank { url }) })
+            val to = ch.optString("url").takeIf { it.isNotBlank() && it != url }
+            val old = backend.list().firstOrNull { it.url == url } ?: throw Failure("No such bookmark")
+            if (to != null) {
+                requireWeb(to)
+                if (backend.has(to)) throw Failure("That address is already bookmarked")
+                if (!backend.changeUrl(url, to, ch.optString("title").ifBlank { old.title })) throw Failure("The address could not be changed")
+            } else if (ch.has("title")) backend.rename(url, ch.optString("title"))
+            node(backend.list().first { it.url == (to ?: url) })
         }
         "move" -> {
             val url = urlOf(args.optString(0)) // only bookmarks move from the page

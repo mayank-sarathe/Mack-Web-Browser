@@ -55,7 +55,13 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val toolbar = ToolbarView(context, theme, c.omnibox, this)
     private val menu = MainMenu(context, theme, c.engine, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, signals, { this }, { this }, this, c.capture, c.media)
     init {
-        menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs); c.privateLock.onDataCleared() }
+        menu.onDataCleared = { c.shieldsHistory.clear(); c.newTab.pushAll(model.tabs) }
+        menu.onSiteDataCleared = { c.privateLock.onDataCleared() }
+        menu.clearDownloads = { windowMs ->
+            val now = System.currentTimeMillis()
+            // A download's id starts with the time it was asked for, in milliseconds times a thousand.
+            c.downloads.clear(all = false, deleteFiles = false) { io.github.mackweb.browser.engine.HistoryLogic.inRange(it.id / 1000, now, windowMs) }
+        }
         menu.clearNote = { c.privateLock.clearNote() }
         // A page that is replaced while it has the keyboard focus would hand it to the address bar, which would open its panel
         // as if tapped. This view takes that stray focus instead.

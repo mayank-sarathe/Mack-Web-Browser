@@ -3,7 +3,7 @@ package io.github.mackweb.browser.engine
 import java.util.Calendar
 import java.util.TimeZone
 
-/** Day buckets for the history panel, and the rule behind "Clear last hour". */
+/** Day buckets for the history panel, and the rules for clearing a time range and undoing one removal. */
 object HistoryLogic {
     enum class Bucket(val label: String) { TODAY("Today"), YESTERDAY("Yesterday"), LAST_7("Last 7 days"), EARLIER("Earlier") }
 
@@ -27,9 +27,26 @@ object HistoryLogic {
         return Bucket.entries.mapNotNull { b -> by[b]?.let { b to it } }
     }
 
-    /** Entries to keep after "Clear last hour": everything older than one hour; undated entries are never touched. */
-    fun <T> keepAfterClearHour(items: List<T>, timeOf: (T) -> Long, now: Long): List<T> =
-        items.filter { val t = timeOf(it); t <= 0 || t < now - HOUR }
+    /**
+     * Whether something that happened at [time] goes when the last [windowMs] are cleared; null is all time. An undated item
+     * ([time] <= 0, saved by an older version) cannot be placed, so it goes only with all time. Dates in the future go too.
+     */
+    fun inRange(time: Long, now: Long, windowMs: Long?): Boolean = windowMs == null || (time > 0 && time >= now - windowMs)
+
+    /** Entries to keep after clearing the last [windowMs] (null = all time). */
+    fun <T> keepAfterClear(items: List<T>, timeOf: (T) -> Long, now: Long, windowMs: Long?): List<T> =
+        items.filterNot { inRange(timeOf(it), now, windowMs) }
+
+    /**
+     * Where a removed entry goes back into a newest-first list with these [times]: the place it had ([index]) when that still
+     * keeps the order, else before the first older entry.
+     */
+    fun restoreIndex(times: List<Long>, time: Long, index: Int): Int {
+        val at = index.coerceIn(0, times.size)
+        val fits = (at == 0 || times[at - 1] >= time) && (at == times.size || times[at] <= time)
+        if (fits || time <= 0) return at
+        return times.indexOfFirst { it < time }.takeIf { it >= 0 } ?: times.size
+    }
 
     const val HOUR = 3_600_000L
 }

@@ -21,6 +21,20 @@ class ClosedTabStackTest {
         val s = ClosedTabStack(); s.push(ClosedTab("https://e.com/", "Home", groupId = 4, workspace = "Work", scrollY = 1200, pinned = true))
         val c = s.pop()!!; assertEquals(4, c.groupId); assertEquals("Work", c.workspace); assertEquals(1200, c.scrollY); assertTrue(c.pinned)
     }
+    @Test fun oneCanBeTakenFromTheMiddle() {
+        val s = ClosedTabStack(); s.push(t(1)); s.push(t(2)); s.push(t(3))
+        assertTrue(t(2) in s); assertTrue(s.remove(t(2))); assertFalse(s.remove(t(2))); assertFalse(t(2) in s)
+        assertEquals(listOf(t(3), t(1)), s.snapshot())
+    }
+    @Test fun clearingARangeDropsTheTabsClosedInIt() {
+        val now = 100 * HistoryLogic.HOUR
+        val s = ClosedTabStack()
+        s.push(t(1)) // closing time not known
+        s.push(t(2).copy(closedAt = now - 2 * HistoryLogic.HOUR)); s.push(t(3).copy(closedAt = now - 60_000))
+        s.removeSince(HistoryLogic.HOUR, now)
+        assertEquals(listOf("https://e.com/2", "https://e.com/1"), s.snapshot().map { it.url })
+        s.removeSince(null, now); assertTrue(s.isEmpty())
+    }
     @Test fun profilesAreSeparate() {
         val c = ClosedTabs(); c.of("a").push(t(1))
         assertNull(c.of("b").pop()); assertEquals("https://e.com/1", c.of("a").pop()?.url)

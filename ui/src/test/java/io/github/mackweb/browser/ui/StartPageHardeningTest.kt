@@ -15,6 +15,9 @@ class StartPageHardeningTest {
         override fun add(title: String, url: String) { items += BrowserStore.Entry(title, url, 2) }
         override fun remove(url: String) { items.removeAll { it.url == url } }
         override fun rename(url: String, title: String) { items.replaceAll { if (it.url == url) it.copy(title = title) else it } }
+        override fun changeUrl(url: String, newUrl: String, title: String): Boolean {
+            items.replaceAll { if (it.url == url) it.copy(url = newUrl, title = title) else it }; return true
+        }
     }
 
     @Test fun onlyWebAddressesCanBeSavedFromTheStartPage() {
@@ -29,7 +32,7 @@ class StartPageHardeningTest {
         }
         api.call("create", JSONArray().put(JSONObject().put("url", "http://b.test/a b")))
         api.call("update", JSONArray().put("b:https://a.test/").put(JSONObject().put("url", "HTTPS://c.test/")))
-        assertEquals(listOf("http://b.test/a b", "HTTPS://c.test/"), b.items.map { it.url })
+        assertEquals("an edited bookmark keeps its place", listOf("HTTPS://c.test/", "http://b.test/a b"), b.items.map { it.url })
     }
 
     @Test fun thePagesLinkOnlyToWebAddresses() {

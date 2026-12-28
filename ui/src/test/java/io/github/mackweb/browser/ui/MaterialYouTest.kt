@@ -41,6 +41,9 @@ private class FakeBackend(var items: MutableList<BrowserStore.Entry> = mutableLi
     override fun add(title: String, url: String) { if (!has(url)) items += BrowserStore.Entry(title, url, 1000L + items.size) }
     override fun remove(url: String) { items.removeAll { it.url == url } }
     override fun rename(url: String, title: String) { items.replaceAll { if (it.url == url) it.copy(title = title) else it } }
+    override fun changeUrl(url: String, newUrl: String, title: String): Boolean {
+        items.replaceAll { if (it.url == url) it.copy(url = newUrl, title = title) else it }; return true
+    }
 }
 
 class MaterialYouTest {
@@ -80,6 +83,9 @@ class MaterialYouTest {
         assertEquals("Site", made.getString("title")); assertTrue(b.has("https://s.test/"))
         api.call("update", JSONArray("""["b:https://s.test/",{"title":"Renamed"}]"""))
         assertEquals("Renamed", b.items.single().title)
+        api.call("update", JSONArray("""["b:https://s.test/",{"url":"https://moved.test/"}]"""))
+        assertEquals("https://moved.test/", b.items.single().url); assertEquals("Renamed", b.items.single().title)
+        api.call("update", JSONArray("""["b:https://moved.test/",{"url":"https://s.test/"}]"""))
         api.call("create", JSONArray("""[{"title":"Two","url":"https://two.test/"}]"""))
         val recent = api.call("getRecent", JSONArray("[1]")) as JSONArray
         assertEquals("https://two.test/", recent.getJSONObject(0).getString("url"))

@@ -38,6 +38,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.HorizontalScrollView
 import io.github.mackweb.browser.engine.BookmarkFolder
 import io.github.mackweb.browser.engine.BookmarkFolders
+import io.github.mackweb.browser.engine.ClosedTab
 import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.userscripts.UserscriptStore
 import io.github.mackweb.browser.screenshare.MackDexPresence
@@ -201,30 +202,99 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
     private companion object { const val PAGE = 200 }
 }
 
-class HistoryPanel(private val env: PanelEnv) : SidebarPanel {
+/**
+ * The History page: the tabs closed most recently, then the visits by day. [closed] lists this profile's closed tabs and
+ * [reopen] brings one back (null when it could not).
+ */
+class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<ClosedTab>, private val reopen: (ClosedTab) -> EngineTab?) : SidebarPanel {
     override val id = "history"; override val label = "History"; override val icon = "history"; override val searchHint: String? = "Search history"
     private val k = PanelKit(env)
     private val kit get() = env.theme.kit
     private val context get() = env.context
     private fun dp(v: Int) = k.dp(v)
-    private val store get() = env.store()
+    private val store: HistoryRepository get() = env.store()
+
+    private var allClosed = false
+    /** The entry just removed: an Undo row stands in its place until [until] (uptime), for this store only. */
+    private class Pending(val from: HistoryRepository, val removed: RemovedVisit, val until: Long)
+    private var pending: Pending? = null
+    private val expire = Runnable { pending = null; redrawIfShown() }
+    private fun redrawIfShown() { if (env.sidebar().isShowing(id)) env.sidebar().renderBody() }
 
     override fun render(body: LinearLayout, query: String) {
+        val recent = closed().filter { k.matches(query, it.title, it.url) }
+        if (recent.isNotEmpty()) recentlyClosed(body, recent, query)
         val list = store.history().filter { k.matches(query, it.title, it.url) }
-        if (list.isEmpty()) { k.emptyState(body, "history", if (query.isEmpty()) "History is empty" else "No matches", if (query.isEmpty()) "Pages you visit show up here. Private tabs are never recorded." else "Nothing in your history matches that search."); return }
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
-        bar.addView(kit.text("${list.size} ${if (list.size == 1) "page" else "pages"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(kit.smallButton("Clear last hour") { val n = store.clearLastHour(); env.toast(if (n == 0) "Nothing visited in the last hour" else "Cleared $n ${if (n == 1) "page" else "pages"}"); env.sidebar().renderBody() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
-        bar.addView(kit.smallButton("Clear all", danger = true) {
-            // Cannot be undone, so it asks first.
-            StyledDialog.show(context, kit, "Clear all history?", store.history().size.let { n -> "All $n visited ${if (n == 1) "page" else "pages"} in this profile's history will be removed" + (if (query.isNotEmpty()) ", not only the ones this search shows" else "") + ". This cannot be undone." }, positive = "Clear all", danger = true) { store.clearHistory(); env.sidebar().renderBody() }
-        })
-        body.addView(bar)
-        HistoryLogic.group(list, { it.time }, System.currentTimeMillis()).forEach { (bucket, items) ->
+        val undo = pending?.takeIf { it.from === store && android.os.SystemClock.uptimeMillis() < it.until && store.canRestore(it.removed) && k.matches(query, it.removed.entry.title, it.removed.entry.url) }
+        if (list.isEmpty() && undo == null) {
+            if (query.isNotEmpty() && recent.isNotEmpty()) return
+            k.emptyState(body, "history", if (query.isEmpty()) "History is empty" else "No matches", if (query.isEmpty()) "Pages you visit show up here. Private tabs are never recorded." else "Nothing in your history matches that search.")
+            return
+        }
+        if (list.isNotEmpty()) body.addView(clearBar(list.size, query))
+        val shown = if (undo == null) list else list.toMutableList().apply {
+            add(HistoryLogic.restoreIndex(list.map { it.time }, undo.removed.entry.time, undo.removed.index), undo.removed.entry)
+        }
+        HistoryLogic.group(shown, { it.time }, System.currentTimeMillis()).forEach { (bucket, items) ->
             body.addView(kit.section(bucket.label))
-            k.listCard(body, items) { e -> k.pageRow(e.title, e.url, null, null) }
+            k.listCard(body, items) { e -> if (undo != null && e === undo.removed.entry) undoRow(undo) else visitRow(e) }
         }
     }
+
+    private fun recentlyClosed(body: LinearLayout, recent: List<ClosedTab>, query: String) {
+        body.addView(kit.section("Recently closed"))
+        val rows = if (allClosed || query.isNotEmpty()) recent else recent.take(RECENT)
+        k.listCard(body, rows) { c ->
+            val title = c.title.ifBlank { c.url }
+            val host = ShieldsRequestFilter.hostOf(c.url) ?: c.url
+            kit.row(k.siteBadge(c.url), title, host) { if (reopen(c) != null) env.sidebar().hide() }.apply { contentDescription = "Reopen closed tab, $title, $host" }
+        }
+        if (rows.size < recent.size) body.addView(kit.smallButton("Show all (${recent.size})") { allClosed = true; env.sidebar().renderBody() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+    }
+
+    private fun visitRow(e: BrowserStore.Entry) = k.pageRow(e.title, e.url, "Remove ${e.title.ifBlank { e.url }} from history") { remove(e) }
+
+    private fun remove(e: BrowserStore.Entry) {
+        val from = store
+        val removed = from.removeHistoryEntry(e.url, e.time) ?: return env.sidebar().renderBody()
+        val wait = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            ?.getRecommendedTimeoutMillis(UNDO_MS, android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS) ?: UNDO_MS
+        pending = Pending(from, removed, android.os.SystemClock.uptimeMillis() + wait)
+        env.ui.removeCallbacks(expire); env.ui.postDelayed(expire, wait.toLong())
+        env.sidebar().renderBody()
+        env.sidebar().root.announceForAccessibility("Removed from history. Undo is available.")
+    }
+
+    private fun undoRow(undo: Pending): View {
+        val button = kit.smallButton("Undo") {
+            undo.from.restoreHistoryEntry(undo.removed)
+            pending = null; env.ui.removeCallbacks(expire); env.sidebar().renderBody()
+        }.apply { contentDescription = "Undo removing from history"; layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)) }
+        return kit.row(null, "Removed from history", null, button)
+    }
+
+    private fun clearBar(count: Int, query: String): View {
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
+        bar.addView(kit.text("$count ${if (count == 1) "page" else "pages"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(kit.smallButton("Clear last hour") { confirmClearHour() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(6) })
+        bar.addView(kit.smallButton("Clear all", danger = true) {
+            // Cannot be undone, so it asks first.
+            StyledDialog.show(context, kit, "Clear all history?", store.history().size.let { n -> "All $n visited ${if (n == 1) "page" else "pages"} in this profile's history will be removed" + (if (query.isNotEmpty()) ", not only the ones this search shows" else "") + ", and the recently closed tabs. This cannot be undone." }, positive = "Clear all", danger = true) { store.clearHistory(); env.sidebar().renderBody() }
+        }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
+        return bar
+    }
+
+    private fun confirmClearHour() {
+        val now = System.currentTimeMillis()
+        val visits = store.history().count { HistoryLogic.inRange(it.time, now, HistoryLogic.HOUR) }
+        if (visits == 0 && closed().none { HistoryLogic.inRange(it.closedAt, now, HistoryLogic.HOUR) }) { env.toast("Nothing visited in the last hour"); return }
+        StyledDialog.show(context, kit, "Clear the last hour?", "$visits ${if (visits == 1) "page" else "pages"} visited in the last hour, and the tabs closed in that time, will be removed from History. This cannot be undone.", positive = "Clear", danger = true) {
+            val n = store.clearHistorySince(HistoryLogic.HOUR)
+            env.toast("Cleared $n ${if (n == 1) "page" else "pages"}"); env.sidebar().renderBody()
+        }
+    }
+
+    private companion object { const val RECENT = 10; const val UNDO_MS = 10_000 }
 }
 
 class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadController) : SidebarPanel {

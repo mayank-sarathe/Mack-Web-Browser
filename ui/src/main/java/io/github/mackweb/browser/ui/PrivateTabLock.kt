@@ -112,6 +112,7 @@ class PrivateTabLock(
     val onClose get() = PrivateLock.OnClose.of(prefs.getString(PrefKeys.PRIVATE_LOCK_ON_CLOSE, null))
     val biometric: Boolean get() = on && prefs.getBoolean(PrefKeys.PRIVATE_LOCK_BIOMETRIC, false)
     val biometricAvailable: Boolean
+        @android.annotation.SuppressLint("MissingPermission") // USE_BIOMETRIC is in the app manifest
         get() = try {
             context.getSystemService(BiometricManager::class.java)?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
         } catch (_: Exception) { false }
@@ -649,6 +650,7 @@ class PrivateTabLock(
     }
 
     /** [deliberate] asks for a tap after a face match, so a change never happens just by looking at the phone. False when no prompt could be shown. */
+    @android.annotation.SuppressLint("MissingPermission") // USE_BIOMETRIC is in the app manifest
     private fun askBiometric(ok: () -> Unit, title: String = "Unlock private tabs", note: String? = null, deliberate: Boolean = false, cancelled: () -> Unit = {}, negative: String = "Use passcode", passcode: () -> Unit): Boolean {
         val a = activity ?: return false
         return try {

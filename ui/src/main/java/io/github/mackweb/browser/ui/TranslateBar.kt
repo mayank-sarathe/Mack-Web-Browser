@@ -204,6 +204,7 @@ class TranslateBar(
         }
     }
 
+    @android.annotation.SuppressLint("MissingPermission") // ACCESS_NETWORK_STATE is in the app manifest
     private fun onWifi(): Boolean {
         val network = context.getSystemService(ConnectivityManager::class.java) ?: return false
         return network.getNetworkCapabilities(network.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true

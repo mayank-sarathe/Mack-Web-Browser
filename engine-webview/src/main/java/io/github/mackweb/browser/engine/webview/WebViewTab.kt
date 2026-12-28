@@ -676,6 +676,7 @@ internal class WebViewTab(
         webView.destroy()
     }
 
+    @android.annotation.SuppressLint("MissingPermission") // the app manifest declares ACCESS_NETWORK_STATE; a library module's lint cannot see it
     private fun isOnline(): Boolean = try { ctx.getSystemService(android.net.ConnectivityManager::class.java)?.activeNetwork != null } catch (_: Exception) { true }
 
     private fun esc(v: String) = v.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")

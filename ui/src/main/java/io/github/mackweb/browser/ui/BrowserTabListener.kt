@@ -59,12 +59,13 @@ class BrowserTabListener(
         if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) hideElements(tab)
         if (progress in 30..100) sponsorBlock.onPage(tab, tab.url)
         cookiePolls.onProgress(tab, progress)
-        if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
+        if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab); tabs.residency.enforceSoon() } // a page that has loaded may sleep
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackweb.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackweb.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()
         if (progress == 100 && !tab.isErrorPage) session.noteGoogleWeb(tab)
         if (progress == 100 && !tab.isErrorPage && tab.url != UrlPolicy.BLANK && UrlPolicy.isNavigable(tab.url)) {
             if (!tab.isPrivate) session.store.addHistory(tab.title, tab.url)
+            tabs.states.saveSoon(tab) // so a crash while Mack is in front loses little
             runUserscripts(tab)
             ui.postDelayed({ if (tab === current && !tab.isSleeping) thumbs.captureThumb(tab) }, 900)
         }

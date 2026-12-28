@@ -163,13 +163,25 @@ class WebViewEngine(
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab {
         val t0 = System.nanoTime()
         val view = if (request.isPrivate) null else warm.take(request.profile)
-        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, devScripts, if (request.isPrivate) privateSsl else sslExceptions, view, { dataSaver }, gpcOnAllRequests, { pageScripts }, ::dropSpare).also { liveTabs += it }
+        val tab = newTab(request, listener, view, asleep = false)
         lastCreateMillis = (System.nanoTime() - t0) / 1_000_000; lastCreateWarm = view != null
         android.util.Log.i("MdxPerf", "createTab ${if (view != null) "warm" else "cold"} ${(System.nanoTime() - t0) / 1_000} us")
         filterServiceWorkers(request.profile, request.isPrivate)
         if (!request.isPrivate) warmUp(request.profile)
         return tab
     }
+
+    /** No WebView is built and the warm view is left alone: the tab makes its own when it wakes. */
+    override fun createSleepingTab(request: TabRequest, listener: TabListener, url: String, title: String): EngineTab =
+        newTab(request, listener, view = null, asleep = true).also { it.restoreAsleep(url, title) }
+
+    private fun newTab(request: TabRequest, listener: TabListener, view: android.webkit.WebView?, asleep: Boolean) = WebViewTab(
+        ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, devScripts,
+        if (request.isPrivate) privateSsl else sslExceptions, view, { dataSaver }, gpcOnAllRequests, { pageScripts }, ::dropSpare,
+        startAsleep = asleep,
+        // A tab made asleep has not made its profile yet, so its service workers are filtered when it wakes, before anything loads.
+        onAwake = { filterServiceWorkers(request.profile, request.isPrivate); if (!request.isPrivate) warmUp(request.profile) },
+    ).also { liveTabs += it }
 
     /** A service worker's requests never reach a tab's WebViewClient: they are filtered through the profile's own hook. */
     private fun filterServiceWorkers(profile: String, isPrivate: Boolean) {

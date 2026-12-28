@@ -402,6 +402,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         whenFocused = null // a widget tap that never got the focus must not act on a later visit
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
+        model.tabs.forEach(tabs.states::save) // Back history, for a process that Android ends
         c.engine.flushCookies(); sessionSaver.flush()
     }
 
@@ -445,10 +446,16 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** Keeps the shield badge live while requests (not page loads) are blocked. */
     private var lastAudioSig = 0
+    private var ticks = 0
+    private fun memoryIsLow(): Boolean {
+        val am = context.getSystemService(android.app.ActivityManager::class.java) ?: return false
+        return android.app.ActivityManager.MemoryInfo().also(am::getMemoryInfo).lowMemory
+    }
     private val ticker = object : Runnable {
         override fun run() {
             run { var sig = 0; model.tabs.forEach { t -> t.refreshAudio(); if (t.isAudible) sig = sig * 31 + t.id + 1 }; if (sig != lastAudioSig) { lastAudioSig = sig; refreshStrip() } }
             c.media.tick(); c.downloadBadge.kick()
+            if (++ticks % MEMORY_CHECK_TICKS == 0 && memoryIsLow()) sleepBackgroundTabs(spare = { false })
             model.current?.let { t -> val n = c.shields.blockedCount(t.id); if (n.toString() != toolbar.badgeText || toolbar.badgeVisible != (n > 0)) refreshToolbar(false) }
             ui.postDelayed(this, 1500)
         }
@@ -464,7 +471,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (graphicsDialog?.isShowing == true) return
         graphicsDialog = StyledDialog.show(context, c.theme.kit, "Pages stopped drawing",
             "The device's graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.",
-            positive = "Restart Mack", negative = "Not now") { onStop(); c.closeCleaner.keepForRestart(); restart() }
+            positive = "Restart Mack", negative = "Not now") { onStop(); tabs.states.flush(); c.closeCleaner.keepForRestart(); restart() }
     }
 
     fun destroy() {
@@ -475,8 +482,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
 
-    /** Frees the WebView of every background tab (called on low memory). They wake when selected. */
-    fun sleepBackgroundTabs(): Int = (tabs.sleepBackground(c.share.sharingTab) + c.privateLock.sleepHidden()).also { if (it > 0) Log.i(TAG, "slept $it background tabs") }
+    /**
+     * Frees the WebView of every background tab that can spare it (called on low memory). They wake when selected. A tab in use,
+     * or with typed input, stays ([io.github.mackweb.browser.engine.TabSleeper]); on Android's own call a pinned one does too.
+     */
+    fun sleepBackgroundTabs(spare: (EngineTab) -> Boolean = model::isPinned) { c.sleeper.release(spare); c.privateLock.sleepHidden() }
 
     // ---- the setup guide beside the live browser ----
 
@@ -949,6 +959,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     companion object {
         private const val TAG = "MackDexUI"
+        /** Every 15 s of the 1.5 s ticker. */
+        private const val MEMORY_CHECK_TICKS = 10
 
         /** The page bridges the engine must be created with: screen sharing and the Meetings home page. */
         fun bridges(): List<PageBridge> = BrowserComponent.bridges()

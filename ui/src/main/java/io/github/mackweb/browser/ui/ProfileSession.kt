@@ -139,7 +139,7 @@ class ProfileSession(
         val wasGuest = profiles.isGuest
         onProfileLeft()
         engine.releaseWarm() // a spare view built for the old profile must never serve the new one
-        engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()
+        engine.flushCookies(); keepTabStates(); session.save(); leavePrivate(); tabsCtl.closeAll()
         if (wasGuest) { BrowserStore(context, "_guest").wipe(); engine.deletePrivateData(); wipeGuestScope() }
         profiles.activate(id); scopeStores()
         store = BrowserStore(context, profiles.suffix())
@@ -150,6 +150,9 @@ class ProfileSession(
         autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN)
     }
 
+    /** The tabs are about to be torn down: their Back history is written first, so it is there on the way back. */
+    private fun keepTabStates() = model.tabs.forEach(tabsCtl.states::save)
+
     /** A throwaway session on the private engine profile. Entering and leaving both wipe it. False when it was refused. */
     fun browseAsGuest(): Boolean {
         if (profiles.isGuest) return true
@@ -157,7 +160,7 @@ class ProfileSession(
         if (!engine.supportsProfiles) { toast("Guest needs a newer Android System WebView. Update it."); return false }
         onProfileLeft()
         engine.releaseWarm()
-        engine.flushCookies(); session.save(); leavePrivate(); tabsCtl.closeAll()
+        engine.flushCookies(); keepTabStates(); session.save(); leavePrivate(); tabsCtl.closeAll()
         engine.deletePrivateData()
         store = BrowserStore(context, "_guest").also { it.wipe() }
         profiles.activate(ProfileRepository.GUEST); wipeGuestScope()
@@ -313,6 +316,7 @@ class ProfileSession(
                 onDataWipe(profiles.engineProfile(id))
                 BrowserStore(context, suffix).wipe()
                 SavedPageStore(context, suffix).wipe()
+                tabsCtl.states.wipe(suffix)
                 prefs.edit { CloseCleaner.SESSION_KEYS.forEach { remove(it + suffix) }; remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
@@ -339,6 +343,8 @@ class ProfileSession(
                 BrowserStore(context, profiles.suffix(id)).wipe()
                 FaviconStore.shared?.forgetVisited()
                 SavedPageStore(context, profiles.suffix(id)).wipe()
+                tabsCtl.states.wipe(profiles.suffix(id))
+                if (id == profiles.activeId) tabsCtl.forgetBackHistory()
                 engine.clearProfileData(profiles.engineProfile(id))
                 accounts.forget(id)
                 if (id == profiles.activeId) { tabsCtl.cachedFilesCleared(); tabsCtl.clearLockedPrivate() } else forgetPrivate(id)

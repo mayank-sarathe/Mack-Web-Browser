@@ -71,12 +71,14 @@ class BrowserComponent(
         Thread({ try { Thread.sleep(25_000); io.github.mackweb.browser.shields.FilterManager.of(context).runIfDue() } catch (_: Throwable) {} }, "mdx-filter-boot").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
     val pages = PagesLayout(context)
-    val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
+    /** Back history of normal tabs, kept on this device across restarts. */
+    private val tabStates = TabStateStore.keeper(context, profiles)
+    val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals).also { it.states = tabStates }
     /** "Lock private tabs": hides private tabs behind the user's passcode whenever Mack is left. Off until a passcode is set inside the private tabs. */
     val privateLock = PrivateTabLock(context, theme, prefs, model, tabs, profiles, signals).also { l ->
         thumbs.hidden = l::hides; tabs.privateGate = l::gate; tabs.privateHidden = l::hidesPage
     }
-    val sessionStore = SessionStore(prefs, model, profiles).also { s -> s.alsoSave = privateLock::persist; s.front = privateLock::frontForSession }
+    val sessionStore = SessionStore(prefs, model, profiles, tabStates).also { s -> s.alsoSave = privateLock::persist; s.front = privateLock::frontForSession }
     val accounts = AccountSessionManager(context.getSharedPreferences("web_accounts", Context.MODE_PRIVATE), engine, profiles)
     val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme, accounts, avatars)
     val pageActions = PageActions(model, profileSession, home, signals)
@@ -119,7 +121,7 @@ class BrowserComponent(
     val findBar = FindBar(context, theme, model, signals::toast)
     init { sitePanels.forgetSite = SiteForgetter(context, theme, engine, model, tabs, profileSession, sites, shields, policy, signals)::ask }
     /** "Clear when Mack closes" (history, open tabs, cookies and site data), off until switched on in Settings. */
-    val closeCleaner = CloseCleaner(prefs, profiles, engine::clearProfileData) { BrowserStore(context, it).clearHistory() }
+    val closeCleaner = CloseCleaner(prefs, profiles, engine::clearProfileData, tabStates::wipe) { BrowserStore(context, it).clearHistory() }
     init { profileSession.clearOnStart = { closeCleaner.onStart { profileSession.store.clearHistory() } } }
     val reader = ReaderBar(context, theme, model, prefs, signals)
     val translate = TranslateBar(context, theme, model, prefs, sites, profiles, signals)
@@ -132,6 +134,24 @@ class BrowserComponent(
         p.inCall = share::keepsRunning; p.locked = privateLock::hides
         p.lockOn = { privateLock.on }; p.lockWhen = { privateLock.lockWhen }
     }
+
+    // ---- sleeping tabs ----
+    /** Pages that keep a WebView at once; more tabs than this sleep until they are chosen. */
+    private val awakeLimit: Int = context.getSystemService(android.app.ActivityManager::class.java).let { am ->
+        val memory = android.app.ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+        io.github.mackweb.browser.engine.AwakeTabs.limit(memory.totalMem, am.isLowRamDevice)
+    }
+    val sleeper = io.github.mackweb.browser.engine.TabSleeper(object : io.github.mackweb.browser.engine.TabFacts {
+        override fun pages() = model.tabs.filter { it !is InternalTab && it !is PdfTab }
+        override fun inUse(tab: EngineTab) = tab === model.current || tab === model.split || tab.isAudible ||
+            share.keepsRunning(tab) || playback.uses(tab) || downloads.fetchingFrom(tab) ||
+            io.github.mackweb.browser.engine.MeetingSites.needsDesktop(tab.url) || // listening only: no microphone to tell a call by
+            tab.progress in 1..99 || tab.id in model.loadingRequested
+        override fun pinned(tab: EngineTab) = model.isPinned(tab)
+        override fun openedBy(tab: EngineTab) = tabs.windowsOf(tab)
+        override fun freeUnseen() { privateLock.sleepHidden() }
+        override fun slept() = signals.refreshStrip()
+    }, { awakeLimit }, { signals.ui.post(it) }).also { tabs.residency = it }
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {
@@ -168,7 +188,7 @@ class BrowserComponent(
         local = listOf(
             OpenTabsSource { model.tabs.filter { !privateLock.hides(it) }.map { OpenTab(it.id, it.title, it.url) }.filter { UrlPolicy.isNavigable(it.url) && it.url != UrlPolicy.BLANK } },
             BookmarkSource { profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) } },
-            HistorySource({ profileSession.store.history().map { PageEntry(it.title, it.url, it.time) } }),
+            HistorySource({ q -> profileSession.store.searchHistory(q, io.github.mackweb.browser.engine.HistoryLimits.SHOWN).map { PageEntry(it.title, it.url, it.time) } }),
         ),
         search = SearchSuggestionSource(search), engines = EngineKeywordSource { search.all() },
     )
@@ -243,10 +263,12 @@ class BrowserComponent(
         }
         // Locals only: this is held by a static, which must not keep the whole component.
         val icons = favicons; val app = context.applicationContext; val repo = profiles
+        val open = java.lang.ref.WeakReference(tabs)
         BrowserStore.historyCleared = { icons.forgetVisited() }
-        // What still waits for Google Drive follows the deletion, in that profile only.
+        // What still waits for Google Drive, and the Back history of the tabs, follow the deletion, in that profile only.
         BrowserStore.historyRemoved = { suffix, removal ->
             repo.all().filter { repo.suffix(it.id) == suffix }.forEach { DeviceSync.followRemoval(app, it.id, removal) }
+            open.get()?.historyRemoved(suffix, removal)
         }
     }
     /** Clearing history also drops the tabs closed in that time. Captures no view, as it outlives this activity. */
@@ -387,7 +409,8 @@ class BrowserComponent(
         share.isFront = { it === model.current || it === model.split }
         downloads.prompt = dlPrompt; downloads.flyout = dlFlyout
         sharePresenter.projection = host::requestScreenCapture
-        favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi(); signals.renderPanel() }
+        // Panel rows are bound to their icons and update in place: redrawing the panel for each one held up typing in its search.
+        favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi() }
         view.wire()
         return view
     }

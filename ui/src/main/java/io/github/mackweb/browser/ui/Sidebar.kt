@@ -103,6 +103,7 @@ class PanelKit(val env: PanelEnv) {
  */
 class Sidebar(private val context: Context, private val theme: ChromeTheme, private val panels: List<SidebarPanel>, private val pageMode: Boolean = false) {
     private val kit get() = theme.kit
+    private companion object { const val TYPING_PAUSE_MS = 200L }
     private fun dp(v: Int) = context.dpPx(v)
     val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = pageMode; elevation = if (pageMode) 0f else dp(8).toFloat() }
     /** Page mode (an internal tab): the title, search field and list share one centred, scrolling column. */
@@ -191,7 +192,7 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
             if (hint == null) { searchHost.removeAllViews(); searchHost.tag = null }
             else if (searchHost.childCount == 0 || searchHost.tag !== current) {
                 searchHost.removeAllViews(); searchHost.tag = current; searchHost.setPadding(0, dp(6), 0, dp(4))
-                searchHost.addView(kit.searchField(hint) { q -> query = q.trim(); renderBody() }.also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(44)))
+                searchHost.addView(kit.searchField(hint, ::search).also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(44)))
             }
             renderBody(); return
         }
@@ -206,10 +207,19 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
         else if (searchHost.childCount == 0 || searchHost.tag !== current) {
             searchHost.removeAllViews(); searchHost.tag = current
             searchHost.setPadding(dp(12), dp(10), dp(12), dp(4))
-            searchHost.addView(kit.searchField(hint) { q -> query = q.trim(); renderBody() }.also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(40)))
+            searchHost.addView(kit.searchField(hint, ::search).also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(40)))
         }
         renderBody()
     }
 
-    fun renderBody() { body.removeAllViews(); current.render(body, query) }
+    fun renderBody() { body.removeCallbacks(redraw); body.removeAllViews(); current.render(body, query) }
+
+    private val redraw = Runnable { renderBody() }
+
+    /** Drawn once the typing pauses: redrawing the rows for every letter held up the keyboard until letters were lost. */
+    private fun search(typed: String) {
+        if (typed.trim() == query) return
+        query = typed.trim()
+        body.removeCallbacks(redraw); body.postDelayed(redraw, TYPING_PAUSE_MS)
+    }
 }

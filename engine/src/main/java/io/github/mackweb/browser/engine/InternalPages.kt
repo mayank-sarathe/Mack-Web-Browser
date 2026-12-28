@@ -73,7 +73,9 @@ object InternalRouting {
 
 /** The open-tab cap. The browser's own `mack://` pages are never blocked by it, so Settings, Downloads and the rest always open. */
 object TabLimit {
-    const val MAX_TABS = 12
+    const val MAX_TABS = 100
+    /** Said when a page asks for a new window at the limit, so the window is not just missing. */
+    const val POPUP_REFUSED = "Tab limit reached ($MAX_TABS). The page's new window was not opened."
 
     /** Whether a tab for [url] may open when [openCount] tabs are already open. */
     fun allows(url: String?, openCount: Int, max: Int = MAX_TABS) = openCount < max || InternalPage.isInternal(url)

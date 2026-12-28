@@ -6,17 +6,28 @@ import io.github.mackweb.browser.engine.BookmarkFolder
 import io.github.mackweb.browser.engine.BookmarkFolders
 import io.github.mackweb.browser.engine.BookmarkIO
 import io.github.mackweb.browser.engine.BookmarkSync
+import io.github.mackweb.browser.engine.HistoryLimits
 import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.engine.HistoryRemoval
 import io.github.mackweb.browser.engine.SyncBookmark
 import io.github.mackweb.browser.engine.SyncState
 import io.github.mackweb.browser.engine.SyncTomb
+import io.github.mackweb.browser.engine.Visit
+import io.github.mackweb.browser.engine.VisitStorage
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Bookmarks (max 2000) and their folders, history (max 500) and download records (max 50), kept as JSON in app-private preferences. */
-class BrowserStore(private val prefs: SharedPreferences, /** The profile's part of the file name (empty for the first profile). */ val suffix: String = "") : HistoryRepository {
-    constructor(context: Context, suffix: String = "") : this(context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE), suffix) {
+/**
+ * Bookmarks (max 2000) and their folders and download records (max 50), kept as JSON in app-private preferences, and the
+ * profile's history: up to 20,000 visits in its own database ([Histories]).
+ */
+class BrowserStore(
+    private val prefs: SharedPreferences,
+    /** The profile's part of the file name (empty for the first profile). */ val suffix: String = "",
+    /** Where history is kept, asked for at its first use; null keeps it in [prefs]. */
+    historyStorage: (() -> VisitStorage)? = null,
+) : HistoryRepository {
+    constructor(context: Context, suffix: String = "") : this(context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE), suffix, lazyHistory(context, suffix)) {
         val app = context.applicationContext
         onBookmarkDropped = { title -> android.widget.Toast.makeText(app, "Bookmarks are full ($MAX_BOOKMARKS). \u201C${title.take(40)}\u201D was removed to make room.", android.widget.Toast.LENGTH_LONG).show() }
     }
@@ -38,7 +49,8 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     private val folderTombs = load("folder_tombs") { SyncTomb(it.getString("u"), it.optLong("w", 0L)) }
     /** Deleted bookmarks, so a sync does not bring them back. */
     private val tombs = load("bookmark_tombs") { SyncTomb(it.getString("u"), it.optLong("w", 0L)) }
-    private val history = load("history") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L)) }
+    /** Not opened until history is asked for: many stores are made for bookmarks or downloads alone. */
+    private val visits: VisitStorage by lazy { historyStorage?.invoke() ?: prefsHistory(prefs) }
     /**
      * Download records are read again whenever the saved text changed: more than one store of a profile can be alive (a download that
      * outlives a profile switch writes through its own), and a list held in memory would write the other one's rows away.
@@ -64,11 +76,16 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
         val ids = folders.mapTo(HashSet()) { it.id }
         return bookmarks.filter { (if (it.folder in ids) it.folder else "") == folder }
     }
-    override fun history(): List<Entry> = history.toList()
+    /** The newest [HistoryLimits.SHOWN] visits; [searchHistory] reaches all of them. */
+    override fun history(): List<Entry> = visits.search("", HistoryLimits.SHOWN).map(::entry)
+    override fun searchHistory(query: String, limit: Int, offset: Int): List<Entry> = visits.search(query, limit, offset).map(::entry)
+    override fun historyCount(query: String): Int = visits.count(query)
+    override fun historyCountSince(windowMs: Long, now: Long): Int = visits.countSince(now - windowMs)
+    private fun entry(v: Visit) = Entry(v.title, v.url, v.time)
     fun downloads(): List<Download> = downloads.toList()
 
     /** The addresses whose site icons stay when visits are cleared: the bookmarks, and what history still holds. */
-    fun iconUrls(): List<String> = (bookmarks + history).map { it.url }
+    fun iconUrls(): List<String> = bookmarks.map { it.url } + visits.urls()
 
     fun isBookmarked(url: String) = bookmarks.any { it.url == url }
 
@@ -158,57 +175,45 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
 
     private fun newFolderId() = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
 
-    override fun addHistory(title: String, url: String) {
-        if (history.firstOrNull()?.url == url) return
-        history.add(0, Entry(title.ifBlank { url }, url, System.currentTimeMillis()))
-        while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
-        saveHistory()
-    }
+    override fun addHistory(title: String, url: String) = visits.add(title.ifBlank { url }, url, System.currentTimeMillis())
 
     /** Drops everything this store holds (guest sessions). */
     fun wipe() {
-        bookmarks.clear(); folders.clear(); folderTombs.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply()
-        historyEpoch++; historyRangeCleared(suffix, null, System.currentTimeMillis())
+        bookmarks.clear(); folders.clear(); folderTombs.clear(); tombs.clear(); downloads.clear(); prefs.edit().clear().apply()
+        visits.destroy() // after the preferences: an old list still in them is not moved into the database only to be deleted
+        historyRangeCleared(suffix, null, System.currentTimeMillis())
         historyRemoved(suffix, HistoryRemoval.All)
     }
 
-    /** Counts the times entries were cleared in bulk, after which an earlier single removal can no longer be undone. */
-    private var historyEpoch = 0
-
     override fun removeHistoryEntry(url: String, time: Long): RemovedVisit? {
-        val i = history.indexOfFirst { it.url == url && it.time == time }; if (i < 0) return null
-        val gone = history.removeAt(i); saveHistory(); historyCleared()
+        val (gone, newer) = visits.remove(url, time) ?: return null
+        historyCleared()
         historyRemoved(suffix, HistoryRemoval.Visit(gone.url, gone.time))
-        return RemovedVisit(gone, i, historyEpoch)
+        return RemovedVisit(entry(gone), newer, visits.epoch, gone.id)
     }
 
-    override fun canRestore(removed: RemovedVisit) = removed.epoch == historyEpoch && history.none { it === removed.entry }
+    override fun canRestore(removed: RemovedVisit) = removed.epoch == visits.epoch && !visits.contains(removed.id)
 
-    override fun restoreHistoryEntry(removed: RemovedVisit): Boolean {
-        if (!canRestore(removed)) return false
-        history.add(HistoryLogic.restoreIndex(history.map { it.time }, removed.entry.time, removed.index), removed.entry)
-        while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
-        saveHistory()
-        return true
-    }
+    override fun restoreHistoryEntry(removed: RemovedVisit): Boolean =
+        canRestore(removed) && removed.entry.let { visits.restore(Visit(it.title, it.url, it.time, removed.id)) }
+
+    /** An old list that could not be read is kept until the user removes history: it may name what is being removed. */
+    private fun dropUnreadableHistory() { if (prefs.contains(HISTORY_UNREADABLE_KEY)) prefs.edit().remove(HISTORY_UNREADABLE_KEY).apply() }
 
     override fun clearHistory() {
-        history.clear(); saveHistory(); historyEpoch++
+        visits.clear(); dropUnreadableHistory()
         historyCleared(); historyRangeCleared(suffix, null, System.currentTimeMillis())
         historyRemoved(suffix, HistoryRemoval.All)
     }
 
     override fun removeHistory(gone: (String) -> Boolean) {
-        if (history.removeAll { gone(it.url) }) { historyEpoch++; saveHistory() }
+        visits.removeUrls(gone); dropUnreadableHistory()
         historyRemoved(suffix, HistoryRemoval.Addresses(gone)) // told even with no visit here: a waiting upload may still list a tab
     }
 
     override fun clearHistorySince(windowMs: Long?, now: Long): Int {
-        val before = history.size
-        if (windowMs == null) { clearHistory(); return before }
-        val keep = HistoryLogic.keepAfterClear(history, { it.time }, now, windowMs)
-        history.clear(); history.addAll(keep); saveHistory(); historyEpoch++
-        val n = before - keep.size
+        if (windowMs == null) return visits.count().also { clearHistory() }
+        val n = visits.removeSince(now - windowMs); dropUnreadableHistory()
         if (n > 0) historyCleared()
         historyRemoved(suffix, HistoryRemoval.Since(windowMs, now))
         historyRangeCleared(suffix, windowMs, now) // tabs closed in that time go even when no visit was that recent
@@ -217,8 +222,6 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
 
     /** Removes the entries visited in the last hour; older and undated ones stay. */
     fun clearLastHour(now: Long = System.currentTimeMillis()): Int = clearHistorySince(HistoryLogic.HOUR, now)
-
-    private fun saveHistory() = save("history", history) { JSONObject().put("t", it.title).put("u", it.url).put("w", it.time) }
 
     /** Adds the bookmarks of an imported file that are not already there, into their folders; returns how many were added.
      *  [noRoom] is told how many more were new but did not fit under [MAX_BOOKMARKS]. */
@@ -314,8 +317,12 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
         var historyRangeCleared: (suffix: String, windowMs: Long?, now: Long) -> Unit = { _, _, _ -> }
 
         private const val MAX_BOOKMARKS = BookmarkSync.MAX_BOOKMARKS
-        private const val MAX_HISTORY = 500
         private const val MAX_DOWNLOADS = 50
         private val FINISHED = listOf("COMPLETED", "FAILED", "CANCELED")
+
+        private fun lazyHistory(context: Context, suffix: String): () -> VisitStorage {
+            val app = context.applicationContext
+            return { Histories.forProfile(app, suffix, app.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE)) }
+        }
     }
 }

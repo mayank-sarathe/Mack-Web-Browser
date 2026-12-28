@@ -87,6 +87,7 @@ class MobileTabGrid(
     private val pills = LinearLayout(context).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(10), dp(12), dp(6)) }
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(4), dp(10), dp(12)) }
     private val scroll = ScrollView(context).apply { addView(body); isVerticalScrollBarEnabled = false }
+    private val pictures = CardPictures(scroll, thumbs::loadThumb)
     private val actionBar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)) }
     private val snack = TextView(context)
     private val snackRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; isVisible = false }
@@ -134,6 +135,7 @@ class MobileTabGrid(
         shownPrivate = model.tabs.count { it.isPrivate }
         // An empty private area says so in both views, in place of a blank list.
         val list = listView && !(privateOnly && shownPrivate == 0)
+        pictures.clear()
         scroll.isVisible = !list; tabList.root.isVisible = list
         if (list) { body.removeAllViews(); tabList.render() } else renderBody()
         renderPrivate()
@@ -188,7 +190,10 @@ class MobileTabGrid(
     }
 
     /** The switcher closed: a filter or a half-finished drag must not be waiting the next time it opens. */
-    fun closed() { privateOnly = false; tabList.only = null; tabList.cancelDrag(); tabList.reset() }
+    fun closed() { pictures.clear(); privateOnly = false; tabList.only = null; tabList.cancelDrag(); tabList.reset() }
+
+    /** The cards are out of sight: their pictures are let go. */
+    fun releasePictures() = pictures.clear()
 
     /** One tab started or finished loading. */
     fun tabChanged(tab: EngineTab) { if (view.isVisible && listView) tabList.renderTab(tab) }
@@ -273,6 +278,7 @@ class MobileTabGrid(
     }
 
     private fun renderBody() {
+        pictures.clear()
         body.removeAllViews()
         if (privateOnly) {
             val ui = PrivateUi(context, theme.kit)
@@ -317,8 +323,11 @@ class MobileTabGrid(
         val avail = (view.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) - dp(20)
         val cols = if (privateOnly) PrivateUi(context, theme.kit).columns(avail) else COLS
         val cardW = (avail - dp(8) * 2 * cols) / cols
-        val g = GridLayout(context).apply { columnCount = cols }
-        list.forEach { tab -> g.addView(card(tab, cardW), GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(8), dp(8), dp(8), dp(4)) }) }
+        val g = GridLayout(context).apply { columnCount = cols; clipChildren = false }
+        list.forEachIndexed { i, tab ->
+            g.addView(pictures.cell(context, cardW, now = i < cols * ROWS_AT_ONCE) { card(tab, cardW) },
+                GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(8), dp(8), dp(8), dp(4)) })
+        }
         return g
     }
 
@@ -373,12 +382,14 @@ class MobileTabGrid(
     private fun preview(tab: EngineTab, priv: Boolean): View {
         // A locked tab shows nothing of its page: no picture, icon, title or site.
         val locked = chips.hidden(tab)
-        val thumb = if (locked) null else thumbs.thumbFor(tab)
+        val pictured = !locked && thumbs.hasThumb(tab)
         val holder = FrameLayout(context).apply {
             outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(10).toFloat()) } }; clipToOutline = true
         }
-        if (thumb != null) {
-            holder.addView(ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setImageBitmap(thumb); if (tab.isSleeping) alpha = .55f }, FrameLayout.LayoutParams(-1, -1))
+        if (pictured) {
+            val picture = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(kit.surfacePill); if (tab.isSleeping) alpha = .55f }
+            holder.addView(picture, FrameLayout.LayoutParams(-1, -1))
+            pictures.add(picture, tab)
         } else {
             val internal = !locked && MapPages.isInternal(tab.url)
             val ui = PrivateUi(context, theme.kit)
@@ -508,5 +519,5 @@ class MobileTabGrid(
         mode = GridMode.GROUPS; render()
     }
 
-    private companion object { const val COLS = 2; const val LIST_MAX_DP = 640; const val TIGHT_DP = 430 }
+    private companion object { const val COLS = 2; const val ROWS_AT_ONCE = 3; const val LIST_MAX_DP = 640; const val TIGHT_DP = 430 }
 }

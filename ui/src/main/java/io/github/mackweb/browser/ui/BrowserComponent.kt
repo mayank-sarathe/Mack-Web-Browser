@@ -326,7 +326,7 @@ class BrowserComponent(
         { overlays.router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
     val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage,
         SavePageAction(model, profiles, signals, ::savedPageStore) { internal.open(io.github.mackweb.browser.engine.InternalPage.SAVED) })
-    val voiceSearch = VoiceSearchStart(host, model, search, signals)
+    val voiceSearch = VoiceSearchStart(context, theme, host, model, search, signals)
     val qrScanner = QrScanner(context, theme, host, model, tabs, signals, { model.tabs.any(share::inCall) }, privateLock::hidesPage)
     init {
         overlays.deviceSync = deviceSync; pageEntry.moreRows = deviceSync::pageRows

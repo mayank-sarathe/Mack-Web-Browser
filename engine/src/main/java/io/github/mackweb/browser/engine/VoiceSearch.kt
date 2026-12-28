@@ -9,9 +9,8 @@ object VoiceSearch {
     const val DEFAULT_ON = true
     private const val MAX_QUERY = 2000
 
-    /** Shown while the bar is being used, and on the empty start page without a tap first. */
-    fun micOffered(enabled: Boolean, focused: Boolean, textEmpty: Boolean, privateTab: Boolean, startPage: Boolean = false) =
-        enabled && (focused || startPage) && textEmpty && !privateTab
+    /** The mic stays in the address bar on every page, whether or not the bar is in use, until something is typed. */
+    fun micOffered(enabled: Boolean, textEmpty: Boolean, privateTab: Boolean) = enabled && textEmpty && !privateTab
 
     /** A whole utterance that is a web address said aloud: "google dot com", "Google.com", "bbc . co . uk". */
     private val SPOKEN_ADDRESS = Regex("""(?:[a-z0-9-]+(?:\s*\.\s*|\s+dot\s+))+(?:com|in|org|net|edu|gov|io|co|uk|ai|app|dev|info|me|tv)""")

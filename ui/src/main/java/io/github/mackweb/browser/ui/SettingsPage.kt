@@ -404,7 +404,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             kit.toggleRow("Search suggestions", "Off by default. When on, what you type in the address bar is sent to ${sb.default.name} to suggest searches.", sb.suggestions, { sb.suggestions = it }, kit.icon("search", kit.mute))
         }
         list += Entry("voice search microphone mic speech speak") {
-            kit.toggleRow("Voice search", "A mic in the address bar, not in private tabs. It listens only when you tap it. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
+            kit.toggleRow("Voice search", "A mic in the address bar and on the start page, not in private tabs. It listens only when you tap it and searches when you stop speaking. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
         }
         return list
     }

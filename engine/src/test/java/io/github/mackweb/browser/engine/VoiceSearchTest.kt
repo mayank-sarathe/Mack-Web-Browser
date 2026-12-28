@@ -12,13 +12,10 @@ class VoiceSearchTest {
 
     @Test fun theMicIsOnByDefaultAndNeverInAPrivateTab() {
         assertTrue(VoiceSearch.DEFAULT_ON)
-        assertTrue(VoiceSearch.micOffered(enabled = true, focused = false, textEmpty = true, privateTab = false, startPage = true))
-        assertFalse(VoiceSearch.micOffered(enabled = true, focused = false, textEmpty = true, privateTab = true, startPage = true))
-        assertTrue(VoiceSearch.micOffered(enabled = true, focused = true, textEmpty = true, privateTab = false))
-        assertFalse(VoiceSearch.micOffered(enabled = false, focused = true, textEmpty = true, privateTab = false))
-        assertFalse(VoiceSearch.micOffered(enabled = true, focused = false, textEmpty = true, privateTab = false))
-        assertFalse(VoiceSearch.micOffered(enabled = true, focused = true, textEmpty = false, privateTab = false))
-        assertFalse(VoiceSearch.micOffered(enabled = true, focused = true, textEmpty = true, privateTab = true))
+        assertTrue(VoiceSearch.micOffered(enabled = true, textEmpty = true, privateTab = false))
+        assertFalse(VoiceSearch.micOffered(enabled = false, textEmpty = true, privateTab = false))
+        assertFalse(VoiceSearch.micOffered(enabled = true, textEmpty = false, privateTab = false))
+        assertFalse(VoiceSearch.micOffered(enabled = true, textEmpty = true, privateTab = true))
     }
 
     @Test fun anAddressSaidAloudIsWrittenAsOne() {

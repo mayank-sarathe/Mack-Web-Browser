@@ -301,11 +301,11 @@ class OmniboxController(
         setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { onClick() }
     }
 
-    /** The mic and the QR scanner: only while nothing has been typed; the scanner needs the bar focused, the mic does not on the start page. */
+    /** The mic and the QR scanner: only while nothing has been typed. The scanner needs the bar focused; the mic is always there. */
     private fun showEntryButtons() {
         // "Empty" means untyped: the page's own address, selected when the bar is tapped, does not count.
         val empty = !userEditing || omnibox.text.isNullOrEmpty()
-        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, omniFocused, empty, host.currentTab?.isPrivate != false, host.currentTab?.url == UrlPolicy.BLANK)
+        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, empty, host.currentTab?.isPrivate != false)
         scanButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.scanOffered(omniFocused, empty, host.canScan)
     }
 

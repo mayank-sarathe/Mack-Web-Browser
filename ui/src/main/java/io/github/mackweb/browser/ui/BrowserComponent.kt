@@ -152,7 +152,10 @@ class BrowserComponent(
         override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
         override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
     }
-    val chips = TabChips(context, theme, model, tabActions).also { it.hidden = privateLock::hides }
+    val chips = TabChips(context, theme, model, tabActions).also { c ->
+        c.hidden = privateLock::hides
+        c.storedIcon = { t -> if (t.isPrivate) null else favicons.hostOf(t.url)?.let { favicons.bitmap(it) } }
+    }
     /** The top strip and the side panel, and the one place that knows which of them this window shows. */
     val tabBar: TabBarHost = TabBarHost(context, theme, model, chips, tabActions, layoutPrefs, signals) { overlays.openSettings(SettingsPage.Section.APPEARANCE) }
     init { overlays.tabLayoutNow = { tabBar.decision } }
@@ -171,6 +174,7 @@ class BrowserComponent(
     )
     val omnibox = OmniboxController(context, theme, search, suggestions, signals, object : OmniboxHost {
         override val currentTab: EngineTab? get() = model.current
+        override val guest get() = profiles.isGuest
         override fun newTab() = tabs.openTab(null)
         override fun openSearchSettings() { overlays.openSettings(SettingsPage.Section.SEARCH) }
         override fun showSitePanel() { sitePanels.showSitePanel() }
@@ -182,6 +186,8 @@ class BrowserComponent(
         override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?) { this@BrowserComponent.voiceSearch.start(engine) }
         override val canScan get() = this@BrowserComponent.qrScanner.available
         override fun scanQr() { this@BrowserComponent.qrScanner.start() }
+        override fun bookmarkedPages() = profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) }
+        override fun visitedPages() = profileSession.store.history().map { PageEntry(it.title, it.url, it.time) }
     })
 
     private lateinit var sidebarRef: Sidebar
@@ -212,8 +218,11 @@ class BrowserComponent(
     ), savedPages)
     val internal: InternalPagesRouter = InternalPagesRouter(context, theme, model, tabs, internalViews)
 
+    private fun closeAddressEdit() { if (omnibox.hasFocus) omnibox.dismissEdit() }
+    init { pageActions.onNavigate = ::closeAddressEdit }
+
     val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, object : BookmarksBarActions {
-        override fun openHere(url: String) { model.current?.loadUrl(url) ?: tabs.openTab(url) }
+        override fun openHere(url: String) { closeAddressEdit(); model.current?.loadUrl(url) ?: tabs.openTab(url) }
         override fun openInNewTab(url: String) { tabs.openTab(url) }
         override fun pressed(url: String) { io.github.mackweb.browser.engine.Preconnect.target(io.github.mackweb.browser.engine.Preconnect.Trigger.TILE_DOWN, url, null)?.let { model.current?.preconnect(it) } }
         override fun allBookmarks() { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }
@@ -224,6 +233,15 @@ class BrowserComponent(
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
     init { profileSession.newTabData = palettes.data; profileSession.onProfileLeft = { policy.forgetMediaChoices() } }
+    /** Clearing history deletes the saved site icons too, except those of what any profile saved or still has in its history. */
+    init {
+        favicons.saved = {
+            val kept = profiles.all().flatMap { p -> BrowserStore(context, profiles.suffix(p.id)).iconUrls() + palettes.data.shortcuts(p.id).map { it.url } }
+            val engines = search.all().filter { !it.builtIn }.map { it.template.substringBefore('?').substringBefore("%s") }
+            (kept + engines).mapNotNull { favicons.hostOf(it) }
+        }
+        BrowserStore.historyCleared = favicons::forgetVisited
+    }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
     /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */
     @Volatile var fromMackDex = false
@@ -318,6 +336,7 @@ class BrowserComponent(
             .also { view.tabListener = it }
         (tabs.listener as BrowserTabListener).reader = reader
         (tabs.listener as BrowserTabListener).translate = translate
+        (tabs.listener as BrowserTabListener).playback = playback
         (tabs.listener as BrowserTabListener).pdf = pdf
         (tabs.listener as BrowserTabListener).scriptInstaller = scriptInstaller
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(

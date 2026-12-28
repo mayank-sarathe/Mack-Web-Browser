@@ -1,9 +1,11 @@
 package io.github.mackweb.browser.shields
 
 import android.content.Context
+import io.github.mackweb.browser.engine.CoalescedBuild
 import io.github.mackweb.browser.engine.CookieClicks
 import io.github.mackweb.browser.engine.FilterInput
 import io.github.mackweb.browser.engine.FilterList
+import io.github.mackweb.browser.engine.OnDemand
 import io.github.mackweb.browser.engine.RequestFilter
 import io.github.mackweb.browser.engine.ShieldCache
 import io.github.mackweb.browser.engine.ShieldCacheKey
@@ -30,10 +32,12 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
     /** Opens when the first background load finishes (or fails). Requests wait briefly on it, off the UI thread. */
     private val loaded = java.util.concurrent.CountDownLatch(1)
     @Volatile private var loading = false
-    private val building = java.util.concurrent.atomic.AtomicBoolean(false)
-    @Volatile private var rebuildAgain = false
+    private val builds = CoalescedBuild { Thread(it, "mdx-filter-load").apply { priority = Thread.MIN_PRIORITY; start() } }
+    private val maximum = OnDemand()
     /** True once any site (or the default) uses Maximum; only then is the aggressive list compiled and downloaded. */
-    @Volatile var maximumWanted = false
+    var maximumWanted: Boolean
+        get() = maximum.wanted
+        set(v) { maximum.wanted = v }
     private var appContext: Context? = null
     /** True while some setting hides cookie banners; only then are the cookie lists compiled and downloaded. */
     @Volatile var cookiesWanted = false
@@ -55,7 +59,9 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
     override val name: String get() = "adblock-rust ${NativeShields.version().substringAfter(' ')} (${"%,d".format(state.ruleCount)} rules${if (state.full) "" else ", loading lists"})"
 
     private fun handlesFor(st: State, mode: ShieldsMode): List<Long> = when (mode) {
-        ShieldsMode.MAXIMUM -> { if (st.max == null) { maximumWanted = true; requestMaximum() }; st.max ?: st.strict }
+        // Asked on every request. With the Maximum list not downloaded there is nothing to add, so only the first asking rebuilds;
+        // the download itself calls [reload].
+        ShieldsMode.MAXIMUM -> { if (st.max == null) maximum.ask(::reload); st.max ?: st.strict }
         ShieldsMode.STRICT -> st.strict
         else -> st.std
     }
@@ -142,11 +148,8 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
     /** Rebuilds the engines from the current list files off the main thread (after a download). No-op before the first load. */
     fun reload() {
         val ctx = appContext ?: return
-        if (!building.compareAndSet(false, true)) { rebuildAgain = true; return }
-        buildAsync(ctx)
+        builds.request { build(ctx) }
     }
-
-    private fun requestMaximum() { reload() }
 
     /**
      * Builds the full engines off the main thread and swaps them in. Compiled engines are cached as snapshots in
@@ -157,89 +160,82 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
     private fun upgradeAsync(context: Context) {
         appContext = context
         loading = true
-        building.set(true)
-        buildAsync(context)
+        reload()
     }
 
-    private fun buildAsync(context: Context) {
-        Thread({
-            do {
-                rebuildAgain = false
-                val t0 = System.nanoTime()
-                val fresh = ArrayList<Long>()
-                try {
-                    val cache = cacheOf(context)
-                    val resources = try { context.assets.open("filters/resources.json").bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
-                    fun res(h: Long) { if (h != 0L && resources.isNotEmpty()) NativeShields.nativeUseResources(h, resources) }
-                    val core = lists.coreInputs()
-                    val big = compiled(cache, "standard", core.big + smallStd(context)) {
-                        val text = StringBuilder(); var n = 0
-                        for (inp in core.big) n += lists.appendRules(inp, text)
-                        text.append(standardText(context))
-                        text.toString() to n
-                    }
-                    if (big.handle == 0L) { loadFailure = "engine build failed"; loaded.countDown(); building.set(false); return@Thread }
-                    fresh += big.handle; res(big.handle)
-                    val quick = core.quick?.let { q -> compiled(cache, "quickfix", listOf(q)) { val sb = StringBuilder(); val n = lists.appendRules(q, sb); sb.toString() to n } }
-                    if (quick != null && quick.handle != 0L) { fresh += quick.handle; res(quick.handle) }
-                    val strictIn = lists.enhancedInputs() + strictInputs(context)
-                    val strictExtra = compiled(cache, "strict", strictIn) {
-                        val text = StringBuilder(strictOnlyText(context)).append('\n'); var n = 0
-                        for (inp in lists.enhancedInputs()) n += lists.appendRules(inp, text)
-                        text.toString() to n
-                    }
-                    fresh += strictExtra.handle; res(strictExtra.handle)
-                    var maxHandle = 0L
-                    val wantMax = maximumWanted || state.max != null
-                    val maxIn = lists.maximumInputs()
-                    if (wantMax && maxIn.isNotEmpty()) {
-                        val m = compiled(cache, "maximum", maxIn) { val text = StringBuilder(); var n = 0; for (inp in maxIn) n += lists.appendRules(inp, text); text.toString() to n }
-                        maxHandle = m.handle; if (maxHandle != 0L) { fresh += maxHandle; res(maxHandle) }
-                    }
-                    var cookieHandle = 0L
-                    val cookieIn = lists.cookieInputs()
-                    if ((cookiesWanted || state.cookie != 0L) && cookieIn.isNotEmpty()) {
-                        val c = compiled(cache, "cookies", cookieIn) { val text = StringBuilder(); var n = 0; for (inp in cookieIn) n += lists.appendRules(inp, text); text.toString() to n }
-                        cookieHandle = c.handle; if (cookieHandle != 0L) { fresh += cookieHandle; res(cookieHandle) }
-                    }
-                    // The trusted click rules get an engine of their own, holding them and the one scriptlet they call: no other
-                    // list is compiled with the permission, and no other engine is given the scriptlet.
-                    var clickHandle = 0L
-                    val clickIn = lists.clickInputs()
-                    if (cookieHandle != 0L && clickIn.isNotEmpty()) {
-                        val c = compiled(cache, "cookie-clicks", clickIn, NativeShields::nativeNewTrusted) {
-                            val all = StringBuilder(); for (inp in clickIn) lists.appendRules(inp, all)
-                            val rules = all.lineSequence().filter(CookieClicks::isClickRule).toList()
-                            rules.joinToString("\n") to rules.size
-                        }
-                        clickHandle = c.handle
-                        if (clickHandle != 0L) {
-                            fresh += clickHandle
-                            val script = context.assets.open("filters/${CookieClicks.SCRIPT}").bufferedReader().use { it.readText() }
-                            NativeShields.nativeUseResources(clickHandle, CookieClicks.resourcesJson(script))
-                        }
-                    }
-                    loadedFromCache = big.fromSnapshot
-                    val core1 = listOfNotNull(big.handle, quick?.handle?.takeIf { it != 0L })
-                    val strictL = core1 + strictExtra.handle
-                    val cur = state
-                    val total = big.count + (quick?.count ?: 0)
-                    val next = State(core1, strictL, if (maxHandle != 0L) strictL + maxHandle else null, total, cur.genericStd, cur.genericStrict, true, cookieHandle, clickHandle)
-                    val old: State
-                    lock.writeLock().lock()
-                    try { old = state; state = next; generation++ } finally { lock.writeLock().unlock() }
-                    if (old.full) { // free the engines this one replaced (the small boot engines stay: they are shared and tiny)
-                        val keep = (next.std + next.strict + (next.max ?: emptyList()) + next.cookie + next.clicks).toSet()
-                        (old.std + old.strict + (old.max ?: emptyList()) + old.cookie + old.clicks).toSet().filter { it != 0L && it !in keep }.forEach { NativeShields.nativeFree(it) }
-                    }
-                    loadFailure = null
-                } catch (e: Throwable) { loadFailure = e.toString() }
-                loadMillis = (System.nanoTime() - t0) / 1_000_000
-                loaded.countDown()
-                android.util.Log.i("MdxShields", "full engine ${if (state.full) "ready" else "FAILED $loadFailure"} in ${loadMillis} ms, cache=$loadedFromCache, rules=${state.ruleCount}, max=${state.max != null}")
-            } while (rebuildAgain)
-            building.set(false)
-        }, "mdx-filter-load").apply { priority = Thread.MIN_PRIORITY; start() }
+    private fun build(context: Context) {
+        val t0 = System.nanoTime()
+        val fresh = ArrayList<Long>()
+        try {
+            val cache = cacheOf(context)
+            val resources = try { context.assets.open("filters/resources.json").bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
+            fun res(h: Long) { if (h != 0L && resources.isNotEmpty()) NativeShields.nativeUseResources(h, resources) }
+            val core = lists.coreInputs()
+            val big = compiled(cache, "standard", core.big + smallStd(context)) {
+                val text = StringBuilder(); var n = 0
+                for (inp in core.big) n += lists.appendRules(inp, text)
+                text.append(standardText(context))
+                text.toString() to n
+            }
+            if (big.handle == 0L) { loadFailure = "engine build failed"; loaded.countDown(); return }
+            fresh += big.handle; res(big.handle)
+            val quick = core.quick?.let { q -> compiled(cache, "quickfix", listOf(q)) { val sb = StringBuilder(); val n = lists.appendRules(q, sb); sb.toString() to n } }
+            if (quick != null && quick.handle != 0L) { fresh += quick.handle; res(quick.handle) }
+            val strictIn = lists.enhancedInputs() + strictInputs(context)
+            val strictExtra = compiled(cache, "strict", strictIn) {
+                val text = StringBuilder(strictOnlyText(context)).append('\n'); var n = 0
+                for (inp in lists.enhancedInputs()) n += lists.appendRules(inp, text)
+                text.toString() to n
+            }
+            fresh += strictExtra.handle; res(strictExtra.handle)
+            var maxHandle = 0L
+            val wantMax = maximumWanted || state.max != null
+            val maxIn = lists.maximumInputs()
+            if (wantMax && maxIn.isNotEmpty()) {
+                val m = compiled(cache, "maximum", maxIn) { val text = StringBuilder(); var n = 0; for (inp in maxIn) n += lists.appendRules(inp, text); text.toString() to n }
+                maxHandle = m.handle; if (maxHandle != 0L) { fresh += maxHandle; res(maxHandle) }
+            }
+            var cookieHandle = 0L
+            val cookieIn = lists.cookieInputs()
+            if ((cookiesWanted || state.cookie != 0L) && cookieIn.isNotEmpty()) {
+                val c = compiled(cache, "cookies", cookieIn) { val text = StringBuilder(); var n = 0; for (inp in cookieIn) n += lists.appendRules(inp, text); text.toString() to n }
+                cookieHandle = c.handle; if (cookieHandle != 0L) { fresh += cookieHandle; res(cookieHandle) }
+            }
+            // The trusted click rules get an engine of their own, holding them and the one scriptlet they call: no other
+            // list is compiled with the permission, and no other engine is given the scriptlet.
+            var clickHandle = 0L
+            val clickIn = lists.clickInputs()
+            if (cookieHandle != 0L && clickIn.isNotEmpty()) {
+                val c = compiled(cache, "cookie-clicks", clickIn, NativeShields::nativeNewTrusted) {
+                    val all = StringBuilder(); for (inp in clickIn) lists.appendRules(inp, all)
+                    val rules = all.lineSequence().filter(CookieClicks::isClickRule).toList()
+                    rules.joinToString("\n") to rules.size
+                }
+                clickHandle = c.handle
+                if (clickHandle != 0L) {
+                    fresh += clickHandle
+                    val script = context.assets.open("filters/${CookieClicks.SCRIPT}").bufferedReader().use { it.readText() }
+                    NativeShields.nativeUseResources(clickHandle, CookieClicks.resourcesJson(script))
+                }
+            }
+            loadedFromCache = big.fromSnapshot
+            val core1 = listOfNotNull(big.handle, quick?.handle?.takeIf { it != 0L })
+            val strictL = core1 + strictExtra.handle
+            val cur = state
+            val total = big.count + (quick?.count ?: 0)
+            val next = State(core1, strictL, if (maxHandle != 0L) strictL + maxHandle else null, total, cur.genericStd, cur.genericStrict, true, cookieHandle, clickHandle)
+            val old: State
+            lock.writeLock().lock()
+            try { old = state; state = next; generation++ } finally { lock.writeLock().unlock() }
+            if (old.full) { // free the engines this one replaced (the small boot engines stay: they are shared and tiny)
+                val keep = (next.std + next.strict + (next.max ?: emptyList()) + next.cookie + next.clicks).toSet()
+                (old.std + old.strict + (old.max ?: emptyList()) + old.cookie + old.clicks).toSet().filter { it != 0L && it !in keep }.forEach { NativeShields.nativeFree(it) }
+            }
+            loadFailure = null
+        } catch (e: Throwable) { loadFailure = e.toString() }
+        loadMillis = (System.nanoTime() - t0) / 1_000_000
+        loaded.countDown()
+        android.util.Log.i("MdxShields", "full engine ${if (state.full) "ready" else "FAILED $loadFailure"} in ${loadMillis} ms, cache=$loadedFromCache, rules=${state.ruleCount}, max=${state.max != null}")
     }
 
     companion object {

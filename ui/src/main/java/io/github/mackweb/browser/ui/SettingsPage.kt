@@ -54,7 +54,7 @@ interface SettingsHost {
     var ssoCookies: Boolean
     /** "Fetch site icons from an icon service when a site has none": off means only the site itself is contacted. */
     var iconService: Boolean
-    /** The mic in an empty address bar. Off by default. */
+    /** The mic in an address bar not typed in. Off by default. */
     var voiceSearch: Boolean
     /** Data Saver / Fast Browse: Save-Data header, lazy images, no autoplay. Default off. */
     var dataSaver: Boolean
@@ -71,6 +71,15 @@ interface SettingsHost {
     /** "Send anonymous usage counts", on by default. */
     var usageCounts: Boolean get() = false; set(_) {}
     fun showUsageCounts() {}
+    /** "Check for new versions", on by default. */
+    var updateCheck: Boolean get() = false; set(_) {}
+    /** The number of a newer version that is out, or null. */
+    val updateAvailable: String? get() = null
+    fun updateStatus(): String = ""
+    /** Asks GitHub now; [done] gets a one-line result on the UI thread. */
+    fun checkForUpdate(done: (String) -> Unit) {}
+    /** Opens the newer version's release page in a tab. */
+    fun openUpdate() {}
     /** Skip YouTube sponsor segments (SponsorBlock), default off. */
     var sponsorBlock: Boolean
     var sponsorCategories: Set<String>
@@ -197,7 +206,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
 
     fun open(s: Section? = null) {
         if (s != null) { section = s; nav.open(s.name) } else nav.reset()
-        query = ""; root.visibility = View.VISIBLE; build()
+        query = ""; updateResult = null; root.visibility = View.VISIBLE; build()
     }
     fun close() { root.visibility = View.GONE; host.close() }
     fun refresh() { if (isOpen) renderContent() }
@@ -393,7 +402,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             kit.toggleRow("Search suggestions", "Off by default. When on, what you type in the address bar is sent to ${sb.default.name} to suggest searches.", sb.suggestions, { sb.suggestions = it }, kit.icon("search", kit.mute))
         }
         list += Entry("voice search microphone mic speech speak") {
-            kit.toggleRow("Voice search", "Off by default. Adds a mic to the empty address bar, not in private tabs. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
+            kit.toggleRow("Voice search", "Off by default. Adds a mic to the address bar before you type, not in private tabs. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
         }
         return list
     }
@@ -425,6 +434,25 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             last.text = "Checking…"
             host.checkFilterUpdates { msg -> last.text = msg; refresh() }
         })
+        return b.apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14)) }
+    }
+
+    /** The result of the last "Check now" on this page. */
+    private var updateResult: String? = null
+
+    private fun updateBlock(): View {
+        val b = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        b.addView(kit.text("New versions", 14f, kit.ink, true))
+        val status = kit.text(updateResult ?: host.updateStatus(), 12f, kit.mute).apply { setPadding(0, kit.dp(4), 0, kit.dp(8)) }
+        b.addView(status)
+        val buttons = LinearLayout(context)
+        fun add(v: View) { buttons.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(6) }) }
+        add(kit.smallButton("Check now") {
+            status.text = "Checking…"
+            host.checkForUpdate { msg -> updateResult = msg; refresh() }
+        })
+        if (host.updateAvailable != null) add(kit.smallButton("View release", primary = true) { host.openUpdate() })
+        b.addView(buttons)
         return b.apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14)) }
     }
 
@@ -593,6 +621,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     if (held) null else kit.smallButton(GuideText.DEFAULT_BUTTON) { host.requestBrowserRole { refresh() } })
             } },
             Entry("version") { kit.row(kit.icon("info", kit.accent), "Mack Web Browser", "Version ${host.appVersion()} · GPL-3") },
+            Entry("check for new versions update notification release") { kit.toggleRow("Check for new versions", "On by default. At most once a day while you use Mack, it asks GitHub for the latest release and tells you once about a newer one. Nothing about you is sent; GitHub sees your IP address. Nothing is downloaded or installed.", host.updateCheck, { host.updateCheck = it }, kit.icon("reset", kit.mute)) },
+            Entry("check now for updates new version latest release upgrade") { updateBlock() },
             Entry("about support heart donate star discord feedback contact credits developer") { kit.row(kit.icon("heart", kit.heart), "About & Support", "The developer, ways to help, contact and credits", chevron()) { host.openAbout() } },
             Entry("engine webview chromium") { kit.row(kit.icon("tools", kit.mute), "Engine", host.engineName()) },
             Entry("filter lists adblock rust easylist") { kit.row(kit.icon("shield", kit.mute), "Filter engine", host.filterEngineName()) },

@@ -67,11 +67,16 @@ private fun isHomeUrl(url: String) = url.startsWith(HOME_BASE) || url.startsWith
 
 private fun refused(status: Int, reason: String) = WebResourceResponse("text/plain", "utf-8", status, reason, emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
-/** What a blocked request gets: the list's stand-in body when a `$redirect` rule matched, else an empty 204. Same thread as `shouldBlock`. */
-internal fun blockedResponse(filter: RequestFilter, tabId: Int, url: String): WebResourceResponse {
-    val r = filter.replacementFor(tabId, url) ?: return refused(204, "Blocked")
+/**
+ * What a blocked request gets: the list's stand-in body when a `$redirect` rule matched, else an empty 204. Same thread as `shouldBlock`.
+ * Both carry [io.github.mackweb.browser.engine.BlockedAnswer]'s headers, so the page's own fetch succeeds instead of failing.
+ */
+internal fun blockedResponse(filter: RequestFilter, tabId: Int, request: WebResourceRequest): WebResourceResponse {
+    val headers = io.github.mackweb.browser.engine.BlockedAnswer.headers(request.method, request.requestHeaders)
+    val r = filter.replacementFor(tabId, request.url.toString())
+        ?: return WebResourceResponse("text/plain", "utf-8", 204, "Blocked", headers, ByteArrayInputStream(ByteArray(0)))
     return WebResourceResponse(r.mime, if (r.mime.startsWith("text/") || r.mime.contains("javascript") || r.mime.contains("json")) "utf-8" else null, 200, "OK",
-        mapOf("Access-Control-Allow-Origin" to "*", "Cache-Control" to "no-store"), ByteArrayInputStream(r.bytes))
+        headers, ByteArrayInputStream(r.bytes))
 }
 
 internal class WebViewTab(
@@ -91,6 +96,8 @@ internal class WebViewTab(
     private val dataSaver: () -> Boolean = { false },
     private val gpcEverywhere: Boolean = false,
     private val pageScripts: () -> io.github.mackweb.browser.engine.PageScripts? = { null },
+    /** The page process died: the engine drops what else was on it. */
+    private val onRendererGone: () -> Unit = {},
 ) : EngineTab {
     var webView = warm ?: ShareAwareWebView(ctx)
         private set
@@ -132,6 +139,8 @@ internal class WebViewTab(
     private var fingerprintText = ""
     private var dataSaverScript: androidx.webkit.ScriptHandler? = null
     private var sentDesktop: Boolean? = null
+    /** The browser's zoom for this tab. The text is drawn at this times Android's font size ([TextZoom]). */
+    private var zoomPercent = request.zoomPercent
     private val scriptletKey = WarningLinks.newToken()
     private var issue: SecurityIssue? = null
     private var downgradeOffer: String? = null
@@ -282,7 +291,7 @@ internal class WebViewTab(
         profileAddsGpc = Hardening.gpcOnProfile(webView, gpcEverywhere)
         sentDesktop = desktopMode; uaOverridden = false // a new WebView has no device-mode user agent
         Hardening.applyDesktopMode(webView, desktopMode, desktopUa, mobileUa)
-        webView.settings.textZoom = request.zoomPercent
+        applyTextZoom()
         webView.settings.setGeolocationEnabled(true) // pages still get nothing unless the chrome says yes (onGeolocationRequest)
         webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES // Android Autofill framework hook (password managers)
         setThirdPartyCookies(!request.blockThirdPartyCookies)
@@ -294,7 +303,7 @@ internal class WebViewTab(
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) WebSettingsCompat.setSafeBrowsingEnabled(webView.settings, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
-            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + GEO_JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
+            WebViewCompat.addDocumentStartJavaScript(webView, GPC_JS + io.github.mackweb.browser.engine.GeoScript.JS + DL_JS, setOf("*")) // Global Privacy Control, and full-accuracy location requests
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(webView, io.github.mackweb.browser.engine.MeetSpeechShim.JS, io.github.mackweb.browser.engine.MeetSpeechShim.ORIGIN_RULES) // Meet only: no Web Speech API, so no on-device speech Mojo kill
         captureHandlers = emptyList(); applyCapture()
@@ -705,7 +714,13 @@ internal class WebViewTab(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, dark)
     }
 
-    override fun setZoomPercent(percent: Int) { webView.settings.textZoom = percent.coerceIn(50, 200) }
+    override fun setZoomPercent(percent: Int) {
+        zoomPercent = percent
+        if (!isSleeping && !destroyed) applyTextZoom() // a sleeping tab takes it when it wakes
+    }
+
+    // A changed font size rebuilds the activity and its tabs, so reading it here is enough.
+    private fun applyTextZoom() { webView.settings.textZoom = io.github.mackweb.browser.engine.TextZoom.effective(zoomPercent, ctx.resources.configuration.fontScale) }
 
     override fun find(query: String) { if (query.isEmpty()) webView.clearMatches() else webView.findAllAsync(query) }
     override fun findNext(forward: Boolean) = webView.findNext(forward)
@@ -730,15 +745,39 @@ internal class WebViewTab(
     override var isSleeping: Boolean = false
         private set
     private var sleepState: Bundle? = null
+    /** Back/forward of a page that was in front when Mack was left, with its address. In memory only; for [releaseDeadView]. */
+    private var keptState: Pair<String, Bundle>? = null
+
+    override fun keepStateForReclaim() {
+        keptState = null
+        if (destroyed || isSleeping || isErrorPage || currentUrl == UrlPolicy.BLANK) return
+        keptState = saveState()?.let { currentUrl to it }
+    }
 
     /** Frees the WebView (renderer, memory) but keeps URL, title and back/forward state. [wake] brings it back. */
     override fun sleep() {
         if (destroyed || isSleeping || sharing) return // sleeping would end a call or a share
         val b = Bundle(); webView.saveState(b); sleepState = b
+        keptState = null
         jsDialog?.dismiss()
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading(); webView.webChromeClient = null; webView.destroy()
         isSleeping = true
+    }
+
+    /** The page process is gone and this view with it: only removing and destroying it is allowed. The tab sleeps; [wake] loads the address. */
+    private fun releaseDeadView() {
+        customViewCallback?.let { customViewCallback = null; listener.onHideCustomView(this) }
+        jsDialog?.dismiss()
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.destroy()
+        sleepState = keptState?.takeIf { it.first == currentUrl }?.second // saved while the view was alive, so Back still works
+        keptState = null
+        isSleeping = true
+        sharing = false; playingBehind = false // the call, share or sound ended with the page
+        errorUrl = null; retrying = false
+        if (sleepState == null) { navBack = false; navForward = false }
+        progress = 100; isAudible = false
     }
 
     override fun restoreAsleep(url: String, title: String) {
@@ -756,7 +795,8 @@ internal class WebViewTab(
         val st = sleepState; sleepState = null
         applyUserAgentFor(currentUrl)
         if (st != null) webView.restoreState(st)?.let { l -> l.currentItem?.url?.let { applyUserAgentFor(it) }; return }
-        if (currentUrl != UrlPolicy.BLANK) webView.loadUrl(currentUrl)
+        // Loaded as [loadUrl] would, so a tab restored asleep at start keeps the HTTPS upgrade, link cleaning and privacy headers.
+        if (currentUrl != UrlPolicy.BLANK) load(currentUrl)
     }
 
     override fun destroy() {
@@ -930,7 +970,7 @@ internal class WebViewTab(
             if (logRequests) listener.onRequestSeen(this@WebViewTab, request.method.orEmpty(), target, kindOf(request), block, if (block) 204 else 0)
             if (!block) return null
             // A $redirect rule matched: answered with its stand-in (an empty script, a 1x1 GIF ...) so the page keeps working instead of seeing a failed load.
-            return blockedResponse(filter, id, target)
+            return blockedResponse(filter, id, request)
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
@@ -1017,6 +1057,11 @@ internal class WebViewTab(
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            onRendererGone() // first: the tab that may be opened next must not get a view of the dead process
+            if (destroyed || isSleeping) return true
+            // Memory taken back by Android is not a crash. The page that did crash is never loaded again by itself.
+            val crashPage = errorUrl != null && errorUrl == crashedUrl
+            if (!detail.didCrash() && !crashPage && listener.onRendererReclaimed(this@WebViewTab)) { releaseDeadView(); return true }
             listener.onLoadError(this@WebViewTab, currentUrl, LoadError.CRASHED)
             return true // handled: the app survives; the UI replaces this tab
         }
@@ -1029,6 +1074,7 @@ internal class WebViewTab(
             issue?.let { if (SslPolicy.hostOf(url) != it.host || (it.failingUrl.startsWith("https", true) && !url.startsWith("https", true))) issue = null }
             if (url == currentUrl) return
             currentUrl = url
+            keptState = null // another page now: the saved steps are out of date
             listener.onUrlChanged(this@WebViewTab, url)
         }
     }
@@ -1125,11 +1171,6 @@ internal class WebViewTab(
     }
 }
 
-/**
- * Sites that call getCurrentPosition/watchPosition without options get the coarse network fix. Ask for the best the device has
- * (GPS/fused, fresh) unless the page set its own options. The values still come from the system untouched: full double precision.
- */
-private const val GEO_JS = "try{var g=navigator.geolocation;if(g){var gc=g.getCurrentPosition.bind(g),wp=g.watchPosition.bind(g);var fix=function(o){o=Object.assign({},o||{});o.enableHighAccuracy=true;if(o.maximumAge===undefined)o.maximumAge=0;if(!o.timeout)o.timeout=30000;return o};Object.defineProperty(g,'getCurrentPosition',{value:function(s,e,o){return gc(s,e,fix(o))},writable:true,configurable:true});Object.defineProperty(g,'watchPosition',{value:function(s,e,o){return wp(s,e,fix(o))},writable:true,configurable:true})}}catch(e){}"
 private const val HTTP_RISK = "Over HTTP, others on the network can read or change what you see and send."
 /** Document-start bootstrap for scriptlets (main frame only). `KEY` is replaced by the tab's secret for [WebViewTab]'s bridge. */
 private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.__mdxsh;if(!b)return;var c=b.s('KEY',location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f('KEY')}catch(_){}}}catch(e){}})();"

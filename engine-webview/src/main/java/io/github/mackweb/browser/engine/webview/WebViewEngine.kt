@@ -104,13 +104,16 @@ class WebViewEngine(
     override val webAuthenticationStatus: String by lazy { Hardening.webAuthenticationStatus(context) }
 
     /** One idle, pre-created WebView for the active (non-private) profile. Off on low-RAM devices. */
-    private val warm = io.github.mackweb.browser.engine.WarmSlot<android.webkit.WebView>(
+    private val warm: io.github.mackweb.browser.engine.WarmSlot<android.webkit.WebView> = io.github.mackweb.browser.engine.WarmSlot<android.webkit.WebView>(
         create = { profile ->
             ShareAwareWebView(context).also {
                 Hardening.harden(it, profile)
                 // All WebViews share one renderer: an idle one with no client would let Android kill the app when a tab's renderer dies.
                 it.webViewClient = object : android.webkit.WebViewClient() {
-                    override fun onRenderProcessGone(view: android.webkit.WebView, detail: android.webkit.RenderProcessGoneDetail) = true
+                    override fun onRenderProcessGone(view: android.webkit.WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        dropSpare()
+                        return true
+                    }
                 }
             }
         },
@@ -149,12 +152,18 @@ class WebViewEngine(
 
     override fun releaseWarm() { warm.clear() }
 
+    /** The page process died, and the spare view was on it: handed to a new tab it would stay blank. Destroyed after its own callback. */
+    private fun dropSpare() {
+        val dead = warm.drop() ?: return
+        main.post { runCatching { dead.destroy() } }
+    }
+
     override fun onTrimMemory(level: Int) { warm.trim(level) }
 
     override fun createTab(request: TabRequest, listener: TabListener): EngineTab {
         val t0 = System.nanoTime()
         val view = if (request.isPrivate) null else warm.take(request.profile)
-        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, devScripts, if (request.isPrivate) privateSsl else sslExceptions, view, { dataSaver }, gpcOnAllRequests, { pageScripts }).also { liveTabs += it }
+        val tab = WebViewTab(ids.incrementAndGet(), context, request, listener, desktopUa, mobileUa, if (request.isPrivate) filter.forPrivate() else filter, bridges, devScripts, if (request.isPrivate) privateSsl else sslExceptions, view, { dataSaver }, gpcOnAllRequests, { pageScripts }, ::dropSpare).also { liveTabs += it }
         lastCreateMillis = (System.nanoTime() - t0) / 1_000_000; lastCreateWarm = view != null
         android.util.Log.i("MdxPerf", "createTab ${if (view != null) "warm" else "cold"} ${(System.nanoTime() - t0) / 1_000} us")
         filterServiceWorkers(request.profile, request.isPrivate)
@@ -172,7 +181,7 @@ class WebViewEngine(
             override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
                 val url = request.url.toString()
                 val source = ServiceWorkerRules.source(request.requestHeaders.orEmpty()) ?: return null
-                return if (rules.shouldBlock(NO_TAB, url, source, false)) blockedResponse(rules, NO_TAB, url) else null
+                return if (rules.shouldBlock(NO_TAB, url, source, false)) blockedResponse(rules, NO_TAB, request) else null
             }
         }
         try {

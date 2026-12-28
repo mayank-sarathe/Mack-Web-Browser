@@ -3,9 +3,11 @@ package io.github.mackweb.browser.ui
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.SystemClock
 import android.view.View
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.LoadError
+import io.github.mackweb.browser.engine.ReclaimedReloads
 import io.github.mackweb.browser.engine.TabListener
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.screenshare.MackDexPresence
@@ -30,6 +32,7 @@ class BrowserTabListener(
     var myBridge: MaterialYouBridge? = null
     var reader: ReaderBar? = null
     var translate: TranslateBar? = null
+    var playback: PlaybackController? = null
     var pdf: PdfViewerHost? = null
     var scriptInstaller: UserscriptInstaller? = null
     private val ui get() = signals.ui
@@ -52,7 +55,7 @@ class BrowserTabListener(
     override fun onFaviconChanged(tab: EngineTab) { if (!tab.isPrivate) favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
-        if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url, tab.isPrivate)?.let { tab.runScript(it) }
+        if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) hideElements(tab)
         if (progress in 30..100) sponsorBlock.onPage(tab, tab.url)
         cookiePolls.onProgress(tab, progress)
         if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
@@ -69,10 +72,46 @@ class BrowserTabListener(
         signals.tabChanged(tab) // the side panel's row shows a spinner while the page loads
     }
 
+    /**
+     * Runs the element-hiding rules of the page the tab is on: at once when they are built, else when they are (never built on this
+     * thread). Asked again then for the address the tab has by then, so one page's rules never go to the next.
+     */
+    private fun hideElements(tab: EngineTab, again: Int = 2) {
+        shields.cosmeticScript(tab.url, tab.isPrivate, tab.id) {
+            if (again > 0 && tab.progress >= 20 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) hideElements(tab, again - 1)
+        }?.let { tab.runScript(it) }
+    }
+
+    private val reclaimedReloads = ReclaimedReloads()
+    /** Tabs Android took the page of that have not been loaded again. */
+    private val reclaimed = HashSet<Int>()
+
+    override fun onRendererReclaimed(tab: EngineTab): Boolean {
+        val inFront = tab === model.current || tab === model.split
+        if (!reclaimedReloads.quiet(tab.id, inFront, SystemClock.elapsedRealtime())) return false
+        reclaimed += tab.id
+        // Posted: the tab lets go of its dead view first, and so do the other tabs that shared the process.
+        ui.post {
+            share.onTabNavigated(tab) // the share lived in the lost page
+            playback?.drop(tab) // so did the sound: its notification goes
+            if (pages.windowVisibility == View.VISIBLE) wakeReclaimed()
+            signals.refreshStrip(); signals.refreshToolbar()
+        }
+        return true
+    }
+
+    /** Loads the page in front (and beside it) again if Android took it: at once while Mack is on screen, else when the user is back. */
+    fun wakeReclaimed() {
+        val gone = listOfNotNull(model.current, model.split).filter { it.id in reclaimed && it.isSleeping }
+        if (gone.isEmpty()) return
+        gone.forEach { reclaimed -= it.id; tabs.ensureAwake(it) }
+        signals.layoutPanes()
+    }
+
     private val badgeTick = object : Runnable { override fun run() { signals.refreshToolbar(); if ((current?.progress ?: 100) < 100) ui.postDelayed(this, 800) } }
 
     private val scriptsRan = HashSet<Int>() // tabs whose current page already got its userscripts (progress hits 100 more than once)
-    fun forget(tab: EngineTab) { scriptsRan.remove(tab.id) }
+    fun forget(tab: EngineTab) { scriptsRan.remove(tab.id); reclaimed.remove(tab.id); reclaimedReloads.forget(tab.id) }
 
     private fun runUserscripts(tab: EngineTab) {
         if (tab.runsUserscripts || !scriptsRan.add(tab.id)) return // else the engine injects them at document start

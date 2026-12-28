@@ -33,6 +33,23 @@ To know roughly how many people use Mack, the app fetches tiny files from one re
 - **Accuracy:** anyone can fetch these files as often as they like, so the totals can be inflated; they are estimates.
 - **On your device:** the switch, the day of the last count, the requests waiting and the last ten sent.
 
+## New version check (on by default)
+
+Mack is installed from GitHub releases, so it tells you when a newer version is out.
+
+- **What is requested, from whom:** a plain HTTPS GET of
+  `https://api.github.com/repos/mayank-sarathe/Mack-Web-Browser/releases/latest`, the public page of this project's latest release on
+  GitHub. No body, no cookies, no token, no id and nothing about you, your device or your version; the user agent is
+  `MackWebBrowser-UpdateCheck`. GitHub sees your IP address and the time, like any download; the developer receives nothing.
+- **How often:** at most once a day, only while you are using Mack in a normal tab: not in the background, not before the setup guide is
+  finished or skipped, not in a Guest session or while a private tab is in front. A failed attempt is not repeated that day. **Check now**
+  (Settings → About) asks whenever you tap it.
+- **What you see:** one quiet "Mack X is available" message for each new version. **View** opens the release page on GitHub in a tab.
+  Mack downloads and installs nothing by itself.
+- **Turning it off:** Settings → About → **Check for new versions**. Off: no automatic request is made.
+- **On your device:** the switch, the time of the last attempt and of the last answer, the latest version seen and the last one you were
+  told about.
+
 ## What stays on your device
 
 Browsing history, bookmarks, tabs, downloads, site permissions, settings,
@@ -86,13 +103,19 @@ in a private tab is kept in memory only. It sends nothing anywhere and does not 
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
-  profile (its private tabs included), and that site's history, saved site choices and open tabs. Bookmarks, downloads, saved pages and the small
-  site icons Mack has saved stay. Private tabs that are locked at that moment are not closed. A name and password typed into a site's
+  profile (its private tabs included), and that site's history, saved site choices, saved site icon and open tabs. Bookmarks, downloads and
+  saved pages stay, and so does the icon of a site you bookmarked, pinned to a Start Page or still have in another profile. Private tabs that are locked at that moment are not closed. A name and password typed into a site's
   sign-in box (HTTP sign-in) may stay in memory until Mack closes: Android WebView offers no way to remove it for one site.
 - **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or cookies and site data, whichever you choose. It runs when Mack is closed
-  and again at its next start, because Android can end an app without telling it. Only the cookies choice signs you out of websites; it does not remove bookmarks, downloads or saved pages.
+  and again at its next start, because Android can end an app without telling it. Clearing history also deletes the saved icons of the sites in it. Only the cookies choice signs you out of websites; it does not remove bookmarks, downloads or saved pages.
 
 Neither sends anything anywhere.
+
+## The address bar panel
+
+Tapping the address bar shows the current page, your bookmarked or often visited sites, and a row for a copied link. Mack reads
+the clipboard only when you tap that row, never just because the bar was focused, and keeps nothing from it. In private tabs the sites
+come from bookmarks only, and history is not read. All of this stays on your device.
 
 ## Speed features that touch the network
 

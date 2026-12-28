@@ -159,6 +159,12 @@ interface TabListener {
     fun onNavigationStateChanged(tab: EngineTab)
     fun onLoadError(tab: EngineTab, failingUrl: String?, error: LoadError)
 
+    /**
+     * Android took the memory of the tab's page process back: not a crash. True: the browser takes it quietly, the engine puts the tab
+     * to sleep (address and title kept, and the steps of [EngineTab.keepStateForReclaim]) once this returns, and the browser wakes it. False: it is reported as [LoadError.CRASHED].
+     */
+    fun onRendererReclaimed(tab: EngineTab): Boolean = false
+
     /** A page asked for a new window (user gesture only). Return the tab that should host it, or null to refuse. */
     fun onCreateTab(opener: EngineTab): EngineTab?
     fun onCloseRequested(tab: EngineTab)
@@ -330,6 +336,8 @@ interface EngineTab {
     fun postToPage(bridge: String, bytes: ByteArray)
 
     fun saveState(): Bundle?
+    /** Mack is going to the background: keep back/forward in memory (never on disk), for after [TabListener.onRendererReclaimed]. */
+    fun keepStateForReclaim() {}
     fun restoreState(state: Bundle)
     fun onPause()
     fun onResume()

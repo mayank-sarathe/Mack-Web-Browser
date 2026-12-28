@@ -86,17 +86,26 @@ class EngineKeywordSource(private val engines: () -> List<SearchEngine>) : Sugge
 internal fun domain(url: String) = url.substringAfter("://").removePrefix("www.").substringBefore('/').substringBefore('?')
 
 /**
+ * What is typed goes to a suggestion server only from a normal tab: never from a private tab or a Guest. [guest] is asked for too,
+ * because the browser's own pages are not private tabs even in a Guest session.
+ */
+object RemoteSuggestions {
+    fun allowed(privateTab: Boolean, guest: Boolean) = !privateTab && !guest
+}
+
+/**
  * Combines the sources into one ranked drop-down: open tabs ("Switch to tab"), bookmarks, history, then (when on) search suggestions.
  * The same page is listed once, under its strongest kind. Local matches leave room for [searchSlots] search lines.
  */
 class OmniboxSuggestionProvider(private val local: List<SuggestionSource>, private val search: SuggestionSource? = null, private val engines: SuggestionSource? = null) {
     fun prepare() { local.forEach { it.prepare() }; search?.prepare(); engines?.prepare() }
 
-    fun suggest(query: String, limit: Int = 8, searchSlots: Int = 3): List<Suggestion> {
+    /** [remoteAllowed] false: the search source is not asked at all ([RemoteSuggestions]); tabs, bookmarks and history still match. */
+    fun suggest(query: String, limit: Int = 8, searchSlots: Int = 3, remoteAllowed: Boolean = true): List<Suggestion> {
         engines?.suggest(query, limit)?.takeIf { it.isNotEmpty() }?.let { return it }
         val rank = mapOf(Suggestion.Kind.TAB to 0, Suggestion.Kind.BOOKMARK to 1, Suggestion.Kind.HISTORY to 2)
         val seen = HashSet<String>()
-        val remote = search?.let { runCatching { it.suggest(query, limit) }.getOrDefault(emptyList()) }.orEmpty()
+        val remote = search?.takeIf { remoteAllowed }?.let { runCatching { it.suggest(query, limit) }.getOrDefault(emptyList()) }.orEmpty()
         val reserve = if (remote.isEmpty()) 0 else minOf(searchSlots, remote.size)
         val localHits = local.flatMap { s -> runCatching { s.suggest(query, limit) }.getOrDefault(emptyList()) }
             .sortedBy { rank[it.kind] ?: 9 }.filter { seen.add(it.url ?: it.text) }.take(limit - reserve)

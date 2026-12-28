@@ -2,9 +2,12 @@ package io.github.mackweb.browser.ui
 
 import android.content.SharedPreferences
 import io.github.mackweb.browser.engine.ClearOnClose
+import io.github.mackweb.browser.engine.FaviconCache
+import io.github.mackweb.browser.engine.IconRank
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -89,6 +92,63 @@ class ForgetAndClearTest {
         cleaner() // a newer activity exists now
         old.onDestroy(true) { cleared += "active" }
         assertTrue(cleared.isEmpty()); assertEquals("https://example.com", prefs.getString(PrefKeys.SESSION, null))
+    }
+
+    @Test fun deletingAProfileLeavesTheCleanerOfTheOpenActivityWorking() {
+        val work = profiles.add("Work").id
+        val c = cleaner()
+        c.set(ClearOnClose.Choice(history = true)); c.set(ClearOnClose.Choice(history = true, cookies = true), work)
+        // What deleting a profile does.
+        CloseCleaner.forgetChoices(prefs, profiles.suffix(work))
+        assertFalse(c.choice(work).any)
+        profiles.remove(work)
+        c.onDestroy(true) { cleared += "active" }
+        assertEquals(listOf("active"), cleared)
+    }
+
+    @Test fun clearingHistoryTellsWhoeverRemembersVisitedSites() {
+        var told = 0
+        val before = BrowserStore.historyCleared
+        BrowserStore.historyCleared = { told++ }
+        try {
+            val store = BrowserStore(Prefs())
+            store.addHistory("Page", "https://example.com/")
+            store.clearHistory()
+            assertEquals(1, told)
+            assertEquals(0, store.clearLastHour()); assertEquals("nothing went", 1, told)
+            store.addHistory("Page", "https://example.com/")
+            assertEquals(1, store.clearLastHour()); assertEquals(2, told)
+        } finally { BrowserStore.historyCleared = before }
+    }
+
+    @Test fun iconsOfWhatStaysInHistoryAreKeptUntilItIsCleared() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val icons = FaviconCache(File(tmp.root, "favicons"))
+        listOf("recent.example", "older.example", "work.example").forEach { icons.put(it, png, IconRank.TAB) }
+        val now = System.currentTimeMillis()
+        val mine = Prefs().apply {
+            map["history"] = """[{"t":"Recent","u":"https://recent.example/a","w":$now},{"t":"Older","u":"https://older.example/b","w":${now - 2 * 3_600_000L}}]"""
+        }
+        val store = BrowserStore(mine)
+        val work = BrowserStore(Prefs()).apply { addHistory("Work", "https://work.example/") } // another profile
+        val before = BrowserStore.historyCleared
+        BrowserStore.historyCleared = { icons.keepOnly((store.iconUrls() + work.iconUrls()).map { java.net.URI(it).host }) }
+        try {
+            assertEquals(1, store.clearLastHour(now))
+            assertNull(icons.peek("recent.example")); assertNotNull(icons.peek("older.example")); assertNotNull(icons.peek("work.example"))
+            store.clearHistory()
+            assertNull(icons.peek("older.example")); assertNotNull(icons.peek("work.example"))
+        } finally { BrowserStore.historyCleared = before }
+        assertTrue(read("BrowserComponent.kt").contains("BrowserStore(context, profiles.suffix(p.id)).iconUrls()"))
+    }
+
+    @Test fun theSettingsSwitchesLeaveTheCleanerOfTheOpenActivityWorking() {
+        val c = cleaner()
+        CloseCleaner.setChoice(prefs, "", ClearOnClose.Choice(history = true))
+        assertTrue(CloseCleaner.choiceOf(prefs, "").history)
+        c.onDestroy(true) { cleared += "active" }
+        assertEquals(listOf("active"), cleared)
+        assertFalse(read("OverlayHost.kt").contains("CloseCleaner(prefs"))
     }
 
     @Test fun theStartAfterARestartKeepsTheTabsOnce() {

@@ -1,4 +1,5 @@
-# Unit tests for every module that has them, and the Rust tests of the filter engine. Uses no secrets: it builds no release and signs nothing.
+# Unit tests for every module that has them, the Rust tests of the filter engine, and a debug build and lint of the whole app.
+# Uses no secrets: it builds no release, and a debug build is signed with a throwaway key made on the runner.
 name: Tests
 
 on:
@@ -38,3 +39,30 @@ jobs:
       - name: Known advisories in the Rust dependencies
         run: cargo install cargo-audit --locked && cargo audit
         working-directory: shields/rust
+
+  app:
+    name: App build and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NDK_VERSION: 27.2.12479018 # shields/build.gradle and tools/build-rust.sh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Android SDK, NDK and CMake
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;$NDK_VERSION" "cmake;3.31.6"'
+      - name: Rust targets and cargo-ndk
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+          # tools/build-rust.sh reads this file
+          [ -f "$HOME/.cargo/env" ] || { mkdir -p "$HOME/.cargo" && touch "$HOME/.cargo/env"; }
+      - name: Filter engine libraries (not committed)
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" tools/build-rust.sh
+      - run: ./gradlew --no-daemon assembleDebug lintDebug

@@ -4,12 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.PopupWindow
+import android.widget.ScrollView
 import io.github.mackweb.browser.engine.ContextMenuModel
 import io.github.mackweb.browser.engine.ContextProbe
 import io.github.mackweb.browser.engine.ContextTarget
@@ -41,22 +43,29 @@ class ContextMenuController(
         )
         val groups = ContextMenuModel.groups(target)
         dismiss()
-        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)); background = kit.popover() }
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
+        // A menu taller than the window (a phone held sideways) scrolls; the card stays still and clips what moves under it.
+        val card = ScrollView(context).apply { background = kit.popover(); clipToOutline = true; addView(col) }
         lateinit var pw: PopupWindow
         groups.forEachIndexed { gi, g ->
             if (gi > 0) col.addView(kit.hairline(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(4); bottomMargin = dp(4) })
             g.forEach { item -> col.addView(row(item) { pw.dismiss(); run(item.action, tab, probe) }) }
         }
-        pw = PopupWindow(col, dp(264), ViewGroup.LayoutParams.WRAP_CONTENT, true)
-        pw.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(14).toFloat(); pw.isOutsideTouchable = true
-        popup = pw
         col.measure(View.MeasureSpec.makeMeasureSpec(dp(264), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val loc = IntArray(2); tab.view.getLocationOnScreen(loc)
         val dm = context.resources.displayMetrics
+        // The part of the screen the system bars and the keyboard leave free.
+        val frame = Rect().also { tab.view.getWindowVisibleDisplayFrame(it) }
+        if (frame.height() <= 0) frame.set(0, 0, dm.widthPixels, dm.heightPixels)
+        val (y, height) = fitSpan(loc[1] + probe.y, col.measuredHeight, frame.top, frame.bottom, dp(8))
+        val scrolls = height < col.measuredHeight
+        card.isScrollbarFadingEnabled = !scrolls // the bar stays up while there is more to see
+        pw = PopupWindow(card, dp(264), if (scrolls) height else ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        pw.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(14).toFloat(); pw.isOutsideTouchable = true
+        popup = pw
         val x = (loc[0] + probe.x).coerceIn(dp(8), dm.widthPixels - dp(264) - dp(8))
-        val y = (loc[1] + probe.y).coerceIn(dp(8), (dm.heightPixels - col.measuredHeight - dp(8)).coerceAtLeast(dp(8)))
         pw.showAtLocation(tab.view, Gravity.TOP or Gravity.START, x, y)
-        kit.animateIn(col)
+        kit.animateIn(card)
     }
 
     private fun row(item: CtxItem, onClick: () -> Unit): View = kit.text(item.label, 14f, if (item.action == CtxAction.INSPECT) kit.accent else kit.ink, false, 1).apply {
@@ -95,4 +104,14 @@ class ContextMenuController(
             }
         }
     }
+}
+
+/**
+ * Where something [wanted] pixels long goes when asked for at [anchor], kept [margin] inside [from]..[to]: its start and its
+ * length, which is shorter than [wanted] when there is not that much room.
+ */
+internal fun fitSpan(anchor: Int, wanted: Int, from: Int, to: Int, margin: Int): Pair<Int, Int> {
+    val length = wanted.coerceAtMost((to - from - 2 * margin).coerceAtLeast(0))
+    val start = anchor.coerceIn(from + margin, (to - margin - length).coerceAtLeast(from + margin))
+    return start to length
 }

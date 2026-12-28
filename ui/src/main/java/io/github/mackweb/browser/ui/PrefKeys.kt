@@ -14,6 +14,7 @@ internal object PrefKeys {
     /** Translate pages: the language to translate into; models on Wi-Fi only (on by default). */
     const val TRANSLATE_TARGET = "translate_target"; const val TRANSLATE_WIFI_ONLY = "translate_wifi_only"
     const val SESSION = "session_urls"
+    const val TITLES = "session_titles"
     const val INDEX = "session_index"
     const val GROUPS = "session_groups"
     /** The old three-step tour was finished or skipped. Only read now: whoever has it gets the "New in this update" card, never the whole setup guide. */

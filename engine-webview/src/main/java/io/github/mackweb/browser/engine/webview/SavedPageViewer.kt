@@ -23,6 +23,7 @@ internal class SavedPageViewer(context: Context, private val onLink: (String) ->
 
     init {
         Hardening.hardenArchiveViewer(webView)
+        webView.settings.textZoom = io.github.mackweb.browser.engine.TextZoom.effective(100, context.resources.configuration.fontScale)
         webView.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         webView.webViewClient = object : WebViewClient() {
             // Nothing navigates inside the viewer. A web link the user taps is handed out to open in a normal tab.

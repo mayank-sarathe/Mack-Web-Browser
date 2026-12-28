@@ -126,7 +126,7 @@ class ProfileSession(
     }
 
     private fun restoreTabs() {
-        session.restore { u, pdf -> if (pdf) tabsCtl.openAsleep(u) else tabsCtl.openTab(u, select = false) }
+        session.restore { u, pdf, title -> tabsCtl.restoreSaved(u, title, pdf) }
         val front = session.savedIndex(model.tabs.size)
         restorePrivate()
         if (model.tabs.isNotEmpty()) tabsCtl.select(model.tabs[front.coerceAtMost(model.tabs.lastIndex)])
@@ -316,12 +316,13 @@ class ProfileSession(
                 prefs.edit { CloseCleaner.SESSION_KEYS.forEach { remove(it + suffix) }; remove("drive_sync_$id"); remove(PrefKeys.LINK_OFFER_DECLINED + id) }
                 context.deleteSharedPreferences("site_settings$suffix"); context.deleteSharedPreferences("shields$suffix")
                 newTabData?.forget(id)
-                CloseCleaner(prefs, profiles).forget(id)
+                CloseCleaner.forgetChoices(prefs, suffix)
                 forgetPrivate(id)
                 onRemoved(id)
                 forgetStored(id)
                 val gone = engine.deleteProfile(profiles.engineProfile(id))
                 accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings()
+                FaviconStore.shared?.forgetVisited() // after the profile is gone: the icons of its bookmarks and history are no longer kept
                 toast(when {
                     gone -> "Profile deleted"
                     !engine.supportsProfiles -> "Profile deleted. Cookies and site data are shared on this WebView and were not removed."
@@ -336,6 +337,7 @@ class ProfileSession(
         StyledDialog.show(context, theme.kit, "Clear data for ${p.name}?", "Bookmarks, history, saved pages, cookies and site data of this profile are deleted. The profile and its Google account stay.", positive = "Clear", danger = true) {
                 onDataWipe(profiles.engineProfile(id))
                 BrowserStore(context, profiles.suffix(id)).wipe()
+                FaviconStore.shared?.forgetVisited()
                 SavedPageStore(context, profiles.suffix(id)).wipe()
                 engine.clearProfileData(profiles.engineProfile(id))
                 accounts.forget(id)

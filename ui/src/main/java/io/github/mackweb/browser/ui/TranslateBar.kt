@@ -53,6 +53,8 @@ class TranslateBar(
         @Volatile var stopped = false
         var finished = false
         var original = false
+        /** Finished, with some of the text left untranslated. */
+        var partial = false
     }
 
     /** Tab id to its translation. */
@@ -86,6 +88,7 @@ class TranslateBar(
     }.also { buttons += it }
 
     private val label = TextView(context).apply { textSize = 13f; maxLines = 2; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, dp(4), 0) }
+    private val retry = button("Retry", "Translate the page again") { translateAgain() }
     private val original = button("Original", "Show the original text") { toggleOriginal() }
     private val options = button("Options", "Translation options") { showOptions() }
     private val close = button("✕", "Close translation") { model.current?.let { leave(it) } }
@@ -93,7 +96,7 @@ class TranslateBar(
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
         addView(label, LayoutParams(0, dp(44), 1f))
-        for (b in listOf(original, options, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        for (b in listOf(retry, original, options, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
     }
     val isVisible get() = view.isVisible
 
@@ -109,6 +112,7 @@ class TranslateBar(
         view.isVisible = job != null && !covered()
         if (job == null) return
         label.text = job.status; label.contentDescription = job.status
+        retry.isVisible = job.partial
         original.isVisible = job.run != null
         original.text = if (job.original) "Translation" else "Original"
         original.contentDescription = if (job.original) "Show the translation" else "Show the original text"
@@ -255,8 +259,9 @@ class TranslateBar(
             if (i == job.texts.size) {
                 job.finished = true
                 run.close() // frees the models; the translated text stays with the page
-                if (translated == 0) { drop(job); signals.toast("This page could not be translated") }
-                else status(job, "$pair · Translated on this device")
+                val end = translatedStatus(pair, translated, job.texts.size)
+                if (end == null) { drop(job); signals.toast("This page could not be translated") }
+                else { job.partial = translated < job.texts.size; status(job, end) }
                 return
             }
             run.translate(job.texts[i]) { result ->
@@ -274,6 +279,12 @@ class TranslateBar(
     }
 
     // ---- showing the original, options, leaving ----
+
+    /** Translates a partly translated page again, from the start, with a new engine. */
+    private fun translateAgain() {
+        val job = model.current?.let { jobs[it.id] }?.takeIf { it.partial } ?: return
+        restart(job, job.source, job.target)
+    }
 
     private fun toggleOriginal() {
         val tab = model.current ?: return
@@ -397,4 +408,11 @@ class TranslateBar(
             "say its language, Android's on-device text classifier guesses it. Machine translation makes mistakes. Not available in " +
             "private tabs."
     }
+}
+
+/** What the bar says once every block was tried; null when none was translated. "Partly" comes first: a narrow bar cuts the end off. */
+internal fun translatedStatus(pair: String, translated: Int, total: Int): String? = when {
+    translated <= 0 -> null
+    translated < total -> "Partly translated · $pair"
+    else -> "$pair · Translated on this device"
 }

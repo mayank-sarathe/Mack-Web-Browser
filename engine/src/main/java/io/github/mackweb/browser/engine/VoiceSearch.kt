@@ -1,8 +1,9 @@
 package io.github.mackweb.browser.engine
 
 /**
- * The two buttons of an empty, focused address bar (voice search and the QR scanner), and what spoken words open. The words
- * come from the device's speech screen: Mack receives only the text.
+ * The two buttons of a focused address bar not typed in (voice search and the QR scanner), and what spoken words open. The words
+ * come from the device's speech screen: Mack receives only the text. `textEmpty` below means nothing has been typed: a page's own
+ * address standing in the bar does not count.
  */
 object VoiceSearch {
     const val DEFAULT_ON = false

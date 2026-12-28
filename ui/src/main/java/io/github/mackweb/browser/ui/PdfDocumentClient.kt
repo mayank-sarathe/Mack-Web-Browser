@@ -14,19 +14,59 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The browser's side of one [PdfRenderService] instance. [open] and [render] block and must not run on the main thread.
+ * A process that dies is replaced by a new one, which is given the file again, as often as [PdfCrashLimit] allows.
  * [close] ends the process and closes the file, from any thread.
  */
 class PdfDocumentClient(context: Context) {
     private val app = context.applicationContext
-    private val connected = CountDownLatch(1)
-    @Volatile private var binder: IBinder? = null
     @Volatile private var closed = false
     private var file: ParcelFileDescriptor? = null
-    private var bound = false
+    /** The binding to the process in use; null before [open], after that process was given up and after [close]. */
+    private var link: Link? = null
+    private val limit = PdfCrashLimit()
 
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, service: IBinder?) { binder = service; connected.countDown() }
-        override fun onServiceDisconnected(name: ComponentName?) { binder = null }
+    /** One binding, to a process of its own. */
+    private class Link : ServiceConnection {
+        private val connected = CountDownLatch(1)
+        @Volatile private var binder: IBinder? = null
+        /** The process is gone. A restart of it by the system is not used: it would not have the file. */
+        @Volatile var lost = false
+        /** Set once this process holds the document. */
+        @Volatile var opened = false
+
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) { if (!lost) binder = service; connected.countDown() }
+        override fun onServiceDisconnected(name: ComponentName?) = lose()
+        override fun onBindingDied(name: ComponentName?) = lose()
+        override fun onNullBinding(name: ComponentName?) = lose()
+
+        fun lose() { lost = true; binder = null; connected.countDown() }
+
+        /** Waits for the process. Null when it did not come, or the waiting thread was told to stop. */
+        fun service(): IBinder? {
+            try { connected.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+            return binder
+        }
+    }
+
+    /** The live binding, or a new one. Null once closed, or when the system will not bind. */
+    @Synchronized private fun link(): Link? {
+        if (closed) return null
+        link?.let { if (!it.lost) return it else drop(it) }
+        val next = Link()
+        val bound = try {
+            app.bindIsolatedService(Intent(app, PdfRenderService::class.java), Context.BIND_AUTO_CREATE, "pdf${instances.incrementAndGet()}", { it.run() }, next)
+        } catch (_: Exception) { false }
+        if (!bound) { runCatching { app.unbindService(next) }; return null }
+        link = next
+        return next
+    }
+
+    /** Unbinding also stops the system from restarting a process that crashed. */
+    @Synchronized private fun drop(old: Link) {
+        if (link !== old) return
+        link = null
+        old.lose()
+        runCatching { app.unbindService(old) }
     }
 
     /** Page sizes in points, or empty when the file cannot be shown. Takes ownership of [pdf]. */
@@ -34,20 +74,42 @@ class PdfDocumentClient(context: Context) {
         synchronized(this) {
             if (closed) { pdf.close(); return emptyList() }
             file = pdf
-            bound = app.bindIsolatedService(Intent(app, PdfRenderService::class.java), Context.BIND_AUTO_CREATE, "pdf${instances.incrementAndGet()}", { it.run() }, connection)
         }
-        if (!bound || !connected.await(10, TimeUnit.SECONDS)) return emptyList()
-        return call(PdfRenderService.OPEN, { pdf.writeToParcel(it, 0) }) { reply ->
-            List(reply.readInt()) { reply.readInt() to reply.readInt() }
-        } ?: emptyList()
+        return load(link() ?: return emptyList())
     }
 
-    fun render(page: Int, width: Int): Bitmap? =
-        call(PdfRenderService.RENDER, { it.writeInt(page); it.writeInt(width) }) { it.readTypedObject(Bitmap.CREATOR) }
+    /** Gives [into]'s process the file and returns the page sizes, or empty when that failed. */
+    private fun load(into: Link): List<Pair<Int, Int>> {
+        val pdf = synchronized(this) { file } ?: return emptyList()
+        val service = into.service() ?: return emptyList()
+        // The parcel takes a copy of the descriptor, so the file can be given to the next process too.
+        val sizes = call(service, PdfRenderService.OPEN, { pdf.writeToParcel(it, 0) }) { reply ->
+            List(reply.readInt()) { reply.readInt() to reply.readInt() }
+        } ?: emptyList()
+        into.opened = sizes.isNotEmpty()
+        return sizes
+    }
+
+    /** Null when this page cannot be drawn. A process that died is replaced and the page tried again. */
+    fun render(page: Int, width: Int): Bitmap? {
+        while (!closed && limit.allows(page)) {
+            val current = link() ?: return null
+            val service = current.service()
+            if (Thread.currentThread().isInterrupted) return null // the view is gone
+            if (service != null && (current.opened || load(current).isNotEmpty())) {
+                val picture = call(service, PdfRenderService.RENDER, { it.writeInt(page); it.writeInt(width) }) { it.readTypedObject(Bitmap.CREATOR) }
+                if (picture != null) { limit.drew(); return picture }
+            }
+            if (service != null && service.isBinderAlive) return null // the process is well: asking again would not help
+            if (closed) return null
+            limit.died(page)
+            drop(current)
+        }
+        return null
+    }
 
     /** Null when the process is gone or the answer could not be read. */
-    private fun <T> call(code: Int, write: (Parcel) -> Unit, read: (Parcel) -> T): T? {
-        val service = binder ?: return null
+    private fun <T> call(service: IBinder, code: Int, write: (Parcel) -> Unit, read: (Parcel) -> T): T? {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
@@ -60,11 +122,21 @@ class PdfDocumentClient(context: Context) {
     @Synchronized fun close() {
         if (closed) return
         closed = true
-        binder = null
-        connected.countDown()
-        if (bound) runCatching { app.unbindService(connection) }
+        link?.let { drop(it) }
         runCatching { file?.close() }
     }
 
     private companion object { val instances = AtomicInteger() }
+}
+
+/**
+ * How often the renderer may die for one document. A PDF can crash it, and starting it again for the same page would then never
+ * end: a page that was there [perPage] times is left blank, and [inARow] deaths with no page drawn in between end the drawing.
+ */
+internal class PdfCrashLimit(private val perPage: Int = 2, private val inARow: Int = 3) {
+    private val pages = HashMap<Int, Int>()
+    private var row = 0
+    fun allows(page: Int) = row < inARow && (pages[page] ?: 0) < perPage
+    fun died(page: Int) { row++; pages[page] = (pages[page] ?: 0) + 1 }
+    fun drew() { row = 0 }
 }

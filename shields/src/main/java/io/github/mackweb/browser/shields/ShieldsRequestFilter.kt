@@ -1,6 +1,7 @@
 package io.github.mackweb.browser.shields
 
 import android.content.Context
+import io.github.mackweb.browser.engine.BackgroundCache
 import io.github.mackweb.browser.engine.CookieBanners
 import io.github.mackweb.browser.engine.Replacement
 import io.github.mackweb.browser.engine.RequestFilter
@@ -65,35 +66,42 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
     fun blockedCount(tabId: Int): Int = blocked[tabId]?.get() ?: 0
     fun strippedTotal(): Int = stripped.get()
 
-    /** JS that injects a `display:none` stylesheet of cosmetic rules for [url]; null when off or nothing to hide. Safe to run twice. */
-    fun cosmeticScript(url: String, private: Boolean = false): String? {
+    private val mainThread by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private val builder by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "mdx-cosmetic").apply { isDaemon = true } } }
+    /** The hiding scripts of the last few pages: the chrome asks again at every progress step. */
+    private val hiding = BackgroundCache<String, String>(8, "", { builder.execute(it) }, { mainThread.post(it) })
+
+    /**
+     * JS that injects a `display:none` stylesheet of cosmetic rules for [url]; null when off, nothing to hide, or not built yet. Safe
+     * to run twice. Call on the main thread; it never waits. Building takes long (and waits for the lists at start), so it happens on
+     * another thread: [onReady] then runs on the main thread, and asking again gives the script. [asker] is the tab, one [onReady] each.
+     */
+    fun cosmeticScript(url: String, private: Boolean, asker: Any, onReady: () -> Unit): String? {
         val eng = engine as? AdblockEngine ?: return null
         val host = hostOf(url) ?: return null
         val mode = sites.modeFor(host, private)
         if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return null
+        val cookies = sites.hidesCookieBanners(host, mode, private = private)
+        val page = url.substringBefore('#')
+        // The key holds all the script depends on, so a changed switch or a rebuilt engine never gets the old one.
+        return hiding.get("${eng.generation} $mode $cookies $page", asker, { buildCosmetic(eng, page, mode, cookies) }, onReady)?.ifEmpty { null }
+    }
+
+    private fun buildCosmetic(eng: AdblockEngine, url: String, mode: ShieldsMode, cookies: Boolean): String {
         val all = eng.cosmeticSelectors(url, mode)
         val css = CosmeticCss.build(all)
-        val cookies = sites.hidesCookieBanners(host, mode, private = private)
         val cookieSelectors = if (cookies) eng.cookieSelectors(url) else emptyList()
         val text = CosmeticCss.textScript(CosmeticCss.textRules(all + cookieSelectors)) ?: ""
         val cookie = if (cookies) cookieSheet(eng, url, cookieSelectors) else ""
         val ads = if (css.isEmpty()) "" else styleScript("mdx-cosmetic", css)
-        return (ads + cookie + text).ifEmpty { null }
+        return ads + cookie + text
     }
 
-    private var cookieSheetKey = ""
-    private var cookieSheetScript = ""
-
-    /** The cookie lists' own stylesheet. Kept for the last page, since the chrome asks again at every progress step. */
-    @Synchronized private fun cookieSheet(eng: AdblockEngine, url: String, selectors: List<String>): String {
-        val key = "${eng.generation} $url"
-        if (key != cookieSheetKey) {
-            val css = listOf(CosmeticCss.build(selectors, COOKIE_SELECTOR_CAP), CookieBanners.styleCss(eng.cookieStyleRules(url), CosmeticCss::usable))
-                .filter { it.isNotEmpty() }.joinToString("\n")
-            cookieSheetScript = if (css.isEmpty()) "" else styleScript("mdx-cookie", css)
-            cookieSheetKey = key
-        }
-        return cookieSheetScript
+    /** The cookie lists' own stylesheet. */
+    private fun cookieSheet(eng: AdblockEngine, url: String, selectors: List<String>): String {
+        val css = listOf(CosmeticCss.build(selectors, COOKIE_SELECTOR_CAP), CookieBanners.styleCss(eng.cookieStyleRules(url), CosmeticCss::usable))
+            .filter { it.isNotEmpty() }.joinToString("\n")
+        return if (css.isEmpty()) "" else styleScript("mdx-cookie", css)
     }
 
     private fun styleScript(id: String, css: String) =

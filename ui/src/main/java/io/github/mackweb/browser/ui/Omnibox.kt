@@ -1,5 +1,8 @@
 package io.github.mackweb.browser.ui
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -11,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.textclassifier.TextClassifier
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -18,8 +22,11 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.core.view.isVisible
+import io.github.mackweb.browser.engine.AddressPanel
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.OmniboxSuggestionProvider
+import io.github.mackweb.browser.engine.PageEntry
+import io.github.mackweb.browser.engine.RemoteSuggestions
 import io.github.mackweb.browser.engine.Suggestion
 import io.github.mackweb.browser.engine.SuggestionSource
 import io.github.mackweb.browser.engine.SearchEngine
@@ -37,6 +44,8 @@ class SearchSuggestionSource(private val search: SearchBook) : SuggestionSource 
 /** What the omnibox needs from the rest of the chrome. */
 interface OmniboxHost {
     val currentTab: EngineTab?
+    /** A Guest session is running. */
+    val guest: Boolean get() = false
     fun newTab(): EngineTab?
     fun openSearchSettings()
     fun showSitePanel()
@@ -54,9 +63,12 @@ interface OmniboxHost {
     /** The device has a camera for the QR scanner. */
     val canScan: Boolean get() = false
     fun scanQr() {}
+    /** The active profile's bookmarks and history, for the panel under a focused bar. */
+    fun bookmarkedPages(): List<PageEntry> = emptyList()
+    fun visitedPages(): List<PageEntry> = emptyList()
 }
 
-/** The address bar: text field, security icon, search-engine chip and picker, bookmark star, and the suggestion drop-down. */
+/** The address bar: text field, security icon, search-engine chip and picker, bookmark star, the panel of a focused bar and the suggestion drop-down. */
 @android.annotation.SuppressLint("AppCompatCustomView") // Mack does not use AppCompat
 class OmniboxController(
     private val context: Context, private val theme: ChromeTheme, private val search: SearchBook,
@@ -90,10 +102,12 @@ class OmniboxController(
     }.apply {
         setSingleLine(); background = null; hint = "Search or enter address"; textSize = 15f
         inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
-        imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        imeOptions = ADDRESS_IME_OPTIONS
         setSelectAllOnFocus(true)
         setOnEditorActionListener { _, action, event ->
-            if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { if (!activateSelected()) submit(); true } else false
+            // A keyboard's Enter arrives twice, down and up. Only the first acts: the second would reload, or open a link just revealed.
+            if (event != null && event.action != KeyEvent.ACTION_DOWN) return@setOnEditorActionListener true
+            if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { if (!activateSelected() && !panel.activate()) submit(); true } else false
         }
     }
     /** Phone split layout: the engine logo leads the pill while searching (tap to switch engines) and the hint names the engine. */
@@ -127,6 +141,21 @@ class OmniboxController(
     val star = toolButton(context, kit, R.drawable.ic_star_outline, "Bookmark this page") { host.toggleBookmark() }
     private val micButton = entryButton("Voice search") { val engine = chipEngine; setChip(null); dismissEdit(); host.startVoiceSearch(engine) }
     private val scanButton = entryButton("Scan a QR code") { dismissEdit(); host.scanQr() }
+    /** The current page, what was copied and the user's sites, while the focused bar has not been typed in. Placed in the page area by the chrome. */
+    val panel: AddressPanelView = AddressPanelView(context, theme, object : AddressPanelView.Actions {
+        override fun share(page: AddressPanel.CurrentPage) { closePanel(); sharePage(context, page.url, page.title) }
+        override fun copy(page: AddressPanel.CurrentPage) { clipboard().setPrimaryClip(ClipData.newPlainText("Link", page.url)); closePanel(); signals.toast("Link copied") }
+        override fun edit(page: AddressPanel.CurrentPage) = editAddress(page.url)
+        override fun open(site: AddressPanel.Site) = openFromPanel(site.url, site.url)
+        override fun copiedText(): String? = runCatching { clipboard().primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim() }.getOrNull()
+        /** An address opens and anything else is searched; never a `mack://` page. */
+        override fun openCopied(text: String) { io.github.mackweb.browser.engine.IncomingIntent.target(io.github.mackweb.browser.engine.IncomingIntent.Source.SEARCH.name, text, search.default, search.all())?.let { openFromPanel(text, it) } }
+        override fun dismiss() = closePanel()
+    })
+    /** The bar was focused by the browser and not by the user (an empty tab with a keyboard attached): the panel would cover the Start Page. */
+    private var quiet = false
+    /** The bar gained or lost the focus. */
+    var onEditingChanged: (Boolean) -> Unit = {}
     private var suggestPop: PopupWindow? = null
     private var suggestJob: Runnable? = null
     var userEditing = false
@@ -142,8 +171,8 @@ class OmniboxController(
         addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(6) })
         addView(omnibox, LayoutParams(0, dp(40), 1f))
         addView(engineButton, LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(4) })
-        addView(micButton, LayoutParams(dp(36), dp(36)))
-        addView(scanButton, LayoutParams(dp(36), dp(36)))
+        addView(micButton, LayoutParams(dp(48), dp(48)))
+        addView(scanButton, LayoutParams(dp(48), dp(48)))
         addView(star, LayoutParams(dp(36), dp(36)))
     }
 
@@ -153,9 +182,10 @@ class OmniboxController(
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
+                if (!settingText) { userEditing = true; quiet = false }
                 showEntryButtons()
                 if (settingText) return
-                userEditing = true; host.currentTab?.let { applyLeading(it) }
+                host.currentTab?.let { applyLeading(it) }; refreshPanel()
                 SearchEngines.chipTrigger(s?.toString().orEmpty(), search.all())?.let { e ->
                     settingText = true; s?.clear(); settingText = false; setChip(e); return
                 }
@@ -168,21 +198,29 @@ class OmniboxController(
                 code == KeyEvent.KEYCODE_DEL && chipEngine != null && omnibox.text.isNullOrEmpty() -> { setChip(null); true }
                 code == KeyEvent.KEYCODE_DPAD_DOWN && suggestPop?.isShowing == true -> { moveSelection(+1); true }
                 code == KeyEvent.KEYCODE_DPAD_UP && suggestPop?.isShowing == true -> { moveSelection(-1); true }
+                code == KeyEvent.KEYCODE_DPAD_DOWN && panel.showing -> { panel.move(+1); true }
+                code == KeyEvent.KEYCODE_DPAD_UP && panel.showing -> { panel.move(-1); true }
+                // Left and Right move the caret until something in the panel is highlighted, then they move along it.
+                code == KeyEvent.KEYCODE_DPAD_LEFT && panel.hasSelection -> { panel.move(-1); true }
+                code == KeyEvent.KEYCODE_DPAD_RIGHT && panel.hasSelection -> { panel.move(+1); true }
                 code == KeyEvent.KEYCODE_TAB && suggestPop?.isShowing == true && !ev.isShiftPressed -> { completeSelected(); true }
                 else -> false
             }
         }
         search.onChange = { refreshEngineUi() }
         omnibox.setOnFocusChangeListener { _, focused ->
-            if (!focused) { userEditing = false; suggestPop?.dismiss(); omnibox.setSelection(0) }
+            if (!focused) { userEditing = false; quiet = false; suggestPop?.dismiss(); omnibox.setSelection(0) }
             omniFocused = focused
             if (focused) io.github.mackweb.browser.engine.Preconnect.target(io.github.mackweb.browser.engine.Preconnect.Trigger.OMNIBOX_FOCUS, null, search.default.template)?.let { host.currentTab?.preconnect(it) }
             if (compactUnfocused && !(focused && userEditing)) host.currentTab?.let { showAddress(it) }
             // A tap selects the whole address, so typing replaces it. Posted: the tap that gave the focus places its caret after this.
             if (focused && !userEditing) omnibox.post { if (!userEditing) omnibox.selectAll() }
             refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
-            showEntryButtons()
+            showEntryButtons(); applyKeyboardLearning()
+            fitForEditing(); onEditingChanged(focused); refreshPanel()
         }
+        // A tap on a bar the browser focused by itself asks for the panel.
+        omnibox.setOnClickListener { if (quiet) { quiet = false; refreshPanel() } }
         restyle()
     }
 
@@ -194,11 +232,19 @@ class OmniboxController(
         tintToolButton(star, kit)
         micButton.setImageDrawable(Icons.get("mic", kit.ink)); scanButton.setImageDrawable(Icons.get("qr", kit.ink))
         applyBackground()
+        panel.restyle()
     }
 
     /** Phone chrome draws a full pill (24 dp corners); desktop keeps its style's own radius. */
     var pill = false
-        set(v) { if (field != v) { field = v; applyBackground() } }
+        set(v) { if (field != v) { field = v; applyBackground(); fitForEditing() } }
+
+    /** The focused pill is 48 dp high, so the mic and the QR button are full touch targets. */
+    private fun fitForEditing() {
+        val lp = omniWrap.layoutParams ?: return
+        val want = dp(if (omniFocused) 48 else if (pill) 44 else 40)
+        if (lp.height != want) { lp.height = want; omniWrap.requestLayout() }
+    }
 
     fun applyBackground() {
         val b = style.omniBackground(omniWrap, omniFocused, if (pill) 24f else null)
@@ -206,7 +252,9 @@ class OmniboxController(
         b.setProgress(host.currentTab?.progress ?: 0)
     }
 
-    fun focus() { omnibox.requestFocus() }
+    fun focus() { quiet = false; omnibox.requestFocus(); refreshPanel() }
+    /** Focus given by the browser itself: the caret and the keyboard's keys go to the bar, and the page stays in view. */
+    fun focusQuietly() { quiet = true; panel.hide(); omnibox.requestFocus() }
     fun blur() { omnibox.clearFocus() }
     val hasFocus get() = omnibox.hasFocus()
     /** Minimum width the address text needs: the budget never squeezes the field below this. */
@@ -231,17 +279,29 @@ class OmniboxController(
         star.isEnabled = !blank && !internal && !tab.isErrorPage; star.alpha = if (star.isEnabled) 1f else .35f
         if (force || !userEditing) { if (chipEngine != null) setChip(null); showAddress(tab); userEditing = false }
         if (chipEngine == null) defaultHint(tab).let { if (omnibox.hint?.toString() != it) omnibox.hint = it }
-        showEntryButtons()
+        showEntryButtons(); applyKeyboardLearning(tab); refreshPanel()
+    }
+
+    /** In a private tab or a Guest session nothing typed here leaves the device as a query or is learnt by the keyboard. */
+    private fun typingPrivately(tab: EngineTab? = host.currentTab) = !RemoteSuggestions.allowed(tab?.isPrivate == true, host.guest)
+
+    /** Asks the keyboard not to learn from what is typed while [typingPrivately]; an open keyboard is told at once. */
+    private fun applyKeyboardLearning(tab: EngineTab? = host.currentTab) {
+        val options = if (typingPrivately(tab)) ADDRESS_IME_OPTIONS or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else ADDRESS_IME_OPTIONS
+        if (omnibox.imeOptions == options) return
+        omnibox.imeOptions = options
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(omnibox)
     }
 
     private fun entryButton(description: String, onClick: () -> Unit) = ImageView(context).apply {
         contentDescription = description; background = pressFeedback(context); isFocusable = true; visibility = View.GONE
-        setPadding(dp(8), dp(8), dp(8), dp(8)); setOnClickListener { onClick() }
+        setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { onClick() }
     }
 
-    /** The mic and the QR scanner: only while the bar is focused and empty. No mic in a private tab. */
+    /** The mic and the QR scanner: only while the bar is focused and nothing has been typed. No mic in a private tab. */
     private fun showEntryButtons() {
-        val empty = omnibox.text.isNullOrEmpty()
+        // "Empty" means untyped: the page's own address, selected when the bar is tapped, does not count.
+        val empty = !userEditing || omnibox.text.isNullOrEmpty()
         micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, omniFocused, empty, host.currentTab?.isPrivate != false)
         scanButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.scanOffered(omniFocused, empty, host.canScan)
     }
@@ -335,6 +395,7 @@ class OmniboxController(
             kit.engineDrawable(e)?.let { d -> d.setBounds(0, 0, dp(18), dp(18)); engineChip.setCompoundDrawablesRelative(d, null, null, null) } ?: engineChip.setCompoundDrawablesRelative(null, null, null, null)
         } else omnibox.hint = defaultHint()
         engineChip.setOnClickListener { setChip(null) }
+        refreshPanel()
     }
 
     fun refreshEngineUi() {
@@ -375,10 +436,12 @@ class OmniboxController(
         suggestJob?.let { signals.ui.removeCallbacks(it) }
         val atKeyword = text.startsWith("@") && !text.contains(' ')
         if (chipEngine == null && text.length < 2 && !atKeyword || text.isBlank() || text.contains("://")) { suggestPop?.dismiss(); return }
+        val typedPrivately = typingPrivately() // of the tab it was typed in: another one may be in front when the job runs
         val job = Runnable {
             provider.prepare() // snapshots open tabs on the main thread
+            val remote = !typedPrivately && !typingPrivately()
             Thread {
-                val list = runCatching { provider.suggest(text.trim(), MAX_SUGGESTIONS) }.getOrDefault(emptyList())
+                val list = runCatching { provider.suggest(text.trim(), MAX_SUGGESTIONS, remoteAllowed = remote) }.getOrDefault(emptyList())
                 signals.ui.post { if (omnibox.hasFocus() && omnibox.text.toString() == text) showSuggestions(list) }
             }.start()
         }
@@ -423,8 +486,57 @@ class OmniboxController(
         settingText = true; omnibox.setText(t); omnibox.setSelection(t.length); settingText = false
     }
 
-    /** Esc: closes the drop-down first. Returns true when it was open. */
-    fun dismissIfShowing(): Boolean { val on = suggestPop?.isShowing == true; if (on) suggestPop?.dismiss(); return on }
+    /** Esc and Back: closes the drop-down, or the panel of a bar not typed in. Returns true when one was open. */
+    fun dismissIfShowing(): Boolean {
+        if (suggestPop?.isShowing == true) { suggestPop?.dismiss(); return true }
+        if (panel.showing) { closePanel(); return true }
+        return false
+    }
+
+    // ---- the panel of a focused bar that has not been typed in ----
+
+    private fun clipboard() = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    /** Shows, redraws or closes the panel of a focused bar, as things stand now. */
+    fun refreshPanel() {
+        val tab = host.currentTab
+        if (tab == null || quiet || !AddressPanel.shown(omniFocused, userEditing, omnibox.text.isNullOrEmpty(), chipEngine != null)) { panel.hide(); return }
+        val clip = clipDescription()
+        val content = AddressPanel.content(tab.url, tab.title, tab.isPrivate, clipOffer(clip), host::bookmarkedPages, host::visitedPages, clip?.timestamp ?: 0L)
+        panel.show(content, omniWrap, tab.favicon, typingPrivately(tab))
+    }
+
+    /** What kind of thing is on the clipboard. Asking this reads nothing from it, so Android shows no paste notice. */
+    private fun clipDescription(): ClipDescription? = runCatching { clipboard().primaryClipDescription }.getOrNull()
+
+    private fun clipOffer(d: ClipDescription?): AddressPanel.Clip? {
+        if (d == null) return null
+        val score = if (android.os.Build.VERSION.SDK_INT >= 31 && d.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE) d.getConfidenceScore(TextClassifier.TYPE_URL) else null
+        return AddressPanel.clip(d.hasMimeType("text/*"), d.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true, score)
+    }
+
+    /** Leaves the bar as it was found; the page is not touched. */
+    private fun closePanel() {
+        dismissEdit()
+        host.currentTab?.let { showAddress(it) }
+        // With a keyboard attached Android may hand the focus straight back to the bar.
+        if (omnibox.hasFocus()) { quiet = true; panel.hide() }
+    }
+
+    /** "Edit": the whole address in the bar, the caret at its end. */
+    private fun editAddress(url: String) {
+        userEditing = true
+        settingText = true; omnibox.setText(url); omnibox.setSelection(omnibox.length()); settingText = false
+        host.currentTab?.let { applyLeading(it) }; showEntryButtons(); refreshPanel()
+        (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(omnibox, 0)
+    }
+
+    private fun openFromPanel(typed: String, url: String) {
+        val tab = host.currentTab ?: host.newTab() ?: return
+        dismissEdit()
+        if (io.github.mackweb.browser.engine.HttpsOnly.isBareHost(typed, url)) tab.loadTypedHost(url) else tab.loadUrl(url)
+        tab.view.requestFocus()
+    }
 
     private fun showSuggestions(list: List<Suggestion>) {
         suggestPop?.dismiss()
@@ -451,5 +563,8 @@ class OmniboxController(
         pw.showAsDropDown(omniWrap, 0, dp(4))
     }
 
-    private companion object { const val MAX_SUGGESTIONS = 8 }
+    private companion object {
+        const val MAX_SUGGESTIONS = 8
+        const val ADDRESS_IME_OPTIONS = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    }
 }

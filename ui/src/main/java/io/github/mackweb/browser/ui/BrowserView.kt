@@ -83,7 +83,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackweb.browser.engine.DownloadState.RUNNING || it.state == io.github.mackweb.browser.engine.DownloadState.QUEUED } }
     init { mobileMenu.openDownloads = { c.dlFlyout.toggle() }; mobileMenu.openHelp = { menu.showHelp() } }
     private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } })
-    private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || customView != null }, mobile::onPageDrag)
+    private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || c.omnibox.panel.showing || customView != null }, mobile::onPageDrag)
 
     // ---- layout state, decided from live window geometry and input devices, never from a fixed width ----
     private var layout: LayoutState? = null
@@ -106,6 +106,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         overlays.reserveForGuide = { setGuideReserve(it) }
         overlays.blockBrowser = { blockForGuide(it) }
         overlays.peekShield = { markShield(it) }
+        overlays.pageCovered = { c.switcher.isVisible || c.omnibox.panel.showing || c.privateLock.coverShown || customView != null }
         c.privateLock.chromeRoot = { this }
         c.reader.covered = { customView != null || c.media.state.inPip }
         c.translate.covered = c.reader.covered
@@ -158,6 +159,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         body.addView(c.split.divider, FrameLayout.LayoutParams(dp(2), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL))
         body.addView(c.split.marker, FrameLayout.LayoutParams(0, dp(3), Gravity.TOP))
         body.addView(pullHint, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(28), Gravity.TOP))
+        body.addView(c.omnibox.panel.root, fill()) // the panel of a focused address bar: over the page, under everything opened over it
         body.addView(c.switcher.root, fill())
         body.addView(c.sidebar.root, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         overlays.views.forEach { (v, lp) -> body.addView(v, lp) }
@@ -328,8 +330,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     fun onStop() {
         c.playback.onStop()
         model.current?.onPause()
+        model.current?.keepStateForReclaim(); model.split?.keepStateForReclaim() // while the views are alive: Android may take their process later
         c.translate.dismiss()
         c.pageEntry.dismiss() // a QR code must not be left above the lock screen
+        c.omnibox.panel.hide() // nor copied text the panel was showing
         c.qrScanner.dismiss()
         c.deviceSync.onLeave()
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
@@ -366,6 +370,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         post { c.profileSession.autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN) }
         post { c.deviceSync.onOpen() }
         post { applyLayout(); syncBottomNavVisibility(); if (!hasHardwareKeyboard() && model.current?.url == UrlPolicy.BLANK && c.omnibox.hasFocus) c.omnibox.dismissEdit() }
+        (tabListener as? BrowserTabListener)?.wakeReclaimed() // a page Android took while Mack was away loads again now
         model.current?.takeUnless { c.privateLock.hidesPage(it) }?.onResume(); ui.removeCallbacks(ticker); ui.postDelayed(ticker, 1500) }
 
     /** Keeps the shield badge live while requests (not page loads) are blocked. */
@@ -542,7 +547,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val e = c.omnibox.omnibox
         mobile.resetBars()
         if (c.switcher.isVisible) c.switcher.hide()
-        e.requestFocus()
+        c.omnibox.focus()
         post { (context.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }
     }
     override fun toggleSwitcher() {
@@ -605,7 +610,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         // An empty tab that is not loading anything gets the address bar; otherwise the page gets the keyboard.
         // Without a physical keyboard focusing the bar would raise the soft keyboard (notably when the app comes back to the front): it opens only when the user taps the bar.
         if (overlays.guide.isOpen) c.omnibox.blur() // the guide keeps the keyboard until it closes
-        else if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id) && hasHardwareKeyboard()) c.omnibox.focus()
+        else if (tab.url == UrlPolicy.BLANK && tab.progress == 0 && !model.loadingRequested.contains(tab.id) && hasHardwareKeyboard()) c.omnibox.focusQuietly()
         else { c.omnibox.blur(); tab.view.requestFocus() }
         if (tab.url == UrlPolicy.BLANK) post { overlays.offerWhatsNew() } // unseen "New in this update" notes wait for a Start Page
         if (!tab.isPrivate) post { overlays.usageMoment() }
@@ -711,6 +716,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     // ---- responsive layout ----
 
+    /** Coming back from another app: what was copied there is offered by the panel of a bar that is still focused. */
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) { super.onWindowFocusChanged(hasWindowFocus); if (hasWindowFocus) c.omnibox.refreshPanel() }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { applyLayout() } }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); theme.onSystemUiModeChanged(); post { applyLayout() } }
 
@@ -792,7 +800,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
 
     private fun setPipChrome(visible: Boolean) {
-        if (!visible) { hidePipChrome(); return }
+        if (!visible) { c.omnibox.dismissEdit(); hidePipChrome(); return } // nor the address panel over a floating video
         pipChromeViews.forEach { v -> pipSaved.remove(v)?.let { v.visibility = it } }
         pipSaved.clear(); applyLayout(); refreshToolbar(true)
     }
@@ -855,6 +863,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** A touch or a click on a page: screen sharing asks only right after one. A press on the browser's own bars is not one. */
     private fun notePress(ev: MotionEvent) {
+        if (c.omnibox.panel.showing) return // the panel lies over the page: a press on it is not one on the page
         val at = IntArray(2)
         for (tab in listOfNotNull(model.current, model.split)) {
             val v = tab.view

@@ -16,6 +16,7 @@ import io.github.mackweb.browser.engine.GuideLaunch
 import io.github.mackweb.browser.engine.GuideSetting
 import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.SetupGuide
+import io.github.mackweb.browser.engine.UpdateCheck
 import io.github.mackweb.browser.engine.GuideToggle
 import io.github.mackweb.browser.engine.WhatsNew
 import io.github.mackweb.browser.engine.WhatsNewItems
@@ -242,6 +243,28 @@ class OverlayHost(
         val tab = current ?: return
         if (!launched || !host.isInFront() || !tourDone() || guide.isOpen || session.profiles.isGuest || tab.isPrivate) return
         UsageReporter.of(context).used(usageState())
+        updates.moment()
+    }
+
+    // ---- new versions ----
+    /** Set by the chrome: the tab list, the private lock or a full-screen video is in front of the page. */
+    var pageCovered: () -> Boolean = { false }
+    /** "Mack X is available" and its check. It only runs from [usageMoment], so it keeps to the same rules as the counts. */
+    val updates = UpdateNotice(context, signals.ui, ActionPill(context, theme, signals.ui) { topLayer }, ::updateScreen) { url ->
+        shell.hideTransients(); taskManager.close(); tabs.openTab(url)
+    }
+
+    private fun updateScreen(): UpdateCheck.Screen {
+        val tab = current
+        return UpdateCheck.Screen(
+            inFront = launched && host.isInFront(),
+            privateTab = tab == null || tab.isPrivate,
+            guest = session.profiles.isGuest,
+            setupPending = !tourDone() || guide.isOpen,
+            covered = pageCovered(),
+            // every dialog and menu takes the window's focus; the card and a screen share do not
+            otherOnTop = !topLayer.hasWindowFocus() || whatsNew.isOpen || usage.isOpen || sharingTab() != null,
+        )
     }
 
     private fun usageState() = io.github.mackweb.browser.engine.UsageState(
@@ -379,6 +402,13 @@ class OverlayHost(
             get() = usage.on
             set(v) { usage.on = v }
         override fun showUsageCounts() = usage.show()
+        override var updateCheck: Boolean
+            get() = updates.on
+            set(v) { updates.on = v }
+        override val updateAvailable: String? get() = updates.available
+        override fun updateStatus() = updates.status()
+        override fun checkForUpdate(done: (String) -> Unit) = updates.checkNow(done)
+        override fun openUpdate() = updates.open()
         override var sponsorBlock: Boolean
             get() = SponsorBlockController.of(context).enabled
             set(v) { SponsorBlockController.of(context).enabled = v }
@@ -499,10 +529,12 @@ class OverlayHost(
         }
         override fun confirmClearData() = shell.confirmClearData()
         override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
-        private val closeCleaner = CloseCleaner(prefs, session.profiles)
-        override var clearHistoryOnClose: Boolean get() = closeCleaner.choice().history; set(v) { closeCleaner.set(closeCleaner.choice().copy(history = v)) }
-        override var clearTabsOnClose: Boolean get() = closeCleaner.choice().tabs; set(v) { closeCleaner.set(closeCleaner.choice().copy(tabs = v)) }
-        override var clearCookiesOnClose: Boolean get() = closeCleaner.choice().cookies; set(v) { closeCleaner.set(closeCleaner.choice().copy(cookies = v)) }
+        // Not a [CloseCleaner] of its own: only the activity's one may be made.
+        private fun closeChoice() = CloseCleaner.choiceOf(prefs, session.profiles.suffix())
+        private fun setCloseChoice(c: io.github.mackweb.browser.engine.ClearOnClose.Choice) = CloseCleaner.setChoice(prefs, session.profiles.suffix(), c)
+        override var clearHistoryOnClose: Boolean get() = closeChoice().history; set(v) { setCloseChoice(closeChoice().copy(history = v)) }
+        override var clearTabsOnClose: Boolean get() = closeChoice().tabs; set(v) { setCloseChoice(closeChoice().copy(tabs = v)) }
+        override var clearCookiesOnClose: Boolean get() = closeChoice().cookies; set(v) { setCloseChoice(closeChoice().copy(cookies = v)) }
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
             layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.resetTabLayout() // top strip, expanded, 240 dp

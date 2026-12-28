@@ -14,24 +14,12 @@ class CloseCleaner(
 ) {
     private val generation = ++latest
 
-    fun choice(id: String = profiles.activeId) = profiles.suffix(id).let {
-        ClearOnClose.Choice(
-            prefs.getBoolean(PrefKeys.CLOSE_CLEARS_HISTORY + it, false), prefs.getBoolean(PrefKeys.CLOSE_CLEARS_TABS + it, false),
-            prefs.getBoolean(PrefKeys.CLOSE_CLEARS_COOKIES + it, false),
-        )
-    }
+    fun choice(id: String = profiles.activeId) = choiceOf(prefs, profiles.suffix(id))
 
-    fun set(c: ClearOnClose.Choice, id: String = profiles.activeId) {
-        val s = profiles.suffix(id)
-        prefs.edit().putBoolean(PrefKeys.CLOSE_CLEARS_HISTORY + s, c.history).putBoolean(PrefKeys.CLOSE_CLEARS_TABS + s, c.tabs)
-            .putBoolean(PrefKeys.CLOSE_CLEARS_COOKIES + s, c.cookies).apply()
-    }
+    fun set(c: ClearOnClose.Choice, id: String = profiles.activeId) = setChoice(prefs, profiles.suffix(id), c)
 
     /** The profile is being deleted. */
-    fun forget(id: String) {
-        val s = profiles.suffix(id)
-        prefs.edit().remove(PrefKeys.CLOSE_CLEARS_HISTORY + s).remove(PrefKeys.CLOSE_CLEARS_TABS + s).remove(PrefKeys.CLOSE_CLEARS_COOKIES + s).apply()
-    }
+    fun forget(id: String) = forgetChoices(prefs, profiles.suffix(id))
 
     /** Mack is about to restart itself and has promised the tabs: that start is not a close. */
     fun keepForRestart() { prefs.edit().putBoolean(PrefKeys.CLOSE_KEEP_ONCE, true).commit() } // commit: the process is killed next
@@ -62,7 +50,21 @@ class CloseCleaner(
 
     internal companion object {
         /** What [SessionStore] writes. */
-        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.PDF_TABS, PrefKeys.INDEX)
+        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.TITLES, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.PDF_TABS, PrefKeys.INDEX)
+        // The switches are read and written here, not only through an instance: making a second [CloseCleaner] would take the
+        // place of the activity's own one, which then clears nothing at close.
+        fun choiceOf(prefs: SharedPreferences, suffix: String) = ClearOnClose.Choice(
+            prefs.getBoolean(PrefKeys.CLOSE_CLEARS_HISTORY + suffix, false), prefs.getBoolean(PrefKeys.CLOSE_CLEARS_TABS + suffix, false),
+            prefs.getBoolean(PrefKeys.CLOSE_CLEARS_COOKIES + suffix, false),
+        )
+        fun setChoice(prefs: SharedPreferences, suffix: String, c: ClearOnClose.Choice) {
+            prefs.edit().putBoolean(PrefKeys.CLOSE_CLEARS_HISTORY + suffix, c.history).putBoolean(PrefKeys.CLOSE_CLEARS_TABS + suffix, c.tabs)
+                .putBoolean(PrefKeys.CLOSE_CLEARS_COOKIES + suffix, c.cookies).apply()
+        }
+        /** The switches of one profile go. */
+        fun forgetChoices(prefs: SharedPreferences, suffix: String) {
+            prefs.edit().remove(PrefKeys.CLOSE_CLEARS_HISTORY + suffix).remove(PrefKeys.CLOSE_CLEARS_TABS + suffix).remove(PrefKeys.CLOSE_CLEARS_COOKIES + suffix).apply()
+        }
         private val starts = ClearOnClose.Starts()
         private var latest = 0
     }

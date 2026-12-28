@@ -17,6 +17,8 @@ import io.github.mackweb.browser.engine.UrlPolicy
 /** What else has to happen when a tab appears, goes, or comes to the front. Implemented by the chrome. */
 interface TabHooks {
     fun created(tab: EngineTab) {}
+    /** A sleeping tab was given a new WebView: what [created] set on the old one is set again. */
+    fun woke(tab: EngineTab) = created(tab)
     fun closing(tab: EngineTab) {}
     /** Before every tab of a profile is torn down (profile switch): close overlays that point at tabs. */
     fun closingAll() {}
@@ -105,14 +107,18 @@ class TabController(
         return tab
     }
 
-    /** A saved normal tab that must not load until it is chosen (one that showed a PDF); null at the tab limit. */
-    fun openAsleep(url: String): EngineTab? {
+    /** A saved normal tab. A Mack page opens as it is; a web page waits asleep, so a start loads the tab in front and no other. */
+    fun restoreSaved(url: String, title: String, pdf: Boolean): EngineTab? =
+        if (InternalPage.isInternal(url)) openTab(url, select = false) else openAsleep(url, title, pdf)
+
+    /** A tab that does not load until it is chosen; null at the tab limit. */
+    private fun openAsleep(url: String, title: String, pdf: Boolean): EngineTab? {
         if (!io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) return null
         val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
         tab.view.visibility = View.GONE
         model.add(tab)
         hooks.created(tab)
-        tab.restoreAsleep(url, io.github.mackweb.browser.engine.DownloadNames.resolve(url, null, "application/pdf"))
+        tab.restoreAsleep(url, title.ifBlank { if (pdf) io.github.mackweb.browser.engine.DownloadNames.resolve(url, null, "application/pdf") else "" })
         return tab
     }
 
@@ -300,6 +306,7 @@ class TabController(
         tab.wake()
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
+        hooks.woke(tab)
         if (blank) tab.loadHomePage(home.html(tab.isPrivate && !profiles.isGuest))
     }
 

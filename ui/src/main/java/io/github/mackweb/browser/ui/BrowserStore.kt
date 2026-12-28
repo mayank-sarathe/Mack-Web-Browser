@@ -65,6 +65,9 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     fun history(): List<Entry> = history.toList()
     fun downloads(): List<Download> = downloads.toList()
 
+    /** The addresses whose site icons stay when visits are cleared: the bookmarks, and what history still holds. */
+    fun iconUrls(): List<String> = (bookmarks + history).map { it.url }
+
     fun isBookmarked(url: String) = bookmarks.any { it.url == url }
 
     /** The user changed bookmarks on this device (not a sync writing them): automatic sync listens here. */
@@ -149,7 +152,7 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     /** Drops everything this store holds (guest sessions). */
     fun wipe() { bookmarks.clear(); folders.clear(); folderTombs.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply() }
 
-    fun clearHistory() { history.clear(); saveHistory() }
+    fun clearHistory() { history.clear(); saveHistory(); historyCleared() }
 
     /** Drops the visits [gone] answers true for ("Forget this site"). */
     fun removeHistory(gone: (String) -> Boolean) { if (history.removeAll { gone(it.url) }) saveHistory() }
@@ -157,7 +160,9 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
     /** Removes the entries visited in the last hour; older and undated ones stay. */
     fun clearLastHour(now: Long = System.currentTimeMillis()): Int {
         val keep = io.github.mackweb.browser.engine.HistoryLogic.keepAfterClearHour(history, { it.time }, now)
-        val n = history.size - keep.size; history.clear(); history.addAll(keep); saveHistory(); return n
+        val n = history.size - keep.size; history.clear(); history.addAll(keep); saveHistory()
+        if (n > 0) historyCleared()
+        return n
     }
 
     private fun saveHistory() = save("history", history) { JSONObject().put("t", it.title).put("u", it.url).put("w", it.time) }
@@ -248,10 +253,13 @@ class BrowserStore(private val prefs: SharedPreferences, /** The profile's part 
         prefs.edit().putString(key, arr.toString()).apply()
     }
 
-    private companion object {
-        const val MAX_BOOKMARKS = BookmarkSync.MAX_BOOKMARKS
-        const val MAX_HISTORY = 500
-        const val MAX_DOWNLOADS = 50
-        val FINISHED = listOf("COMPLETED", "FAILED", "CANCELED")
+    companion object {
+        /** Runs after visits were cleared from any store: what else remembers visited sites goes too. Set by the composition root. */
+        var historyCleared: () -> Unit = {}
+
+        private const val MAX_BOOKMARKS = BookmarkSync.MAX_BOOKMARKS
+        private const val MAX_HISTORY = 500
+        private const val MAX_DOWNLOADS = 50
+        private val FINISHED = listOf("COMPLETED", "FAILED", "CANCELED")
     }
 }

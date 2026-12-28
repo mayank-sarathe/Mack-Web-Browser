@@ -43,10 +43,10 @@ class LifecycleReviewTest {
     }
 
     private class State(var sleeping: Boolean)
-    private fun tab(id: Int, url: String, state: State): EngineTab =
+    private fun tab(id: Int, url: String, state: State, title: String = "", muted: Boolean = false): EngineTab =
         Proxy.newProxyInstance(javaClass.classLoader, arrayOf(EngineTab::class.java)) { self, m, args ->
             when (m.name) {
-                "getId" -> id; "getUrl" -> url; "isSleeping" -> state.sleeping
+                "getId" -> id; "getUrl" -> url; "getTitle" -> title; "isMuted" -> muted; "isSleeping" -> state.sleeping
                 "hashCode" -> id; "equals" -> (args[0] === self); "toString" -> "tab$id"
                 else -> when (m.returnType) { java.lang.Boolean.TYPE -> false; Integer.TYPE -> 0; java.lang.Long.TYPE -> 0L; else -> null }
             }
@@ -61,7 +61,7 @@ class LifecycleReviewTest {
         prefs.map[PrefKeys.PDF_TABS] = "01"
         val states = ArrayList<State>()
         val asked = ArrayList<Boolean>()
-        store.restore { url, pdf -> asked += pdf; val s = State(pdf); states += s; tab(states.size, url, s).also { model.add(it) } }
+        store.restore { url, pdf, _ -> asked += pdf; val s = State(pdf); states += s; tab(states.size, url, s).also { model.add(it) } }
         assertEquals(listOf(false, true), asked)
         store.save()
         assertEquals("01", prefs.map[PrefKeys.PDF_TABS]) // closed again before it was looked at: still not loaded next time
@@ -70,8 +70,50 @@ class LifecycleReviewTest {
         assertEquals("00", prefs.map[PrefKeys.PDF_TABS])
     }
 
-    @Test fun aRestoredPdfTabIsOpenedAsleep() {
-        assertTrue("if (pdf) tabsCtl.openAsleep(u)" in read("ProfileSession"))
+    @Test fun tabsSavedAgainBeforeTheyWereOpenedKeepTitleAddressPinMuteAndGroup() {
+        val prefs = Prefs()
+        val profiles = ProfileRepository(FileProfileStorage(File(tmp.root, "profiles.json")), tmp.root, null) {}
+        fun session(model: TabsModel) = SessionStore(prefs, model, profiles)
+        val first = DefaultTabsModel()
+        val a = tab(1, "https://a.example/", State(false), "Pinned \"A\"", muted = true)
+        val b = tab(2, "https://b.example/", State(false), "Two\nlines")
+        val c = tab(3, "https://c.example/", State(false))
+        listOf(a, b, c).forEach { first.add(it) }
+        first.pin(a)
+        val group = first.groups.create(b.id, "Work").id
+        session(first).save()
+
+        // A start: each tab comes back asleep with what was saved of it, and is saved again without ever being opened.
+        fun restart(): Pair<DefaultTabsModel, List<String>> {
+            val model = DefaultTabsModel(); val store = session(model); val titles = ArrayList<String>()
+            var id = 0
+            store.restore { url, _, title ->
+                titles += title; val n = ++id
+                val state = State(true)
+                var mute = false
+                val t = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(EngineTab::class.java)) { self, m, args ->
+                    when (m.name) {
+                        "getId" -> n; "getUrl" -> url; "getTitle" -> title; "isSleeping" -> state.sleeping
+                        "setMuted" -> { mute = args[0] as Boolean; null }; "isMuted" -> mute
+                        "hashCode" -> n; "equals" -> (args[0] === self); "toString" -> "tab$n"
+                        else -> when (m.returnType) { java.lang.Boolean.TYPE -> false; Integer.TYPE -> 0; java.lang.Long.TYPE -> 0L; else -> null }
+                    }
+                } as EngineTab
+                t.also { model.add(it) }
+            }
+            store.save()
+            return model to titles
+        }
+        restart()
+        val (model, titles) = restart()
+        assertEquals(listOf("Pinned \"A\"", "Two lines", ""), titles)
+        assertEquals(listOf("https://a.example/", "https://b.example/", "https://c.example/"), model.tabs.map { it.url })
+        assertEquals(listOf(true, false, false), model.tabs.map { model.isPinned(it) })
+        assertEquals(listOf(true, false, false), model.tabs.map { it.isMuted })
+        assertEquals(group, model.groups.groupOf(model.tabs[1].id))
+    }
+
+    @Test fun aSavedPdfTabIsStillMarkedAsOne() {
         assertTrue("PrefKeys.PDF_TABS" in read("CloseCleaner"))
         assertTrue("t is PdfTab" in read("SessionStore"))
     }

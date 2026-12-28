@@ -131,6 +131,8 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         }
     /** The location pin belongs to map pages only; when this flips the toolbar budget is recomputed. */
     private var coordsVisible = false
+    /** The address bar has the focus: on the phone the pill's own buttons make room for the address, the mic and the QR button. */
+    private var editing = false
 
     /** Space kept free under the bar when it sits at the bottom (the MackDex dock). */
     var extraBottom = 0; private set
@@ -156,10 +158,13 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             Slot("shield", shieldWrap) { !touchChrome }, Slot("star", omnibox.star) { !touchChrome }, Slot("coords", coordButton) { coordsVisible && !touchChrome },
             Slot("downloads", downloadsButton) { !touchChrome }, // ahead of the sidebar button: visible in desktop chrome and kept on narrow windows
             Slot("sidebar", sidebarButton) { !touchChrome },
-            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { true },
+            // The split phone layout has Home in its bottom bar; Top and Bottom have no such bar, so this one stays there.
+            Slot("forward", forward) { !touchChrome }, Slot("home", homeButton) { !split },
             Slot("profile", profileSlot) { true },
         )
         bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ -> if (r - l != lastWidth) { lastWidth = r - l; bar.post { actions.relayout() } } }
+        bar.clipToPadding = false // the focused address pill is a little taller than the padded row
+        omnibox.onEditingChanged = { editing = it; showPillButtons() }
         restyle()
     }
 
@@ -219,7 +224,14 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         menu.isVisible = !split
         omnibox.engineLeading = true
         omnibox.compactUnfocused = touch
-        if (touch) { shieldWrap.isVisible = true; reload.isVisible = !hideIdleReload || loading; coordButton.isVisible = coordsVisible; omnibox.star.isVisible = false }
+        if (touch) { showPillButtons(); omnibox.star.isVisible = false }
+    }
+
+    private fun showPillButtons() {
+        if (!touchChrome) return
+        shieldWrap.isVisible = !editing
+        reload.isVisible = !editing && (!hideIdleReload || loading)
+        coordButton.isVisible = !editing && coordsVisible
     }
 
     /** Split layout order: pill, profile, then the mode switch in the top-right corner; the classic order otherwise. */
@@ -261,7 +273,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         forward.isEnabled = tab.canGoForward; forward.alpha = if (tab.canGoForward) 1f else .35f
         loading = tab.progress in 1..99
         reload.setImageResource(if (loading) R.drawable.ic_close else R.drawable.ic_refresh)
-        if (touchChrome) { val show = !hideIdleReload || loading; if (reload.isVisible != show) reload.isVisible = show }
+        if (touchChrome) { val show = !editing && (!hideIdleReload || loading); if (reload.isVisible != show) reload.isVisible = show }
         coordDot.isVisible = state.coordsVisible && state.coordsExact
         if (state.coordsVisible != coordsVisible) {
             coordsVisible = state.coordsVisible

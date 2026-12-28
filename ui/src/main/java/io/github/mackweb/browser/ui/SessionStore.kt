@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.InternalPage
 import io.github.mackweb.browser.engine.TabFlagsCodec
+import io.github.mackweb.browser.engine.TabTitlesCodec
 import io.github.mackweb.browser.engine.UrlPolicy
 
 /** Saves the open tabs (and their groups) per profile, and brings them back. A guest session leaves nothing behind. */
@@ -24,9 +25,9 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
 
     /**
      * [open] gets [pdf] true for a tab that showed a PDF. That one must come back without loading: loading it behind another tab would
-     * ask to download the file at every start, or save it again without asking.
+     * ask to download the file at every start, or save it again without asking. [title] is the one the tab had, empty if none was saved.
      */
-    fun restore(open: (url: String, pdf: Boolean) -> EngineTab?) {
+    fun restore(open: (url: String, pdf: Boolean, title: String) -> EngineTab?) {
         val urls = prefs.getString(sk(PrefKeys.SESSION), "").orEmpty().split("\n")
         val gs = prefs.getString(sk(PrefKeys.GROUPS), "").orEmpty().split("\n")
         model.groups.load(prefs.getString(sk(PrefKeys.TGROUPS), "[]"))
@@ -34,8 +35,9 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
         val pins = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.PINNED), null), urls.size)
         val mutes = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.MUTED), null), urls.size)
         val pdfs = TabFlagsCodec.decode(prefs.getString(sk(PrefKeys.PDF_TABS), null), urls.size)
+        val titles = TabTitlesCodec.decode(prefs.getString(sk(PrefKeys.TITLES), null), urls.size)
         urls.forEachIndexed { i, u ->
-            if (ok(u)) open(u, pdfs[i])?.let { t ->
+            if (ok(u)) open(u, pdfs[i], titles[i])?.let { t ->
                 if (pdfs[i]) asleepPdf += t.id
                 if (pins[i]) model.pin(t)
                 if (mutes[i]) t.setMuted(true)
@@ -70,6 +72,7 @@ class SessionStore(private val prefs: SharedPreferences, private val model: Tabs
         val tabs = model.tabs
         prefs.edit {
             putString(sk(PrefKeys.SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { ok(it) }.joinToString("\n"))
+            putString(sk(PrefKeys.TITLES), TabTitlesCodec.encode(tabs.filter { restorable(it) }.map { it.title }))
             putString(sk(PrefKeys.GROUPS), tabs.filter { restorable(it) }.joinToString("\n") { model.workspaces[it.id].orEmpty() })
             // Only groups with a saved tab: a group of private tabs alone would leave its name here in plain text.
             putString(sk(PrefKeys.TGROUPS), model.groups.toJson(only = tabs.filter { restorable(it) }.mapNotNull { model.groups.groupOf(it.id) }.toSet()))

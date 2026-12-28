@@ -38,6 +38,7 @@ class SiteForgetter(
         val gone = domain ?: run { signals.toast(SiteForget.FAILED); return }
         closeTabs(gone)
         session.store.removeHistory { SiteForget.coversUrl(gone, it) }
+        FaviconStore.shared?.forgetSite(gone)
         tabs.closed.of(profiles.activeId).removeIf { SiteForget.coversUrl(gone, it.url) }
         sites.forget { SiteForget.covers(gone, it) }
         shields.sites.forget { SiteForget.covers(gone, it) }

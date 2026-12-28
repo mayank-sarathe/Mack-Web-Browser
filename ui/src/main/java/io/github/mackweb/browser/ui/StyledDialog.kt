@@ -31,7 +31,7 @@ object StyledDialog {
     ): Dialog {
         val dialog = Dialog(context).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(24), kit.dp(22), kit.dp(24), kit.dp(16)); background = kit.popover() }
-        box.addView(kit.text(title, 20f, kit.ink, true))
+        box.addView(kit.text(title, 20f, kit.ink, true).apply { isAccessibilityHeading = true })
         if (message != null) box.addView(kit.text(message, 14f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, kit.dp(10), 0, 0) })
         val config = context.resources.configuration
         val short = config.screenHeightDp < 480 // a phone on its side: the whole card scrolls, or the keyboard would push the buttons off
@@ -106,7 +106,7 @@ object StyledDialog {
     fun choices(context: Context, kit: Kit, title: String, message: String? = null, content: View? = null, buttons: List<Btn>): Dialog {
         val dialog = Dialog(context).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(24), kit.dp(22), kit.dp(24), kit.dp(16)); background = kit.popover() }
-        box.addView(kit.text(title, 20f, kit.ink, true))
+        box.addView(kit.text(title, 20f, kit.ink, true).apply { isAccessibilityHeading = true })
         if (message != null) box.addView(kit.text(message, 14f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, kit.dp(10), 0, 0) })
         if (content != null) {
             // Tall content scrolls on its own so the buttons stay on screen above the dock.
@@ -139,7 +139,7 @@ object StyledDialog {
 
     /** A dialog button: 48 dp to touch, taller when its label needs two lines. */
     private fun button(kit: Kit, label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) =
-        kit.smallButton(label, primary, danger, onClick).apply { minHeight = kit.dp(48); minimumHeight = kit.dp(48); setPadding(kit.dp(14), kit.dp(6), kit.dp(14), kit.dp(6)) }
+        kit.smallButton(label, primary, danger, onClick).apply { minHeight = kit.dp(48); minimumHeight = kit.dp(48); setPadding(kit.dp(14), kit.dp(8), kit.dp(14), kit.dp(8)) }
 
     /** A rounded outlined single-line field in the same style as the file-name field. */
     fun field(context: Context, kit: Kit, hint: String, text: String = ""): android.widget.EditText = android.widget.EditText(context).apply {

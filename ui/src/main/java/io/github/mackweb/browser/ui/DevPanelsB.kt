@@ -68,7 +68,7 @@ class SourcesPanel(private val c: DevCtx, private val host: DevHost) : DevCtx.Pa
     private fun show() {
         val b = box ?: return; b.removeAllViews()
         val col = LinearLayout(c.context).apply { orientation = LinearLayout.VERTICAL }
-        val banner = LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), kit.dp(6), kit.dp(10), kit.dp(6)); setBackgroundColor(Color.parseColor("#1AF2B01E")) }
+        val banner = LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(12), kit.dp(6), kit.dp(10), kit.dp(6)); setBackgroundColor(Color.parseColor("#1AF2B01E")) }
         banner.addView(kit.text("Step debugging (breakpoints) requires USB/ADB Remote DevTools.", 11.5f, kit.ink), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         banner.addView(c.toggle({ if (host.remoteDebugging) "Remote: ON" else "Remote: OFF" }) { host.remoteDebugging = !host.remoteDebugging })
         col.addView(banner, c.full())
@@ -80,7 +80,7 @@ class SourcesPanel(private val c: DevCtx, private val host: DevHost) : DevCtx.Pa
             col.addView(c.scroll(l), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         } else {
             val ff = kit.searchField("Find in file") { find = it; val t2 = text; (b.tag as? TextView)?.text = highlight(t2) }
-            col.addView(c.bar(kit.smallButton("‹ Files") { selected = null; show() }, c.gap(6), kit.smallButton("{ } Pretty") { pretty = !pretty; tries = 0; fetch(sel) }, c.gap(6), ff.also { it.layoutParams = LinearLayout.LayoutParams(0, kit.dp(36), 1f) }, c.gap(6),
+            col.addView(c.bar(kit.smallButton("‹ Files") { selected = null; show() }, c.gap(6), kit.smallButton("{ } Pretty") { pretty = !pretty; tries = 0; fetch(sel) }, c.gap(6), ff.also { it.layoutParams = LinearLayout.LayoutParams(0, kit.dp(48), 1f) }, c.gap(6),
                 kit.smallButton("Copy") { c.copy("source", text) }), c.full())
             col.addView(kit.text(sel, 11f, kit.mute, false, 1).apply { setPadding(kit.dp(12), 0, kit.dp(12), kit.dp(4)) })
             val tv = c.mono(highlight(text), kit.ink, 11f).apply { setPadding(kit.dp(8), 0, kit.dp(8), kit.dp(8)); setTextIsSelectable(true); setHorizontallyScrolling(true) }
@@ -175,7 +175,7 @@ class MemoryPanel(private val c: DevCtx, private val host: DevHost) : DevCtx.Pan
         val b = body ?: return; b.removeAllViews()
         val (tabs, awake, thumbs) = host.tabCounts()
         b.addView(c.h("JavaScript heap (this page)"))
-        if (j != null && j.optLong("heapUsed") > 0) { b.addView(bar("Used of allocated", j.optLong("heapUsed"), j.optLong("heapTotal"))); b.addView(c.kv("Limit", mb(j.optLong("heapLimit")))) } else b.addView(kit.text("This WebView does not expose performance.memory for this page.", 12f, kit.faint).apply { setPadding(kit.dp(12), 0, 0, 0) })
+        if (j != null && j.optLong("heapUsed") > 0) { b.addView(bar("Used of allocated", j.optLong("heapUsed"), j.optLong("heapTotal"))); b.addView(c.kv("Limit", mb(j.optLong("heapLimit")))) } else b.addView(kit.text("This WebView does not expose performance.memory for this page.", 12f, kit.faint).apply { setPaddingRelative(kit.dp(12), 0, 0, 0) })
         b.addView(c.h("Document"))
         j?.let { b.addView(c.kv("DOM nodes", j.optInt("dom").toString())); b.addView(c.kv("Iframes", j.optInt("iframes").toString())); b.addView(c.kv("Scripts", j.optInt("scripts").toString())) }
         b.addView(c.h("Browser"))
@@ -200,10 +200,10 @@ class AppPanel(private val c: DevCtx) : DevCtx.Panel() {
     private fun kvRows(l: LinearLayout, a: JSONArray, kind: String) {
         if (a.length() == 0) l.addView(kit.empty("lock", "Nothing stored", "This page has no entries here."))
         for (i in 0 until a.length()) { val p = a.getJSONArray(i); val k = p.getString(0); val v = p.getString(1)
-            l.addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(10), c.rowPad, kit.dp(8), c.rowPad)
+            l.addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(10), c.rowPad, kit.dp(8), c.rowPad)
                 addView(c.mono(k, c.SYN_ATTR, 12f).apply { width = kit.dp(140) }); addView(c.mono(v, kit.ink, 12f).apply { maxLines = 3; setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(kit.smallButton("Edit") { edit(kind, k, v) }); addView(c.gap(4)); addView(kit.smallButton("✕", danger = true) { c.call(if (kind == "cookie") "cdel(${JSONObject.quote(k)})" else "sdel('$kind',${JSONObject.quote(k)})") { show() } }) }); l.addView(c.divider()) }
-        l.addView(kit.smallButton("+ Add entry") { edit(kind, "", "") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { setMargins(kit.dp(12), kit.dp(10), 0, kit.dp(10)) })
+                addView(kit.smallButton("Edit") { edit(kind, k, v) }); addView(c.gap(4)); addView(kit.smallButton("✕", danger = true) { c.call(if (kind == "cookie") "cdel(${JSONObject.quote(k)})" else "sdel('$kind',${JSONObject.quote(k)})") { show() } }.apply { contentDescription = "Delete" }) }); l.addView(c.divider()) }
+        l.addView(kit.smallButton("+ Add entry") { edit(kind, "", "") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(12); topMargin = kit.dp(10); bottomMargin = kit.dp(10) })
     }
 
     private fun edit(kind: String, k: String, v: String) {

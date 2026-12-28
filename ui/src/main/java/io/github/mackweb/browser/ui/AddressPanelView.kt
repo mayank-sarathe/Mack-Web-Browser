@@ -42,7 +42,7 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
         addView(column); isFocusable = false; clipToOutline = true; outlineProvider = ViewOutlineProvider.BACKGROUND; elevation = dp(8).toFloat()
     }
     private val scrim = View(context).apply {
-        setBackgroundColor(0x66000000); contentDescription = "Close"; setOnClickListener { actions.dismiss() }; isFocusable = false
+        setBackgroundColor(0x66000000); contentDescription = "Close"; setOnClickListener { actions.dismiss() }; isFocusable = false; announceAs()
     }
     val root = FrameLayout(context).apply {
         isVisible = false
@@ -133,7 +133,7 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
     }
 
     private fun pageRow(page: AddressPanel.CurrentPage, taps: MutableList<View>): View = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(4), 0, dp(4)); minimumHeight = dp(56)
+        gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(12), dp(4), 0, dp(4)); minimumHeight = dp(56)
         val icon = favicon?.let { bmp -> ImageView(context).apply { setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_CENTER } } ?: siteIcon(UrlPolicy.hostOf(page.url), 28)
         addView(icon, LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
         val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }

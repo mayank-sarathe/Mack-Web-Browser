@@ -19,7 +19,7 @@ class DeviceMode(private val context: Context, private var kit: Kit, private val
     private var dpr = 3f
     private var mobileUa = true
     private var rotated = false
-    val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+    val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(dp(8), dp(2), dp(8), dp(2)) }
 
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
     val effW get() = if (rotated) h else w

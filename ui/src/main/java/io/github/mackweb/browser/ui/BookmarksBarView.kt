@@ -55,8 +55,8 @@ class BookmarksBarView(
 
     init {
         row.addView(chipRow, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
-        row.addView(allButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(28)).apply { marginStart = dp(8) })
-        view.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp(36)))
+        row.addView(allButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginStart = dp(8) })
+        view.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
         view.addView(line, LayoutParams(LayoutParams.MATCH_PARENT, 1))
         view.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) view.post { refresh(true) } }
     }
@@ -68,7 +68,7 @@ class BookmarksBarView(
             text = "All Bookmarks"; textSize = 12.5f; setTextColor(kit.ink); gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
             contentDescription = "All Bookmarks"; isClickable = true; isFocusable = true
             setCompoundDrawablesRelativeWithIntrinsicBounds(Icons.get("star", kit.mute).also { it.setBounds(0, 0, dp(16), dp(16)) }, null, null, null); compoundDrawablePadding = dp(6)
-            background = kit.ripple(null, dp(8)); setOnClickListener { actions.allBookmarks() }
+            insetBackground(kit.ripple(null, dp(8)), dp(10)); setOnClickListener { actions.allBookmarks() }; announceAs()
         }
     }
 
@@ -91,8 +91,8 @@ class BookmarksBarView(
         val chevron = chevron(list, 0)
         chevron.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val n = BookmarksBarBudget.visibleCount(widths, avail, chevron.measuredWidth, gap)
-        for (i in 0 until n) chipRow.addView(chips[i], LayoutParams(LayoutParams.WRAP_CONTENT, dp(28)).apply { if (i > 0) marginStart = gap })
-        if (n < list.size) chipRow.addView(chevron(list, n), LayoutParams(LayoutParams.WRAP_CONTENT, dp(28)).apply { if (n > 0) marginStart = gap })
+        for (i in 0 until n) chipRow.addView(chips[i], LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { if (i > 0) marginStart = gap })
+        if (n < list.size) chipRow.addView(chevron(list, n), LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { if (n > 0) marginStart = gap })
     }
 
     /** Number of chips shown right now and how many overflowed, for the layout readout and tests on the device. */
@@ -110,19 +110,19 @@ class BookmarksBarView(
         chipFrame(f, kit.icon("folder", kit.mute, 16), f.name, "Folder ${f.name}", f.name, { folderPopover(it, f.id) }, { folderMenu(it, f) })
 
     private fun chipFrame(item: Any, lead: View, label: String, description: String, tip: String, click: (View) -> Unit, menu: (View) -> Unit) = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, dp(10), 0); tag = item
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(8), 0, dp(10), 0); tag = item
         addView(lead, LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
         addView(TextView(context).apply { text = label; textSize = 12.5f; setTextColor(kit.ink); setSingleLine(); ellipsize = TextUtils.TruncateAt.END; maxWidth = dp(150) })
         contentDescription = description; tooltipText = tip
-        background = kit.ripple(null, dp(8)); isClickable = true; isFocusable = true
-        setOnClickListener { click(it) }
+        insetBackground(kit.ripple(null, dp(8)), dp(10)); isClickable = true; isFocusable = true
+        setOnClickListener { click(it) }; announceAs()
         setOnLongClickListener { menu(it); true }
         setOnContextClickListener { menu(it); true }
         // Hover on a mouse or trackpad: a soft accent fill, like the other toolbar buttons.
         setOnHoverListener { v, ev ->
             when (ev.actionMasked) {
-                MotionEvent.ACTION_HOVER_ENTER -> v.background = kit.ripple(kit.shape(kit.accentSoft, dp(8)), dp(8))
-                MotionEvent.ACTION_HOVER_EXIT -> v.background = kit.ripple(null, dp(8))
+                MotionEvent.ACTION_HOVER_ENTER -> v.insetBackground(kit.ripple(kit.shape(kit.accentSoft, dp(8)), dp(8)), dp(10))
+                MotionEvent.ACTION_HOVER_EXIT -> v.insetBackground(kit.ripple(null, dp(8)), dp(10))
             }
             false
         }
@@ -134,8 +134,8 @@ class BookmarksBarView(
 
     private fun chevron(all: List<Any>, from: Int): View = TextView(context).apply {
         text = "\u00BB"; textSize = 16f; setTextColor(kit.ink); gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), dp(2)); tag = OVERFLOW
-        contentDescription = "More bookmarks"; tooltipText = "More bookmarks"; isClickable = true; isFocusable = true; background = kit.ripple(null, dp(8))
-        setOnClickListener { popover(it, all.drop(from)) }
+        contentDescription = "More bookmarks"; tooltipText = "More bookmarks"; isClickable = true; isFocusable = true; insetBackground(kit.ripple(null, dp(8)), dp(10)); minWidth = dp(48)
+        setOnClickListener { popover(it, all.drop(from)) }; announceAs()
     }
 
     /** What is inside one folder, under [anchor]; a folder inside it replaces the list, with a way back up. */
@@ -177,7 +177,7 @@ class BookmarksBarView(
         col.measure(View.MeasureSpec.makeMeasureSpec(dp(320), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         if (col.measuredHeight + dp(12) < maxH) pw.height = ViewGroup.LayoutParams.WRAP_CONTENT
         popup = pw
-        pw.showAsDropDown(anchor, -(dp(320) - anchor.width).coerceAtLeast(0), dp(4))
+        pw.showAsDropDown(anchor, 0, dp(4), Gravity.END) // the end of the list under the end of the chip, in both directions
     }
 
     private fun chipMenu(anchor: View, e: BrowserStore.Entry) {

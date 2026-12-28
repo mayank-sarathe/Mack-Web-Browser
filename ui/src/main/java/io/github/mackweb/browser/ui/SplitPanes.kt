@@ -17,6 +17,7 @@ class PagesLayout(context: Context) : FrameLayout(context) {
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean { if (ev.actionMasked == MotionEvent.ACTION_DOWN) onPaneTouch?.invoke(ev.x); return false }
 }
 
+@android.annotation.SuppressLint("RtlHardcoded") // the panes are placed by leftMargin, which START would ignore right to left
 /** Two pages side by side: positions the tab views, draws the draggable divider and the marker over the active pane. */
 class SplitPanes(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, val pages: PagesLayout,
@@ -81,12 +82,13 @@ class SplitPanes(
             val live = locked && lockedButLive(t)
             val underneath = (t === sharingTab() || live) && t !== model.current && t !== split
             v.translationZ = if (underneath) -1f else 0f
+            v.importantForAccessibility = if (underneath) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO // the page under the one in front is not read
             when {
                 locked && !live -> v.visibility = View.GONE
                 t === model.current || t === split -> {
                     val right = if (t === model.current) model.currentOnRight else !model.currentOnRight
-                    if (split == null) { lp.width = FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.START }
-                    else { lp.width = if (right) rightW else leftW; lp.gravity = Gravity.START; lp.leftMargin = if (right) leftW + grip else 0 }
+                    if (split == null) { lp.width = FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.LEFT }
+                    else { lp.width = if (right) rightW else leftW; lp.gravity = Gravity.LEFT; lp.leftMargin = if (right) leftW + grip else 0 }
                     v.visibility = View.VISIBLE
                 }
                 underneath -> { lp.width = FrameLayout.LayoutParams.MATCH_PARENT; v.visibility = View.VISIBLE }
@@ -98,9 +100,9 @@ class SplitPanes(
         marker.isVisible = split != null
         if (split != null) {
             val dlp = divider.layoutParams as FrameLayout.LayoutParams
-            dlp.width = grip; dlp.gravity = Gravity.START; dlp.leftMargin = leftW; divider.layoutParams = dlp
+            dlp.width = grip; dlp.gravity = Gravity.LEFT; dlp.leftMargin = leftW; divider.layoutParams = dlp
             val mlp = marker.layoutParams as FrameLayout.LayoutParams
-            mlp.width = (if (model.currentOnRight) rightW else leftW) - dp(24); mlp.height = dp(2); mlp.gravity = Gravity.TOP or Gravity.START
+            mlp.width = (if (model.currentOnRight) rightW else leftW) - dp(24); mlp.height = dp(2); mlp.gravity = Gravity.TOP or Gravity.LEFT
             mlp.leftMargin = (if (model.currentOnRight) leftW + grip else 0) + dp(12); mlp.topMargin = dp(1)
             marker.background = GradientDrawable().apply { cornerRadius = dp(1).toFloat(); setColor(theme.style.accent) }
             marker.layoutParams = mlp

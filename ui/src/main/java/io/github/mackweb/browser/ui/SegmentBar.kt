@@ -19,6 +19,7 @@ class SegmentBar(context: Context, private val track: Int, private val fill: Int
         val w = width.toFloat(); val h = height.toFloat(); if (w <= 0 || total <= 0) return
         val gap = resources.displayMetrics.density.coerceAtLeast(1f)
         val rad = h / 2
+        if (layoutDirection == LAYOUT_DIRECTION_RTL) c.scale(-1f, 1f, w / 2, 0f) // fills from the start edge
         for (s in segs) {
             val x0 = w * s.start / total; val x1 = w * s.end / total
             val a = x0 + (if (s.start > 0) gap / 2 else 0f); val b = x1 - (if (s.end < total) gap / 2 else 0f)

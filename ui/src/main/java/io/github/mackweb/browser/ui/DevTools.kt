@@ -101,7 +101,7 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
         if (dock != Dock.MAX && dock == Dock.BOTTOM) root.addView(grip)
         if (dock == Dock.RIGHT) root.addView(grip)
         // header
-        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(kit.surfaceCanvas); setPadding(kit.dp(6), kit.dp(2), kit.dp(4), kit.dp(2)) }
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(kit.surfaceCanvas); setPaddingRelative(kit.dp(6), kit.dp(2), kit.dp(4), kit.dp(2)) }
         head.addView(iconBtn("pick", "Select element (Ctrl+Shift+C)") { startPicker() })
         head.addView(iconBtn("device", "Device mode (Ctrl+Shift+M)") { host.toggleDeviceMode() })
         val tabs = LinearLayout(context)
@@ -110,6 +110,7 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
             tabs.addView(kit.text(t.label, 13f, if (on) kit.accent else kit.mute, on).apply {
                 setPadding(kit.dp(11), kit.dp(9), kit.dp(11), kit.dp(9)); background = kit.ripple(if (on) kit.shape(kit.accentSoft, kit.dp(8)) else null, kit.dp(8))
                 setOnClickListener { showSettings = false; current = t; render(); ctx.tab?.let { ctx.install(it) } }
+                gravity = Gravity.CENTER; minHeight = kit.dp(48); minWidth = kit.dp(48); announceAs(selected = { on })
             })
         }
         head.addView(ctx.hscroll(tabs), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -128,8 +129,8 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
     }
 
     private fun iconBtn(icon: String, desc: String, click: () -> Unit) = kit.icon(icon, kit.mute, 18).apply {
-        setPadding(kit.dp(9), kit.dp(9), kit.dp(9), kit.dp(9)); background = kit.ripple(null, kit.dp(18)); contentDescription = desc; setOnClickListener { click() }
-        layoutParams = LinearLayout.LayoutParams(kit.dp(38), kit.dp(38))
+        setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(18)); contentDescription = desc; setOnClickListener { click() }; announceAs()
+        layoutParams = LinearLayout.LayoutParams(kit.dp(48), kit.dp(48))
     }
 
     /** Drag handle: top edge when docked at the bottom, left edge when docked on the right. */
@@ -144,7 +145,8 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
                     MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); return true }
                     MotionEvent.ACTION_MOVE -> {
                         val loc = IntArray(2); parent.getLocationOnScreen(loc)
-                        frac = if (vertical) 1f - (e.rawX - loc[0]) / parent.width else 1f - (e.rawY - loc[1]) / parent.height
+                        val fromEnd = if (parent.layoutDirection == View.LAYOUT_DIRECTION_RTL) (e.rawX - loc[0]) / parent.width else 1f - (e.rawX - loc[0]) / parent.width
+                        frac = if (vertical) fromEnd else 1f - (e.rawY - loc[1]) / parent.height
                         frac = frac.coerceIn(.2f, .8f); layoutDock(); return true
                     }
                 }

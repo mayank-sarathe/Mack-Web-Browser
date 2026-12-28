@@ -70,17 +70,17 @@ class MeetingsPanel(private val env: PanelEnv) : SidebarPanel {
         val input = EditText(context).apply { hint = "Paste a meeting link"; setSingleLine(); textSize = 14f; inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
             setTextColor(kit.ink); setHintTextColor(kit.faint)
             background = kit.shape(kit.surfacePill, kit.radius); setPadding(dp(12), 0, dp(12), 0); imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI }
-        join.addView(input, LayoutParams(LayoutParams.MATCH_PARENT, dp(42)))
+        join.addView(input, LayoutParams(LayoutParams.MATCH_PARENT, dp(48)))
         val go = { val u = UrlPolicy.resolveInput(input.text.toString())
             if (UrlPolicy.isNavigable(u) && u != UrlPolicy.BLANK) { openTab(u); env.sidebar().hide() } else toast("Not a valid link") }
-        join.addView(kit.smallButton("Join", primary = true) { go() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(8) })
+        join.addView(kit.smallButton("Join", primary = true) { go() }, LayoutParams(LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         val helper = MackDexPresence.isMackDexTrusted(context)
         join.addView(kit.text(if (helper) "Screen sharing is ready through MackDex. Pages always ask first." else "Screen sharing needs MackDex installed and trusted.", 12f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
         panelBody.addView(join, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
         panelBody.addView(kit.section("Open a service"))
         val services = listOf("Google Meet" to "https://meet.google.com/", "Microsoft Teams" to "https://teams.microsoft.com/", "Zoom" to "https://zoom.us/join",
             "Webex" to "https://www.webex.com/", "Jitsi Meet" to "https://meet.jit.si/", "Zoho Meeting" to "https://meeting.zoho.in/")
-        k.listCard(panelBody, services) { (n, u) -> kit.row(BrandIcons.meeting(context, n)?.let { d -> android.widget.ImageView(context).apply { setImageDrawable(d); layoutParams = LayoutParams(dp(30), dp(30)) } } ?: kit.letterBadge(n, 30), n, hostOf(u), k.iconButton("external", "Open $n", 32) { openTab(u); env.sidebar().hide() }) { openTab(u); env.sidebar().hide() } }
+        k.listCard(panelBody, services) { (n, u) -> kit.row(BrandIcons.meeting(context, n)?.let { d -> android.widget.ImageView(context).apply { setImageDrawable(d); layoutParams = LayoutParams(dp(30), dp(30)) } } ?: kit.letterBadge(n, 30), n, hostOf(u), k.iconButton("external", "Open $n") { openTab(u); env.sidebar().hide() }) { openTab(u); env.sidebar().hide() } }
     }
 }
 
@@ -106,10 +106,10 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
         val subfolders = if (query.isEmpty()) BookmarkFolders.children(folders, folder) else emptyList()
         val list = if (query.isEmpty()) store.bookmarksIn(folder) else all.filter { k.matches(query, it.title, it.url) }
         val count = if (query.isEmpty()) all.size else list.size
-        body.addView(kit.text("$count ${if (count == 1) "bookmark" else "bookmarks"}", 12f, kit.mute).apply { setPadding(dp(4), dp(4), 0, dp(6)) })
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(dp(4), 0, 0, dp(8)) }
-        bar.addView(kit.smallButton("New folder") { BookmarkDialogs.newFolder(context, kit, store, folder, env.toast) { changed() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
-        bar.addView(kit.smallButton("Import") { importBookmarks() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
+        body.addView(kit.text("$count ${if (count == 1) "bookmark" else "bookmarks"}", 12f, kit.mute).apply { setPaddingRelative(dp(4), dp(4), 0, dp(6)) })
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPaddingRelative(dp(4), 0, 0, dp(8)) }
+        bar.addView(kit.smallButton("New folder") { BookmarkDialogs.newFolder(context, kit, store, folder, env.toast) { changed() } }, LayoutParams(LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
+        bar.addView(kit.smallButton("Import") { importBookmarks() }, LayoutParams(LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Export") { exportBookmarks() })
         body.addView(bar)
         if (folder.isNotEmpty() && query.isEmpty()) body.addView(breadcrumb(folders))
@@ -124,7 +124,7 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
         }
         val rows: List<Any> = subfolders + list
         k.listCard(body, rows.take(limit)) { item -> if (item is BookmarkFolder) folderRow(item) else bookmarkRow(item as BrowserStore.Entry, folders, query.isNotEmpty()) }
-        if (rows.size > limit) body.addView(kit.smallButton("Show more (${rows.size - limit})") { limit += PAGE; env.sidebar().renderBody() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(8) })
+        if (rows.size > limit) body.addView(kit.smallButton("Show more (${rows.size - limit})") { limit += PAGE; env.sidebar().renderBody() }, LayoutParams(LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
     }
 
     private fun changed() { env.sidebar().renderBody(); env.refreshToolbar() }
@@ -134,7 +134,7 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
     private fun breadcrumb(folders: List<BookmarkFolder>): View {
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         fun crumb(label: String, id: String, here: Boolean) = row.addView(kit.text(label, 13f, if (here) kit.ink else kit.accent, here).apply {
-            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(40); setPadding(dp(6), 0, dp(6), 0)
+            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48); minWidth = dp(48); setPadding(dp(6), 0, dp(6), 0)
             if (!here) { background = kit.ripple(null, dp(8)); isClickable = true; isFocusable = true; setOnClickListener { open(id) } }
         })
         crumb("Bookmarks", "", false)
@@ -283,7 +283,7 @@ class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<Clo
     }
 
     private fun clearBar(count: Int, query: String, below: Boolean): View {
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(if (below) 16 else 4), 0, dp(8)) }
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(4), dp(if (below) 16 else 4), 0, dp(8)) }
         bar.addView(kit.text("$count ${if (count == 1) "page" else "pages"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(kit.smallButton("Clear last hour") { confirmClearHour() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Clear all", danger = true) {
@@ -327,9 +327,9 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         }
         var active = false
         views.clear(); segBars.clear(); chips.clear(); lastSig = signature(downloads.rows())
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(4), dp(4), 0, dp(8)) }
         bar.addView(kit.text("${list.size} ${if (list.size == 1) "download" else "downloads"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(kit.smallButton("Clear finished") { confirmClear(all = false) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
+        bar.addView(kit.smallButton("Clear finished") { confirmClear(all = false) }, LayoutParams(LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Clear all", danger = true) { confirmClear(all = true) })
         body.addView(bar)
         val card = kit.card()
@@ -384,7 +384,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
     /** One downloads row: name, size and speed in tabular numerals, a progress bar, and the buttons that fit the state. Returns true while it is moving. */
     private fun row(into: LinearLayout, r: DownloadController.Row): Boolean {
         val d = r.d; val st = r.state; val http = d.kind == "http"
-        val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(10), dp(8)) }
+        val row = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPaddingRelative(dp(12), dp(10), dp(10), dp(8)) }
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(kit.icon("download", if (st == DownloadState.FAILED) kit.danger else kit.accent, 22), LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -410,13 +410,13 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         views[d.id] = statusView to bar
         val actions = LinearLayout(context).apply { gravity = Gravity.END; setPadding(0, dp(8), 0, 0) }
         fun add(label: String, primary: Boolean = false, danger: Boolean = false, run: () -> Unit) =
-            actions.addView(kit.smallButton(label, primary = primary, danger = danger) { run(); env.sidebar().renderBody() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(8) })
+            actions.addView(kit.smallButton(label, primary = primary, danger = danger) { run(); env.sidebar().renderBody() }, LayoutParams(LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
         when (st) {
             DownloadState.COMPLETED -> { add("Open", primary = true) { downloads.open(d.id) }; add("Share") { downloads.share(d.id) }
                 // Delete on a finished download also removes the saved file from the device, so it asks first.
                 actions.addView(kit.smallButton("Delete", danger = true) {
                     StyledDialog.show(context, kit, "Delete this download?", "\"${d.name}\" will be removed from the list and the saved file will be deleted from your device.", positive = "Delete", danger = true) { downloads.delete(d.id); env.sidebar().renderBody() }
-                }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(8) }) }
+                }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) }) }
             DownloadState.QUEUED, DownloadState.RUNNING -> { if (http) add("Pause", primary = true) { downloads.pause(d.id) }; add("Cancel", danger = true) { downloads.cancel(d.id) } }
             DownloadState.PAUSED -> { add("Resume", primary = true) { downloads.resume(d.id) }; add("Cancel", danger = true) { downloads.cancel(d.id) } }
             DownloadState.FAILED, DownloadState.CANCELED -> { if (r.linkExpired) add("Refresh link", primary = true) { askNewLink(d.id) }; if (http) add("Retry", primary = r.linkExpired.not()) { downloads.retry(d.id) }; add("Delete", danger = true) { downloads.delete(d.id) } }
@@ -435,7 +435,7 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
     private fun dp(v: Int) = k.dp(v)
 
     override fun render(body: LinearLayout, query: String) {
-        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(4), dp(4), 0, dp(8)) }
         head.addView(kit.text("Userscripts run inside the pages they match.", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (scripts.all().any { it.sourceUrl.isNotEmpty() }) head.addView(kit.smallButton("Check for updates") { installer.checkUpdates { env.sidebar().renderBody() } }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         head.addView(kit.smallButton("Add script", primary = true) { showAdd() })
@@ -444,7 +444,7 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
         if (list.isEmpty()) { k.emptyState(body, "code", if (query.isEmpty()) "No scripts yet" else "No matches", if (query.isEmpty()) "Add a userscript to change how a site looks or behaves. Chrome extensions are not supported." else "No script matches that search."); return }
         k.listCard(body, list) { sc ->
             val sw = Switch(context).apply { isChecked = sc.enabled; setOnCheckedChangeListener { _, on -> scripts.setEnabled(sc.id, on) } }
-            val del = k.iconButton("trash", "Delete ${sc.name}", 32, kit.danger) { scripts.remove(sc.id); env.sidebar().renderBody() }
+            val del = k.iconButton("trash", "Delete ${sc.name}", 48, kit.danger) { scripts.remove(sc.id); env.sidebar().renderBody() }
             val right = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(sw); addView(del) }
             val urls = if (sc.invalidPatterns.isEmpty()) (sc.matches + sc.includes).joinToString(", ") else "Invalid pattern, never matches: " + sc.invalidPatterns.joinToString(", ")
             LinearLayout(context).apply {

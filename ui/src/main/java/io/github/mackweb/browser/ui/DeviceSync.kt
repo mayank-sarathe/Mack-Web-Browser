@@ -370,9 +370,9 @@ class DeviceSync(
         }
         box.addView(kit.row(kit.icon("device", kit.ink), "Tab sync: $deviceName", status(), kit.smallButton("Sync now", primary = true) { syncNow { _, m -> signals.toast(m) } }))
         box.addView(kit.toggleRow("Include history", "The last ${DeviceSyncRules.MAX_HISTORY} pages of this device, encrypted. Off takes them out of Drive.", withHistory, { setHistory(it) }, kit.icon("history", kit.mute)))
-        box.addView(kit.text("A sent tab arrives when the other device next opens Mack. A forgotten passphrase cannot be recovered. Private tabs are never included.", 12f, kit.mute).apply { setPadding(kit.dp(48), 0, kit.dp(14), kit.dp(4)) })
+        box.addView(kit.text("A sent tab arrives when the other device next opens Mack. A forgotten passphrase cannot be recovered. Private tabs are never included.", 12f, kit.mute).apply { setPaddingRelative(kit.dp(48), 0, kit.dp(14), kit.dp(4)) })
         val acts = android.widget.LinearLayout(context).apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(8)) }
-        fun act(v: android.view.View) = acts.addView(v, android.widget.LinearLayout.LayoutParams(-2, kit.dp(34)).apply { marginEnd = kit.dp(6) })
+        fun act(v: android.view.View) = acts.addView(v, android.widget.LinearLayout.LayoutParams(-2, -2).apply { marginEnd = kit.dp(6) })
         act(kit.smallButton("Rename") { rename() })
         act(kit.smallButton("Turn off") { confirmTurnOff() })
         act(kit.smallButton("Delete all", danger = true) { confirmDeleteAll() })

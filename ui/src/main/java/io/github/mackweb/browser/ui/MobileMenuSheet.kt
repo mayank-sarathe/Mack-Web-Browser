@@ -83,9 +83,9 @@ class MobileMenuSheet(
         gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); setPadding(dp(12), 0, dp(12), 0); isClickable = true; isFocusable = true; contentDescription = label
         background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
         addView(kit.icon(icon, kit.ink, 22), LayoutParams(dp(22), dp(22)))
-        addView(kit.text(label, 14f, kit.ink, bold = true).apply { setPadding(dp(10), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        addView(kit.text(label, 14f, kit.ink, bold = true).apply { setPaddingRelative(dp(10), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(kit.icon("chevron", kit.faint, 18), LayoutParams(dp(18), dp(18)))
-        setOnClickListener { d.dismiss(); action() }
+        setOnClickListener { d.dismiss(); action() }; announceAs()
     }
 
     fun dismiss() { dialog?.dismiss(); dialog = null }
@@ -151,7 +151,7 @@ class MobileMenuSheet(
         val active = downloadsActive()
         val checked = t == MobileTile.DESKTOP_SITE && desktop
         val label = t.label
-        return cell(t.icon, label, if (checked) kit.accent else kit.ink, enabled = true, filled = checked) {
+        return cell(t.icon, label, if (checked) kit.accent else kit.ink, enabled = true, filled = checked, toggled = if (t == MobileTile.DESKTOP_SITE) checked else null) {
             d.dismiss()
             when (t) {
                 MobileTile.NEW_TAB -> tabs.openTab(null)
@@ -174,7 +174,7 @@ class MobileMenuSheet(
     }
 
     /** One icon over a label; [filled] puts a tinted rounded square behind the icon (an active toggle). */
-    private fun cell(icon: String, label: String, tint: Int, enabled: Boolean, filled: Boolean, badge: Boolean = false, onClick: () -> Unit) = LinearLayout(context).apply {
+    private fun cell(icon: String, label: String, tint: Int, enabled: Boolean, filled: Boolean, badge: Boolean = false, toggled: Boolean? = null, onClick: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(2), dp(8), dp(2), dp(8))
         isClickable = true; isFocusable = true; contentDescription = label; background = pressFeedback(context)
         alpha = if (enabled) 1f else .38f; isEnabled = enabled
@@ -189,34 +189,36 @@ class MobileMenuSheet(
         addView(box, LayoutParams(dp(52), dp(52)))
         addView(kit.text(label, 11f, kit.ink, lines = 1).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         setOnClickListener { if (isEnabled) onClick() }
+        if (toggled == null) announceAs() else announceAs(android.widget.Switch::class.java, checked = { toggled })
     }
 
     /** Zoom (- 100 % +) and Theme (System / Light / Dark) side by side, without closing the sheet. */
     private fun controls(d: Dialog): View {
         val zoomLabel = kit.text("${defaults.zoom}%", 14f, kit.ink, bold = true).apply { gravity = Gravity.CENTER; minWidth = dp(56); isClickable = true }
         val steps = ArrayList<Pair<TextView, Int>>()
-        fun sync() { zoomLabel.text = "${defaults.zoom}%"; steps.forEach { (v, dir) -> val ok = if (dir < 0) defaults.zoom > 50 else defaults.zoom < 200; v.isEnabled = ok; v.alpha = if (ok) 1f else .38f } }
+        fun sync() { zoomLabel.text = "${defaults.zoom}%"; zoomLabel.contentDescription = "Zoom ${defaults.zoom}%. Reset zoom"; steps.forEach { (v, dir) -> val ok = if (dir < 0) defaults.zoom > 50 else defaults.zoom < 200; v.isEnabled = ok; v.alpha = if (ok) 1f else .38f } }
         fun step(sym: String, dir: Int) = kit.text(sym, 20f, kit.ink, bold = true).apply {
-            gravity = Gravity.CENTER; isClickable = true; contentDescription = if (dir < 0) "Zoom out" else "Zoom in"; background = pressFeedback(context)
-            setOnClickListener { if (isEnabled) { defaults.stepZoom(dir); sync() } }
+            gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = if (dir < 0) "Zoom out" else "Zoom in"; background = pressFeedback(context)
+            setOnClickListener { if (isEnabled) { defaults.stepZoom(dir); sync() } }; announceAs()
         }.also { steps += it to dir }
         val zoom = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
-            addView(step("−", -1), LayoutParams(dp(44), dp(44))); addView(zoomLabel, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44))); addView(step("+", 1), LayoutParams(dp(44), dp(44)))
+            addView(step("−", -1), LayoutParams(dp(48), dp(48))); addView(zoomLabel, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48))); addView(step("+", 1), LayoutParams(dp(48), dp(48)))
         }
         zoomLabel.setOnClickListener { defaults.setZoom(100); sync() }
+        zoomLabel.minHeight = dp(48); zoomLabel.announceAs(); zoomLabel.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         sync()
         // One button that cycles System, Light, Dark; the sheet redraws itself in the new theme, so reopen it to keep it on screen.
         val themeRow = LinearLayout(context).apply {
-            gravity = Gravity.CENTER; isClickable = true; contentDescription = "Theme: ${theme.choice.label}. Tap to change."; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
+            gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = "Theme: ${theme.choice.label}. Tap to change."; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
             addView(kit.icon("contrast", kit.ink, 22), LayoutParams(dp(22), dp(22)))
-            addView(kit.text("Theme · ${theme.choice.label}", 14f, kit.ink, bold = true).apply { setPadding(dp(10), 0, 0, 0) })
-            setOnClickListener { d.dismiss(); theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size]); show() }
+            addView(kit.text("Theme · ${theme.choice.label}", 14f, kit.ink, bold = true).apply { setPaddingRelative(dp(10), 0, 0, 0) })
+            setOnClickListener { d.dismiss(); theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size]); show() }; announceAs()
         }
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(zoom, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-            addView(themeRow, LayoutParams(0, dp(44), 1f).apply { marginStart = dp(12) })
+            addView(themeRow, LayoutParams(0, dp(48), 1f).apply { marginStart = dp(12) })
         }
     }
 

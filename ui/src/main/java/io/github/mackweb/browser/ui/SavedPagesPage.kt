@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import android.view.ViewGroup
 import android.content.Context
 import android.text.format.DateFormat
 import android.text.format.Formatter
@@ -46,13 +47,13 @@ class SavedPagesPage(private val env: PanelEnv, private val engine: BrowserEngin
         val view = viewer?.view ?: return
         reading.removeAllViews()
         reading.setBackgroundColor(kit.canvas)
-        val banner = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(6), dp(8), dp(6)); setBackgroundColor(kit.surfaceChrome) }
+        val banner = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(12), dp(6), dp(8), dp(6)); setBackgroundColor(kit.surfaceChrome) }
         val words = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         words.addView(kit.text("Saved copy from ${DateFormat.getMediumDateFormat(context).format(Date(page.time))}", 14f, kit.ink, true, 1))
         words.addView(kit.text(page.url, 12f, kit.mute, lines = 1))
         banner.addView(words, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        banner.addView(kit.smallButton("Open live") { env.openTab(page.url) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)).apply { marginStart = dp(8) })
-        banner.addView(kit.smallButton("All saved") { close() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(40)).apply { marginStart = dp(6) })
+        banner.addView(kit.smallButton("Open live") { env.openTab(page.url) }, LayoutParams(LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+        banner.addView(kit.smallButton("All saved") { close() }, LayoutParams(LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(6) })
         reading.addView(banner, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         reading.addView(kit.hairline(), LayoutParams(LayoutParams.MATCH_PARENT, 1))
         (view.parent as? android.view.ViewGroup)?.removeView(view)
@@ -97,7 +98,7 @@ private class SavedPagesPanel(private val env: PanelEnv, private val store: () -
     override fun render(body: LinearLayout, query: String) {
         val all = store().all()
         val pages = SavedPages.search(all, query)
-        body.addView(kit.text("${all.size} of ${SavedPages.MAX}, on this device only", 12f, kit.mute).apply { setPadding(k.dp(4), k.dp(4), 0, k.dp(8)) })
+        body.addView(kit.text("${all.size} of ${SavedPages.MAX}, on this device only", 12f, kit.mute).apply { setPaddingRelative(k.dp(4), k.dp(4), 0, k.dp(8)) })
         if (pages.isEmpty()) {
             if (query.isEmpty()) k.emptyState(body, "download", "No saved pages", "Choose Save page for offline in the menu to read a page without a connection.")
             else k.emptyState(body, "download", "No matches", "Nothing matches that search.")

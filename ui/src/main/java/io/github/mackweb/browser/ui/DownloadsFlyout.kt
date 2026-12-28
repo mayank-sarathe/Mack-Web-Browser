@@ -65,6 +65,7 @@ class StageBar(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         val h = height.toFloat(); val w = width.toFloat(); val r = h / 2
+        if (layoutDirection == LAYOUT_DIRECTION_RTL) c.scale(-1f, 1f, w / 2, 0f) // fills from the start edge
         paint.color = (color and 0x00FFFFFF) or 0x2E000000; rect.set(0f, 0f, w, h); c.drawRoundRect(rect, r, r, paint)
         paint.color = color
         when (mode) {
@@ -167,11 +168,11 @@ class DownloadsFlyout(
     // ---- layout ----
 
     private fun header(card: LinearLayout): View {
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), kit.dp(6), kit.dp(8), kit.dp(6)) }
-        bar.addView(kit.text("Downloads", 16f, kit.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(16), kit.dp(6), kit.dp(8), kit.dp(6)) }
+        bar.addView(kit.text("Downloads", 16f, kit.ink, true).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         fun btn(icon: String, desc: String, run: () -> Unit) = kit.icon(icon, kit.ink, 20).apply {
-            contentDescription = desc; scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; setPadding(kit.dp(10), kit.dp(10), kit.dp(10), kit.dp(10)); background = pressFeedback(context); setOnClickListener { policy.interacted(); run() }
-        }.also { bar.addView(it, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40))) }
+            contentDescription = desc; scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; setPadding(kit.dp(14), kit.dp(14), kit.dp(14), kit.dp(14)); background = pressFeedback(context); setOnClickListener { policy.interacted(); run() }; announceAs()
+        }.also { bar.addView(it, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48))) }
         btn("folder", "Open Downloads folder") { openFolder() }
         btn("search", "Filter downloads") { toggleFilter(card) }
         btn("more", "Open all downloads") { dismiss(); openAll() }
@@ -192,15 +193,15 @@ class DownloadsFlyout(
 
     private fun footer(): View {
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(8), kit.dp(2), kit.dp(8), kit.dp(2)) }
-        bar.addView(link("See all downloads", kit.accent) { dismiss(); openAll() }, LinearLayout.LayoutParams(0, kit.dp(40), 1f))
+        bar.addView(link("See all downloads", kit.accent) { dismiss(); openAll() }, LinearLayout.LayoutParams(0, kit.dp(48), 1f))
         footerClear = link("Clear finished", kit.mute) { DownloadDialogs.confirmClear(context, kit, downloads, all = false, toast) { sig = ""; refresh() } }
         (footerClear.parent as? ViewGroup)?.removeView(footerClear)
-        bar.addView(footerClear, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(40)))
+        bar.addView(footerClear, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(48)))
         return bar
     }
 
     private fun link(label: String, color: Int, run: () -> Unit) = kit.text(label, 13.5f, color, true, 1).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(8), 0, kit.dp(8), 0); background = pressFeedback(context); setOnClickListener { policy.interacted(); run() }
+        gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(8), 0, kit.dp(8), 0); minWidth = kit.dp(48); background = pressFeedback(context); setOnClickListener { policy.interacted(); run() }; announceAs()
     }
 
     // ---- content ----
@@ -235,7 +236,7 @@ class DownloadsFlyout(
 
     private fun rowView(r: DownloadController.Row): View {
         val d = r.d; val stage = r.stage
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(kit.dp(14), kit.dp(10), kit.dp(10), kit.dp(8)) }
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPaddingRelative(kit.dp(14), kit.dp(10), kit.dp(10), kit.dp(8)) }
         val tile = android.widget.FrameLayout(context).apply { background = kit.shape((accentFor(stage) and 0x00FFFFFF) or 0x24000000, kit.dp(10)) }
         tile.addView(kit.icon(iconName(r), accentFor(stage), 20), android.widget.FrameLayout.LayoutParams(kit.dp(22), kit.dp(22), Gravity.CENTER))
         row.addView(tile, LinearLayout.LayoutParams(kit.dp(38), kit.dp(38)).apply { marginEnd = kit.dp(12); topMargin = kit.dp(2) })
@@ -269,7 +270,7 @@ class DownloadsFlyout(
     private fun actions(r: DownloadController.Row): View {
         val d = r.d; val http = d.kind == "http"
         val box = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        fun add(label: String, color: Int = kit.accent, run: () -> Unit) = box.addView(link(label, color) { run(); sig = ""; refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)))
+        fun add(label: String, color: Int = kit.accent, run: () -> Unit) = box.addView(link(label, color) { run(); sig = ""; refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(48)))
         when (r.stage) {
             DownloadStage.QUEUED, DownloadStage.PROBING -> add("Cancel", kit.danger) { downloads.cancel(d.id) }
             DownloadStage.DOWNLOADING -> { if (http) add("Pause") { downloads.pause(d.id) }; add("Cancel", kit.danger) { downloads.cancel(d.id) } }

@@ -28,11 +28,11 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
             override fun afterTextChanged(s: Editable?) {}
         })
     }
-    private val count = TextView(context).apply { textSize = 13f; setPadding(dp(8), 0, dp(8), 0) }
+    private val count = TextView(context).apply { textSize = 13f; setPadding(dp(8), 0, dp(8), 0); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE }
     private val tinted = ArrayList<android.widget.ImageButton>()
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
-        addView(input, LayoutParams(0, dp(40), 1f)); addView(count)
+        addView(input, LayoutParams(0, dp(48), 1f)); addView(count)
         for ((icon, desc, act) in listOf<Triple<Int, String, () -> Unit>>(
             Triple(R.drawable.ic_up, "Previous match") { current?.findNext(false) },
             Triple(R.drawable.ic_down, "Next match") { current?.findNext(true) },

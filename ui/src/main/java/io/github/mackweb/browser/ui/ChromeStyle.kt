@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import io.github.mackweb.browser.engine.Contrast
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -34,8 +35,8 @@ class ChromeStyle(
     val dark: Boolean,
     val stripBg: Int, val privateStripBg: Int, val toolbarBg: Int, val toolbarBg2: Int,
     val canvas: Int, val card: Int, val popover: Int, val pill: Int,
-    val ink: Int, val mute: Int, val faint: Int,
-    val accent: Int, val hairline: Int,
+    val ink: Int, mute: Int, faint: Int,
+    accent: Int, val hairline: Int,
     val tabSelected: Int, val omniFill: Int, val omniFocusFill: Int, val omniStroke: Int,
     val tabShape: TabShape, val tabRadiusDp: Float, val tabHeightDp: Int, val tabBottomGapDp: Int, val tabGapDp: Int,
     val omniRadiusDp: Float, val omniStrokeDp: Float,
@@ -43,12 +44,20 @@ class ChromeStyle(
     /** Cards, rows and popovers. */
     val cardRadiusDp: Int, val popRadiusDp: Int,
 ) {
+    /** Every surface small text is written on. */
+    private val surfaces = listOf(canvas, card, popover, pill, toolbarBg, toolbarBg2, stripBg, omniFill, omniFocusFill, tabSelected)
+    /** The secondary and hint colours of the palette, moved only as far as WCAG AA needs on those surfaces; [mute] stays the stronger. */
+    val mute: Int = Contrast.readable(mute, surfaces, 5.0)
+    val faint: Int = Contrast.readable(faint, surfaces)
+    /** The accent is also text (links, the picked segment) on cards and popovers, and a fill under [onAccent]. */
+    val accent: Int = Contrast.readable(accent, listOf(canvas, card, popover))
+
     /** Text colours for a tab label; derived so they stay readable on every strip colour. */
     val tabText: Int get() = ink
     val tabTextDim: Int get() = mute
     val privateTabText: Int = Color.parseColor("#FFC8CCDA")
-    /** Text and icons drawn on the accent colour: white on a deep accent, near-black on a pale one. */
-    val onAccent: Int get() = if (androidx.core.graphics.ColorUtils.calculateLuminance(accent) > 0.45) Color.parseColor("#FF0B1020") else Color.WHITE
+    /** Text and icons drawn on the accent colour: white where it reads, near-black on a pale accent. */
+    val onAccent: Int get() = Contrast.on(accent)
     /** What the page area shows before a page paints: white in Light, the canvas in Dark. */
     val pageBg: Int get() = if (dark) Color.parseColor("#FF101216") else Color.WHITE
 

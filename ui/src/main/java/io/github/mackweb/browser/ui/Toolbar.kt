@@ -62,11 +62,11 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     val reload = button(R.drawable.ic_refresh, "Reload") { actions.reloadOrStop() }
     val homeButton = button(R.drawable.ic_home, "Home") { actions.home() }
     val shieldButton = button(R.drawable.ic_shield, "Shields") { actions.shields() }
-    private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(4), 0, dp(4), 0); minWidth = dp(16); gravity = Gravity.CENTER; isVisible = false }
+    private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(4), 0, dp(4), 0); minWidth = dp(16); gravity = Gravity.CENTER; isVisible = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val shieldWrap = FrameLayout(context).apply {
-        addView(shieldButton, FrameLayout.LayoutParams(dp(40), dp(40)))
-        addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(1); marginEnd = dp(1) })
-        layoutParams = LayoutParams(dp(40), dp(40))
+        addView(shieldButton, FrameLayout.LayoutParams(dp(48), dp(48)))
+        addView(shieldBadge, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply { topMargin = dp(5); marginEnd = dp(5) })
+        layoutParams = LayoutParams(dp(48), dp(48))
     }
     /** The top-right Portrait Mobile / Landscape Desktop switch (a phone icon while the desktop chrome shows, a monitor icon on the phone chrome). */
     val modeSwitch = button(R.drawable.ic_desktop, "Switch to Landscape Desktop mode") { actions.toggleOrientation() }.also { it.setOnLongClickListener { actions.restoreAutomaticOrientation(); true } }
@@ -77,30 +77,32 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         contentDescription = "Downloads"; isClickable = true; isFocusable = true; background = pressFeedback(context)
         addView(ImageView(context).also { dlIcon = it }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         addView(downloadRing, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
-        layoutParams = LayoutParams(dp(40), dp(40)); setOnClickListener { actions.downloads() }
+        layoutParams = LayoutParams(dp(48), dp(48)); setOnClickListener { actions.downloads() }; announceAs()
     }
     val tabsButton = TextView(context).apply {
         gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); contentDescription = "Tabs"
-        layoutParams = LayoutParams(dp(40), dp(40)); setOnClickListener { actions.toggleSwitcher() }
+        layoutParams = LayoutParams(dp(48), dp(48)); setOnClickListener { actions.toggleSwitcher() }
         setOnLongClickListener { actions.tabsQuickMenu(it); true }
+        announceAs()
     }
     val sidebarButton = button(R.drawable.ic_sidebar, "Sidebar") { actions.toggleSidebar() }
     private val profileAvatar = TextView(context).apply { gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.WHITE) }
     val profileSlot = FrameLayout(context).apply {
         contentDescription = "Profile"; isClickable = true; isFocusable = true
         addView(profileAvatar, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
-        layoutParams = LayoutParams(dp(40), dp(40)); background = pressFeedback(context); setOnClickListener { actions.profile(it) }
+        layoutParams = LayoutParams(dp(48), dp(48)); background = pressFeedback(context); setOnClickListener { actions.profile(it) }; announceAs()
     }
     val menu = button(R.drawable.ic_more, "Menu") { actions.menu(it) }
     private val coordIcon = ImageView(context)
     private val coordDot = View(context).apply { visibility = View.GONE }
     val coordButton = FrameLayout(context).apply {
-        layoutParams = LayoutParams(dp(40), dp(40)); contentDescription = "Copy map coordinates. Long-press for formats"; tooltipText = "Copy map coordinates (long-press for formats)"; isFocusable = true; background = pressFeedback(context)
+        layoutParams = LayoutParams(dp(48), dp(48)); contentDescription = "Copy map coordinates. Long-press for formats"; tooltipText = "Copy map coordinates (long-press for formats)"; isFocusable = true; background = pressFeedback(context)
         addView(coordIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-        addView(coordDot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply { topMargin = dp(7); rightMargin = dp(8) })
+        addView(coordDot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply { topMargin = dp(11); marginEnd = dp(12) })
         setOnClickListener { actions.copyCoordinates() }
         setOnLongClickListener { actions.coordinatePopover(it); true }
         setOnContextClickListener { actions.coordinatePopover(it); true }
+        announceAs()
     }
 
     /** One toolbar button that can be moved to the overflow menu. [wanted] says whether the current chrome shows it at all. */
@@ -126,7 +128,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             field = v
             (tabsButton.parent as? ViewGroup)?.removeView(tabsButton)
             bar.addView(tabsButton, if (v) 0 else bar.indexOfChild(sidebarButton))
-            tabsButton.contentDescription = if (v) "Show tabs" else "Tabs"; tabsButton.tooltipText = if (v) "Show tabs (Ctrl+Alt+B)" else null
+            describeTabs(); tabsButton.tooltipText = if (v) "Show tabs (Ctrl+Alt+B)" else null
             lastWidth = -1
         }
     /** The location pin belongs to map pages only; when this flips the toolbar budget is recomputed. */
@@ -137,14 +139,14 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     /** Space kept free under the bar when it sits at the bottom (the MackDex dock). */
     var extraBottom = 0; private set
     fun setExtraBottom(px: Int) {
-        extraBottom = px; bar.setPadding(dp(8), dp(4), dp(8), dp(4) + px)
+        extraBottom = px; bar.setPadding(dp(8), dp(2), dp(8), dp(2) + px)
         bar.layoutParams?.let { if (it.height > 0) { it.height = dp(52) + px; bar.layoutParams = it } }
     }
 
     val bar = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4))
+        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2))
         addView(back); addView(forward); addView(reload); addView(homeButton)
-        addView(omnibox.omniWrap, LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
+        addView(omnibox.omniWrap, LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
         addView(coordButton)
         addView(shieldWrap)
         addView(desktopChip); addView(downloadsButton); addView(tabsButton); addView(sidebarButton); addView(profileSlot); addView(menu)
@@ -184,12 +186,16 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     }
 
     private var lastCount = 0
+    private fun describeTabs() {
+        tabsButton.contentDescription = (if (tabPanelHidden) "Show tabs" else "Tabs") + if (lastCount == 1) ", 1 open" else ", $lastCount open"
+    }
     private var hideIdleReload = false
     private var loading = false
     fun setTabCount(n: Int) {
         lastCount = n
         tabsButton.text = n.toString()
-        tabsButton.background = GradientDrawable().apply { cornerRadius = dp(6).toFloat(); setStroke(dp(2), kit.ink); setColor(Color.TRANSPARENT) }.let { g -> InsetDrawable(g, dp(9)) }
+        describeTabs()
+        tabsButton.background = GradientDrawable().apply { cornerRadius = dp(6).toFloat(); setStroke(dp(2), kit.ink); setColor(Color.TRANSPARENT) }.let { g -> InsetDrawable(g, dp(13)) }
     }
 
     fun setTouchChrome(on: Boolean) { touchChrome = on; bar.background = style.toolbar(bar, hairlineOnTop = on && !barOnTop) }
@@ -211,8 +217,10 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         setSplit(touch && splitLayout)
         // Narrow phone bars give up the idle Reload button first (pull-to-refresh and the menu still reload; Stop shows while loading).
         hideIdleReload = ToolbarBudget.hideIdleReload(touch, (totalWidth / context.resources.displayMetrics.density).toInt())
-        omnibox.pillButtonsDp = if (hideIdleReload) 40 else 80
-        fun lpw(v: View) = ((v.layoutParams?.width ?: dp(40)).takeIf { it > 0 } ?: dp(40))
+        omnibox.pillButtonsDp = if (hideIdleReload) 48 else 96
+        omnibox.engineLeading = true
+        omnibox.compactUnfocused = touch // before minWidthPx: the icons before the address are narrower on the phone
+        fun lpw(v: View) = ((v.layoutParams?.width ?: dp(48)).takeIf { it > 0 } ?: dp(48))
         val avail = totalWidth - bar.paddingLeft - bar.paddingRight - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
         // Phone bars keep Home right after the mode switch; the desktop bar keeps its own order.
         val wanted = slots.filter { it.wanted() }.let { l -> if (touch) l.sortedBy { ToolbarBudget.phonePriority(it.id) } else l }
@@ -222,8 +230,6 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         wanted.forEachIndexed { i, sl -> sl.view.isVisible = fit[i]; if (!fit[i]) hiddenSlots += sl.id }
         dock(touch)
         menu.isVisible = !split
-        omnibox.engineLeading = true
-        omnibox.compactUnfocused = touch
         if (touch) { showPillButtons(); omnibox.star.isVisible = false }
     }
 
@@ -252,17 +258,16 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         listOf(shieldWrap, coordButton, reload).forEach { (it.parent as? ViewGroup)?.removeView(it) }
         if (on) {
             // Same order in Split, Top and Bottom: engine logo, lock, address, then pin, Reload and Shields at the right end.
-            wrap.addView(coordButton, LayoutParams(dp(36), dp(40)))
-            wrap.addView(reload, LayoutParams(dp(40), dp(40)))
-            wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
+            wrap.addView(coordButton, LayoutParams(dp(48), dp(48)))
+            wrap.addView(reload, LayoutParams(dp(48), dp(48)))
+            wrap.addView(shieldWrap, LayoutParams(dp(48), dp(48)))
         } else {
             // Desktop: the pin, the star and Shields all sit inside the right end of the pill, in that order.
             bar.addView(reload, bar.indexOfChild(forward) + 1) // after Forward wherever that is: the tab-count button may sit at the start of the bar
-            wrap.addView(coordButton, wrap.indexOfChild(omnibox.star), LayoutParams(dp(36), dp(40)))
-            wrap.addView(shieldWrap, LayoutParams(dp(40), dp(40)))
+            wrap.addView(coordButton, wrap.indexOfChild(omnibox.star), LayoutParams(dp(48), dp(48)))
+            wrap.addView(shieldWrap, LayoutParams(dp(48), dp(48)))
             omnibox.star.isVisible = true
         }
-        (wrap.layoutParams as LayoutParams).height = dp(if (on) 44 else 40)
         omnibox.pill = on
         (wrap.layoutParams as LayoutParams).let { it.marginStart = dp(if (on) 4 else 6); it.marginEnd = dp(if (on) 4 else 6) }
         wrap.requestLayout()
@@ -289,6 +294,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         shieldBadge.isVisible = badge != null
         shieldBadge.text = badge ?: ""
         shieldButton.alpha = if (state.shieldsOff) .35f else 1f
+        shieldButton.contentDescription = if (state.shieldsOff) "Shields, off for this site" else if (badge != null) "Shields, $badge blocked" else "Shields"
     }
 
     /** The Download icon for [info]'s stage; [finished] fires the completion pulse. */

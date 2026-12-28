@@ -95,7 +95,7 @@ class DefaultBrowserSheet(
     private fun reason(kit: Kit, icon: String, label: String) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)); isFocusable = true; contentDescription = label
         addView(LinearLayout(context).apply { gravity = Gravity.CENTER; background = kit.shape(kit.accentSoft, dp(12)); addView(kit.icon(icon, kit.accent, 22)) }, LayoutParams(dp(40), dp(40)))
-        addView(kit.text(label, 14f, kit.ink).apply { setPadding(dp(14), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        addView(kit.text(label, 14f, kit.ink).apply { setPaddingRelative(dp(14), 0, 0, 0) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
     }
 
     private fun button(kit: Kit, label: String, color: Int, sp: Float, fill: GradientDrawable?, onClick: () -> Unit): TextView = kit.text(label, sp, color, bold = true).apply {

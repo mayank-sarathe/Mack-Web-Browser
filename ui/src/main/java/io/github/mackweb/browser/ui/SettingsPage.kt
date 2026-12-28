@@ -243,7 +243,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
     private fun buildSingle() {
         rail = null
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(kit.surfaceChrome); setPadding(kit.dp(6), 0, kit.dp(12), 0) }
+        header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(kit.surfaceChrome); setPaddingRelative(kit.dp(6), 0, kit.dp(12), 0) }
         content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         col.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(56)))
         col.addView(View(context).apply { setBackgroundColor(kit.line) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
@@ -264,7 +264,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             setOnClickListener { if (detail != null) { nav.back(); renderSingle() } else close() }
         }
         h.addView(back, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
-        h.addView(kit.text(if (detail != null) "Settings  \u203A  ${detail.label}" else "Settings", if (detail != null) 17f else 20f, kit.ink, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(kit.dp(4), 0, 0, 0) })
+        h.addView(kit.text(if (detail != null) "Settings  \u203A  ${detail.label}" else "Settings", if (detail != null) 17f else 20f, kit.ink, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPaddingRelative(kit.dp(4), 0, 0, 0) })
         c.removeAllViews()
         c.setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(28))
         results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -288,9 +288,9 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 Section.entries.forEachIndexed { i, s ->
                     if (i > 0) card.addView(kit.hairline(56))
                     card.addView(LinearLayout(context).apply {
-                        gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), 0, kit.dp(12), 0); contentDescription = s.label; isClickable = true; background = kit.ripple(null)
+                        gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(16), 0, kit.dp(12), 0); contentDescription = s.label; isClickable = true; background = kit.ripple(null)
                         addView(kit.icon(s.icon, kit.accent, 22), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)))
-                        addView(kit.text(s.label, 16f, kit.ink).apply { setPadding(kit.dp(16), 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                        addView(kit.text(s.label, 16f, kit.ink).apply { setPaddingRelative(kit.dp(16), 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                         addView(kit.icon("forward", kit.faint, 18), LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)))
                         setOnClickListener { nav.open(s.name); renderSingle() }
                     }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(56)))
@@ -304,8 +304,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         val r = rail ?: return
         r.removeAllViews()
         val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(4), 0, kit.dp(4), kit.dp(10)) }
-        head.addView(kit.icon("close", kit.mute, 18).apply { setPadding(kit.dp(9), kit.dp(9), kit.dp(9), kit.dp(9)); background = kit.ripple(null, kit.dp(20)); contentDescription = "Close settings"; setOnClickListener { close() } }, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)))
-        if (!iconOnly) head.addView(kit.text("Settings", 20f, kit.ink, true).apply { setPadding(kit.dp(6), 0, 0, 0) })
+        head.addView(kit.icon("close", kit.mute, 18).apply { setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(20)); contentDescription = "Close settings"; setOnClickListener { close() }; announceAs() }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
+        if (!iconOnly) head.addView(kit.text("Settings", 20f, kit.ink, true).apply { setPaddingRelative(kit.dp(6), 0, 0, 0); isAccessibilityHeading = true })
         r.addView(head)
         for (s in Section.entries) {
             val on = s == section && query.isEmpty()
@@ -313,10 +313,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), 0, kit.dp(12), 0); contentDescription = s.label
                 background = kit.ripple(if (on) kit.shape(kit.accentSoft, kit.radius) else null)
                 setOnClickListener { section = s; query = ""; renderRail(); renderContent() }
+                announceAs(selected = { on })
             }
             item.addView(kit.icon(s.icon, if (on) kit.accent else kit.mute, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)))
-            if (!iconOnly) item.addView(kit.text(s.label, 14f, if (on) kit.accent else kit.ink, on).apply { setPadding(kit.dp(12), 0, 0, 0) })
-            r.addView(item, LinearLayout.LayoutParams(if (iconOnly) kit.dp(44) else kit.dp(220), kit.dp(44)).apply { bottomMargin = kit.dp(2) })
+            if (!iconOnly) item.addView(kit.text(s.label, 14f, if (on) kit.accent else kit.ink, on).apply { setPaddingRelative(kit.dp(12), 0, 0, 0) })
+            r.addView(item, LinearLayout.LayoutParams(if (iconOnly) kit.dp(48) else kit.dp(220), kit.dp(48)).apply { bottomMargin = kit.dp(2) })
         }
         if (!iconOnly) r.layoutParams = (r.layoutParams as LinearLayout.LayoutParams)
     }
@@ -328,7 +329,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         c.setPadding(kit.dp(20), kit.dp(16), kit.dp(20), kit.dp(32))
         c.addView(kit.searchField("Search settings") { q -> query = q.trim(); renderResults() }.also { sf ->
             (sf.getChildAt(1) as? android.widget.EditText)?.setText(query)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(44)).apply { bottomMargin = kit.dp(4) })
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(48)).apply { bottomMargin = kit.dp(4) })
         results = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         c.addView(results, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         renderResults()
@@ -373,7 +374,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         addView(kit.toggleRow("Deadline reminders", "A notification on this device when a To-Do task is due: at its time, or at 9:00 for a date. Nothing is sent anywhere.",
             host.deadlineReminders, { host.deadlineReminders = it; refresh() }, kit.icon("check", kit.mute)))
         fun hint(text: String, button: String, onClick: () -> Unit) = addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(kit.dp(48), 0, kit.dp(14), kit.dp(10))
+            orientation = LinearLayout.VERTICAL; setPaddingRelative(kit.dp(48), 0, kit.dp(14), kit.dp(10))
             addView(kit.text(text, 12f, kit.mute).apply { setPadding(0, 0, 0, kit.dp(6)) })
             addView(kit.smallButton(button, onClick = onClick))
         })
@@ -398,8 +399,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 val trailing = LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     if (!e.builtIn) {
-                        addView(kit.smallButton("Edit") { editEngine(e) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(30)).apply { marginEnd = kit.dp(6) })
-                        addView(kit.smallButton("Delete", danger = true) { sb.delete(e.id); refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(30)).apply { marginEnd = kit.dp(6) })
+                        addView(kit.smallButton("Edit") { editEngine(e) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(6) })
+                        addView(kit.smallButton("Delete", danger = true) { sb.delete(e.id); refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(6) })
                     }
                     if (on) addView(kit.icon("check", kit.accent, 20))
                 }
@@ -661,7 +662,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         out += Entry("add new profile") {
             val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(4), 0, kit.dp(4), kit.dp(8)) }
             row.addView(kit.text("Each profile keeps its own cookies, logins, history, bookmarks, tabs and Shields modes. Google is the only account that signs a profile in; Sync stores bookmarks in a private folder of your own Google Drive.", 12.5f, kit.mute), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(kit.smallButton("+ Add profile", primary = true) { host.showAddProfile() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)).apply { marginStart = kit.dp(12) })
+            row.addView(kit.smallButton("+ Add profile", primary = true) { host.showAddProfile() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(12) })
             row
         }
         for (p in host.profiles.all()) out += Entry("profile ${p.name} ${p.account?.email.orEmpty()} google sign in out rename color clear delete switch sync tabs devices history passphrase") {
@@ -687,7 +688,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 if (web) kit.smallButton("Disconnect", danger = true) { host.disconnectGoogleWeb(p.id); refresh() } else kit.smallButton("Sign in") { host.connectGoogleWeb(p.id) }))
             box.addView(kit.hairline(12))
             val acts = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), kit.dp(8), kit.dp(12), kit.dp(10)) }
-            fun add(v: View) { acts.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginEnd = kit.dp(6) }) }
+            fun add(v: View) { acts.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(6) }) }
             if (!active) add(kit.smallButton("Switch", primary = true) { host.switchProfile(p.id); refresh() })
             add(kit.smallButton("Rename") { host.editProfile(p.id) })
             add(kit.smallButton("Clear data", danger = true) { host.clearProfileData(p.id) })

@@ -44,7 +44,7 @@ internal object ClearDataDialog {
             box.isChecked = on
             box.setOnCheckedChangeListener { _, v -> change(v); refresh() }
             col.addView(box, match())
-            col.addView(kit.text(hint, 12f, kit.mute).apply { setPadding(kit.dp(32), 0, 0, kit.dp(6)) }, match())
+            col.addView(kit.text(hint, 12f, kit.mute).apply { setPaddingRelative(kit.dp(32), 0, 0, kit.dp(6)) }, match())
         }
         option("History", "Also your recently closed tabs, and the Back history of open tabs.", choice.history) { choice = choice.copy(history = it) }
         option("Cookies, site data and cache", "Always all time: Android cannot delete these by time.", choice.siteData) { choice = choice.copy(siteData = it) }

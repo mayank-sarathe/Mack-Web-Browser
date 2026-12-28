@@ -96,7 +96,7 @@ class ConsolePanel(private val c: DevCtx) : DevCtx.Panel() {
     private fun content(): View {
         val col = LinearLayout(c.context).apply { orientation = LinearLayout.VERTICAL }
         val f = kit.searchField("Filter (text or /regex/)") { filter = it.trim().removeSurrounding("/"); refresh() }
-        val top = c.bar(f.also { it.layoutParams = LinearLayout.LayoutParams(0, kit.dp(38), 1f) }, c.gap(8),
+        val top = c.bar(f.also { it.layoutParams = LinearLayout.LayoutParams(0, kit.dp(48), 1f) }, c.gap(8),
             c.toggle({ if (preserve) "Preserve log ✓" else "Preserve log" }) { preserve = !preserve },
             c.gap(6), kit.smallButton("Clear") { c.tab?.let { t -> synchronized(lines) { lines[t.id]?.clear() } }; refresh() })
         col.addView(top, c.full())
@@ -111,7 +111,7 @@ class ConsolePanel(private val c: DevCtx) : DevCtx.Panel() {
             else if (code == KeyEvent.KEYCODE_DPAD_DOWN && inp.text.lines().size <= 1 && history.isNotEmpty()) { hist = (hist + 1).coerceAtMost(history.size); inp.setText(history.getOrElse(hist) { "" }); inp.setSelection(inp.text.length); true } else false
         }
         fun navBtn(label: String, d: Int) = kit.smallButton(label) { if (history.isNotEmpty()) { hist = (hist + d).coerceIn(0, history.size); inp.setText(history.getOrElse(hist) { "" }); inp.setSelection(inp.text.length) } }
-        val bottom = c.bar(kit.text("›", 18f, kit.accent, true).apply { setPadding(0, 0, kit.dp(6), 0) }, inp.also { it.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }, c.gap(6), navBtn("↑", -1), c.gap(4), navBtn("↓", 1), c.gap(6),
+        val bottom = c.bar(kit.text("›", 18f, kit.accent, true).apply { setPaddingRelative(0, 0, kit.dp(6), 0) }, inp.also { it.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }, c.gap(6), navBtn("↑", -1), c.gap(4), navBtn("↓", 1), c.gap(6),
             kit.smallButton("Run", primary = true) { run(inp.text.toString()); inp.setText("") }).also { it.setBackgroundColor(kit.surfaceCanvas) }
         col.addView(bottom, c.full())
         refresh()
@@ -220,7 +220,7 @@ class NetworkPanel(private val c: DevCtx) : DevCtx.Panel() {
         (f.getChildAt(1) as? android.widget.EditText)?.setText(filter) // the panel redraws on reload: keep the visible text in step with the active filter
             lateinit var thr: TextView
         thr = kit.smallButton("⏱ " + DevLogic.THROTTLES[c.throttle].label + " ▾") { val pm = android.widget.PopupMenu(c.context, thr); DevLogic.THROTTLES.forEachIndexed { i, t -> pm.menu.add(0, i, i, t.label) }; pm.setOnMenuItemClickListener { mi -> c.throttle = mi.itemId; thr.text = "⏱ " + DevLogic.THROTTLES[c.throttle].label + " ▾"; android.widget.Toast.makeText(c.context, "Throttling affects fetch and XHR only", android.widget.Toast.LENGTH_SHORT).show(); true }; pm.show() }
-        col.addView(c.bar(f.also { it.layoutParams = LinearLayout.LayoutParams(0, kit.dp(38), 1f) }, c.gap(8),
+        col.addView(c.bar(f.also { it.layoutParams = LinearLayout.LayoutParams(0, kit.dp(48), 1f) }, c.gap(8),
             c.toggle({ "Preserve log" + if (preserve) " ✓" else "" }) { preserve = !preserve }, c.gap(6),
             c.toggle({ "Disable cache" + if (c.disableCache) " ✓" else "" }) { c.disableCache = !c.disableCache }, c.gap(6), thr, c.gap(6),
             kit.smallButton("Clear") { rows.clear(); synchronized(nativeRows) { nativeRows.clear() }; c.call("clearNet()"); renderList() }), c.full())
@@ -240,7 +240,7 @@ class NetworkPanel(private val c: DevCtx) : DevCtx.Panel() {
         fun fill(o: JSONObject?) {
             body.removeAllViews()
             val rh = o?.optJSONObject("rh"); val hh = o?.optJSONObject("hh")
-            fun hdrs(title: String, j: JSONObject?) { body.addView(c.h(title)); if (j == null || j.length() == 0) body.addView(kit.text(if (r.src == 0) "none captured" else "Header details are captured for fetch / XHR requests", 12f, kit.faint).apply { setPadding(kit.dp(12), 0, 0, kit.dp(6)) }) else j.keys().asSequence().sorted().forEach { k -> body.addView(c.kv(k, j.getString(k))) } }
+            fun hdrs(title: String, j: JSONObject?) { body.addView(c.h(title)); if (j == null || j.length() == 0) body.addView(kit.text(if (r.src == 0) "none captured" else "Header details are captured for fetch / XHR requests", 12f, kit.faint).apply { setPaddingRelative(kit.dp(12), 0, 0, kit.dp(6)) }) else j.keys().asSequence().sorted().forEach { k -> body.addView(c.kv(k, j.getString(k))) } }
             when (detailTab) {
                 0 -> { body.addView(c.h("General")); body.addView(c.kv("URL", r.url)); body.addView(c.kv("Method", r.method.ifEmpty { "GET" })); body.addView(c.kv("Status", if (r.blocked) "Blocked by Shields" else if (r.status == 0) (r.error ?: "–") else "${r.status} ${o?.optString("rs").orEmpty()}", statusColor(r)))
                     body.addView(c.kv("Type", r.kind.label)); if (r.mime.isNotEmpty()) body.addView(c.kv("Content type", r.mime)); hdrs("Request headers", rh); hdrs("Response headers", hh) }
@@ -249,7 +249,7 @@ class NetworkPanel(private val c: DevCtx) : DevCtx.Panel() {
                 3 -> { body.addView(c.h("Timing")); body.addView(c.kv("Started", "${r.start} ms after navigation")); body.addView(c.kv("Duration", if (r.dur > 0) "${r.dur} ms" else "–")); body.addView(c.kv("Transfer size", fmtSize(r.size)))
                     body.addView(c.kv("State", if (r.pending) "In flight" else if (r.error != null) r.error!! else "Complete")) }
                 else -> { val cmd = DevLogic.curl(r.method.ifEmpty { "GET" }, r.url, rh?.let { j -> j.keys().asSequence().associateWith { j.getString(it) } } ?: emptyMap(), o?.optString("body")?.takeIf { it != "null" })
-                    body.addView(c.h("cURL")); body.addView(c.mono(cmd).apply { setTextIsSelectable(true) }); body.addView(kit.smallButton("Copy command", primary = true) { c.copy("cURL command", cmd) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { setMargins(kit.dp(12), kit.dp(8), 0, 0) }) }
+                    body.addView(c.h("cURL")); body.addView(c.mono(cmd).apply { setTextIsSelectable(true) }); body.addView(kit.smallButton("Copy command", primary = true) { c.copy("cURL command", cmd) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(12); topMargin = kit.dp(8) }) }
             }
         }
         fill(null)
@@ -329,7 +329,7 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
         fun draw(n: N, depth: Int) {
             val isEl = n.nt == 1
             val has = isEl && n.kids > 0
-            val line = LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(6 + depth * 12), c.rowPad, kit.dp(6), c.rowPad); if (sel?.id == n.id) setBackgroundColor(kit.accentSoft); background = kit.ripple(background) }
+            val line = LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(6 + depth * 12), c.rowPad, kit.dp(6), c.rowPad); if (sel?.id == n.id) setBackgroundColor(kit.accentSoft); background = kit.ripple(background) }
             val caret = kit.text(if (has) (if (n.id in open) "▾" else "▸") else " ", 12f, kit.mute).apply { width = kit.dp(16); setOnClickListener { if (has) { if (n.id in open) { open.remove(n.id); renderTree() } else { open.add(n.id); if (kids.containsKey(n.id)) renderTree() else loadKids(n.id) } } } }
             line.addView(caret)
             val sp = if (isEl) {
@@ -359,21 +359,21 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
                 if (n.nt != 1) { val e = c.input("Text", n.text, 6); body.addView(e, c.full()); body.addView(kit.smallButton("Apply", primary = true) { c.call("setText(${n.id},${JSONObject.quote(e.text.toString())})") { select(n.id); refreshParent(n) } }) }
                 else {
                     val a = n.attrs
-                    a?.keys()?.asSequence()?.forEach { k -> body.addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(12), c.rowPad, kit.dp(8), c.rowPad)
-                        addView(c.mono(k, c.SYN_ATTR, 12f).apply { setPadding(0, 0, kit.dp(8), 0) }); addView(c.mono(a.getString(k), c.SYN_VAL, 12f).apply { setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                        addView(kit.smallButton("Edit") { editAttr(n, k, a.getString(k)) }); addView(c.gap(4)); addView(kit.smallButton("✕", danger = true) { c.call("delAttr(${n.id},${JSONObject.quote(k)})") { select(n.id) } }) }) }
-                    body.addView(kit.smallButton("+ Add attribute") { editAttr(n, "", "") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { setMargins(kit.dp(12), kit.dp(8), 0, 0) })
+                    a?.keys()?.asSequence()?.forEach { k -> body.addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(12), c.rowPad, kit.dp(8), c.rowPad)
+                        addView(c.mono(k, c.SYN_ATTR, 12f).apply { setPaddingRelative(0, 0, kit.dp(8), 0) }); addView(c.mono(a.getString(k), c.SYN_VAL, 12f).apply { setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                        addView(kit.smallButton("Edit") { editAttr(n, k, a.getString(k)) }); addView(c.gap(4)); addView(kit.smallButton("✕", danger = true) { c.call("delAttr(${n.id},${JSONObject.quote(k)})") { select(n.id) } }.apply { contentDescription = "Delete" }) }) }
+                    body.addView(kit.smallButton("+ Add attribute") { editAttr(n, "", "") }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(12); topMargin = kit.dp(8) })
                     body.addView(kit.text("\$0 is bound to this element. Use it in the Console.", 11.5f, kit.mute).apply { setPadding(kit.dp(12), kit.dp(10), kit.dp(12), 0) })
-                    body.addView(kit.smallButton("Open Console") { toConsole() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { setMargins(kit.dp(12), kit.dp(6), 0, 0) })
+                    body.addView(kit.smallButton("Open Console") { toConsole() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(12); topMargin = kit.dp(6) })
                 }
             }
             1 -> c.json("styles(${n.id})") { j -> val o = j as? JSONObject ?: return@json
                 body.addView(c.h("element.style (inline, editable)")); val e = c.input("color: red; margin: 4px", o.optString("inline"), 4); body.addView(e, c.full())
-                body.addView(kit.smallButton("Apply", primary = true) { c.call("setStyle(${n.id},${JSONObject.quote(e.text.toString())})") { c.call("hl(${n.id})") } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { setMargins(0, kit.dp(6), 0, 0) })
+                body.addView(kit.smallButton("Apply", primary = true) { c.call("setStyle(${n.id},${JSONObject.quote(e.text.toString())})") { c.call("hl(${n.id})") } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, kit.dp(6), 0, 0) })
                 val rules = o.optJSONArray("rules"); body.addView(c.h("Matched CSS rules"))
-                if (rules == null || rules.length() == 0) body.addView(kit.text("No readable rules (cross-origin style sheets cannot be inspected).", 12f, kit.faint).apply { setPadding(kit.dp(12), 0, 0, 0) })
+                if (rules == null || rules.length() == 0) body.addView(kit.text("No readable rules (cross-origin style sheets cannot be inspected).", 12f, kit.faint).apply { setPaddingRelative(kit.dp(12), 0, 0, 0) })
                 else for (i in 0 until rules.length()) rules.getJSONObject(i).let { r -> body.addView(c.mono(r.getString("s") + " { " + r.getString("c") + " }   ‹${r.optString("f")}›", kit.ink, 11.5f).apply { setTextIsSelectable(true) }); body.addView(c.divider()) } }
-            2 -> { val f = kit.searchField("Search computed styles") { computedFilter = it.trim(); renderDetail() }; if (computedFilter.isNotEmpty()) (f.getChildAt(1) as EditText).apply { setText(computedFilter); setSelection(text.length) }; body.addView(f, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(38)).apply { setMargins(kit.dp(8), kit.dp(6), kit.dp(8), kit.dp(6)) })
+            2 -> { val f = kit.searchField("Search computed styles") { computedFilter = it.trim(); renderDetail() }; if (computedFilter.isNotEmpty()) (f.getChildAt(1) as EditText).apply { setText(computedFilter); setSelection(text.length) }; body.addView(f, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(48)).apply { setMargins(kit.dp(8), kit.dp(6), kit.dp(8), kit.dp(6)) })
                 c.json("computed(${n.id})") { j -> val o = j as? JSONObject ?: return@json; o.keys().asSequence().filter { computedFilter.isEmpty() || it.contains(computedFilter, true) || o.getString(it).contains(computedFilter, true) }.sorted().take(250).forEach { k -> body.addView(c.kv(k, o.getString(k))) } } }
             3 -> loadBox(n.id, body, 0)
         }
@@ -405,7 +405,7 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = kit.shape(color, kit.dp(4), kit.line); setPadding(kit.dp(10), kit.dp(4), kit.dp(10), kit.dp(6))
             addView(kit.text(name, 10f, Color.parseColor("#B3000000")).apply { gravity = Gravity.START }, c.full())
             addView(kit.tnum(kit.text(fmt(v[0]), 11f, Color.BLACK)))
-            addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; addView(kit.tnum(kit.text(fmt(v[3]), 11f, Color.BLACK)).apply { setPadding(0, 0, kit.dp(6), 0) }); addView(inner, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); addView(kit.tnum(kit.text(fmt(v[1]), 11f, Color.BLACK)).apply { setPadding(kit.dp(6), 0, 0, 0) }) }, c.full())
+            addView(LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; addView(kit.tnum(kit.text(fmt(v[3]), 11f, Color.BLACK)).apply { setPaddingRelative(0, 0, kit.dp(6), 0) }); addView(inner, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)); addView(kit.tnum(kit.text(fmt(v[1]), 11f, Color.BLACK)).apply { setPaddingRelative(kit.dp(6), 0, 0, 0) }) }, c.full())
             addView(kit.tnum(kit.text(fmt(v[2]), 11f, Color.BLACK)))
         }
         val content = kit.tnum(kit.text("${fmt(o.getDouble("w"))} × ${fmt(o.getDouble("h"))}", 12f, Color.BLACK, true)).apply { gravity = Gravity.CENTER; setPadding(0, kit.dp(10), 0, kit.dp(10)); background = kit.shape(Color.parseColor("#FF9FC5E8"), kit.dp(3)) }

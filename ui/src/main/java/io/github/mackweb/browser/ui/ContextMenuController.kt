@@ -64,7 +64,7 @@ class ContextMenuController(
         pw.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(14).toFloat(); pw.isOutsideTouchable = true
         popup = pw
         val x = (loc[0] + probe.x).coerceIn(dp(8), dm.widthPixels - dp(264) - dp(8))
-        pw.showAtLocation(tab.view, Gravity.TOP or Gravity.START, x, y)
+        pw.showAtLocation(tab.view, Gravity.TOP or Gravity.LEFT, x, y) // x is measured from the left of the screen
         kit.animateIn(card)
     }
 

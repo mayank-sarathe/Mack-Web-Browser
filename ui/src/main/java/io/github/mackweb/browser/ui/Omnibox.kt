@@ -80,11 +80,11 @@ class OmniboxController(
     private var root: View? = null
     private var pages: View? = null
 
-    val security = ImageView(context).apply { setPadding(dp(10), 0, dp(4), 0) }
+    val security = ImageView(context).apply { setPaddingRelative(dp(10), 0, dp(4), 0) }
     /** Phone split layout: the active engine's logo at the left edge of the pill, always there; tap for the quick picker. */
     private val engineLead = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(1), dp(1), dp(1), dp(1)); visibility = View.GONE
-        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }
+        scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(8), dp(14), dp(8), dp(14)); visibility = View.GONE
+        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }; announceAs()
     }
     val omnibox = object : EditText(context) {
         /** Touch chrome: one Back press cancels the edit (IME + suggestions) and restores the compact host. */
@@ -112,18 +112,18 @@ class OmniboxController(
     }
     /** Phone split layout: the engine logo leads the pill while searching (tap to switch engines) and the hint names the engine. */
     var engineLeading = false
-        set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(34) }; security.setPadding(dp(10), 0, dp(4), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
+        set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48) }; security.setPadding(dp(14), 0, dp(14), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
     private var leadingSearching = false
     /** Phone chrome: show only the site while the bar is not focused; the full address returns on focus. */
     var compactUnfocused = false
-        set(v) { if (field != v) { field = v; host.currentTab?.let { showAddress(it) } } }
+        set(v) { if (field != v) { field = v; host.currentTab?.let { showAddress(it); applyLeading(it) } } }
     /** Everything selected, with the caret left at the start: a long address then shows its site name, not its tail. */
     private fun selectAddress() { omnibox.text?.let { omnibox.setSelection(it.length, 0) } }
     private fun showAddress(tab: EngineTab) {
         val blank = tab.url == UrlPolicy.BLANK
         val next = if (blank) "" else io.github.mackweb.browser.engine.AddressDisplay.text(tab.url, compactUnfocused, omniFocused)
         if (omnibox.text.toString() == next) return // setting the same text again would drop the selection while the page loads
-        settingText = true; omnibox.setText(next); settingText = false
+        settingText = true; omnibox.textDirection = View.TEXT_DIRECTION_LTR; omnibox.setText(next); settingText = false // an address reads left to right
         if (omniFocused && !userEditing) selectAddress()
     }
     private fun defaultHint(tab: EngineTab? = host.currentTab): String {
@@ -135,13 +135,13 @@ class OmniboxController(
     private var chipEngine: SearchEngine? = null
     private val engineChip = TextView(context).apply {
         visibility = View.GONE; textSize = 12f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER
-        setPadding(dp(10), 0, dp(8), 0); contentDescription = "Search engine for this search. Tap to remove."
+        setPaddingRelative(dp(10), 0, dp(8), 0); contentDescription = "Search engine for this search. Tap to remove."; announceAs()
     }
     private val engineButton = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(2), dp(2), dp(2), dp(2)); visibility = View.GONE
-        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }
+        scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(12), dp(12), dp(12), dp(12)); visibility = View.GONE
+        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }; announceAs()
     }
-    val star = toolButton(context, kit, R.drawable.ic_star_outline, "Bookmark this page") { host.toggleBookmark() }
+    val star = toolButton(context, kit, R.drawable.ic_star_outline, "Bookmark this page") { host.toggleBookmark() }.apply { setPadding(dp(14), dp(14), dp(14), dp(14)) }
     private val micButton: ImageView = entryButton("Voice search") { voiceSearch() }
     private val scanButton = entryButton("Scan a QR code") { dismissEdit(); host.scanQr() }
     /** The current page, what was copied and the user's sites, while the focused bar has not been typed in. Placed in the page area by the chrome. */
@@ -169,23 +169,25 @@ class OmniboxController(
 
     val omniWrap = GestureLinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        addView(engineLead, LayoutParams(dp(20), dp(20)).apply { marginStart = dp(9) })
-        addView(security, LayoutParams(dp(34), dp(40)))
-        addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(6) })
-        addView(omnibox, LayoutParams(0, dp(40), 1f))
-        addView(engineButton, LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(4) })
+        // 48 dp high everywhere. The two icons before the address share the pill's start, so on the phone they are narrower than 48 dp.
+        addView(engineLead, LayoutParams(dp(36), dp(48)))
+        addView(security, LayoutParams(dp(48), dp(48)))
+        addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(6) })
+        addView(omnibox, LayoutParams(0, dp(48), 1f))
+        addView(engineButton, LayoutParams(dp(48), dp(48)))
         addView(micButton, LayoutParams(dp(48), dp(48)))
         addView(scanButton, LayoutParams(dp(48), dp(48)))
-        addView(star, LayoutParams(dp(36), dp(36)))
+        addView(star, LayoutParams(dp(48), dp(48)))
     }
 
     init {
+        security.announceAs()
         security.setOnClickListener { if (host.currentTab?.securityIssue != null) host.showSecurityIssue() else host.showSitePanel() }
         omnibox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                if (!settingText) { userEditing = true; quiet = false }
+                if (!settingText) { userEditing = true; quiet = false; omnibox.textDirection = View.TEXT_DIRECTION_FIRST_STRONG }
                 showEntryButtons()
                 if (settingText) return
                 host.currentTab?.let { applyLeading(it) }; refreshPanel()
@@ -220,7 +222,7 @@ class OmniboxController(
             if (focused && !userEditing) omnibox.post { if (!userEditing) selectAddress() }
             refreshEngineUi(); applyBackground(); host.currentTab?.let { applyLeading(it) }
             showEntryButtons(); applyKeyboardLearning()
-            fitForEditing(); onEditingChanged(focused); refreshPanel()
+            onEditingChanged(focused); refreshPanel()
         }
         // A tap on a bar the browser focused by itself asks for the panel.
         omnibox.setOnClickListener { if (quiet) { quiet = false; refreshPanel() } }
@@ -240,18 +242,12 @@ class OmniboxController(
 
     /** Phone chrome draws a full pill (24 dp corners); desktop keeps its style's own radius. */
     var pill = false
-        set(v) { if (field != v) { field = v; applyBackground(); fitForEditing() } }
-
-    /** The focused pill is 48 dp high, so the mic and the QR button are full touch targets. */
-    private fun fitForEditing() {
-        val lp = omniWrap.layoutParams ?: return
-        val want = dp(if (omniFocused) 48 else if (pill) 44 else 40)
-        if (lp.height != want) { lp.height = want; omniWrap.requestLayout() }
-    }
+        set(v) { if (field != v) { field = v; applyBackground() } }
 
     fun applyBackground() {
         val b = style.omniBackground(omniWrap, omniFocused, if (pill) 24f else null)
-        omniBg = b; omniWrap.background = b.drawable
+        // The row is always 48 dp to touch; the pill is drawn 40 dp high, 44 on the phone, and fills the row while it is edited.
+        omniBg = b; omniWrap.insetBackground(b.drawable, dp(if (omniFocused) 0 else if (pill) 2 else 4))
         b.setProgress(host.currentTab?.progress ?: 0)
     }
 
@@ -262,11 +258,11 @@ class OmniboxController(
     val hasFocus get() = omnibox.hasFocus()
     /** Minimum width the address text needs: the budget never squeezes the field below this. */
     /** Width of the buttons inside the phone pill: Shields plus Reload, or Shields alone while idle Reload is hidden. */
-    var pillButtonsDp = 80
+    var pillButtonsDp = 96
     fun minWidthPx(): Int {
         // The phone pill shows the bare domain and carries Reload and Shields inside it; the desktop bar shows the path and keeps them outside.
         val sample = if (compactUnfocused) "github.com" else "https://www.example.com/path"
-        return (omnibox.paint.measureText(sample) + (security.layoutParams?.width ?: dp(34)) + (if (engineLeading) dp(29) else 0)).toInt() + dp(12) + (if (pill) dp(pillButtonsDp) else 0)
+        return (omnibox.paint.measureText(sample) + dp(if (compactUnfocused) 32 else 48) + (if (engineLeading) dp(if (compactUnfocused) 36 else 48) else 0)).toInt() + dp(12) + (if (pill) dp(pillButtonsDp) else 0)
     }
     fun dismissSuggestions() { suggestPop?.dismiss() }
 
@@ -341,8 +337,12 @@ class OmniboxController(
         engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = "Search engine: ${d.name}. Tap to change."
         engineButton.isVisible = false
         val kind = io.github.mackweb.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
-        security.setPadding(dp(6), 0, dp(1), 0)
-        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(24) }
+        val lead = dp(if (compactUnfocused) 36 else 48)
+        val lock = dp(if (compactUnfocused) 32 else 48)
+        engineLead.layoutParams = (engineLead.layoutParams as LayoutParams).apply { width = lead }
+        engineLead.setPadding((lead - dp(20)) / 2, dp(14), (lead - dp(20)) / 2, dp(14))
+        security.setPadding((lock - dp(18)) / 2, 0, (lock - dp(18)) / 2, 0)
+        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = lock }
         if (tab.url == UrlPolicy.BLANK && tab.isPrivate) { showPrivateMark(); return }
         if (searching || kind == io.github.mackweb.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
         security.isVisible = true
@@ -393,7 +393,7 @@ class OmniboxController(
         chipEngine = e
         engineChip.isVisible = e != null
         if (e != null) {
-            engineChip.text = "${e.name} \u00B7 ${e.keyword}"; engineChip.setTextColor(kit.ink); engineChip.background = kit.shape(kit.surfacePill, dp(13)); omnibox.hint = "Search ${e.name}"
+            engineChip.text = "${e.name} \u00B7 ${e.keyword}"; engineChip.setTextColor(kit.ink); engineChip.insetBackground(kit.shape(kit.surfacePill, dp(13)), dp(11)); omnibox.hint = "Search ${e.name}"
             engineChip.compoundDrawablePadding = dp(6)
             kit.engineDrawable(e)?.let { d -> d.setBounds(0, 0, dp(18), dp(18)); engineChip.setCompoundDrawablesRelative(d, null, null, null) } ?: engineChip.setCompoundDrawablesRelative(null, null, null, null)
         } else omnibox.hint = defaultHint()

@@ -15,12 +15,12 @@ import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.OpenPage
 import io.github.mackweb.browser.engine.PrivateSession
 import io.github.mackweb.browser.engine.SentTab
+import io.github.mackweb.browser.engine.SyncRetryPolicy
 import io.github.mackweb.browser.engine.SyncPage
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
 import java.util.Base64
-import java.util.concurrent.Executors
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
@@ -33,7 +33,9 @@ class DeviceSync(
     private val context: Context, private val theme: ChromeTheme, private val session: ProfileSession, private val model: TabsModel,
     private val tabs: TabController, private val signals: UiSignals, private val sharing: () -> Boolean,
 ) {
-    private val state = context.getSharedPreferences("device_sync", Context.MODE_PRIVATE)
+    private val state = context.getSharedPreferences(DeviceSyncQueue.PREFS, Context.MODE_PRIVATE)
+    /** What still has to reach Drive if this process cannot send it: see [DeviceSyncJob]. */
+    private val queue = DeviceSyncQueue(state)
     private val drive = DriveSync { context as? Activity }
     private val remote = DriveAppDataRemote()
     private val main = Handler(Looper.getMainLooper())
@@ -82,8 +84,24 @@ class DeviceSync(
 
     /** Mack is being left: the list of open tabs goes up, if it changed. */
     fun onLeave() {
-        if (enabled && DeviceCodec.digest(payload()) != state.getString(k("digest"), "")) run(deliver = false)
+        if (!enabled || closing) return
+        val mine = payload()
+        // Drive holds exactly this already: an older list that still waits must not replace it.
+        if (DeviceCodec.digest(mine) == state.getString(k("digest"), "")) { dropPending(profiles.activeId); return }
+        queueRetry(mine) // first: Android may end Mack before the upload below is through
+        run(deliver = false)
     }
+
+    private fun queueRetry(mine: DevicePayload = payload()) {
+        if (!enabled || closing) return
+        val id = profiles.activeId
+        val account = email() ?: return
+        val key = unwrapKey(id) ?: return
+        queue.put(id, account, state.getString(k("salt", id), "").orEmpty(), mine, key, System.currentTimeMillis())
+        DeviceSyncJob.schedule(context.applicationContext)
+    }
+
+    private fun dropPending(id: String) { queue.drop(id); DeviceSyncJob.cancelIfIdle(context.applicationContext) }
 
     fun syncNow(done: (Boolean, String) -> Unit) = run(deliver = true, interactive = true, done = done)
 
@@ -120,16 +138,23 @@ class DeviceSync(
             }
         }
         drive.authorize(act, account, interactive) { token, err ->
+            if (token == null && err == DriveSync.NEEDS_CONSENT) dropPending(id) // only the user can give it: no tries behind their back
             // Turned off, or another profile, while Google was answering: nothing is read or written.
             if (token == null || !enabled || closing || profiles.activeId != id) { finish(false, err); return@authorize }
             val mine = payload()
+            val mark = queue.mark(id)
             val key = unwrapKey(id)
             val salt = runCatching { Base64.getDecoder().decode(state.getString(k("salt", id), "")) }.getOrNull()
             if (key == null || salt == null) { forget(id); finish(false, "This device lost its sync key. Set up tab sync again."); return@authorize }
             val digest = state.getString(k("digest", id), "").orEmpty()
             val uploaded = state.getLong(k("uploaded", id), 0L)
-            io.execute {
+            tabSyncIo.execute {
                 val result = runCatching { DeviceRounds.sync(remote, token, salt, key, mine, digest, uploaded, mine.time) }
+                // Here, on the sync thread, so a background try cannot send an older list in between. A refused one is not tried again.
+                if (result.getOrNull() is DeviceRounds.Result.Done || result.exceptionOrNull()?.let(PendingUploads::outcomeOf) == SyncRetryPolicy.Outcome.REFUSED) {
+                    queue.settled(id, mark)
+                    DeviceSyncJob.cancelIfIdle(context.applicationContext)
+                }
                 main.post {
                     result.onSuccess { r ->
                         when (r) {
@@ -195,6 +220,7 @@ class DeviceSync(
         if (!enabled) return
         val box = DeviceSyncRules.send(outbox(), to.id, title, url, System.currentTimeMillis()) ?: return
         state.edit { putString(k("outbox"), DeviceCodec.outbox(box).toString()) }
+        queueRetry()
         syncNow { ok, _ -> signals.toast(if (ok) "Sent to ${to.name}" else "Not sent yet. It goes with the next sync.") }
     }
 
@@ -206,7 +232,7 @@ class DeviceSync(
         if (act == null || account == null) { signals.toast("Sign in with Google on this profile first"); got(Result.failure(IllegalStateException("not signed in"))); return }
         drive.authorize(act, account, true) { token, err ->
             if (token == null) { signals.toast(err); got(Result.failure(IllegalStateException(err))); return@authorize }
-            io.execute { val r = runCatching { use(token) }; main.post { r.onFailure { signals.toast(drive.explain(it)) }; got(r) } }
+            tabSyncIo.execute { val r = runCatching { use(token) }; main.post { r.onFailure { signals.toast(drive.explain(it)) }; got(r) } }
         }
     }
 
@@ -278,11 +304,12 @@ class DeviceSync(
         return true
     }
 
-    private fun unwrapKey(id: String): ByteArray? = runCatching { PrivateSession.open(Base64.getDecoder().decode(state.getString(k("key", id), "")), deviceKey()) }.getOrNull()
+    private fun unwrapKey(id: String): ByteArray? = unwrap(state, id)
 
     /** Drops everything this device keeps for profile [id]. Nothing in Drive is touched. */
     fun forget(id: String) {
-        state.edit { state.all.keys.filter { it.startsWith("$id.") }.forEach { remove(it) } }
+        queue.forget(id)
+        DeviceSyncJob.cancelIfIdle(context.applicationContext)
         if (found?.first == id) found = null
         lastAttempt.remove(id)
     }
@@ -296,6 +323,7 @@ class DeviceSync(
     fun setHistory(on: Boolean) {
         if (!enabled) return
         withHistory = on
+        queueRetry() // off leaves Drive even if this sync cannot get there now
         run(deliver = true, interactive = true) { ok, msg -> if (!ok) signals.toast(msg) } // off takes it out of Drive at once
     }
 
@@ -303,6 +331,7 @@ class DeviceSync(
         val id = profiles.activeId; val device = deviceId
         StyledDialog.show(context, kit, "Turn off tab sync?", "This device's file is deleted from your Google Drive. Your other devices keep syncing.", positive = "Turn off") {
             closing = true
+            dropPending(id) // no background try may put the file back
             withDrive({ DeviceRounds.removeDevice(remote, it, device) }) { r ->
                 closing = false
                 if (r.isSuccess) { forget(id); onChanged() }
@@ -315,6 +344,7 @@ class DeviceSync(
         val id = profiles.activeId
         StyledDialog.show(context, kit, "Delete all synced data?", "Every device's tabs and history are deleted from your Google Drive, and tab sync turns off on all of them. Bookmarks are not affected.", positive = "Delete", danger = true) {
             closing = true
+            dropPending(id)
             withDrive({ DeviceRounds.deleteAll(remote, it) }) { r -> closing = false; if (r.isSuccess) { forget(id); onChanged(); signals.toast("Synced data deleted") } }
         }
     }
@@ -351,20 +381,27 @@ class DeviceSync(
 
     private fun window() = (context as? ComponentActivity ?: GoogleProfileAuth.activityOf(context) as? ComponentActivity)?.takeUnless { it.isFinishing || it.isDestroyed }
 
-    private fun deviceKey(): SecretKey {
-        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
-            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
-        }.generateKey()
-    }
+    companion object {
+        private const val MIN_GAP_MS = 60_000L
+        private const val KEYSTORE = "AndroidKeyStore"
+        private const val ALIAS = "mack_device_sync"
 
-    private companion object {
-        const val MIN_GAP_MS = 60_000L
-        const val KEYSTORE = "AndroidKeyStore"
-        const val ALIAS = "mack_device_sync"
-        /** One thread for every window: a delete can never overtake the upload before it. */
-        val io = Executors.newSingleThreadExecutor { Thread(it, "mack-tab-sync").apply { isDaemon = true } }
+        /** History was cleared: it must not reach Drive from a list that waits. Needs no window. */
+        fun dropPendingHistory(context: Context) {
+            val state = context.getSharedPreferences(DeviceSyncQueue.PREFS, Context.MODE_PRIVATE)
+            DeviceSyncQueue(state).dropHistory { unwrap(state, it) }
+        }
+
+        private fun unwrap(state: android.content.SharedPreferences, id: String): ByteArray? =
+            runCatching { PrivateSession.open(Base64.getDecoder().decode(state.getString("$id.key", "")), deviceKey()) }.getOrNull()
+
+        private fun deviceKey(): SecretKey {
+            val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+            (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+            return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
+                init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
+            }.generateKey()
+        }
     }
 }

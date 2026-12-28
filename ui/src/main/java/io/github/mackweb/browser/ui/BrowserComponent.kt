@@ -241,7 +241,9 @@ class BrowserComponent(
             val engines = search.all().filter { !it.builtIn }.map { it.template.substringBefore('?').substringBefore("%s") }
             (kept + engines).mapNotNull { favicons.hostOf(it) }
         }
-        BrowserStore.historyCleared = favicons::forgetVisited
+        // Locals only: this is held by a static, which must not keep the whole component.
+        val icons = favicons; val app = context.applicationContext
+        BrowserStore.historyCleared = { icons.forgetVisited(); DeviceSync.dropPendingHistory(app) }
     }
     /** Clearing history also drops the tabs closed in that time. Captures no view, as it outlives this activity. */
     init {

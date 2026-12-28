@@ -34,6 +34,7 @@
     </queries>
 
     <application
+        android:name=".MackApp"
         android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -125,6 +126,8 @@
         </receiver>
         <service android:name="io.github.mackweb.browser.shields.FilterUpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name="io.github.mackweb.browser.ui.UsageCountsJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Sends a list of tabs that did not reach Drive while Mack was open (tab sync, only when set up). -->
+        <service android:name="io.github.mackweb.browser.ui.DeviceSyncJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Draws PDFs: isolated, so a hostile file reaches no permission, app file or network. -->
         <service android:name="io.github.mackweb.browser.ui.PdfRenderService" android:exported="false" android:isolatedProcess="true" />
         <service android:name="io.github.mackweb.browser.ui.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />

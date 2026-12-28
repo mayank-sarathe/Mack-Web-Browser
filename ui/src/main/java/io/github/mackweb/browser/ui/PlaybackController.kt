@@ -124,17 +124,17 @@ class PlaybackController(private val context: Context, private val ui: Handler, 
         if (due() == BackgroundPlayback.Due.LOCK) { stop(); return }
         val tab = held
         if (tab == null) { reader.resumeSpeech(); return }
-        tab.runScript(MediaScript.RESUME); tab.refreshAudio(); setHeldPlaying(true); refresh()
+        tab.runScript(MediaScript.RESUME); tab.resumeMedia(); tab.refreshAudio(); setHeldPlaying(true); refresh()
     }
 
     override fun pause() {
         val tab = held
         if (tab == null) { reader.pauseSpeech(); return }
-        tab.runScript(MediaScript.PAUSE); tab.refreshAudio(); setHeldPlaying(false); refresh()
+        tab.runScript(MediaScript.PAUSE); tab.pauseMedia(); tab.refreshAudio(); setHeldPlaying(false); refresh()
     }
 
     override fun stop() {
-        held?.runScript(MediaScript.PAUSE)
+        held?.let { it.runScript(MediaScript.PAUSE); it.pauseMedia() }
         release(pausePage = awaySince != null)
         reader.stopSpeech()
         refresh()

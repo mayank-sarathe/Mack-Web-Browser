@@ -298,6 +298,10 @@ interface EngineTab {
     val isAudible: Boolean get() = false
     fun refreshAudio() {}
 
+    /** Pauses, and later resumes, sound a script run in the top page cannot reach (embedded frames of other sites). */
+    fun pauseMedia() {}
+    fun resumeMedia() {}
+
     /** Asks for the context menu where the pointer last touched (keyboard: Shift+F10 / Menu). */
     fun requestContextMenuAtLastPoint() {}
 

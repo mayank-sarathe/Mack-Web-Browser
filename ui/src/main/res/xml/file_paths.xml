@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The only folders MackFileProvider may hand out: camera captures for file fields, and the image being shared. -->
+<paths>
+    <cache-path name="uploads" path="uploads/" />
+    <cache-path name="shared" path="shared/" />
+</paths>

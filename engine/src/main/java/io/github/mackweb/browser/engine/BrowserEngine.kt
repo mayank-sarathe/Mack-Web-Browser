@@ -196,8 +196,8 @@ interface TabListener {
     /** A page wants camera and/or microphone. Call [decision] exactly once with the kinds to allow (empty = deny). */
     fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<MediaKind>, decision: (Set<MediaKind>) -> Unit) = decision(emptySet())
 
-    /** A page asked for the file picker. Call [result] exactly once with the chosen content URIs (null = cancelled). */
-    fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) = result(null)
+    /** A page asked for a file; [capture] is its field's `capture` attribute. Call [result] exactly once with content URIs (null = cancelled). */
+    fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, capture: Boolean, multiple: Boolean, result: (List<String>?) -> Unit) = result(null)
 
     /** Full-screen video (or other custom view). [onHidden] must be called when the chrome removes it. */
     fun onShowCustomView(tab: EngineTab, view: View, onHidden: () -> Unit) { onHidden() }

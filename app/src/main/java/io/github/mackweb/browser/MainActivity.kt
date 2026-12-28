@@ -91,9 +91,13 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     }
 
     private var filesDone: ((List<String>?) -> Unit)? = null
-    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> filesPicked(uris) }
+    private val oneFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> filesPicked(listOfNotNull(uri)) }
+
+    private fun filesPicked(uris: List<android.net.Uri>) {
         ownScreenClosed()
-        filesDone?.invoke(if (uris.isNullOrEmpty()) null else uris.map { it.toString() }); filesDone = null
+        val done = filesDone; filesDone = null
+        done?.invoke(uris.takeIf { it.isNotEmpty() }?.map { it.toString() })
     }
 
     override fun pickFiles(mimeTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) {
@@ -101,7 +105,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         filesDone = result
         val types = mimeTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.contains('/') }.ifEmpty { listOf("*/*") }
         ownScreenOpens()
-        try { filePicker.launch(types.toTypedArray()) } catch (e: Exception) { PrivateLock.away.left(); throw e }
+        try { (if (multiple) filePicker else oneFilePicker).launch(types.toTypedArray()) } catch (e: Exception) { PrivateLock.away.left(); throw e }
     }
 
     private var saveDone: ((String?) -> Unit)? = null

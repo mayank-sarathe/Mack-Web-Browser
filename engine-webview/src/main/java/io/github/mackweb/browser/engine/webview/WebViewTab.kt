@@ -1152,7 +1152,7 @@ internal class WebViewTab(
 
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             val multiple = params.mode == FileChooserParams.MODE_OPEN_MULTIPLE
-            listener.onFileChooser(this@WebViewTab, params.acceptTypes.filter { it.isNotBlank() }, multiple) { uris ->
+            listener.onFileChooser(this@WebViewTab, params.acceptTypes.filter { it.isNotBlank() }, params.isCaptureEnabled, multiple) { uris ->
                 callback.onReceiveValue(uris?.map { Uri.parse(it) }?.toTypedArray())
             }
             return true

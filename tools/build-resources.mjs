@@ -1,12 +1,19 @@
 // Builds shields/src/main/assets/filters/resources.json (adblock-rust Resource list) from a checkout of
 // gorhill/uBlock (GPL-3.0): `node tools/build-resources.mjs <uBlock checkout> <out.json>`.
 // Original glue written for Mack Web Browser; the scriptlet and redirect resource contents are uBlock Origin's.
+// When <out.json> is the bundled file, the checkout's commit is recorded in shields/filter-sources.json.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const [ubo, out] = process.argv.slice(2);
 if (!ubo || !out) { console.error('usage: build-resources.mjs <uBlock checkout> <out.json>'); process.exit(2); }
+
+// Asked before anything is written: a build whose source cannot be named is not made.
+const git = (...a) => execFileSync('git', ['-C', ubo, ...a], { encoding: 'utf8' }).trim();
+const commit = git('rev-parse', 'HEAD');
+if (git('status', '--porcelain', '--untracked-files=no')) { console.error('the uBlock checkout has local changes'); process.exit(2); }
 
 const b64 = (b) => Buffer.from(b).toString('base64');
 const resources = [];
@@ -42,4 +49,7 @@ for (const [name, props] of map) {
 }
 
 fs.writeFileSync(out, JSON.stringify(resources));
-console.log(`${resources.length} resources, ${fs.statSync(out).size} bytes`);
+console.log(`${resources.length} resources, ${fs.statSync(out).size} bytes, from uBlock ${commit}`);
+const tools = path.dirname(fileURLToPath(import.meta.url));
+if (path.resolve(out) === path.resolve(tools, '../shields/src/main/assets/filters/resources.json'))
+  execFileSync('python3', [path.join(tools, 'record-filter-sources.py'), '--ublock-commit', commit], { stdio: 'inherit' });

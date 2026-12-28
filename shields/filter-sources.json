@@ -1,0 +1,23 @@
+{
+  "adblock_rust": {
+    "version": "0.14.0",
+    "crate_sha256": "1422320b57de88fa31bc1ffcecc2ef36cc10ed0b999d233ba9e300dd6ac32b47"
+  },
+  "ublock": {
+    "repository": "https://github.com/gorhill/uBlock",
+    "commit": "1b6e0e075ecc3763478b8e85b8a6ab438261620f"
+  },
+  "sha256": {
+    "easylist.lst": "59d31f9c56b50435d2dbe0a6a1f9474e7490b9e7328e64e12b8346e1c0ebd2ba",
+    "easyprivacy.lst": "99771bfbb867dcc46cf5e3c96871545c92a0e16336d436c32dea9f18e6799732",
+    "resources.json": "6fe71a73e93b80560260765b6a85e61f32816d05af6f8b65bc0d2cfb89342e12",
+    "standard-extra.abp": "7f7ac1afac0e05f94fe833d1920171582081a0e2279fefe4e2a2beb3c26946bc",
+    "standard.txt": "f02e5931fe6eb174bda093bfbe702fa9c301d87c7dabba87352c226938932570",
+    "strict-extra.abp": "9ee162fc3f3845915f60fc0803bd296e0e0fab229352f25ef487c55a38c0c5a3",
+    "strict.txt": "b70aa278de60049416fe57a12dfce5c4ea31cf9a003662e38004b2d861a70bd0",
+    "trusted-click-element.js": "c5f0ad0e55ee4707a76e147b91a98539324bc84bd99554a0aaeaeff5b40889ad",
+    "ua-filters.lst": "526f23a76508f3665c93afc438e540293c915a1630b918ddd5753f7c0ec9fcdb",
+    "ua-quick-fixes.lst": "5e18e0790e69aa771e435b469802d42e70f7086692405ae28efde9a74518e146",
+    "ua-unbreak.lst": "60edfa35915e7e8eb02aa51573490e542519317a905272204572a266309e3e0d"
+  }
+}

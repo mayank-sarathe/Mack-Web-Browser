@@ -426,6 +426,8 @@ tools/build-rust.sh
 ./gradlew assembleRelease
 ```
 
+- Right after a release build, `tools/keep-release.py` keeps the APK, R8's `mapping.txt`, the unstripped native libraries and `SHA256SUMS` in `~/mack-releases/`, so crash reports of that release can be read. It signs nothing and reads no keys.
+- The uBlock and adblock-rust revisions and the hashes of the bundled filter files are recorded in `shields/filter-sources.json`; after changing one of them run `tools/record-filter-sources.py`.
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
 - The 2.0.14 release has **1,818** Debug tests, **1,818** Release tests and **14** Rust tests, all passing.

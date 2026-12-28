@@ -144,6 +144,10 @@ class ScriptNetTest {
         assertEquals(2, install.update(script)!!.added.size)
         assertEquals(7L, ScriptInstall.sameAs(listOf(script.copy(id = 7)), script.copy(id = 9)).id)
         assertEquals(9L, ScriptInstall.sameAs(listOf(script.copy(id = 7)), script.copy(id = 9, sourceUrl = "https://evil.org/n.user.js")).id)
+        val priv = script.copy(id = 7, privateTabs = true)
+        assertTrue(ScriptInstall.sameAs(listOf(priv), script.copy(id = 9)).privateTabs)
+        // Another file on the same server replaces it, but does not get into private tabs by that.
+        assertFalse(ScriptInstall.sameAs(listOf(priv), script.copy(id = 9, sourceUrl = script.sourceUrl + "x.user.js")).privateTabs)
         assertTrue(install.fromLink("https://example.org/missing.user.js", 5).error!!.contains("404"))
     }
 }

@@ -53,13 +53,16 @@ class ScriptInstall(private val fetcher: ScriptNet.Fetcher = ScriptNet.Fetcher()
     companion object {
         const val MAX_REQUIRES = 10
 
-        /** [fresh] as an update of an installed script that is the same one (name, namespace and server), else as it is. */
+        /**
+         * [fresh] as an update of an installed script that is the same one (name, namespace and server), else as it is. Anyone may
+         * publish on a shared server, so "Run in private tabs" stays on only when the address is the installed script's own.
+         */
         fun sameAs(installed: List<Userscript>, fresh: Userscript): Userscript {
             val old = installed.firstOrNull {
                 it.meta.name == fresh.meta.name && it.meta.namespace == fresh.meta.namespace &&
                     it.sourceUrl.isNotEmpty() && ScriptNet.hostOf(it.sourceUrl) == ScriptNet.hostOf(fresh.sourceUrl)
             } ?: return fresh
-            return fresh.copy(id = old.id, enabled = old.enabled, privateTabs = old.privateTabs)
+            return fresh.copy(id = old.id, enabled = old.enabled, privateTabs = old.privateTabs && old.sourceUrl == fresh.sourceUrl)
         }
     }
 }

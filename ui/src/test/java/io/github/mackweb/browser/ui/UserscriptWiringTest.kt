@@ -28,6 +28,7 @@ class UserscriptWiringTest {
         assertTrue(installer.contains("if (script.grants.isEmpty() && script.meta.requires.isEmpty()) return store.install(script)"))
         assertFalse(installer.substringAfter("fun fromLink").substringBefore("fun fromText").contains("store.install"))
         assertTrue(installer.substringAfter("private fun review").contains("consent = true"))
+        assertTrue("every line is shown", installer.substringAfter("private fun review").contains("section.lines.forEach"))
     }
 
     @Test fun theBridgeIsOnlyThereWhenATabHasScripts() {

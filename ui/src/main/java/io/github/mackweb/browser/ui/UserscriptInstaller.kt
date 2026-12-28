@@ -85,8 +85,8 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
         line(from.take(200), 12f, kit.faint)
         for (section in first + ScriptRules.review(script)) {
             line(section.title, 13f, kit.ink, true, 12)
-            section.lines.take(40).forEach { line(it, 13f, kit.mute) }
-            if (section.lines.size > 40) line("and ${section.lines.size - 40} more", 13f, kit.mute)
+            // Every line: a site left off here would be one the user approved without seeing. The script rules bound the number.
+            section.lines.forEach { line(it, 13f, kit.mute) }
         }
         val scroll = ScrollView(context).apply { addView(box) }
         StyledDialog.show(context, kit, title, content = scroll, positive = "Install", guardMs = 800, consent = true, onDecline = after) {

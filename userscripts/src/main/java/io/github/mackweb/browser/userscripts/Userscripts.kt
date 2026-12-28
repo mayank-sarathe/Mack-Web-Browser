@@ -214,10 +214,13 @@ class UserscriptStore(context: Context) : UserscriptRegistry, ScriptData {
             val typed = patterns.split(',', '\n', ' ').map { it.trim() }.filter { it.isNotEmpty() }
             val matches = typed.ifEmpty { meta.matches }
             val includes = if (typed.isEmpty()) meta.includes else emptyList()
+            val patterns = matches + includes + meta.excludes + meta.excludeMatches
             val bad = matches.firstOrNull { MatchPattern.parse(it) == null }
             return when {
                 title.isEmpty() -> Draft(error = "Give the script a name.")
                 matches.isEmpty() && includes.isEmpty() -> Draft(error = "Add a URL pattern, for example https://example.com/*, or @match lines in the script.")
+                // Nothing may be left off the review screen, so what it cannot show in full is refused.
+                patterns.size > ScriptRules.MAX_PATTERNS || patterns.any { it.length > ScriptRules.MAX_PATTERN_LENGTH } -> Draft(error = "The script has too many URL patterns, or one that is too long to review.")
                 bad != null -> Draft(error = "\"${bad.take(80)}\" is not a valid pattern. Use https://example.com/* or https://*.example.com/*; in the host, * may only be all of it or a leading *.")
                 source.isBlank() -> Draft(error = "The script is empty.")
                 source.toByteArray().size > MAX_BYTES -> Draft(error = "The script is larger than 1 MB.")

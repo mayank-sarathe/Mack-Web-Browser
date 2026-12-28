@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 /**
  * The document-start JavaScript of one userscript. It shares the page's world, so it is built to keep two things from the page: the
- * script's secret [token] and its `GM_*` functions.
+ * script's secret [token] and its `GM_*` functions. It cannot keep the script itself from the page: a function of the page that the
+ * script calls can reach the script's function through `caller` and run it again, with its `GM_*` functions.
  *
  * - The token is written only inside a strict function nothing outside can reach; the script itself is a separate function beside it.
  * - Everything the glue calls is taken before any page script has run. Objects handed to `JSON.stringify` have no prototype.

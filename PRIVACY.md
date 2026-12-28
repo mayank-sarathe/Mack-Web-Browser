@@ -57,7 +57,8 @@ profile, and normal tabs do not see it. Turning one up can still make Mack fetch
 **Userscripts.** Scripts you add, their libraries and what they store are kept on your device. A script runs inside the pages it matches, so
 it can read and change them and send what it reads elsewhere: add only scripts you trust. None runs in a private tab unless you switch that
 on for that script; what it stores from a private tab is kept in memory only and is gone when that tab is closed, and it cannot use the
-clipboard there. Userscripts add network requests only to addresses you choose:
+clipboard there. A script can make requests of its own as part of the page, to any address the page may contact. Beyond that, Mack makes
+requests for userscripts only here:
 - installing from a `.user.js` link, and "Check for updates" (only when you tap it), download the script from its address;
 - a script's `@require` libraries are downloaded from the addresses it names, shown on the review screen, at install and update;
 - a script you approved for `GM_xmlhttpRequest` can contact the hosts listed on its review screen (and their subdomains) while it runs,

@@ -25,6 +25,31 @@ class ScriptRulesTest {
         assertFalse(ScriptRules.isBroadMatch("https://*.example.co.in/*"))
     }
 
+    @Test fun aWildcardNotHeldToTheHostDoesNotReachProtectedSites() {
+        for (g in listOf("*.example.org/*", "*?u=https://example.org/*", "*example.org*")) {
+            assertTrue(g, ScriptRules.isBroadInclude(g))
+            assertFalse(g, script(g, include = true).runsOn("https://www.paypal.com/?u=https://example.org/&v=a.example.org/", false))
+        }
+        assertFalse(ScriptRules.isBroadInclude("https://*.example.org/*"))
+        assertFalse(ScriptRules.isBroadInclude("*://example.org/*"))
+    }
+
+    @Test fun whatTheReviewCannotShowIsRefused() {
+        fun draft(lines: List<String>) = UserscriptStore.draft(1, "", "", "// ==UserScript==\n// @name n\n" + lines.joinToString("\n") + "\n// ==/UserScript==\nx()")
+        val many = (0..ScriptRules.MAX_PATTERNS).map { "// @match https://a$it.example.org/*" }
+        assertNull(draft(many).script)
+        assertNull(draft(listOf("// @match https://${"a".repeat(ScriptRules.MAX_PATTERN_LENGTH)}.example.org/*")).script)
+        val hidden = (0 until 60).map { "// @match https://a$it.example.org/*" } + "// @match https://bank.example.org/*"
+        val where = ScriptRules.review(draft(hidden).script!!).first { it.title == "Runs on" }.lines
+        assertTrue("https://bank.example.org/*" in where)
+    }
+
+    @Test fun updateLinesCannotReorderWhatIsRead() {
+        val old = script("https://a.example.org/*")
+        val added = ScriptRules.addedPowers(old, old.copy(matches = old.matches + "https://b.example.org/\u202E*"))
+        assertEquals(listOf("Runs on https://b.example.org/*"), added)
+    }
+
     @Test fun neverOnTheBrowsersOwnPages() {
         assertFalse(script("<all_urls>").runsOn("https://appassets.androidplatform.net/assets/material-you/index.html", false))
         assertFalse(script("<all_urls>").runsOn("https://browser.mackdex.invalid/home", false))

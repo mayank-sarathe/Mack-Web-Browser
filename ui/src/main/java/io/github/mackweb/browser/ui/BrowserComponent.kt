@@ -391,7 +391,8 @@ class BrowserComponent(
         share.isFront = { it === model.current || it === model.split }
         downloads.prompt = dlPrompt; downloads.flyout = dlFlyout
         sharePresenter.projection = host::requestScreenCapture
-        favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi(); signals.renderPanel() }
+        // Panel rows are bound to their icons and update in place: redrawing the panel for each one held up typing in its search.
+        favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi() }
         view.wire()
         return view
     }

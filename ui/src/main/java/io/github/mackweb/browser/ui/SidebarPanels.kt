@@ -230,7 +230,7 @@ class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<Clo
         val recent = closed().filter { k.matches(query, it.title, it.url) }
         if (recent.isNotEmpty()) recentlyClosed(body, recent, query)
         val from = store
-        if (query != shownQuery || from !== shownStore) { shownQuery = query; shownStore = from; limit = PAGE }
+        if (query != shownQuery || from !== shownStore) { shownQuery = query; shownStore = from; limit = if (query.isEmpty()) PAGE else MATCHES }
         val list = from.searchHistory(query, limit)
         val total = if (list.size < limit) list.size else from.historyCount(query)
         val undo = pending?.takeIf { it.from === from && android.os.SystemClock.uptimeMillis() < it.until && from.canRestore(it.removed) && HistorySearch.matches(query, it.removed.entry.title, it.removed.entry.url) }
@@ -303,7 +303,8 @@ class HistoryPanel(private val env: PanelEnv, private val closed: () -> List<Clo
         }
     }
 
-    private companion object { const val RECENT = 10; const val UNDO_MS = 10_000; const val PAGE = 200 }
+    /** Few matches are drawn while searching: a redraw that holds the main thread makes the keyboard drop letters. */
+    private companion object { const val RECENT = 10; const val UNDO_MS = 10_000; const val PAGE = 50; const val MATCHES = 20 }
 }
 
 class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadController) : SidebarPanel {

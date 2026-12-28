@@ -3,9 +3,11 @@ package io.github.mackweb.browser.ui
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.SystemClock
 import android.view.View
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.LoadError
+import io.github.mackweb.browser.engine.ReclaimedReloads
 import io.github.mackweb.browser.engine.TabListener
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.screenshare.MackDexPresence
@@ -28,6 +30,11 @@ class BrowserTabListener(
 ) : TabListener {
     /** The Material You Start Page's `chrome.*` backend; set by the composition root. */
     var myBridge: MaterialYouBridge? = null
+    var reader: ReaderBar? = null
+    var translate: TranslateBar? = null
+    var playback: PlaybackController? = null
+    var pdf: PdfViewerHost? = null
+    var scriptInstaller: UserscriptInstaller? = null
     private val ui get() = signals.ui
     private val current get() = model.current
     private fun toast(t: String) = signals.toast(t)
@@ -35,16 +42,22 @@ class BrowserTabListener(
     /** SponsorBlock (off by default; the controller does nothing until the user turns it on). */
     val sponsorBlock = SponsorBlockController.of(context)
 
-    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
+    private val cookiePolls = CookieBannerPolls(shields, signals) { path -> context.assets.open(path).bufferedReader().use { it.readText() } }
+
+    override fun onUrlChanged(tab: EngineTab, url: String) { model.loadingRequested -= tab.id; reader?.onUrlChanged(tab, url); translate?.onUrlChanged(tab, url); if (tab === current) signals.refreshToolbar(); sponsorBlock.onPage(tab, url); signals.sessionChanged() }
     override fun onContextMenuRequested(tab: EngineTab, probe: io.github.mackweb.browser.engine.ContextProbe, fromMouse: Boolean) = contextMenu.show(tab, probe, fromMouse)
     override fun allowsMeetingDesktop(tab: EngineTab, url: String) = policy.allowsMeetingDesktop(tab, url)
+    // A tab the lock holds may belong to another profile than the one whose list is loaded: it gets no exception.
+    override fun allowsHttp(tab: EngineTab, host: String) = !heldByLock(tab) && policy.allowsHttp(host)
+    override fun onAllowHttpAlways(tab: EngineTab, host: String) { if (!tab.isPrivate) policy.allowHttpAlways(host) }
     override fun onTitleChanged(tab: EngineTab, title: String) = signals.refreshStrip()
     // A private tab leaves nothing on disk, so its site icon is not saved (the strip still shows it from the live tab).
     override fun onFaviconChanged(tab: EngineTab) { if (!tab.isPrivate) favicons.capture(tab.url, tab.favicon); signals.refreshStrip() }
 
     override fun onProgressChanged(tab: EngineTab, progress: Int) {
-        if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) shields.cosmeticScript(tab.url)?.let { tab.runScript(it) }
+        if (progress in 20..100 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) hideElements(tab)
         if (progress in 30..100) sponsorBlock.onPage(tab, tab.url)
+        cookiePolls.onProgress(tab, progress)
         if (progress == 100) { overlays.devTools.onPageFinished(tab); tabs.pageFinished(tab) }
         // A sign-in may just have completed: write cookies now instead of waiting for Chromium's timer.
         if (progress == 100 && io.github.mackweb.browser.engine.AuthCookiePolicy.isAuthHost(io.github.mackweb.browser.shields.ShieldsRequestFilter.hostOf(tab.url))) tab.flushCookies()
@@ -59,22 +72,59 @@ class BrowserTabListener(
         signals.tabChanged(tab) // the side panel's row shows a spinner while the page loads
     }
 
+    /**
+     * Runs the element-hiding rules of the page the tab is on: at once when they are built, else when they are (never built on this
+     * thread). Asked again then for the address the tab has by then, so one page's rules never go to the next.
+     */
+    private fun hideElements(tab: EngineTab, again: Int = 2) {
+        shields.cosmeticScript(tab.url, tab.isPrivate, tab.id) {
+            if (again > 0 && tab.progress >= 20 && !tab.isErrorPage && UrlPolicy.isNavigable(tab.url)) hideElements(tab, again - 1)
+        }?.let { tab.runScript(it) }
+    }
+
+    private val reclaimedReloads = ReclaimedReloads()
+    /** Tabs Android took the page of that have not been loaded again. */
+    private val reclaimed = HashSet<Int>()
+
+    override fun onRendererReclaimed(tab: EngineTab): Boolean {
+        val inFront = tab === model.current || tab === model.split
+        if (!reclaimedReloads.quiet(tab.id, inFront, SystemClock.elapsedRealtime())) return false
+        reclaimed += tab.id
+        // Posted: the tab lets go of its dead view first, and so do the other tabs that shared the process.
+        ui.post {
+            share.onTabNavigated(tab) // the share lived in the lost page
+            playback?.drop(tab) // so did the sound: its notification goes
+            if (pages.windowVisibility == View.VISIBLE) wakeReclaimed()
+            signals.refreshStrip(); signals.refreshToolbar()
+        }
+        return true
+    }
+
+    /** Loads the page in front (and beside it) again if Android took it: at once while Mack is on screen, else when the user is back. */
+    fun wakeReclaimed() {
+        val gone = listOfNotNull(model.current, model.split).filter { it.id in reclaimed && it.isSleeping }
+        if (gone.isEmpty()) return
+        gone.forEach { reclaimed -= it.id; tabs.ensureAwake(it) }
+        signals.layoutPanes()
+    }
+
     private val badgeTick = object : Runnable { override fun run() { signals.refreshToolbar(); if ((current?.progress ?: 100) < 100) ui.postDelayed(this, 800) } }
 
     private val scriptsRan = HashSet<Int>() // tabs whose current page already got its userscripts (progress hits 100 more than once)
-    fun forget(tab: EngineTab) { scriptsRan.remove(tab.id) }
+    fun forget(tab: EngineTab) { scriptsRan.remove(tab.id); reclaimed.remove(tab.id); reclaimedReloads.forget(tab.id) }
 
     private fun runUserscripts(tab: EngineTab) {
-        if (!scriptsRan.add(tab.id)) return
-        for (sc in scripts.scriptsFor(tab.url)) {
-            val js = "(function(){try{\n" + sc.source + "\n}catch(e){console.error('userscript \"" + sc.name.replace("\\", "").replace("\"", "") + "\" failed',e)}})();"
-            tab.runScript(js)
+        if (tab.runsUserscripts || !scriptsRan.add(tab.id)) return // else the engine injects them at document start
+        for (sc in scripts.scriptsFor(tab.url, tab.isPrivate)) {
+            tab.runScript(sc.injection())
         }
     }
 
     override fun onPageStarted(tab: EngineTab, url: String) {
         if (url.startsWith("data:")) return
         scriptsRan.remove(tab.id)
+        reader?.onPageStarted(tab)
+        translate?.onPageStarted(tab)
         signals.tabChanged(tab)
         overlays.devTools.onNavigation(tab)
         policy.apply(tab, url)
@@ -97,17 +147,36 @@ class BrowserTabListener(
             // A one-for-one swap: it must work at the tab limit too, and a private tab stays private (its address must never reach the saved session).
             val shown = tabs.openTab(null, select = model.current === tab, private = tab.isPrivate, popup = ok, insertAt = if (at >= 0) at else null, replacing = true)
             if (ok) shown?.showCrashed(url)
+            val pinned = model.isPinned(tab)
+            // The replacement takes the dead tab's group, workspace and pin with it, joined before the old one leaves so the group survives.
+            shown?.let { n ->
+                model.groups.groupOf(tab.id)?.let { model.groups.assign(n.id, it) }
+                model.workspaces[tab.id]?.let { model.workspaces[n.id] = it }
+                if (pinned) model.pin(n)
+            }
             tabs.closeTab(tab)   // the dead WebView goes away even if no replacement could be made
+            if (pinned && shown != null && at >= 0) { // pinning put it last among the pinned ones: back to the dead tab's place
+                val ids = model.tabs.map { it.id }.toMutableList()
+                ids.remove(shown.id); ids.add(at.coerceAtMost(ids.size), shown.id)
+                model.reorder(ids)
+            }
+            signals.refreshStrip(); signals.sessionChanged()
         }
     }
 
     /** A locked private tab is out of the model: its page may open no window and ask for nothing. */
     private fun heldByLock(tab: EngineTab) = tab.isPrivate && tab !in model.tabs
-    override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true)
-    override fun onCloseRequested(tab: EngineTab) = tabs.closeTab(tab)
+    override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true)?.also { tabs.openedBy(it, opener) }
+    override fun onCloseRequested(tab: EngineTab) = tabs.closeRequested(tab)
     override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast("Upgraded to https") }
     /** Only the tab in front may ask: a background tab cannot raise a dialog over the page the user is looking at. */
     override fun onExternalLink(tab: EngineTab, link: io.github.mackweb.browser.engine.ExternalLinks.Link) { if (tab === current) overlays.externalLinks.ask(tab, link) }
+
+    /** Like [onExternalLink], only the tab in front may ask, and a locked private tab never does, even one kept running for a call. */
+    override fun onHttpAuthRequest(tab: EngineTab, challenge: io.github.mackweb.browser.engine.HttpAuthPolicy.Challenge, answer: (io.github.mackweb.browser.engine.HttpAuthPolicy.Login?) -> Unit) {
+        val may = { tab === current && !heldByLock(tab) && overlays.privateLock?.hides(tab) != true }
+        if (may()) overlays.httpAuth.ask(tab, challenge, may, answer) else answer(null)
+    }
 
     override fun onPageMessage(tab: EngineTab, bridge: String, origin: String, message: String) {
         if (heldByLock(tab)) return
@@ -122,7 +191,10 @@ class BrowserTabListener(
         if (myBridge?.handle(tab, message) == true) return
         if (newTab.handle(tab, message)) return
         when {
-            message.startsWith("open:") -> tab.loadUrl(UrlPolicy.resolveInput(message.removePrefix("open:"), search.default, search.all()))
+            message.startsWith("open:") -> message.removePrefix("open:").let { typed ->
+                val url = UrlPolicy.resolveInput(typed, search.default, search.all())
+                if (io.github.mackweb.browser.engine.HttpsOnly.isBareHost(typed, url)) tab.loadTypedHost(url) else tab.loadUrl(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(typed, url))
+            }
             message == "engine" -> omnibox.showEnginePicker(pages)
             message == "paste" -> {
                 val text = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
@@ -148,12 +220,35 @@ class BrowserTabListener(
         }
     }
 
+    /** Only the tab in front may raise the review screen or act for a script; a locked private tab never does. */
+    private fun scriptMayAct(tab: EngineTab) = tab === current && !heldByLock(tab) && overlays.privateLock?.hides(tab) != true
+    override fun onUserscriptLink(tab: EngineTab, url: String): Boolean {
+        val installer = scriptInstaller ?: return false
+        if (tab.isPrivate || !scriptMayAct(tab)) return false
+        installer.fromLink(url)
+        return true
+    }
+    override fun onScriptOpenTab(tab: EngineTab, url: String, active: Boolean) {
+        if (scriptMayAct(tab)) tabs.openTab(url, select = active, private = tab.isPrivate)
+    }
+    override fun onScriptCopy(tab: EngineTab, scriptName: String, text: String) {
+        if (tab.isPrivate || !scriptMayAct(tab)) return
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Userscript", text))
+        toast("The script \"${scriptName.take(30)}\" copied text")
+    }
+
     override fun onFindResult(tab: EngineTab, activeIndex: Int, total: Int) = findBar.onResult(tab, activeIndex, total)
 
-    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds, decision)
+    override fun onMediaPermissionRequest(tab: EngineTab, origin: String, kinds: Set<io.github.mackweb.browser.engine.MediaKind>, decision: (Set<io.github.mackweb.browser.engine.MediaKind>) -> Unit) = if (heldByLock(tab)) decision(emptySet()) else policy.onMediaPermissionRequest(tab, origin, kinds) { allowed ->
+        if (allowed.isNotEmpty()) share.onMediaGranted(tab, io.github.mackweb.browser.engine.MediaKind.CAMERA in allowed, io.github.mackweb.browser.engine.MediaKind.MICROPHONE in allowed)
+        decision(allowed)
+    }
 
-    override fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) =
+    override fun onDownloadRequested(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {
+        if (!heldByLock(tab) && pdf?.offer(tab, url, userAgent, contentDisposition, mimeType, contentLength) == true) return
         downloads.request(tab, url, userAgent, contentDisposition, mimeType, contentLength)
+    }
 
     override fun onFileChooser(tab: EngineTab, acceptTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) = if (heldByLock(tab)) result(null) else host.pickFiles(acceptTypes, multiple, result)
 

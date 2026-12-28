@@ -16,6 +16,8 @@ import io.github.mackweb.browser.engine.GuideLaunch
 import io.github.mackweb.browser.engine.GuideSetting
 import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.SetupGuide
+import io.github.mackweb.browser.engine.UpdateCheck
+import io.github.mackweb.browser.engine.GuideToggle
 import io.github.mackweb.browser.engine.WhatsNew
 import io.github.mackweb.browser.engine.WhatsNewItems
 import io.github.mackweb.browser.shields.ShieldsMode
@@ -55,8 +57,11 @@ class OverlayHost(
     private val sharingTab: () -> EngineTab?, private val session: ProfileSession, private val defaults: PageDefaults,
     private val layoutPrefs: LayoutPrefs, private val signals: UiSignals, private val policy: SitePolicy,
 ) {
+    /** The usage counts' switch and viewer. Guest sessions and private tabs never count (see [usageMoment]). */
+    val usage = UsageDetails(context, { theme.kit }, ::usageState, ::tourDone)
     /** "Open in another app?" for tel:, upi:, intent: ... links (see [ExternalLinkPrompt]). */
     val externalLinks = ExternalLinkPrompt(context, { theme.kit }, { signals.toast(it) })
+    val httpAuth = HttpAuthPrompt(context) { theme.kit }
     /** Set once in the composition root, after the chrome exists. */
     lateinit var shell: ShellOps
     /** Opens the browser's own pages as tabs. Set once in the composition root. */
@@ -91,7 +96,7 @@ class OverlayHost(
             signals.refreshStrip(); return n
         }
         override fun trimCache() { thumbs.evictAll(); System.gc() }
-        override fun shieldsLabel(host: String) = shields.sites.modeFor(host).label
+        override fun shieldsLabel(host: String) = shields.sites.modeFor(host, current?.isPrivate == true).label
         override fun permissionsLabel(host: String): String {
             val p = listOf("Camera" to SiteStore.CAMERA to Perm.ASK, "Microphone" to SiteStore.MIC to Perm.ASK, "Location" to SiteStore.LOCATION to Perm.BLOCK, "Popups" to SiteStore.POPUPS to Perm.BLOCK)
             return p.joinToString(" · ") { (a, d) -> "${a.first} ${sites.perm(host, a.second, d, current?.isPrivate == true).name.lowercase()}" }
@@ -142,13 +147,32 @@ class OverlayHost(
                 context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
                 // the real MackDex state, the same reading the Start Pages' chip uses
                 io.github.mackweb.browser.engine.HelperState.of(io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexInstalled(context), io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexTrusted(context)),
-                available, held)
+                available, held,
+                askLocation = !host.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION) && !host.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION),
+                askNotifications = android.os.Build.VERSION.SDK_INT >= 33 && !host.hasPermission(Manifest.permission.POST_NOTIFICATIONS))
+        }
+        override var usageOn: Boolean
+            get() = usage.on
+            set(v) { usage.on = v; settings.refresh() }
+        override fun showUsageCounts() = usage.show()
+        override fun requestSetupPermissions(wanted: List<GuideToggle>) {
+            val permissions = wanted.flatMap {
+                when (it) {
+                    GuideToggle.LOCATION -> listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+                    GuideToggle.NOTIFICATIONS -> listOf(Manifest.permission.POST_NOTIFICATIONS)
+                    GuideToggle.USAGE -> emptyList()
+                }
+            }
+            if (permissions.isEmpty()) return
+            // asked here, so the first download and the first to-do deadline do not ask again
+            if (GuideToggle.NOTIFICATIONS in wanted) prefs.edit { putBoolean(PrefKeys.DL_NOTIF_ASKED, true); putBoolean(PrefKeys.TODO_NOTIF_ASKED, true) }
+            host.requestPermissions(permissions.toTypedArray()) { TodoReminderCenter.sync(context); pushStartPages() }
         }
         override var savedStep: String?
             get() = prefs.getString(PrefKeys.SETUP_STEP, null)
             set(v) { if (v != savedStep) prefs.edit { if (v == null) remove(PrefKeys.SETUP_STEP) else putString(PrefKeys.SETUP_STEP, v) } }
         override fun reachedEnd() = markGuideSeen()
-        override fun closed() { markGuideSeen(); prefs.edit { putLong(PrefKeys.GUIDE_DAY, today()) }; pushStartPages(); shell.focusPage() }
+        override fun closed() { markGuideSeen(); prefs.edit { putLong(PrefKeys.GUIDE_DAY, today()) }; pushStartPages(); shell.focusPage(); signals.ui.post { usageMoment() } }
         override fun reserve(px: Int) = reserveForGuide(px)
         override fun blockBrowser(on: Boolean) = this@OverlayHost.blockBrowser(on)
         override fun peekShield(on: Boolean) = this@OverlayHost.peekShield(on)
@@ -205,8 +229,51 @@ class OverlayHost(
         }
         offerWhatsNew()
         launched = true
+        usageMoment()
         offerDefaultBrowser(launchHasLink)
     }
+
+    // ---- usage counts ----
+    /** The setup guide was finished or skipped, and is not waiting to be resumed: the user has had the switch in front of them. */
+    private fun tourDone() = (prefs.getBoolean(PrefKeys.ONBOARDED, false) || prefs.getBoolean(PrefKeys.ONBOARDED_V2, false)) &&
+        prefs.getString(PrefKeys.SETUP_STEP, null) == null
+
+    /** Mack is being used in a normal tab: count, unless the guide is not behind the user, in a Guest session or with a private tab in front. */
+    fun usageMoment() {
+        val tab = current ?: return
+        if (!launched || !host.isInFront() || !tourDone() || guide.isOpen || session.profiles.isGuest || tab.isPrivate) return
+        UsageReporter.of(context).used(usageState())
+        updates.moment()
+    }
+
+    // ---- new versions ----
+    /** Set by the chrome: the tab list, the private lock or a full-screen video is in front of the page. */
+    var pageCovered: () -> Boolean = { false }
+    /** "Mack X is available" and its check. It only runs from [usageMoment], so it keeps to the same rules as the counts. */
+    val updates = UpdateNotice(context, signals.ui, ActionPill(context, theme, signals.ui) { topLayer }, ::updateScreen) { url ->
+        shell.hideTransients(); taskManager.close(); tabs.openTab(url)
+    }
+
+    private fun updateScreen(): UpdateCheck.Screen {
+        val tab = current
+        return UpdateCheck.Screen(
+            inFront = launched && host.isInFront(),
+            privateTab = tab == null || tab.isPrivate,
+            guest = session.profiles.isGuest,
+            setupPending = !tourDone() || guide.isOpen,
+            covered = pageCovered(),
+            // every dialog and menu takes the window's focus; the card and a screen share do not
+            otherOnTop = !topLayer.hasWindowFocus() || whatsNew.isOpen || usage.isOpen || sharingTab() != null,
+        )
+    }
+
+    private fun usageState() = io.github.mackweb.browser.engine.UsageState(
+        io.github.mackweb.browser.engine.UsageLayout.valueOf(layoutPrefs.styleChoice.name),
+        io.github.mackweb.browser.engine.UsageShields.valueOf(shields.sites.defaultMode.name),
+        privateLock = prefs.contains(PrefKeys.PRIVATE_LOCK_HASH),
+        driveSync = prefs.all.keys.any { it.startsWith("drive_sync_") }, // some profile has synced
+        sponsorBlock = SponsorBlockController.of(context).enabled,
+    )
 
     // ---- the default browser ----
     private val defaultSheet = DefaultBrowserSheet(context, { theme.kit }, onAccept = { setAsDefaultBrowser() }, onReadMore = { shell.hideTransients(); tabs.openTab(DefaultBrowserPrompt.READ_MORE_URL) })
@@ -224,7 +291,7 @@ class OverlayHost(
 
     /** The once-a-day question ([DefaultBrowserPrompt]). Does nothing until [launch] has decided about the guide. */
     fun offerDefaultBrowser(launchHasLink: Boolean) {
-        if (!launched || !host.isInFront() || sharingTab() != null || whatsNew.isOpen) return
+        if (!launched || !host.isInFront() || sharingTab() != null || whatsNew.isOpen || usage.isOpen) return
         val (available, held) = host.browserRole()
         val today = today()
         if (!DefaultBrowserPrompt.shouldAsk(today, savedDay(PrefKeys.DEFAULT_ASKED_DAY), savedDay(PrefKeys.GUIDE_DAY), available, held,
@@ -281,6 +348,9 @@ class OverlayHost(
 
     /** "Lock private tabs", set by the composition root: the task manager hides what it locks. */
     var privateLock: PrivateTabLock? = null
+    var pdf: PdfViewerHost? = null
+    /** Set by the composition root. */
+    var deviceSync: DeviceSync? = null
     /** Set by the shell: opens the private area (Settings has only a button for it). */
     var openPrivateTabs: (() -> Unit)? = null
     /** Set by the shell: true while the phone (Touch) chrome is applied. */
@@ -299,6 +369,12 @@ class OverlayHost(
         override var shieldsDefault: ShieldsMode
             get() = shields.sites.defaultMode
             set(v) { shields.sites.defaultMode = v }
+        override var cookieBanners: Boolean
+            get() = shields.sites.cookieBanners
+            set(v) { shields.sites.cookieBanners = v }
+        override var fingerprintProtection: Boolean
+            get() = shields.sites.fingerprint
+            set(v) { shields.sites.fingerprint = v }
         override val webAuthnStatus: String get() = engine.webAuthenticationStatus
         override val autofillStatus: String get() = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.let {
             if (it.isAutofillSupported && it.hasEnabledAutofillServices()) "On: your autofill service fills and saves sign-in forms" else if (it.isAutofillSupported) "No autofill service selected. Choose one below" else "Not supported on this device"
@@ -322,6 +398,17 @@ class OverlayHost(
                 h.post { done(if (r == null) "Could not check for updates." else if (failed > 0 && changed == 0) "Could not reach $failed list(s); kept the previous copies." else if (changed > 0) "Updated $changed list(s)." else "Already up to date.") }
             }, "mdx-filter-check").start()
         }
+        override var usageCounts: Boolean
+            get() = usage.on
+            set(v) { usage.on = v }
+        override fun showUsageCounts() = usage.show()
+        override var updateCheck: Boolean
+            get() = updates.on
+            set(v) { updates.on = v }
+        override val updateAvailable: String? get() = updates.available
+        override fun updateStatus() = updates.status()
+        override fun checkForUpdate(done: (String) -> Unit) = updates.checkNow(done)
+        override fun openUpdate() = updates.open()
         override var sponsorBlock: Boolean
             get() = SponsorBlockController.of(context).enabled
             set(v) { SponsorBlockController.of(context).enabled = v }
@@ -341,9 +428,15 @@ class OverlayHost(
         override fun openExactReminderSettings() = TodoReminderCenter.openExactSettings(context)
         override val autostartHint: Boolean get() = io.github.mackweb.browser.engine.TodoReminders.needsAutostartHint(android.os.Build.MANUFACTURER, android.os.Build.BRAND)
         override fun openAppDetails() = TodoReminderCenter.openAppDetails(context)
+        override var backgroundPlay: Boolean
+            get() = prefs.getBoolean(PrefKeys.BACKGROUND_PLAY, false)
+            set(v) { prefs.edit().putBoolean(PrefKeys.BACKGROUND_PLAY, v).apply() }
         override var dataSaver: Boolean
             get() = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackweb.browser.engine.DataSaver.DEFAULT_ON)
             set(v) { prefs.edit().putBoolean(PrefKeys.DATA_SAVER, v).apply(); engine.dataSaver = v }
+        override var voiceSearch: Boolean
+            get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
+            set(v) { prefs.edit().putBoolean(PrefKeys.VOICE_SEARCH, v).apply() }
         override var iconService: Boolean
             get() = prefs.getBoolean(PrefKeys.FAVICON_SERVICE, true)
             set(v) { prefs.edit().putBoolean(PrefKeys.FAVICON_SERVICE, v).apply() }
@@ -402,6 +495,9 @@ class OverlayHost(
         override var downloadWifiOnly: Boolean
             get() = dlPrefs.wifiOnly
             set(v) { dlPrefs.wifiOnly = v }
+        override var openPdfs: Boolean
+            get() = pdf?.enabled ?: true
+            set(v) { pdf?.enabled = v }
         override var downloadAskWhere: Boolean
             get() = dlPrefs.askWhere
             set(v) { dlPrefs.askWhere = v }
@@ -425,6 +521,7 @@ class OverlayHost(
         override var autoSync: Boolean get() = session.autoSync; set(v) { session.autoSync = v }
         override fun syncBookmarks(done: (String) -> Unit) = session.syncBookmarks(done)
         override fun browseAsGuest() { session.browseAsGuest() }
+        override fun deviceSyncView() = this@OverlayHost.deviceSync?.settingsView()
         override fun openDownloads() { router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }
         override fun openAutofillSettings() {
             try { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
@@ -432,6 +529,12 @@ class OverlayHost(
         }
         override fun confirmClearData() = shell.confirmClearData()
         override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
+        // Not a [CloseCleaner] of its own: only the activity's one may be made.
+        private fun closeChoice() = CloseCleaner.choiceOf(prefs, session.profiles.suffix())
+        private fun setCloseChoice(c: io.github.mackweb.browser.engine.ClearOnClose.Choice) = CloseCleaner.setChoice(prefs, session.profiles.suffix(), c)
+        override var clearHistoryOnClose: Boolean get() = closeChoice().history; set(v) { setCloseChoice(closeChoice().copy(history = v)) }
+        override var clearTabsOnClose: Boolean get() = closeChoice().tabs; set(v) { setCloseChoice(closeChoice().copy(tabs = v)) }
+        override var clearCookiesOnClose: Boolean get() = closeChoice().cookies; set(v) { setCloseChoice(closeChoice().copy(cookies = v)) }
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
             layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.resetTabLayout() // top strip, expanded, 240 dp
@@ -440,6 +543,7 @@ class OverlayHost(
         override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }
         override fun prompt(title: String, initial: String, ok: (String) -> Unit) = kit.prompt(title, initial, ok)
         override fun openAbout() { router.open(io.github.mackweb.browser.engine.InternalPage.ABOUT) }
+        override fun openTranslateSettings() { translateSettings() }
         override fun openSetupGuide() = openGuide()
         override fun browserRole() = host.browserRole()
         override fun requestBrowserRole(done: (Boolean) -> Unit) = host.requestBrowserRole(done)
@@ -466,7 +570,7 @@ class OverlayHost(
 
     fun toggleDevTools() {
         if (devTools.isOpen) { devTools.close(); return }
-        model.tabs.forEach { it.setRequestLogging(true) }
+        model.tabs.forEach { if (!it.isPrivate || it === model.current) it.setRequestLogging(true) }
         devTools.open()
         signals.applyPagesFrame()
     }
@@ -484,6 +588,9 @@ class OverlayHost(
     }
 
     /** Closes the tools that point at tabs (profile switch). */
+    /** Settings > Translate pages, set by the chrome. */
+    var translateSettings: () -> Unit = {}
+
     fun closeAll() { devTools.close(); taskManager.close() }
 
     /** Insets the page area for a docked DevTools panel and applies the device-mode viewport (scaled to fit). */

@@ -17,6 +17,8 @@ import io.github.mackweb.browser.engine.UrlPolicy
 /** What else has to happen when a tab appears, goes, or comes to the front. Implemented by the chrome. */
 interface TabHooks {
     fun created(tab: EngineTab) {}
+    /** A sleeping tab was given a new WebView: what [created] set on the old one is set again. */
+    fun woke(tab: EngineTab) = created(tab)
     fun closing(tab: EngineTab) {}
     /** Before every tab of a profile is torn down (profile switch): close overlays that point at tabs. */
     fun closingAll() {}
@@ -105,6 +107,21 @@ class TabController(
         return tab
     }
 
+    /** A saved normal tab. A Mack page opens as it is; a web page waits asleep, so a start loads the tab in front and no other. */
+    fun restoreSaved(url: String, title: String, pdf: Boolean): EngineTab? =
+        if (InternalPage.isInternal(url)) openTab(url, select = false) else openAsleep(url, title, pdf)
+
+    /** A tab that does not load until it is chosen; null at the tab limit. */
+    private fun openAsleep(url: String, title: String, pdf: Boolean): EngineTab? {
+        if (!io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) return null
+        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        tab.view.visibility = View.GONE
+        model.add(tab)
+        hooks.created(tab)
+        tab.restoreAsleep(url, title.ifBlank { if (pdf) io.github.mackweb.browser.engine.DownloadNames.resolve(url, null, "application/pdf") else "" })
+        return tab
+    }
+
     /** Saved private tabs exist from before this start, so their cookies do too. */
     fun markPrivateData() { privateDataLeft = true }
 
@@ -121,7 +138,7 @@ class TabController(
     /** [replacing]: the new tab takes the place of one that is closed right after (a crashed tab), so the tab limit does not apply. */
     fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null, popup: Boolean = false, replacing: Boolean = false): EngineTab? {
         // Without separate WebView profiles a "private" tab would share the normal cookies and storage. Refuse it instead of pretending.
-        if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast("Private tabs need a newer Android System WebView. Update it in the Play Store."); return null }
+        if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast("Private tabs need a newer Android System WebView. Update it."); return null }
         // The user asks for another private tab while they are locked: the passcode first, then this same call again. Popups and replacements of a locked tab stay locked with the rest.
         if (private && !profiles.isGuest && !popup && !replacing && privateGate?.invoke { openTab(url, select, private, insertAt) } == true) return null
         if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
@@ -138,6 +155,31 @@ class TabController(
         if (select) select(tab) else signals.refreshStrip()
         signals.sessionChanged()   // also saves which tab is in front
         return tab
+    }
+
+    /** Adds a tab that was built elsewhere ([PdfViewerHost]). False at the tab limit; [replacing] a tab that is dropped right after. */
+    fun adopt(tab: EngineTab, insertAt: Int, select: Boolean, replacing: Boolean): Boolean {
+        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(tab.url, model.size)) return false
+        if (tab.isPrivate) privateDataLeft = true
+        tab.view.visibility = View.GONE
+        pages.addView(tab.view)
+        model.addAt(tab, insertAt)
+        hooks.created(tab)
+        if (select) select(tab)
+        return true
+    }
+
+    /** Tab id of a window a page opened, to the id of the tab that opened it. */
+    private val openers = HashMap<Int, Int>()
+
+    fun openedBy(tab: EngineTab, opener: EngineTab) { openers[tab.id] = opener.id }
+
+    /** A page closes its own window: the user goes back to the page that opened it, not to whatever sits beside it. */
+    fun closeRequested(tab: EngineTab) {
+        val opener = openers.remove(tab.id)?.let { id -> model.tabs.firstOrNull { it.id == id } }
+        val inFront = model.current === tab
+        closeTab(tab)
+        if (inFront && opener != null && opener in model.tabs) select(opener)
     }
 
     fun closeTab(tab: EngineTab) {
@@ -264,13 +306,14 @@ class TabController(
         tab.wake()
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
+        hooks.woke(tab)
         if (blank) tab.loadHomePage(home.html(tab.isPrivate && !profiles.isGuest))
     }
 
-    /** Frees the WebView of every background tab (low memory). They wake when selected. */
+    /** Frees the WebView of every background tab (low memory). They wake when selected. A tab that is playing sound, or pinned, stays. */
     fun sleepBackground(except: EngineTab?): Int {
         var n = 0
-        for (t in model.tabs) if (t !== model.current && t !== model.split && t !== except && !t.isSleeping) { t.sleep(); n++ }
+        for (t in model.tabs) if (t !== model.current && t !== model.split && t !== except && !t.isSleeping && !t.isAudible && !model.isPinned(t)) { t.sleep(); n++ }
         if (n > 0) signals.refreshStrip()
         return n
     }

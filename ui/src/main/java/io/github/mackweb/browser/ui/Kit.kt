@@ -168,7 +168,14 @@ class Kit(val context: Context, val style: ChromeStyle) {
             thumbTintList = ColorStateList(states, intArrayOf(accent, faint))
             trackTintList = ColorStateList(states, intArrayOf((accent and 0x00FFFFFF) or 0x66000000, surfacePill))
         }
-        return row(lead, title, sub, sw) { sw.toggle() }
+        return row(lead, title, sub, sw) { sw.toggle() }.also { unclamp(it, sub) }
+    }
+
+    /** A switch whose description has to be read in full wraps instead of ending in "…". */
+    private fun unclamp(row: ViewGroup, sub: String?) {
+        val col = (0 until row.childCount).map { row.getChildAt(it) }.filterIsInstance<LinearLayout>().firstOrNull() ?: return
+        (0 until col.childCount).map { col.getChildAt(it) }.filterIsInstance<TextView>().filter { it.text == sub }
+            .forEach { it.maxLines = Int.MAX_VALUE; it.ellipsize = null }
     }
 
     fun smallButton(label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) = TextView(context).apply {

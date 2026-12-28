@@ -18,6 +18,15 @@ import io.github.mackweb.browser.engine.UrlPolicy
 /** One private-tab action of the menu ([PrivateTabLock.menuRows]). */
 class PrivateMenuRow(val icon: String, val label: String, val action: () -> Unit)
 
+/** A page action of both menus ([PageEntryMenu.rows]). */
+class PageMenuRow(val icon: String, val label: String, val enabled: Boolean, val action: () -> Unit)
+
+/** Android's share sheet with the page's address. */
+fun sharePage(context: Context, url: String, title: String?) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).apply { if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title) }
+    try { context.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+}
+
 /** Where the menu sits: the chrome tells it the window and toolbar geometry. */
 interface MenuAnchor {
     val chromeRoot: View
@@ -79,6 +88,7 @@ class MainMenu(
         m.item("tabsSide", "Tabs on the side", "Ctrl+Shift+,", checked = shell().tabsOnSide) { shell().toggleTabLayout() }
         m.item("find", "Find in page", "Ctrl+F") { find.open() }
         m.item("print", "Print / Save as PDF", "Ctrl+P") { capture.print() }
+        m.item("share", "Share page", enabled = tab != null && io.github.mackweb.browser.engine.SheetActions.canBookmarkOrShare(tab.url, tab.isErrorPage)) { tab?.let { sharePage(context, it.url, it.title) } }
         m.item("camera", "Screenshot", "Ctrl+Shift+S") { capture.screenshot() }
         if (media.canEnterPip) m.item("pip", "Picture-in-picture", "Ctrl+Alt+P") { media.enterPip() }
         m.item("pin", "Copy coordinates", "Ctrl+Shift+L") { overlays.coordTool.quickCopy() }
@@ -93,6 +103,7 @@ class MainMenu(
             mm.inner(this, "shield", "Shields for this site", "Ctrl+K") { panels.showShields() }
             mm.inner(this, "lock", "Site settings") { panels.showSitePanel() }
             mm.inner(this, "tab", "Workspace for this tab") { current?.let { actions.chooseWorkspace(it) } }
+            pageRows().forEach { r -> mm.inner(this, r.icon, r.label, enabled = r.enabled) { r.action() } }
             mm.inner(this, "external", "Open in another browser") { openExternally() }
             mm.inner(this, "close", "Close tab", "Ctrl+W") { current?.let { tabs.closeTab(it) } }
         }
@@ -133,6 +144,7 @@ class MainMenu(
     }
 
     var privateRows: () -> List<PrivateMenuRow> = { emptyList() }
+    var pageRows: () -> List<PageMenuRow> = { emptyList() }
     /** Runs after Clear browsing data: the Shields history is browsing data too. */
     var onDataCleared: () -> Unit = {}
     /** What else Clear browsing data closes, said in its question. */

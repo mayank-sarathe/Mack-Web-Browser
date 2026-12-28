@@ -35,7 +35,9 @@ import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.view.inputmethod.EditorInfo
-import io.github.mackweb.browser.engine.BookmarkIO
+import android.widget.HorizontalScrollView
+import io.github.mackweb.browser.engine.BookmarkFolder
+import io.github.mackweb.browser.engine.BookmarkFolders
 import io.github.mackweb.browser.engine.HistoryLogic
 import io.github.mackweb.browser.userscripts.UserscriptStore
 import io.github.mackweb.browser.screenshare.MackDexPresence
@@ -88,15 +90,87 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
     private fun dp(v: Int) = k.dp(v)
     private val store get() = env.store()
 
+    /** The folder being looked at (empty = top level), and how many of its rows are drawn: 2000 at once would stall the panel. */
+    private var folder = ""
+    private var limit = PAGE
+    private var shownQuery = ""
+
     override fun render(body: LinearLayout, query: String) {
-        val list = store.bookmarks().filter { k.matches(query, it.title, it.url) }
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
-        bar.addView(kit.text("${list.size} ${if (list.size == 1) "bookmark" else "bookmarks"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        val folders = store.folders()
+        folder = BookmarkFolders.resolve(folders, folder)
+        if (query != shownQuery) { shownQuery = query; limit = PAGE }
+        val all = store.bookmarks()
+        // A search looks everywhere; otherwise only the open folder shows.
+        val subfolders = if (query.isEmpty()) BookmarkFolders.children(folders, folder) else emptyList()
+        val list = if (query.isEmpty()) store.bookmarksIn(folder) else all.filter { k.matches(query, it.title, it.url) }
+        val count = if (query.isEmpty()) all.size else list.size
+        body.addView(kit.text("$count ${if (count == 1) "bookmark" else "bookmarks"}", 12f, kit.mute).apply { setPadding(dp(4), dp(4), 0, dp(6)) })
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; setPadding(dp(4), 0, 0, dp(8)) }
+        bar.addView(kit.smallButton("New folder") { BookmarkDialogs.newFolder(context, kit, store, folder, env.toast) { changed() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Import") { importBookmarks() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(34)).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton("Export") { exportBookmarks() })
         body.addView(bar)
-        if (list.isEmpty()) k.emptyState(body, "star", if (query.isEmpty()) "No bookmarks yet" else "No matches", if (query.isEmpty()) "Tap the star in the address bar, or import an HTML bookmarks file from another browser." else "Nothing matches that search.")
-        else k.listCard(body, list) { e -> k.pageRow(e.title, e.url, "Remove bookmark") { store.removeBookmark(e.url); env.sidebar().renderBody(); env.refreshToolbar() } }
+        if (folder.isNotEmpty() && query.isEmpty()) body.addView(breadcrumb(folders))
+        if (list.isEmpty() && subfolders.isEmpty()) {
+            val (title, hint) = when {
+                query.isNotEmpty() -> "No matches" to "Nothing matches that search."
+                folder.isNotEmpty() -> "Empty folder" to "Use Move to on a bookmark to put it here."
+                else -> "No bookmarks yet" to "Tap the star in the address bar, or import an HTML bookmarks file from another browser."
+            }
+            k.emptyState(body, "star", title, hint)
+            return
+        }
+        val rows: List<Any> = subfolders + list
+        k.listCard(body, rows.take(limit)) { item -> if (item is BookmarkFolder) folderRow(item) else bookmarkRow(item as BrowserStore.Entry, folders, query.isNotEmpty()) }
+        if (rows.size > limit) body.addView(kit.smallButton("Show more (${rows.size - limit})") { limit += PAGE; env.sidebar().renderBody() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(8) })
+    }
+
+    private fun changed() { env.sidebar().renderBody(); env.refreshToolbar() }
+
+    private fun open(id: String) { folder = id; limit = PAGE; env.sidebar().renderBody() }
+
+    private fun breadcrumb(folders: List<BookmarkFolder>): View {
+        val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun crumb(label: String, id: String, here: Boolean) = row.addView(kit.text(label, 13f, if (here) kit.ink else kit.accent, here).apply {
+            gravity = Gravity.CENTER_VERTICAL; minHeight = dp(40); setPadding(dp(6), 0, dp(6), 0)
+            if (!here) { background = kit.ripple(null, dp(8)); isClickable = true; isFocusable = true; setOnClickListener { open(id) } }
+        })
+        crumb("Bookmarks", "", false)
+        BookmarkFolders.path(folders, folder).forEach { f -> row.addView(kit.text("\u203A", 13f, kit.faint)); crumb(f.name, f.id, f.id == folder) }
+        return HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(row); post { fullScroll(View.FOCUS_RIGHT) } }
+    }
+
+    private fun folderRow(f: BookmarkFolder): View {
+        val more = k.iconButton("more", "More for folder ${f.name}", 48) {}
+        more.setOnClickListener {
+            menu(more, "Rename\u2026" to { BookmarkDialogs.renameFolder(context, kit, store, f) { changed() }; Unit },
+                "Move to\u2026" to {
+                    val folders = store.folders()
+                    BookmarkDialogs.moveTo(context, kit, folders, "Move ${f.name} to", f.parent, { BookmarkFolders.canMove(folders, f.id, it) }) { store.moveFolder(f.id, it); changed() }
+                },
+                "Delete\u2026" to { BookmarkDialogs.deleteFolder(context, kit, store, f) { changed() } })
+        }
+        return kit.row(kit.icon("folder", kit.accent), f.name, null, more) { open(f.id) }
+    }
+
+    private fun bookmarkRow(e: BrowserStore.Entry, folders: List<BookmarkFolder>, searching: Boolean): View {
+        val host = ShieldsRequestFilter.hostOf(e.url) ?: e.url
+        val path = if (searching) BookmarkFolders.path(folders, e.folder).joinToString(" \u203A ") { it.name } else ""
+        val more = k.iconButton("more", "More for bookmark ${e.title}", 48) {}
+        more.setOnClickListener {
+            menu(more, "Open in new tab" to { env.openTab(e.url); env.sidebar().hide() },
+                "Edit name\u2026" to { kit.prompt("Edit bookmark", e.title) { n -> store.renameBookmark(e.url, n.trim()); changed() } },
+                "Move to\u2026" to { BookmarkDialogs.moveTo(context, kit, store.folders(), "Move to folder", BookmarkFolders.resolve(folders, e.folder), { true }) { store.moveBookmark(e.url, it); changed() } },
+                "Remove bookmark" to { store.removeBookmark(e.url); changed() })
+        }
+        return kit.row(k.siteBadge(e.url), e.title.ifBlank { e.url }, if (path.isEmpty()) host else "$path \u00B7 $host", more) { env.loadInCurrent(e.url); env.sidebar().hide() }
+    }
+
+    private fun menu(anchor: View, vararg items: Pair<String, () -> Unit>) {
+        PopupMenu(context, anchor).apply {
+            items.forEachIndexed { i, (label, _) -> menu.add(0, i, i, label) }
+            setOnMenuItemClickListener { items[it.itemId].second(); true }
+        }.show()
     }
 
     /** The same importer the setup guide uses ([BookmarkImporter]); here the result is a toast and the list redraws. */
@@ -106,7 +180,7 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
                 BookmarkImporter.Result.Cancelled -> Unit
                 BookmarkImporter.Result.Unreadable -> env.toast("Could not read that file")
                 BookmarkImporter.Result.Empty -> env.toast("No bookmarks found in that file")
-                is BookmarkImporter.Result.Done -> { env.toast("Imported ${r.added} new ${if (r.added == 1) "bookmark" else "bookmarks"}" + if (r.added < r.total) " (${r.total - r.added} already saved)" else ""); env.sidebar().render(); env.refreshToolbar() }
+                is BookmarkImporter.Result.Done -> { env.toast(io.github.mackweb.browser.engine.GuideText.importDone(r.added, r.total, r.noRoom)); env.sidebar().render(); env.refreshToolbar() }
             }
         }
     }
@@ -114,14 +188,17 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
     private fun exportBookmarks() {
         val list = store.bookmarks()
         if (list.isEmpty()) { env.toast("No bookmarks to export"); return }
+        val html = store.exportHtml()
         env.host.saveFile("mackdex-bookmarks.html", "text/html") { uri ->
             if (uri == null) return@saveFile
             Thread {
-                val ok = try { context.contentResolver.openOutputStream(Uri.parse(uri))?.use { it.write(BookmarkIO.export(list.map { BookmarkIO.Mark(it.title, it.url) }).toByteArray(Charsets.UTF_8)) } != null } catch (_: Exception) { false }
+                val ok = try { context.contentResolver.openOutputStream(Uri.parse(uri))?.use { it.write(html.toByteArray(Charsets.UTF_8)) } != null } catch (_: Exception) { false }
                 env.ui.post { env.toast(if (ok) "Exported ${list.size} bookmarks" else "Could not save the file") }
             }.start()
         }
     }
+
+    private companion object { const val PAGE = 200 }
 }
 
 class HistoryPanel(private val env: PanelEnv) : SidebarPanel {
@@ -158,9 +235,16 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
     private fun dp(v: Int) = k.dp(v)
     private val store get() = env.store()
 
+    init { downloads.watchTabs(env.model) }   // which tab is in front decides whether private downloads are listed
+
     override fun render(body: LinearLayout, query: String) {
         val list = downloads.rows().filter { k.matches(query, it.d.name, it.d.url) }
-        if (list.isEmpty()) { k.emptyState(body, "download", if (query.isEmpty()) "No downloads yet" else "No matches", if (query.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches that search."); return }
+        if (list.isEmpty()) {
+            k.emptyState(body, "download", if (query.isEmpty()) "No downloads yet" else "No matches", if (query.isEmpty()) "Files you download are saved to your Downloads folder." else "No download matches that search.")
+            lastSig = signature(downloads.rows()); env.ui.removeCallbacks(tick)
+            if (downloads.hasPrivate()) env.ui.postDelayed(tick, 500)
+            return
+        }
         var active = false
         views.clear(); segBars.clear(); chips.clear(); lastSig = signature(downloads.rows())
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
@@ -172,7 +256,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         list.forEachIndexed { i, r -> if (i > 0) card.addView(kit.hairline(12)); if (row(card, r)) active = true }
         body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         env.ui.removeCallbacks(tick)
-        if (active) env.ui.postDelayed(tick, 500)
+        if (active || downloads.hasPrivate()) env.ui.postDelayed(tick, 500)
     }
 
     // Progress is updated in place. Rebuilding the rows twice a second would replace the buttons under a finger and lose the press.
@@ -188,7 +272,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
             val rows = downloads.rows()
             if (signature(rows) != lastSig) { env.sidebar().renderBody(); return }
             rows.forEach { r -> views[r.d.id]?.let { (t, p) -> t.text = statusText(r); p?.progress = if (r.total > 0) (r.done * 1000 / r.total).toInt().coerceIn(0, 1000) else 0 }; segBars[r.d.id]?.set(r.segs, r.total); chips[r.d.id]?.text = chipText(r) }
-            if (rows.any { it.state.isActive }) env.ui.postDelayed(this, 500)
+            if (rows.any { it.state.isActive } || downloads.hasPrivate()) env.ui.postDelayed(this, 500)
         }
     }
 
@@ -196,7 +280,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         val d = r.d
         return when (r.state) {
             DownloadState.COMPLETED -> "Saved to Downloads \u00B7 " + ByteFormat.size(maxOf(r.total, r.done))
-            DownloadState.FAILED -> "Failed" + (d.error?.let { " \u00B7 $it" } ?: "") + if (r.done > 0) " \u00B7 ${ByteFormat.size(r.done)} kept" else ""
+            DownloadState.FAILED -> "Failed" + (io.github.mackweb.browser.engine.DownloadFlyoutText.friendlyError(d.error)?.let { " \u00B7 $it" } ?: "") + if (r.done > 0) " \u00B7 ${ByteFormat.size(r.done)} kept" else ""
             DownloadState.CANCELED -> "Canceled"
             DownloadState.PAUSED -> (d.error?.takeIf { it.startsWith("Waiting for") } ?: "Paused") + " \u00B7 " + (if (r.total > 0) "${ByteFormat.size(r.done)} of ${ByteFormat.size(r.total)}" else ByteFormat.size(r.done))
             else -> {
@@ -263,7 +347,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
     }
 }
 
-class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptStore) : SidebarPanel {
+class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptStore, private val installer: UserscriptInstaller) : SidebarPanel {
     override val id = "scripts"; override val label = "Scripts"; override val icon = "code"; override val searchHint: String? = "Search scripts"
     private val k = PanelKit(env)
     private val kit get() = env.theme.kit
@@ -272,24 +356,30 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
 
     override fun render(body: LinearLayout, query: String) {
         val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), 0, dp(8)) }
-        head.addView(kit.text("Userscripts run in the page after it loads.", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(kit.text("Userscripts run inside the pages they match.", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (scripts.all().any { it.sourceUrl.isNotEmpty() }) head.addView(kit.smallButton("Check for updates") { installer.checkUpdates { env.sidebar().renderBody() } }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         head.addView(kit.smallButton("Add script", primary = true) { showAdd() })
         body.addView(head)
-        val list = scripts.all().filter { k.matches(query, it.name, it.matches.joinToString(" ")) }
+        val list = scripts.all().filter { k.matches(query, it.name, (it.matches + it.includes).joinToString(" ")) }
         if (list.isEmpty()) { k.emptyState(body, "code", if (query.isEmpty()) "No scripts yet" else "No matches", if (query.isEmpty()) "Add a userscript to change how a site looks or behaves. Chrome extensions are not supported." else "No script matches that search."); return }
         k.listCard(body, list) { sc ->
             val sw = Switch(context).apply { isChecked = sc.enabled; setOnCheckedChangeListener { _, on -> scripts.setEnabled(sc.id, on) } }
             val del = k.iconButton("trash", "Delete ${sc.name}", 32, kit.danger) { scripts.remove(sc.id); env.sidebar().renderBody() }
             val right = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(sw); addView(del) }
-            kit.row(kit.icon("code", kit.accent, 22), sc.name, sc.matches.joinToString(", "), right)
+            val urls = if (sc.invalidPatterns.isEmpty()) (sc.matches + sc.includes).joinToString(", ") else "Invalid pattern, never matches: " + sc.invalidPatterns.joinToString(", ")
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(kit.row(kit.icon("code", kit.accent, 22), sc.name, urls, right), LinearLayout.LayoutParams(-1, -2))
+                addView(kit.toggleRow("Run in private tabs", null, sc.privateTabs, { on -> scripts.setPrivateTabs(sc.id, on) }), LinearLayout.LayoutParams(-1, -2))
+            }
         }
     }
 
     private fun showAdd() {
         val form = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
-        val name = EditText(context).apply { hint = "Name" ; setSingleLine() }
-        val pats = EditText(context).apply { hint = "URL patterns, e.g. https://example.com/*"; setSingleLine() }
-        val code = EditText(context).apply { hint = "JavaScript (max 20 KB)"; minLines = 5; gravity = Gravity.TOP; textSize = 12f; typeface = android.graphics.Typeface.MONOSPACE }
+        val name = EditText(context).apply { hint = "Name (or from @name)" ; setSingleLine() }
+        val pats = EditText(context).apply { hint = "URL patterns, or leave empty to use @match"; setSingleLine() }
+        val code = EditText(context).apply { hint = "JavaScript (max 1 MB), or a .user.js link"; minLines = 5; gravity = Gravity.TOP; textSize = 12f; typeface = android.graphics.Typeface.MONOSPACE }
         form.addView(name); form.addView(pats); form.addView(code)
         lateinit var dialog: android.app.Dialog
         listOf(name, pats, code).forEach { it.setTextColor(kit.ink); it.setHintTextColor(kit.faint); it.background = kit.shape(android.graphics.Color.TRANSPARENT, kit.radius, kit.line); it.setPadding(dp(12), dp(10), dp(12), dp(10)) }
@@ -299,8 +389,11 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
         form.addView(code, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         form.setPadding(0, 0, 0, 0)
         dialog = StyledDialog.show(context, kit, "Add userscript", content = form, positive = "Save", autoClose = false) {
-            val err = scripts.add(name.text.toString(), pats.text.toString(), code.text.toString())
-            if (err != null) env.toast(err) else { dialog.dismiss(); env.sidebar().renderBody() }
+            val done = { env.sidebar().renderBody() }
+            val text = code.text.toString().trim()
+            val err = if (io.github.mackweb.browser.userscripts.ScriptNet.isScriptLink(text) && text.none { it.isWhitespace() }) { installer.fromLink(text, done); null }
+            else installer.fromText(name.text.toString(), pats.text.toString(), code.text.toString(), done)
+            if (err != null) env.toast(err) else dialog.dismiss()
         }
     }
 }

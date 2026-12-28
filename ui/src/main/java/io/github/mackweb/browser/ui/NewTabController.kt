@@ -198,7 +198,9 @@ class NewTabController(
     var tabLayoutNow: () -> io.github.mackweb.browser.engine.TabLayoutPolicy.Decision? = { null }
     private val data: NewTabPrefs get() = palettes.data
     private val dir get() = File(context.filesDir, "newtab").also { it.mkdirs() }
-    private fun imageFile() = File(dir, "bg_${activeProfile().filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.jpg")
+    private fun imageFile(profile: String = activeProfile()) = File(dir, "bg_${profile.filter { it.isLetterOrDigit() || it == '_' || it == '-' }}.jpg")
+    /** The deleted profile's own picture. */
+    fun forgetImage(profile: String) { imageFile(profile).delete() }
     private fun hex(c: Int) = String.format("#%06x", c and 0xFFFFFF)
 
     // ---- To-Do: the profile's list, never for the Guest session or a private tab ([TodoBridge]) ----

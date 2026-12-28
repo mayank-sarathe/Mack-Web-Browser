@@ -31,7 +31,7 @@ object GuideText {
     const val WELCOME_SHIELDS_TITLE = "Blocks ads and trackers"
     /** The claim about video ads on YouTube is not made: it has not been verified on a current page at the default level. */
     const val WELCOME_SHIELDS_BODY = "Stopped before they load, on the pages you open."
-    const val WELCOME_PROMISE = "No account needed. No analytics. No Mack server."
+    const val WELCOME_PROMISE = "No account needed. No Mack server. Usage counts are anonymous and optional."
     const val WELCOME_CREDIT = "Made by Mayank Sarathe."
     const val WELCOME_SKIP = "Start browsing"
     const val WELCOME_GO = "Set up Mack \u00B7 1 min"
@@ -133,10 +133,12 @@ object GuideText {
     const val EXTRAS_FINISH = "Finish"
 
     /** "Imported 42 new bookmarks. 3 were already saved." from the real counts: [added] new ones out of [total] in the file. */
-    fun importDone(added: Int, total: Int): String {
-        val dupes = (total - added).coerceAtLeast(0)
-        val first = if (added == 1) "Imported 1 new bookmark." else "Imported $added new bookmarks."
-        return if (dupes == 0) first else "$first ${if (dupes == 1) "1 was already saved." else "$dupes were already saved."}"
+    fun importDone(added: Int, total: Int, noRoom: Int = 0): String {
+        val dupes = (total - added - noRoom).coerceAtLeast(0)
+        var text = if (added == 1) "Imported 1 new bookmark." else "Imported $added new bookmarks."
+        if (dupes > 0) text += if (dupes == 1) " 1 was already saved." else " $dupes were already saved."
+        if (noRoom > 0) text += " $noRoom ${if (noRoom == 1) "was" else "were"} left out: Mack keeps ${BookmarkSync.MAX_BOOKMARKS} bookmarks."
+        return text
     }
 
     // ---- finish ----
@@ -157,6 +159,13 @@ object GuideText {
     const val WHERE_SHIELDS = "Settings, Privacy & Shields"
     const val WHERE_TURBO = "Settings, Downloads"
     const val WHERE_DEFAULT = "Settings, About"
+    const val DONE_USAGE_TITLE = "Send anonymous usage counts"
+    const val DONE_USAGE_LINE = "Counts that Mack is used, with no id and nothing you browse. The totals are public."
+    const val DONE_USAGE_SEE = "See exactly what is sent"
+    const val DONE_LOCATION_TITLE = "Location"
+    const val DONE_LOCATION_LINE = "Android asks when you finish. A website still needs your permission."
+    const val DONE_NOTIF_TITLE = "Notifications"
+    const val DONE_NOTIF_LINE = "For downloads and to-do reminders. Android asks when you finish."
     const val DONE_AGAIN = "See this guide again in Menu, Help."
     const val DONE_CREDIT = "Mack is made by Mayank Sarathe."
     const val DONE_ABOUT = "About and support"

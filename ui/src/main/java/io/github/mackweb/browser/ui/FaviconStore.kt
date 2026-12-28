@@ -60,12 +60,13 @@ class FaviconStore(private val context: Context, private val prefs: android.cont
         if (rank == null && cache.recentlyMissed(host)) return
         synchronized(inFlight) { if (!inFlight.add(k)) return }
         if (rank != null) upgraded += k
+        val since = cache.age
         pool.execute {
             try {
                 val found = fetcher.fetch(host, allowService)
-                if (found != null) { if (cache.put(host, found.bytes, found.rank)) { bitmaps.remove(k); main.post { changed(host) } } }
-                else if (rank == null) cache.markMissed(host)
-            } catch (_: Exception) { if (rank == null) cache.markMissed(host) } finally { synchronized(inFlight) { inFlight.remove(k) } }
+                if (found != null) { if (cache.put(host, found.bytes, found.rank, since)) { bitmaps.remove(k); main.post { changed(host) } } }
+                else if (rank == null) cache.markMissed(host, since)
+            } catch (_: Exception) { if (rank == null) cache.markMissed(host, since) } finally { synchronized(inFlight) { inFlight.remove(k) } }
         }
     }
 
@@ -73,9 +74,10 @@ class FaviconStore(private val context: Context, private val prefs: android.cont
     fun capture(url: String?, icon: Bitmap?) {
         val host = hostOf(url) ?: return
         if (icon == null || icon.width < 8 || !io.github.mackweb.browser.engine.UrlPolicy.isNavigable(url ?: return)) return
+        val since = cache.age
         pool.execute {
             val out = ByteArrayOutputStream().also { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            if (cache.put(host, out.toByteArray(), IconRank.TAB)) { bitmaps.remove(cache.key(host)); main.post { changed(host) } }
+            if (cache.put(host, out.toByteArray(), IconRank.TAB, since)) { bitmaps.remove(cache.key(host)); main.post { changed(host) } }
         }
     }
 
@@ -105,7 +107,16 @@ class FaviconStore(private val context: Context, private val prefs: android.cont
         onIcon?.invoke(host)
     }
 
-    fun clear() { cache.clear(); bitmaps.evictAll(); upgraded.clear() }
+    /** Hosts whose icons stay: what the user saved (bookmarks, Start Page tiles, own search engines) and what is still in history. Set by the composition root. */
+    var saved: () -> Collection<String> = { emptyList() }
+
+    /** History was cleared: every icon but those of [saved] is deleted, so no cleared host name stays on disk. */
+    fun forgetVisited() { cache.keepOnly(saved()); dropped() }
+
+    /** "Forget this site": the icons of [site] and its subdomains. */
+    fun forgetSite(site: String) { cache.forgetSite(site, saved()); dropped() }
+
+    private fun dropped() { bitmaps.evictAll(); upgraded.clear() }
 
     private fun decode(b: ByteArray): Bitmap? = try { BitmapFactory.decodeByteArray(b, 0, b.size) } catch (_: Exception) { null }
 

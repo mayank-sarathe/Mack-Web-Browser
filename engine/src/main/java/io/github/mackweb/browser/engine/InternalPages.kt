@@ -7,7 +7,8 @@ enum class InternalPage(val host: String, val title: String) {
     DOWNLOADS("downloads", "Downloads"),
     HISTORY("history", "History"),
     BOOKMARKS("bookmarks", "Bookmarks"),
-    SHIELDS("shields", "Shields history");
+    SHIELDS("shields", "Shields history"),
+    SAVED("saved", "Saved pages");
 
     val url: String get() = "$SCHEME://$host"
 

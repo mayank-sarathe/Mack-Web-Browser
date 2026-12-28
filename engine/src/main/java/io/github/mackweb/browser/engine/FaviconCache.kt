@@ -73,6 +73,10 @@ class FaviconCache(private val dir: File, private val maxMem: Int = 96, private 
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<IconRank, ByteArray>>) = size > maxMem
     }
 
+    /** Raised by every removal, so an icon or a miss note fetched before it is not written back after it. */
+    @Volatile var age = 0
+        private set
+
     init { dir.mkdirs() }
 
     fun key(host: String): String = host.trim().lowercase().removePrefix("www.").replace(Regex("[^a-z0-9.-]"), "_").take(120)
@@ -92,9 +96,9 @@ class FaviconCache(private val dir: File, private val maxMem: Int = 96, private 
         return (rankOf(f) to bytes).also { mem[k] = it }
     }
 
-    /** Stores [bytes] unless a better-ranked icon is already there. Returns true when it was stored. */
-    @Synchronized fun put(host: String, bytes: ByteArray, rank: IconRank): Boolean {
-        if (!ImageSniff.isImage(bytes)) return false
+    /** Stores [bytes] unless a better-ranked icon is already there, or icons were removed since [since]. Returns true when it was stored. */
+    @Synchronized fun put(host: String, bytes: ByteArray, rank: IconRank, since: Int = age): Boolean {
+        if (since != age || !ImageSniff.isImage(bytes)) return false
         val k = key(host)
         val have = peekRanked(host)
         if (have != null && have.first.ordinal > rank.ordinal) return false
@@ -106,7 +110,7 @@ class FaviconCache(private val dir: File, private val maxMem: Int = 96, private 
         return true
     }
 
-    @Synchronized fun markMissed(host: String) { try { File(dir, "${key(host)}.miss").writeText(clock().toString()) } catch (_: Exception) {} }
+    @Synchronized fun markMissed(host: String, since: Int = age) { if (since != age) return; try { File(dir, "${key(host)}.miss").writeText(clock().toString()) } catch (_: Exception) {} }
 
     @Synchronized fun recentlyMissed(host: String, ttlMs: Long = 24 * 3600_000L): Boolean {
         val f = File(dir, "${key(host)}.miss")
@@ -114,7 +118,26 @@ class FaviconCache(private val dir: File, private val maxMem: Int = 96, private 
         return clock() - t < ttlMs
     }
 
-    @Synchronized fun clear() { mem.clear(); dir.listFiles()?.forEach { it.delete() } }
+    @Synchronized fun clear() { age++; mem.clear(); dir.listFiles()?.forEach { it.delete() } }
+
+    /** History was cleared: every icon and miss note goes, but those of the [saved] hosts (bookmarks, Start Page tiles). */
+    fun keepOnly(saved: Collection<String>) {
+        val keep = saved.mapTo(HashSet()) { key(it) }
+        remove { it !in keep }
+    }
+
+    /** "Forget this site": the icons and miss notes of [site] and its subdomains go, but those of the [saved] hosts. */
+    fun forgetSite(site: String, saved: Collection<String>) {
+        val s = key(site); val keep = saved.mapTo(HashSet()) { key(it) }
+        remove { SiteForget.covers(s, it) && it !in keep }
+    }
+
+    @Synchronized private fun remove(gone: (key: String) -> Boolean) {
+        age++
+        mem.keys.removeAll { gone(it) }
+        // `<key>~<rank>.img` or `<key>.miss`; a key has no `~`.
+        dir.listFiles()?.forEach { if (gone(it.name.substringBefore('~').removeSuffix(".miss"))) it.delete() }
+    }
 }
 
 /**

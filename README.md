@@ -7,7 +7,7 @@
 <p align="center">
   <b>A desktop-class browser for Android phones and tablets.</b><br>
   <b>Share your screen in any web meeting, with no app to install.</b> Fast multi-connection downloads. Ads blocked, YouTube ads included.<br>
-  No account, no analytics, no server. Everything stays on your device.
+  No account, no server of its own. Your browsing stays on your device; anonymous usage counts can be switched off.
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@
   </picture>
 </p>
 
-<p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no analytics, no server</sub></p>
+<p align="center"><sub>© 2026 Mayank Sarathe (Dynamic_Mack) · free and open source under the GPL-3.0 · no account, no developer server</sub></p>
 
 ---
 
@@ -61,7 +61,7 @@ Most Android browsers are phone browsers stretched onto a bigger screen. Mack is
 
 - You get a **tab strip, bookmarks bar, sidebar, split view, vertical tabs and developer tools** on a tablet or on a phone connected to a monitor.
 - Ads and trackers are blocked by a real filter engine, not a list of a few hundred domains.
-- Your data is yours. The developer runs no server for Mack and receives nothing. See [PRIVACY.md](PRIVACY.md).
+- Your data is yours. The developer runs no server for Mack and receives none of your browsing. Anonymous usage counts are on by default and can be switched off. See [PRIVACY.md](PRIVACY.md).
 - It is free and open source (GPL-3.0).
 
 Mack is the companion of [MackDex](https://github.com/mayank-sarathe/MackDex), the app that turns an Android phone or tablet into a desktop. They work well together, but Mack is a full browser on its own and does not need MackDex.
@@ -102,7 +102,7 @@ If you use Mack in a video, a post or a project, a mention of **Mayank Sarathe (
 
 ## Support Mack
 
-Mack is free, open source and has no ads, no account and no tracking, so there is no company behind it. It is built and maintained by **one person**, and it only keeps growing if people use it, share it and back it. If Mack makes your phone or tablet better, here is how you can help:
+Mack is free, open source, has no ads and needs no account. There is no company behind it and no tracking of what you browse; it sends anonymous usage counts, on by default, which you [can switch off](PRIVACY.md#anonymous-usage-counts-on-by-default). It is built and maintained by **one person**, and it only keeps growing if people use it, share it and back it. If Mack makes your phone or tablet better, here is how you can help:
 
 - ⭐ **Star the project** on [GitHub](https://github.com/mayank-sarathe/Mack-Web-Browser). It is the simplest way for others to find it.
 - 💬 **Join the Dynamic Mack Discord** and say hello: [discord.gg/8YBNjNqHh2](https://discord.gg/8YBNjNqHh2).
@@ -170,9 +170,12 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 - Powered by Brave's open-source [adblock-rust](https://github.com/brave/adblock-rust) engine with EasyList, EasyPrivacy and uBlock filters. Lists update by themselves on Wi-Fi.
 - uBlock Origin scriptlets and `$redirect` resources are injected before page scripts run, so cosmetic filters and anti-adblock scripts are handled early.
 - Three modes, set globally or per site: **Standard**, **Strict** and **Maximum**. Sign-in and UPI or payment pages are left alone so they keep working.
+- **Cookie-banner hiding** with the EasyList Cookie List and uBlock cookie notices. It hides banners, and presses their own buttons to refuse them where DuckDuckGo's autoconsent rules or uBlock's cookie list know the banner. Mack does not check each of those rules; it leaves alone buttons that read as a plain "accept" in a few common languages. Off in Standard, on in Strict and Maximum, with a switch for all sites (Settings) and one per site (Shields popup). What you flip for a site in a private tab, this switch or the Shields mode, is kept in memory only. The two lists are downloaded, not bundled, so nothing is hidden until they have arrived on Wi-Fi or through **Check for filter updates now**.
 - A Shields badge and popup on every page shows what was blocked, with an **Advanced options** section.
 - A **Shields history** page (`mack://shields`) with today, 7-day and all-time counts, estimated data and time saved, and your top blocked sites.
 - Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads.
+- **Fingerprinting protection, partial and off by default.** Adds small noise to what sites read back from canvas and audio and rounds down two device values, differently for each site and each run. A switch for all sites (Settings) and one per site (Shields popup; memory only in private tabs). Never on sign-in, payment and meeting sites.
+- **HTTPS first.** When a site cannot be opened over HTTPS, including one typed as a bare host name, a warning page offers **Go back**, **Continue once** (that host, in that tab) or **Always allow HTTP** on it (saved per profile; not offered in private tabs).
 - Optional **SponsorBlock** for YouTube (off by default).
 - Tested with [adblock-tester.com](https://adblock-tester.com): **100 / 100** on the 2.0.3 release build.
 
@@ -214,20 +217,38 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 
 - **Developer tools** (`Ctrl+Shift+I`): Elements, Console, Network with request detail, Sources, a Lighthouse audit, responsive mode, box-model inspector, and location override.
 - **Task manager** (`Shift+Esc`).
-- **Userscripts** you add yourself.
+- **Userscripts** you add yourself: paste one, or tap a link to a `.user.js` file and read the review screen (where it runs, what it can do) before installing. `@match`, `@include`, `@exclude` and `@run-at` are followed, up to 1 MB a script. Patterns for any site skip the sign-in and payment sites Mack knows. A script runs in private tabs (Guest included) only if you switch that on for it.
+  - Provided: `GM_addStyle`, `GM_info`, `GM_getValue` / `GM_setValue` / `GM_deleteValue` / `GM_listValues`, `GM_setClipboard` (not from private tabs), `GM_openInTab`, `GM_xmlhttpRequest` (only to the `@connect` hosts you approved: https, no cookies, no local network, text answers up to 2 MB) and `@require` (pinned by SHA-256 at install). Not provided: the promise-style `GM.*` forms and other `GM_*` calls.
+  - "Check for updates" runs only when you tap it; an update that adds sites or powers is reviewed again.
+  - Limit: scripts share the page's own JavaScript world, so this is weaker than a browser extension. A page can watch or change what a script does there, and can make it run again with its `GM_` powers. Scripts saved before this version keep running without any `GM_` power until you add them again.
 - **Copy coordinates** (`Ctrl+Shift+L`) for any point on a map or page.
-- Desktop-site switch, Reader mode and Print / Save as PDF.
+- Desktop-site switch and Print / Save as PDF.
 
 ### Everyday browsing
 
 - Tab groups, pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
-- **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view.
+- **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view. A call or screen share keeps running while locked; **End call** and **Stop sharing** on the lock screen and the notification end it without the passcode. Swiping Mack away from Recents ends a screen share.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
+- **Tabs on your other devices** (off until set up in Settings → Profiles; needs the Google sign-in above): see the other devices' open tabs under **Devices** in the sidebar, **Send to your devices** from a page's menu, and optionally their history. Files are encrypted with a passphrase before they go to your own Drive; a forgotten passphrase cannot be recovered, and a sent tab arrives when the other device next opens Mack (it waits 7 days). Private and guest tabs are never included.
+- **From other apps:** share a link or text into Mack, pick **Search with Mack** on selected text, or use it for web search. It always opens in a normal tab.
+- **Show QR for this page**, and **Add to Home screen** for a page (not offered for private or guest tabs).
+- **Tap the address bar** to share, copy or edit the page's address, open a link you copied (read only when you tap to show it) and reach your bookmarked and often visited sites. Private tabs show bookmarks only.
+- **Scan a QR code** from the address bar, before you type. The camera is on only while the scanner is open; you see what was read, with the site's name in bold, and nothing opens until you press **Open**.
+- **Voice search** (off by default, under Settings, Search): a mic in the address bar before you type, not in private tabs. Your device's speech service turns your voice into text.
 - A smart address bar that searches your history and bookmarks, a bookmarks bar and a bookmarks sidebar.
+- **PDFs open in Mack.** A PDF a page links to is shown in a tab, with scrolling, zoom and a **Download** button, drawn by Android's own PDF renderer in an isolated process. A file the site sends to be saved, one over 100 MB or 5,000 pages, a password-protected or damaged one and any fetch that fails go to the download prompt as before. Viewing only: no text search, selection, links or forms. Switch: Settings → Downloads → **Open PDFs in Mack** (on).
+- **Reader view** (menu → More tools, or the **Reader** tile on a phone), using Mozilla Readability, with three page colours and a font size. **Listen** reads the article aloud with a voice from your device that works offline, and stops when you leave the page. It goes on after you leave Mack, with a media notification to pause or stop it.
+- **Play in background** (Settings, off by default): sound from the tab in front goes on after you leave Mack, one tab at a time, and is let go 10 minutes after a pause. A locked private tab stops; a private tab's notification shows no title.
+- **Translate page** (menu → More tools, or the menu sheet on a phone): translates the text of the page you are on, on your device, with Bergamot, the open-source translator Firefox uses; **Original** shows it as it was. A language model is downloaded from Mozilla once for each direction (about 15 to 40 MB, the size is shown first), on Wi-Fi unless you allow mobile data, and deletable in Settings → Privacy & Shields → Translate pages. Languages other than English go through English. You can switch it off per site. Not in private tabs.
+- **Bookmark folders**: up to 2000 bookmarks in 200 folders, eight levels deep. HTML import and export keep the folders (the file's bookmarks bar folder becomes Mack's top level). Devices still on 2.0.10 keep syncing the flat list: they show no folders and at most 300 bookmarks, newest first.
+- **Save page for offline** (menu): up to 100 pages per profile, listed at `mack://saved`, read with no connection. A saved copy shows its date, runs no scripts and loads nothing from the network. Not offered in private or guest tabs.
 - Screenshots, full-screen video, picture-in-picture, find in page, zoom, history, site settings and a Clear browsing data dialog.
+- **Site sign-in** (HTTP Basic and Digest, as on home routers): a name and password prompt for the tab in front, three tries per page load. Mack does not save the password.
+- **Forget this site** (in Site settings): deletes one site's cookies, storage and cache in the current profile, with its history, saved site choices and tabs. A name and password typed into the site's sign-in prompt may be remembered until Mack closes. Needs a recent Android System WebView.
+- **Clear when Mack closes** (Settings → Reset & Clear data, off by default, per profile): history, open tabs, and cookies with site data (which signs you out of sites). Android ending Mack in the background counts as closing it.
 - Clear security hints: a (i) icon with **Not secure** on plain HTTP, a full warning page for bad certificates, and a note when a site uses a protocol WebView blocks.
-- Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
+- Internal pages: `mack://settings`, `mack://history`, `mack://downloads`, `mack://saved`, `mack://shields` and `mack://about`. The older `mackdex://` addresses still work as aliases.
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
@@ -322,11 +343,11 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.10 is `15,099,922` bytes with SHA-256 `bb9fb0d9726c13f3d86e6f8440a3e4b3e71daaf9514cf8145d740b95f03e970d`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.12 is `19,405,554` bytes with SHA-256 `39fdf1d304c16c98b1fdd68644e8bd68f531630c0dbf269fa002702ca9a1e263`.
 
-**Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
+**Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Releases after 2.0.11 tell you once when a newer one is out ([how](PRIVACY.md#new-version-check-on-by-default)); installing it is still up to you. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
-**Permissions.** Mack asks for camera, microphone and location only when a site asks and you allow it. Both camera and microphone stay denied until then. To-Do deadline reminders are local notifications; Android asks to show them the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
+**Permissions.** The setup guide's last page has a switch for location and, on Android 13 and later, one for notifications, both on; when you press **Start browsing**, Android asks for the ones left on. Skipping the guide asks nothing. Camera and microphone are not asked at setup. Mack asks for camera, microphone and (if not already granted) location when a site asks and you allow it (both camera and microphone stay denied to sites until then), and for the camera when you first use its QR scanner. Voice search uses your device's speech screen and needs no microphone permission for Mack. To-Do deadline reminders are local notifications; Android asks to show them at setup, or the first time you set a deadline, and they can be turned off in Settings. On Android 12 and later a reminder may arrive a few minutes late unless you allow "Alarms & reminders" for Mack; the To-Do panel offers that, and nothing asks at startup.
 
 ---
 
@@ -348,8 +369,11 @@ The details are in [docs/MACKDEX_CONTRACT.md](docs/MACKDEX_CONTRACT.md).
 
 ## Privacy
 
-- No account, no analytics and no developer server. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
-- The only things Mack fetches by itself are the public filter lists and, with them, one small public file listing the developer's other projects (over HTTPS, no cookies or identifiers, Wi-Fi only, and you can turn it off) and, if you switch on SponsorBlock, a short hash prefix of the YouTube video id.
+- No account and no developer server. Your history, bookmarks, tabs, downloads, permissions and cookies stay in the app's private storage.
+- **Anonymous usage counts, on by default.** Mack fetches a few tiny files from a release of the public `mack-usage-counters` repository and GitHub counts the downloads: that Mack was used, its version, your Android version group, phone or tablet, and five settings. No id, no addresses or searches, nothing from private tabs or guest sessions. It is on by default, with no pop-up. A new install counts nothing until the setup guide is finished or skipped. The switch is on the guide's last page and in Settings → Privacy & Shields, next to **See exactly what is sent**. If you turned it off before, it stays off. GitHub sees your IP address, the totals are public, and anyone can inflate them.
+- **New version check, on by default.** At most once a day while you use it, Mack asks GitHub for this project's latest release and tells you once about a newer one. Nothing about you is sent, and nothing is downloaded or installed. Switch: Settings → About ([details](PRIVACY.md#new-version-check-on-by-default)).
+- **Translate page** works on your device; only the language models come from Mozilla, when you agree ([details](PRIVACY.md#translating-pages)).
+- Apart from the usage counts and the version check, the only things Mack fetches by itself are the public filter lists and, with them, one small public file listing the developer's other projects (over HTTPS, no cookies or identifiers, Wi-Fi only, and you can turn it off) and, if you switch on SponsorBlock, a short hash prefix of the YouTube video id. Lists of bookmarks, shortcuts and history also load each site's icon from that site, or, when it has none, by sending only its host name to DuckDuckGo's icon service (you can turn that off; [details](PRIVACY.md#speed-features-that-touch-the-network)). If you signed in with Google and set up Drive sync or tabs on your other devices, those also sync by themselves, with your own Google Drive.
 - Early connections (preconnect) happen only when you act, never at startup or in the background.
 - With **Lock private tabs** on, private tabs can be kept on your phone. Mack encrypts its list of tabs, but not websites' own data: if you stay signed in, cookies and site data are protected only by Android. The lock hides private tabs inside Mack; it does not hide you from websites or your network.
 
@@ -366,9 +390,13 @@ Mack tells you what it cannot do instead of hiding it.
 - **WebView, not Chrome.** No extensions, no Chrome sync, no passkeys or Credential Manager. Widevine DRM video is not verified.
 - **`X-Requested-With`.** WebView adds a header with the app's id to requests. Newer WebViews let apps turn it off and Mack does; versions that do not offer the switch (WebView 159 included) still send it.
 - **Global Privacy Control** is sent on page loads (the main request), not on every sub-request.
+- **Fingerprinting.** The protection is partial: fonts, WebGL parameters and pixel reads, screen size, web workers and the TLS connection are not covered, a page may reach unprotected functions through an empty frame it creates, or tell that protection is on, and Mack does not make you look like any other browser. Not yet checked on a phone.
 - **Ads.** YouTube ad blocking was checked on YouTube's desktop site for ads that play before a video; ads in the middle of a video, on other sites' players, and YouTube's future changes are not guaranteed. Server-side ad insertion (stitched video ads) cannot be blocked by a URL filter, and some sites with anti-adblock walls may still show a notice.
+- **Cookie banners.** Some are only hidden, not answered: such a site may keep asking, stay dimmed or refuse to scroll until you answer. Buttons are pressed only where DuckDuckGo's autoconsent rules or uBlock's cookie list know the banner, and never inside frames. Mack does not check each rule. Turn the switch off for that site. Banners drawn inside closed shadow DOM or added long after the page finished can be missed.
 - **Google Meet.** Meet asks for Chrome's on-device speech recognition, which WebView does not have. Mack removes the speech API on `meet.google.com` only so the tab does not crash. Joining a live call with microphone, camera and screen share inside Mack has not been tested end to end. If a tab ever stops, you get a **This page stopped unexpectedly** page with **Reload** and, on Meet, **Open in another app**.
-- **Not built yet:** bookmark folders, a download-link sniffer, Android TV support and automated UI tests.
+- **Translation.** Only what is on the page when you ask: text that appears later, text inside frames, images and closed or open shadow DOM stays as it is (**Options → Translate again** picks up new text). Very long pages are translated up to about 120,000 characters. Machine translation makes mistakes, more of them between two languages that are not English.
+- **PDF viewer.** New and not yet tried on a device. PDFs behind a form submission, `blob:` and `data:` PDFs are downloaded instead, and a screen reader hears only the page number.
+- **Not built yet:** a download-link sniffer, Android TV support and automated UI tests.
 - **Tested on** a Redmi Pad Pro 5G (Android 16, HyperOS 3) and at mocked phone sizes. A real phone, 1080p screens and other brands are not verified. If you try it, please tell us on [Discord](https://discord.gg/8YBNjNqHh2) or in an [issue](https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new).
 
 ---
@@ -392,9 +420,9 @@ tools/build-rust.sh
 ./gradlew assembleRelease
 ```
 
-- Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release.
+- Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.10 release has **1,267** Debug tests, **1,267** Release tests and **10** Rust tests, all passing.
+- The 2.0.12 release has **1,669** Debug tests, **1,669** Release tests and **14** Rust tests, all passing.
 
 **Project layout**
 
@@ -427,10 +455,12 @@ Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 
 Mack Web Browser is created by **Mayank Sarathe (Dynamic_Mack)** and licensed under the [GNU GPL v3](LICENSE). See [NOTICE](NOTICE) for every credit and licence text. It builds on:
 
+- [ZXing](https://github.com/zxing/zxing) core (Apache-2.0) for QR codes.
 - [adblock-rust](https://github.com/brave/adblock-rust) by Brave Software (MPL-2.0) for filtering, with filter lists from EasyList, EasyPrivacy, uBlock Origin and AdGuard.
 - [MaterialYouNewTab](https://github.com/prem-k-r/MaterialYouNewTab) by prem-k-r (GPL-3.0) for the Material Mack Start Page.
 - [SponsorBlock](https://sponsor.ajay.app) by Ajay Ramachandran for the optional sponsor-skipping data (CC BY-NC-SA 4.0).
 - Android System WebView for rendering.
+- [Readability](https://github.com/mozilla/readability) by Mozilla (Apache-2.0) for the reader view.
 - [Poppins](https://github.com/itfoundry/Poppins) (SIL OFL 1.1) for the Material Mack page and the Classic clock.
 
 The Google product icons in the Apps panels are trademarks of Google LLC, used only to link to those services; they are not covered by the GPL.

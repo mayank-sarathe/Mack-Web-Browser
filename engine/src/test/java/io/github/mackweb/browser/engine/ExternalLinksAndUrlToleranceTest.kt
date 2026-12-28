@@ -1,11 +1,9 @@
 package io.github.mackweb.browser.engine
 
-import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
 class ExternalLinksAndUrlToleranceTest {
-    @After fun reset() = UrlPolicy.forgetHttpChoices()
 
     @Test fun appLinksAreRecognisedWithPlainWords() {
         assertEquals("a phone call", ExternalLinks.parse("tel:+911234567890")!!.what)
@@ -39,16 +37,5 @@ class ExternalLinksAndUrlToleranceTest {
         assertEquals("example.com", UrlPolicy.webHostOf("https://user@example.com:8443/x"))
         assertEquals("[::1]", UrlPolicy.webHostOf("http://[::1]:8080/"))
         assertFalse(UrlPolicy.isNavigable("intent://x")); assertFalse(UrlPolicy.isNavigable("file:///x")); assertFalse(UrlPolicy.isNavigable("example.com"))
-    }
-    @Test fun aSiteOpenedOverHttpByChoiceStaysOnHttpForThisRunOnly() {
-        assertEquals("https://router.example/a", UrlPolicy.upgradeToHttps("http://router.example/a"))
-        UrlPolicy.rememberHttpChoice("http://router.example/login")
-        assertEquals("http://router.example/a", UrlPolicy.upgradeToHttps("http://router.example/a"))
-        assertEquals("http://ROUTER.example/b", UrlPolicy.upgradeToHttps("http://ROUTER.example/b"))
-        assertEquals("https://other.example/", UrlPolicy.upgradeToHttps("http://other.example/"))   // the choice is per host
-        UrlPolicy.rememberHttpChoice("https://secure.example/")                                       // an https address is not an http choice
-        assertEquals("https://secure.example/x", UrlPolicy.upgradeToHttps("http://secure.example/x"))
-        UrlPolicy.forgetHttpChoices()
-        assertEquals("https://router.example/a", UrlPolicy.upgradeToHttps("http://router.example/a"))
     }
 }

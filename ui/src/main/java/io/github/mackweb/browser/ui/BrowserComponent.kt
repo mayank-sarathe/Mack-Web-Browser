@@ -63,6 +63,7 @@ class BrowserComponent(
     // ---- tabs ----
     val thumbs = Thumbnails(context, signals.ui) { model.tabs }
     init { engine.dataSaver = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackweb.browser.engine.DataSaver.DEFAULT_ON) }
+    init { engine.gpcOnAllRequests = prefs.getBoolean(PrefKeys.GPC_ALL_REQUESTS, false) } // hidden: no switch in Settings yet
 
     /** Filter lists: a background job about every 6 h on unmetered networks, plus one quiet check shortly after launch (only fetches what is due; off when the user turned auto-update off). */
     init {
@@ -88,7 +89,19 @@ class BrowserComponent(
         // A private tab in a call or sharing the screen keeps running under the lock screen; the lock follows calls and shares as they begin and end.
         privateLock.inCall = share::keepsRunning; privateLock.sharing = { share.isLive }
         share.onLiveChanged = { signals.ui.post { privateLock.liveChanged() } }
+        // "End call" and "Stop sharing" on the lock screen.
+        share.isLocked = privateLock::hides; privateLock.onCall = share::inCall; privateLock.endCalls = share::endCalls
+        privateLock.sharingTab = { share.sharingTab }; privateLock.stopSharing = share::stop
     }
+
+    // ---- userscripts ----
+    val scriptInstaller = UserscriptInstaller(context, theme, scripts, signals)
+    init {
+        engine.pageScripts = io.github.mackweb.browser.userscripts.ScriptHost(scripts)
+        scripts.onChanged = { signals.ui.post { engine.refreshPageScripts() } }
+    }
+    /** Tabs on the user's other devices, off until set up in Settings. */
+    val deviceSync = DeviceSync(context, theme, profileSession, model, tabs, signals) { share.isLive }
 
     // ---- site decisions and downloads ----
     val policy = SitePolicy(context, host, sites, shields, defaults, signals, theme)
@@ -100,8 +113,25 @@ class BrowserComponent(
     // ---- full-page tools and the site cards ----
     val overlays = OverlayHost(context, theme, prefs, engine, host, shields, sites, search, model, tabs, thumbs, { share.sharingTab }, profileSession, defaults, layoutPrefs, signals, policy)
     init { overlays.privateLock = privateLock }
+    /** The private session is over, locked or not: its downloads leave the lists. The saved files stay. */
+    init { val wiped = tabs.privateWiped; tabs.privateWiped = { wiped(); downloads.privateSessionEnded(tabs.privateProfile()) } }
     val sitePanels = SitePanels(context, theme, sites, shields, policy, defaults, model, signals) { overlays.openSettings(it) }
-    val findBar = FindBar(context, theme, model)
+    val findBar = FindBar(context, theme, model, signals::toast)
+    init { sitePanels.forgetSite = SiteForgetter(context, theme, engine, model, tabs, profileSession, sites, shields, policy, signals)::ask }
+    /** "Clear when Mack closes" (history, open tabs, cookies and site data), off until switched on in Settings. */
+    val closeCleaner = CloseCleaner(prefs, profiles, engine::clearProfileData) { BrowserStore(context, it).clearHistory() }
+    init { profileSession.clearOnStart = { closeCleaner.onStart { profileSession.store.clearHistory() } } }
+    val reader = ReaderBar(context, theme, model, prefs, signals)
+    val translate = TranslateBar(context, theme, model, prefs, sites, profiles, signals)
+    init { overlays.translateSettings = translate::showSettings }
+    val pdf = PdfViewerHost(context, theme, model, tabs, engine, prefs, downloads, signals).also { it.hidden = privateLock::hides }
+    init { overlays.pdf = pdf }
+    /** Read aloud and "Play in background" after Mack is left, with their media notification. */
+    val playback = PlaybackController(context, signals.ui, reader) { prefs.getBoolean(PrefKeys.BACKGROUND_PLAY, false) }.also { p ->
+        reader.onSpeech = p::speechChanged
+        p.inCall = share::keepsRunning; p.locked = privateLock::hides
+        p.lockOn = { privateLock.on }; p.lockWhen = { privateLock.lockWhen }
+    }
 
     // ---- the tab strips ----
     private val tabActions = object : TabActions {
@@ -122,7 +152,10 @@ class BrowserComponent(
         override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
         override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
     }
-    val chips = TabChips(context, theme, model, tabActions).also { it.hidden = privateLock::hides }
+    val chips = TabChips(context, theme, model, tabActions).also { c ->
+        c.hidden = privateLock::hides
+        c.storedIcon = { t -> if (t.isPrivate) null else favicons.hostOf(t.url)?.let { favicons.bitmap(it) } }
+    }
     /** The top strip and the side panel, and the one place that knows which of them this window shows. */
     val tabBar: TabBarHost = TabBarHost(context, theme, model, chips, tabActions, layoutPrefs, signals) { overlays.openSettings(SettingsPage.Section.APPEARANCE) }
     init { overlays.tabLayoutNow = { tabBar.decision } }
@@ -141,6 +174,7 @@ class BrowserComponent(
     )
     val omnibox = OmniboxController(context, theme, search, suggestions, signals, object : OmniboxHost {
         override val currentTab: EngineTab? get() = model.current
+        override val guest get() = profiles.isGuest
         override fun newTab() = tabs.openTab(null)
         override fun openSearchSettings() { overlays.openSettings(SettingsPage.Section.SEARCH) }
         override fun showSitePanel() { sitePanels.showSitePanel() }
@@ -148,6 +182,12 @@ class BrowserComponent(
         override fun toggleBookmark() { pageActions.toggleBookmark() }
         override fun switchToTab(id: Int) { model.byId(id)?.let { tabs.select(it) } }
         override fun openInternal(page: io.github.mackweb.browser.engine.InternalPage, section: String?) { internal.open(page, section) }
+        override val voiceSearchOn get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
+        override fun startVoiceSearch(engine: io.github.mackweb.browser.engine.SearchEngine?) { this@BrowserComponent.voiceSearch.start(engine) }
+        override val canScan get() = this@BrowserComponent.qrScanner.available
+        override fun scanQr() { this@BrowserComponent.qrScanner.start() }
+        override fun bookmarkedPages() = profileSession.store.bookmarks().map { PageEntry(it.title, it.url, it.time) }
+        override fun visitedPages() = profileSession.store.history().map { PageEntry(it.title, it.url, it.time) }
     })
 
     private lateinit var sidebarRef: Sidebar
@@ -156,7 +196,8 @@ class BrowserComponent(
         { u -> model.current?.loadUrl(u) }, { u -> tabs.openTab(u) }, { signals.refreshToolbar() }, { sidebarRef },
     )
     val sidebar: Sidebar = Sidebar(context, theme, listOf(
-        MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts),
+        MeetingsPanel(panelEnv), BookmarksPanel(panelEnv), HistoryPanel(panelEnv), DownloadsPanel(panelEnv, downloads), ScriptsPanel(panelEnv, scripts, scriptInstaller),
+        DevicesPanel(panelEnv, { deviceSync }) { overlays.openSettings(SettingsPage.Section.PROFILES) },
     )).also { sidebarRef = it }
 
     // ---- the browser's own pages, shown in real tabs ----
@@ -166,25 +207,41 @@ class BrowserComponent(
         sb = Sidebar(context, theme, listOf(make(env)), pageMode = true)
         return sb
     }
+    private fun savedPageStore() = SavedPageStore(context, profiles.suffix())
+    val savedPages = SavedPagesPage(PanelEnv(context, theme, model, signals.ui, { profileSession.store }, host, signals::toast,
+        { u -> tabs.openTab(u) }, { u -> tabs.openTab(u) }, { signals.refreshToolbar() }, { sidebarRef }), engine, ::savedPageStore)
     val internalViews: InternalPageViews = InternalPageViews(context, theme, overlays, mapOf(
         io.github.mackweb.browser.engine.InternalPage.BOOKMARKS to pageSidebar { BookmarksPanel(it) },
         io.github.mackweb.browser.engine.InternalPage.HISTORY to pageSidebar { HistoryPanel(it) },
         io.github.mackweb.browser.engine.InternalPage.DOWNLOADS to pageSidebar { DownloadsPanel(it, downloads) },
         io.github.mackweb.browser.engine.InternalPage.SHIELDS to pageSidebar { ShieldsPanel(it, shieldsHistory, { privacyStats.visible(profiles.activeId) }, { internal.open(io.github.mackweb.browser.engine.InternalPage.SETTINGS, "privacy") }, { newTab.pushAll(model.tabs) }) },
-    ))
+    ), savedPages)
     val internal: InternalPagesRouter = InternalPagesRouter(context, theme, model, tabs, internalViews)
 
+    private fun closeAddressEdit() { if (omnibox.hasFocus) omnibox.dismissEdit() }
+    init { pageActions.onNavigate = ::closeAddressEdit }
+
     val bookmarksBar = BookmarksBarView(context, theme, { profileSession.store }, object : BookmarksBarActions {
-        override fun openHere(url: String) { model.current?.loadUrl(url) ?: tabs.openTab(url) }
+        override fun openHere(url: String) { closeAddressEdit(); model.current?.loadUrl(url) ?: tabs.openTab(url) }
         override fun openInNewTab(url: String) { tabs.openTab(url) }
         override fun pressed(url: String) { io.github.mackweb.browser.engine.Preconnect.target(io.github.mackweb.browser.engine.Preconnect.Trigger.TILE_DOWN, url, null)?.let { model.current?.preconnect(it) } }
         override fun allBookmarks() { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }
         override fun rename(url: String, title: String) { kit0().prompt("Edit bookmark", title) { n -> profileSession.store.renameBookmark(url, n.trim()); signals.renderPanel(); signals.refreshToolbar() } }
         override fun remove(url: String) { profileSession.store.removeBookmark(url); signals.renderPanel(); signals.refreshToolbar() }
+        override fun changed() { signals.renderPanel(); signals.refreshToolbar() }
     })
     private fun kit0() = theme.kit
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
     init { profileSession.newTabData = palettes.data; profileSession.onProfileLeft = { policy.forgetMediaChoices() } }
+    /** Clearing history deletes the saved site icons too, except those of what any profile saved or still has in its history. */
+    init {
+        favicons.saved = {
+            val kept = profiles.all().flatMap { p -> BrowserStore(context, profiles.suffix(p.id)).iconUrls() + palettes.data.shortcuts(p.id).map { it.url } }
+            val engines = search.all().filter { !it.builtIn }.map { it.template.substringBefore('?').substringBefore("%s") }
+            (kept + engines).mapNotNull { favicons.hostOf(it) }
+        }
+        BrowserStore.historyCleared = favicons::forgetVisited
+    }
     val newTab = NewTabController(context, theme, palettes, host, { profiles.activeId }, signals, favicons, layoutPrefs, privacyStats, shieldsHistory)
     /** True when this window was opened from MackDex Work Mode (set by [BrowserView.setLaunchContext]). */
     @Volatile var fromMackDex = false
@@ -252,6 +309,20 @@ class BrowserComponent(
     val banners = TopBanners(context, theme, signals.ui, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { defaults })
     val dlFlyout = DownloadsFlyout(context, theme, signals.ui, downloads, { rootView }, { (rootView as? BrowserView)?.pageTopPx() ?: 0 }, { (rootView as? BrowserView)?.downloadsAnchor() },
         { overlays.router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }, { downloadBadge.markSeen() }, { signals.toast(it) })
+    val pageEntry = PageEntryMenu(context, theme, model, profiles, favicons, signals, privateLock::hidesPage,
+        SavePageAction(model, profiles, signals, ::savedPageStore) { internal.open(io.github.mackweb.browser.engine.InternalPage.SAVED) })
+    val voiceSearch = VoiceSearchStart(host, model, search, signals)
+    val qrScanner = QrScanner(context, theme, host, model, tabs, signals, { model.tabs.any(share::inCall) }, privateLock::hidesPage)
+    init {
+        overlays.deviceSync = deviceSync; pageEntry.moreRows = deviceSync::pageRows
+        deviceSync.onChanged = { signals.renderPanel(); overlays.settings.refresh() }
+        profileSession.onSwitched = deviceSync::onOpen; profileSession.onRemoved = deviceSync::forget; profileSession.onDataWipe = downloads::profileWiped
+        profileSession.forgetStored = { id ->
+            newTab.forgetImage(id)
+            privacyStats.flush() // a count still in memory would write the deleted profile's key again
+            context.getSharedPreferences("privacy_stats", Context.MODE_PRIVATE).edit().remove("blocked:$id").remove("visible:$id").apply()
+        }
+    }
     val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
 
     /** Builds the chrome. Call once, on the main thread. */
@@ -263,9 +334,14 @@ class BrowserComponent(
         // The cycles, closed exactly once:
         tabs.listener = BrowserTabListener(context, model, tabs, shields, overlays, profileSession, scripts, thumbs, signals, share, policy, downloads, host, omnibox, search, findBar, contextMenu, newTab, favicons, pages) { view }
             .also { view.tabListener = it }
+        (tabs.listener as BrowserTabListener).reader = reader
+        (tabs.listener as BrowserTabListener).translate = translate
+        (tabs.listener as BrowserTabListener).playback = playback
+        (tabs.listener as BrowserTabListener).pdf = pdf
+        (tabs.listener as BrowserTabListener).scriptInstaller = scriptInstaller
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
-            { UrlPolicy.resolveInput(it, search.default, search.all()) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })
+            { io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(it, UrlPolicy.resolveInput(it, search.default, search.all())) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })
         newTab.tourAvailable = { true }
         newTab.whatsNew = { overlays.whatsNewState() }
         overlays.pushStartPages = { newTab.pushAll(model.tabs) }
@@ -281,6 +357,7 @@ class BrowserComponent(
         overlays.shell = view
         sharePresenter.onStop = { share.stop() }
         share.onRequested = { signals.desktopHint(true) }
+        share.isFront = { it === model.current || it === model.split }
         downloads.prompt = dlPrompt; downloads.flyout = dlFlyout
         sharePresenter.projection = host::requestScreenCapture
         favicons.onIcon = { h -> newTab.iconArrived(model.tabs, h); omnibox.refreshEngineUi(); signals.renderPanel() }

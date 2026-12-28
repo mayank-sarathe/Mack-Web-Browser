@@ -20,7 +20,7 @@ class DownloadsBridge(
     private var lastPush = 0L
     private val tick = Runnable { push() }
 
-    private fun items(tab: EngineTab): List<DownloadsPayload.Item> = DownloadsPayload.visibleTo(downloads.rows().map { r ->
+    private fun items(tab: EngineTab): List<DownloadsPayload.Item> = DownloadsPayload.visibleTo(downloads.allRows().map { r ->
         DownloadsPayload.Item(r.d.id, r.d.name, r.d.kind, r.state, r.stage, r.done, r.total, r.bytesPerSecond, r.threads, r.d.error, r.d.priv, r.d.profile, !r.d.uri.isNullOrBlank(), r.linkExpired)
     }, tab.isPrivate, tab.profile)
 

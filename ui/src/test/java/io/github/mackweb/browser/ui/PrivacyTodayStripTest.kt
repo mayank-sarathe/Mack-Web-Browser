@@ -95,6 +95,6 @@ class PrivacyTodayStripTest {
     @Test fun theIdleWarmWebViewHandlesRendererLoss() {
         val src = File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewEngine.kt").readText()
         val warm = src.substringAfter("WarmSlot<android.webkit.WebView>(").substringBefore("destroy =")
-        assertTrue(warm.contains("webViewClient") && warm.contains("onRenderProcessGone") && warm.contains("= true"))
+        assertTrue(warm.contains("webViewClient") && warm.contains("onRenderProcessGone") && warm.contains("return true"))
     }
 }

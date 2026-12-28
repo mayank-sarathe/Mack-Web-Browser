@@ -44,7 +44,7 @@ class AuditPass1WiringTest {
         assertTrue(p.contains("!throttle.mayAsk(tab.id)") && p.contains("throttle.asked(tab.id)"))
         val w = File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewTab.kt").readText()
         assertTrue(w.contains("ExternalLinks.mayAsk(request.isForMainFrame, request.hasGesture(), request.isRedirect)"))
-        assertTrue(w.contains("UrlPolicy.rememberHttpChoice(wanted)") && w.contains("UrlPolicy.rememberHttpChoice(u)"))
+        assertTrue(w.contains("httpsOnly.allowOnce(wanted)") && w.contains("httpsOnly.allowOnce(u)"))
         assertTrue("Try HTTP only from a tap on the main frame", w.contains("if (request.isForMainFrame && request.hasGesture() && !request.isRedirect) openDowngrade(target)"))
     }
 }

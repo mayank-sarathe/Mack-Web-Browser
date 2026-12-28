@@ -1,15 +1,29 @@
 package io.github.mackweb.browser.ui
 
 import android.content.Context
+import android.content.SharedPreferences
+import io.github.mackweb.browser.engine.BookmarkFolder
+import io.github.mackweb.browser.engine.BookmarkFolders
+import io.github.mackweb.browser.engine.BookmarkIO
+import io.github.mackweb.browser.engine.BookmarkSync
 import io.github.mackweb.browser.engine.SyncBookmark
 import io.github.mackweb.browser.engine.SyncState
 import io.github.mackweb.browser.engine.SyncTomb
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Bookmarks (max 300), history (max 200) and download records (max 50), kept as JSON in app-private preferences. */
-class BrowserStore(context: Context, suffix: String = "") {
-    data class Entry(val title: String, val url: String, val time: Long = 0L)
+/** Bookmarks (max 2000) and their folders, history (max 500) and download records (max 50), kept as JSON in app-private preferences. */
+class BrowserStore(private val prefs: SharedPreferences, /** The profile's part of the file name (empty for the first profile). */ val suffix: String = "") {
+    constructor(context: Context, suffix: String = "") : this(context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE), suffix) {
+        val app = context.applicationContext
+        onBookmarkDropped = { title -> android.widget.Toast.makeText(app, "Bookmarks are full ($MAX_BOOKMARKS). \u201C${title.take(40)}\u201D was removed to make room.", android.widget.Toast.LENGTH_LONG).show() }
+    }
+
+    /** A new bookmark pushed this one off a full list: the user is told, never left to find it gone. */
+    var onBookmarkDropped: (title: String) -> Unit = {}
+
+    /** [folder] is the bookmark folder (empty = top level) and [moved] when it was put there; history entries use neither. */
+    data class Entry(val title: String, val url: String, val time: Long = 0L, val folder: String = "", val moved: Long = 0L)
     /** [kind] is http, blob or data. [state] is a [io.github.mackweb.browser.engine.DownloadState] name. [uri] is the MediaStore entry once saved. */
     data class Download(
         val id: Long, val name: String, val url: String, val kind: String = "http", val mime: String? = null, val state: String = "COMPLETED",
@@ -17,19 +31,42 @@ class BrowserStore(context: Context, suffix: String = "") {
         val ua: String? = null, val error: String? = null, val priv: Boolean = false,
     )
 
-    private val prefs = context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE)
-    private val bookmarks = load("bookmarks") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L)) }
+    private val bookmarks = load("bookmarks") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L), it.optString("f"), it.optLong("m", 0L)) }
+    private val folders = load("bookmark_folders") { BookmarkFolder(it.getString("i"), it.getString("n"), it.optString("p"), it.optLong("w", 0L)) }
+    private val folderTombs = load("folder_tombs") { SyncTomb(it.getString("u"), it.optLong("w", 0L)) }
     /** Deleted bookmarks, so a sync does not bring them back. */
     private val tombs = load("bookmark_tombs") { SyncTomb(it.getString("u"), it.optLong("w", 0L)) }
     private val history = load("history") { Entry(it.getString("t"), it.getString("u"), it.optLong("w", 0L)) }
-    private val downloads = load("downloads2") { Download(
-        it.getLong("i"), it.getString("n"), it.getString("u"), it.optString("k", "http"), it.optString("m").ifBlank { null }, it.optString("s", "COMPLETED"),
-        it.optLong("d"), it.optLong("t", -1), it.optString("r").ifBlank { null }, it.optString("e").ifBlank { null }, it.optString("p", "default"),
-        it.optString("a").ifBlank { null }, it.optString("x").ifBlank { null }) }
+    /**
+     * Download records are read again whenever the saved text changed: more than one store of a profile can be alive (a download that
+     * outlives a profile switch writes through its own), and a list held in memory would write the other one's rows away.
+     */
+    private var downloadText: String? = null
+    private var downloadCache: MutableList<Download> = ArrayList()
+    private val downloads: MutableList<Download> get() {
+        val text = prefs.getString("downloads2", "[]")
+        if (text != downloadText) {
+            downloadText = text
+            downloadCache = load("downloads2") { Download(
+                it.getLong("i"), it.getString("n"), it.getString("u"), it.optString("k", "http"), it.optString("m").ifBlank { null }, it.optString("s", "COMPLETED"),
+                it.optLong("d"), it.optLong("t", -1), it.optString("r").ifBlank { null }, it.optString("e").ifBlank { null }, it.optString("p", "default"),
+                it.optString("a").ifBlank { null }, it.optString("x").ifBlank { null }) }
+        }
+        return downloadCache
+    }
 
     fun bookmarks(): List<Entry> = bookmarks.toList()
+    fun folders(): List<BookmarkFolder> = folders.toList()
+    /** The bookmarks shown in [folder] (empty = top level), newest first; one whose folder is gone shows at the top. */
+    fun bookmarksIn(folder: String): List<Entry> {
+        val ids = folders.mapTo(HashSet()) { it.id }
+        return bookmarks.filter { (if (it.folder in ids) it.folder else "") == folder }
+    }
     fun history(): List<Entry> = history.toList()
     fun downloads(): List<Download> = downloads.toList()
+
+    /** The addresses whose site icons stay when visits are cleared: the bookmarks, and what history still holds. */
+    fun iconUrls(): List<String> = (bookmarks + history).map { it.url }
 
     fun isBookmarked(url: String) = bookmarks.any { it.url == url }
 
@@ -37,11 +74,12 @@ class BrowserStore(context: Context, suffix: String = "") {
     var onLocalChange: () -> Unit = {}
 
     /** Returns true if the page is now bookmarked. */
-    fun toggleBookmark(title: String, url: String): Boolean {
+    fun toggleBookmark(title: String, url: String, folder: String = ""): Boolean {
         if (bookmarks.removeAll { it.url == url }) { entomb(url); saveBookmarks(); onLocalChange(); return false }
         tombs.removeAll { it.url == url }; saveTombs()
-        bookmarks.add(0, Entry(title.ifBlank { url }, url, System.currentTimeMillis()))
-        while (bookmarks.size > MAX_BOOKMARKS) bookmarks.removeAt(bookmarks.lastIndex)
+        val now = System.currentTimeMillis()
+        bookmarks.add(0, Entry(title.ifBlank { url }, url, now, BookmarkFolders.resolve(folders, folder), now))
+        while (bookmarks.size > MAX_BOOKMARKS) onBookmarkDropped(bookmarks.removeAt(bookmarks.lastIndex).title)
         saveBookmarks(); onLocalChange()
         return true
     }
@@ -58,6 +96,52 @@ class BrowserStore(context: Context, suffix: String = "") {
         saveBookmarks(); onLocalChange()
     }
 
+    fun moveBookmark(url: String, folder: String) {
+        val i = bookmarks.indexOfFirst { it.url == url }; if (i < 0) return
+        bookmarks[i] = bookmarks[i].copy(folder = BookmarkFolders.resolve(folders, folder), moved = System.currentTimeMillis())
+        saveBookmarks(); onLocalChange()
+    }
+
+    /** Makes a folder inside [parent]; null when there are too many folders already or [parent] is too deep. */
+    fun addFolder(name: String, parent: String = ""): BookmarkFolder? {
+        if (!BookmarkFolders.canCreate(folders, parent)) return null
+        val f = BookmarkFolder(newFolderId(), BookmarkFolders.cleanName(name), parent, System.currentTimeMillis())
+        folders.add(f); saveFolders(); onLocalChange()
+        return f
+    }
+
+    fun renameFolder(id: String, name: String) {
+        val i = folders.indexOfFirst { it.id == id }; if (i < 0) return
+        folders[i] = folders[i].copy(name = BookmarkFolders.cleanName(name), time = System.currentTimeMillis())
+        saveFolders(); onLocalChange()
+    }
+
+    /** False when the folder cannot go there (into itself, or too deep). */
+    fun moveFolder(id: String, parent: String): Boolean {
+        if (!BookmarkFolders.canMove(folders, id, parent)) return false
+        val i = folders.indexOfFirst { it.id == id }
+        folders[i] = folders[i].copy(parent = parent, time = System.currentTimeMillis())
+        saveFolders(); onLocalChange()
+        return true
+    }
+
+    /** Deletes a folder with everything in it; the deletions are remembered so a sync does not undo them. */
+    fun deleteFolder(id: String) {
+        if (folders.none { it.id == id }) return
+        val gone = BookmarkFolders.subtree(folders, id)
+        val now = System.currentTimeMillis()
+        val urls = bookmarks.filter { it.folder in gone }.mapTo(HashSet()) { it.url }
+        bookmarks.removeAll { it.url in urls }
+        tombs.removeAll { it.url in urls }; tombs.addAll(0, urls.map { SyncTomb(it, now) })
+        while (tombs.size > BookmarkSync.MAX_TOMBS) tombs.removeAt(tombs.lastIndex)
+        folders.removeAll { it.id in gone }
+        folderTombs.addAll(0, gone.map { SyncTomb(it, now) })
+        while (folderTombs.size > BookmarkSync.MAX_TOMBS) folderTombs.removeAt(folderTombs.lastIndex)
+        saveBookmarks(); saveTombs(); saveFolders(); saveFolderTombs(); onLocalChange()
+    }
+
+    private fun newFolderId() = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+
     fun addHistory(title: String, url: String) {
         if (history.firstOrNull()?.url == url) return
         history.add(0, Entry(title.ifBlank { url }, url, System.currentTimeMillis()))
@@ -66,23 +150,45 @@ class BrowserStore(context: Context, suffix: String = "") {
     }
 
     /** Drops everything this store holds (guest sessions). */
-    fun wipe() { bookmarks.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply() }
+    fun wipe() { bookmarks.clear(); folders.clear(); folderTombs.clear(); tombs.clear(); history.clear(); downloads.clear(); prefs.edit().clear().apply() }
 
-    fun clearHistory() { history.clear(); saveHistory() }
+    fun clearHistory() { history.clear(); saveHistory(); historyCleared() }
+
+    /** Drops the visits [gone] answers true for ("Forget this site"). */
+    fun removeHistory(gone: (String) -> Boolean) { if (history.removeAll { gone(it.url) }) saveHistory() }
 
     /** Removes the entries visited in the last hour; older and undated ones stay. */
     fun clearLastHour(now: Long = System.currentTimeMillis()): Int {
         val keep = io.github.mackweb.browser.engine.HistoryLogic.keepAfterClearHour(history, { it.time }, now)
-        val n = history.size - keep.size; history.clear(); history.addAll(keep); saveHistory(); return n
+        val n = history.size - keep.size; history.clear(); history.addAll(keep); saveHistory()
+        if (n > 0) historyCleared()
+        return n
     }
 
     private fun saveHistory() = save("history", history) { JSONObject().put("t", it.title).put("u", it.url).put("w", it.time) }
 
-    /** Adds bookmarks that are not already there; returns how many were new. */
-    fun importBookmarks(items: List<Entry>): Int {
-        var n = 0
-        items.forEach { e -> if (bookmarks.none { it.url == e.url } && bookmarks.size < MAX_BOOKMARKS) { bookmarks.add(Entry(e.title.ifBlank { e.url }, e.url, System.currentTimeMillis())); tombs.removeAll { it.url == e.url }; n++ } }
-        saveBookmarks(); saveTombs(); if (n > 0) onLocalChange(); return n
+    /** Adds the bookmarks of an imported file that are not already there, into their folders; returns how many were added.
+     *  [noRoom] is told how many more were new but did not fit under [MAX_BOOKMARKS]. */
+    fun importBookmarks(items: List<BookmarkIO.Node>, noRoom: (Int) -> Unit = {}): Int {
+        val have = bookmarks.mapTo(HashSet()) { it.url }
+        val fresh = items.filter { have.add(it.url) }
+        val new = fresh.take((MAX_BOOKMARKS - bookmarks.size).coerceAtLeast(0))
+        noRoom(fresh.size - new.size)
+        if (new.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        val plan = BookmarkFolders.planImport(folders, new.map { it.folders }, ::newFolderId, now)
+        folders.clear(); folders.addAll(plan.folders)
+        new.forEachIndexed { i, n -> bookmarks.add(Entry(n.title.ifBlank { n.url }, n.url, now, plan.ids[i], now)) }
+        val urls = new.mapTo(HashSet()) { it.url }
+        tombs.removeAll { it.url in urls }
+        saveBookmarks(); saveTombs(); saveFolders(); onLocalChange()
+        return new.size
+    }
+
+    /** The bookmarks as an HTML file every browser reads, folders included. */
+    fun exportHtml(): String {
+        val names = BookmarkFolders.flatten(folders).associate { (f, _) -> f.id to BookmarkFolders.path(folders, f.id).map { it.name } }
+        return BookmarkIO.exportTree(bookmarks.map { BookmarkIO.Node(it.title, it.url, names[it.folder].orEmpty()) }, names.values.toList())
     }
 
     private fun saveDownloads() = save("downloads2", downloads) {
@@ -90,32 +196,46 @@ class BrowserStore(context: Context, suffix: String = "") {
             .put("t", it.total).put("r", it.uri ?: "").put("e", it.etag ?: "").put("p", it.profile).put("a", it.ua ?: "").put("x", it.error ?: "")
     }
 
-    /** Adds a download record, or replaces the one with the same id. */
+    /** Adds a download record, or replaces the one with the same id. Only finished rows are dropped to keep the list short. */
     fun putDownload(d: Download) {
         val i = downloads.indexOfFirst { it.id == d.id }
         if (i >= 0) downloads[i] = d else downloads.add(0, d)
-        while (downloads.size > MAX_DOWNLOADS) downloads.removeAt(downloads.lastIndex)
+        // A running, queued or paused row is never pushed out: its file would be lost track of.
+        var at = downloads.lastIndex
+        while (downloads.size > MAX_DOWNLOADS && at >= 0) {
+            if (downloads[at].id != d.id && downloads[at].state in FINISHED) downloads.removeAt(at)
+            at--
+        }
         saveDownloads()
     }
 
     fun removeDownload(id: Long) { downloads.removeAll { it.id == id }; saveDownloads() }
 
-    private fun saveBookmarks() = save("bookmarks", bookmarks) { JSONObject().put("t", it.title).put("u", it.url).put("w", it.time) }
+    private fun saveBookmarks() = save("bookmarks", bookmarks) {
+        JSONObject().put("t", it.title).put("u", it.url).put("w", it.time).also { o -> if (it.folder.isNotEmpty()) o.put("f", it.folder); if (it.moved > 0) o.put("m", it.moved) }
+    }
+    private fun saveFolders() = save("bookmark_folders", folders) { JSONObject().put("i", it.id).put("n", it.name).put("p", it.parent).put("w", it.time) }
+    private fun saveFolderTombs() = save("folder_tombs", folderTombs) { JSONObject().put("u", it.url).put("w", it.time) }
     private fun saveTombs() = save("bookmark_tombs", tombs) { JSONObject().put("u", it.url).put("w", it.time) }
     private fun entomb(url: String) {
         tombs.removeAll { it.url == url }; tombs.add(0, SyncTomb(url, System.currentTimeMillis()))
-        while (tombs.size > io.github.mackweb.browser.engine.BookmarkSync.MAX_TOMBS) tombs.removeAt(tombs.lastIndex)
+        while (tombs.size > BookmarkSync.MAX_TOMBS) tombs.removeAt(tombs.lastIndex)
         saveTombs()
     }
 
     /** What this device has to say about bookmarks, for [io.github.mackweb.browser.engine.BookmarkSync.merge]. */
-    fun syncState() = SyncState(bookmarks.map { SyncBookmark(it.title, it.url, it.time) }, tombs.toList())
+    fun syncState() = SyncState(
+        bookmarks.map { SyncBookmark(it.title, it.url, it.time, it.folder, it.moved) }, tombs.toList(),
+        folders = folders.toList(), folderTombs = folderTombs.toList(),
+    )
 
     /** Replaces the bookmarks with a merged state. */
     fun applySync(state: SyncState) {
-        bookmarks.clear(); bookmarks.addAll(state.bookmarks.map { Entry(it.title, it.url, it.time) })
+        bookmarks.clear(); bookmarks.addAll(state.bookmarks.map { Entry(it.title, it.url, it.time, it.folder, it.moved) })
         tombs.clear(); tombs.addAll(state.tombs)
-        saveBookmarks(); saveTombs()
+        folders.clear(); folders.addAll(state.folders)
+        folderTombs.clear(); folderTombs.addAll(state.folderTombs)
+        saveBookmarks(); saveTombs(); saveFolders(); saveFolderTombs()
     }
 
     private fun <T> load(key: String, parse: (JSONObject) -> T): MutableList<T> {
@@ -133,9 +253,13 @@ class BrowserStore(context: Context, suffix: String = "") {
         prefs.edit().putString(key, arr.toString()).apply()
     }
 
-    private companion object {
-        const val MAX_BOOKMARKS = 300
-        const val MAX_HISTORY = 500
-        const val MAX_DOWNLOADS = 50
+    companion object {
+        /** Runs after visits were cleared from any store: what else remembers visited sites goes too. Set by the composition root. */
+        var historyCleared: () -> Unit = {}
+
+        private const val MAX_BOOKMARKS = BookmarkSync.MAX_BOOKMARKS
+        private const val MAX_HISTORY = 500
+        private const val MAX_DOWNLOADS = 50
+        private val FINISHED = listOf("COMPLETED", "FAILED", "CANCELED")
     }
 }

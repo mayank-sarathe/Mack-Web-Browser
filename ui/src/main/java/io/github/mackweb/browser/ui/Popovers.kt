@@ -268,6 +268,10 @@ class ShieldsState(
     val desktop: Boolean, val popups: Boolean,
     val globalMode: ShieldsMode = ShieldsMode.STANDARD, val favicon: android.graphics.Bitmap? = null,
     val sponsorOn: Boolean = false, val filterEngine: String = "",
+    /** Whether banners are hidden on this site at a given mode: the switch follows the mode picked in the card. */
+    val cookies: (ShieldsMode) -> Boolean = { it.strictLike },
+    /** Whether fingerprinting protection is on here at a given mode; null on sites where it never is, which hides the switch. */
+    val fingerprint: ((ShieldsMode) -> Boolean)? = null,
 )
 
 /** The per-site Shields switch: Shields down = Off for this site; Shields up again returns to the global default (Standard if that is Off). Pure. */
@@ -284,7 +288,7 @@ object ShieldsSwitch {
  * "Advanced options" block (mode, extras, all settings) and a muted footer. Anchored top-right on wide windows, a bottom sheet on phones.
  */
 object ShieldsCard {
-    fun show(context: Context, kit: Kit, st: ShieldsState, onMode: (ShieldsMode) -> Unit, onDesktop: (Boolean) -> Unit, onPopups: (Boolean) -> Unit, onSettings: () -> Unit, onSiteSettings: () -> Unit, onLearnMore: () -> Unit = onSettings) {
+    fun show(context: Context, kit: Kit, st: ShieldsState, onMode: (ShieldsMode) -> Unit, onDesktop: (Boolean) -> Unit, onPopups: (Boolean) -> Unit, onSettings: () -> Unit, onSiteSettings: () -> Unit, onLearnMore: () -> Unit = onSettings, onCookies: (Boolean) -> Unit = {}, onFingerprint: (Boolean) -> Unit = {}) {
         var mode = st.mode
         val dialog = Dialog(context)
         val dm = context.resources.displayMetrics
@@ -341,7 +345,21 @@ object ShieldsCard {
         }
         adv.addView(kit.text("Mode for this site", 12f, kit.mute).apply { setPadding(kit.dp(2), kit.dp(10), 0, kit.dp(6)) })
         adv.addView(segHolder); adv.addView(note)
+        val cookieRow = android.widget.FrameLayout(context)
+        val fingerprintRow = android.widget.FrameLayout(context)
+        fun buildFingerprintRow() {
+            fingerprintRow.removeAllViews()
+            val on = st.fingerprint ?: return
+            fingerprintRow.addView(kit.toggleRow("Fingerprinting protection", "Partial: canvas, audio and two device values", on(mode), onFingerprint, kit.icon("shield", kit.mute)))
+        }
+        fun buildCookieRow() {
+            cookieRow.removeAllViews()
+            cookieRow.addView(kit.toggleRow("Hide cookie banners", "Hides them; may press Reject", st.cookies(mode), onCookies, kit.icon("popup", kit.mute)))
+        }
         val extras = kit.card().apply {
+            addView(cookieRow)
+            addView(fingerprintRow)
+            addView(kit.hairline(12))
             addView(kit.row(kit.icon("play", kit.mute), "SponsorBlock", if (st.sponsorOn) "On \u00b7 skips YouTube sponsor segments" else "Off \u00b7 turn on in Shields settings", null) { dialog.dismiss(); onSettings() })
             addView(kit.hairline(12))
             addView(kit.row(kit.icon("shield", kit.mute), "Filter lists", st.filterEngine.ifEmpty { "Built-in lists" }, null) { dialog.dismiss(); onSettings() })
@@ -372,7 +390,7 @@ object ShieldsCard {
                 pill.text = SpannableString("$n $rest").apply { setSpan(StyleSpan(Typeface.BOLD), 0, n.length, 0); setSpan(ForegroundColorSpan(kit.accent), 0, n.length, 0); setSpan(RelativeSizeSpan(1.25f), 0, n.length, 0) }
                 pill.setTextColor(kit.ink)
             } else { pill.text = ShieldsPopupText.OFF_NOTE; pill.setTextColor(kit.mute) }
-            buildSeg(); segHolder.alpha = if (up) 1f else .45f
+            buildCookieRow(); cookieRow.visibility = if (up) View.VISIBLE else View.GONE; buildFingerprintRow(); fingerprintRow.visibility = cookieRow.visibility; buildSeg(); segHolder.alpha = if (up) 1f else .45f
             describe()
             val msg = ShieldsPopupText.footer(up) + " "
             footer.text = SpannableString(msg + "Learn more").apply {

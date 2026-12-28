@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
+import io.github.mackweb.browser.engine.PrivateLock
 
 /**
  * Android cuts an app's camera and microphone once it is off screen unless a foreground service of those types runs.
@@ -21,6 +22,10 @@ class CaptureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_END) { // the notification's "End call"; with no browser left to ask, only the notification goes
+            onEndCall?.invoke() ?: stopSelf()
+            return START_NOT_STICKY
+        }
         fun granted(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
         var types = 0
         if (intent?.getBooleanExtra(EXTRA_CAMERA, false) == true && granted(Manifest.permission.CAMERA)) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
@@ -40,13 +45,18 @@ class CaptureService : Service() {
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Calls", NotificationManager.IMPORTANCE_LOW))
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
+        val end = PendingIntent.getService(this, 0, Intent(this, CaptureService::class.java).setAction(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.presence_audio_online)
-            .setContentTitle("Mack is using your camera or microphone").setContentIntent(open).setOngoing(true).build()
+            .setContentTitle("Mack is using your camera or microphone").setContentIntent(open).setOngoing(true)
+            .addAction(Notification.Action.Builder(null, PrivateLock.END_CALL, end).build()).build()
     }
 
     companion object {
         private const val CHANNEL = "call_capture"
         private const val NOTE_ID = 4712
+        private const val ACTION_END = "io.github.mackweb.browser.END_CALL"
+        /** Set while a page is capturing: ends every call. */
+        var onEndCall: (() -> Unit)? = null
         private const val EXTRA_CAMERA = "camera"; private const val EXTRA_MIC = "mic"
 
         fun update(context: Context, camera: Boolean, mic: Boolean) {

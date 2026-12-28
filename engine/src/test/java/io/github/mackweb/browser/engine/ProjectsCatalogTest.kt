@@ -82,4 +82,21 @@ class ProjectsCatalogTest {
         assertEquals(UpdateOutcome.FAILED, ProjectsUpdater(dir, { _, _, _ -> throw IOException("offline") }).update(true))
         assertEquals("mackdex", ProjectsUpdater(dir, { _, _, _ -> throw IOException("offline") }).current(bundled)[0].id)
     }
+    @Test fun anOlderDownloadNeverReplacesANewerOne() {
+        fun list(id: String, rev: Int) = one(id = id).replace("\"version\":1,", "\"version\":1,\"revision\":$rev,")
+        val dir = tmpDir(); var body = list("five", 5)
+        val u = ProjectsUpdater(dir, { _, _, _ -> reply(200, body) })
+        assertEquals(UpdateOutcome.UPDATED, u.update(true))
+        body = list("four", 4); assertEquals(UpdateOutcome.REJECTED, u.update(true)); assertEquals("five", u.current(bundled)[0].id)
+        body = one(id = "none"); assertEquals(UpdateOutcome.REJECTED, u.update(true)); assertEquals("five", u.current(bundled)[0].id)   // no revision counts as 0
+        body = list("same", 5); assertEquals(UpdateOutcome.UPDATED, u.update(true)); assertEquals("same", u.current(bundled)[0].id)
+        body = list("six", 6); assertEquals(UpdateOutcome.UPDATED, u.update(true)); assertEquals("six", u.current(bundled)[0].id)
+        File(dir, "projects.json").writeText("damaged")   // a damaged stored file does not block the next good download
+        body = list("four", 4); assertEquals(UpdateOutcome.UPDATED, u.update(true))
+    }
+    @Test fun bidirectionalAndZeroWidthCharactersAreRemovedFromText() {
+        val p = ProjectsCatalog.parse(one(""","body":"a\u202Eb\u2066c\u200Bd\u200Fe\uFEFFf\u0085g\u2028h","points":["\u200B\u202D"]"""))!![0]
+        assertEquals("abcdefg h", p.body)
+        assertTrue("a point made only of invisible characters is dropped", p.points.isEmpty())
+    }
 }

@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/../shields/rust"
 . "$HOME/.cargo/env"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$HOME/Android/Sdk/ndk/27.2.12479018}"
-cargo ndk --platform 30 -t arm64-v8a -t x86_64 build --release
+cargo ndk --platform 30 -t arm64-v8a -t x86_64 build --release --locked
 for p in "arm64-v8a aarch64-linux-android" "x86_64 x86_64-linux-android"; do
   set -- $p
   mkdir -p "../src/main/rustlibs/$1"

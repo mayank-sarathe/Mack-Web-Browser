@@ -234,13 +234,13 @@ class SetupGuideWiringTest {
     @Test fun bookmarkImportIsOneSharedImplementation() {
         val imp = ui("BookmarkImporter.kt")
         assertTrue(imp.contains("class BookmarkImporter(")); assertTrue(imp.contains("val buf = ByteArray(8_000_000)"))
-        assertTrue(imp.contains("Result.Done(store().importBookmarks(marks.map { BrowserStore.Entry(it.title, it.url) }), marks.size)"))
+        assertTrue(imp.contains("val added = store().importBookmarks(marks) { noRoom = it }; Result.Done(added, marks.size, noRoom)"))
         val panels = ui("SidebarPanels.kt")
         assertTrue(panels.contains("BookmarkImporter(context, env.host, env.ui) { store }.pick { r ->")); assertFalse(panels.contains("BookmarkIO.parse"))
         assertTrue(panels.contains("env.toast(\"Could not read that file\")") && panels.contains("env.toast(\"No bookmarks found in that file\")"))
         assertEquals("Could not read that file", GuideText.IMPORT_UNREADABLE); assertEquals("No bookmarks found in that file", GuideText.IMPORT_EMPTY)
         assertTrue(overlay.contains("override fun importBookmarks(done: (BookmarkImporter.Result) -> Unit) = importer.pick {"))
-        assertTrue(view.contains("is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total)"))
+        assertTrue(view.contains("is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total, r.noRoom)"))
         assertTrue("a closed picker leaves the row as it was", view.contains("BookmarkImporter.Result.Cancelled -> importResult"))
     }
 

@@ -18,6 +18,9 @@ object SafeHosts {
     )
     private val MEETINGS = listOf("meet.google.com", "teams.microsoft.com", "teams.live.com", "zoom.us", "webex.com", "meet.jit.si", "whereby.com")
 
+    /** The listed hosts of [noPageEdits], for code that has to carry them into a page ([Fingerprint]). */
+    internal val pageEditExempt: List<String> get() = SIGN_IN + PAYMENTS + MEETINGS
+
     private fun on(host: String, list: List<String>) = list.any { host == it || host.endsWith(".$it") }
 
     /** Google's sign-in, its YouTube step, and the steps on Google's country sites (accounts.google.co.in/accounts/SetSID). */

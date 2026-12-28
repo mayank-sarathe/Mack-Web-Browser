@@ -48,6 +48,7 @@ class AvatarLoader(
     private var watching: ConnectivityManager? = null
 
     /** Retries missing photos whenever a network appears. Safe to call twice; pair it with [close]. */
+    @android.annotation.SuppressLint("MissingPermission") // ACCESS_NETWORK_STATE is in the app manifest
     fun watchNetwork(context: Context) {
         if (watcher != null) return
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return

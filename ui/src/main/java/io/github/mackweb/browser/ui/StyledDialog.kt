@@ -15,6 +15,8 @@ import android.widget.LinearLayout
  * buttons as "Choose where to download", instead of the raw system AlertDialog. Width fits a 360 dp phone and a 1280 dp tablet.
  */
 object StyledDialog {
+    // HIDE_OVERLAY_WINDOWS is declared by the app manifest; lint reads only this library's.
+    @android.annotation.SuppressLint("MissingPermission", "ClickableViewAccessibility")
     fun show(
         context: Context, kit: Kit, title: String, message: String? = null, content: View? = null,
         positive: String, danger: Boolean = false, negative: String? = "Cancel",
@@ -23,6 +25,8 @@ object StyledDialog {
         /** True when the dialog is a consent: not dismissed by an outside tap, and Enter picks the safe button. */ consent: Boolean = false,
         /** False when [onPositive] may refuse (a form that fails validation): it then closes the dialog itself through the returned handle. */ autoClose: Boolean = true,
         /** Gets the positive button, for a form that enables it only once it is complete. */ positiveView: (View) -> Unit = {},
+        /** Runs on a tap on the negative button only, not on Back or any other way the dialog goes. [onDecline] still runs, after it. */ onNegative: (() -> Unit)? = null,
+        /** A third button that only closes the dialog, for when the negative one does something. */ cancel: String? = null,
         onPositive: () -> Unit,
     ): Dialog {
         val dialog = Dialog(context).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
@@ -33,13 +37,18 @@ object StyledDialog {
         val short = config.screenHeightDp < 480 // a phone on its side: the whole card scrolls, or the keyboard would push the buttons off
         if (content != null) box.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12); if (content is android.widget.ScrollView && !short) weight = 1f }) // a tall form scrolls, the buttons stay
         // Large text on a narrow screen: one button under the other, so neither label is squeezed.
-        val stack = config.fontScale >= 1.3f && config.screenWidthDp < 400
+        val stack = config.fontScale >= 1.3f && config.screenWidthDp < 400 || cancel != null && config.screenWidthDp < 480
         val buttons = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; if (stack) orientation = LinearLayout.VERTICAL }
         val width = if (stack) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
         var accepted = false
         var shownAt = 0L
-        val no = negative?.let { n -> button(kit, n) { dialog.dismiss() }.also { b -> if (consent) { b.isFocusable = true; b.isFocusableInTouchMode = true } } }
-        if (no != null) buttons.addView(no, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT))
+        fun plain(label: String, onClick: () -> Unit) = button(kit, label, onClick = onClick)
+        val third = cancel?.let { c -> plain(c) { dialog.dismiss() } }
+        if (third != null) buttons.addView(third, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val no = negative?.let { n -> plain(n) { onNegative?.invoke(); dialog.dismiss() } }
+        if (no != null) buttons.addView(no, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (third != null) { topMargin = if (stack) kit.dp(8) else 0; marginStart = if (stack) 0 else kit.dp(10) } })
+        // Only the button that starts with the focus takes it on touch: any other one would need two taps (the first only moves the focus).
+        if (consent) (third ?: no)?.let { it.isFocusable = true; it.isFocusableInTouchMode = true }
         val yes = button(kit, positive, primary = !danger, danger = danger) {
             val age = android.os.SystemClock.uptimeMillis() - shownAt
             if (guardMs > 0 && age < guardMs) { android.util.Log.i("MackShare", "consent tap ignored by guard at $age ms"); return@button }
@@ -59,11 +68,32 @@ object StyledDialog {
         if (consent) dialog.setCanceledOnTouchOutside(false)
         dialog.setOnDismissListener { if (!accepted) onDecline?.invoke() }
         dialog.setOnShowListener {
-            shownAt = android.os.SystemClock.uptimeMillis(); if (consent) no?.requestFocus()
+            shownAt = android.os.SystemClock.uptimeMillis(); if (consent) (third ?: no)?.requestFocus()
+            // Another app's window must not cover a consent. Only on the device's own screen: a desktop shell on an external one may draw its pointer as such a window.
+            if (consent && box.display?.displayId == android.view.Display.DEFAULT_DISPLAY) {
+                // Only what approves is held back, and it says why: refusing must always work.
+                listOfNotNull(yes, no.takeIf { onNegative != null }).forEach { button ->
+                    button.setOnTouchListener { _, ev ->
+                        val covered = ev.flags and android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED != 0
+                        if (covered && ev.actionMasked == android.view.MotionEvent.ACTION_UP)
+                            android.widget.Toast.makeText(context, "Another app is drawing over Mack. Turn it off, then try again.", android.widget.Toast.LENGTH_LONG).show()
+                        covered
+                    }
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 31) dialog.window?.setHideOverlayWindows(true)
+            }
             scroller?.post { scroller.scrollTo(0, 0) } // focusing the safe button must not scroll what is being asked out of sight
         }
-        dialog.show()
+        showIfAlive(context, dialog)
         return dialog
+    }
+
+    /**
+     * A question that was waiting on the network can arrive after its activity is gone (Back, or a rebuild): showing it then would
+     * crash. It is left unshown, which answers nothing: neither button runs.
+     */
+    private fun showIfAlive(context: Context, dialog: Dialog) {
+        if (GoogleProfileAuth.activityOf(context)?.isDestroyed != true) dialog.show()
     }
 
     /** One button of [choices]: [kind] decides how it is drawn. */
@@ -103,7 +133,7 @@ object StyledDialog {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(minOf(context.resources.displayMetrics.widthPixels - kit.dp(32), kit.dp(440)), WindowManager.LayoutParams.WRAP_CONTENT)
         }
-        dialog.show()
+        showIfAlive(context, dialog)
         return dialog
     }
 

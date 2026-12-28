@@ -28,11 +28,27 @@ class DownloadPrompt(
     private val prefs: DownloadPrefs, private val saver: MediaSaver,
 ) {
     private val kit get() = theme.kit
+    private val open = HashSet<Dialog>()
+    /** Questions held back while one is on screen: a new box on top would take the tap that was meant for the one under it. */
+    private val waiting = ArrayDeque<Pair<() -> Unit, () -> Unit>>() // show it, or give it up
+
+    /** Takes away every question, shown or waiting, for the private lock: a dialog would sit above the lock screen with the file's name. */
+    fun dismiss() {
+        val held = waiting.toList(); waiting.clear()
+        held.forEach { it.second() }
+        open.toList().forEach { it.dismiss() }
+    }
 
     fun label(t: SaveTarget): String = SavePaths.label(t, (t as? SaveTarget.Tree)?.let { saver.treeName(it.uri) })
 
-    /** [probe] is given a callback for the real size once a quick HEAD request knows it. [go] gets the cleaned name and the folder. */
-    fun show(name: String, size: Long, probe: (((Long) -> Unit) -> Unit)?, go: (String, SaveTarget) -> Unit) {
+    @android.annotation.SuppressLint("MissingPermission") // HIDE_OVERLAY_WINDOWS is declared by the app module
+    /**
+     * [probe] is given a callback for the real size once a quick HEAD request knows it. [go] gets the cleaned name and the folder.
+     * [from] names the site when the download is being asked about for that reason; [closed] runs when the dialog goes away.
+     */
+    fun show(name: String, size: Long, probe: (((Long) -> Unit) -> Unit)?, from: String? = null, closed: () -> Unit = {}, go: (String, SaveTarget) -> Unit) {
+        if (open.isNotEmpty()) { waiting.addLast({ show(name, size, probe, from, closed, go) } to closed); return }
+        var shownAt = 0L
         var target = prefs.target
         if (target is SaveTarget.Tree && !saver.treeUsable(target.uri)) target = SaveTarget.DEFAULT
         val narrow = context.resources.displayMetrics.widthPixels < kit.dp(420)
@@ -44,6 +60,7 @@ class DownloadPrompt(
         head.addView(tile, LinearLayout.LayoutParams(kit.dp(44), kit.dp(44)).apply { marginEnd = kit.dp(14) })
         val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(kit.text("Choose where to download", 19f, kit.ink, true))
+        if (!from.isNullOrEmpty()) titles.addView(kit.text("$from wants to download a file", 13f, kit.mute, false, 2))
         val sizePill = kit.badge(AskWhere.sizeLabel(size), kit.mute, kit.surfacePill)
         titles.addView(sizePill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(6) })
         head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -91,6 +108,7 @@ class DownloadPrompt(
         val dialog = Dialog(context).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
         val cancel = kit.smallButton("Cancel") { dialog.dismiss() }
         val ok = kit.smallButton("Download", primary = true) {
+            if (android.os.SystemClock.uptimeMillis() - shownAt < GUARD_MS) return@smallButton // tapped before the box could be read
             val clean = FileNames.sanitize(edit.text.toString(), FileNames.sanitize(name))
             prefs.askWhere = AskWhere.afterDialog(prefs.askWhere, dont.isChecked)
             prefs.target = target
@@ -111,7 +129,14 @@ class DownloadPrompt(
             setLayout(minOf(context.resources.displayMetrics.widthPixels - kit.dp(32), kit.dp(460)), WindowManager.LayoutParams.WRAP_CONTENT)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         }
+        dialog.setOnDismissListener { open.remove(dialog); closed(); waiting.removeFirstOrNull()?.first?.invoke() }
+        // A question for an Activity that is already gone is left unasked: showing it would crash.
+        if (GoogleProfileAuth.activityOf(context)?.isDestroyed == true) return
         dialog.show()
+        // Another app's window must not cover a box that saves a file. Only on the device's own screen, as in StyledDialog.
+        if (android.os.Build.VERSION.SDK_INT >= 31 && context.display?.displayId == android.view.Display.DEFAULT_DISPLAY) dialog.window?.setHideOverlayWindows(true)
+        shownAt = android.os.SystemClock.uptimeMillis()
+        open.add(dialog)
         probe?.invoke { total -> if (total > 0 && dialog.isShowing) sizePill.text = AskWhere.sizeLabel(total) }
     }
 
@@ -128,4 +153,6 @@ class DownloadPrompt(
             } catch (e: Exception) { android.widget.Toast.makeText(context, "That folder cannot be used for downloads", android.widget.Toast.LENGTH_LONG).show() }
         }
     }
+
+    private companion object { const val GUARD_MS = 500L }
 }

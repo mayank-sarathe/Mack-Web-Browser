@@ -19,7 +19,7 @@ object PrivateLock {
     const val SETTING_NOTE = "Your passcode hides private tabs inside Mack. Mack encrypts its saved list of tabs, but not websites\u2019 data. " +
         "If you stay signed in, cookies, site data and cached files stay on this phone, protected by Android\u2019s app isolation and device encryption. " +
         "Someone with root access or forensic tools could read them. To leave less behind, choose \u2018Keep tabs, sign out\u2019 or \u2018Delete\u2019; " +
-        "clearing finishes at the latest when Mack next starts."
+        "clearing finishes at the latest when Mack next starts. Calls and screen shares keep running while locked; other sound stops."
     const val BIOMETRIC = "Also unlock with fingerprint or face"
     const val LOCKED_TITLE = "Private tabs are locked"
     const val LOCKED_BODY = "Unlock to see your private tabs. Your other tabs are not locked."
@@ -51,6 +51,11 @@ object PrivateLock {
     const val CLOSE_NOTE = "Switching to another app keeps everything, locked. Clearing happens when Mack is closed, at the latest when it next starts."
     const val CHOOSE_ON_CLOSE = "Choose what happens when you close Mack."
     const val LOCK_NOW = "Lock now"
+    const val END_CALL = "End call"
+    const val STOP_SHARING = "Stop sharing"
+
+    /** What the lock screen offers for a locked tab's live meeting, without the passcode. Fixed words: they say nothing about the page. */
+    fun liveActions(inCall: Boolean, sharing: Boolean): List<String> = listOfNotNull(STOP_SHARING.takeIf { sharing }, END_CALL.takeIf { inCall })
 
     /** When open private tabs lock. A Mack that was closed or restarted is always locked, whatever this says. */
     enum class LockWhen(val label: String, val minutes: Int = 0) {

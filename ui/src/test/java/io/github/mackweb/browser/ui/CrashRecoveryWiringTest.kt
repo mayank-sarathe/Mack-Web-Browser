@@ -24,6 +24,21 @@ class CrashRecoveryWiringTest {
         assertTrue(engine.substringAfter("WarmSlot<android.webkit.WebView>(").substringBefore("destroy =").contains("onRenderProcessGone"))
     }
 
+    @Test fun memoryTakenBackByAndroidIsNotShownAsACrashAndTheSpareViewGoes() {
+        val gone = tab.substringAfter("override fun onRenderProcessGone").substringBefore("private fun updateUrl")
+        assertTrue("the spare goes before anything can open a tab", gone.indexOf("onRendererGone()") in 0 until gone.indexOf("LoadError.CRASHED"))
+        assertTrue(gone.contains("!detail.didCrash() && !crashPage && listener.onRendererReclaimed("))
+    }
+
+    @Test fun aReclaimedTabKeepsBackAndLosesItsPlaybackNotification() {
+        val view = File("src/main/java/io/github/mackweb/browser/ui/BrowserView.kt").readText()
+        val stop = view.substringAfter("fun onStop()").substringBefore("fun onOwnScreenResult")
+        assertTrue(stop.contains("model.current?.keepStateForReclaim()") && stop.contains("model.split?.keepStateForReclaim()"))
+        val release = tab.substringAfter("private fun releaseDeadView").substringBefore("override fun restoreAsleep")
+        assertTrue(release.contains("keptState?.takeIf { it.first == currentUrl }"))
+        assertTrue(listener.substringAfter("override fun onRendererReclaimed").substringBefore("fun wakeReclaimed").contains("playback?.drop(tab)"))
+    }
+
     @Test fun theMeetShimIsRegisteredForTheMeetOriginUnderTheSameFeatureGuardAsTheOtherScripts() {
         val line = tab.lines().first { it.contains("MeetSpeechShim.JS") }
         assertTrue(line.contains("MeetSpeechShim.ORIGIN_RULES") && !line.contains("setOf(\"*\")"))

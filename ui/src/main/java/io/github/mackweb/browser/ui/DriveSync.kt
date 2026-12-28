@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import io.github.mackweb.browser.engine.BookmarkFolder
 import io.github.mackweb.browser.engine.BookmarkSync
 import io.github.mackweb.browser.engine.SyncBookmark
 import io.github.mackweb.browser.engine.SyncSet
@@ -21,18 +22,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Reads and writes the sync file. Split out so the HTTP and the Google consent flow can change independently. */
+/** Reads and writes the sync files. Split out so the HTTP and the Google consent flow can change independently. */
 internal interface SyncRemote {
-    /** The state stored for the account, or [SyncState.EMPTY] when nothing has been uploaded yet. */
-    fun download(token: String): SyncState
-    fun upload(token: String, state: SyncState)
+    /** The state stored in [file] for the account, or [SyncState.EMPTY] when nothing has been uploaded yet. */
+    fun download(token: String, file: String): SyncState
+    fun upload(token: String, file: String, data: String)
 }
 
 /**
- * The sync file in the app's private Drive folder (`appDataFolder`, scope drive.appdata). Only this app can see it; it does not appear in
+ * The sync files in the app's private Drive folder (`appDataFolder`, scope drive.appdata). Only this app can see it; it does not appear in
  * the user's Drive and cannot touch any other Drive file. Nothing goes to any server of ours.
  */
-internal class DriveAppDataRemote : SyncRemote {
+internal class DriveAppDataRemote : SyncRemote, DeviceRemote {
     private fun open(url: String, token: String, method: String = "GET"): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = if (method == "PATCH") "POST" else method
@@ -45,58 +46,95 @@ internal class DriveAppDataRemote : SyncRemote {
         return inputStream.bufferedReader().use { it.readText() }
     }
 
-    private fun findId(token: String): String? {
-        val q = URLEncoder.encode("name='$FILE'", "UTF-8")
+    private fun findId(token: String, file: String): String? {
+        val q = URLEncoder.encode("name='$file'", "UTF-8")
         val c = open("$API/files?spaces=appDataFolder&q=$q&fields=files(id)&pageSize=1", token)
         return JSONObject(c.body()).optJSONArray("files")?.optJSONObject(0)?.optString("id")?.ifBlank { null }
     }
 
-    override fun download(token: String): SyncState {
-        val id = findId(token) ?: return SyncState.EMPTY
+    override fun download(token: String, file: String): SyncState {
+        val id = findId(token, file) ?: return SyncState.EMPTY
         return SyncCodec.decode(open("$API/files/$id?alt=media", token).body())
     }
 
-    override fun upload(token: String, state: SyncState) {
-        val data = SyncCodec.encode(state)
-        val id = findId(token)
+    override fun upload(token: String, file: String, data: String) {
+        val id = findId(token, file)
         if (id != null) {
             val c = open("$UPLOAD/files/$id?uploadType=media", token, "PATCH").apply { doOutput = true; setRequestProperty("Content-Type", "application/json") }
             c.outputStream.use { it.write(data.toByteArray()) }; c.body(); return
         }
-        val meta = JSONObject().put("name", FILE).put("parents", JSONArray().put("appDataFolder")).toString()
+        val meta = JSONObject().put("name", file).put("parents", JSONArray().put("appDataFolder")).toString()
         val payload = "--$BOUNDARY\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$meta\r\n--$BOUNDARY\r\nContent-Type: application/json\r\n\r\n$data\r\n--$BOUNDARY--"
         val c = open("$UPLOAD/files?uploadType=multipart", token, "POST").apply { doOutput = true; setRequestProperty("Content-Type", "multipart/related; boundary=$BOUNDARY") }
         c.outputStream.use { it.write(payload.toByteArray()) }; c.body()
     }
 
+    override fun list(token: String): List<DriveFile> {
+        val out = ArrayList<DriveFile>(); var page = ""
+        do {
+            val o = JSONObject(open("$API/files?spaces=appDataFolder&orderBy=createdTime&pageSize=100&fields=nextPageToken,files(id,name)$page", token).body())
+            val files = o.optJSONArray("files")
+            for (i in 0 until (files?.length() ?: 0)) files!!.getJSONObject(i).let { out += DriveFile(it.optString("id"), it.optString("name")) }
+            page = o.optString("nextPageToken").let { if (it.isEmpty()) "" else "&pageToken=" + URLEncoder.encode(it, "UTF-8") }
+        } while (page.isNotEmpty() && out.size < 1000)
+        return out
+    }
+
+    override fun read(token: String, id: String): String = open("$API/files/$id?alt=media", token).body()
+
+    override fun write(token: String, name: String, data: String) = upload(token, name, data)
+
+    override fun delete(token: String, id: String) { open("$API/files/$id", token, "DELETE").body() }
+
     private companion object {
         const val API = "https://www.googleapis.com/drive/v3"
         const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"
-        const val FILE = "mackdex-sync-v1.json"
         const val BOUNDARY = "mackdexsyncboundary"
     }
 }
 
+/**
+ * One sync over the two files. `mackdex-sync-v1.json` is the flat list every version reads and writes; `mack-sync-v2.json` adds the folders.
+ * A 2.0.10 device rewrites the first with only the fields it knows, which is why folders live in a second file.
+ */
+internal fun syncFiles(remote: SyncRemote, token: String, local: SyncState): SyncState {
+    val plan = BookmarkSync.plan(local, remote.download(token, SyncCodec.FILE_V1), remote.download(token, SyncCodec.FILE_V2))
+    plan.v2?.let { remote.upload(token, SyncCodec.FILE_V2, SyncCodec.encode(it)) }
+    plan.v1?.let { remote.upload(token, SyncCodec.FILE_V1, SyncCodec.encode(it, 1)) }
+    return plan.merged
+}
+
 internal class SyncException(val code: Int, detail: String) : Exception("HTTP $code $detail".take(200))
 
-/** The sync file's JSON. Unknown or broken input decodes to nothing rather than crashing. */
+/** The sync files' JSON. Unknown or broken input decodes to nothing rather than crashing. */
 internal object SyncCodec {
-    private fun JSONArray.items(set: List<SyncBookmark>) = also { a -> set.forEach { a.put(JSONObject().put("t", it.title).put("u", it.url).put("w", it.time)) } }
-    private fun JSONArray.tombs(set: List<SyncTomb>) = also { a -> set.forEach { a.put(JSONObject().put("u", it.url).put("w", it.time)) } }
+    const val FILE_V1 = "mackdex-sync-v1.json"
+    const val FILE_V2 = "mack-sync-v2.json"
 
-    fun encode(s: SyncState): String = JSONObject().put("v", 1)
+    private fun JSONArray.items(set: List<SyncBookmark>) = also { a -> set.forEach {
+        a.put(JSONObject().put("t", it.title).put("u", it.url).put("w", it.time).also { o -> if (it.folder.isNotEmpty()) o.put("f", it.folder); if (it.moved > 0) o.put("m", it.moved) })
+    } }
+    private fun JSONArray.tombs(set: List<SyncTomb>) = also { a -> set.forEach { a.put(JSONObject().put("u", it.url).put("w", it.time)) } }
+    private fun JSONArray.folders(set: List<BookmarkFolder>) = also { a -> set.forEach { a.put(JSONObject().put("i", it.id).put("n", it.name).put("p", it.parent).put("w", it.time)) } }
+
+    /** [version] 1 is the flat file: give it a [BookmarkSync.flat] state, which has no folders to write. */
+    fun encode(s: SyncState, version: Int = 2): String = JSONObject().put("v", version)
         .put("bookmarks", JSONArray().items(s.bookmarks)).put("tombs", JSONArray().tombs(s.tombs))
-        .put("shortcuts", JSONArray().items(s.shortcuts.items)).put("shortcutTombs", JSONArray().tombs(s.shortcuts.tombs)).toString()
+        .put("shortcuts", JSONArray().items(s.shortcuts.items)).put("shortcutTombs", JSONArray().tombs(s.shortcuts.tombs))
+        .also { if (version >= 2) it.put("folders", JSONArray().folders(s.folders)).put("folderTombs", JSONArray().tombs(s.folderTombs)) }.toString()
 
     private fun readItems(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { i -> a!!.optJSONObject(i)?.let { x ->
-        x.optString("u").takeIf { it.startsWith("http") || it.startsWith("mackdex:") || it.startsWith("mack:") }?.let { u -> SyncBookmark(x.optString("t", u), u, x.optLong("w")) } } }
+        x.optString("u").takeIf { it.startsWith("http") || it.startsWith("mackdex:") || it.startsWith("mack:") }?.let { u -> SyncBookmark(x.optString("t", u), u, x.optLong("w"), x.optString("f"), x.optLong("m")) } } }
     private fun readTombs(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { i -> a!!.optJSONObject(i)?.let { x ->
         x.optString("u").takeIf { it.isNotBlank() }?.let { u -> SyncTomb(u, x.optLong("w")) } } }
+    private fun readFolders(a: JSONArray?) = (0 until (a?.length() ?: 0)).mapNotNull { i -> a!!.optJSONObject(i)?.let { x ->
+        x.optString("i").takeIf { it.isNotBlank() }?.let { id -> BookmarkFolder(id, x.optString("n"), x.optString("p"), x.optLong("w")) } } }
 
     fun decode(text: String): SyncState = try {
         val o = JSONObject(text)
         SyncState(readItems(o.optJSONArray("bookmarks")), readTombs(o.optJSONArray("tombs")),
-            SyncSet(readItems(o.optJSONArray("shortcuts")), readTombs(o.optJSONArray("shortcutTombs"))))
+            SyncSet(readItems(o.optJSONArray("shortcuts")), readTombs(o.optJSONArray("shortcutTombs"))),
+            readFolders(o.optJSONArray("folders")), readTombs(o.optJSONArray("folderTombs")))
     } catch (_: Exception) { SyncState.EMPTY }
 }
 
@@ -126,10 +164,7 @@ class DriveSync(private val activity: () -> Activity?) {
             val mine = local()
             Thread {
                 val result = try {
-                    val theirs = remote.download(token)
-                    val merged = BookmarkSync.merge(mine, theirs)
-                    if (!merged.sameContent(theirs)) remote.upload(token, merged)
-                    Result.success(merged)
+                    Result.success(syncFiles(remote, token, mine))
                 } catch (e: Exception) { Result.failure(e) }
                 main.post {
                     result.onSuccess { merged ->
@@ -141,14 +176,14 @@ class DriveSync(private val activity: () -> Activity?) {
         }
     }
 
-    private fun explain(e: Throwable): String = when {
+    internal fun explain(e: Throwable): String = when {
         e is SyncException && e.code == 401 -> "Google rejected the sign-in. Sign in again and retry"
         e is SyncException && e.code == 403 -> "Google Drive refused access (is the Drive API enabled for this app's Google project?)"
         e is SyncException -> "Google Drive error ${e.code}"
         else -> "Could not reach Google Drive"
     }
 
-    private fun authorize(act: ComponentActivity, email: String, interactive: Boolean, got: (String?, String) -> Unit) {
+    internal fun authorize(act: ComponentActivity, email: String, interactive: Boolean, got: (String?, String) -> Unit) {
         val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).setAccount(Account(email, "com.google")).build()
         val client = Identity.getAuthorizationClient(act)
         client.authorize(request).addOnSuccessListener { r ->

@@ -41,6 +41,8 @@ class MobileMenuSheet(
     var openHelp: (() -> Unit)? = null
     /** Private-tab actions, shown while a private page is in front. */
     var privateRows: () -> List<PrivateMenuRow> = { emptyList() }
+    /** Show QR and Add to Home screen, for a web page. */
+    var pageRows: () -> List<PageMenuRow> = { emptyList() }
     /** Space kept free under the sheet (the MackDex dock). */
     var extraBottomPx = 0
 
@@ -60,6 +62,7 @@ class MobileMenuSheet(
         MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
         sheet.addView(divider())
         sheet.addView(controls(d))
+        pageRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action).apply { isEnabled = r.enabled; alpha = if (r.enabled) 1f else .38f }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         if (overlays.canBecomeDefault()) sheet.addView(wideRow(d, "external", DefaultBrowserPrompt.MENU_ITEM) { overlays.setAsDefaultBrowser() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         openHelp?.let { help -> sheet.addView(wideRow(d, "help", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }
@@ -135,7 +138,7 @@ class MobileMenuSheet(
                     MobileUtility.FORWARD -> actions.navigate { it.goForward() }
                     MobileUtility.RELOAD -> tab?.let { if (loading) it.stop() else it.reload() }
                     MobileUtility.BOOKMARK -> actions.toggleBookmark()
-                    MobileUtility.SHARE -> share(url!!, tab?.title)
+                    MobileUtility.SHARE -> sharePage(context, url!!, tab?.title)
                     MobileUtility.SUPPORT -> overlays.openAbout()
                 }
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -163,8 +166,9 @@ class MobileMenuSheet(
                 MobileTile.SHIELDS -> panels.showShields()
                 MobileTile.CUSTOMIZE -> overlays.openSettings(SettingsPage.Section.APPEARANCE)
                 MobileTile.SETTINGS -> overlays.openSettings(null)
+                MobileTile.READER -> actions.readerMode()
             }
-        }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
+        }.also { v -> if (t == MobileTile.PRINT || t == MobileTile.SCREENSHOT || t == MobileTile.FIND || t == MobileTile.SHIELDS || t == MobileTile.READER) { v.isEnabled = tab != null; v.alpha = if (tab != null) 1f else .38f } }
     }
 
     /** One icon over a label; [filled] puts a tinted rounded square behind the icon (an active toggle). */
@@ -215,9 +219,4 @@ class MobileMenuSheet(
     }
 
     private companion object { const val SUPPORT_RED = 0xFFE53935.toInt() }
-
-    private fun share(url: String, title: String?) {
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).apply { if (!title.isNullOrBlank()) putExtra(Intent.EXTRA_SUBJECT, title) }
-        try { context.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-    }
 }

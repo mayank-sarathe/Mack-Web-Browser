@@ -3,8 +3,18 @@ package io.github.mackweb.browser.ui
 /** Names of the values the browser keeps in its "browser" preferences file. */
 internal object PrefKeys {
     const val DESKTOP = "desktop_mode"
+    const val PDF_IN_MACK = "pdf_in_mack"
+    /** Which saved tabs showed a PDF (ends in the profile's suffix, like the rest of the session). */
+    const val PDF_TABS = "session_pdfs"
+    const val BACKGROUND_PLAY = "background_play"
+    const val READER_THEME = "reader_theme"
+    const val READER_SIZE = "reader_size"
+    const val READER_RATE = "reader_rate"
     const val ZOOM = "zoom"
+    /** Translate pages: the language to translate into; models on Wi-Fi only (on by default). */
+    const val TRANSLATE_TARGET = "translate_target"; const val TRANSLATE_WIFI_ONLY = "translate_wifi_only"
     const val SESSION = "session_urls"
+    const val TITLES = "session_titles"
     const val INDEX = "session_index"
     const val GROUPS = "session_groups"
     /** The old three-step tour was finished or skipped. Only read now: whoever has it gets the "New in this update" card, never the whole setup guide. */
@@ -60,7 +70,10 @@ internal object PrefKeys {
     const val START_CLOCK = "start_clock"
     const val FAVICON_SERVICE = "favicon_service"
     const val MAX_TABS = io.github.mackweb.browser.engine.TabLimit.MAX_TABS
+    const val VOICE_SEARCH = "voice_search"
     const val DATA_SAVER = "data_saver"
+    /** Hidden switch: Sec-GPC on every request, where the WebView supports it. */
+    const val GPC_ALL_REQUESTS = "gpc_all_requests"
     const val DL_THREADS = "dl_threads"
     const val DL_MAX_CONCURRENT = "dl_max_concurrent"
     const val DL_WIFI_ONLY = "dl_wifi_only"
@@ -80,5 +93,8 @@ internal object PrefKeys {
     const val PRIVATE_LOCK_RETRY_AT = "private_lock_retry_elapsed"
     const val PRIVATE_LOCK_BOOT = "private_lock_boot"
     /** Name of the page bridge the Meetings home page talks through. */
+    /** "Clear when Mack closes": both end in the profile's suffix. */
+    const val CLOSE_CLEARS_HISTORY = "close_clears_history"; const val CLOSE_CLEARS_TABS = "close_clears_tabs"; const val CLOSE_CLEARS_COOKIES = "close_clears_cookies"
+    const val CLOSE_KEEP_ONCE = "close_keep_once"
     const val HOME_BRIDGE = "mackdexHome"
 }

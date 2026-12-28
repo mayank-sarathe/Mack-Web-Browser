@@ -1,5 +1,8 @@
 ! Mack Web Browser shields: extra ABP-syntax rules for adblock-rust (path rules and cosmetic hiding).
 ! Full EasyList / EasyPrivacy can be added as more *.abp files in this folder.
+! Dailymotion's video ad playlist. The lists swap Google's ad player for a silent stand-in there, so an ad that gets through never
+! plays and the page waits for it for ever. Blocking the playlist removes the ad too.
+||dmxleo.dailymotion.com/cdn/manifest/
 /pagead/js/adsbygoogle.js$script
 /adsbygoogle.js$script
 /ads/banner.$image,third-party

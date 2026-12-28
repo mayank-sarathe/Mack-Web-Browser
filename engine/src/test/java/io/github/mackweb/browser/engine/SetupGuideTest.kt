@@ -230,7 +230,7 @@ class SetupGuideTest {
     }
     @Test fun whatsNewItemsAreKeyedByVersion() {
         assertEquals(3, WhatsNewItems.since(0, 20600).size); assertTrue(WhatsNewItems.since(20600, 20600).isEmpty()); assertTrue(WhatsNewItems.since(0, 20599).isEmpty())
-        assertEquals(WhatsNewItems.BY_VERSION.getValue(20600), WhatsNewItems.latest(20600)); assertEquals(WhatsNewItems.BY_VERSION.getValue(21000), WhatsNewItems.latest(99999)); assertTrue(WhatsNewItems.latest(100).isEmpty())
+        assertEquals(WhatsNewItems.BY_VERSION.getValue(20600), WhatsNewItems.latest(20600)); assertEquals(WhatsNewItems.BY_VERSION.getValue(21100), WhatsNewItems.latest(99999)); assertTrue(WhatsNewItems.latest(100).isEmpty())
         WhatsNewItems.BY_VERSION.values.flatten().forEach { assertTrue(it, it.length <= 70 && it.endsWith(".") && !it.contains("!")) }
     }
 
@@ -275,7 +275,7 @@ class SetupGuideTest {
         assertEquals(listOf("share", "turbo", "shields"), b.map { it.tone })
         val notes = w.blocks.filterIsInstance<GuideBlock.Note>()
         assertEquals("Made by Mayank Sarathe.", notes.single { it.tone == GuideBlock.Tone.CREDIT }.text)
-        assertEquals("No account needed. No analytics. No Mack server.", notes.single { it.tone == GuideBlock.Tone.PROMISE }.text)
+        assertEquals("No account needed. No Mack server. Usage counts are anonymous and optional.", notes.single { it.tone == GuideBlock.Tone.PROMISE }.text)
         val text = (listOf(w.title, w.body) + b.flatMap { listOf(it.title, it.body) }).joinToString(" ")
         assertFalse(text.contains("YouTube", ignoreCase = true)); assertTrue(text.contains("ads and trackers"))
         assertEquals("Blocks ads and trackers", GuideText.WELCOME_SHIELDS_TITLE)
@@ -307,6 +307,8 @@ class SetupGuideTest {
     @Test fun importResultIsWordedFromTheRealCounts() {
         assertEquals("Imported 42 new bookmarks.", GuideText.importDone(42, 42)); assertEquals("Imported 1 new bookmark.", GuideText.importDone(1, 1))
         assertEquals("Imported 3 new bookmarks. 2 were already saved.", GuideText.importDone(3, 5)); assertEquals("Imported 0 new bookmarks. 1 was already saved.", GuideText.importDone(0, 1))
+        assertEquals("Imported 2 new bookmarks. 1 was already saved. 3 were left out: Mack keeps 2000 bookmarks.", GuideText.importDone(2, 6, noRoom = 3))
+        assertEquals("Imported 0 new bookmarks. 1 was left out: Mack keeps 2000 bookmarks.", GuideText.importDone(0, 1, noRoom = 1))
         assertEquals("Imported 2 new bookmarks.", GuideText.importDone(2, 1))
     }
 
@@ -333,12 +335,23 @@ class SetupGuideTest {
     @Test fun theFinishScreenSaysHowToComeBackAndCreditsTheMakerOnce() {
         val done = SetupGuide.steps(desktop).last()
         assertEquals("done", done.id); assertEquals("Start browsing", done.primary)
-        assertTrue(done.blocks.first() is GuideBlock.Summary)
+        assertTrue(done.blocks.first() is GuideBlock.Switches)
+        assertTrue(done.blocks[1] is GuideBlock.Summary)
         assertTrue(done.blocks.filterIsInstance<GuideBlock.Note>().any { it.text.contains("Menu, Help") })
         val link = done.blocks.filterIsInstance<GuideBlock.Link>().single()
         assertEquals("Mack is made by Mayank Sarathe." to GuideAction.ABOUT, link.text to link.action)
         // no list is promised that the Start Pages do not show
         assertFalse(done.blocks.filterIsInstance<GuideBlock.Note>().any { it.text.contains("Get started") })
+    }
+
+    @Test fun theFinishScreenOffersTheUsageSwitchAlwaysAndAPermissionOnlyWhileItIsNotGranted() {
+        fun toggles(e: GuideEnv) = SetupGuide.steps(e).last().blocks.filterIsInstance<GuideBlock.Switches>().single().rows.map { it.toggle }
+        val all = phone.copy(askLocation = true, askNotifications = true)
+        assertEquals(listOf(GuideToggle.USAGE, GuideToggle.LOCATION, GuideToggle.NOTIFICATIONS), toggles(all))
+        assertEquals(listOf(GuideToggle.USAGE), toggles(phone))
+        assertEquals("all on: both are asked", listOf(GuideToggle.LOCATION, GuideToggle.NOTIFICATIONS), SetupGuide.permissionsWanted(all, emptySet()))
+        assertEquals(listOf(GuideToggle.NOTIFICATIONS), SetupGuide.permissionsWanted(all, setOf(GuideToggle.LOCATION)))
+        assertEquals("nothing to ask for", emptyList<GuideToggle>(), SetupGuide.permissionsWanted(phone, emptySet()))
     }
 
     // ---- copy rules ----
@@ -355,7 +368,7 @@ class SetupGuideTest {
             is GuideBlock.Note -> listOf(b.text); is GuideBlock.StateLine -> listOf(b.text); is GuideBlock.Flow -> b.steps; is GuideBlock.ActionRow -> listOf(b.title, b.before, b.button)
             is GuideBlock.Bullets -> b.items.flatMap { listOf(it.title, it.body) }; is GuideBlock.Cards -> b.options.flatMap { listOfNotNull(it.label, it.sub, it.desc) }
             is GuideBlock.Segments -> b.options.flatMap { listOfNotNull(it.label, it.sub, it.desc) } + listOfNotNull(b.caption, b.fallbackDesc); is GuideBlock.Table -> b.rows.flatMap { listOf(it.label) + it.cells.values }
-            is GuideBlock.Bars -> listOf(b.caption, b.a11y); is GuideBlock.Peek -> listOf(b.show, b.hide, b.picture, b.live); is GuideBlock.Link -> listOf(b.text, b.label); GuideBlock.Summary -> emptyList() } } } + buttons +
+            is GuideBlock.Bars -> listOf(b.caption, b.a11y); is GuideBlock.Peek -> listOf(b.show, b.hide, b.picture, b.live); is GuideBlock.Link -> listOf(b.text, b.label); is GuideBlock.Switches -> b.rows.flatMap { listOf(it.title, it.line) }; GuideBlock.Summary -> emptyList() } } } + buttons +
             listOf(GuideText.DEFAULT_YES, GuideText.DEFAULT_NO, GuideText.IMPORT_UNREADABLE, GuideText.IMPORT_EMPTY, GuideText.NEW_TITLE, GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB, GuideText.SKIP_ALL_A11Y, GuideText.SKIP_A11Y)
         everything.toSet().forEach { t ->
             assertFalse(t, t.contains('!')); assertTrue(t, t.isNotBlank())

@@ -50,6 +50,8 @@ import io.github.mackweb.browser.userscripts.UserscriptStore
 import io.github.mackweb.browser.screenshare.MackDexPresence
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.Fingerprint
+import io.github.mackweb.browser.engine.SiteForget
 import io.github.mackweb.browser.engine.TabGroupLogic
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
@@ -74,6 +76,8 @@ class SitePanels(
     private val VERTICAL = LinearLayout.VERTICAL
 
     private val reloadAfterShields = Runnable { current?.reload() }
+    /** Set by the composition root: "Forget this site" for the site of this host. */
+    var forgetSite: (host: String) -> Unit = {}
 
     fun showShields() {
         val tab = current ?: return
@@ -81,18 +85,28 @@ class SitePanels(
         if (h == null) { toast("Shields apply to websites"); return }
         val priv = tab.isPrivate
         ShieldsCard.show(context, kit,
-            ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h),
+            ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h, priv),
                 sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW,
-                shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName),
+                shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName,
+                cookies = { m -> shields.sites.hidesCookieBanners(h, m, private = priv) },
+                fingerprint = if (Fingerprint.exempt(h)) null else { m -> shields.sites.protectsFingerprint(h, priv, m) }),
             onMode = { m ->
-                shields.sites.setMode(h, m); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); refreshToolbar()
+                shields.sites.setMode(h, m, priv); tab.setThirdPartyCookies(policy.cookiesAllowed(h, priv)); refreshToolbar()
                 ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600) // one reload, after the last tap
             },
             onDesktop = { v -> sites.setDesktop(h, v, priv); applySiteSettings(tab, tab.url); refreshToolbar() },
             onPopups = { v -> sites.setPerm(h, SiteStore.POPUPS, if (v) Perm.ALLOW else Perm.BLOCK, priv); tab.setPopupsAllowed(v) },
             onSettings = { openSettings(SettingsPage.Section.PRIVACY) },
             onSiteSettings = { showSitePanel() },
-            onLearnMore = { openSettings(SettingsPage.Section.ABOUT) })
+            onLearnMore = { openSettings(SettingsPage.Section.ABOUT) },
+            onCookies = { v ->
+                shields.sites.setCookieBanners(h, v, priv)
+                ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
+            },
+            onFingerprint = { v ->
+                shields.sites.setFingerprint(h, v, priv)
+                ui.removeCallbacks(reloadAfterShields); ui.postDelayed(reloadAfterShields, 600)
+            })
     }
 
     fun showSitePanel() {
@@ -132,13 +146,14 @@ class SitePanels(
             if (want != tab.desktopMode) { tab.setDesktopMode(want); tab.reload() }
             refreshToolbar()
         }
-        row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h).ordinal) {
-            shields.sites.setMode(h, ShieldsMode.values()[it]); tab.setThirdPartyCookies(policy.cookiesAllowed(h)); tab.reload(); refreshToolbar()
+        row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h, priv).ordinal) {
+            shields.sites.setMode(h, ShieldsMode.values()[it], priv); tab.setThirdPartyCookies(policy.cookiesAllowed(h, priv)); tab.reload(); refreshToolbar()
         }
         val k = kit
         val title = if (insecure) "Not secure" else "Site settings"
-        if (insecure) StyledDialog.choices(context, k, title, content = form, buttons = listOf(
+        val forget = StyledDialog.Btn(SiteForget.ACTION, StyledDialog.Btn.Kind.DANGER) { forgetSite(h) }
+        if (insecure) StyledDialog.choices(context, k, title, content = form, buttons = listOf(forget,
             StyledDialog.Btn("Try HTTPS") { tab.loadUrl("https://" + tab.url.substring(7)) }, StyledDialog.Btn("Continue on HTTP", StyledDialog.Btn.Kind.DANGER)))
-        else StyledDialog.choices(context, k, title, content = form, buttons = listOf(StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
+        else StyledDialog.choices(context, k, title, content = form, buttons = listOf(forget, StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
     }
 }

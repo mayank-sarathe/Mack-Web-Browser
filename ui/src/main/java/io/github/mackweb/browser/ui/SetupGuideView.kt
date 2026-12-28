@@ -27,6 +27,7 @@ import io.github.mackweb.browser.engine.GuideSession
 import io.github.mackweb.browser.engine.GuideSetting
 import io.github.mackweb.browser.engine.GuideStep
 import io.github.mackweb.browser.engine.GuideText
+import io.github.mackweb.browser.engine.GuideToggle
 import io.github.mackweb.browser.engine.SetupGuide
 
 /** What the setup guide reads and changes. Every setting goes to the store Settings itself uses, so a choice applies to the live browser at once. */
@@ -51,6 +52,11 @@ interface GuideHost {
     fun requestBrowserRole(done: (Boolean) -> Unit)
     fun importBookmarks(done: (BookmarkImporter.Result) -> Unit)
     fun openAbout()
+    /** The usage counts switch: the same stored value Settings shows. */
+    var usageOn: Boolean
+    fun showUsageCounts()
+    /** Android's own permission questions. Called only from the finish button. */
+    fun requestSetupPermissions(wanted: List<GuideToggle>)
 }
 
 /**
@@ -92,6 +98,8 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
     private var askedDefault = false
     private var defaultResult: String? = null
     private var importResult: String? = null
+    /** Permission switches the user turned off in this run. */
+    private val switchedOff = HashSet<GuideToggle>()
     private val refreshers = ArrayList<() -> Unit>()
     private val titleId = View.generateViewId()
     private val skipAllId = View.generateViewId()
@@ -115,7 +123,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
     fun open(welcome: Boolean, resumeId: String? = null) {
         if (isOpen) return
         this.welcome = welcome; session = GuideSession(host::read, host::write)
-        peekOpen = false; peekLive = false; askedDefault = false; defaultResult = null; importResult = null
+        peekOpen = false; peekLive = false; askedDefault = false; defaultResult = null; importResult = null; switchedOff.clear()
         steps = emptyList(); index = 0; recompute()
         index = SetupGuide.resumeIndex(steps, resumeId)
         root.visibility = View.VISIBLE; root.isClickable = true // taps beside the panel do not reach the browser
@@ -137,7 +145,13 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         val r = GuideNav.move(steps.size, index, move)
         if (r.restore) session.restore(leaving)
         setPeek(false)
-        if (r.close) { close(); return }
+        if (r.close) {
+            // Only the finish button asks, with the switches on screen. Skip all, Escape and Back ask Android nothing.
+            val wanted = if (move == GuideNav.Move.NEXT && leaving.id == SetupGuide.DONE) SetupGuide.permissionsWanted(env, switchedOff) else emptyList()
+            close()
+            if (wanted.isNotEmpty()) host.requestSetupPermissions(wanted)
+            return
+        }
         val dir = if (r.index > index) 1 else -1
         index = r.index; session.enter(step); render(dir, focusTitle = true)
     }
@@ -304,6 +318,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             GuideBlock.Tone.CREDIT, GuideBlock.Tone.PLAIN -> kit.text(b.text, 13f, kit.mute).apply { setLineSpacing(0f, 1.15f) }
         }
         is GuideBlock.Peek -> peek(b)
+        is GuideBlock.Switches -> switches(b)
         GuideBlock.Summary -> summary()
         is GuideBlock.Link -> link(b)
     }
@@ -553,7 +568,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
                 BookmarkImporter.Result.Cancelled -> importResult
                 BookmarkImporter.Result.Unreadable -> GuideText.IMPORT_UNREADABLE
                 BookmarkImporter.Result.Empty -> GuideText.IMPORT_EMPTY
-                is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total)
+                is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total, r.noRoom)
             }
             if (isOpen) render(0, focusTitle = false)
         }
@@ -574,6 +589,19 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             col.addView(kit.text(if (peekLive) b.live else b.picture, 14f, kit.ink).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; setLineSpacing(0f, 1.15f); setPadding(dp(2), dp(10), dp(2), 0) })
         }
         return col
+    }
+
+    private fun switches(b: GuideBlock.Switches): View {
+        val card = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; background = kit.shape(kit.surfacePill, dp(18)); setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        b.rows.forEachIndexed { i, r ->
+            if (i > 0) card.addView(kit.hairline())
+            val usage = r.toggle == GuideToggle.USAGE
+            card.addView(kit.toggleRow(r.title, r.line, if (usage) host.usageOn else r.toggle !in switchedOff, { on ->
+                if (usage) host.usageOn = on else if (on) switchedOff.remove(r.toggle) else switchedOff.add(r.toggle)
+            }).apply { tag = "switch:${r.toggle.name}" })
+            if (usage) card.addView(textButton(GuideText.DONE_USAGE_SEE, kit.accent, null, "usageSee") { host.showUsageCounts() }, LinearLayout.LayoutParams(WRAP, WRAP))
+        }
+        return card
     }
 
     /** What is set now, read from the stores, and where each can be changed later. */

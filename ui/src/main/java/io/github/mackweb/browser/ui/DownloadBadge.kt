@@ -13,10 +13,12 @@ data class DownloadIconInfo(val state: DownloadIconState, val fraction: Float?, 
  * It polls only while something is active, so an idle browser does no work.
  */
 class DownloadBadge(private val downloads: DownloadController, private val signals: UiSignals, private val apply: (info: DownloadIconInfo, finished: Boolean) -> Unit) {
-    private var completed = -1
-    private var failed = -1
-    private var unseenCompleted = false
-    private var unseenFailed = false
+    /** The stage each download was last seen in. Kept while a private one is hidden, so showing it again is not "just finished". */
+    private val seen = HashMap<Long, DownloadStage>()
+    private var first = true
+    private val unseenCompleted = HashSet<Long>()
+    private val unseenFailed = HashSet<Long>()
+    private val born = System.currentTimeMillis() * 1000
     private val tick = object : Runnable { override fun run() { update() } }
     var last = DownloadIconInfo(DownloadIconState.IDLE, null, 0); private set
 
@@ -24,18 +26,24 @@ class DownloadBadge(private val downloads: DownloadController, private val signa
     fun kick() { signals.ui.removeCallbacks(tick); update() }
 
     /** The user opened the flyout or the full list: the check and the error dot go away. */
-    fun markSeen() { unseenCompleted = false; unseenFailed = false; kick() }
+    fun markSeen() { unseenCompleted.clear(); unseenFailed.clear(); kick() }
 
     private fun update() {
         val rows = downloads.rows()
         val stages = rows.map { it.stage }
-        val done = stages.count { it == DownloadStage.COMPLETED }
-        val bad = stages.count { it == DownloadStage.FAILED }
-        val finished = completed >= 0 && done > completed
-        if (finished) unseenCompleted = true
-        if (failed >= 0 && bad > failed) unseenFailed = true
-        completed = done; failed = bad
-        val state = DownloadStages.iconState(stages, unseenCompleted, unseenFailed)
+        var finished = false
+        rows.forEach { r ->
+            val stage = r.stage
+            val before = seen.put(r.d.id, stage)
+            // News: a row that changed to done or failed, or one started just now that was over before it was looked at.
+            if (!first && before != stage && (before != null || r.d.id > born)) {
+                if (stage == DownloadStage.COMPLETED) { finished = true; unseenCompleted += r.d.id }
+                if (stage == DownloadStage.FAILED) unseenFailed += r.d.id
+            }
+        }
+        first = false
+        // A check or an error dot is shown only where its row is listed.
+        val state = DownloadStages.iconState(stages, rows.any { it.d.id in unseenCompleted }, rows.any { it.d.id in unseenFailed })
         val fraction = when (state) {
             DownloadIconState.DOWNLOADING -> DownloadStages.aggregateFraction(rows.map { Triple(it.stage, it.done, it.total) })
             DownloadIconState.PAUSED -> rows.filter { it.stage == DownloadStage.PAUSED && it.total > 0 }.let { p -> if (p.isEmpty()) null else p.sumOf { it.done }.toFloat() / p.sumOf { it.total }.coerceAtLeast(1L) }
@@ -46,5 +54,6 @@ class DownloadBadge(private val downloads: DownloadController, private val signa
         last = info
         apply(info, finished)
         if (stages.any { DownloadStages.isMoving(it) }) signals.ui.postDelayed(tick, 400)
+        else if (downloads.hasPrivate()) signals.ui.postDelayed(tick, 1000)   // the tab in front may change what is listed
     }
 }

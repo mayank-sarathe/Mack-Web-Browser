@@ -5,12 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.ExternalLaunch
 import io.github.mackweb.browser.engine.ExternalLinks
 
 /**
  * "Open in another app?" for a link the browser does not handle itself (`tel:`, `mailto:`, `upi:`, `intent:`, `market:` ...).
- * Nothing is started until the user taps Open. One question at a time, so a page cannot stack dialogs. When no app answers, the
- * link's own web fallback is loaded if it has one; otherwise the user is told so.
+ * Nothing is started until the user taps Open. One question at a time, so a page cannot stack dialogs. A link with a web fallback
+ * of its own offers it as a second choice ("Open web page", with its host); it is also what loads when no app answers.
  */
 class ExternalLinkPrompt(private val context: Context, private val kit: () -> Kit, private val toast: (String) -> Unit) {
     private var dialog: Dialog? = null
@@ -22,10 +23,12 @@ class ExternalLinkPrompt(private val context: Context, private val kit: () -> Ki
         // navigation the page chose and the user never agreed to.
         val intent = intentFor(link, context.packageName) ?: return
         throttle.asked(tab.id)
-        val shown = if (link.url.length > 140) link.url.take(140) + "…" else link.url
         val site = io.github.mackweb.browser.engine.UrlPolicy.webHostOf(tab.url) ?: "This page"
-        dialog = StyledDialog.show(context, kit(), "Open in another app?", "$site wants to open ${link.what}. Mack will hand this link to another app on your device:\n\n$shown",
-            positive = "Open", negative = "Stay in Mack", guardMs = 500, consent = true) {
+        val fallback = link.fallback
+        val web = fallback?.let { "\n\nOr open the web page at ${ExternalLaunch.clean(io.github.mackweb.browser.engine.UrlPolicy.webHostOf(it) ?: it)} here in Mack." }.orEmpty()
+        dialog = StyledDialog.show(context, kit(), "Open in another app?", ExternalLaunch.question(site, intent.dataString, intent.action, intent.`package`) + web,
+            positive = "Open", negative = if (fallback != null) "Open web page" else "Stay in Mack", cancel = if (fallback != null) "Stay here" else null,
+            guardMs = 500, consent = true, onNegative = fallback?.let { url -> { tab.loadUrl(url) } }) {
             try { context.startActivity(intent) } catch (_: Exception) { noApp(tab, link) }
         }
     }

@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /**
  * The native half of the Material You Start Page's `chrome.*` shim (`my-shim.js`). It answers over the same `mackdexHome` channel as the
- * Classic page: `bm:` (bookmarks), `suggest:` (search suggestions, only when the Search suggestions switch in Settings is on),
+ * Classic page: `bm:` (bookmarks), `suggest:` (search suggestions, only when the Search suggestions switch in Settings is on; never in a private or Guest tab),
  * `fav:` (site icons from the local icon store) and `tab:` (open a link in a new tab). Returns false for any other message.
  */
 /** What the bridge needs from the search settings, the icon store and the Start Page state (so the bridge can be tested without Android). */
@@ -50,7 +50,7 @@ class MaterialYouBridge(
             }
             message.startsWith("suggest:") -> {
                 val q = message.removePrefix("suggest:").trim().take(200)
-                if (q.isEmpty() || !search.suggestions) { reply(tab, q, emptyList()); return true }
+                if (q.isEmpty() || !search.suggestions || !io.github.mackweb.browser.engine.RemoteSuggestions.allowed(tab.isPrivate, guest = false)) { reply(tab, q, emptyList()); return true } // a Guest's tabs are private ones
                 Thread { val items = try { search.fetchSuggestions(q) } catch (_: Exception) { emptyList() }; postToUi { reply(tab, q, items) } }.apply { isDaemon = true }.start()
             }
             message.startsWith("fav:") -> tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "icons").put("icons", favicons.iconsJson(listOf(message.removePrefix("fav:").trim().take(253)))).toString())

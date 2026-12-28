@@ -6,8 +6,29 @@ import io.github.mackweb.browser.engine.DownloadFlyoutText
 import io.github.mackweb.browser.engine.DownloadStage
 import io.github.mackweb.browser.engine.DownloadStages
 import io.github.mackweb.browser.engine.DownloadState
+import io.github.mackweb.browser.engine.Profiles
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Which store a download record lives in, who may see it, and when a private one is forgotten. Pure rules. */
+object DownloadScope {
+    /** The [BrowserStore] suffix of a normal (not private) engine profile. */
+    fun suffix(engineProfile: String) = if (engineProfile == Profiles.DEFAULT) "" else "_" + engineProfile.removePrefix("p_")
+
+    /**
+     * Whether a row is listed: a private download only while a private tab of its own profile is in front. A Guest window is private
+     * as a whole ([guestWindow]), its Downloads page included.
+     */
+    fun visible(priv: Boolean, profile: String, frontPrivate: Boolean, frontProfile: String?, guestWindow: Boolean) =
+        !priv || (guestWindow && profile == Profiles.PRIVATE) || (frontPrivate && frontProfile == profile)
+
+    /**
+     * True when the private session of engine profile [profile] is over: the Guest's when the window is no longer a Guest's, another
+     * one when it has no private tab left. While the lock may be holding tabs out of sight ([lockOn]) that cannot be told from here.
+     */
+    fun sessionOver(profile: String, openPrivateProfiles: Set<String>, guestWindow: Boolean, lockOn: Boolean) =
+        if (profile == Profiles.PRIVATE) !guestWindow else !lockOn && profile !in openPrivateProfiles
+}
 
 /**
  * The Start Pages' live downloads state and the messages their Turbo panel may send. Pure rules, no Android.

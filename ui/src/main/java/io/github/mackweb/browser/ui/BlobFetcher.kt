@@ -30,6 +30,11 @@ class BlobFetcher(private val tab: EngineTab, private val url: String, private v
             .then(function(b){S.b=b;S.size=b.size;S.type=b.type;S.r=1}).catch(function(e){S.e=String(e);S.r=-1});return 1})()""") { poll(0) }
     }
 
+    /** Cancel: the page stops being read and nothing is reported. */
+    fun abort() {
+        if (finished) return; finished = true; runCatching { out.close() }; part.delete(); cleanup()
+    }
+
     private fun fail(msg: String) {
         if (finished) return; finished = true; runCatching { out.close() }; part.delete(); cleanup(); onError(msg)
     }

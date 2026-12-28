@@ -3,6 +3,7 @@ package io.github.mackweb.browser.ui
 import android.content.Context
 
 /** The built-in Meetings start page. It follows the chrome theme (not just the system one) through a class on the root element. */
+@android.annotation.SuppressLint("ResourceType") // the drawables read here are image files, so their bytes can be read
 class HomePage(private val context: Context, private val theme: ChromeTheme, private val materialYou: () -> Boolean = { false }) {
     private val raw: String = context.resources.openRawResource(R.raw.home).bufferedReader().use { it.readText() }
     /** Meeting tiles carry their official icon as an inline image: `{{mark:meet}}` in the template. */

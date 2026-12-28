@@ -45,6 +45,17 @@ class OmniboxSuggestionProviderTest {
         assertEquals(8, r.size); assertEquals(5, r.count { it.kind == Kind.BOOKMARK }); assertEquals(3, r.count { it.kind == Kind.SEARCH })
         assertTrue(r.indexOfFirst { it.kind == Kind.SEARCH } > r.indexOfLast { it.kind == Kind.BOOKMARK })
     }
+    @Test fun aPrivateTabOrAGuestNeverAsksTheSearchSource() {
+        val asked = ArrayList<String>()
+        val search = object : SuggestionSource { override val id = "search"; override fun suggest(query: String, limit: Int) = listOf(Suggestion("kotlin tutorial")).also { asked += query } }
+        val p = OmniboxSuggestionProvider(listOf(bookmarks), search)
+        val r = p.suggest("kotlin", remoteAllowed = RemoteSuggestions.allowed(privateTab = true, guest = false))
+        p.suggest("kotlin", remoteAllowed = RemoteSuggestions.allowed(privateTab = false, guest = true))
+        assertTrue(asked.isEmpty())
+        assertEquals(listOf(Kind.BOOKMARK), r.map { it.kind }) // what is on the device still matches
+        p.suggest("kotlin", remoteAllowed = RemoteSuggestions.allowed(privateTab = false, guest = false))
+        assertEquals(listOf("kotlin"), asked)
+    }
     @Test fun withoutSearchLocalMatchesFillTheList() {
         val many = (1..10).map { PageEntry("Kotlin $it", "https://k.example.com/$it") }
         assertEquals(8, OmniboxSuggestionProvider(listOf(BookmarkSource { many })).suggest("kotlin", 8).size)

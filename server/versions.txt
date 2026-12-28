@@ -1,0 +1,3 @@
+# Released versions of Mack that get their own counter, one per line. Add the new one with each release, then restart the server.
+2.0.10
+2.0.11

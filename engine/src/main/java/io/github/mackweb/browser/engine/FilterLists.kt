@@ -32,7 +32,16 @@ object FilterLists {
         FilterList("hagezi-pro", "HaGeZi Multi PRO", "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt", "GPL-3.0", ListTier.MAXIMUM, 4 * D, 12 * MB, note = "aggressive: telemetry, malware and tracker hosts; can break rare trackers and link shorteners"),
     )
 
-    fun byId(id: String) = ALL.firstOrNull { it.id == id }
+    /**
+     * The cookie-banner lists. Kept out of [ALL]: they are compiled into an engine of their own and fetched only while cookie-banner
+     * hiding is wanted (see [CookieBanners]). Download-only.
+     */
+    val COOKIES: List<FilterList> = listOf(
+        FilterList("easylist-cookie", "EasyList Cookie List", "https://ublockorigin.github.io/uAssets/thirdparties/easylist-cookies.txt", "GPL-3.0+ or CC BY-SA 3.0", ListTier.ENHANCED, 4 * D, 6 * MB, note = "cookie banners"),
+        FilterList("ua-cookies", "uBlock filters, cookie notices (uAssets)", "https://ublockorigin.github.io/uAssets/filters/annoyances-cookies.txt", "GPL-3.0", ListTier.ENHANCED, 4 * D, 3 * MB, note = "cookie banners"),
+    )
+
+    fun byId(id: String) = (ALL + COOKIES).firstOrNull { it.id == id }
 
     /** Lists a mode needs, cumulative. */
     fun forTier(t: ListTier) = ALL.filter { it.tier.ordinal <= t.ordinal }

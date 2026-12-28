@@ -86,13 +86,16 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     var hidden: (EngineTab) -> Boolean = { false }
     /** The tab's address, or nothing while it is locked. Every list that draws or searches a tab's site reads it through here. */
     fun shownUrl(tab: EngineTab): String = if (hidden(tab)) "" else tab.url
-    fun shownFavicon(tab: EngineTab): android.graphics.Bitmap? = if (hidden(tab)) null else tab.favicon
+    /** The saved icon of a tab's site; set by the composition root. A sleeping tab that has not loaded since the start has no icon of its own. */
+    var storedIcon: (EngineTab) -> android.graphics.Bitmap? = { null }
+    private fun iconOf(tab: EngineTab) = tab.favicon ?: if (tab.isSleeping) storedIcon(tab) else null
+    fun shownFavicon(tab: EngineTab): android.graphics.Bitmap? = if (hidden(tab)) null else iconOf(tab)
 
     /** The page's icon, or a coloured letter badge until it reports one. */
     fun faviconView(tab: EngineTab, sizeDp: Int): View {
         val size = dp(sizeDp)
         if (hidden(tab)) return kit.icon("lock", kit.mute, sizeDp).apply { layoutParams = LayoutParams(size, size) }
-        val icon = tab.favicon
+        val icon = iconOf(tab)
         if (icon != null) return ImageView(context).apply {
             setImageBitmap(icon); scaleType = ImageView.ScaleType.FIT_CENTER
             outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, v.width * 0.22f) } }

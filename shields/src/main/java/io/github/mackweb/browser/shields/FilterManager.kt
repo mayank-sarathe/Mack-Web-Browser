@@ -27,12 +27,14 @@ class FilterManager private constructor(private val context: Context, val files:
         set(v) { prefs.edit().putBoolean("auto", v).apply(); if (v) schedule(context) else cancel(context) }
 
     /** Maximum's aggressive list is only fetched while some site (or the default) uses Maximum. */
-    private fun wanted() = FilterLists.forTier(if (AdblockEngine.current?.get()?.maximumWanted == true) ListTier.MAXIMUM else ListTier.ENHANCED)
+    private fun wanted() = FilterLists.forTier(if (AdblockEngine.current?.get()?.maximumWanted == true) ListTier.MAXIMUM else ListTier.ENHANCED) +
+        (if (AdblockEngine.current?.get()?.cookiesWanted == true) FilterLists.COOKIES else emptyList())
 
     val lastCheck: Long get() = prefs.getLong("last_check", 0)
     val lastUpdated: Long get() = prefs.getLong("last_updated", 0)
     val lastSummary: String get() = prefs.getString("last_summary", "") ?: ""
 
+    @android.annotation.SuppressLint("MissingPermission") // ACCESS_NETWORK_STATE is in the app manifest
     private fun unmetered(): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val n = cm.activeNetwork ?: return false

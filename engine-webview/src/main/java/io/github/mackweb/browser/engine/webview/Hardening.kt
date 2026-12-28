@@ -15,6 +15,21 @@ internal object Hardening {
     /** The profile a WebView was bound to by [harden], or null. */
     fun profileOf(webView: WebView): String? = profiled[webView]
 
+    /**
+     * Has [webView]'s profile add `Sec-GPC: 1` to every request, or takes that back when [on] is false. True only when the profile
+     * now adds it; the caller then leaves it off its own loads.
+     */
+    fun gpcOnProfile(webView: WebView, on: Boolean): Boolean {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) || !WebViewFeature.isFeatureSupported(WebViewFeature.CUSTOM_REQUEST_HEADERS)) return false
+        return runCatching {
+            val p = WebViewCompat.getProfile(webView)
+            if (!on) p.clearCustomHeader("Sec-GPC")
+            else if (!p.hasCustomHeader("Sec-GPC")) p.addCustomHeader(androidx.webkit.CustomHeader("Sec-GPC", "1", setOf("*")))
+            on
+        }.getOrDefault(false)
+    }
+
+    @android.annotation.SuppressLint("RestrictedApi") // the X-Requested-With allow list, restricted since webkit 1.18; checked before use
     fun harden(webView: WebView, profile: String) {
         // Profile first: it must be chosen before the WebView loads anything. A pre-built warm view already has it; never set it twice.
         if (profiled[webView] != profile && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -55,6 +70,24 @@ internal object Hardening {
             loadWithOverviewMode = true
         }
     }
+
+    /**
+     * The one WebView that may open a file: the viewer of saved pages ([SavedPageViewer]). It is never a tab. Everything a page could
+     * act with is off (scripts, storage, network, new windows), and its own engine profile holds no sign-in.
+     */
+    fun hardenArchiveViewer(webView: WebView) {
+        harden(webView, ARCHIVE_PROFILE)
+        webView.settings.apply {
+            javaScriptEnabled = false
+            domStorageEnabled = false
+            blockNetworkLoads = true
+            setGeolocationEnabled(false)
+            setSupportMultipleWindows(false)
+            allowFileAccess = true
+        }
+    }
+
+    private const val ARCHIVE_PROFILE = "mack_saved_pages"
 
     /** Always sets an explicit, clean UA: the WebView default (`; wv)`, `Version/4.0`) is never left in place. Client hints match it. */
     fun applyDesktopMode(webView: WebView, enabled: Boolean, desktopUa: String, mobileUa: String) {

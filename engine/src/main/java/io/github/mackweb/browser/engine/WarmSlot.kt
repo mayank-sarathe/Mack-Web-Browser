@@ -32,6 +32,9 @@ class WarmSlot<T : Any>(private val create: (profile: String) -> T, private val 
 
     fun clear() { held?.let(destroy); held = null; heldProfile = null }
 
+    /** Empties the slot without destroying: for a view whose process died, which the caller destroys once its callbacks have run. */
+    fun drop(): T? { val h = held; held = null; heldProfile = null; return h }
+
     /** Android `onTrimMemory`: any level from RUNNING_MODERATE (5) up means the system wants memory back. */
     fun trim(level: Int) { if (WarmTrim.evicts(level)) clear() }
 }

@@ -5,6 +5,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
+import java.net.MalformedURLException
 import java.net.URL
 
 enum class DownloadState { QUEUED, RUNNING, PAUSED, COMPLETED, FAILED, CANCELED;
@@ -36,11 +37,28 @@ object HttpHops {
     fun changed(validator: String?, answerEtag: String?): Boolean =
         validator != null && answerEtag != null && validator.trimStart().startsWith("W/", true) && answerEtag.trim() != validator.trim()
 
-    /** The address a `Location` header points to, resolved against [current]; an [IOException] when it leaves http/https. */
+    /**
+     * The address a `Location` header points to, resolved against [current]; an [IOException] when it leaves http/https, or goes from
+     * https to plain http (anyone on the network could then swap the file).
+     */
     fun next(current: String, location: String): String {
         val u = URL(URL(current), location)
         if (!u.protocol.equals("http", true) && !u.protocol.equals("https", true)) throw IOException("The server redirected to a ${u.protocol}: address, which cannot be downloaded")
+        if (current.startsWith("https:", true) && u.protocol.equals("http", true)) throw IOException("Blocked: the server redirected to an insecure http: address")
         return u.toString()
+    }
+
+    /**
+     * The `Referer` for a request to [target] made from [page]: the page's origin only, never its path or query (they can hold search
+     * words and sign-in tokens), and nothing at all from an https page to an address that is not https. Null when nothing is to be sent.
+     */
+    fun referer(page: String?, target: String): String? {
+        val from = try { URL(page ?: return null) } catch (_: MalformedURLException) { return null }
+        val secure = from.protocol.equals("https", true)
+        if ((!secure && !from.protocol.equals("http", true)) || from.host.isNullOrEmpty()) return null
+        if (secure && !target.startsWith("https:", true)) return null
+        val port = if (from.port == -1 || from.port == from.defaultPort) "" else ":${from.port}"
+        return "${from.protocol.lowercase()}://${from.host}$port/"
     }
 }
 
@@ -77,35 +95,39 @@ sealed class RangePlan {
 
 /**
  * One resumable HTTP(S) download into [part]. [run] blocks; call [pause] or [cancel] from any thread and it returns at the next buffer.
- * Resuming is just calling [run] again: the length of [part] is the offset, sent as a Range header (with If-Range when the server gave
- * a validator), and [RangePlan] decides whether the server honoured it. Redirects are followed by hand so cookies are looked up for
- * each host and never leak across hosts.
+ * A job runs once: a pause or cancel that arrives before [run] has started still counts. Resuming is a new job on the same [part]: its
+ * length is the offset, sent as a Range header (with If-Range when the server gave a validator), and [RangePlan] decides whether the
+ * server honoured it. Redirects are followed by hand so cookies are looked up for each host and never leak across hosts.
  */
 class HttpDownloadJob(
     private val url: String, private val part: File, private val userAgent: String?,
     private val cookies: (String) -> String?, private val onProgress: (done: Long, total: Long) -> Unit,
     override var validator: String? = null, override var total: Long = -1L,
-    /** Sent on every hop, as the segmented downloader does: hosts that check hot-linking refuse a download without it. */
+    /**
+     * The page the download came from. Every hop is sent its origin (see [HttpHops.referer]), as the segmented downloader does:
+     * hosts that check hot-linking refuse a download without it.
+     */
     private val referer: String? = null,
 ) : DownloadJob {
     enum class Outcome { COMPLETED, PAUSED, CANCELED, FAILED }
     class Result(val outcome: Outcome, val message: String = "", val restarted: Boolean = false)
 
     @Volatile private var stop: Outcome? = null
-    override fun pause() { stop = Outcome.PAUSED }
+    override fun pause() { if (stop != Outcome.CANCELED) stop = Outcome.PAUSED }   // Cancel wins over a later Pause
     override fun cancel() { stop = Outcome.CANCELED }
 
     override fun run(): Result {
-        stop = null
         var offset = if (part.exists()) part.length() else 0L
         var current = url
+        var startedOver = false   // the partial file could not be trusted and was thrown away
         try {
-            repeat(MAX_REDIRECTS + 1) {
+            repeat(MAX_REDIRECTS + 2) {   // one spare turn: starting over asks the same address again
+                stop?.let { return Result(it, restarted = startedOver) }
                 val conn = HttpHops.open(current)
                 try {
                     conn.instanceFollowRedirects = false; conn.connectTimeout = 15_000; conn.readTimeout = 20_000
                     userAgent?.let { conn.setRequestProperty("User-Agent", it) }
-                    referer?.let { conn.setRequestProperty("Referer", it) }
+                    HttpHops.referer(referer, current)?.let { conn.setRequestProperty("Referer", it) }
                     cookies(current)?.let { conn.setRequestProperty("Cookie", it) }
                     conn.setRequestProperty("Accept-Encoding", "identity")
                     if (offset > 0) { conn.setRequestProperty("Range", "bytes=$offset-"); HttpHops.ifRange(validator)?.let { conn.setRequestProperty("If-Range", it) } }
@@ -115,11 +137,22 @@ class HttpDownloadJob(
                     }
                     val length = conn.getHeaderFieldLong("Content-Length", -1L)
                     val plan = RangePlan.decide(offset, code, conn.getHeaderField("Content-Range"), length)
-                    validator = conn.getHeaderField("ETag") ?: conn.getHeaderField("Last-Modified") ?: validator
+                    val before = validator
+                    val etag = conn.getHeaderField("ETag")
+                    validator = etag ?: conn.getHeaderField("Last-Modified") ?: validator
+                    // A weak ETag cannot go in If-Range, so a changed file is noticed here. And "you already have it all" (416) is only
+                    // believed with the same ETag: a file of the right size can still be empty space left by a full disk.
+                    val untrusted = (plan is RangePlan.Resume && offset > 0 && HttpHops.changed(before, etag)) ||
+                        (plan == RangePlan.AlreadyComplete && (etag == null || before == null || etag.trim() != before.trim()))
+                    if (untrusted) {
+                        if (!part.delete() && part.exists()) return Result(Outcome.FAILED, "Could not replace the partial file")
+                        offset = 0; validator = null; startedOver = true
+                        return@repeat
+                    }
                     return when (plan) {
                         is RangePlan.Fail -> Result(Outcome.FAILED, "Server answered HTTP ${plan.code}")
                         RangePlan.AlreadyComplete -> { onProgress(offset, offset); Result(Outcome.COMPLETED) }
-                        is RangePlan.Restart -> { val restarted = offset > 0; offset = 0; part.delete(); total = plan.total; copy(conn.inputStream, 0L, restarted) }
+                        is RangePlan.Restart -> { val restarted = startedOver || offset > 0; offset = 0; part.delete(); total = plan.total; copy(conn.inputStream, 0L, restarted) }
                         is RangePlan.Resume -> { total = if (plan.total >= 0) plan.total else if (length >= 0) offset + length else -1L; copy(conn.inputStream, offset, false) }
                     }
                 } finally { conn.disconnect() }

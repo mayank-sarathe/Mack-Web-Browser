@@ -70,6 +70,12 @@ object MediaScript {
         v.style.cssText=(s||'')+';position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483647!important;background:#000!important;object-fit:contain!important';
         window.__mdxPipBody=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden'})()"""
 
+    /** The notification's Pause and Stop, and Play: only what Pause stopped is started again. */
+    const val PAUSE = """(function(){var A=window.__mdxAudio;var l=A?Array.from(A.els):Array.from(document.querySelectorAll('audio,video'));
+        var p=l.filter(function(m){return !m.paused&&!m.ended});if(p.length)window.__mdxBg=p;p.forEach(function(m){m.pause()})})()"""
+
+    const val RESUME = """(function(){(window.__mdxBg||[]).forEach(function(m){var r=m.play();if(r&&r.catch)r.catch(function(){})})})()"""
+
     const val RESTORE = """(function(){var p=window.__mdxPip;if(!p)return;if(p.s===null)p.v.removeAttribute('style');else p.v.setAttribute('style',p.s);
         document.documentElement.style.overflow=window.__mdxPipBody||'';window.__mdxPip=null})()"""
 }

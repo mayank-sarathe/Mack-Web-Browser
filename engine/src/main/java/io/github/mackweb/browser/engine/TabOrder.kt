@@ -39,3 +39,9 @@ object TabFlagsCodec {
     fun encode(flags: List<Boolean>): String = flags.joinToString("") { if (it) "1" else "0" }
     fun decode(s: String?, count: Int): List<Boolean> = List(count) { s?.getOrNull(it) == '1' }
 }
+
+/** Saves the tab titles next to the saved tab URLs, one line each in the same order: a tab that waits asleep after a start shows its own. */
+object TabTitlesCodec {
+    fun encode(titles: List<String>): String = titles.joinToString("\n") { it.replace('\n', ' ').replace('\r', ' ') }
+    fun decode(s: String?, count: Int): List<String> { val lines = s.orEmpty().split('\n'); return List(count) { lines.getOrNull(it).orEmpty() } }
+}

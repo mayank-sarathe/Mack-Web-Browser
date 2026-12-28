@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import io.github.mackweb.browser.engine.ClearOnClose
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -40,6 +41,10 @@ interface SettingsHost {
     val sites: SiteStore
     val search: SearchBook
     var shieldsDefault: ShieldsMode
+    /** "Hide cookie banners" for every site: follows the default level (off in Standard) until switched. */
+    var cookieBanners: Boolean
+    /** "Fingerprinting protection" for every site, off by default. */
+    var fingerprintProtection: Boolean
     /** "Allow sign-in & SSO scripts": the Google, Microsoft and Apple sign-in allowlist in the filter. */
     var ssoProtection: Boolean
     /** Measured WebAuthn (passkey) support of the installed WebView. */
@@ -49,8 +54,12 @@ interface SettingsHost {
     var ssoCookies: Boolean
     /** "Fetch site icons from an icon service when a site has none": off means only the site itself is contacted. */
     var iconService: Boolean
+    /** The mic in an address bar not typed in. Off by default. */
+    var voiceSearch: Boolean
     /** Data Saver / Fast Browse: Save-Data header, lazy images, no autoplay. Default off. */
     var dataSaver: Boolean
+    /** "Play in background", default off. */
+    var backgroundPlay: Boolean
     /** "Auto-update filter lists" (on by default). */
     var autoUpdateLists: Boolean
     /** One row per filter list: title, where the copy in use came from, rule count (null when not loaded) and whether it is active. */
@@ -59,6 +68,18 @@ interface SettingsHost {
     fun filterLastUpdated(): String
     /** Runs a conditional download of every needed list off the UI thread; [done] gets a one-line result on the UI thread. */
     fun checkFilterUpdates(done: (String) -> Unit)
+    /** "Send anonymous usage counts", on by default. */
+    var usageCounts: Boolean get() = false; set(_) {}
+    fun showUsageCounts() {}
+    /** "Check for new versions", on by default. */
+    var updateCheck: Boolean get() = false; set(_) {}
+    /** The number of a newer version that is out, or null. */
+    val updateAvailable: String? get() = null
+    fun updateStatus(): String = ""
+    /** Asks GitHub now; [done] gets a one-line result on the UI thread. */
+    fun checkForUpdate(done: (String) -> Unit) {}
+    /** Opens the newer version's release page in a tab. */
+    fun openUpdate() {}
     /** Skip YouTube sponsor segments (SponsorBlock), default off. */
     var sponsorBlock: Boolean
     var sponsorCategories: Set<String>
@@ -95,6 +116,8 @@ interface SettingsHost {
     var downloadWifiOnly: Boolean
     /** Settings > Downloads > Ask where to save files (the "Choose where to download" dialog). */
     var downloadAskWhere: Boolean
+    /** Show a PDF a page links to in Mack instead of downloading it. */
+    var openPdfs: Boolean
     /** Where downloads go when the dialog is off: "Downloads", "Downloads/Mack" or the name of a chosen folder. */
     fun downloadFolderLabel(): String
     /** True while the phone (Touch) chrome is applied; with a narrow window it makes Settings a single column. */
@@ -120,15 +143,22 @@ interface SettingsHost {
     var autoSync: Boolean
     fun syncBookmarks(done: (String) -> Unit)
     fun browseAsGuest()
+    /** Tab sync's rows for the active profile; null where it is not offered. */
+    fun deviceSyncView(): View? = null
 
     fun openDownloads()
     fun openAutofillSettings()
     fun confirmClearData()
     fun clearHistory()
+    /** "Clear when Mack closes", for the active profile. */
+    var clearHistoryOnClose: Boolean
+    var clearTabsOnClose: Boolean
+    var clearCookiesOnClose: Boolean
     fun resetAppearance()
     fun resetSitePermissions()
     fun prompt(title: String, initial: String, ok: (String) -> Unit)
     fun openAbout()
+    fun openTranslateSettings() {}
     fun close()
 }
 
@@ -176,7 +206,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
 
     fun open(s: Section? = null) {
         if (s != null) { section = s; nav.open(s.name) } else nav.reset()
-        query = ""; root.visibility = View.VISIBLE; build()
+        query = ""; updateResult = null; root.visibility = View.VISIBLE; build()
     }
     fun close() { root.visibility = View.GONE; host.close() }
     fun refresh() { if (isOpen) renderContent() }
@@ -371,6 +401,9 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         list += Entry("search suggestions autocomplete privacy") {
             kit.toggleRow("Search suggestions", "Off by default. When on, what you type in the address bar is sent to ${sb.default.name} to suggest searches.", sb.suggestions, { sb.suggestions = it }, kit.icon("search", kit.mute))
         }
+        list += Entry("voice search microphone mic speech speak") {
+            kit.toggleRow("Voice search", "Off by default. Adds a mic to the address bar before you type, not in private tabs. Your voice is handled by your device's speech service, usually Google's, which may send audio to its servers. Mack receives only the text.", host.voiceSearch, { host.voiceSearch = it }, kit.icon("mic", kit.mute))
+        }
         return list
     }
 
@@ -404,6 +437,25 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         return b.apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14)) }
     }
 
+    /** The result of the last "Check now" on this page. */
+    private var updateResult: String? = null
+
+    private fun updateBlock(): View {
+        val b = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        b.addView(kit.text("New versions", 14f, kit.ink, true))
+        val status = kit.text(updateResult ?: host.updateStatus(), 12f, kit.mute).apply { setPadding(0, kit.dp(4), 0, kit.dp(8)) }
+        b.addView(status)
+        val buttons = LinearLayout(context)
+        fun add(v: View) { buttons.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(6) }) }
+        add(kit.smallButton("Check now") {
+            status.text = "Checking…"
+            host.checkForUpdate { msg -> updateResult = msg; refresh() }
+        })
+        if (host.updateAvailable != null) add(kit.smallButton("View release", primary = true) { host.openUpdate() })
+        b.addView(buttons)
+        return b.apply { setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(14)) }
+    }
+
     private fun sponsorCategories(): View {
         val b = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         b.addView(kit.text("Skip these segments", 14f, kit.ink, true))
@@ -433,9 +485,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     }, 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("hide cookie banners consent notices popups gdpr") { kit.toggleRow("Hide cookie banners", "Hides banners, and presses their buttons to refuse where DuckDuckGo's autoconsent or uBlock's cookie list knows the banner. Off in Standard and on in Strict and Maximum until you switch it here, or per site in the Shields card. Its two lists download from ublockorigin.github.io on unmetered networks, or with Check now.", host.cookieBanners, { host.cookieBanners = it }, kit.icon("shield", kit.accent)) },
+            Entry("fingerprinting protection canvas audio tracking privacy") { kit.toggleRow("Fingerprinting protection", "Off by default, and partial. Adds small noise to what sites read back from canvas and audio and rounds down two device values, differently for each site and each time Mack starts. Fonts, graphics card details, screen size and your connection are not covered. Never on sign-in, payment and meeting sites. Applies from the next page load; per site in the Shields card.", host.fingerprintProtection, { host.fingerprintProtection = it }, kit.icon("shield", kit.accent)) },
             Entry("sign-in sso cookies google microsoft apple login allow") { kit.toggleRow("Allow sign-in & SSO cookies", "Strict keeps third-party cookies on Google, Microsoft, Apple, Meet and Teams sign-in pages so you stay signed in", host.ssoCookies, { host.ssoCookies = it }, kit.icon("key", kit.accent)) },
             Entry("sign-in sso scripts protection allowlist one tap google microsoft apple") { kit.toggleRow("Sign-in protection", "Lets Sign in with Google, One Tap and Microsoft or Apple sign-in scripts through the blocker, in Standard and Strict", host.ssoProtection, { host.ssoProtection = it }, kit.icon("shield", kit.accent)) },
-            Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
+            Entry("site icons favicon icon service duckduckgo bookmarks fetch") { kit.toggleRow("Icon service fallback", "Bookmarks, shortcuts and history load icons from the site itself. When a site has none, only its host name is sent to DuckDuckGo's icon service. Off: never.", host.iconService, { host.iconService = it }, kit.icon("shield", kit.mute)) },
             *(host.openPrivateTabs?.let { open -> arrayOf(Entry("private tabs incognito") {
                 val button = kit.smallButton("Open") { open() }.apply {
                     minHeight = kit.dp(48); minimumHeight = kit.dp(48); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -444,6 +498,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     .apply { ((getChildAt(1) as? LinearLayout)?.getChildAt(1) as? android.widget.TextView)?.maxLines = 3 } // the line under the title is the whole explanation
             }) } ?: emptyArray()),
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow("Data Saver / Fast Browse", "Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.", host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
+            Entry("play in background audio video music sound notification") { kit.toggleRow(io.github.mackweb.browser.engine.BackgroundPlayback.TITLE, io.github.mackweb.browser.engine.BackgroundPlayback.NOTE, host.backgroundPlay, { host.backgroundPlay = it }, kit.icon("volume", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), "${host.blockedToday()} blocked today", "Ads and trackers stopped on this device") },
             Entry("auto update filter lists easylist ublock uassets quick fixes download") {
                 kit.toggleRow("Auto-update filter lists", "Downloads fresh EasyList, EasyPrivacy and uBlock filter lists over HTTPS from easylist.to, ublockorigin.github.io, filters.adtidy.org and (Maximum only) raw.githubusercontent.com, on Wi-Fi or other unmetered networks only. Quick fixes about every 10 hours, the rest every 4 days. The short list of the developer's other projects (one small file from raw.githubusercontent.com, about once a day) is refreshed with them unless you hid that section. Off: nothing is fetched and lists stay as they are.", host.autoUpdateLists, { host.autoUpdateLists = it }, kit.icon("shield", kit.accent))
@@ -455,8 +510,13 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             *(if (host.sponsorBlock) arrayOf(
                 Entry("sponsorblock intro outro self promotion categories") { sponsorCategories() },
             ) else emptyArray()),
+            Entry("anonymous usage counts analytics telemetry statistics privacy") {
+                kit.toggleRow("Send anonymous usage counts", "On by default. Mack fetches a few tiny files from its GitHub release page and GitHub counts them: no id, no addresses, nothing from private tabs or guests. GitHub sees your IP address.", host.usageCounts, { host.usageCounts = it }, kit.icon("trackers", kit.mute))
+            },
+            Entry("see exactly what is sent usage counts") { kit.row(kit.icon("info", kit.mute), UsageDetails.SEE, "The requests for usage counts, those waiting and the last ten", chevron()) { host.showUsageCounts() } },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with page loads and shown to sites as navigator.globalPrivacyControl (not added to images, scripts and other sub-requests)") },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), "Upgrade to HTTPS", "http links open securely when the site supports it") },
+            Entry("translate translation language models bergamot mozilla") { kit.row(kit.icon("translate", kit.mute), "Translate pages", "Language and downloaded models", chevron()) { host.openTranslateSettings() } },
             Entry("tracking parameters clean links utm") { kit.row(kit.icon("check", kit.accent), "Clean tracking links", "Removes utm_, fbclid, gclid and similar parameters") },
             Entry("safe browsing malware phishing") { kit.row(kit.icon("check", kit.accent), "Safe Browsing", "Warns about dangerous sites") },
         )
@@ -535,6 +595,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("download wi-fi only wifi mobile data") { kit.toggleRow("Wi-Fi only", "Downloads wait until you are on Wi-Fi or Ethernet", host.downloadWifiOnly, { host.downloadWifiOnly = it }, kit.icon("download", kit.mute)) },
             Entry("ask where to save files choose download folder dialog") { kit.toggleRow("Ask where to save files", "Show \"Choose where to download\" before each download, to rename the file or pick another folder", host.downloadAskWhere, { host.downloadAskWhere = it }, kit.icon("download", kit.mute)) },
+            Entry("open pdf files viewer in mack") { kit.toggleRow("Open PDFs in Mack", "Shows a PDF a page links to instead of downloading it. A file the site sends to be saved, or one Mack cannot show, is downloaded as before.", host.openPdfs, { host.openPdfs = it }, kit.icon("download", kit.mute)) },
             Entry("downloads folder location") { kit.row(kit.icon("download", kit.mute), "Download location", host.downloadFolderLabel() + " on this device") },
             Entry("downloads list open") { kit.row(kit.icon("download", kit.mute), "Downloads", "${host.downloadCount()} items", chevron()) { host.openDownloads() } },
         )
@@ -546,7 +607,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("webview support passkeys credential manager autofill honest") { block("What works in this browser", kit.text("• Android autofill: supported. The browser tells the autofill service when a sign-in form is submitted, so it can offer to save.\n• Passkeys: not available in this browser yet. A site that offers one falls back to your password. Passkeys need Google to list Mack as a browser; until then they stay off.\n• Web sign-in: your Google, Microsoft and Apple sessions stay inside each profile; connect them from the profile card.", 12.5f, kit.mute)) },
             Entry("passwords stored never") { note("Mack Web Browser never stores passwords. Sign-in forms work with your Android autofill service, such as Google, Bitwarden or 1Password.") },
         )
-        Section.RESET -> listOf(
+        Section.RESET -> closeEntries() + listOf(
             Entry("clear browsing data cookies cache history") { kit.row(kit.icon("trash", kit.danger), "Clear browsing data", "Cookies, site data and cache in every profile, plus history", kit.smallButton("Clear", danger = true) { host.confirmClearData() }) },
             Entry("history clear") { kit.row(kit.icon("history", kit.mute), "Clear history", "For the current profile", kit.smallButton("Clear", danger = true) { host.clearHistory() }) },
             Entry("reset appearance layout vertical tabs side tabs tab layout style") { kit.row(kit.icon("layout", kit.mute), "Reset appearance", "Automatic layout, tabs on top", kit.smallButton("Reset") { host.resetAppearance(); refresh() }) },
@@ -560,6 +621,8 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     if (held) null else kit.smallButton(GuideText.DEFAULT_BUTTON) { host.requestBrowserRole { refresh() } })
             } },
             Entry("version") { kit.row(kit.icon("info", kit.accent), "Mack Web Browser", "Version ${host.appVersion()} · GPL-3") },
+            Entry("check for new versions update notification release") { kit.toggleRow("Check for new versions", "On by default. At most once a day while you use Mack, it asks GitHub for the latest release and tells you once about a newer one. Nothing about you is sent; GitHub sees your IP address. Nothing is downloaded or installed.", host.updateCheck, { host.updateCheck = it }, kit.icon("reset", kit.mute)) },
+            Entry("check now for updates new version latest release upgrade") { updateBlock() },
             Entry("about support heart donate star discord feedback contact credits developer") { kit.row(kit.icon("heart", kit.heart), "About & Support", "The developer, ways to help, contact and credits", chevron()) { host.openAbout() } },
             Entry("engine webview chromium") { kit.row(kit.icon("tools", kit.mute), "Engine", host.engineName()) },
             Entry("filter lists adblock rust easylist") { kit.row(kit.icon("shield", kit.mute), "Filter engine", host.filterEngineName()) },
@@ -572,6 +635,14 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         )
     }
 
+    /** Nothing of a guest session is kept, so it has nothing to switch on. */
+    private fun closeEntries(): List<Entry> = if (host.profiles.isGuest) emptyList() else listOf(
+        Entry("clear when mack closes on exit history automatically") { block(ClearOnClose.TITLE, kit.text(ClearOnClose.NOTE, 12.5f, kit.mute)) },
+        Entry("clear when mack closes on exit history") { kit.toggleRow(ClearOnClose.HISTORY, ClearOnClose.HISTORY_NOTE, host.clearHistoryOnClose, { host.clearHistoryOnClose = it }, kit.icon("history", kit.mute)) },
+        Entry("clear when mack closes on exit cookies site data sign out") { kit.toggleRow(ClearOnClose.COOKIES, ClearOnClose.COOKIES_NOTE, host.clearCookiesOnClose, { host.clearCookiesOnClose = it }, kit.icon("shield", kit.mute)) },
+        Entry("clear when mack closes on exit open tabs") { kit.toggleRow(ClearOnClose.TABS, ClearOnClose.TABS_NOTE, host.clearTabsOnClose, { host.clearTabsOnClose = it }, kit.icon("tab", kit.mute)) },
+    )
+
     private fun profileEntries(): List<Entry> {
         val out = ArrayList<Entry>()
         out += Entry("add new profile") {
@@ -580,7 +651,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             row.addView(kit.smallButton("+ Add profile", primary = true) { host.showAddProfile() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(36)).apply { marginStart = kit.dp(12) })
             row
         }
-        for (p in host.profiles.all()) out += Entry("profile ${p.name} ${p.account?.email.orEmpty()} google sign in out rename color clear delete switch sync") {
+        for (p in host.profiles.all()) out += Entry("profile ${p.name} ${p.account?.email.orEmpty()} google sign in out rename color clear delete switch sync tabs devices history passphrase") {
             val active = host.profiles.activeId == p.id && !host.profiles.isGuest
             val acct = p.account
             val box = kit.card()
@@ -596,6 +667,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 kit.smallButton("Sign in with Google", primary = true) { host.signInProfile(p.id) }))
             if (active && host.canSyncBookmarks) box.addView(kit.row(kit.icon("reset", kit.ink), "Sync bookmarks and shortcuts", host.syncStatus(p.id), kit.smallButton("Sync now", primary = true) { host.syncBookmarks { refresh() } }))
             if (active && host.canSyncBookmarks) box.addView(kit.toggleRow("Sync automatically", "When you open Mack and when you change a bookmark. Off: only the Sync button.", host.autoSync, { host.autoSync = it }, kit.icon("reset", kit.mute)))
+            if (active) host.deviceSyncView()?.let { box.addView(it) }
             // Google on the web (cookie jar of this profile only): subtle, optional
             val web = host.googleWebActive(p.id)
             box.addView(kit.row(kit.icon("meet", kit.faint, 20), if (web) "Google on the web: signed in" else "Google on the web (Meet, Gmail, Maps)", if (web) "Stays in this profile only" else "Optional \u00b7 opens Google\u2019s sign-in page in this profile",
@@ -623,7 +695,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             val c = host.sites.choices(h)
             fun lab(k: String, name: String) = c[k]?.let { v -> "$name ${Perm.entries.firstOrNull { it.name == v }?.label?.lowercase() ?: v.lowercase()}" }
             val desktop = c["desktop"]?.let { if (it == "ON") "desktop site" else "mobile site" }
-            val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), desktop).joinToString(" · ")
+            val summary = listOfNotNull(lab(SiteStore.CAMERA, "Camera"), lab(SiteStore.MIC, "Mic"), lab(SiteStore.LOCATION, "Location"), lab(SiteStore.POPUPS, "Pop-ups"), lab(SiteStore.HTTP, "HTTP"), desktop, c[SiteStore.TRANSLATE]?.takeIf { it == Perm.BLOCK.name }?.let { "Never translate" }).joinToString(" · ")
             kit.row(kit.siteIcon(h, 30), h, summary, kit.smallButton("Reset") { host.sites.clearHost(h); refresh() })
         }
         return out

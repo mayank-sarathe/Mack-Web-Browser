@@ -72,7 +72,11 @@ class SitePolicy(
     fun forgetMediaChoices(hostName: String? = null) { if (hostName == null) mediaChoices.clear() else mediaChoices.keys.filter { hostOf(it.removePrefix("private:")) == hostName }.forEach { mediaChoices.remove(it) } }
 
     /** Third-party cookies for a page on [h]: all in Standard, none in Strict, except sign-in origins while "Allow sign-in & SSO cookies" is on. */
-    fun cookiesAllowed(h: String) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h).strictLike, shields.sites.ssoCookies)
+    fun cookiesAllowed(h: String, private: Boolean) = AuthCookiePolicy.allowThirdParty(h, shields.sites.modeFor(h, private).strictLike, shields.sites.ssoCookies)
+
+    /** The profile's "Always allow HTTP" list. */
+    fun allowsHttp(h: String) = sites.httpAllowed(h)
+    fun allowHttpAlways(h: String) { sites.allowHttp(h); toast("HTTP is allowed on $h. Undo in Settings, Permissions.") }
 
     /** A meeting site is asked for as a desktop site unless the user said "Off" for it. */
     fun allowsMeetingDesktop(tab: EngineTab, url: String): Boolean = hostOf(url)?.let { sites.desktop(it, tab.isPrivate) } != false
@@ -81,7 +85,7 @@ class SitePolicy(
     fun apply(tab: EngineTab, url: String) {
         val h = hostOf(url) ?: return
         tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, tab.isPrivate) == Perm.ALLOW)
-        tab.setThirdPartyCookies(cookiesAllowed(h))
+        tab.setThirdPartyCookies(cookiesAllowed(h, tab.isPrivate))
         val want = sites.desktop(h, tab.isPrivate) ?: desktopMode
         if (want != tab.desktopMode) { tab.setDesktopMode(want); ui.post { tab.reload() } }
     }
@@ -97,15 +101,17 @@ class SitePolicy(
         if (undecided.isEmpty()) { finishMedia(kinds.filter { cache[it] == true }.toSet(), decision); return }
         val what = undecided.joinToString(" and ") { if (it == MediaKind.CAMERA) "camera" else "microphone" }
         var answered = false
-        fun answer(allow: Boolean) {
+        // [remember] is false when the question just went away (Back): refused this time, asked again next time.
+        fun answer(allow: Boolean, remember: Boolean) {
             if (answered) return
             answered = true
-            undecided.forEach { cache[it] = allow }
+            if (remember) undecided.forEach { cache[it] = allow }
             finishMedia(kinds.filter { cache[it] == true }.toSet(), decision)
         }
         StyledDialog.show(context, theme.kit, "Use your $what?",
             "$origin wants to use your $what. Your choice is remembered for this site until you close the browser.",
-            positive = "Allow", negative = "Block", consent = true, onDecline = { answer(false) }, onPositive = { answer(true) })
+            positive = "Allow", negative = "Block", consent = true, onDecline = { answer(false, remember = false) }, onNegative = { answer(false, remember = true) },
+            onPositive = { answer(true, remember = true) })
     }
 
     /** Keeps only the kinds Android itself lets us use, asking the system once if needed (the user answers that dialog). */

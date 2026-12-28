@@ -30,10 +30,10 @@ class DownloadRedirectSafetyTest {
     }
     @Test fun singleStreamJobFailsCleanlyOnAnFtpRedirectAndSendsTheReferer() {
         val srv = Redirector("ftp://127.0.0.1/file.bin")
-        val r = HttpDownloadJob("http://127.0.0.1:${srv.port}/f.bin", tmp(".part"), "UA", { null }, { _, _ -> }, referer = "https://page.example/").run()
+        val r = HttpDownloadJob("http://127.0.0.1:${srv.port}/f.bin", tmp(".part"), "UA", { null }, { _, _ -> }, referer = "http://page.example/private/path?token=abc").run()
         srv.close()
         assertEquals(HttpDownloadJob.Outcome.FAILED, r.outcome); assertTrue(r.message, r.message.contains("ftp"))
-        assertEquals("https://page.example/", srv.referer)
+        assertEquals("http://page.example/", srv.referer)
     }
     @Test fun segmentedJobFailsCleanlyOnAFileRedirect() {
         val srv = Redirector("file:///etc/hosts")

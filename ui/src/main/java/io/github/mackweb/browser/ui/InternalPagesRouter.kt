@@ -63,8 +63,8 @@ class InternalPagesRouter(
             onDispose = { if (shown) { view.removeAllViews(); source.dispose(page) } },
             onNavigateAway = { tab, url ->
                 val at = model.tabs.indexOf(tab)
-                tabs.openTab(url.takeIf { it != io.github.mackweb.browser.engine.UrlPolicy.BLANK }, insertAt = if (at < 0) null else at + 1)
-                tabs.closeTab(tab)
+                // One tab for one tab, so the tab limit does not apply; and the Mack page only goes once its successor exists.
+                if (tabs.openTab(url.takeIf { it != io.github.mackweb.browser.engine.UrlPolicy.BLANK }, insertAt = if (at < 0) null else at + 1, replacing = true) != null) tabs.closeTab(tab)
             }).also { it.fragment = section; self = it }
     }
 
@@ -85,7 +85,7 @@ class InternalPagesRouter(
 
     private fun iconName(p: InternalPage) = when (p) {
         InternalPage.SETTINGS -> "settings"; InternalPage.ABOUT -> "heart"; InternalPage.DOWNLOADS -> "download"
-        InternalPage.HISTORY -> "history"; InternalPage.BOOKMARKS -> "star"; InternalPage.SHIELDS -> "shield"
+        InternalPage.HISTORY -> "history"; InternalPage.BOOKMARKS -> "star"; InternalPage.SHIELDS -> "shield"; InternalPage.SAVED -> "download"
     }
 
     /** The tab icon: the page's glyph in the accent colour, drawn once. */

@@ -9,11 +9,13 @@
     <!-- Segmented downloads run as a dataSync foreground service with a progress notification (Android 13+ asks before showing it). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Read aloud and "Play in background" go on behind other apps, with a media notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- To-Do deadline reminders are set again after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- So a reminder can arrive on the minute. Off by default on Android 14+: the user turns it on from the To-Do panel. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Camera and microphone are only used after the user allows a site in the browser's own dialog. -->
+    <!-- A site gets camera or microphone only after the user allows it in the browser's own dialog. The QR scanner uses the camera while it is open. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -22,6 +24,8 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- "Lock private tabs" can also be opened with a fingerprint or face, when the user turns that on. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Other apps' windows are hidden while Mack asks to share the screen, use the camera or open an app. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -63,6 +67,29 @@
                 <data android:scheme="http" />
             </intent-filter>
         </activity>
+        <!-- Share, "Search with Mack" and web search from other apps: only the text is passed on. -->
+        <activity
+            android:name=".EntryActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/search_with_mack">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.WEB_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <!-- A To-Do reminder opens the app through this: not exported, so no other app can send it. -->
         <activity-alias android:name=".TodoEntry" android:targetActivity=".MainActivity" android:exported="false" />
         <receiver android:name="io.github.mackweb.browser.ui.TodoReminderReceiver" android:exported="false">
@@ -75,6 +102,10 @@
             </intent-filter>
         </receiver>
         <service android:name="io.github.mackweb.browser.shields.FilterUpdateJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name="io.github.mackweb.browser.ui.UsageCountsJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Draws PDFs: isolated, so a hostile file reaches no permission, app file or network. -->
+        <service android:name="io.github.mackweb.browser.ui.PdfRenderService" android:exported="false" android:isolatedProcess="true" />
         <service android:name="io.github.mackweb.browser.ui.DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name="io.github.mackweb.browser.ui.MediaPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
     </application>
 </manifest>

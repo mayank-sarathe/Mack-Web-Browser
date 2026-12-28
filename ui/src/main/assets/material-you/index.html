@@ -11,6 +11,8 @@
 
 <head>
     <meta charset="UTF-8">
+    <!-- Scripts come from the app's own files only: no inline code, handlers, eval or remote scripts. Images, styles and fonts are not restricted. -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'">
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
     <meta name="color-scheme" content="light dark"><!-- the page does its own dark mode; this keeps WebView from darkening it a second time -->
     <title>New Tab</title>

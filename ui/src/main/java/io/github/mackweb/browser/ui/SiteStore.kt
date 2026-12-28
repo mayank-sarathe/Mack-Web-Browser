@@ -32,6 +32,10 @@ class SiteStore(private val context: Context) {
     /** null = follow the global Desktop site switch. */
     fun desktop(host: String, private: Boolean = false): Boolean? = raw(host.lowercase(), KEY_DESKTOP, private)?.let { it == "ON" }
 
+    /** "Always allow HTTP on this site", saved per profile. */
+    fun httpAllowed(host: String): Boolean = raw(host.lowercase(), HTTP, false) == Perm.ALLOW.name
+    fun allowHttp(host: String) = put(host, HTTP, Perm.ALLOW.name, false)
+
     fun setPerm(host: String, key: String, value: Perm, private: Boolean) = put(host, key, value.name, private)
     fun setDesktop(host: String, value: Boolean?, private: Boolean) = put(host, KEY_DESKTOP, value?.let { if (it) "ON" else "OFF" }, private)
 
@@ -43,6 +47,9 @@ class SiteStore(private val context: Context) {
         val j = JSONObject(); persisted.forEach { (k, v) -> if (v.isNotEmpty()) j.put(k, JSONObject(v as Map<*, *>)) }
         prefs.edit().putString("sites", j.toString()).apply()
     }
+
+    /** Drops every saved and in-memory choice of the hosts [gone] answers true for. */
+    fun forget(gone: (String) -> Boolean) { (persisted.keys + memory.keys).filter(gone).toList().forEach { clearHost(it) } }
 
     fun clearAll() { persisted.clear(); memory.clear(); prefs.edit().remove("sites").apply() }
 
@@ -58,7 +65,7 @@ class SiteStore(private val context: Context) {
     }
 
     companion object {
-        const val CAMERA = "camera"; const val MIC = "mic"; const val LOCATION = "location"; const val POPUPS = "popups"
+        const val CAMERA = "camera"; const val MIC = "mic"; const val LOCATION = "location"; const val POPUPS = "popups"; const val HTTP = "http"; const val TRANSLATE = "translate"
         private const val KEY_DESKTOP = "desktop"
     }
 }

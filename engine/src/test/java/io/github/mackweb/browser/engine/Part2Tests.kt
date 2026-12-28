@@ -8,6 +8,14 @@ class WarmSlotTest {
     private fun slot(allowed: () -> Boolean = { true }, log: MutableList<V> = ArrayList()) =
         WarmSlot<V>({ V(it).also(log::add) }, { it.destroyed = true }, allowed) to log
 
+    @Test fun aViewOfADeadProcessIsDroppedNotHandedOutAndLeftForTheCallerToDestroy() {
+        val (s, log) = slot()
+        s.fill("default")
+        assertSame(log[0], s.drop())
+        assertFalse(log[0].destroyed); assertFalse(s.isHolding)
+        assertNull(s.take("default")); assertNull(s.drop())
+        assertTrue(s.fill("default")); assertEquals("the next one is new", 2, log.size)
+    }
     @Test fun holdsAtMostOneViewAndReusesItForTheSameProfile() {
         val (s, log) = slot()
         assertTrue(s.fill("default")); assertTrue(s.fill("default"))

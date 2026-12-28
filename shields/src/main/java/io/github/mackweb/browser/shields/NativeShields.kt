@@ -8,6 +8,8 @@ object NativeShields {
 
     external fun nativeVersion(): String
     external fun nativeNew(rules: String): Long
+    /** As [nativeNew], with the permission the trusted click scriptlet asks for. Only for [io.github.mackweb.browser.engine.CookieClicks]. */
+    external fun nativeNewTrusted(rules: String): Long
     external fun nativeSerialize(handle: Long): ByteArray?
     external fun nativeDeserialize(bytes: ByteArray): Long
     external fun nativeFree(handle: Long)
@@ -19,4 +21,8 @@ object NativeShields {
     external fun nativeCheckEx(handle: Long, url: String, source: String, type: String): String?
     /** Scriptlet JavaScript for [url] (empty when none). */
     external fun nativeScriptlets(handle: Long, url: String): String
+    /** Generic selectors (one per line) that apply to a page of [url] with these classes and ids (one per line). */
+    external fun nativeClassId(handle: Long, url: String, classes: String, ids: String): String
+    /** `selector<TAB>style` per line for the `:style()` rules of [url]. */
+    external fun nativeStyleRules(handle: Long, url: String): String
 }

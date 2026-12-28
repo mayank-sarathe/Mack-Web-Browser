@@ -34,11 +34,13 @@ class PathIcon(private val paths: List<Path>, color: Int) : Drawable() {
 object Icons {
     private val data = mapOf(
         "tab" to "M4 6h16v13H4z M4 10h16 M12 13v3 M10.5 14.5h3",
+        "translate" to "M4 6h9 M8.5 4v2 M11 6c-.8 4-3.500 7-7 8.500 M6 9.500c1.300 2 3 3.300 5 4.200 M12 20l4-9 4 9 M13.500 17h5",
         "moon" to "M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z",
         "plus" to "M12 5v14 M5 12h14",
         "chevronsLeft" to "M11.5 7l-5 5 5 5 M18 7l-5 5 5 5", "chevronsRight" to "M6 7l5 5-5 5 M12.5 7l5 5-5 5",
         "tabsTop" to "M4 5h16v14H4z M4 9.5h16 M8 5v4.5 M12 5v4.5", "tabsSide" to "M4 5h16v14H4z M9.5 5v14 M4 9h5.5 M4 13h5.5",
         "pencil" to "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
+        "copy" to "M9 9h11v11H9z M5 15H4V4h11v1",
         "private" to "M3 12c2-5 16-5 18 0 M7 14.5a2.5 2.5 0 1 0 0 .01 M17 14.5a2.5 2.5 0 1 0 0 .01 M9.5 14.5h5",
         "zoomOut" to "M6 12h12", "zoomIn" to "M6 12h12 M12 6v12",
         "fullscreen" to "M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5",
@@ -110,6 +112,7 @@ object Icons {
         "check" to "M5 12.5l4.5 4.5L19 7.5",
         "home" to "M4 11l8-6.5 8 6.5 M6 10v9h4v-5h4v5h4v-9",
         "trackers" to "M12 3.5l7 2.8v5.2c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.3z M8.5 9l7 6 M15.5 9l-7 6",
+        "qr" to "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 14h2v2 M14 20h2 M18 19h2v1",
         "external" to "M14 4h6v6 M20 4l-9 9 M18 14v5H5V6h5",
     )
 

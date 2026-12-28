@@ -34,6 +34,7 @@ class BrowserTabListener(
     var translate: TranslateBar? = null
     var playback: PlaybackController? = null
     var pdf: PdfViewerHost? = null
+        set(value) { field = value; value?.onFindResult = ::onFindResult }
     var scriptInstaller: UserscriptInstaller? = null
     var fileUpload: FileUpload? = null
     private val ui get() = signals.ui

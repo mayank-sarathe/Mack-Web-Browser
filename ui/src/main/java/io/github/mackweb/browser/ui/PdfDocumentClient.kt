@@ -13,7 +13,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The browser's side of one [PdfRenderService] instance. [open] and [render] block and must not run on the main thread.
+ * The browser's side of one [PdfRenderService] instance. Everything but [close] blocks and must not run on the main thread, and
+ * [render], [search], [select] and [links] must all come from the same thread.
  * A process that dies is replaced by a new one, which is given the file again, as often as [PdfCrashLimit] allows.
  * [close] ends the process and closes the file, from any thread.
  */
@@ -24,6 +25,8 @@ class PdfDocumentClient(context: Context) {
     /** The binding to the process in use; null before [open], after that process was given up and after [close]. */
     private var link: Link? = null
     private val limit = PdfCrashLimit()
+    /** Counted apart from drawing: a page whose text crashes the renderer must still be drawn. */
+    private val textLimit = PdfCrashLimit()
 
     /** One binding, to a process of its own. */
     private class Link : ServiceConnection {
@@ -91,14 +94,28 @@ class PdfDocumentClient(context: Context) {
     }
 
     /** Null when this page cannot be drawn. A process that died is replaced and the page tried again. */
-    fun render(page: Int, width: Int): Bitmap? {
+    fun render(page: Int, width: Int): Bitmap? =
+        ask(page, limit, PdfRenderService.RENDER, { it.writeInt(page); it.writeInt(width) }) { it.readTypedObject(Bitmap.CREATOR) }
+
+    /** The matches of [query] on one page; null when the renderer could not be asked. */
+    internal fun search(page: Int, query: String, wantText: Boolean): PdfMatches? =
+        ask(page, textLimit, PdfRenderService.SEARCH, { it.writeInt(page); it.writeString(query); it.writeInt(if (wantText) 1 else 0) }) { it.readMatches() }
+
+    /** The text of one page between two ends; the same point twice selects the word there. */
+    internal fun select(page: Int, from: PdfEdge, to: PdfEdge): PdfSelected? =
+        ask(page, textLimit, PdfRenderService.SELECT, { it.writeInt(page); it.writeEdge(from); it.writeEdge(to) }) { it.readSelected() }
+
+    internal fun links(page: Int): List<PdfLink>? = ask(page, textLimit, PdfRenderService.LINKS, { it.writeInt(page) }) { it.readLinks() }
+
+    /** One question about [page]. Null when there is no answer. */
+    private fun <T> ask(page: Int, limit: PdfCrashLimit, code: Int, write: (Parcel) -> Unit, read: (Parcel) -> T): T? {
         while (!closed && limit.allows(page)) {
             val current = link() ?: return null
             val service = current.service()
             if (Thread.currentThread().isInterrupted) return null // the view is gone
             if (service != null && (current.opened || load(current).isNotEmpty())) {
-                val picture = call(service, PdfRenderService.RENDER, { it.writeInt(page); it.writeInt(width) }) { it.readTypedObject(Bitmap.CREATOR) }
-                if (picture != null) { limit.drew(); return picture }
+                val answer = call(service, code, write, read)
+                if (answer != null) { limit.drew(); return answer }
             }
             if (service != null && service.isBinderAlive) return null // the process is well: asking again would not help
             if (closed) return null

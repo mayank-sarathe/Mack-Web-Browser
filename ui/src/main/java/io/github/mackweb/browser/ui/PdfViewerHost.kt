@@ -27,6 +27,8 @@ class PdfViewerHost(
     private val engine: BrowserEngine, private val prefs: SharedPreferences, private val downloads: DownloadController,
     private val signals: UiSignals,
 ) {
+    /** Set by the tab listener: find in page reports to the find bar. */
+    var onFindResult: (EngineTab, Int, Int) -> Unit = { _, _, _ -> }
     /** Set by the composition root: true while this private tab is locked ([PrivateTabLock.hides]). */
     var hidden: (EngineTab) -> Boolean = { false }
 
@@ -106,7 +108,8 @@ class PdfViewerHost(
         val replace = !from.hasOwnPage
         val tab = PdfTab(context, theme, url, name, profile, private, agent, document, sizes,
             openerId = if (replace) 0 else from.id, opener = { model.byId(from.id) }, show = tabs::select, closeTab = tabs::closeTab,
-            leave = ::leave, download = { downloads.request(it, it.url, it.userAgent, null, "application/pdf", -1L) })
+            leave = ::leave, download = { downloads.request(it, it.url, it.userAgent, null, "application/pdf", -1L) },
+            found = { viewer, at, total -> onFindResult(viewer, at, total) }, toast = signals::toast, openLink = ::openLink)
         val at = model.tabs.indexOf(from)
         val group = model.groups.groupOf(from.id)
         val pin = model.isPinned(from)
@@ -118,6 +121,12 @@ class PdfViewerHost(
         }
         signals.refreshStrip(); signals.sessionChanged()
         return true
+    }
+
+    /** A link tapped inside the PDF: a new tab beside it, private if the viewer is. */
+    private fun openLink(from: PdfTab, url: String) {
+        if (!there(from) || from !== model.current) return
+        tabs.openTab(url, private = from.isPrivate, insertAt = model.tabs.indexOf(from) + 1)
     }
 
     /** An address typed over the viewer: a normal tab in its place. */

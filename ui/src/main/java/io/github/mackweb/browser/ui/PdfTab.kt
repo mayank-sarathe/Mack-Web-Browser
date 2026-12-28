@@ -12,7 +12,8 @@ import io.github.mackweb.browser.engine.EngineTab
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * A tab that shows one PDF: a bar with the file name, the page and Download, and the pages under it. It keeps the address,
+ * A tab that shows one PDF: a bar with the file name, the page and Download, and the pages under it, with find in page, text
+ * selection and links where Android offers them ([PdfTextLayer]). It keeps the address,
  * profile and private flag of the tab the PDF was opened from, so the session, the private-tab lock and "Forget this site"
  * treat it like the page it is. The document lives only as long as the tab.
  */
@@ -22,11 +23,15 @@ class PdfTab(
     private val document: PdfDocumentClient, sizes: List<Pair<Int, Int>>,
     private val openerId: Int, private val opener: () -> EngineTab?, private val show: (EngineTab) -> Unit, private val closeTab: (EngineTab) -> Unit,
     private val leave: (PdfTab, String?) -> Unit, private val download: (PdfTab) -> Unit,
+    found: (PdfTab, Int, Int) -> Unit, toast: (String) -> Unit, openLink: (PdfTab, String) -> Unit,
 ) : EngineTab {
     override val id: Int = ids.decrementAndGet()
     private val count = sizes.size
     private var shownPage = 0
     private val pages = PdfPagesView(context, sizes, document::render)
+    private val words = PdfTextLayer(pages, document, count, { theme.kit.accent }, { at, total -> found(this, at, total) }, toast, { openLink(this, it) })
+    /** Why find in page cannot work here, or null when it can. */
+    val textUnavailable: String? get() = words.unavailable
     private val name = TextView(context).apply { text = title; textSize = 14f; setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }
     private val position = TextView(context).apply { textSize = 12f; setPadding(context.dpPx(8), 0, context.dpPx(8), 0) }
     private val save = TextView(context).apply {
@@ -45,6 +50,7 @@ class PdfTab(
     }
 
     init {
+        pages.text = words
         pages.onPage = { shownPage = it; label() }
         label(); paint()
     }
@@ -61,9 +67,12 @@ class PdfTab(
 
     override val favicon: Bitmap? = null
     override val progress = 100
-    /** Back closes the viewer and returns to the page the PDF came from. */
-    override val canGoBack: Boolean get() = opener()?.id == openerId
-    override fun goBack() { opener()?.let { show(it); closeTab(this) } }
+    /** Back ends a text selection, else closes the viewer and returns to the page the PDF came from. */
+    override val canGoBack: Boolean get() = words.hasSelection || opener()?.id == openerId
+    override fun goBack() {
+        if (words.hasSelection) { words.clearSelection(); return }
+        opener()?.let { show(it); closeTab(this) }
+    }
     override val canGoForward = false
     override val desktopMode = true
     override val isErrorPage = false
@@ -87,14 +96,14 @@ class PdfTab(
     override fun setDisableCache(on: Boolean) {}
     override fun setUserAgentOverride(ua: String?) {}
     override fun evaluate(js: String, result: (String?) -> Unit) = result(null)
-    override fun find(query: String) {}
-    override fun findNext(forward: Boolean) {}
-    override fun clearFind() {}
+    override fun find(query: String) = words.find(query)
+    override fun findNext(forward: Boolean) = words.findNext(forward)
+    override fun clearFind() = words.clearFind()
     override fun postToPage(bridge: String, text: String) {}
     override fun postToPage(bridge: String, bytes: ByteArray) {}
     override fun saveState(): Bundle? = null
     override fun restoreState(state: Bundle) {}
-    override fun onPause() {}
+    override fun onPause() = words.clearSelection()
     override fun onResume() { paint(); pages.requestFocus() }
     override fun setDarkTheme(dark: Boolean) = paint()
     override fun destroy() { pages.dispose(); document.close() }

@@ -1,6 +1,6 @@
 # Mack Web Browser – Privacy Policy
 
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-29_
 
 Mack Web Browser is a free, open-source (GPL-3) Android browser. The developer
 does not operate any server for it, does not receive your browsing data, and does
@@ -59,6 +59,14 @@ If you choose "Always allow HTTP" for a site on the warning page, that site's ho
 your device. "Continue once" is kept in memory for that tab only. Over plain HTTP, others on the network can read or change what you
 send and receive.
 
+**Back history of open tabs.** So that Back still works after Mack is closed or Android ends it, Mack keeps, for each open normal tab,
+the web engine's record of the pages the tab can go Back and Forward to (their addresses, and what the engine stores with them, which can
+include titles, scroll position and text typed into a form) in the app's private storage. Mack does not encrypt it; it is left out of
+backups and is never sent anywhere. Nothing of this is written for private or Guest tabs. It is deleted when you close the tab, clear
+a profile's data or delete the profile, or when "Clear when Mack closes" removes history or open tabs. Deleting from history deletes it
+too: clearing all of history or a time range removes it for every tab of that profile, and removing one entry, or using Forget this
+site, removes it for the tabs that lead to that address or site. Undo brings back the history entry, not a tab's Back history.
+
 **Private tabs.** With "Lock private tabs" on, private tabs can be kept on your device. Mack encrypts its list of those tabs with a key held
 by Android. Cookies and site data of websites you signed in to are not encrypted by Mack; Android's app storage protects them. You choose
 whether, when Mack closes, private tabs stay signed in, sign out or are deleted. The passcode is stored only as a salted hash, and
@@ -115,9 +123,11 @@ recorded.
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
-  profile (its private tabs included), and that site's history, saved site choices, saved site icon and open tabs. Bookmarks, downloads and
-  saved pages stay, and so does the icon of a site you bookmarked, pinned to a Start Page or still have in another profile. Private tabs that are locked at that moment are not closed. A name and password typed into a site's
-  sign-in box (HTTP sign-in) may stay in memory until Mack closes: Android WebView offers no way to remove it for one site.
+  profile (its private tabs included), and that site's history, saved site choices, saved site icon and open tabs, and the Back history
+  of any tab that had been to it. Bookmarks, downloads and saved pages stay, and so does the icon of a site you bookmarked, pinned to a
+  Start Page or still have in another profile. Private tabs that are locked at that moment are not closed. A name and password typed
+  into a site's sign-in box (HTTP sign-in) may stay in memory until Mack closes: Android WebView offers no way to remove it for one
+  site.
 - **Clear when Mack closes** (off by default, chosen per profile) deletes history, open tabs, or cookies and site data, whichever you choose. It runs when Mack is closed
   and again at its next start, because Android can end an app without telling it. Clearing history also deletes the saved icons of the sites in it. Only the cookies choice signs you out of websites; it does not remove bookmarks, downloads or saved pages.
 

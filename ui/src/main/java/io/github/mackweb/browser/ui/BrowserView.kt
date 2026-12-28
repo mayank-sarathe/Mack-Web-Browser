@@ -402,6 +402,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         whenFocused = null // a widget tap that never got the focus must not act on a later visit
         // A screen Mack opened itself (file chooser, print, Android's capture question, Google sign-in) stops the window too: that one stop does not lock.
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnStop(android.os.SystemClock.elapsedRealtime())) c.privateLock.onStop()
+        model.tabs.forEach(tabs.states::save) // Back history, for a process that Android ends
         c.engine.flushCookies(); sessionSaver.flush()
     }
 
@@ -464,7 +465,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (graphicsDialog?.isShowing == true) return
         graphicsDialog = StyledDialog.show(context, c.theme.kit, "Pages stopped drawing",
             "The device's graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.",
-            positive = "Restart Mack", negative = "Not now") { onStop(); c.closeCleaner.keepForRestart(); restart() }
+            positive = "Restart Mack", negative = "Not now") { onStop(); tabs.states.flush(); c.closeCleaner.keepForRestart(); restart() }
     }
 
     fun destroy() {

@@ -71,12 +71,14 @@ class BrowserComponent(
         Thread({ try { Thread.sleep(25_000); io.github.mackweb.browser.shields.FilterManager.of(context).runIfDue() } catch (_: Throwable) {} }, "mdx-filter-boot").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
     val pages = PagesLayout(context)
-    val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals)
+    /** Back history of normal tabs, kept on this device across restarts. */
+    private val tabStates = TabStateStore.keeper(context, profiles)
+    val tabs = TabController(engine, model, pages, profiles, defaults, thumbs, home, signals).also { it.states = tabStates }
     /** "Lock private tabs": hides private tabs behind the user's passcode whenever Mack is left. Off until a passcode is set inside the private tabs. */
     val privateLock = PrivateTabLock(context, theme, prefs, model, tabs, profiles, signals).also { l ->
         thumbs.hidden = l::hides; tabs.privateGate = l::gate; tabs.privateHidden = l::hidesPage
     }
-    val sessionStore = SessionStore(prefs, model, profiles).also { s -> s.alsoSave = privateLock::persist; s.front = privateLock::frontForSession }
+    val sessionStore = SessionStore(prefs, model, profiles, tabStates).also { s -> s.alsoSave = privateLock::persist; s.front = privateLock::frontForSession }
     val accounts = AccountSessionManager(context.getSharedPreferences("web_accounts", Context.MODE_PRIVATE), engine, profiles)
     val profileSession = ProfileSession(context, prefs, engine, profiles, sites, shields, tabs, model, sessionStore, signals, theme, accounts, avatars)
     val pageActions = PageActions(model, profileSession, home, signals)
@@ -119,7 +121,7 @@ class BrowserComponent(
     val findBar = FindBar(context, theme, model, signals::toast)
     init { sitePanels.forgetSite = SiteForgetter(context, theme, engine, model, tabs, profileSession, sites, shields, policy, signals)::ask }
     /** "Clear when Mack closes" (history, open tabs, cookies and site data), off until switched on in Settings. */
-    val closeCleaner = CloseCleaner(prefs, profiles, engine::clearProfileData) { BrowserStore(context, it).clearHistory() }
+    val closeCleaner = CloseCleaner(prefs, profiles, engine::clearProfileData, tabStates::wipe) { BrowserStore(context, it).clearHistory() }
     init { profileSession.clearOnStart = { closeCleaner.onStart { profileSession.store.clearHistory() } } }
     val reader = ReaderBar(context, theme, model, prefs, signals)
     val translate = TranslateBar(context, theme, model, prefs, sites, profiles, signals)
@@ -243,10 +245,12 @@ class BrowserComponent(
         }
         // Locals only: this is held by a static, which must not keep the whole component.
         val icons = favicons; val app = context.applicationContext; val repo = profiles
+        val open = java.lang.ref.WeakReference(tabs)
         BrowserStore.historyCleared = { icons.forgetVisited() }
-        // What still waits for Google Drive follows the deletion, in that profile only.
+        // What still waits for Google Drive, and the Back history of the tabs, follow the deletion, in that profile only.
         BrowserStore.historyRemoved = { suffix, removal ->
             repo.all().filter { repo.suffix(it.id) == suffix }.forEach { DeviceSync.followRemoval(app, it.id, removal) }
+            open.get()?.historyRemoved(suffix, removal)
         }
     }
     /** Clearing history also drops the tabs closed in that time. Captures no view, as it outlives this activity. */

@@ -6,36 +6,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PageTranslateTest {
-    private val supported = listOf("de", "en", "fr", "he", "hi", "id", "no", "tl", "zh")
+    private val supported = listOf("de", "en", "fr", "he", "hi", "id", "nb", "tl", "zh-Hans", "zh-Hant")
 
     @Test fun tagsAndOldCodesBecomeModelLanguages() {
-        assertEquals("zh", PageTranslate.language("zh-Hans-CN", supported))
+        assertEquals("zh-Hans", PageTranslate.language("zh-CN", supported))
+        assertEquals("zh-Hans", PageTranslate.language("zh", supported))
+        assertEquals("zh-Hant", PageTranslate.language("zh-TW", supported))
+        assertEquals("zh-Hant", PageTranslate.language("zh-Hant-HK", supported))
         assertEquals("he", PageTranslate.language("iw", supported))
-        assertEquals("no", PageTranslate.language("nb_NO", supported))
+        assertEquals("nb", PageTranslate.language("no", supported))
         assertEquals("fr", PageTranslate.language(" FR ", supported))
         assertNull(PageTranslate.language("und", supported))
         assertNull(PageTranslate.language("", supported))
         assertNull(PageTranslate.language(null, supported))
     }
 
-    @Test fun theTextWinsOverWhatThePageDeclares() {
-        assertEquals("fr", PageTranslate.source("fr", "en", supported))
-        assertEquals("de", PageTranslate.source("und", "de-AT", supported))
-        assertEquals("de", PageTranslate.source(null, "de", supported))
-        assertNull(PageTranslate.source("la", "en", supported))
+    @Test fun whatThePageDeclaresComesBeforeItsText() {
+        assertEquals("en", PageTranslate.source("en", "fr", supported))
+        assertEquals("de", PageTranslate.source("de-AT", null, supported))
+        assertEquals("fr", PageTranslate.source("", "fr", supported))
+        assertEquals("fr", PageTranslate.source("und", "fr", supported))
+        assertNull(PageTranslate.source("la", "fr", supported))
+        assertNull(PageTranslate.source("", null, supported))
     }
 
     @Test fun targetFallsBackToTheDeviceThenEnglish() {
         assertEquals("hi", PageTranslate.target("hi", "de", supported))
         assertEquals("de", PageTranslate.target(null, "de", supported))
         assertEquals("en", PageTranslate.target("xx", "yy", supported))
-    }
-
-    @Test fun englishNeedsNoModel() {
-        assertEquals(listOf("fr"), PageTranslate.needed("fr", "en", emptySet()))
-        assertEquals(listOf("fr", "de"), PageTranslate.needed("fr", "de", emptySet()))
-        assertEquals(listOf("de"), PageTranslate.needed("fr", "de", setOf("fr")))
-        assertEquals(emptyList<String>(), PageTranslate.needed("en", "en", emptySet()))
     }
 
     @Test fun sampleTakesTheLongestTextUpToTheLimit() {

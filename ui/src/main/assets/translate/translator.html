@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<!-- Loaded only into the app's own hidden WebView (BergamotTranslator). It can reach nothing but what the app serves it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Translator</title>
+</head>
+<body>
+<script src="page.js"></script>
+</body>
+</html>

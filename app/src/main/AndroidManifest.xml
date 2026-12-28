@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Standalone screen share (MediaProjection) runs as a foreground service of type mediaProjection. -->
@@ -44,13 +43,6 @@
         android:supportsRtl="true">
 
         <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />
-
-        <!-- ML Kit (Translate pages) must not start with the app: MlKitTranslator initialises it after the user agrees. -->
-        <provider
-            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
-            android:authorities="${applicationId}.mlkitinitprovider"
-            tools:node="remove"
-            tools:ignore="MissingClass" />
 
         <activity
             android:name=".MainActivity"

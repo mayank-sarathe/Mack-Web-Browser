@@ -11,8 +11,8 @@ internal object PrefKeys {
     const val READER_SIZE = "reader_size"
     const val READER_RATE = "reader_rate"
     const val ZOOM = "zoom"
-    /** Translate pages: the user agreed to what ML Kit reports; the language to translate into; models on Wi-Fi only (on by default). */
-    const val TRANSLATE_CONSENT = "translate_consent"; const val TRANSLATE_TARGET = "translate_target"; const val TRANSLATE_WIFI_ONLY = "translate_wifi_only"
+    /** Translate pages: the language to translate into; models on Wi-Fi only (on by default). */
+    const val TRANSLATE_TARGET = "translate_target"; const val TRANSLATE_WIFI_ONLY = "translate_wifi_only"
     const val SESSION = "session_urls"
     const val INDEX = "session_index"
     const val GROUPS = "session_groups"

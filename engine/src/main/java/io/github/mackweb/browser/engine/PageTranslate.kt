@@ -2,7 +2,7 @@ package io.github.mackweb.browser.engine
 
 /**
  * Translating the visible text of a page: which text to take, how to put the translation in and take it out again, and which
- * languages and models are involved. The translator itself (ML Kit) lives in the UI; nothing here touches the network.
+ * languages are involved. The models are [TranslateModels]; the translator itself lives in the UI. Nothing here touches the network.
  *
  * The page's own JavaScript shares the world these scripts run in, so everything read back is capped again in native code, and
  * translations go in as text ([nodeValue][collect]), never as HTML.
@@ -13,11 +13,6 @@ object PageTranslate {
     const val MAX_PAGE_CHARS = 120_000
     /** Translations are put into the page this many at a time, so a long page changes while it is being translated. */
     const val BATCH = 20
-    /** ML Kit gives no size for a model; its guide says "around 30MB" each. */
-    const val MODEL_MB = 30
-    /** ML Kit ships English inside the library: there is no English model to download or delete. */
-    const val BUILT_IN = "en"
-
     /**
      * Gathers the text of the rendered page, from the top, and remembers the nodes under [session]. A page already translated is first
      * put back, so a translation is never translated. Answers a JSON string {"lang":…,"texts":[…]}.
@@ -78,26 +73,28 @@ return JSON.stringify({lang:document.documentElement.lang||'',texts:texts})})()"
         return out.toString().trim()
     }
 
-    private val RENAMED = mapOf("iw" to "he", "in" to "id", "ji" to "yi", "nb" to "no", "nn" to "no", "fil" to "tl")
+    private val RENAMED = mapOf("iw" to "he", "in" to "id", "ji" to "yi", "no" to "nb", "fil" to "tl")
+    private val TRADITIONAL = setOf("hant", "tw", "hk", "mo")
 
     /** A BCP-47 tag or locale code as one of [supported], or null ("und", "", a language without a model). */
     fun language(tag: String?, supported: Collection<String>): String? {
-        val base = tag.orEmpty().trim().substringBefore('-').substringBefore('_').lowercase()
-        return (RENAMED[base] ?: base).takeIf { it in supported }
+        val parts = tag.orEmpty().trim().lowercase().split('-', '_')
+        var base = RENAMED[parts[0]] ?: parts[0]
+        if (base == "zh") base = if (parts.any { it in TRADITIONAL } && "hans" !in parts) "zh-Hant" else "zh-Hans"
+        return base.takeIf { it in supported }
     }
 
     /**
-     * The page's language: what was identified in its text, else what the page declares. A language identified but without a model
-     * gives null rather than the declared one, which is then likely wrong.
+     * The page's language: what the page declares, else what was identified in its text. A language declared but without a model
+     * gives null, so the user is asked.
      */
-    fun source(identified: String?, declared: String?, supported: Collection<String>): String? =
-        if (identified.isNullOrBlank() || identified == "und") language(declared, supported) else language(identified, supported)
+    fun source(declared: String?, identified: String?, supported: Collection<String>): String? =
+        if (declares(declared)) language(declared, supported) else language(identified, supported)
+
+    /** Whether the page says which language it is in. */
+    fun declares(declared: String?) = !declared.isNullOrBlank() && declared.trim().lowercase() != "und"
 
     /** The language to translate into: the chosen one, else the device's, else English. */
     fun target(saved: String?, device: String?, supported: Collection<String>): String =
-        language(saved, supported) ?: language(device, supported) ?: BUILT_IN
-
-    /** The models still to download to translate [source] into [target]. */
-    fun needed(source: String, target: String, downloaded: Set<String>): List<String> =
-        listOf(source, target).distinct().filter { it != BUILT_IN && it !in downloaded }
+        language(saved, supported) ?: language(device, supported) ?: TranslateModels.PIVOT
 }

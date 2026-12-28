@@ -1,11 +1,13 @@
 package io.github.mackweb.browser.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 
-/** Translate pages: not in private tabs, ML Kit only after consent, and its bar follows the page. */
+/** Translate pages: not in private tabs, the engine page is locked down, and its bar follows the page. */
 class TranslateWiringTest {
     private val dir = File("src/main/java/io/github/mackweb/browser/ui")
     private fun src(name: String) = File(dir, name).readText()
@@ -17,19 +19,29 @@ class TranslateWiringTest {
         assertTrue(bar.substringAfter("fun rows()").take(120).contains("usable(it)"))
     }
 
-    @Test fun mlKitIsOnlyStartedByItsOwnFileAfterConsent() {
-        val users = dir.listFiles()!!.filter { it.readText().contains("com.google.mlkit") }.map { it.name }
-        assertEquals(listOf("MlKitTranslator.kt"), users)
-        assertTrue(src("TranslateBar.kt").contains("private val translator by lazy { MlKitTranslator(context) }"))
-        assertTrue(src("TranslateBar.kt").contains("!consented -> ask(\"Translate with Google\""))
-        assertTrue(src("TranslateBar.kt").contains("if (!consented) models.addView"))
-        val manifest = File("../app/src/main/AndroidManifest.xml").readText()
-        assertTrue(manifest.substringAfter("com.google.mlkit.common.internal.MlKitInitProvider").substringBefore("/>").contains("tools:node=\"remove\""))
+    @Test fun theEnginePageHasNoNetworkAndNoBridge() {
+        val host = src("BergamotTranslator.kt")
+        assertFalse(host.contains("addJavascriptInterface"))
+        assertTrue(host.contains("loader.shouldInterceptRequest(request.url) ?: refused()"))
+        val page = File("src/main/assets/translate/translator.html").readText()
+        assertTrue(page.contains("default-src 'none'"))
+        assertTrue(page.contains("connect-src 'self'"))
     }
 
-    @Test fun modelsWaitForWifiUnlessAllowed() {
-        assertTrue(src("TranslateBar.kt").contains("getBoolean(PrefKeys.TRANSLATE_WIFI_ONLY, true)"))
-        assertTrue(src("MlKitTranslator.kt").contains("if (wifiOnly) requireWifi()"))
+    @Test fun theEngineIsTheOneInNotice() {
+        fun sha(name: String) = MessageDigest.getInstance("SHA-256").digest(File("src/main/assets/translate/$name").readBytes())
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val notice = File("../NOTICE").readText()
+        for (name in listOf("bergamot-translator.wasm", "bergamot-translator.js")) assertTrue(name, notice.contains(sha(name)))
+        assertEquals("f38ef807636a7c994afedaab7ff8ffe0d590d21897f05139f747b80fd7bbe926", sha("bergamot-translator.wasm"))
+    }
+
+    @Test fun modelsAreAskedForAndWaitForWifiUnlessAllowed() {
+        val bar = src("TranslateBar.kt")
+        assertTrue(bar.contains("getBoolean(PrefKeys.TRANSLATE_WIFI_ONLY, true)"))
+        assertTrue(bar.contains("if (missing.isEmpty()) translate(job, plan) else askDownload(job, plan, missing)"))
+        assertTrue(src("TranslationModelStore.kt").contains("if (wifiOnly && !onWifi()) return Outcome.NOT_ON_WIFI"))
+        assertTrue(src("TranslationModelStore.kt").contains("instanceFollowRedirects = false"))
     }
 
     @Test fun theBarFollowsThePageAndItsDialogsCloseWithTheLock() {

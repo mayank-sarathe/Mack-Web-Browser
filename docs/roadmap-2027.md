@@ -26,7 +26,7 @@ Effort is in working days for one developer and comes from the planning agents' 
 ### Decisions (owner, 2026-12-28)
 1. Usage counts: on by default, as Brave does, with a notice (also to existing users) and a switch.
 2. Bookmark cap: left to the implementer; 2000.
-3. Translation: Google ML Kit, on device. PRIVACY.md must say what it reports to Google.
+3. Translation: Google ML Kit, on device. PRIVACY.md must say what it reports to Google. **Changed later the same day:** ML Kit is replaced by Firefox's Bergamot translator, on device (built).
 4. Userscripts in private tabs: a switch per script, off by default.
 Not answered, so unchanged or per the recommendation: audio in a locked private tab keeps stopping; the translate-by-address
 stopgap is not needed with ML Kit; the `__mdxsh` interface is replaced if it can be without weakening Shields.

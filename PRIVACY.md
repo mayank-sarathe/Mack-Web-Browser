@@ -5,9 +5,7 @@ _Last updated: 2026-12-28_
 Mack Web Browser is a free, open-source (GPL-3) Android browser. The developer
 does not operate any server for it, does not receive your browsing data, and does
 not sell or share your data. The app does send **anonymous usage counts** to
-GitHub, on by default, which you can switch off: see below. One optional
-feature, translating pages, uses a closed-source Google library that reports
-usage to Google; it is described further down.
+GitHub, on by default, which you can switch off: see below.
 
 ## Anonymous usage counts (on by default)
 
@@ -186,48 +184,20 @@ the article are loaded from the site as before. When you press **Listen**, Mack 
 your device's text-to-speech app, and picks only a voice that app reports as working without a network. What that speech app does with
 the text is governed by its own privacy policy.
 
-## Translating pages (optional, Google ML Kit)
+## Translating pages
 
-**Translate with Google** uses Google's ML Kit Translation and Language Identification libraries. They are closed source. Translation and
-language identification happen on your device: the text of the page and the translation are not sent to Google or anyone else. The libraries
-do not start until you first agree to use the feature, and it is not available in private tabs.
+**Translate page** translates on your device with Bergamot, the open-source translator Firefox uses. The text of the page and the
+translation are not sent to anyone, and the translator has no network access. It is not available in private tabs.
 
-**What ML Kit sends to Google.** According to Google's [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)
-(last modified May 14, 2025; read 2026-12-28), which covers the latest version of each library:
+- **Language models** are downloaded only after you press **Download**, which shows the size first, on Wi-Fi unless you allow mobile data.
+  The only host is `firefox-settings-attachments.cdn.mozilla.net` (Mozilla). The request is a plain HTTPS GET of the model file, with the user
+  agent `Mack`, no cookies and no identifier; Mozilla sees your IP address and which language model was fetched, governed by the
+  [Mozilla Privacy Policy](https://www.mozilla.org/privacy/). Each file is checked against a SHA-256 built into the app.
+- **Page language:** taken from what the page declares; if it declares none, Android's on-device text classifier guesses it from the
+  page's text, and if that cannot tell, you are asked.
+- **Kept on your device:** the language you translate into, the Wi-Fi choice, the models (delete them in Settings → Privacy & Shields →
+  Translate pages) and the sites you chose never to translate (with the profile's site settings).
 
-- device information (manufacturer, model, OS version and build) and the available machine-learning hardware accelerators;
-- application information (Mack's package name and version);
-- per-installation identifiers that Google says are not intended to uniquely identify you or your device (for the "thin" kind of ML Kit
-  library, which Mack does not use, also a device identifier);
-- performance metrics such as latency, API configuration, input and output size, feature version, event types (such as initialisation,
-  model download, detection) and error codes;
-- the languages identified in pages, and the source and destination languages you translate between;
-- for translation, remote-configuration diagnostics through Firebase Remote Config and Firebase installations. Google's
-  [Firebase disclosure](https://firebase.google.com/docs/android/play-data-disclosure) lists for Remote Config: country code, language code,
-  time zone, platform and OS version, Firebase app ID, package name and SDK version. The library's requests also identify the app by
-  package name and signing-certificate fingerprint.
-
-Google says this is used for diagnostics and usage analytics, is encrypted in transit (HTTPS) and is not transferred to third parties.
-**There is no switch that turns this reporting off.** Google sees your IP address with these requests. Google's handling of the data is
-governed by the [Google Privacy Policy](https://policies.google.com/privacy) and the [ML Kit terms](https://developers.google.com/ml-kit/terms).
-
-**Hosts contacted** (found in the library code; Google can redirect to other servers of its own):
-
-- `dl.google.com` and `redirector.gvt1.com` (which forwards to `*.gvt1.com`): language models, about 30 MB each, only after you press
-  **Download**, on Wi-Fi unless you allow mobile data;
-- `firebaselogging.googleapis.com`: the usage reports above;
-- `firebaseinstallations.googleapis.com` and `firebaseremoteconfig.googleapis.com`: the installation identifier and remote configuration.
-
-**Stopping it.** Settings → Privacy & Shields → Translate pages → **Turn translation off** deletes the downloaded models and takes your
-agreement back. The library stays loaded until Mack is closed, and reports it has already queued may still be sent. If you never use the
-feature, the library is never started.
-
-**Kept on your device:** your agreement, the language you translate into, the Wi-Fi choice, the models, and the sites you chose never to
-translate (with the profile's site settings).
-
-THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED,
-INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
-NONINFRINGEMENT.
 ## Sound in the background
 
 Read aloud, and with **Play in background** on (off by default) the sound of the tab in front, go on after you leave Mack. A media

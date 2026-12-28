@@ -22,14 +22,25 @@ the library source is unmodified and available at the URL above.
 Linked library: ZXing core 3.5.3 (https://github.com/zxing/zxing), Apache-2.0, unmodified, for "Show QR for this page" and the QR scanner.
 The Apache-2.0 text is at https://www.apache.org/licenses/LICENSE-2.0 .
 
-CLOSED-SOURCE libraries for "Translate with Google" (not covered by the GPL; no source is available):
-  Google ML Kit Translation       com.google.mlkit:translate:17.0.3
-  Google ML Kit Language ID       com.google.mlkit:language-id:17.0.6  (and their Google Play services, Firebase and datatransport dependencies)
-  Used under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) and the Translation terms
-  (https://developers.google.com/ml-kit/language/translation/translation-terms). They are Copyright Google LLC. The APK therefore contains
-  proprietary code next to GPL-3 code; see also the Google sign-in libraries.
-Translations are powered by Google Translate (https://cloud.google.com/translate). Google Translate is a trademark of Google LLC; no
-affiliation or endorsement is implied.
+Page translation ("Translate page") uses Mozilla's build of the Bergamot translator (https://github.com/mozilla/translations,
+MPL-2.0; it includes Marian (MIT), intgemm (MIT), SentencePiece (Apache-2.0) and their dependencies). Files in ui/src/main/assets/translate,
+obtained 2026-12-28:
+  bergamot-translator.wasm   engine version 4.0, release v0.6.0, source revision 1de4a085d3a7afb625c51a60aabb5ad298e4059f
+    https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-wasm-v2/a76f9efe-b185-4a7f-9c3b-5f5d216d12e6.zst
+    (Mozilla Remote Settings, collection translations-wasm-v2; unpacked with zstd)
+    SHA-256 as downloaded 327fcfc7b7e9d95f6fa0844ebf899cfc05469872ef02d3aef5783182839a6255
+    SHA-256 as shipped    f38ef807636a7c994afedaab7ff8ffe0d590d21897f05139f747b80fd7bbe926
+  bergamot-translator.js     the matching loader from Firefox's source tree, unmodified, with its MPL header
+    https://raw.githubusercontent.com/mozilla-firefox/firefox/9140dac1eab834541a75792a78a5ed2fbee39142/toolkit/components/translations/bergamot-translator/bergamot-translator.js
+    SHA-256 fb2dfc1d7a416aa8850af223f3e494b4a90efa16e121941dd75671294f87871f
+  LICENSE                    the MPL-2.0 text from the same Firefox directory
+worker.js follows the engine calls of Firefox's translations-engine.worker.js (MPL-2.0). The language models are not part of the app: they
+are Mozilla's, downloaded on request; catalogue.json lists them with their SHA-256 (tools/translate-catalogue.py).
+
+Linked library: zstd-jni 1.5.7-6 (https://github.com/luben/zstd-jni), BSD-2-Clause, unmodified, with Zstandard (BSD), to unpack the models.
+Copyright (c) 2015-present, Luben Karavelov. All rights reserved. Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that redistributions retain the copyright notice, the list of conditions and the disclaimer
+(full text: https://github.com/luben/zstd-jni/blob/master/LICENSE).
 
 Bundled filter lists (shields/src/main/assets/filters, unmodified, downloaded 2026-12-22):
   EasyList        https://easylist.to/easylist/easylist.txt        GPLv3+ or CC BY-SA 3.0 (the EasyList authors)

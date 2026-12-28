@@ -4,12 +4,15 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.content.SharedPreferences
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import android.icu.util.ULocale
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
+import android.view.textclassifier.TextClassificationManager
+import android.view.textclassifier.TextLanguage
 import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.view.isVisible
@@ -17,15 +20,18 @@ import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.PageEntryPoints
 import io.github.mackweb.browser.engine.PageTranslate
 import io.github.mackweb.browser.engine.ReaderScript
+import io.github.mackweb.browser.engine.TranslateModels
 import io.github.mackweb.browser.engine.UrlPolicy
 import org.json.JSONException
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.util.Locale
+import kotlin.concurrent.thread
 
 /**
- * "Translate with Google" for the page in front, and its bar: what is being translated into what, show the original, options,
- * close. Never in a private tab: nothing from one is handed to ML Kit, which reports the languages it sees to Google.
+ * "Translate page" for the page in front, and its bar: what is being translated into what, show the original, options, close.
+ * Translation happens on the device ([BergamotTranslator]); language models are downloaded from Mozilla after a question that
+ * says how large they are. Never in a private tab.
  */
 class TranslateBar(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val prefs: SharedPreferences,
@@ -42,7 +48,9 @@ class TranslateBar(
         var source: String? = null
         var target = ""
         var status = "Reading the page…"
-        var run: MlKitTranslator.Run? = null
+        var run: BergamotTranslator.Run? = null
+        /** Read by the download thread: the user closed the bar, so what is being downloaded for it is no longer wanted. */
+        @Volatile var stopped = false
         var finished = false
         var original = false
     }
@@ -52,20 +60,22 @@ class TranslateBar(
     private var sessions = 0
     private var dialog: Dialog? = null
 
-    /** Created on first use only, and only after consent: that is what starts ML Kit. */
-    private val translator by lazy { MlKitTranslator(context) }
+    private val catalogue by lazy {
+        TranslateModels.parse(context.assets.open("translate/catalogue.json").bufferedReader().use { it.readText() })
+    }
+    private val store by lazy { TranslationModelStore(context) }
+    private val translator by lazy { BergamotTranslator(context, catalogue, store) }
 
-    private var consented: Boolean
-        get() = prefs.getBoolean(PrefKeys.TRANSLATE_CONSENT, false)
-        set(v) { prefs.edit { putBoolean(PrefKeys.TRANSLATE_CONSENT, v) } }
     private var wifiOnly: Boolean
         get() = prefs.getBoolean(PrefKeys.TRANSLATE_WIFI_ONLY, true)
         set(v) { prefs.edit { putBoolean(PrefKeys.TRANSLATE_WIFI_ONLY, v) } }
     private var target: String
-        get() = PageTranslate.target(prefs.getString(PrefKeys.TRANSLATE_TARGET, null), Locale.getDefault().language, MlKitTranslator.languages)
+        get() = PageTranslate.target(prefs.getString(PrefKeys.TRANSLATE_TARGET, null), Locale.getDefault().toLanguageTag(), catalogue.languages)
         set(v) { prefs.edit { putString(PrefKeys.TRANSLATE_TARGET, v) } }
 
-    private fun name(language: String) = Locale(language).getDisplayLanguage(Locale.ENGLISH).ifEmpty { language }
+    private fun name(language: String): String = Locale.forLanguageTag(language).getDisplayName(Locale.ENGLISH).ifEmpty { language }
+    private fun pair(from: String, to: String) = "${name(from)} → ${name(to)}"
+    private fun megabytes(bytes: Long) = "${maxOf(1L, (bytes + 500_000) / 1_000_000)} MB"
 
     // ---- the bar ----
 
@@ -113,7 +123,7 @@ class TranslateBar(
     fun rows(): List<PageMenuRow> {
         val tab = model.current?.takeIf { usable(it) } ?: return emptyList()
         val off = never(UrlPolicy.hostOf(tab.url))
-        return listOf(PageMenuRow("translate", if (off) "Translate with Google (off for this site)" else "Translate with Google", true) { open() })
+        return listOf(PageMenuRow("translate", if (off) "Translate page (off for this site)" else "Translate page", true) { open() })
     }
 
     private fun open() {
@@ -124,7 +134,6 @@ class TranslateBar(
             never(host) -> ask("Translation is off for this site", "You chose never to translate $host.", "Allow again") {
                 sites.setPerm(host, SiteStore.TRANSLATE, Perm.ASK, false); open()
             }
-            !consented -> ask("Translate with Google", DISCLOSURE, "Agree and translate") { consented = true; open() }
             else -> start(tab)
         }
     }
@@ -147,12 +156,32 @@ class TranslateBar(
             val page = decode(answer)
             if (page == null || page.second.isEmpty()) { drop(job); signals.toast("No text to translate on this page"); return@evaluate }
             job.declared = page.first; job.texts = page.second
-            if (job.source != null) prepare(job) else translator.identify(PageTranslate.sample(job.texts)) { found ->
-                if (!alive(job)) return@identify
-                job.source = PageTranslate.source(found, job.declared, MlKitTranslator.languages)
+            fun known(detected: String?) {
+                job.source = PageTranslate.source(job.declared, detected, catalogue.languages)
                 if (job.source != null) prepare(job)
                 else chooseLanguage(job, "What language is this page in?") { job.source = it; prepare(job) }
             }
+            when {
+                job.source != null -> prepare(job)
+                PageTranslate.declares(job.declared) -> known(null)
+                else -> detect(PageTranslate.sample(job.texts)) { if (alive(job)) known(it) }
+            }
+        }
+    }
+
+    /** The language of [text] as Android's on-device text classifier sees it; [done] runs on the main thread, with null when unsure. */
+    private fun detect(text: String, done: (String?) -> Unit) {
+        val classifier = context.getSystemService(TextClassificationManager::class.java)?.textClassifier ?: return done(null)
+        val main = Handler(Looper.getMainLooper())
+        thread(name = "detect-language") {
+            val found = try {
+                val result = classifier.detectLanguage(TextLanguage.Request.Builder(text).build())
+                if (result.localeHypothesisCount == 0) null
+                else result.getLocale(0).takeIf { result.getConfidenceScore(it) >= 0.5f }?.let { locale: ULocale -> locale.toLanguageTag() }
+            } catch (_: RuntimeException) {
+                null // a device may come without a classifier, or with one that refuses
+            }
+            main.post { done(found) }
         }
     }
 
@@ -172,65 +201,71 @@ class TranslateBar(
             }
             return
         }
-        status(job, "Checking language models…")
-        translator.downloaded { have ->
-            if (!alive(job)) return@downloaded
-            if (have == null) { drop(job); signals.toast("Translation is not available"); return@downloaded }
-            val needed = PageTranslate.needed(source, job.target, have)
-            if (needed.isEmpty()) translate(job) else askDownload(job, needed)
-        }
+        val plan = catalogue.plan(source, job.target)
+        if (plan == null) { drop(job); signals.toast("${pair(source, job.target)} cannot be translated"); return }
+        val missing = plan.filterNot { store.has(it) }
+        if (missing.isEmpty()) translate(job, plan) else askDownload(job, plan, missing)
     }
 
-    private fun askDownload(job: Job, needed: List<String>) {
+    private fun askDownload(job: Job, plan: List<TranslateModels.Model>, missing: List<TranslateModels.Model>) {
         if (!inFront(job)) { drop(job); return }
-        val mobile = StyledDialog.check(context, kit, "Also use mobile data").apply { isChecked = !wifiOnly; isVisible = !onWifi() }
-        val list = needed.joinToString("\n") { "${name(it)}: about ${PageTranslate.MODEL_MB} MB" }
+        val mobile = StyledDialog.check(context, kit, "Also use mobile data").apply { isChecked = !wifiOnly; isVisible = !store.onWifi() }
+        val list = missing.joinToString("\n") { "${pair(it.from, it.to)}: ${megabytes(it.downloadSize)}" }
+        val through = if (plan.size == 2) "\nThis pair is translated through English." else ""
         dialog = StyledDialog.show(
-            context, kit, "Download to translate?", "$list\n\nDownloaded once from Google, then kept on this device. You can delete models in Settings.",
+            context, kit, "Download to translate?",
+            "$list\n\n${megabytes(missing.sumOf { it.downloadSize })} from Mozilla (${TranslateModels.HOST}), once, " +
+                "using ${megabytes(missing.sumOf { it.diskSize })} on this device. The page's text is not sent anywhere. " +
+                "You can delete languages in Settings.$through",
             content = mobile, positive = "Download", onDecline = { drop(job) },
         ) {
             val onlyWifi = !mobile.isChecked
-            if (onlyWifi && !onWifi()) { drop(job); signals.toast("Not on Wi-Fi. Connect, or tick Also use mobile data") }
-            else download(job, needed, onlyWifi)
+            if (onlyWifi && !store.onWifi()) { drop(job); signals.toast("Not on Wi-Fi. Connect, or tick Also use mobile data") }
+            else download(job, plan, missing, onlyWifi)
         }
     }
 
-    private fun download(job: Job, left: List<String>, onlyWifi: Boolean) {
-        val language = left.firstOrNull() ?: return translate(job)
-        status(job, "Downloading ${name(language)}, about ${PageTranslate.MODEL_MB} MB…")
-        translator.download(language, onlyWifi) { ok ->
+    private fun download(job: Job, plan: List<TranslateModels.Model>, missing: List<TranslateModels.Model>, onlyWifi: Boolean) {
+        if (!alive(job)) return
+        val total = megabytes(missing.sumOf { it.downloadSize })
+        status(job, "Downloading language models, $total…")
+        store.download(missing, onlyWifi, { job.stopped }, { if (alive(job)) status(job, "Downloading ${megabytes(it)} of $total…") }) { outcome ->
             if (!alive(job)) return@download
-            if (ok) download(job, left.drop(1), onlyWifi) else { drop(job); signals.toast("The language model could not be downloaded") }
+            val problem = when (outcome) {
+                TranslationModelStore.Outcome.DONE -> return@download translate(job, plan)
+                TranslationModelStore.Outcome.STOPPED -> null
+                TranslationModelStore.Outcome.NOT_ON_WIFI -> "The download stopped: not on Wi-Fi"
+                TranslationModelStore.Outcome.NO_SPACE -> "Not enough free space for the language models"
+                TranslationModelStore.Outcome.FAILED -> "The language models could not be downloaded"
+            }
+            drop(job)
+            problem?.let { signals.toast(it) }
         }
     }
 
-    @android.annotation.SuppressLint("MissingPermission") // ACCESS_NETWORK_STATE is in the app manifest
-    private fun onWifi(): Boolean {
-        val network = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        return network.getNetworkCapabilities(network.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-    }
-
-    private fun translate(job: Job) {
-        val run = translator.open(job.source ?: return, job.target)
+    private fun translate(job: Job, plan: List<TranslateModels.Model>) {
+        val run = translator.open(plan)
         job.run = run
-        val pair = "${name(job.source!!)} → ${name(job.target)}"
+        val pair = pair(job.source!!, job.target)
         val batch = ArrayList<String?>(PageTranslate.BATCH)
         var translated = 0
+        status(job, "$pair · Starting…")
         fun step(i: Int) {
             if (!alive(job)) return
             if (i == job.texts.size) {
                 job.finished = true
+                run.close() // frees the models; the translated text stays with the page
                 if (translated == 0) { drop(job); signals.toast("This page could not be translated") }
-                else status(job, "$pair · Translated by Google Translate")
+                else status(job, "$pair · Translated on this device")
                 return
             }
-            status(job, "$pair · ${i * 100 / job.texts.size}% · Google Translate")
             run.translate(job.texts[i]) { result ->
                 batch.add(result); if (result != null) translated++
                 if (batch.size == PageTranslate.BATCH || i == job.texts.lastIndex) {
                     val from = i + 1 - batch.size
                     job.tab.evaluate(PageTranslate.apply(job.session, from, batch, !job.original)) { if (it == "false") drop(job) }
                     batch.clear()
+                    status(job, "$pair · ${(i + 1) * 100 / job.texts.size}%")
                 }
                 step(i + 1)
             }
@@ -275,7 +310,7 @@ class TranslateBar(
         var shown: Dialog? = null
         // A local flag: the next question may already be up when this dialog's dismissal is delivered.
         var answered = false
-        MlKitTranslator.languages.sortedBy { name(it) }.forEach { code ->
+        catalogue.languages.sortedBy { name(it) }.forEach { code ->
             col.addView(kit.row(null, name(code), onClick = { answered = true; shown?.dismiss(); picked(code) }))
         }
         shown = StyledDialog.choices(context, kit, title, content = col, buttons = listOf(StyledDialog.Btn("Cancel")))
@@ -292,8 +327,9 @@ class TranslateBar(
         dialog = StyledDialog.show(context, kit, title, message, positive = positive, consent = true) { yes() }
     }
 
-    /** ✕ and "Never": put the original text back and forget the translation. */
+    /** ✕ and "Never": put the original text back, stop a download for it and forget the translation. */
     private fun leave(tab: EngineTab) {
+        jobs[tab.id]?.stopped = true
         jobs[tab.id]?.takeIf { it.run != null && alive(it) }?.let { tab.runScript(PageTranslate.show(it.session, true)) }
         forget(tab)
     }
@@ -316,10 +352,10 @@ class TranslateBar(
     /** Leaving Mack or locking: a dialog is a window of its own and would stay above the lock screen. */
     fun dismiss() { dialog?.dismiss(); dialog = null }
 
-    /** The activity is going: each translator holds a model in memory, and nothing more may be asked of the pages. */
+    /** The activity is going: the translator holds models in memory, and nothing more may be asked of the pages. */
     fun close() {
         dismiss()
-        jobs.values.forEach { it.run?.close() }
+        jobs.values.forEach { it.stopped = true; it.run?.close() }
         jobs.clear()
     }
 
@@ -330,44 +366,35 @@ class TranslateBar(
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun reopen() { showSettings() }
         col.addView(kit.row(null, "Translate into", name(target), kit.icon("chevron", kit.faint, 18)) { dismiss(); chooseLanguage(null, "Translate into") { target = it; reopen() } })
-        col.addView(kit.toggleRow("Download models on Wi-Fi only", "Each language is about ${PageTranslate.MODEL_MB} MB", wifiOnly, { wifiOnly = it }))
+        col.addView(kit.toggleRow("Download models on Wi-Fi only", "One for each direction, usually 15 to 40 MB", wifiOnly, { wifiOnly = it }))
         col.addView(kit.section("Downloaded languages"))
-        val models = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(models)
         fun note(text: String) = kit.text(text, 12.5f, kit.mute).apply { setPadding(dp(12), dp(6), dp(12), dp(6)) }
-        if (!consented) models.addView(note("None. Translation has not been used yet."))
-        else translator.downloaded { have ->
-            models.removeAllViews()
-            val languages = have.orEmpty().filter { it != PageTranslate.BUILT_IN }.sortedBy { name(it) }
-            if (languages.isEmpty()) models.addView(note("None."))
-            languages.forEach { code ->
-                models.addView(kit.row(null, name(code), "About ${PageTranslate.MODEL_MB} MB", kit.smallButton("Delete", danger = true) { dismiss(); translator.delete(code) { reopen() } }))
-            }
+        val downloaded = catalogue.models.filter { store.has(it) }
+        if (downloaded.isEmpty()) col.addView(note("None."))
+        downloaded.groupBy { it.language }.entries.sortedBy { name(it.key) }.forEach { (code, models) ->
+            val sub = models.joinToString(", ") { pair(it.from, it.to) } + " · " + megabytes(models.sumOf { it.diskSize })
+            col.addView(kit.row(null, name(code), sub, kit.smallButton("Delete", danger = true) { delete(models); reopen() }))
         }
         val blocked = sites.hosts().filter { never(it) }
         if (blocked.isNotEmpty()) col.addView(kit.section("Never translate"))
         blocked.forEach { host -> col.addView(kit.row(null, host, trailing = kit.smallButton("Allow") { sites.setPerm(host, SiteStore.TRANSLATE, Perm.ASK, false); dismiss(); reopen() })) }
         col.addView(kit.section("About"))
-        col.addView(note(DISCLOSURE))
-        col.addView(note(DISCLAIMER))
-        val off = StyledDialog.Btn("Turn translation off", StyledDialog.Btn.Kind.DANGER) { turnOff() }
-        dialog = StyledDialog.choices(context, kit, "Translate pages", content = col, buttons = listOfNotNull(StyledDialog.Btn("Close"), off.takeIf { consented }))
+        col.addView(note(ABOUT))
+        val all = StyledDialog.Btn("Delete all languages", StyledDialog.Btn.Kind.DANGER) { delete(downloaded) }
+        dialog = StyledDialog.choices(context, kit, "Translate pages", content = col, buttons = listOfNotNull(StyledDialog.Btn("Close"), all.takeIf { downloaded.isNotEmpty() }))
     }
 
-    /** Takes the agreement back and deletes the models. The library stays loaded until Mack is closed. */
-    private fun turnOff() {
-        jobs.values.map { it.tab }.forEach { leave(it) }
-        translator.downloaded { have -> have.orEmpty().filter { it != PageTranslate.BUILT_IN }.forEach { translator.delete(it) {} } }
-        consented = false
-        signals.toast("Translation is off. Close Mack to unload the translator")
+    /** Translations that are running end first: their models are about to go. */
+    private fun delete(models: List<TranslateModels.Model>) {
+        dismiss()
+        jobs.values.filter { it.run != null && !it.finished }.map { it.tab }.forEach { leave(it) }
+        models.forEach { store.delete(it) }
     }
 
     private companion object {
-        const val DISCLOSURE = "Pages are translated on this device by Google's ML Kit, which is closed source. The page's text is not sent " +
-            "anywhere. ML Kit does send Google information about your device and Mack, an installation identifier, performance and error " +
-            "figures and the languages involved, and it offers no switch for that. Not available in private tabs."
-        const val DISCLAIMER = "THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE " +
-            "TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF " +
-            "MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT."
+        const val ABOUT = "Pages are translated on this device by Bergamot, the open-source translator Firefox uses. The page's text is not " +
+            "sent anywhere. Language models are downloaded from Mozilla (${TranslateModels.HOST}) when you agree. If a page does not " +
+            "say its language, Android's on-device text classifier guesses it. Machine translation makes mistakes. Not available in " +
+            "private tabs."
     }
 }

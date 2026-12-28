@@ -18,7 +18,6 @@ import kotlin.random.Random
 /** [UsageStore] in a preferences file of its own. One instance per process: it is the lock of [UsageCounter]. */
 internal class PrefsUsageStore(private val prefs: SharedPreferences) : UsageStore {
     override var on: Boolean get() = prefs.getBoolean("on", true); set(v) = prefs.edit { putBoolean("on", v) }
-    override var noticed: Boolean get() = prefs.getBoolean("noticed", false); set(v) = prefs.edit { putBoolean("noticed", v) }
     override var lastDay: Long?
         get() = if (prefs.contains("last_day")) prefs.getLong("last_day", 0) else null
         set(v) = prefs.edit { if (v == null) remove("last_day") else putLong("last_day", v) }
@@ -46,7 +45,7 @@ class UsageReporter private constructor(private val context: Context) {
         schedule(justSent = false, replace = false)
     }
 
-    /** The notice's buttons and the Settings switch. */
+    /** The switch in Settings and on the setup guide's last page. */
     fun setOn(on: Boolean) {
         counter.setOn(on)
         if (!on) jobs()?.cancel(JOB_ID)

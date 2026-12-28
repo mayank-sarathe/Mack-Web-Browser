@@ -16,6 +16,7 @@ import io.github.mackweb.browser.engine.GuideLaunch
 import io.github.mackweb.browser.engine.GuideSetting
 import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.SetupGuide
+import io.github.mackweb.browser.engine.GuideToggle
 import io.github.mackweb.browser.engine.WhatsNew
 import io.github.mackweb.browser.engine.WhatsNewItems
 import io.github.mackweb.browser.shields.ShieldsMode
@@ -55,8 +56,8 @@ class OverlayHost(
     private val sharingTab: () -> EngineTab?, private val session: ProfileSession, private val defaults: PageDefaults,
     private val layoutPrefs: LayoutPrefs, private val signals: UiSignals, private val policy: SitePolicy,
 ) {
-    /** The usage counts' notice and viewer. Guest sessions and private tabs never count (see [usageMoment]). */
-    val usage = UsageNotice(context, { theme.kit }, ::usageState) { settings.refresh() }
+    /** The usage counts' switch and viewer. Guest sessions and private tabs never count (see [usageMoment]). */
+    val usage = UsageDetails(context, { theme.kit }, ::usageState, ::tourDone)
     /** "Open in another app?" for tel:, upi:, intent: ... links (see [ExternalLinkPrompt]). */
     val externalLinks = ExternalLinkPrompt(context, { theme.kit }, { signals.toast(it) })
     val httpAuth = HttpAuthPrompt(context) { theme.kit }
@@ -145,7 +146,26 @@ class OverlayHost(
                 context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
                 // the real MackDex state, the same reading the Start Pages' chip uses
                 io.github.mackweb.browser.engine.HelperState.of(io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexInstalled(context), io.github.mackweb.browser.screenshare.MackDexPresence.isMackDexTrusted(context)),
-                available, held)
+                available, held,
+                askLocation = !host.hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION) && !host.hasPermission(Manifest.permission.ACCESS_FINE_LOCATION),
+                askNotifications = android.os.Build.VERSION.SDK_INT >= 33 && !host.hasPermission(Manifest.permission.POST_NOTIFICATIONS))
+        }
+        override var usageOn: Boolean
+            get() = usage.on
+            set(v) { usage.on = v; settings.refresh() }
+        override fun showUsageCounts() = usage.show()
+        override fun requestSetupPermissions(wanted: List<GuideToggle>) {
+            val permissions = wanted.flatMap {
+                when (it) {
+                    GuideToggle.LOCATION -> listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+                    GuideToggle.NOTIFICATIONS -> listOf(Manifest.permission.POST_NOTIFICATIONS)
+                    GuideToggle.USAGE -> emptyList()
+                }
+            }
+            if (permissions.isEmpty()) return
+            // asked here, so the first download and the first to-do deadline do not ask again
+            if (GuideToggle.NOTIFICATIONS in wanted) prefs.edit { putBoolean(PrefKeys.DL_NOTIF_ASKED, true); putBoolean(PrefKeys.TODO_NOTIF_ASKED, true) }
+            host.requestPermissions(permissions.toTypedArray()) { TodoReminderCenter.sync(context); pushStartPages() }
         }
         override var savedStep: String?
             get() = prefs.getString(PrefKeys.SETUP_STEP, null)
@@ -208,20 +228,20 @@ class OverlayHost(
         }
         offerWhatsNew()
         launched = true
-        usageMoment(launchHasLink)
+        usageMoment()
         offerDefaultBrowser(launchHasLink)
     }
 
     // ---- usage counts ----
-    /**
-     * Mack is being used in a normal tab: the notice if it was not answered yet (not on top of a link that was just opened), else count.
-     * Nothing while the guide is up, in a Guest session or with a private tab in front.
-     */
-    fun usageMoment(launchHasLink: Boolean = false) {
+    /** The setup guide was finished or skipped, and is not waiting to be resumed: the user has had the switch in front of them. */
+    private fun tourDone() = (prefs.getBoolean(PrefKeys.ONBOARDED, false) || prefs.getBoolean(PrefKeys.ONBOARDED_V2, false)) &&
+        prefs.getString(PrefKeys.SETUP_STEP, null) == null
+
+    /** Mack is being used in a normal tab: count, unless the guide is not behind the user, in a Guest session or with a private tab in front. */
+    fun usageMoment() {
         val tab = current ?: return
-        if (!launched || !host.isInFront() || guide.isOpen || session.profiles.isGuest || tab.isPrivate || sharingTab() != null) return
-        if (launchHasLink && !UsageReporter.of(context).store.noticed) return
-        usage.offer()
+        if (!launched || !host.isInFront() || !tourDone() || guide.isOpen || session.profiles.isGuest || tab.isPrivate) return
+        UsageReporter.of(context).used(usageState())
     }
 
     private fun usageState() = io.github.mackweb.browser.engine.UsageState(
@@ -358,7 +378,7 @@ class OverlayHost(
         override var usageCounts: Boolean
             get() = usage.on
             set(v) { usage.on = v }
-        override fun showUsageCounts() = usage.details()
+        override fun showUsageCounts() = usage.show()
         override var sponsorBlock: Boolean
             get() = SponsorBlockController.of(context).enabled
             set(v) { SponsorBlockController.of(context).enabled = v }

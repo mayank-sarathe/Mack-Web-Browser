@@ -484,7 +484,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("anonymous usage counts analytics telemetry statistics privacy") {
                 kit.toggleRow("Send anonymous usage counts", "On by default. Mack fetches a few tiny files from its GitHub release page and GitHub counts them: no id, no addresses, nothing from private tabs or guests. GitHub sees your IP address.", host.usageCounts, { host.usageCounts = it }, kit.icon("trackers", kit.mute))
             },
-            Entry("see exactly what is sent usage counts") { kit.row(kit.icon("info", kit.mute), UsageNotice.SEE, "The requests for usage counts, those waiting and the last ten", chevron()) { host.showUsageCounts() } },
+            Entry("see exactly what is sent usage counts") { kit.row(kit.icon("info", kit.mute), UsageDetails.SEE, "The requests for usage counts, those waiting and the last ten", chevron()) { host.showUsageCounts() } },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), "Global Privacy Control", "Sent with page loads and shown to sites as navigator.globalPrivacyControl (not added to images, scripts and other sub-requests)") },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), "Upgrade to HTTPS", "http links open securely when the site supports it") },
             Entry("translate translation language models bergamot mozilla") { kit.row(kit.icon("translate", kit.mute), "Translate pages", "Language and downloaded models", chevron()) { host.openTranslateSettings() } },

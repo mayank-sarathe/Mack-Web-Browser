@@ -8,6 +8,9 @@ enum class GuideSetting(val a11y: String) {
 /** One value of a [GuideSetting]: [value] is what is saved, [desc] the sentence shown under the control while it is selected. */
 data class GuideOption(val value: String, val label: String, val sub: String? = null, val desc: String? = null)
 
+/** A switch on the finish screen: the usage counts, or an Android permission asked for when the guide is finished. */
+enum class GuideToggle { USAGE, LOCATION, NOTIFICATIONS }
+
 /** What a row of the extras step, or the link on the finish screen, starts. */
 enum class GuideAction { DEFAULT_BROWSER, IMPORT_BOOKMARKS, ABOUT }
 
@@ -35,6 +38,9 @@ sealed interface GuideBlock {
     data class Note(val text: String, val tone: Tone = Tone.PLAIN) : GuideBlock
     /** "Show me the shield": [live] is said when the real button is marked beside the guide, [picture] with the drawing. */
     data class Peek(val show: String, val hide: String, val picture: String, val live: String) : GuideBlock
+    data class SwitchRow(val toggle: GuideToggle, val title: String, val line: String)
+    /** The finish screen's switches, all on to begin with. */
+    data class Switches(val rows: List<SwitchRow>) : GuideBlock
     /** What is set now, read back from the real stores ([SetupGuide.summary]). */
     data object Summary : GuideBlock
     data class Link(val text: String, val label: String, val action: GuideAction) : GuideBlock
@@ -62,6 +68,9 @@ data class GuideEnv(
     val helper: HelperState = HelperState.MISSING,
     val roleAvailable: Boolean = false,
     val roleHeld: Boolean = false,
+    /** Android has not granted it yet, so the finish screen offers its switch. */
+    val askLocation: Boolean = false,
+    val askNotifications: Boolean = false,
 )
 
 data class SummaryRow(val label: String, val value: String, val where: String)
@@ -181,12 +190,24 @@ object SetupGuide {
             ), emptyList(), GuideText.EXTRAS_FINISH)
 
         out += GuideStep(DONE, false, GuideText.DONE_TITLE, GuideText.DONE_BODY, listOf(
+            switches(env), // first, so it is on screen without scrolling
             GuideBlock.Summary,
             GuideBlock.Note(GuideText.DONE_AGAIN),
             GuideBlock.Link(GuideText.DONE_CREDIT, GuideText.DONE_ABOUT, GuideAction.ABOUT),
         ), emptyList(), GuideText.DONE_GO)
         return out
     }
+
+    private fun switches(env: GuideEnv) = GuideBlock.Switches(listOfNotNull(
+        GuideBlock.SwitchRow(GuideToggle.USAGE, GuideText.DONE_USAGE_TITLE, GuideText.DONE_USAGE_LINE),
+        GuideBlock.SwitchRow(GuideToggle.LOCATION, GuideText.DONE_LOCATION_TITLE, GuideText.DONE_LOCATION_LINE).takeIf { env.askLocation },
+        GuideBlock.SwitchRow(GuideToggle.NOTIFICATIONS, GuideText.DONE_NOTIF_TITLE, GuideText.DONE_NOTIF_LINE).takeIf { env.askNotifications },
+    ))
+
+    /** What Android is asked for when the guide is finished: each permission on offer whose switch was not turned off. */
+    fun permissionsWanted(env: GuideEnv, off: Set<GuideToggle>): List<GuideToggle> = listOfNotNull(
+        GuideToggle.LOCATION.takeIf { env.askLocation }, GuideToggle.NOTIFICATIONS.takeIf { env.askNotifications },
+    ) - off
 
     /** The Turbo choices in the order of [TurboDownloads.CHOICES]; each one's sentence is that setting's own measured claim, or the single-stream line. */
     fun turboOptions(): List<GuideOption> = TurboDownloads.CHOICES.map { (threads, label) ->

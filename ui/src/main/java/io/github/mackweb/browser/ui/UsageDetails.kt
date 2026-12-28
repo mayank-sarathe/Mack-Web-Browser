@@ -2,47 +2,29 @@ package io.github.mackweb.browser.ui
 
 import android.app.Dialog
 import android.content.Context
+import io.github.mackweb.browser.engine.GuideText
 import io.github.mackweb.browser.engine.UsageAssets
 import io.github.mackweb.browser.engine.UsageCounts
 import io.github.mackweb.browser.engine.UsageState
 
 /**
- * The words about usage counts: the notice shown once (to new and to existing users) before anything is sent, and "See exactly what is
- * sent". [state] reads the few counted settings.
+ * "See exactly what is sent", and the usage counts switch behind Settings and the setup guide's last page. [state] reads the few counted
+ * settings; [started] is false until the setup guide was finished or skipped, and nothing is counted before that.
  */
-class UsageNotice(private val context: Context, private val kit: () -> Kit, private val state: () -> UsageState, private val changed: () -> Unit) {
+class UsageDetails(private val context: Context, private val kit: () -> Kit, private val state: () -> UsageState, private val started: () -> Boolean) {
     private val usage get() = UsageReporter.of(context)
+
     private var dialog: Dialog? = null
     val isOpen get() = dialog?.isShowing == true
-    private var asked = false
 
     var on: Boolean
         get() = usage.store.on
         set(v) = usage.setOn(v) // no counting from here: Settings may be open from a private tab or a Guest session
 
-    /** Shows the notice until it has been closed once; after that, Mack being used is what is counted. */
-    fun offer() {
-        if (usage.store.noticed) used() else if (!asked) show()
-    }
-
-    private fun used() = usage.used(state())
-
-    /** On by default, as in Brave and Chrome: closing it with Back leaves counting on. Nothing is sent while it is still on screen. */
-    private fun show() {
-        asked = true
-        dialog = StyledDialog.choices(context, kit(), TITLE, NOTICE, buttons = listOf(
-            StyledDialog.Btn(SEE) { details { if (!usage.store.noticed) show() } },
-            StyledDialog.Btn("Turn off") { usage.setOn(false); changed() },
-            StyledDialog.Btn("Keep on", StyledDialog.Btn.Kind.PRIMARY) { usage.setOn(true); changed(); used() },
-        )).apply { setCanceledOnTouchOutside(false); setOnCancelListener { usage.setOn(true); changed(); used() } }
-    }
-
-    /** "See exactly what is sent". [onClosed] runs however the window is closed. */
-    fun details(onClosed: () -> Unit = {}) {
+    fun show() {
         val k = kit()
         val text = k.text(describe(), 13f, k.ink).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.15f) }
         dialog = StyledDialog.choices(context, k, SEE, content = text, buttons = listOf(StyledDialog.Btn("Close")))
-            .apply { setOnDismissListener { onClosed() } }
     }
 
     private fun describe(): String {
@@ -55,7 +37,7 @@ class UsageNotice(private val context: Context, private val kit: () -> Kit, priv
             "This is a debug build: it sends nothing.".takeIf { usage.debug },
             when {
                 !store.on -> "Usage counts are off. Nothing is sent."
-                !store.noticed -> "Nothing has been sent yet. Counting starts when you close the notice, unless you turn it off."
+                !started() -> "Nothing has been sent yet. Counting starts when you finish or skip the setup guide, unless you turn it off."
                 else -> "Usage counts are on."
             },
             "Each count is one request to fetch a tiny file from Mack's release page on GitHub:\n${UsageAssets.url("NAME")}\n" +
@@ -71,12 +53,7 @@ class UsageNotice(private val context: Context, private val kit: () -> Kit, priv
     }
 
     companion object {
-        const val TITLE = "Anonymous usage counts"
-        const val SEE = "See exactly what is sent"
-        const val NOTICE = "Mack now counts how many people use it, and it is on unless you turn it off. It fetches a few tiny files from " +
-            "Mack's release page on GitHub, and GitHub counts the downloads: that Mack was used, its version, your Android version group, " +
-            "phone or tablet, and a few settings. No id, no addresses or searches, nothing from private tabs or guest sessions. GitHub sees " +
-            "your IP address, and the totals are public. It starts when you close this notice; you can turn it off here or later in Settings, under Privacy & Shields."
+        const val SEE = GuideText.DONE_USAGE_SEE
         private val ONCE = setOf("weekly", "monthly", "first")
     }
 }

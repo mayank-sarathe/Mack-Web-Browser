@@ -102,8 +102,6 @@ data class PendingCount(val counter: String, val dueMillis: Long)
 interface UsageStore {
     /** The Settings switch. On until the user turns it off. */
     var on: Boolean
-    /** The user closed the notice (or used the switch). Nothing is planned or sent before that. */
-    var noticed: Boolean
     /** The UTC day of the last planned ping; null before the first one. */
     var lastDay: Long?
     /** Lines of "due counter". */
@@ -114,8 +112,6 @@ interface UsageStore {
 
 /** What is planned, sent and shown. Callers on different threads share one lock through [store]. */
 class UsageCounter(private val store: UsageStore) {
-    private val active get() = store.on && store.noticed
-
     fun pending(): List<PendingCount> = store.queue.lines().mapNotNull { line ->
         val (due, counter) = line.split(' ', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
         PendingCount(counter, due.toLongOrNull() ?: return@mapNotNull null)
@@ -127,16 +123,16 @@ class UsageCounter(private val store: UsageStore) {
     fun recent(): List<String> = store.log.lines().filter { it.isNotEmpty() }.reversed()
 
     fun setOn(on: Boolean) = synchronized(store) {
-        store.on = on; store.noticed = true
+        store.on = on
         if (!on) store.queue = ""
     }
 
     /**
-     * Puts today's counters in the queue, once a day; nothing while off or before the notice was answered. The caller must not call this
-     * for a guest session or while a private tab is in front.
+     * Puts today's counters in the queue, once a day; nothing while off. The caller must not call this before the setup guide was
+     * finished or skipped, for a guest session or while a private tab is in front.
      */
     fun plan(version: String, sdk: Int, smallestWidthDp: Int, state: UsageState, nowMillis: Long, random: Random) = synchronized(store) {
-        if (!active) return@synchronized
+        if (!store.on) return@synchronized
         val day = UsageCounts.epochDay(nowMillis)
         val counters = UsageAssets.today(version, sdk, smallestWidthDp, state, day, store.lastDay)
         if (counters.isEmpty()) return@synchronized
@@ -146,7 +142,7 @@ class UsageCounter(private val store: UsageStore) {
 
     /** How long until the next send, or null when there is nothing to send. [justSent] keeps two requests apart even when both are overdue. */
     fun nextDelay(nowMillis: Long, justSent: Boolean, random: Random): Long? = synchronized(store) {
-        if (!active) return@synchronized null
+        if (!store.on) return@synchronized null
         val first = pending().minOfOrNull { it.dueMillis } ?: return@synchronized null
         val wait = (first - nowMillis).coerceIn(0, UsageCounts.MAX_DELAY_MS)
         if (justSent) maxOf(wait, random.nextLong(UsageAssets.MIN_GAP_MS, UsageAssets.MAX_GAP_MS)) else wait
@@ -158,7 +154,7 @@ class UsageCounter(private val store: UsageStore) {
      */
     fun sendOne(nowMillis: Long, send: (url: String) -> Boolean): Boolean {
         val next = synchronized(store) {
-            if (!active) return false
+            if (!store.on) return false
             val list = pending().filter { nowMillis - it.dueMillis < UsageAssets.STALE_MS }
             val next = list.filter { it.dueMillis <= nowMillis }.minByOrNull { it.dueMillis }
             save(if (next == null) list else list - next)

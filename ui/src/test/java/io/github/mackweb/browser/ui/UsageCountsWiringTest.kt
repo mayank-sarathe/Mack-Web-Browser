@@ -21,16 +21,23 @@ class UsageCountsWiringTest {
 
     @Test fun guestSessionsPrivateTabsAndTheGuideNeverCount() {
         val moment = overlay.substringAfter("fun usageMoment(").substringBefore("\n    }")
-        assertTrue(moment.contains("guide.isOpen || session.profiles.isGuest || tab.isPrivate"))
-        assertEquals("one way in", 1, Regex("usage\\.offer\\(\\)").findAll(overlay).count())
-        assertTrue(ui("BrowserView.kt").contains("if (!tab.isPrivate) post { overlays.usageMoment(openedByLink) }"))
+        assertTrue(moment.contains("!tourDone() || guide.isOpen || session.profiles.isGuest || tab.isPrivate"))
+        assertEquals("one way in", 1, Regex("\\.used\\(usageState\\(\\)\\)").findAll(overlay).count())
+        assertTrue(ui("BrowserView.kt").contains("if (!tab.isPrivate) post { overlays.usageMoment() }"))
     }
 
-    @Test fun nothingIsCountedWhileTheNoticeIsUpAndBackLeavesItOn() {
-        val notice = ui("UsageNotice.kt")
-        assertTrue(notice.contains("if (usage.store.noticed) used() else if (!asked) show()"))
-        assertTrue(notice.contains("StyledDialog.Btn(\"Turn off\") { usage.setOn(false); changed() }"))
-        assertTrue(notice.contains("setOnCancelListener { usage.setOn(true); changed(); used() }"))
+    @Test fun nothingIsCountedBeforeTheGuideIsFinishedOrSkipped() {
+        val done = overlay.substringAfter("private fun tourDone() =").substringBefore("\n\n")
+        assertTrue(done.contains("PrefKeys.ONBOARDED, false") && done.contains("PrefKeys.ONBOARDED_V2, false"))
+        assertTrue("an interrupted guide is not a finished one", done.contains("prefs.getString(PrefKeys.SETUP_STEP, null) == null"))
+    }
+
+    @Test fun thereIsNoPopUpAndOnlyTheFinishButtonAsksAndroid() {
+        assertTrue(!File("src/main/java/io/github/mackweb/browser/ui/UsageNotice.kt").exists())
+        val view = ui("SetupGuideView.kt")
+        assertTrue(view.contains("if (move == GuideNav.Move.NEXT && leaving.id == SetupGuide.DONE) SetupGuide.permissionsWanted(env, switchedOff) else emptyList()"))
+        assertEquals(1, Regex("host\\.requestSetupPermissions").findAll(view).count())
+        assertTrue(view.contains("if (usage) host.usageOn else r.toggle !in switchedOff"))
     }
 
     @Test fun theSwitchTheViewerAndTheJobAreThere() {

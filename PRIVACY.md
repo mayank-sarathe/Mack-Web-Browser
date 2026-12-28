@@ -12,9 +12,10 @@ GitHub, on by default, which you can switch off: see below.
 To know roughly how many people use Mack, the app fetches tiny files from one release of a separate public repository, `mayank-sarathe/mack-usage-counters`, tagged
 `usage-counters`, and GitHub counts how often each file was downloaded. The developer sees only those totals, and so can everyone else.
 
-- **Choice:** counting is on by default. A notice is shown to new and existing users; nothing is sent while it is on screen, and
-  counting starts when you close it unless you choose "Turn off". Later: Settings → Privacy & Shields → "Send anonymous usage counts". "See exactly what is sent" lists the requests, those
-  waiting and the last ten.
+- **Choice:** counting is on by default and there is no pop-up. A new install counts and sends nothing until the setup guide is
+  finished or skipped. The guide's last page has the switch "Send anonymous usage counts"; skipping the guide leaves it on. Later:
+  Settings → Privacy & Shields. If you turned it off before, it stays off. "See exactly what is sent" (in both places) lists the
+  requests, those waiting and the last ten.
 - **What each request is:** a plain HTTPS GET of `https://github.com/mayank-sarathe/mack-usage-counters/releases/download/usage-counters/NAME.txt`,
   which GitHub redirects to a host under `githubusercontent.com` (`release-assets.githubusercontent.com` at the time of writing). No body,
   no cookies, no token, no id; the user agent is `MackWebBrowser-UsageCount`.

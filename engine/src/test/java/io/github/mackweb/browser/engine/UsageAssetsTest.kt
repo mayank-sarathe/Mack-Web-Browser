@@ -13,7 +13,7 @@ import java.time.LocalDate
 import kotlin.random.Random
 
 class UsageAssetsTest {
-    private class Store(override var on: Boolean = true, override var noticed: Boolean = true) : UsageStore {
+    private class Store(override var on: Boolean = true) : UsageStore {
         override var lastDay: Long? = null
         override var queue = ""
         override var log = ""
@@ -35,15 +35,13 @@ class UsageAssetsTest {
     @Test fun theAddressIsAFileOfTheCountersRelease() = assertEquals(
         "https://github.com/mayank-sarathe/mack-usage-counters/releases/download/usage-counters/daily.txt", UsageAssets.url("daily"))
 
-    @Test fun nothingIsPlannedOrSentWhenOffOrBeforeTheNotice() {
-        for (s in listOf(Store(on = false), Store(noticed = false))) {
-            val c = UsageCounter(s)
-            c.plan(noon)
-            assertEquals("", s.queue); assertNull(s.lastDay)
-            s.queue = "0 daily"
-            assertFalse(c.sendOne(noon) { error("sent") })
-            assertNull(c.nextDelay(noon, false, Random(1)))
-        }
+    @Test fun nothingIsPlannedOrSentWhenOff() {
+        val s = Store(on = false); val c = UsageCounter(s)
+        c.plan(noon)
+        assertEquals("", s.queue); assertNull(s.lastDay)
+        s.queue = "0 daily"
+        assertFalse(c.sendOne(noon) { error("sent") })
+        assertNull(c.nextDelay(noon, false, Random(1)))
     }
 
     @Test fun theFirstDaySendsEveryCounterOnceAndTheNextDayOnlyThePing() {

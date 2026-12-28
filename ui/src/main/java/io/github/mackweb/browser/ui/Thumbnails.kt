@@ -56,10 +56,13 @@ class Thumbnails(private val context: Context, private val ui: Handler, private 
 
     private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mdx-thumbs-read") }
 
+    /** File names by address. Closing a tab compares its picture's file with every other tab's, so a name is worked out once. */
+    private val names = HashMap<String, String>()
+
     private fun thumbFile(url: String): java.io.File? {
         if (!url.startsWith("http")) return null
-        val h = java.security.MessageDigest.getInstance("SHA-1").digest(url.substringBefore('#').toByteArray()).joinToString("") { "%02x".format(it) }.take(20)
-        return java.io.File(thumbDir, "$h.webp")
+        if (names.size >= MAX_NAMES) names.clear()
+        return java.io.File(thumbDir, names.getOrPut(url) { thumbName(url) })
     }
 
     private fun saveThumb(tab: EngineTab, bmp: Bitmap) {
@@ -125,4 +128,15 @@ class Thumbnails(private val context: Context, private val ui: Handler, private 
         if (level >= 10) thumbs.trimToSize(thumbs.size() / 2)
         if (level == 15 || level >= 40) { thumbs.evictAll(); sleepBackground() } // disk copies stay; they are re-read when the switcher opens
     }
+}
+
+private const val MAX_NAMES = 1000
+private const val HEX = "0123456789abcdef"
+
+/** The file of a page's picture: the first ten bytes of the SHA-1 of its address without the fragment, in hex. */
+internal fun thumbName(url: String): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-1").digest(url.substringBefore('#').toByteArray())
+    val name = StringBuilder(25)
+    for (i in 0 until 10) name.append(HEX[digest[i].toInt() shr 4 and 15]).append(HEX[digest[i].toInt() and 15])
+    return name.append(".webp").toString()
 }

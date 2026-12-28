@@ -19,6 +19,8 @@ import io.github.mackweb.browser.engine.DownloadNotifier
 import io.github.mackweb.browser.engine.HostBackoff
 import io.github.mackweb.browser.engine.HttpDownloadJob
 import io.github.mackweb.browser.engine.HttpHops
+import io.github.mackweb.browser.engine.LinkDownload
+import io.github.mackweb.browser.engine.PageFetch
 import io.github.mackweb.browser.engine.PlanState
 import io.github.mackweb.browser.engine.Profiles
 import io.github.mackweb.browser.engine.SegmentDownloader
@@ -275,6 +277,21 @@ class DownloadController(
         } else dispatch(tab, url, userAgent, contentDisposition, mimeType, contentLength)
     }
 
+    /**
+     * "Download link" on a long-press. The address alone often names a file badly, so the server is asked for its name and type
+     * first; unlike [probeSize] with the tab's cookies, as the user has asked for this file.
+     */
+    fun requestLink(tab: EngineTab, url: String) {
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return
+        val userAgent = tab.userAgent; val page = tab.url; val profile = tab.profile
+        toast("Preparing the download\u2026")
+        pool.execute {
+            val info = PageFetch(userAgent, page, { u -> cookiesOnMain(u, profile) }, timeoutMs = 8_000).head(url)
+            // Closed or locked meanwhile: nothing is started for a tab that is gone.
+            ui.post { if (tabs?.tabs?.contains(tab) != false) request(tab, url, userAgent, LinkDownload.disposition(url, info), info?.mime, info?.length ?: -1) }
+        }
+    }
+
     private fun dispatch(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {
         val scheme = url.substringBefore(':').lowercase()
         when (scheme) {
@@ -366,13 +383,7 @@ class DownloadController(
 
     // ---- http job ----
 
-    /** The WebView cookie jar may only be touched on the main thread; the download thread waits for it (a few milliseconds). */
-    private fun cookiesOnMain(url: String, profile: String): String? {
-        var out: String? = null; val latch = java.util.concurrent.CountDownLatch(1)
-        ui.post { try { out = engine.cookiesFor(url, profile) } catch (_: Exception) {} finally { latch.countDown() } }
-        latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
-        return out
-    }
+    private fun cookiesOnMain(url: String, profile: String): String? = engine.cookiesFromWorker(ui, url, profile)
 
     private fun track(id: Long, done: Long, total: Long) {
         val lv = live[id] ?: return; val now = System.currentTimeMillis()
@@ -597,9 +608,9 @@ class DownloadController(
      * "Clear finished" (all = false) drops completed, failed and canceled rows and leaves running and paused ones alone; "Clear all" also cancels those.
      * Files already saved are kept unless [deleteFiles]. Returns how many rows went.
      */
-    fun clear(all: Boolean, deleteFiles: Boolean): Int {
+    fun clear(all: Boolean, deleteFiles: Boolean, only: (BrowserStore.Download) -> Boolean = { true }): Int {
         var n = 0
-        rows().filter { io.github.mackweb.browser.engine.DownloadClear.removes(it.state, all) }.forEach { r ->
+        rows().filter { io.github.mackweb.browser.engine.DownloadClear.removes(it.state, all) && only(it.d) }.forEach { r ->
             val d = r.d; val id = d.id
             heldByNetwork.remove(id); waiting.remove(id); stopTransfer(live.remove(id)); dropPartial(id)
             if (deleteFiles && d.state == DownloadState.COMPLETED.name) saver.delete(d.uri)

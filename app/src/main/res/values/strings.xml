@@ -1,4 +1,19 @@
 <resources>
     <string name="app_name">Mack</string>
     <string name="search_with_mack">Search with Mack</string>
+    <!-- Home screen search widget -->
+    <string name="widget_search_label">Mack search</string>
+    <string name="widget_search_description">Search, voice search and QR scanner</string>
+    <string name="widget_search_hint">Search or type URL</string>
+    <string name="widget_voice">Voice search</string>
+    <string name="widget_scan">Scan a QR code</string>
+    <!-- Long-press on the app icon -->
+    <string name="shortcut_new_tab_short">New tab</string>
+    <string name="shortcut_new_tab_long">New tab</string>
+    <string name="shortcut_private_tab_short">Private</string>
+    <string name="shortcut_private_tab_long">New private tab</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search the web</string>
+    <string name="shortcut_scan_short">Scan QR</string>
+    <string name="shortcut_scan_long">Scan a QR code</string>
 </resources>

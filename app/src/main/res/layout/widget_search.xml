@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Home screen search bar: one rounded bar, centred in its cell. Every tap target is at least 48 dp. Fixed words and icons only. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_gravity="center_vertical"
+        android:background="@drawable/widget_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <LinearLayout
+            android:id="@+id/widget_search"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_ripple_bar"
+            android:contentDescription="@string/widget_search_hint"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp">
+
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:importantForAccessibility="no"
+                android:src="@mipmap/ic_launcher" />
+
+            <TextView
+                android:id="@+id/widget_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:paddingStart="12dp"
+                android:paddingEnd="0dp"
+                android:text="@string/widget_search_hint"
+                android:textColor="@color/widget_hint"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/widget_voice"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_ripple_button"
+            android:contentDescription="@string/widget_voice"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_widget_mic" />
+
+        <ImageView
+            android:id="@+id/widget_scan"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_ripple_button"
+            android:contentDescription="@string/widget_scan"
+            android:focusable="true"
+            android:padding="12dp"
+            android:src="@drawable/ic_widget_qr" />
+    </LinearLayout>
+</FrameLayout>

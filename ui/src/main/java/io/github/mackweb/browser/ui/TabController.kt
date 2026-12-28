@@ -99,7 +99,7 @@ class TabController(
 
     /** A saved private tab as a sleeping one: it loads when it is first chosen. The caller places it in the model. */
     fun sleepingPrivate(url: String, title: String): EngineTab {
-        val tab = engine.createTab(TabRequest(profile = privateProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        val tab = engine.createTab(TabRequest(profile = privateProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
         privateDataLeft = true
         tab.view.visibility = View.GONE
         hooks.created(tab)
@@ -114,7 +114,7 @@ class TabController(
     /** A tab that does not load until it is chosen; null at the tab limit. */
     private fun openAsleep(url: String, title: String, pdf: Boolean): EngineTab? {
         if (!io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) return null
-        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
         tab.view.visibility = View.GONE
         model.add(tab)
         hooks.created(tab)
@@ -144,7 +144,7 @@ class TabController(
         if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
-        else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom), listener)
+        else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
         if (tab.isPrivate) privateDataLeft = true
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
@@ -203,19 +203,32 @@ class TabController(
     /** Puts a closing tab on its profile's closed-tab stack. Private tabs and the guest session leave nothing behind. */
     private fun remember(tab: EngineTab) {
         if (tab.isPrivate || profiles.isGuest || tab is InternalTab) return
-        closed.of(profiles.activeId).push(ClosedTab(tab.url, tab.title, model.groups.groupOf(tab.id), model.workspaces[tab.id], tab.scrollOffset, model.isPinned(tab)))
+        closed.of(profiles.activeId).push(ClosedTab(tab.url, tab.title, model.groups.groupOf(tab.id), model.workspaces[tab.id], tab.scrollOffset, model.isPinned(tab), System.currentTimeMillis()))
+        closedChanged()
     }
 
-    /** Ctrl+Shift+T: brings back the most recently closed tab of this profile, with its group, workspace, pin and scroll position. */
+    private val redrawClosed = Runnable { if (!disposed) signals.renderPanel() }
+    /** The History page lists closed tabs. Posted once, so that closing many tabs redraws it one time. */
+    private fun closedChanged() { signals.ui.removeCallbacks(redrawClosed); signals.ui.post(redrawClosed) }
+
+    /** Ctrl+Shift+T: brings back the most recently closed tab of this profile. */
     fun reopenClosed(): EngineTab? {
+        val c = closed.of(profiles.activeId).peek() ?: run { signals.toast("No recently closed tabs"); return null }
+        return reopenClosed(c)
+    }
+
+    /** Brings back one closed tab of this profile, with its group, workspace, pin and scroll position. It stays listed at the tab limit. */
+    fun reopenClosed(c: ClosedTab): EngineTab? {
         val stack = closed.of(profiles.activeId)
-        val c = stack.pop() ?: run { signals.toast("No recently closed tabs"); return null }
-        val t = openTab(c.url) ?: run { stack.push(c); return null }
+        if (c !in stack) return null // already reopened from a list drawn before
+        val t = openTab(c.url) ?: return null
+        stack.remove(c)
         c.groupId?.takeIf { model.groups.get(it) != null }?.let { model.groups.assign(t.id, it) }
         c.workspace?.takeIf { it in Workspaces.NAMES }?.let { model.workspaces[t.id] = it }
         if (c.pinned) model.pin(t)
         if (c.scrollY > 0) pendingScroll[t.id] = c.scrollY
         signals.refreshStrip()
+        closedChanged()
         return t
     }
 

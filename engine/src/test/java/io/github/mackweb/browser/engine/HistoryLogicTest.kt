@@ -34,7 +34,27 @@ class HistoryLogicTest {
 
     @Test fun clearLastHour() {
         val items = listOf(now - 10 * 60_000, now - 59 * 60_000, now - 61 * 60_000, now - 5 * 3_600_000, 0L)
-        assertEquals(listOf(now - 61 * 60_000, now - 5 * 3_600_000, 0L), HistoryLogic.keepAfterClearHour(items, { it }, now))
+        assertEquals(listOf(now - 61 * 60_000, now - 5 * 3_600_000, 0L), HistoryLogic.keepAfterClear(items, { it }, now, HistoryLogic.HOUR))
+    }
+
+    @Test fun eachRangeKeepsWhatIsOlder() {
+        val hour = HistoryLogic.HOUR
+        val items = listOf(now - hour / 2, now - 2 * hour, now - 3 * 24 * hour, now - 10 * 24 * hour, now - 40 * 24 * hour)
+        ClearRange.entries.forEachIndexed { i, r -> assertEquals(r.label, items.drop(i + 1), HistoryLogic.keepAfterClear(items, { it }, now, r.windowMs)) }
+    }
+
+    @Test fun undatedEntriesGoOnlyWithAllTimeAndFutureOnesAlwaysGo() {
+        val items = listOf(now + 5_000, 0L)
+        assertEquals(listOf(0L), HistoryLogic.keepAfterClear(items, { it }, now, ClearRange.FOUR_WEEKS.windowMs))
+        assertEquals(emptyList<Long>(), HistoryLogic.keepAfterClear(items, { it }, now, null))
+    }
+
+    @Test fun aRemovedEntryGoesBackWhereItWas() {
+        assertEquals(1, HistoryLogic.restoreIndex(listOf(30L, 10L), 20L, 1))
+        assertEquals("newer visits arrived since", 3, HistoryLogic.restoreIndex(listOf(50L, 40L, 30L, 10L), 20L, 1))
+        assertEquals("undated keeps its place", 1, HistoryLogic.restoreIndex(listOf(30L, 0L), 0L, 1))
+        assertEquals("a shorter (searched) list", 1, HistoryLogic.restoreIndex(listOf(30L), 20L, 7))
+        assertEquals(0, HistoryLogic.restoreIndex(emptyList(), 20L, 4))
     }
 
     @Test fun bookmarkRoundTrip() {

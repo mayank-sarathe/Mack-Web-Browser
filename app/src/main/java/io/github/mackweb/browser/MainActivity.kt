@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import io.github.mackweb.browser.engine.LaunchAction
 import io.github.mackweb.browser.engine.PrivateLock
 import io.github.mackweb.browser.engine.webview.WebViewEngine
 import io.github.mackweb.browser.screenshare.MackDexPresence
@@ -91,9 +92,13 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     }
 
     private var filesDone: ((List<String>?) -> Unit)? = null
-    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> filesPicked(uris) }
+    private val oneFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> filesPicked(listOfNotNull(uri)) }
+
+    private fun filesPicked(uris: List<android.net.Uri>) {
         ownScreenClosed()
-        filesDone?.invoke(if (uris.isNullOrEmpty()) null else uris.map { it.toString() }); filesDone = null
+        val done = filesDone; filesDone = null
+        done?.invoke(uris.takeIf { it.isNotEmpty() }?.map { it.toString() })
     }
 
     override fun pickFiles(mimeTypes: List<String>, multiple: Boolean, result: (List<String>?) -> Unit) {
@@ -101,7 +106,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         filesDone = result
         val types = mimeTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.contains('/') }.ifEmpty { listOf("*/*") }
         ownScreenOpens()
-        try { filePicker.launch(types.toTypedArray()) } catch (e: Exception) { PrivateLock.away.left(); throw e }
+        try { (if (multiple) filePicker else oneFilePicker).launch(types.toTypedArray()) } catch (e: Exception) { PrivateLock.away.left(); throw e }
     }
 
     private var saveDone: ((String?) -> Unit)? = null
@@ -162,7 +167,8 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         browser.setLaunchContext(dex && referrer?.host == MACKDEX, intent.getStringExtra(EXTRA_LAYOUT)?.takeIf { dex })
         // Reopened from Recents, a link or a shared text would be opened or searched again.
         val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        browser.start(if (savedInstanceState == null && !replayed) intent else null)
+        val fresh = savedInstanceState == null && !replayed
+        browser.start(if (fresh) intent else null, if (fresh) launchAction(intent) else null)
         // reopening from Recents replays the old intent: that is not a tap on a reminder
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openReminder(intent)
         Log.i(TAG, "engine=${engine.name} shields=${NativeShields.version()} mackdexTrusted=${MackDexPresence.isMackDexTrusted(this)}")
@@ -171,7 +177,9 @@ class MainActivity : AppCompatActivity(), BrowserHost {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if ((referrer?.host == MACKDEX || intent.hasExtra(EXTRA_LAYOUT)) && mackDexTrusted()) browser.setLaunchContext(true, intent.getStringExtra(EXTRA_LAYOUT))
-        if (!openReminder(intent)) browser.handleIntent(intent)
+        val launch = launchAction(intent)
+        if (launch != null) { if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) browser.openLaunchAction(launch) }
+        else if (!openReminder(intent)) browser.handleIntent(intent)
     }
 
     /**
@@ -179,6 +187,13 @@ class MainActivity : AppCompatActivity(), BrowserHost {
      * a MackDex signed like Mack is installed. Nothing is trusted because of them.
      */
     private fun mackDexTrusted() = MackDexPresence.isMackDexTrusted(this)
+
+    /**
+     * What the search widget or a launcher shortcut asks for. It counts only through the non-exported alias, and nothing but the
+     * action is read, so another app cannot use this to open a tab, the camera or an address.
+     */
+    private fun launchAction(intent: Intent): LaunchAction? =
+        if (intent.component?.className == LaunchActivity.ENTRY) LaunchAction.parse(intent.action) else null
 
     /** A tap on a To-Do reminder, which can only come through the non-exported alias. */
     private fun openReminder(intent: Intent): Boolean {

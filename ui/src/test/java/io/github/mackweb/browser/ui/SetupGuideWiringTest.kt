@@ -47,7 +47,7 @@ class SetupGuideWiringTest {
         assertEquals("the guide opens by itself from one place only", 1, Regex("guide\\.open\\(a\\.welcome").findAll(overlay).count())
     }
     @Test fun startOpensThePageFirstAndReadsTheLaunchIntentBeforeTheGuide() {
-        val start = browser.substringAfter("fun start(launchIntent: Intent?) {").substringBefore("\n    }")
+        val start = browser.substringAfter("fun start(launchIntent: Intent?, launch: LaunchAction? = null) {").substringBefore("\n    }")
         assertTrue(start.indexOf("c.profileSession.start { handleIntent(launchIntent) }") in 0 until start.indexOf("overlays.launch("))
         assertTrue(start.contains("launchIntent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString"))
         assertTrue("posted, so the first page is never waited for", start.contains("ui.postDelayed({ overlays.launch(launchHasLink = link) }, 700)"))

@@ -100,6 +100,17 @@ from canvas and audio and rounds down the processor-core and memory values. The 
 memory only and is different after Mack restarts. Your switches are kept with the profile's settings on your device; a switch changed
 in a private tab is kept in memory only. It sends nothing anywhere and does not stop a site from identifying you by other means.
 
+## Crash log (on your device only)
+
+When Mack's own code fails, it writes a short note to the app's private storage: the time, the Mack and Android versions, whether it
+was the main or a background thread, and the names of the error types and code locations (class, method, file and line). It **never**
+records an error's message, and so no web addresses, page text, searches, account details or tokens. At most 10 entries and 64 KB are
+kept, the oldest dropped first. **Nothing is ever sent by itself.** About & Support → Contact → **Crash log** shows the entries, together
+with the times Android says it ended Mack because it stopped responding, crashed in native code or ran out of memory (Android's own
+record, of which Mack shows only the reason and the time). **Share** hands the text you can see under **View**, with your Android
+version, device model and web engine, to the app you pick. **Delete** removes it. A crash of a website's page process is not
+recorded.
+
 ## Removing what is stored
 
 - **Forget this site** (Site settings) deletes, for one site and its subdomains, the cookies, site storage and cache of the current
@@ -199,7 +210,10 @@ password written before the host name is removed. **Never included:** private ta
 Google can see the files' names, sizes and times, not what is in them. Nothing is sent to the developer.
 
 The files are updated when you open or leave Mack and when you send a tab; clearing history or closing tabs reaches Drive at the next
-such update. The passphrase is never stored or uploaded; the device keeps the key made from it, encrypted by the Android Keystore.
+such update. If that upload does not get through (no network, or Android ended Mack), the file stays on your device, encrypted exactly
+as it would be in Drive, and Android runs it again when there is a network: at most five tries within a day, waiting longer each time,
+and none after Google refuses the sign-in or asks for your permission. It is removed once sent, or when you turn sync off; clearing
+history also takes the history out of it. The passphrase is never stored or uploaded; the device keeps the key made from it, encrypted by the Android Keystore.
 A forgotten passphrase cannot be recovered. **Turn off** deletes this device's file, **Remove** another device's file (it returns if
 sync is still on there) and **Delete all** every file of this feature. Signing the profile out turns the feature off on this device
 but leaves its last upload in Drive.
@@ -233,6 +247,9 @@ translation are not sent to anyone, and the translator has no network access. It
   Translate pages) and the sites you chose never to translate (with the profile's site settings).
 
 ## Sound in the background
+
+To show which tab is playing, and to pause it from the notification, a script in each embedded frame of a page tells Mack only that
+something in it is audible. It reads nothing from the page and nothing is stored.
 
 Read aloud, and with **Play in background** on (off by default) the sound of the tab in front, go on after you leave Mack. A media
 notification, which Android can also show on the lock screen and pass to connected devices such as a watch or car, then carries the

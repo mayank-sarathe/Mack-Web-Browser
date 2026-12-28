@@ -2,6 +2,7 @@ package io.github.mackweb.browser.ui
 
 import android.accounts.Account
 import android.app.Activity
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -14,6 +15,7 @@ import io.github.mackweb.browser.engine.BookmarkFolder
 import io.github.mackweb.browser.engine.BookmarkSync
 import io.github.mackweb.browser.engine.SyncBookmark
 import io.github.mackweb.browser.engine.SyncSet
+import io.github.mackweb.browser.engine.SyncRetryPolicy
 import io.github.mackweb.browser.engine.SyncState
 import io.github.mackweb.browser.engine.SyncTomb
 import org.json.JSONArray
@@ -184,7 +186,7 @@ class DriveSync(private val activity: () -> Activity?) {
     }
 
     internal fun authorize(act: ComponentActivity, email: String, interactive: Boolean, got: (String?, String) -> Unit) {
-        val request = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).setAccount(Account(email, "com.google")).build()
+        val request = request(email)
         val client = Identity.getAuthorizationClient(act)
         client.authorize(request).addOnSuccessListener { r ->
             val pending = r.pendingIntent
@@ -210,5 +212,22 @@ class DriveSync(private val activity: () -> Activity?) {
         /** The answer of a quiet sync that would have needed Google's permission question. */
         const val NEEDS_CONSENT = "Google needs your permission for Drive. Tap Sync."
         private const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"; private const val TAG = "GoogleAuth"
+
+        private fun request(email: String) = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).setAccount(Account(email, "com.google")).build()
+
+        /**
+         * A token with no window and nothing shown, for work in the background. [got] runs on the main thread with a token, or with
+         * why there is none: [SyncRetryPolicy.Outcome.REFUSED] when only the user can put it right.
+         */
+        internal fun authorizeQuietly(context: Context, email: String, got: (String?, SyncRetryPolicy.Outcome?) -> Unit) {
+            Identity.getAuthorizationClient(context).authorize(request(email)).addOnSuccessListener { r ->
+                val token = r.accessToken.takeUnless { r.hasResolution() }
+                got(token, if (token == null) SyncRetryPolicy.Outcome.REFUSED else null)
+            }.addOnFailureListener { e ->
+                val status = (e as? com.google.android.gms.common.api.ApiException)?.statusCode
+                android.util.Log.i(TAG, "quiet authorize failed: ${status ?: e.javaClass.simpleName}")
+                got(null, status?.let(SyncRetryPolicy::ofGoogleStatus) ?: SyncRetryPolicy.Outcome.TEMPORARY)
+            }
+        }
     }
 }

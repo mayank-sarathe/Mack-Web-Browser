@@ -9,8 +9,8 @@ data class ContextTarget(
 )
 
 enum class CtxAction {
-    OPEN_LINK_TAB, OPEN_LINK_PRIVATE, OPEN_LINK_SPLIT, COPY_LINK, COPY_LINK_TEXT,
-    OPEN_IMAGE_TAB, SAVE_IMAGE, COPY_IMAGE_URL,
+    OPEN_LINK_TAB, OPEN_LINK_PRIVATE, OPEN_LINK_SPLIT, COPY_LINK, COPY_LINK_TEXT, SHARE_LINK, DOWNLOAD_LINK,
+    OPEN_IMAGE_TAB, SAVE_IMAGE, COPY_IMAGE_URL, SHARE_IMAGE,
     COPY_SELECTION, SEARCH_SELECTION, OPEN_SELECTION_URL,
     BACK, FORWARD, RELOAD, INSPECT,
 }
@@ -26,6 +26,9 @@ object ContextMenuModel {
         return Regex("^(https?://|www\\.)\\S+$", RegexOption.IGNORE_CASE).matches(t) || Regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+(:\\d+)?(/\\S*)?$", RegexOption.IGNORE_CASE).matches(t)
     }
 
+    /** Only what Mack can ask a server for. */
+    private fun isWeb(url: String) = url.startsWith("http://", true) || url.startsWith("https://", true)
+
     fun groups(t: ContextTarget): List<List<CtxItem>> {
         val out = ArrayList<List<CtxItem>>()
         val link = t.linkUrl?.takeIf { it.isNotBlank() && UrlPolicy.isNavigable(it) }
@@ -35,12 +38,15 @@ object ContextMenuModel {
             CtxItem(CtxAction.OPEN_LINK_SPLIT, "Open in Split View"),
             CtxItem(CtxAction.COPY_LINK, "Copy link address"),
             if (t.linkText.isNullOrBlank()) null else CtxItem(CtxAction.COPY_LINK_TEXT, "Copy link text"),
+            if (isWeb(link)) CtxItem(CtxAction.SHARE_LINK, "Share link") else null,
+            if (isWeb(link)) CtxItem(CtxAction.DOWNLOAD_LINK, "Download link") else null,
         )
         val img = t.imageUrl?.takeIf { it.isNotBlank() }
         if (img != null) out += listOfNotNull(
             CtxItem(CtxAction.OPEN_IMAGE_TAB, "Open image in new tab"),
             if (img.startsWith("http", true)) CtxItem(CtxAction.SAVE_IMAGE, "Save image") else null,
             if (img.startsWith("http", true)) CtxItem(CtxAction.COPY_IMAGE_URL, "Copy image address") else null,
+            if (isWeb(img) || img.startsWith("data:image/", true)) CtxItem(CtxAction.SHARE_IMAGE, "Share image") else null,
         )
         val sel = t.selection?.trim().orEmpty()
         if (sel.isNotEmpty()) out += listOfNotNull(

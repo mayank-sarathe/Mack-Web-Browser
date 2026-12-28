@@ -14,16 +14,23 @@ class ContextMenuModelTest {
         val on = ContextMenuModel.groups(ContextTarget(canGoBack = true, canGoForward = true)).flatten()
         assertTrue(on.first { it.action == BACK }.enabled && on.first { it.action == FORWARD }.enabled)
     }
-    @Test fun linkActions() = assertEquals(listOf(OPEN_LINK_TAB, OPEN_LINK_PRIVATE, OPEN_LINK_SPLIT, COPY_LINK, COPY_LINK_TEXT) + page,
+    @Test fun linkActions() = assertEquals(listOf(OPEN_LINK_TAB, OPEN_LINK_PRIVATE, OPEN_LINK_SPLIT, COPY_LINK, COPY_LINK_TEXT, SHARE_LINK, DOWNLOAD_LINK) + page,
         ContextMenuModel.actions(ContextTarget(linkUrl = "https://a.com/x", linkText = "Read more")))
     @Test fun linkWithoutTextHasNoCopyText() = assertFalse(COPY_LINK_TEXT in ContextMenuModel.actions(ContextTarget(linkUrl = "https://a.com/x")))
     @Test fun privateTabsDoNotOfferPrivateTab() = assertFalse(OPEN_LINK_PRIVATE in ContextMenuModel.actions(ContextTarget(linkUrl = "https://a.com/", privateTab = true)))
     @Test fun javascriptLinksGetNoLinkActions() = assertEquals(page, ContextMenuModel.actions(ContextTarget(linkUrl = "javascript:void(0)")))
-    @Test fun imageActions() = assertEquals(listOf(OPEN_IMAGE_TAB, SAVE_IMAGE, COPY_IMAGE_URL) + page, ContextMenuModel.actions(ContextTarget(imageUrl = "https://a.com/i.png")))
-    @Test fun dataImagesCannotBeSavedOrCopiedByAddress() = assertEquals(listOf(OPEN_IMAGE_TAB) + page, ContextMenuModel.actions(ContextTarget(imageUrl = "data:image/png;base64,AAAA")))
+    @Test fun imageActions() = assertEquals(listOf(OPEN_IMAGE_TAB, SAVE_IMAGE, COPY_IMAGE_URL, SHARE_IMAGE) + page, ContextMenuModel.actions(ContextTarget(imageUrl = "https://a.com/i.png")))
+    @Test fun dataImagesCannotBeSavedOrCopiedByAddress() = assertEquals(listOf(OPEN_IMAGE_TAB, SHARE_IMAGE) + page, ContextMenuModel.actions(ContextTarget(imageUrl = "data:image/png;base64,AAAA")))
     @Test fun linkedImageGetsBothSets() {
         val a = ContextMenuModel.actions(ContextTarget(linkUrl = "https://a.com/", imageUrl = "https://a.com/i.png"))
-        assertTrue(OPEN_LINK_TAB in a && SAVE_IMAGE in a)
+        assertTrue(OPEN_LINK_TAB in a && SAVE_IMAGE in a && SHARE_LINK in a && SHARE_IMAGE in a && DOWNLOAD_LINK in a)
+    }
+    @Test fun onlyWebAddressesCanBeSharedOrDownloaded() {
+        val blank = ContextMenuModel.actions(ContextTarget(linkUrl = "about:blank"))
+        assertFalse(SHARE_LINK in blank || DOWNLOAD_LINK in blank)
+        assertFalse(SHARE_IMAGE in ContextMenuModel.actions(ContextTarget(imageUrl = "blob:https://a.com/x")))
+        assertFalse(SHARE_IMAGE in ContextMenuModel.actions(ContextTarget(imageUrl = "file:///data/x.png")))
+        assertFalse(SHARE_IMAGE in ContextMenuModel.actions(ContextTarget(imageUrl = "data:text/html,<p>")))
     }
     @Test fun selectionOffersCopySearchAndNamesTheEngine() {
         val g = ContextMenuModel.groups(ContextTarget(selection = "kotlin coroutines", searchEngineName = "Brave Search")).flatten()

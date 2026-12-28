@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The search widget and launcher shortcuts in the light theme, in Mack's own colours (Android 11). -->
+<resources>
+    <color name="widget_surface">#FFF9FAFD</color>
+    <color name="widget_outline">#1F1F2430</color>
+    <color name="widget_icon">#FF4A5266</color>
+    <color name="widget_hint">#FF5A6377</color>
+    <color name="widget_ripple">#290047AB</color>
+    <color name="shortcut_background">#FFE6EDFA</color>
+    <color name="shortcut_glyph">#FF0047AB</color>
+</resources>

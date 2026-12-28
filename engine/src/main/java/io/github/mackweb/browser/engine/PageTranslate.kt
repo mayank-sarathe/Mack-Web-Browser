@@ -13,25 +13,52 @@ object PageTranslate {
     const val MAX_PAGE_CHARS = 120_000
     /** Translations are put into the page this many at a time, so a long page changes while it is being translated. */
     const val BATCH = 20
+    /** Frames inside frames are followed this far. */
+    const val MAX_FRAME_DEPTH = 3
+
     /**
-     * Gathers the text of the rendered page, from the top, and remembers the nodes under [session]. A page already translated is first
-     * put back, so a translation is never translated. Answers a JSON string {"lang":…,"texts":[…]}.
+     * Gathers the text of the rendered page, from the top, and remembers the nodes under [session]; then that of its frames from the
+     * same origin. A frame from another origin cannot be reached from the page and keeps its own text. A frame used as an editor is
+     * left alone, like any editable text. A page already translated is first put back, so a translation is never translated.
+     * Answers a JSON string {"lang":…,"texts":[…]}.
      */
     fun collect(session: Int): String = """(function(){
 var old=window.__mdxTr;
 if(old)old.nodes.forEach(function(n,i){if(old.to[i]!==undefined&&n.nodeValue===old.to[i])n.nodeValue=old.from[i]});
-var s={id:${session},nodes:[],from:[],to:[],lead:[],trail:[]},texts=[],total=0,t;
+var s={id:${session},nodes:[],from:[],to:[],lead:[],trail:[]},texts=[],total=0;
 window.__mdxTr=s;
 if(!document.body)return JSON.stringify({lang:'',texts:[]});
 var skip='script,style,noscript,template,textarea,input,select,code,pre,kbd,samp,svg,canvas,[translate=no],.notranslate,[contenteditable]:not([contenteditable=false])';
-var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+function hidden(e){return e.checkVisibility?!e.checkVisibility({checkVisibilityCSS:true}):!e.getClientRects().length}
+function walk(d,depth){
+var w=d.createTreeWalker(d.body,NodeFilter.SHOW_TEXT),t;
 while(texts.length<$MAX_BLOCKS&&total<$MAX_PAGE_CHARS&&(t=w.nextNode())){
 var raw=t.nodeValue,core=raw.trim(),e=t.parentElement;
 if(!e||core.length<2||core.length>$MAX_BLOCK_CHARS||!/\p{L}/u.test(core)||e.closest(skip))continue;
-if(e.checkVisibility?!e.checkVisibility({checkVisibilityCSS:true}):!e.getClientRects().length)continue;
+if(hidden(e))continue;
 var a=raw.indexOf(core);
 s.nodes.push(t);s.from.push(raw);s.lead.push(raw.slice(0,a));s.trail.push(raw.slice(a+core.length));texts.push(core);total+=core.length}
+if(depth>=$MAX_FRAME_DEPTH)return;
+d.querySelectorAll('iframe,frame').forEach(function(f){try{
+var x=f.contentDocument;
+if(x&&x.body&&x.designMode!=='on'&&!x.body.isContentEditable&&!f.closest(skip)&&!hidden(f))walk(x,depth+1)}catch(err){}})}
+walk(document,0);
 return JSON.stringify({lang:document.documentElement.lang||'',texts:texts})})()"""
+
+    /** The language the page declares, without reading anything else of it. */
+    const val DECLARED = "(function(){var e=document.documentElement;return String(e&&e.lang||'').slice(0,35)})()"
+
+    /**
+     * The language to offer translating a finished page from, or null for no offer. Only what the page declares counts: nothing is
+     * guessed from its text. [declinedHere]: the reader said "Not now" for this site in this tab.
+     */
+    fun offer(
+        declared: String?, target: String, supported: Collection<String>, neverLanguages: Set<String>,
+        enabled: Boolean, privateTab: Boolean, neverSite: Boolean, declinedHere: Boolean,
+    ): String? {
+        if (!enabled || privateTab || neverSite || declinedHere || !declares(declared)) return null
+        return language(declared, supported)?.takeIf { it != target && it !in neverLanguages }
+    }
 
     /**
      * Puts [translations] in, starting at block [from]; a null keeps that block as it is. [shown] false only remembers them, for a
@@ -49,7 +76,7 @@ return JSON.stringify({lang:document.documentElement.lang||'',texts:texts})})()"
      * the translated text is gone from the page.
      */
     fun show(session: Int, original: Boolean): String = "(function(){var s=window.__mdxTr,live=false;if(!s||s.id!==$session)return false;" +
-        "s.nodes.forEach(function(n,i){if(s.to[i]===undefined||!n.isConnected)return;live=true;" +
+        "s.nodes.forEach(function(n,i){if(s.to[i]===undefined||!n.isConnected||!n.ownerDocument.defaultView)return;live=true;" +
         if (original) "if(n.nodeValue===s.to[i])n.nodeValue=s.from[i]});return live})()" else "if(n.nodeValue===s.from[i])n.nodeValue=s.to[i]});return live})()"
 
     /** A JavaScript string literal for any text. */

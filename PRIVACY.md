@@ -255,8 +255,11 @@ translation are not sent to anyone, and the translator has no network access. It
   [Mozilla Privacy Policy](https://www.mozilla.org/privacy/). Each file is checked against a SHA-256 built into the app.
 - **Page language:** taken from what the page declares; if it declares none, Android's on-device text classifier guesses it from the
   page's text, and if that cannot tell, you are asked.
-- **Kept on your device:** the language you translate into, the Wi-Fi choice, the models (delete them in Settings → Privacy & Shields →
-  Translate pages) and the sites you chose never to translate (with the profile's site settings).
+- **The offer to translate:** when a page in a normal tab has finished loading, Mack reads the language the page says it is in, and
+  nothing else, to offer a translation. Nothing is downloaded unless you accept, and you can turn the offer off.
+- **Kept on your device:** the language you translate into, the Wi-Fi choice, whether to offer, the languages never to offer, the
+  models (delete them in Settings → Privacy & Shields → Translate pages) and the sites you chose never to translate (with the
+  profile's site settings).
 
 ## Sound in the background
 

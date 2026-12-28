@@ -442,7 +442,7 @@ tools/build-rust.sh
 | `screenshare` | Screen sharing, with and without MackDex |
 | `userscripts` | The userscript runtime |
 
-**The project list.** The "More from Dynamic Mack" section is drawn from [docs/projects.json](docs/projects.json). To list another public repository of the developer, run `tools/add-project.py https://github.com/mayank-sarathe/<repo>` and commit. Browsers pick the new list up with their next filter-list update, with no app release. The app accepts plain text and links to `github.com/mayank-sarathe` only.
+**The project list.** The "More from Dynamic Mack" section is drawn from [docs/projects.json](docs/projects.json). To list another public repository of the developer, run `tools/add-project.py https://github.com/mayank-sarathe/<repo>`, sign with `tools/sign-projects.py sign` and commit. Browsers pick the new list up with their next filter-list update, with no app release. The app accepts a downloaded list only with that signature (checked against the public key in `ui/src/main/assets/projects.pub`; while the file holds no key, only the list inside the app is shown), and only plain text and links to `github.com/mayank-sarathe`.
 
 Developer history and decisions are in [HANDOFF.md](HANDOFF.md).
 

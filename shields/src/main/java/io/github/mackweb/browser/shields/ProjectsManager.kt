@@ -2,6 +2,7 @@ package io.github.mackweb.browser.shields
 
 import android.content.Context
 import io.github.mackweb.browser.engine.ProjectsCatalog
+import io.github.mackweb.browser.engine.ProjectsSignature
 import io.github.mackweb.browser.engine.ProjectsUpdater
 import io.github.mackweb.browser.engine.UpdateOutcome
 import java.io.File
@@ -11,11 +12,15 @@ import java.io.File
  * with them and under the same rules ([FilterManager] calls [refresh]): HTTPS, no cookies, unmetered network, and only while
  * "Auto-update filter lists" is on. When the user hides the showcase nothing is fetched at all. Without any download the copy that
  * ships in the app (`assets/projects.json`) is used.
+ *
+ * A download counts only with the owner's signature, checked against the public key in `assets/projects.pub`. A build without a key
+ * there fetches nothing and shows the shipped list.
  */
 class ProjectsManager private constructor(private val context: Context) {
     private val prefs = context.getSharedPreferences("filter_updates", Context.MODE_PRIVATE)
-    private val updater = ProjectsUpdater(File(context.filesDir, "projects"), HttpsFilterHttp())
-    private val bundled: String by lazy { try { context.assets.open("projects.json").bufferedReader().use { it.readText() } } catch (_: Exception) { "" } }
+    private val updater by lazy { ProjectsUpdater(File(context.filesDir, "projects"), HttpsFilterHttp(), ProjectsSignature.publicKey(asset("projects.pub"))) }
+    private val bundled: String by lazy { asset("projects.json") }
+    private fun asset(name: String) = try { context.assets.open(name).bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
     @Volatile private var cache: List<ProjectsCatalog.Project>? = null
     /** Called (on the fetching thread) after a newer list was saved. */
     @Volatile var onChanged: (() -> Unit)? = null

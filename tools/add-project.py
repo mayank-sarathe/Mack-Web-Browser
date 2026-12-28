@@ -4,8 +4,9 @@
     tools/add-project.py https://github.com/mayank-sarathe/SomeRepo [--tag "Open source"] [--accent blue|coral]
 
 It reads the repository's name and description with the `gh` command, appends an entry to docs/projects.json and copies that file to
-ui/src/main/assets/projects.json (the copy that ships inside the app; a unit test checks the two are identical). After you commit and push
-to main, browsers pick the new list up with their next filter-list update; no app release is needed. Edit the entry's text by hand in
+ui/src/main/assets/projects.json (the copy that ships inside the app; a unit test checks the two are identical). Then sign the list with
+`tools/sign-projects.py sign` and commit and push all three to main: browsers pick the new list up with their next filter-list update,
+with no app release. A list without the signature is ignored (and so is every download while the app has no public key). Edit the entry's text by hand in
 docs/projects.json if you want more than the repository description (headline, body, points, note), then run this tool with --sync.
 
 Rules the app enforces, so the tool enforces them too: the repository must be public and owned by mayank-sarathe, at most 8 projects,
@@ -23,6 +24,7 @@ def sync():
     json.load(open(SRC, encoding="utf-8"))  # must still be valid JSON
     shutil.copyfile(SRC, COPY)
     print("copied docs/projects.json to", os.path.relpath(COPY, ROOT))
+    print("now sign it: tools/sign-projects.py sign")
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

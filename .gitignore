@@ -32,3 +32,6 @@ MaterialYouNewTab-main.zip
 
 # Private reference screenshots
 /Part B2 Screenshot refer/
+
+# A private key never belongs in the repository (tools/sign-projects.py keeps it outside)
+*.pem

@@ -167,8 +167,9 @@ come from bookmarks only, and history is not read. All of this stays on your dev
   few common languages. Switching "Hide cookie banners" off stops all of it.
 - **The developer's project list (rides with the filter-list updates):** the Start Page and About & Support show a short list of the
   developer's other projects ("More from Dynamic Mack"). A copy ships inside the app. About once a day, under the same conditions as the
-  filter lists (HTTPS, Wi-Fi/unmetered only, only while "Auto-update filter lists" is on), the app downloads one small public file,
-  `docs/projects.json` of this project, from `raw.githubusercontent.com`. It is the same kind of plain GET: no cookies, no account, no
+  filter lists (HTTPS, Wi-Fi/unmetered only, only while "Auto-update filter lists" is on), the app downloads a small public file,
+  `docs/projects.json` of this project, and its signature, from `raw.githubusercontent.com` (only a build that carries the developer's
+  public signing key does; without it nothing is downloaded). It is the same kind of plain GET: no cookies, no account, no
   identifier, the generic `MackWebBrowser-FilterUpdate` user agent. GitHub sees your IP address like any download; the developer receives
   nothing and cannot tell who fetched it. The file is treated as plain text, and links in it are only accepted when they point at the
   developer's own GitHub account. If you hide the section (Customize → "Projects card" / "Projects button"), the file is not downloaded at all.

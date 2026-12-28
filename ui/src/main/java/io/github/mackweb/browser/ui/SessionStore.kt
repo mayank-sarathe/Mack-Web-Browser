@@ -54,6 +54,9 @@ class SessionStore(
         }
     }
 
+    /** The group that was being shown, null for all tabs. */
+    fun savedGroup(): Int? = prefs.getInt(sk(PrefKeys.TGROUP_SHOWN), 0).takeIf { it > 0 }
+
     /** Index of the tab that was in front, to select after [restore]. */
     fun savedIndex(count: Int) = prefs.getInt(sk(PrefKeys.INDEX), 0).coerceIn(0, (count - 1).coerceAtLeast(0))
 
@@ -83,8 +86,9 @@ class SessionStore(
             putString(sk(PrefKeys.SESSION), tabs.filter { !it.isPrivate }.map { it.url }.filter { ok(it) }.joinToString("\n"))
             putString(sk(PrefKeys.TITLES), TabTitlesCodec.encode(tabs.filter { restorable(it) }.map { it.title }))
             putString(sk(PrefKeys.GROUPS), tabs.filter { restorable(it) }.joinToString("\n") { model.workspaces[it.id].orEmpty() })
-            // Only groups with a saved tab: a group of private tabs alone would leave its name here in plain text.
-            putString(sk(PrefKeys.TGROUPS), model.groups.toJson(only = tabs.filter { restorable(it) }.mapNotNull { model.groups.groupOf(it.id) }.toSet()))
+            // Empty groups are kept. A group of private tabs alone is not: it would leave its name here in plain text.
+            putString(sk(PrefKeys.TGROUPS), model.groups.toJson(only = model.groups.savedIds()))
+            putInt(sk(PrefKeys.TGROUP_SHOWN), model.activeGroup?.takeIf { it in model.groups.savedIds() } ?: 0)
             putString(sk(PrefKeys.TGROUP_OF), tabs.filter { restorable(it) }.joinToString("\n") { model.groups.groupOf(it.id)?.toString().orEmpty() })
             putString(sk(PrefKeys.PINNED), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { model.isPinned(it) }))
             putString(sk(PrefKeys.MUTED), TabFlagsCodec.encode(tabs.filter { restorable(it) }.map { it.isMuted }))

@@ -39,6 +39,8 @@ internal object PrefKeys {
     const val LAST_MACKDEX_LAUNCH_MS = "last_mackdex_launch_ms"
     const val TGROUPS = "tab_groups"
     const val TGROUP_OF = "session_tab_group"
+    /** The id of the group being shown, 0 for all tabs. */
+    const val TGROUP_SHOWN = "session_tab_group_shown"
     const val PINNED = "session_pinned"
     const val MUTED = "session_muted"
     const val MODE = "layout_mode"

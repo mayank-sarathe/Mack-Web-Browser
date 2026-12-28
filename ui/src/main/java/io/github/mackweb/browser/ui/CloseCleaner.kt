@@ -53,7 +53,7 @@ class CloseCleaner(
 
     internal companion object {
         /** What [SessionStore] writes. */
-        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.TITLES, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.PDF_TABS, PrefKeys.INDEX, PrefKeys.SESSION_STATE)
+        val SESSION_KEYS = listOf(PrefKeys.SESSION, PrefKeys.TITLES, PrefKeys.GROUPS, PrefKeys.TGROUPS, PrefKeys.TGROUP_OF, PrefKeys.TGROUP_SHOWN, PrefKeys.PINNED, PrefKeys.MUTED, PrefKeys.PDF_TABS, PrefKeys.INDEX, PrefKeys.SESSION_STATE)
         // The switches are read and written here, not only through an instance: making a second [CloseCleaner] would take the
         // place of the activity's own one, which then clears nothing at close.
         fun choiceOf(prefs: SharedPreferences, suffix: String) = ClearOnClose.Choice(

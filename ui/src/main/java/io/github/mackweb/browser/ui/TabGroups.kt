@@ -2,16 +2,24 @@ package io.github.mackweb.browser.ui
 
 import android.graphics.Color
 import io.github.mackweb.browser.engine.TabGroupLogic
+import io.github.mackweb.browser.engine.TabGroupScope
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Coloured, nameable, collapsible tab groups. Membership is by runtime tab id; definitions persist per profile. */
+/**
+ * Coloured, nameable, collapsible tab groups. Membership is by runtime tab id; definitions persist per profile.
+ * A group stays, also when empty, until it is deleted. The one exception: a group that only ever held private tabs goes
+ * with its last tab and is never written, so its name cannot outlive the private session.
+ */
 class TabGroups {
-    class Group(val id: Int, var name: String, var color: Int, var collapsed: Boolean = false)
+    class Group(val id: Int, var name: String, var color: Int, var collapsed: Boolean = false, var privateOnly: Boolean = false)
 
     private val groups = LinkedHashMap<Int, Group>()
     private val member = HashMap<Int, Int>()
     private var nextId = 1
+
+    /** Set by the tabs model: whether the tab with this id is private. */
+    var isPrivate: (Int) -> Boolean = { false }
 
     fun all(): List<Group> = groups.values.toList()
     fun get(id: Int?): Group? = id?.let { groups[it] }
@@ -19,12 +27,19 @@ class TabGroups {
     fun color(g: Group) = Color.parseColor(TabGroupLogic.PALETTE[g.color.coerceIn(0, TabGroupLogic.PALETTE.lastIndex)].let { "#FF" + it.removePrefix("#") })
     fun count(id: Int) = member.values.count { it == id }
 
-    fun create(tabId: Int, name: String = ""): Group {
-        val g = Group(nextId++, name.ifBlank { "Group ${groups.size + 1}" }, TabGroupLogic.nextColor(groups.values.map { it.color }))
-        groups[g.id] = g; assign(tabId, g.id); return g
+    /** A new group, holding [tabId] or empty. */
+    fun create(tabId: Int? = null, name: String = ""): Group {
+        val g = Group(nextId++, name.trim().ifBlank { TabGroupScope.defaultName(groups.values.map { it.name }) }, TabGroupLogic.nextColor(groups.values.map { it.color }),
+            privateOnly = tabId != null && isPrivate(tabId))
+        groups[g.id] = g; if (tabId != null) assign(tabId, g.id); return g
     }
 
-    fun assign(tabId: Int, groupId: Int) { if (groupId in groups) { member[tabId] = groupId } }
+    fun assign(tabId: Int, groupId: Int) {
+        val g = groups[groupId] ?: return
+        val old = member.put(tabId, groupId)
+        if (!isPrivate(tabId)) g.privateOnly = false
+        if (old != null && old != groupId) prune()
+    }
     fun ungroup(tabId: Int) { member.remove(tabId); prune() }
     fun forget(tabId: Int) = ungroup(tabId)
     fun rename(id: Int, name: String) { groups[id]?.name = name.trim().ifBlank { groups[id]?.name ?: "Group" } }
@@ -33,9 +48,14 @@ class TabGroups {
     fun expand(id: Int) { groups[id]?.collapsed = false }
     fun disband(id: Int) { member.entries.removeAll { it.value == id }; groups.remove(id) }
     fun clear() { groups.clear(); member.clear() }
+    /** Every tab is being closed but the groups are kept, empty. */
+    fun forgetMembers() { member.clear(); prune() }
     fun membersOf(id: Int): List<Int> = member.filterValues { it == id }.keys.toList()
 
-    private fun prune() { val live = member.values.toSet(); groups.keys.retainAll(live) }
+    /** The groups the saved session may name. */
+    fun savedIds(): Set<Int> = groups.values.filter { !it.privateOnly }.map { it.id }.toSet()
+
+    private fun prune() { val live = member.values.toSet(); groups.values.removeAll { it.privateOnly && it.id !in live } }
 
     /** [only]: the group ids to write; null writes every group. */
     fun toJson(only: Set<Int>? = null): String = JSONArray().also { a -> groups.values.filter { only == null || it.id in only }.forEach { a.put(JSONObject().put("i", it.id).put("n", it.name).put("c", it.color).put("x", it.collapsed)) } }.toString()

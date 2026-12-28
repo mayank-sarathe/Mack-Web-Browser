@@ -46,14 +46,14 @@ class TabReorderModelTest {
         assertTrue(drop(m, 2, at(m, 4), true))
         assertEquals(listOf(1, 3, 4, 2), ids(m)); assertEquals(2, m.current!!.id); assertEquals(4, m.split!!.id)
     }
-    @Test fun draggingTheLastTabOutOfAGroupRemovesTheGroup() {
+    @Test fun draggingTheLastTabOutOfAGroupLeavesTheGroupEmpty() {
         val m = model(1, 2, 3); val g = m.groups.create(2)
-        assertTrue(drop(m, 2, at(m, 3), true)); assertNull(m.groups.groupOf(2)); assertNull("an empty group is not left behind", m.groups.get(g.id)); assertEquals(listOf(1, 3, 2), ids(m))
+        assertTrue(drop(m, 2, at(m, 3), true)); assertNull(m.groups.groupOf(2)); assertNotNull("a group stays until it is deleted", m.groups.get(g.id)); assertEquals(0, m.groups.count(g.id)); assertEquals(listOf(1, 3, 2), ids(m))
     }
-    @Test fun draggingOntoAGroupsTabJoinsItAndMovingBetweenGroupsLeavesNoneEmpty() {
+    @Test fun draggingOntoAGroupsTabJoinsItAndTheGroupItLeftStays() {
         val m = model(1, 2, 3, 4); val a = m.groups.create(1); val b = m.groups.create(3); m.groups.assign(4, b.id)
         assertTrue(drop(m, 1, at(m, 3), true))
-        assertEquals(b.id, m.groups.groupOf(1)); assertNull(m.groups.get(a.id)); assertEquals(listOf(2, 3, 1, 4), ids(m))
+        assertEquals(b.id, m.groups.groupOf(1)); assertEquals(0, m.groups.count(a.id)); assertEquals(listOf(2, 3, 1, 4), ids(m))
     }
     @Test fun aCollapsedGroupTakesADroppedTabAndKeepsItHidden() {
         val m = model(1, 2, 3); val g = m.groups.create(2); m.groups.assign(3, g.id); m.groups.toggle(g.id); m.current = m.byId(2)

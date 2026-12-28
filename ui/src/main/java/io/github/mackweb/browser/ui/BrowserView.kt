@@ -686,8 +686,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun selected(tab: EngineTab) {
         if (c.findBar.isVisible) c.findBar.close()
         c.reader.sync(); c.translate.sync()
-        c.switcher.hide(); c.tabBar.closeFloating() // choosing a tab closes the panel that was open over the page
+        if (!c.tabs.switchingScope) { c.switcher.hide(); c.tabBar.closeFloating() } // choosing a tab closes the panel that was open over the page
         refreshStrip(); refreshToolbar(true)
+        if (c.tabs.switchingScope && c.switcher.isVisible) return // another group was chosen in the overview: it stays open, and the keyboard stays there
         // An empty tab that is not loading anything gets the address bar; otherwise the page gets the keyboard.
         // Without a physical keyboard focusing the bar would raise the soft keyboard (notably when the app comes back to the front): it opens only when the user taps the bar.
         if (overlays.guide.isOpen) c.omnibox.blur() // the guide keeps the keyboard until it closes

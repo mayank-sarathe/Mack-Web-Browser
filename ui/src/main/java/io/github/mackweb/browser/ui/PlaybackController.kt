@@ -55,6 +55,9 @@ class PlaybackController(private val context: Context, private val ui: Handler, 
 
     init { MediaHub.source = this }
 
+    /** [tab] is the one heard behind other apps, or the one being read aloud. */
+    fun uses(tab: EngineTab) = held === tab || reader.speakingTab === tab && reader.speechState != ReadAloud.State.IDLE
+
     /** Activity.onPause, before the page in front is paused. Not for Picture-in-Picture. */
     fun onLeaving(front: EngineTab?) {
         if (awaySince == null) awaySince = now()

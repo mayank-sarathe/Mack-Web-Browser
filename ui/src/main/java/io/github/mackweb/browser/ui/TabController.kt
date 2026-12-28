@@ -10,7 +10,9 @@ import io.github.mackweb.browser.engine.TabOrder
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.HistoryRemoval
 import io.github.mackweb.browser.engine.InternalPage
+import io.github.mackweb.browser.engine.NoResidency
 import io.github.mackweb.browser.engine.NoTabStates
+import io.github.mackweb.browser.engine.TabResidency
 import io.github.mackweb.browser.engine.TabStates
 import io.github.mackweb.browser.engine.Profiles
 import io.github.mackweb.browser.engine.TabListener
@@ -47,6 +49,8 @@ class TabController(
     var hooks: TabHooks = object : TabHooks {}
     /** Back history of the normal tabs, kept across restarts. Set by the composition root. */
     var states: TabStates = NoTabStates
+    /** Which tabs stay awake. Set by the composition root. */
+    var residency: TabResidency = NoResidency
     /** Private tabs are locked ([PrivateTabLock]): asks for the passcode and runs the given block after it, and answers true. False when nothing is locked. */
     var privateGate: ((() -> Unit) -> Boolean)? = null
     /** True while "Lock private tabs" is on (never in Guest). */
@@ -107,6 +111,7 @@ class TabController(
         if (!tab.isSleeping) pages.removeView(tab.view)
         model.remove(tab)
         if (model.current === tab) model.current = null
+        residency.forget(tab)
         tab.destroy()
         pageGone(tab)
     }
@@ -154,7 +159,7 @@ class TabController(
         if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast("Private tabs need a newer Android System WebView. Update it."); return null }
         // The user asks for another private tab while they are locked: the passcode first, then this same call again. Popups and replacements of a locked tab stay locked with the rest.
         if (private && !profiles.isGuest && !popup && !replacing && privateGate?.invoke { openTab(url, select, private, insertAt) } == true) return null
-        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast("Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
+        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast(if (popup) io.github.mackweb.browser.engine.TabLimit.POPUP_REFUSED else "Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
         else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
@@ -165,7 +170,8 @@ class TabController(
         hooks.created(tab)
         if (tab is InternalTab) Unit
         else if (url != null) { model.loadingRequested += tab.id; tab.loadUrl(url) } else if (!popup) tab.loadHomePage(home.html(tab.isPrivate && !profiles.isGuest))
-        if (select) select(tab) else signals.refreshStrip()
+        residency.used(tab) // a tab just opened behind is not the first to sleep
+        if (select) select(tab) else { signals.refreshStrip(); residency.enforceSoon() }
         signals.sessionChanged()   // also saves which tab is in front
         return tab
     }
@@ -187,6 +193,9 @@ class TabController(
 
     fun openedBy(tab: EngineTab, opener: EngineTab) { openers[tab.id] = opener.id }
 
+    /** The open windows that [tab]'s page opened. */
+    fun windowsOf(tab: EngineTab) = model.tabs.filter { openers[it.id] == tab.id }
+
     /** A page closes its own window: the user goes back to the page that opened it, not to whatever sits beside it. */
     fun closeRequested(tab: EngineTab) {
         val opener = openers.remove(tab.id)?.let { id -> model.tabs.firstOrNull { it.id == id } }
@@ -205,6 +214,7 @@ class TabController(
         if (wasSplit) signals.layoutPanes()
         if (!tab.isSleeping) pages.removeView(tab.view)
         states.drop(tab)
+        residency.forget(tab)
         tab.destroy()
         pageGone(tab)
         if (tab.isPrivate && model.tabs.none { it.isPrivate } && hiddenPrivate() == 0) wipePrivateData()
@@ -304,6 +314,7 @@ class TabController(
             hooks.closing(t)
             thumbs.dropThumb(t, model.tabs - t)
             if (!t.isSleeping) pages.removeView(t.view)
+            residency.forget(t)
             t.destroy()
             pageGone(t)
         }
@@ -315,6 +326,7 @@ class TabController(
         ensureAwake(tab)
         val old = model.current
         if (model.split === tab) { model.split = old; model.currentOnRight = !model.currentOnRight }
+        old?.takeIf { it !== tab }?.let(residency::used) // what was just looked at sleeps after what was not
         old?.takeIf { it !== tab && it !== model.split }?.let { it.onPause(); it.clearFind() }
         model.current = tab
         recent.remove(tab.id); recent.add(0, tab.id)
@@ -323,6 +335,7 @@ class TabController(
         model.groups.groupOf(tab.id)?.let { model.groups.expand(it) }
         signals.layoutPanes()
         if (!privateHidden(tab)) tab.onResume()
+        residency.used(tab); residency.enforceSoon()
         hooks.selected(tab)
     }
 
@@ -337,6 +350,7 @@ class TabController(
         tab.view.visibility = View.GONE
         pages.addView(tab.view)
         hooks.woke(tab)
+        residency.used(tab); residency.enforceSoon()
         if (blank) tab.loadHomePage(home.html(tab.isPrivate && !profiles.isGuest))
     }
 
@@ -346,12 +360,4 @@ class TabController(
     /** Entries were deleted from the history of the profile with this [suffix]: its Back history, saved and open, follows. */
     fun historyRemoved(suffix: String, removal: HistoryRemoval) =
         states.followRemoval(suffix, removal, if (suffix == profiles.suffix()) model.tabs.filter { !it.isPrivate } else emptyList())
-
-    /** Frees the WebView of every background tab (low memory). They wake when selected. A tab that is playing sound, or pinned, stays. */
-    fun sleepBackground(except: EngineTab?): Int {
-        var n = 0
-        for (t in model.tabs) if (t !== model.current && t !== model.split && t !== except && !t.isSleeping && !t.isAudible && !model.isPinned(t)) { t.sleep(); n++ }
-        if (n > 0) signals.refreshStrip()
-        return n
-    }
 }

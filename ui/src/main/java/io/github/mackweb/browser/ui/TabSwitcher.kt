@@ -44,6 +44,7 @@ class TabSwitcher(
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
     private val scroll = android.widget.ScrollView(context).apply { addView(body) }
     val root = FrameLayout(context).apply { isVisible = false; addView(scroll, FrameLayout.LayoutParams(-1, -1)); elevation = dp(6).toFloat() }
+    private val pictures = CardPictures(scroll, thumbs::loadThumb)
     /** The phone card grid; used instead of the desktop grid while [touchMode] is true. Set once by the composition root. */
     var mobile: MobileTabGrid? = null
         set(v) { field = v; v?.private = private; if (v != null) root.addView(v.view, FrameLayout.LayoutParams(-1, -1)) }
@@ -79,7 +80,7 @@ class TabSwitcher(
     fun tabChanged(tab: EngineTab) { if (root.isVisible && shownMobile) mobile?.tabChanged(tab) }
     /** Esc or Back: a row being dragged in the phone's list goes back, or its filter is cleared, before the switcher closes. */
     fun onEscape(): Boolean = root.isVisible && shownMobile && mobile?.onEscape() == true
-    fun hide() { if (root.isVisible) mobile?.closed(); root.isVisible = false }
+    fun hide() { if (root.isVisible) mobile?.closed(); pictures.clear(); root.isVisible = false }
 
     /** Opens or closes the grid. [onShow] runs first when opening (the shell hides the sidebar). */
     fun toggle(onShow: () -> Unit) {
@@ -102,6 +103,8 @@ class TabSwitcher(
     fun render() {
         val m = mobile
         shownMobile = m != null && touchMode()
+        pictures.clear()
+        if (!shownMobile) m?.releasePictures()
         if (m != null && shownMobile) { scroll.isVisible = false; m.view.isVisible = true; m.render(); return }
         m?.view?.isVisible = false; scroll.isVisible = true
         shownSig = signature()
@@ -179,18 +182,18 @@ class TabSwitcher(
                 setOnClickListener { actions.close(tab); if (root.isVisible) render() }
             }, LayoutParams(ui.touch, ui.touch))
             card.addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-            val thumb = thumbs.thumbFor(tab)
+            val pictured = thumbs.hasThumb(tab)
             val tv = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                if (thumb != null) setImageBitmap(thumb)
-                else setImageDrawable(GradientDrawable().apply { setColor(if (priv) ui.surface else kit.surfacePill) })
+                background = GradientDrawable().apply { setColor(if (priv) ui.surface else kit.surfacePill) } // until the picture is read
                 outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(9).toFloat()) } }
                 clipToOutline = true
-                if (tab.isSleeping && thumb != null) alpha = .55f
+                if (tab.isSleeping && pictured) alpha = .55f
             }
+            if (pictured) pictures.add(tv, tab)
             val holder = FrameLayout(context)
             holder.addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            if (thumb == null || tab.isSleeping) holder.addView(TextView(context).apply {
+            if (!pictured || tab.isSleeping) holder.addView(TextView(context).apply {
                 text = if (tab.isSleeping) "Sleeping" else (if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE); gravity = Gravity.CENTER; textSize = 12f
                 setTextColor(soft)
                 if (tab.isSleeping) {

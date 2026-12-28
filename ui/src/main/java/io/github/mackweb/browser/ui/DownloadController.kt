@@ -266,6 +266,9 @@ class DownloadController(
 
     // ---- starting ----
 
+    /** A blob: download is being read out of [tab]'s page. */
+    fun fetchingFrom(tab: EngineTab) = live.values.any { it.blob && it.fetcher?.reading(tab) == true }
+
     /** Entry point from the engine. blob: and data: downloads lose the page's `download="name"`, so it is asked back from the page first. */
     fun request(tab: EngineTab, url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) {
         if (url.startsWith("blob:") || url.startsWith("data:")) {

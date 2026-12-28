@@ -54,6 +54,8 @@ class Thumbnails(private val context: Context, private val ui: Handler, private 
     private val thumbDir = java.io.File(context.cacheDir, "thumbs")
     private val diskIo = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mdx-thumbs").apply { priority = Thread.MIN_PRIORITY } }
 
+    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mdx-thumbs-read") }
+
     private fun thumbFile(url: String): java.io.File? {
         if (!url.startsWith("http")) return null
         val h = java.security.MessageDigest.getInstance("SHA-1").digest(url.substringBefore('#').toByteArray()).joinToString("") { "%02x".format(it) }.take(20)
@@ -72,13 +74,22 @@ class Thumbnails(private val context: Context, private val ui: Handler, private 
         }
     }
 
-    /** Memory first, then disk. Safe to call on the main thread: files are a few KB. */
-    fun thumbFor(tab: EngineTab): Bitmap? {
-        if (hidden(tab)) return null
-        thumbs.get(tab.id)?.let { return it }
-        if (tab.isPrivate) return null
-        val f = thumbFile(tab.url)?.takeIf { it.isFile } ?: return null
-        return try { android.graphics.BitmapFactory.decodeFile(f.path)?.also { thumbs.put(tab.id, it) } } catch (_: Exception) { null }
+    /** There is a picture of this tab to show: in memory, or saved. Nothing is read. */
+    fun hasThumb(tab: EngineTab): Boolean = !hidden(tab) && (thumbs.get(tab.id) != null || !tab.isPrivate && thumbFile(tab.url)?.isFile == true)
+
+    /** Hands [done] the tab's picture on the main thread: at once from memory, else when it has been read from disk. */
+    fun loadThumb(tab: EngineTab, done: (Bitmap) -> Unit) {
+        if (hidden(tab)) return
+        thumbs.get(tab.id)?.let { done(it); return }
+        if (tab.isPrivate) return
+        val f = thumbFile(tab.url) ?: return
+        val id = tab.id
+        loader.execute {
+            // Half the memory of the default form; a small picture of a page looks the same.
+            val options = android.graphics.BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+            val bmp = try { android.graphics.BitmapFactory.decodeFile(f.path, options) } catch (_: Exception) { null } ?: return@execute
+            ui.post { if (!hidden(tab)) { thumbs.put(id, bmp); done(bmp) } }
+        }
     }
 
     fun dropThumb(tab: EngineTab, remaining: List<EngineTab>) {
@@ -103,7 +114,7 @@ class Thumbnails(private val context: Context, private val ui: Handler, private 
         val bmp = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)
         try {
             PixelCopy.request(win, Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height), bmp, { r ->
-                if (r == PixelCopy.SUCCESS) { thumbs.put(tab.id, bmp); saveThumb(tab, bmp) }
+                if (r == PixelCopy.SUCCESS) { thumbs.put(tab.id, bmp.copy(Bitmap.Config.RGB_565, false) ?: bmp); saveThumb(tab, bmp) }
                 then?.invoke()
             }, ui)
         } catch (e: IllegalArgumentException) { then?.invoke() }

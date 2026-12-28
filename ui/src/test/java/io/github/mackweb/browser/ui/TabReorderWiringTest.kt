@@ -177,8 +177,8 @@ class TabReorderWiringTest {
         assertTrue("a tablet held upright gets a centred column, not an 800 dp wide list", g.contains("const val LIST_MAX_DP = 640"))
     }
     @Test fun closingTheSwitcherClearsTheListsFilter() {
-        assertTrue(read("TabSwitcher.kt").contains("fun hide() { if (root.isVisible) mobile?.closed(); root.isVisible = false }"))
-        assertTrue(read("MobileTabGrid.kt").contains("fun closed() { privateOnly = false; tabList.only = null; tabList.cancelDrag(); tabList.reset() }"))
+        assertTrue(read("TabSwitcher.kt").contains("fun hide() { if (root.isVisible) mobile?.closed(); pictures.clear(); root.isVisible = false }"))
+        assertTrue(read("MobileTabGrid.kt").contains("fun closed() { pictures.clear(); privateOnly = false; tabList.only = null; tabList.cancelDrag(); tabList.reset() }"))
     }
     @Test fun theStartPageRowStillCarriesTheRealLogoNotALetter() {
         assertTrue(read("TabPanelView.kt").contains("start -> { icon.setImageResource(R.drawable.brand_logo_clear)"))

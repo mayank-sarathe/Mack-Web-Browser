@@ -29,6 +29,11 @@ data class ProxySettings(val type: Type, val host: String, val port: Int, val by
     class Parsed(val settings: ProxySettings?, val error: String?)
 
     companion object {
+        /** A load that failed at the proxy, not at the site: WebView's net error names both ways a proxy lets a load down. */
+        fun isProxyError(description: String?): Boolean = description.orEmpty().uppercase().let { "ERR_PROXY_" in it || "ERR_TUNNEL_" in it }
+
+        const val UNREACHABLE = "The proxy did not answer, or refused this connection. Check it in Settings, Privacy & Shields, Proxy."
+
         private val LOCAL_V4 = Regex("(127(\\.\\d{1,3}){3})|(169\\.254(\\.\\d{1,3}){2})")
         private val NAME = Regex("[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?(\\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?)*")
         private val V6 = Regex("\\[[0-9a-f.]*:[0-9a-f.]*:[0-9a-f:.]*]")

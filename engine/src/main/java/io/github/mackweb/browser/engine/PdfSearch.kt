@@ -25,7 +25,7 @@ object PdfText {
      */
     fun unavailable(sdk: Int, sExtension: Int): String? = when {
         sdk >= 35 || (sdk >= 31 && sExtension >= 13) -> null
-        sdk >= 31 -> "To search and select text in a PDF, install the latest Google Play system update"
+        sdk >= 31 -> "PDF search needs the latest Google Play system update"
         else -> "Searching and selecting text in a PDF needs Android 12 or newer"
     }
 

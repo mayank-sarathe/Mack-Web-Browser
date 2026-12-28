@@ -1190,6 +1190,13 @@ internal class WebViewTab(
             if (!request.isForMainFrame) return
             sentForm.ended()
             val failing = request.url.toString()
+            // A proxy that fails is no fault of the site's, and no reason to offer the site without HTTPS.
+            val proxy = io.github.mackweb.browser.engine.ProxySettings
+            if (proxy.isProxyError(error.description?.toString())) {
+                showErrorPage(failing, "Can't reach your proxy", "${proxy.UNREACHABLE} (${error.description})", mayOffer = false)
+                listener.onLoadError(this@WebViewTab, failing, LoadError.NETWORK)
+                return
+            }
             if (SslPolicy.isProtocolError(error.errorCode, error.description?.toString())) {
                 val p = SslPolicy.protocolIssue(failing, error.description?.toString())
                 issue = p

@@ -149,4 +149,12 @@ class ProxySettingsTest {
         assertEquals(listOf(mine.rule, "clear"), platform.calls)
         assertTrue(gate.ready)
     }
+
+    @Test fun `a failure at the proxy is told apart from a failure of the site`() {
+        assertTrue(ProxySettings.isProxyError("net::ERR_PROXY_CONNECTION_FAILED"))
+        assertTrue(ProxySettings.isProxyError("net::ERR_TUNNEL_CONNECTION_FAILED"))
+        assertFalse(ProxySettings.isProxyError("net::ERR_SSL_PROTOCOL_ERROR"))
+        assertFalse(ProxySettings.isProxyError("net::ERR_NAME_NOT_RESOLVED"))
+        assertFalse(ProxySettings.isProxyError(null))
+    }
 }

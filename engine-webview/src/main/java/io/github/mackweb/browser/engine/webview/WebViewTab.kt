@@ -783,6 +783,8 @@ internal class WebViewTab(
 
         override fun onPageFinished(view: WebView, url: String?) {
             progress = 100
+            // A reload keeps the title, so onReceivedTitle stays quiet after onPageStarted cleared it. Untitled pages report their address.
+            if (currentTitle.isEmpty() && url != null && !isHomeUrl(url)) view.title?.takeIf { it.isNotEmpty() && !url.endsWith(it) }?.let { currentTitle = it; listener.onTitleChanged(this@WebViewTab, it) }
             listener.onProgressChanged(this@WebViewTab, 100)
             updateNav(); listener.onNavigationStateChanged(this@WebViewTab)
         }

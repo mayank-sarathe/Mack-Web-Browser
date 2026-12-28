@@ -30,8 +30,9 @@ import kotlin.concurrent.thread
 
 /**
  * "Translate page" for the page in front, and its bar: what is being translated into what, show the original, options, close.
- * Translation happens on the device ([BergamotTranslator]); language models are downloaded from Mozilla after a question that
- * says how large they are. Never in a private tab.
+ * The same bar offers a translation when a page says it is in another language. Translation happens on the device
+ * ([BergamotTranslator]); language models are downloaded from Mozilla after a question that says how large they are. Never in a
+ * private tab.
  */
 class TranslateBar(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val prefs: SharedPreferences,
@@ -57,8 +58,14 @@ class TranslateBar(
         var partial = false
     }
 
+    /** A finished page in another language, waiting for an answer. */
+    private class Offer(val tab: EngineTab, val url: String, val source: String)
+
     /** Tab id to its translation. */
     private val jobs = HashMap<Int, Job>()
+    private val offers = HashMap<Int, Offer>()
+    /** Tab id to the site it was told "Not now" for. */
+    private val declined = HashMap<Int, String>()
     private var sessions = 0
     private var dialog: Dialog? = null
 
@@ -74,6 +81,12 @@ class TranslateBar(
     private var target: String
         get() = PageTranslate.target(prefs.getString(PrefKeys.TRANSLATE_TARGET, null), Locale.getDefault().toLanguageTag(), catalogue.languages)
         set(v) { prefs.edit { putString(PrefKeys.TRANSLATE_TARGET, v) } }
+    private var offering: Boolean
+        get() = prefs.getBoolean(OFFER_KEY, true)
+        set(v) { prefs.edit { putBoolean(OFFER_KEY, v) }; if (!v) { offers.clear(); sync() } }
+    private var neverLanguages: Set<String>
+        get() = prefs.getStringSet(NEVER_LANGUAGES_KEY, null)?.toSet().orEmpty()
+        set(v) { prefs.edit { putStringSet(NEVER_LANGUAGES_KEY, v) } }
 
     private fun name(language: String): String = Locale.forLanguageTag(language).getDisplayName(Locale.ENGLISH).ifEmpty { language }
     private fun pair(from: String, to: String) = "${name(from)} → ${name(to)}"
@@ -91,12 +104,15 @@ class TranslateBar(
     private val retry = button("Retry", "Translate the page again") { translateAgain() }
     private val original = button("Original", "Show the original text") { toggleOriginal() }
     private val options = button("Options", "Translation options") { showOptions() }
-    private val close = button("✕", "Close translation") { model.current?.let { leave(it) } }
+    private val close = button("✕", "Close translation") { model.current?.let { decline(it); leave(it) } }
+    private val accept = button("Translate", "Translate this page") { acceptOffer() }.apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }
+    private val notNow = button("Not now", "Do not translate this page now") { model.current?.let { decline(it); forget(it) } }
+    private val neverOffer = button("Never…", "Stop offering for this language or this site") { showNever() }
 
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
         addView(label, LayoutParams(0, dp(44), 1f))
-        for (b in listOf(retry, original, options, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
+        for (b in listOf(neverOffer, notNow, accept, retry, original, options, close)) addView(b, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44)))
     }
     val isVisible get() = view.isVisible
 
@@ -104,18 +120,81 @@ class TranslateBar(
         view.setBackgroundColor(kit.surfaceChrome)
         label.setTextColor(kit.ink)
         buttons.forEach { it.setTextColor(kit.ink); it.background = pressFeedback(context) }
+        accept.setTextColor(kit.accent)
     }
 
     /** Called whenever the tab in front or its page may have changed. */
     fun sync() {
         val job = model.current?.let { jobs[it.id] }?.takeIf { alive(it) }
-        view.isVisible = job != null && !covered()
+        val offer = if (job == null) offered() else null
+        view.isVisible = (job != null || offer != null) && !covered()
+        for (b in listOf(accept, notNow)) b.isVisible = offer != null
+        neverOffer.isVisible = offer != null && !profiles.isGuest // Guest keeps no "never"
+        close.isVisible = job != null
+        options.isVisible = job != null
+        if (offer != null) {
+            val question = "Translate from ${name(offer.source)}?"
+            label.text = question; label.contentDescription = question
+            accept.contentDescription = "Translate this page from ${name(offer.source)} into ${name(target)}"
+            retry.isVisible = false; original.isVisible = false
+        }
         if (job == null) return
         label.text = job.status; label.contentDescription = job.status
         retry.isVisible = job.partial
         original.isVisible = job.run != null
         original.text = if (job.original) "Translation" else "Original"
         original.contentDescription = if (job.original) "Show the translation" else "Show the original text"
+    }
+
+    // ---- the offer ----
+
+    /** A page finished loading: offer to translate it if it says it is in another language. Only that declaration is read. */
+    fun onPageLoaded(tab: EngineTab) {
+        if (!offering || !usable(tab) || jobs[tab.id]?.let { alive(it) } == true) return
+        val url = tab.url
+        tab.evaluate(PageTranslate.DECLARED) { answer ->
+            if (!usable(tab) || !ReaderScript.samePage(url, tab.url) || jobs[tab.id] != null) return@evaluate
+            val declared = try { answer?.let { JSONTokener(it).nextValue() } as? String } catch (_: JSONException) { null }
+            val source = if (PageTranslate.declares(declared)) offerFor(tab, declared) else null
+            if (source == null) offers.remove(tab.id) else offers[tab.id] = Offer(tab, url, source)
+            sync()
+        }
+    }
+
+    /** The language to offer [tab]'s page from, when it declares [declared]; null when a rule says not to or it cannot be done. */
+    private fun offerFor(tab: EngineTab, declared: String?): String? {
+        val host = UrlPolicy.hostOf(tab.url)
+        val into = target
+        return PageTranslate.offer(
+            declared, into, catalogue.languages, neverLanguages,
+            enabled = offering, privateTab = tab.isPrivate, neverSite = never(host), declinedHere = declined[tab.id] == host,
+        )?.takeIf { catalogue.plan(it, into) != null }
+    }
+
+    /** The offer for the page in front, if it still stands: the settings may have changed since it was made. */
+    private fun offered(): Offer? {
+        val offer = model.current?.let { offers[it.id] } ?: return null
+        val stands = usable(offer.tab) && ReaderScript.samePage(offer.url, offer.tab.url) && offerFor(offer.tab, offer.source) != null
+        return offer.takeIf { stands }
+    }
+
+    private fun decline(tab: EngineTab) { declined[tab.id] = UrlPolicy.hostOf(tab.url) }
+
+    private fun acceptOffer() {
+        val offer = offered() ?: return
+        start(offer.tab, offer.source) // asks before any download
+    }
+
+    private fun showNever() {
+        val offer = offered() ?: return
+        val host = UrlPolicy.hostOf(offer.url)
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        var shown: Dialog? = null
+        fun entry(title: String, sub: String?, action: () -> Unit) = col.addView(kit.row(null, title, sub) { shown?.dismiss(); action(); forget(offer.tab) })
+        entry("Never for ${name(offer.source)}", "Do not offer to translate pages in ${name(offer.source)}") { neverLanguages = neverLanguages + offer.source }
+        entry("Never for this site", host) { sites.setPerm(host, SiteStore.TRANSLATE, Perm.BLOCK, false) }
+        shown = StyledDialog.choices(context, kit, "Stop offering", content = col, buttons = listOf(StyledDialog.Btn("Cancel")))
+        dialog = shown
     }
 
     // ---- entry points ----
@@ -348,6 +427,7 @@ class TranslateBar(
     private fun drop(job: Job) { if (jobs[job.tab.id] === job) forget(job.tab) }
 
     fun forget(tab: EngineTab) {
+        offers.remove(tab.id)
         jobs.remove(tab.id)?.run?.close()
         sync()
     }
@@ -357,7 +437,8 @@ class TranslateBar(
 
     /** An address change without a load (a single-page site). A jump within the page keeps the translation. */
     fun onUrlChanged(tab: EngineTab, url: String) {
-        if (jobs[tab.id]?.let { !ReaderScript.samePage(it.url, url) } == true) forget(tab)
+        val from = jobs[tab.id]?.url ?: offers[tab.id]?.url ?: return
+        if (!ReaderScript.samePage(from, url)) forget(tab)
     }
 
     /** Leaving Mack or locking: a dialog is a window of its own and would stay above the lock screen. */
@@ -368,6 +449,7 @@ class TranslateBar(
         dismiss()
         jobs.values.forEach { it.stopped = true; it.run?.close() }
         jobs.clear()
+        offers.clear(); declined.clear()
     }
 
     // ---- Settings > Privacy & Shields > Translate pages ----
@@ -377,6 +459,7 @@ class TranslateBar(
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun reopen() { showSettings() }
         col.addView(kit.row(null, "Translate into", name(target), kit.icon("chevron", kit.faint, 18)) { dismiss(); chooseLanguage(null, "Translate into") { target = it; reopen() } })
+        col.addView(kit.toggleRow("Offer to translate pages", "When a page says it is in another language", offering, { offering = it }))
         col.addView(kit.toggleRow("Download models on Wi-Fi only", "One for each direction, usually 15 to 40 MB", wifiOnly, { wifiOnly = it }))
         col.addView(kit.section("Downloaded languages"))
         fun note(text: String) = kit.text(text, 12.5f, kit.mute).apply { setPadding(dp(12), dp(6), dp(12), dp(6)) }
@@ -385,6 +468,11 @@ class TranslateBar(
         downloaded.groupBy { it.language }.entries.sortedBy { name(it.key) }.forEach { (code, models) ->
             val sub = models.joinToString(", ") { pair(it.from, it.to) } + " · " + megabytes(models.sumOf { it.diskSize })
             col.addView(kit.row(null, name(code), sub, kit.smallButton("Delete", danger = true) { delete(models); reopen() }))
+        }
+        val unwanted = neverLanguages
+        if (unwanted.isNotEmpty()) col.addView(kit.section("Never offer for"))
+        unwanted.sortedBy { name(it) }.forEach { code ->
+            col.addView(kit.row(null, name(code), trailing = kit.smallButton("Allow") { neverLanguages = neverLanguages - code; dismiss(); reopen() }))
         }
         val blocked = sites.hosts().filter { never(it) }
         if (blocked.isNotEmpty()) col.addView(kit.section("Never translate"))
@@ -403,10 +491,13 @@ class TranslateBar(
     }
 
     private companion object {
+        /** Offer to translate a page in another language (on by default), and the languages it is never offered for. */
+        const val OFFER_KEY = "translate_offer"
+        const val NEVER_LANGUAGES_KEY = "translate_never_languages"
         const val ABOUT = "Pages are translated on this device by Bergamot, the open-source translator Firefox uses. The page's text is not " +
             "sent anywhere. Language models are downloaded from Mozilla (${TranslateModels.HOST}) when you agree. If a page does not " +
-            "say its language, Android's on-device text classifier guesses it. Machine translation makes mistakes. Not available in " +
-            "private tabs."
+            "say its language, Android's on-device text classifier guesses it. Frames a page shows from other sites are not " +
+            "translated. Machine translation makes mistakes. Not available in private tabs."
     }
 }
 

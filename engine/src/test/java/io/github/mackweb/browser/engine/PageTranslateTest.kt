@@ -55,6 +55,39 @@ class PageTranslateTest {
             assertTrue(part, js.contains(part))
     }
 
+    @Test fun framesOfTheSameOriginAreCollectedAndEditorsAreLeftAlone() {
+        val js = PageTranslate.collect(1)
+        for (part in listOf("iframe,frame", "contentDocument", "designMode!=='on'", "isContentEditable", "f.closest(skip)", "depth>=${PageTranslate.MAX_FRAME_DEPTH}"))
+            assertTrue(part, js.contains(part))
+        assertTrue("a frame from another origin is passed over", js.contains("catch(err){}"))
+        assertTrue("\\p{L} must reach the script as it is", js.contains("/\\p{L}/u"))
+    }
+
+    private fun offer(
+        declared: String?, target: String = "en", never: Set<String> = emptySet(), enabled: Boolean = true,
+        privateTab: Boolean = false, neverSite: Boolean = false, declined: Boolean = false,
+    ) = PageTranslate.offer(declared, target, supported, never, enabled, privateTab, neverSite, declined)
+
+    @Test fun aTranslationIsOfferedForADeclaredLanguageOtherThanTheReaders() {
+        assertEquals("fr", offer("fr-CA"))
+        assertEquals("zh-Hant", offer("zh-TW", target = "zh-Hans"))
+        assertNull(offer("en-GB"))
+        assertNull(offer("hi", target = "hi"))
+    }
+
+    @Test fun nothingIsOfferedWithoutADeclaredSupportedLanguage() {
+        for (declared in listOf(null, "", "  ", "und", "la", "x-klingon")) assertNull(declared, offer(declared))
+    }
+
+    @Test fun theReadersChoicesAndPrivateTabsStopTheOffer() {
+        assertNull(offer("fr", enabled = false))
+        assertNull(offer("fr", privateTab = true))
+        assertNull(offer("fr", neverSite = true))
+        assertNull(offer("fr", declined = true))
+        assertNull(offer("fr", never = setOf("fr")))
+        assertEquals("de", offer("de", never = setOf("fr")))
+    }
+
     @Test fun showingTheOriginalAndTheTranslationAreOpposites() {
         assertTrue(PageTranslate.show(1, true).contains("n.nodeValue=s.from[i]"))
         assertTrue(PageTranslate.show(1, false).contains("n.nodeValue=s.to[i]"))

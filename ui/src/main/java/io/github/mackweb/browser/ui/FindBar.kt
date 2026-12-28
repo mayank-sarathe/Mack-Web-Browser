@@ -49,6 +49,7 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
     fun open() {
         // Mack's own pages are not web pages: there is nothing to search, so say so instead of a bar that answers nothing.
         if (current?.let { io.github.mackweb.browser.engine.InternalPage.isInternal(it.url) } == true) { toast("Find isn’t available on this page"); return }
+        (current as? PdfTab)?.textUnavailable?.let { toast(it); return }
         view.isVisible = true; input.requestFocus(); input.selectAll()
         val keyboard = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         // Private and Guest tabs ask the keyboard not to learn what is searched for.
@@ -66,6 +67,7 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
     private companion object { const val IME = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI }
 
     fun onResult(tab: EngineTab, activeIndex: Int, total: Int) {
-        if (tab === current && view.isVisible) count.text = if (input.text.isNullOrEmpty()) "" else if (total == 0) "No matches" else "$activeIndex of $total"
+        // A total below zero: a long search (a PDF) that has found nothing yet.
+        if (tab === current && view.isVisible) count.text = if (input.text.isNullOrEmpty()) "" else if (total < 0) "Searching…" else if (total == 0) "No matches" else "$activeIndex of $total"
     }
 }

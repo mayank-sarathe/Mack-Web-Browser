@@ -16,16 +16,20 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.OverScroller
 import io.github.mackweb.browser.engine.PdfLayout
+import io.github.mackweb.browser.engine.PdfPlacement
+import io.github.mackweb.browser.engine.PdfRect
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
 /**
  * The pages of one PDF, one under the other: drag or fling to scroll, pinch or double-tap to zoom, mouse wheel (with Ctrl: zoom)
- * and the arrow and page keys. Only the pages on screen are drawn, on a thread of their own.
+ * and the arrow and page keys. Only the pages on screen are drawn, on a thread of their own. [text] adds search, selection (long
+ * press, or the other mouse button) and links.
  */
 class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, private val render: (Int, Int) -> Bitmap?) : View(context) {
     /** The first page on screen changed (counted from 0). */
     var onPage: (Int) -> Unit = {}
+    internal var text: PdfTextLayer? = null
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "mdx-pdf-pages").apply { isDaemon = true } }
     private val gap = context.dpPx(8).toFloat()
@@ -34,8 +38,16 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
     private var scrollLeft = 0f
     private var scrollTop = 0f
     private var page = -1
+    /** The first page on screen. */
+    val firstPage get() = page.coerceAtLeast(0)
+    /** Where the last frame was drawn, to tell [text] when the pages have moved. */
+    private var drawnLeft = 0f
+    private var drawnTop = 0f
+    private var drawnZoom = 1f
     /** The width each page was last asked at: a failed or capped picture is not asked for again at the same width. */
     private val asked = HashMap<Int, Int>()
+    /** How often a page's picture failed since it was last drawn. */
+    private val failed = HashMap<Int, Int>()
     // Room for three pictures of the largest size; one that is pushed out is asked for again when its page shows.
     private val pictures = object : LruCache<Int, Bitmap>(96 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap) = value.byteCount
@@ -52,9 +64,29 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
     private fun describe(first: Int) { contentDescription = "PDF, page ${first + 1} of ${sizes.size}" }
 
     /** Frees the pictures; they are drawn again when the pages show. */
-    fun trim() { pictures.evictAll(); asked.clear(); invalidate() }
+    fun trim() { pictures.evictAll(); asked.clear(); failed.clear(); invalidate() }
 
-    fun dispose() { main.removeCallbacksAndMessages(null); worker.shutdownNow(); pictures.evictAll() }
+    fun dispose() { text?.dispose(); main.removeCallbacksAndMessages(null); worker.shutdownNow(); pictures.evictAll() }
+
+    /** Runs [task] on the thread that talks to the renderer, after what is already waiting there. */
+    fun submit(task: () -> Unit) { try { worker.execute(task) } catch (_: RejectedExecutionException) {} }
+
+    fun placement() = PdfPlacement(sizes, layout, zoom, scrollLeft, scrollTop)
+
+    /** Scrolls, if needed, so that [rect] of [page] is well inside the view. */
+    fun reveal(page: Int, rect: PdfRect) {
+        scroller.forceFinished(true)
+        val r = placement().toView(page, rect)
+        if (r.top < height * .1f || r.bottom > height * .8f) scrollTop += (r.top + r.bottom) / 2 - height * .4f
+        if (r.left < 0 || r.right > width) scrollLeft += r.left - width * .1f
+        clamp(); invalidate()
+    }
+
+    fun goToPage(index: Int) {
+        scroller.forceFinished(true)
+        scrollTop = layout.tops[index] * zoom
+        clamp(); invalidate()
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         val at = if (layout.height > 0) scrollTop / (layout.height * zoom) else 0f
@@ -91,19 +123,29 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
             // While two fingers are zooming the old picture is stretched; the sharp one is drawn when they lift.
             if (!pinch.isInProgress && (picture == null || asked[i] != wide)) request(i, wide)
         }
+        text?.draw(canvas, shown, placement())
+        if (scrollLeft != drawnLeft || scrollTop != drawnTop || zoom != drawnZoom) {
+            drawnLeft = scrollLeft; drawnTop = scrollTop; drawnZoom = zoom
+            main.post { text?.moved() }
+        }
         if (shown.first != page) { page = shown.first; describe(page); main.post { onPage(page) } }
     }
 
     private fun request(i: Int, wide: Int) {
         if (asked[i] == wide) return
         asked[i] = wide
-        try {
-            worker.execute {
-                if (i !in wantedPages) { main.post { if (asked[i] == wide) asked.remove(i) }; return@execute } // scrolled past before its turn
-                val picture = render(i, wide) ?: return@execute
-                main.post { pictures.put(i, picture); invalidate() }
-            }
-        } catch (_: RejectedExecutionException) {}
+        submit {
+            if (i !in wantedPages) { main.post { if (asked[i] == wide) asked.remove(i) }; return@submit } // scrolled past before its turn
+            val picture = render(i, wide)
+            main.post { if (picture != null) { failed.remove(i); pictures.put(i, picture); invalidate() } else renderFailed(i, wide) }
+        }
+    }
+
+    /** Asked again, a little later and only a few times, so a passing failure does not leave a page blank. */
+    private fun renderFailed(i: Int, wide: Int) {
+        val times = (failed[i] ?: 0) + 1
+        failed[i] = times
+        if (times <= RENDER_RETRIES) main.postDelayed({ if (asked[i] == wide) { asked.remove(i); invalidate() } }, 300L * times)
     }
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -114,6 +156,8 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
             postInvalidateOnAnimation(); return true
         }
         override fun onDoubleTap(e: MotionEvent): Boolean { zoomTo(if (zoom > 1.01f) 1f else 2.5f, e.x, e.y); return true }
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { text?.tap(e.x, e.y); return true }
+        override fun onLongPress(e: MotionEvent) { if (!pinch.isInProgress) text?.longPress(e.x, e.y) }
     })
 
     private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -127,15 +171,32 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
         postInvalidateOnAnimation()
     }
 
-    @android.annotation.SuppressLint("ClickableViewAccessibility") // nothing here is a click: the gestures scroll and zoom
+    /** A selection handle is under the finger: the whole gesture moves it, nothing scrolls. */
+    private var holding = false
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // nothing here is a click: the gestures scroll, zoom and select
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) requestFocus()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            requestFocus()
+            holding = text?.grab(event.x, event.y) == true
+            if (holding) { scroller.forceFinished(true); parent?.requestDisallowInterceptTouchEvent(true) }
+        }
+        if (holding) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> text?.dragTo(event.x, event.y)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { holding = false; text?.release() }
+            }
+            return true
+        }
         pinch.onTouchEvent(event)
         if (!pinch.isInProgress) gestures.onTouchEvent(event)
         return true
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_BUTTON_PRESS && event.actionButton == MotionEvent.BUTTON_SECONDARY) {
+            text?.longPress(event.x, event.y); return true
+        }
         if (event.action != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(event)
         val v = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
         val h = event.getAxisValue(MotionEvent.AXIS_HSCROLL)
@@ -144,7 +205,20 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
         return true
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible) text?.clearSelection() // the Copy toolbar is a window of its own
+    }
+
+    override fun onDetachedFromWindow() { text?.clearSelection(); super.onDetachedFromWindow() }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val layer = text
+        if (layer != null && event.isCtrlPressed && keyCode == KeyEvent.KEYCODE_A) { layer.selectAll(); return true }
+        if (layer != null && layer.hasSelection) {
+            if (event.isCtrlPressed && keyCode == KeyEvent.KEYCODE_C) { layer.copy(); return true }
+            if (keyCode == KeyEvent.KEYCODE_ESCAPE) { layer.clearSelection(); return true }
+        }
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_DOWN -> moveBy(0f, context.dpPx(64).toFloat())
             KeyEvent.KEYCODE_DPAD_UP -> moveBy(0f, -context.dpPx(64).toFloat())
@@ -162,5 +236,6 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
     private companion object {
         const val MAX_ZOOM = 4f
         const val MAX_WIDTH = 3200
+        const val RENDER_RETRIES = 2
     }
 }

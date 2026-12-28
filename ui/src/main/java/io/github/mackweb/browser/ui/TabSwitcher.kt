@@ -45,6 +45,7 @@ class TabSwitcher(
     private val scroll = android.widget.ScrollView(context).apply { addView(body) }
     val root = FrameLayout(context).apply { isVisible = false; addView(scroll, FrameLayout.LayoutParams(-1, -1)); elevation = dp(6).toFloat() }
     private val pictures = CardPictures(scroll, thumbs::loadThumb)
+    private companion object { const val ROWS_AT_ONCE = 3 }
     /** The phone card grid; used instead of the desktop grid while [touchMode] is true. Set once by the composition root. */
     var mobile: MobileTabGrid? = null
         set(v) { field = v; v?.private = private; if (v != null) root.addView(v.view, FrameLayout.LayoutParams(-1, -1)) }
@@ -148,8 +149,8 @@ class TabSwitcher(
         val cols = if (private.shown) ui.columns(contentWidth() - dp(20)) else (contentWidth() / dp(170)).coerceIn(2, 6)
         val cardW = (contentWidth() - dp(20) - dp(8) * cols) / cols
         val previewH = if (ui.size == PrivateUi.Size.SHORT) minOf((cardW * 0.62f).toInt(), dp(130)) else (cardW * 0.62f).toInt()
-        val grid = GridLayout(context).apply { columnCount = cols }
-        for (tab in shownTabs) {
+        val grid = GridLayout(context).apply { columnCount = cols; clipChildren = false }
+        fun tabCard(tab: EngineTab): View {
             val sel = tab === model.current
             val priv = tab.isPrivate
             val soft = if (priv) ui.onSurfaceMute else kit.faint
@@ -205,7 +206,12 @@ class TabSwitcher(
             card.addView(TextView(context).apply {
                 text = if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE; textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(soft); setPadding(dp(2), dp(6), 0, 0)
             })
-            grid.addView(card, GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(4), dp(8), dp(4), dp(4)) })
+            return card
+        }
+        shownTabs.forEachIndexed { i, tab ->
+            // The card with the keyboard focus is needed at once, to give it the focus back.
+            grid.addView(pictures.cell(context, cardW, now = i < cols * ROWS_AT_ONCE || tab.id == focusedTab) { tabCard(tab) },
+                GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(4), dp(8), dp(4), dp(4)) })
         }
         body.addView(grid)
         focusedTab?.let { body.findViewWithTag<View>(it)?.requestFocus() }

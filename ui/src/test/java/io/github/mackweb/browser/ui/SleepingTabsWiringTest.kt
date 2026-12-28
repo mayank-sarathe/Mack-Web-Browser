@@ -39,6 +39,7 @@ class SleepingTabsWiringTest {
             val g = read(grid)
             assertTrue(grid, "pictures.add(" in g && "pictures.clear()" in g)
             assertFalse("$grid reads a picture for every card at once", "thumbs.thumbFor" in g)
+            assertTrue("$grid builds every card at once", "pictures.cell(context, cardW, now = " in g)
         }
     }
 }

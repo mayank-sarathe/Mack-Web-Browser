@@ -323,8 +323,11 @@ class MobileTabGrid(
         val avail = (view.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels) - dp(20)
         val cols = if (privateOnly) PrivateUi(context, theme.kit).columns(avail) else COLS
         val cardW = (avail - dp(8) * 2 * cols) / cols
-        val g = GridLayout(context).apply { columnCount = cols }
-        list.forEach { tab -> g.addView(card(tab, cardW), GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(8), dp(8), dp(8), dp(4)) }) }
+        val g = GridLayout(context).apply { columnCount = cols; clipChildren = false }
+        list.forEachIndexed { i, tab ->
+            g.addView(pictures.cell(context, cardW, now = i < cols * ROWS_AT_ONCE) { card(tab, cardW) },
+                GridLayout.LayoutParams().apply { width = cardW; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(dp(8), dp(8), dp(8), dp(4)) })
+        }
         return g
     }
 
@@ -516,5 +519,5 @@ class MobileTabGrid(
         mode = GridMode.GROUPS; render()
     }
 
-    private companion object { const val COLS = 2; const val LIST_MAX_DP = 640; const val TIGHT_DP = 430 }
+    private companion object { const val COLS = 2; const val ROWS_AT_ONCE = 3; const val LIST_MAX_DP = 640; const val TIGHT_DP = 430 }
 }

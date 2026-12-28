@@ -155,7 +155,7 @@ class SiteShields(private val context: Context) {
         fpScripts[isPrivate]?.let { if (it.first == revision) return it.second }
         val switches = HashMap<String, Boolean>(fpSites).apply { if (isPrivate) putAll(fpPrivateSites) }
         val rules = Fingerprint.rules(def != ShieldsMode.OFF, fpGlobal, modes.all(isPrivate).mapValues { it.value != ShieldsMode.OFF }, switches)
-        val key = fpKeys.getOrPut(if (isPrivate) PRIVATE_KEY else suffix) { java.security.SecureRandom().let { r -> IntArray(4) { r.nextInt() } } }
+        val key = fpKeys.getOrPut(if (isPrivate) PRIVATE_KEY else suffix) { java.security.SecureRandom().let { r -> IntArray(5) { r.nextInt() } } }
         return Fingerprint.script(rules, key).also { fpScripts[isPrivate] = revision to it }
     }
 

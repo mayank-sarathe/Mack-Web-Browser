@@ -352,7 +352,7 @@ object GuideLaunch {
 object WhatsNewItems {
     val BY_VERSION: Map<Int, List<String>> = mapOf(
         21000 to listOf(
-            "Lock private tabs with a passcode, fingerprint or face.",
+            "Lock private tabs with a passcode.",
             "Locked tabs can stay signed in, sign out, or be deleted on close.",
             "Lock now and private settings live inside the Private tabs view.",
             "Phones: Start Pages fit better, one row of shortcuts.",

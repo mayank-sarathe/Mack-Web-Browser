@@ -343,7 +343,7 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.11 is `18,817,516` bytes with SHA-256 `255ab0f3dfa0a31ffbbfc9e613c3719d86de11a35ef77f11fe8bb511a8b38a91`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.12 is `19,405,554` bytes with SHA-256 `39fdf1d304c16c98b1fdd68644e8bd68f531630c0dbf269fa002702ca9a1e263`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Releases after 2.0.11 tell you once when a newer one is out ([how](PRIVACY.md#new-version-check-on-by-default)); installing it is still up to you. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
@@ -422,7 +422,7 @@ tools/build-rust.sh
 
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.11 release has **1,558** Debug tests, **1,558** Release tests and **13** Rust tests, all passing.
+- The 2.0.12 release has **1,669** Debug tests, **1,669** Release tests and **14** Rust tests, all passing.
 
 **Project layout**
 

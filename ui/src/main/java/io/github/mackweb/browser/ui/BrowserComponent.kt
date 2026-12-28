@@ -323,7 +323,11 @@ class BrowserComponent(
             context.getSharedPreferences("privacy_stats", Context.MODE_PRIVATE).edit().remove("blocked:$id").remove("visible:$id").apply()
         }
     }
-    val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals)
+    // ---- files in and out of pages ----
+    val fileUpload = FileUpload(context, theme, host, model, signals, privateLock::hides)
+    val shareImage = ShareImage(context, engine, model, signals, host::isInFront, privateLock::hides)
+    init { val wiped = tabs.privateWiped; tabs.privateWiped = { wiped(); fileUpload.privateSessionEnded(); shareImage.privateSessionEnded() } }
+    val contextMenu = ContextMenuController(context, theme, model, tabs, split, downloads, search, pageActions, overlays, signals, shareImage)
 
     /** Builds the chrome. Call once, on the main thread. */
     fun build(): BrowserView {
@@ -339,6 +343,7 @@ class BrowserComponent(
         (tabs.listener as BrowserTabListener).playback = playback
         (tabs.listener as BrowserTabListener).pdf = pdf
         (tabs.listener as BrowserTabListener).scriptInstaller = scriptInstaller
+        (tabs.listener as BrowserTabListener).fileUpload = fileUpload
         (tabs.listener as BrowserTabListener).myBridge = MaterialYouBridge(
             ChromeBookmarksApi(StoreBookmarkBackend { profileSession.store }), search, favicons, { tabs.openTab(it) },
             { io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(it, UrlPolicy.resolveInput(it, search.default, search.all())) }, { r -> signals.ui.post(r) }, { signals.refreshToolbar() }, newTab, { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }, { page, section -> internal.open(page, section) }, startChips, { overlays.openGuide() }, { overlays.showWhatsNew() })

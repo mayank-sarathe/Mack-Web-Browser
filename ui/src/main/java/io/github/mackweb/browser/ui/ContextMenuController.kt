@@ -27,7 +27,7 @@ import io.github.mackweb.browser.engine.UrlPolicy
 class ContextMenuController(
     private val context: Context, private val theme: ChromeTheme, private val model: TabsModel, private val tabs: TabController,
     private val split: SplitPanes, private val downloads: DownloadController, private val search: SearchBook, private val pageActions: PageActions,
-    private val overlays: OverlayHost, private val signals: UiSignals,
+    private val overlays: OverlayHost, private val signals: UiSignals, private val shareImage: ShareImage,
 ) {
     private val kit get() = theme.kit
     private var popup: PopupWindow? = null
@@ -69,7 +69,7 @@ class ContextMenuController(
     }
 
     private fun row(item: CtxItem, onClick: () -> Unit): View = kit.text(item.label, 14f, if (item.action == CtxAction.INSPECT) kit.accent else kit.ink, false, 1).apply {
-        setPadding(dp(16), 0, dp(16), 0); gravity = Gravity.CENTER_VERTICAL; minHeight = dp(40)
+        setPadding(dp(16), 0, dp(16), 0); gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48)
         alpha = if (item.enabled) 1f else .38f; isEnabled = item.enabled; contentDescription = item.label
         if (item.enabled) { background = kit.ripple(null); setOnClickListener { onClick() } }
     }
@@ -86,6 +86,9 @@ class ContextMenuController(
             CtxAction.OPEN_LINK_SPLIT -> p.linkUrl?.let { split.openInSplit(it, private = tab.isPrivate) }
             CtxAction.COPY_LINK -> p.linkUrl?.let { copy("Link", it) }
             CtxAction.COPY_LINK_TEXT -> p.linkText?.let { copy("Link text", it) }
+            CtxAction.SHARE_LINK -> p.linkUrl?.let { sharePage(context, it, p.linkText?.take(200)?.replace('\n', ' ')?.trim()) }
+            CtxAction.DOWNLOAD_LINK -> p.linkUrl?.let { downloads.requestLink(tab, it) }
+            CtxAction.SHARE_IMAGE -> p.imageUrl?.let { shareImage.share(tab, it) }
             CtxAction.OPEN_IMAGE_TAB -> p.imageUrl?.let { tabs.openTab(it, select = false, private = tab.isPrivate)?.also { signals.toast("Opened in a new tab") } }
             CtxAction.SAVE_IMAGE -> p.imageUrl?.let { downloads.request(tab, it, tab.userAgent, null, null, -1L) }
             CtxAction.COPY_IMAGE_URL -> p.imageUrl?.let { copy("Image address", it) }

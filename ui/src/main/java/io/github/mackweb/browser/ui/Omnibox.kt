@@ -254,7 +254,14 @@ class OmniboxController(
         b.setProgress(host.currentTab?.progress ?: 0)
     }
 
-    fun focus() { quiet = false; omnibox.requestFocus(); refreshPanel() }
+    fun focus() {
+        quiet = false
+        // Asked for again while it has the focus (Ctrl+L, the search button): select everything, so typing replaces the old text.
+        val had = omnibox.hasFocus()
+        omnibox.requestFocus()
+        if (had) selectAddress()
+        refreshPanel()
+    }
     /** Focus given by the browser itself: the caret and the keyboard's keys go to the bar, and the page stays in view. */
     fun focusQuietly() { quiet = true; panel.hide(); omnibox.requestFocus() }
     fun blur() { omnibox.clearFocus() }

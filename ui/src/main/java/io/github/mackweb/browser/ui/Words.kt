@@ -243,3 +243,7 @@ fun CtxItem.words(context: Context, selection: String?, engineName: String): Str
     CtxAction.RELOAD -> context.getString(R.string.ctx_reload)
     CtxAction.INSPECT -> context.getString(R.string.ctx_inspect)
 }
+
+/** "7 of 12 tabs": the count and the limit; past the limit (the browser's own pages may be) only the count. */
+fun Context.tabCountLabel(count: Int, limit: Int): String =
+    if (count > limit) resources.getQuantityString(R.plurals.tab_count, count, count) else resources.getQuantityString(R.plurals.tab_count_of_limit, limit, count, limit)

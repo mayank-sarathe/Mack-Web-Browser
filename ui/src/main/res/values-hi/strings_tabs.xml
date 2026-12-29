@@ -27,4 +27,120 @@
     <string name="move_tab_workspace">टैब को वर्कस्पेस में ले जाएं</string>
     <string name="cancel">रद्द करें</string>
     <string name="about_support_spoken">परिचय और सहायता</string>
+    <string name="all_tabs">सभी टैब</string>
+    <string name="group_chip_description">टैब ग्रुप: %1$s, %2$s. टैब ग्रुप बदलें</string>
+    <plurals name="tab_count">
+        <item quantity="one">%1$d टैब</item>
+        <item quantity="other">%1$d टैब</item>
+    </plurals>
+    <string name="open_group_pages">ग्रुप खोलें (%1$s)</string>
+    <plurals name="open_saved_pages">
+        <item quantity="one">%1$d सेव किया पेज खोलें</item>
+        <item quantity="other">%1$d सेव किए पेज खोलें</item>
+    </plurals>
+    <string name="colour_number">रंग %1$s</string>
+    <string name="value_selected">%1$s, चुना हुआ</string>
+    <plurals name="page_count">
+        <item quantity="one">%1$d पेज</item>
+        <item quantity="other">%1$d पेज</item>
+    </plurals>
+    <plurals name="saved_pages_forgotten">
+        <item quantity="one">इसका %1$d सेव किया पेज भुला दिया जाएगा.</item>
+        <item quantity="other">इसके %1$d सेव किए पेज भुला दिए जाएंगे.</item>
+    </plurals>
+    <string name="delete_group_body">इसमें %1$s हैं. इन्हें बिना ग्रुप के खुला रखें, या बंद भी करें?</string>
+    <plurals name="keep_tabs">
+        <item quantity="one">टैब खुला रखें</item>
+        <item quantity="other">टैब खुले रखें</item>
+    </plurals>
+    <plurals name="close_tab_count">
+        <item quantity="one">%1$d टैब बंद करें</item>
+        <item quantity="other">%1$d टैब बंद करें</item>
+    </plurals>
+    <string name="colour_blue">नीला</string>
+    <string name="colour_red">लाल</string>
+    <string name="colour_amber">नारंगी-पीला</string>
+    <string name="colour_green">हरा</string>
+    <string name="colour_purple">बैंगनी</string>
+    <string name="colour_teal">फ़िरोज़ी</string>
+    <string name="colour_pink">गुलाबी</string>
+    <string name="colour_grey">स्लेटी</string>
+    <string name="tab_groups">टैब ग्रुप</string>
+    <string name="workspaces">वर्कस्पेस</string>
+    <string name="new_empty_group">नया खाली ग्रुप</string>
+    <string name="new_group_this_tab">इस टैब से नया ग्रुप</string>
+    <string name="group_options">%1$s ग्रुप के विकल्प</string>
+    <string name="state_shown">दिख रहा है</string>
+    <string name="show_only_group">सिर्फ़ यह ग्रुप दिखाएं</string>
+    <string name="new_tab_in_group">ग्रुप में नया टैब</string>
+    <string name="rename_group_menu">ग्रुप का नाम बदलें…</string>
+    <string name="change_colour_menu">रंग बदलें…</string>
+    <string name="move_group_start">ग्रुप को शुरू की ओर ले जाएं</string>
+    <string name="move_group_end">ग्रुप को आख़िर की ओर ले जाएं</string>
+    <string name="ungroup">ग्रुप हटाएं</string>
+    <string name="close_group">ग्रुप बंद करें</string>
+    <string name="delete_group_menu">ग्रुप मिटाएं…</string>
+    <string name="group_name">ग्रुप का नाम</string>
+    <string name="name">नाम</string>
+    <string name="new_tab_group">नया टैब ग्रुप</string>
+    <string name="create">बनाएं</string>
+    <string name="rename_group">ग्रुप का नाम बदलें</string>
+    <string name="save">सेव करें</string>
+    <string name="group_colour">ग्रुप का रंग</string>
+    <string name="ungroup_named_title">“%1$s” ग्रुप हटाएं?</string>
+    <string name="ungroup_body">इसके खुले टैब बने रहेंगे.</string>
+    <string name="delete_named_title">“%1$s” मिटाएं?</string>
+    <string name="group_empty_body">इस ग्रुप में कोई टैब नहीं है.</string>
+    <string name="delete">मिटाएं</string>
+    <string name="private_tab_listed">प्राइवेट टैब, %1$s</string>
+    <string name="state_selected">चुना हुआ</string>
+    <string name="state_sleeping">सोया हुआ</string>
+    <string name="state_playing_sound">आवाज़ आ रही है</string>
+    <string name="state_muted">म्यूट</string>
+    <string name="state_pinned">पिन किया</string>
+    <string name="sleeping">सोया हुआ</string>
+    <string name="locked">लॉक</string>
+    <string name="lock_now">अभी लॉक करें</string>
+    <plurals name="private_tab_count">
+        <item quantity="one">%1$d प्राइवेट टैब</item>
+        <item quantity="other">%1$d प्राइवेट टैब</item>
+    </plurals>
+    <string name="no_private_tabs">कोई प्राइवेट टैब नहीं</string>
+    <string name="add_private_tab">+ प्राइवेट टैब</string>
+    <string name="add_new_tab">+ नया टैब</string>
+    <string name="private_word">प्राइवेट</string>
+    <string name="private_set_passcode">Mack छोड़ने पर ये टैब छिपाने के लिए पासकोड बनाएं.</string>
+    <string name="private_no_history">प्राइवेट टैब इस डिवाइस पर कोई इतिहास नहीं छोड़ते.</string>
+    <string name="spoken_sleeping_tab_title">सोया हुआ: %1$s</string>
+    <string name="tabs_with_count">टैब (%1$s)</string>
+    <string name="show_tabs_as_list">टैब सूची में दिखाएं</string>
+    <string name="show_tabs_as_cards">टैब कार्ड में दिखाएं</string>
+    <plurals name="close_group_tabs_title">
+        <item quantity="one">%2$s का %1$d टैब बंद करें?</item>
+        <item quantity="other">%2$s के %1$d टैब बंद करें?</item>
+    </plurals>
+    <plurals name="close_all_tabs_title">
+        <item quantity="one">%1$d टैब बंद करें?</item>
+        <item quantity="other">सभी %1$d टैब बंद करें?</item>
+    </plurals>
+    <string name="start_guest_title">गेस्ट सेशन शुरू करें?</string>
+    <string name="start_guest_body">आपके टैब सेव हैं और गेस्ट से बाहर निकलने पर वापस आ जाएंगे. गेस्ट में ब्राउज़ की गई कोई चीज़ नहीं रखी जाती.</string>
+    <string name="start_guest">गेस्ट शुरू करें</string>
+    <string name="no_groups_yet">अभी कोई टैब ग्रुप नहीं</string>
+    <string name="no_groups_hint">मौजूदा टैब को नए ग्रुप में रखने के लिए नीचे ‘ग्रुप’ पर टैप करें.</string>
+    <string name="ungrouped">बिना ग्रुप</string>
+    <string name="guest_banner">गेस्ट सेशन · यहां कुछ भी सेव नहीं होता</string>
+    <string name="pinned">पिन किया</string>
+    <string name="muted">म्यूट</string>
+    <string name="playing_sound">आवाज़ आ रही है</string>
+    <string name="pinned_unpin_first">पिन किया टैब. बंद करने के लिए पहले अनपिन करें</string>
+    <string name="tab_closed">टैब बंद किया गया</string>
+    <string name="undo">पहले जैसा करें</string>
+    <string name="close_all">सभी बंद करें</string>
+    <string name="group">ग्रुप</string>
+    <string name="close_all_body">पिन किए टैब भी बंद होंगे. हाल के टैब आप टैब मेन्यू से फिर खोल सकते हैं.</string>
+    <plurals name="tab_count_of_limit">
+        <item quantity="one">%2$s में से %1$s टैब</item>
+        <item quantity="other">%2$s में से %1$s टैब</item>
+    </plurals>
 </resources>

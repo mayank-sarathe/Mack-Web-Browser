@@ -27,17 +27,17 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
     private fun dp(v: Int) = context.dpPx(v)
 
     /** "All tabs", or the name of the group or workspace being shown. */
-    fun name(): String = model.groups.get(model.activeGroup)?.name ?: model.activeWorkspace ?: "All tabs"
+    fun name(): String = model.groups.get(model.activeGroup)?.name ?: model.activeWorkspace?.let(context::workspaceName) ?: context.getString(R.string.all_tabs)
 
     fun color(): Int = model.groups.get(model.activeGroup)?.let { model.groups.color(it) }
         ?: Workspaces.COLORS[model.activeWorkspace]?.let { Color.parseColor(it) } ?: kit.accent
 
-    fun description(): String = "Tab group: ${name()}, ${tabsWord(model.visible().size)}. Switch tab group"
+    fun description(): String = context.getString(R.string.group_chip_description, name(), tabsWord(model.visible().size))
 
     /** Changes whenever the pill or what is shown does: the places that draw it compare this. */
     fun signature(): Any = listOf(model.activeGroup, model.activeWorkspace, model.groups.all().map { listOf(it.id, it.name, it.color, model.groups.count(it.id), it.saved.size) })
 
-    private fun tabsWord(n: Int) = if (n == 1) "1 tab" else "$n tabs"
+    private fun tabsWord(n: Int) = context.resources.getQuantityString(R.plurals.tab_count, n, n)
 
     private fun dot(color: Int) = View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) } }
 
@@ -53,7 +53,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
             setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(labelColor)
         }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         addView(kit.icon("chevronDown", kit.mute, 14), LayoutParams(dp(14), dp(14)).apply { marginStart = dp(6) })
-        contentDescription = description(); tooltipText = "Tab groups"
+        contentDescription = description(); tooltipText = context.getString(R.string.tab_groups)
         setOnClickListener { show() }; announceAs()
     }
 
@@ -72,7 +72,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
                 addView(kit.text(label, 15f, kit.ink, selected, lines = 2), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 if (count != null) addView(kit.text(count.toString(), 13f, kit.mute).apply { setPaddingRelative(dp(8), 0, 0, 0) })
                 if (selected) addView(kit.icon("check", kit.accent, 18), LayoutParams(dp(18), dp(18)).apply { marginStart = dp(8) })
-                contentDescription = listOfNotNull(label, count?.let { tabsWord(it) }, "shown".takeIf { selected }).joinToString(", ")
+                contentDescription = listOfNotNull(label, count?.let { tabsWord(it) }, context.getString(R.string.state_shown).takeIf { selected }).joinToString(", ")
                 accessibilityDelegate = object : View.AccessibilityDelegate() {
                     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(host, info); info.isSelected = selected }
                 }
@@ -83,7 +83,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
             if (options != null) line.addView(ImageView(context).apply {
                 setImageDrawable(Icons.get("more", kit.mute)); setPadding(dp(14), dp(14), dp(14), dp(14))
                 background = pressFeedback(context); isClickable = true; isFocusable = true
-                contentDescription = "Options for group ${options.name}"
+                contentDescription = context.getString(R.string.group_options, options.name)
                 setOnClickListener { groupMenu(options, this) { dialog.dismiss() } }
             }, LayoutParams(dp(48), dp(48)))
             list.addView(line, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2) })
@@ -98,14 +98,14 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
         // The workspaces that have tabs (tabs are filed in them from a tab's menu).
         val spaces = Workspaces.NAMES.filter { w -> w == model.activeWorkspace || model.tabs.any { model.workspaces[it.id] == w } }
         if (spaces.isNotEmpty()) {
-            list.addView(kit.text("Workspaces", 12f, kit.mute, bold = true).apply { setPaddingRelative(dp(12), dp(10), 0, dp(4)) })
-            spaces.forEach { w -> row(leadDot(Color.parseColor(Workspaces.COLORS.getValue(w))), w, model.tabs.count { model.workspaces[it.id] == w }, w == model.activeWorkspace, null) { actions.showWorkspace(w) } }
+            list.addView(kit.text(context.getString(R.string.workspaces), 12f, kit.mute, bold = true).apply { setPaddingRelative(dp(12), dp(10), 0, dp(4)) })
+            spaces.forEach { w -> row(leadDot(Color.parseColor(Workspaces.COLORS.getValue(w))), context.workspaceName(w), model.tabs.count { model.workspaces[it.id] == w }, w == model.activeWorkspace, null) { actions.showWorkspace(w) } }
         }
         list.addView(View(context).apply { setBackgroundColor(kit.line) }, LayoutParams(LayoutParams.MATCH_PARENT, 1).apply { topMargin = dp(8); bottomMargin = dp(8) })
-        row(leadIcon("plus", kit.accent), "New empty group", null, false, null) { newGroup() }
-        model.current?.let { tab -> row(leadIcon("folder", kit.accent), "New group with this tab", null, false, null) { newGroupWith(tab, show = true) } }
+        row(leadIcon("plus", kit.accent), context.getString(R.string.new_empty_group), null, false, null) { newGroup() }
+        model.current?.let { tab -> row(leadIcon("folder", kit.accent), context.getString(R.string.new_group_this_tab), null, false, null) { newGroupWith(tab, show = true) } }
 
-        dialog = StyledDialog.choices(context, kit, "Tab groups", content = list, buttons = listOf(StyledDialog.Btn("Done")))
+        dialog = StyledDialog.choices(context, kit, context.getString(R.string.tab_groups), content = list, buttons = listOf(StyledDialog.Btn(context.getString(R.string.done))))
     }
 
     /** A group's own menu; [chosen] runs when an item is picked. */
@@ -117,16 +117,16 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
             val movable = open > 0 && model.activeGroup == null && model.activeWorkspace == null
             val order = model.tabs.map { it.id }
             fun canMove(step: Int) = TabGroupMoves.move(order, model.pinned, { model.groups.groupOf(it) }, g.id, step) != null
-            if (kept > 0) menu.add(0, 5, 0, if (open == 0) "Open group (${pagesWord(kept)})" else if (kept == 1) "Open 1 saved page" else "Open $kept saved pages")
-            if (model.activeGroup != g.id) menu.add(0, 1, 1, "Show only this group")
-            menu.add(0, 6, 1, "New tab in group")
-            menu.add(0, 2, 2, "Rename group…"); menu.add(0, 3, 3, "Change colour…")
+            if (kept > 0) menu.add(0, 5, 0, if (open == 0) context.getString(R.string.open_group_pages, pagesWord(kept)) else context.resources.getQuantityString(R.plurals.open_saved_pages, kept, kept))
+            if (model.activeGroup != g.id) menu.add(0, 1, 1, context.getString(R.string.show_only_group))
+            menu.add(0, 6, 1, context.getString(R.string.new_tab_in_group))
+            menu.add(0, 2, 2, context.getString(R.string.rename_group_menu)); menu.add(0, 3, 3, context.getString(R.string.change_colour_menu))
             if (movable) {
-                menu.add(0, 7, 3, "Move group towards the start").isEnabled = canMove(-1)
-                menu.add(0, 8, 3, "Move group towards the end").isEnabled = canMove(1)
+                menu.add(0, 7, 3, context.getString(R.string.move_group_start)).isEnabled = canMove(-1)
+                menu.add(0, 8, 3, context.getString(R.string.move_group_end)).isEnabled = canMove(1)
             }
-            if (open > 0) { menu.add(0, 9, 4, "Ungroup"); menu.add(0, 10, 4, "Close group") }
-            menu.add(0, 4, 4, "Delete group…")
+            if (open > 0) { menu.add(0, 9, 4, context.getString(R.string.ungroup)); menu.add(0, 10, 4, context.getString(R.string.close_group)) }
+            menu.add(0, 4, 4, context.getString(R.string.delete_group_menu))
             setOnMenuItemClickListener { m ->
                 chosen()
                 when (m.itemId) {
@@ -147,22 +147,22 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
     }
 
     private fun askName(title: String, value: String, ok: String, done: (String) -> Unit) {
-        val (box, edit) = kit.field("Group name", value, "Name")
+        val (box, edit) = kit.field(context.getString(R.string.group_name), value, context.getString(R.string.name))
         kit.sheet(title, box, ok) { done(edit.text.toString()); true }.show()
     }
 
     private fun suggested() = TabGroupScope.defaultName(model.groups.all().map { it.name })
 
-    fun newGroup() = askName("New tab group", suggested(), "Create") { actions.newGroup(it) }
+    fun newGroup() = askName(context.getString(R.string.new_tab_group), suggested(), context.getString(R.string.create)) { actions.newGroup(it) }
 
     /** [show] also switches to the group, as choosing it in the switcher would, so making one is seen to have done something. */
-    fun newGroupWith(tab: io.github.mackweb.browser.engine.EngineTab, show: Boolean = false) = askName("New group with this tab", suggested(), "Create") { name ->
+    fun newGroupWith(tab: io.github.mackweb.browser.engine.EngineTab, show: Boolean = false) = askName(context.getString(R.string.new_group_this_tab), suggested(), context.getString(R.string.create)) { name ->
         if (tab !in model.tabs) return@askName
         actions.newGroupWith(tab, name)
         if (show) actions.showGroup(model.groups.groupOf(tab.id))
     }
 
-    fun rename(g: TabGroups.Group) = askName("Rename group", g.name, "Save") { model.groups.rename(g.id, it); changed() }
+    fun rename(g: TabGroups.Group) = askName(context.getString(R.string.rename_group), g.name, context.getString(R.string.save)) { model.groups.rename(g.id, it); changed() }
 
     private fun changed() { actions.refreshStrip(); actions.groupsChanged() }
 
@@ -176,41 +176,42 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
                     val circle = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#FF" + hex.removePrefix("#"))); if (i == g.color) setStroke(dp(3), kit.ink) }
                     background = InsetDrawable(circle, dp(8))
                     isClickable = true; isFocusable = true
-                    contentDescription = COLOR_NAMES.getOrElse(i) { "Colour ${i + 1}" } + if (i == g.color) ", selected" else ""
+                    val colour = COLOR_NAMES.getOrNull(i)?.let(context::getString) ?: context.getString(R.string.colour_number, i + 1)
+                    contentDescription = if (i == g.color) context.getString(R.string.value_selected, colour) else colour
                     setOnClickListener { model.groups.recolor(g.id, i); changed(); dlg.dismiss() }
                 }, LayoutParams(dp(52), dp(52)))
             }
             rows.addView(row)
         }
-        dlg = kit.sheet("Group colour", rows, "Close", null) { true }; dlg.show()
+        dlg = kit.sheet(context.getString(R.string.group_colour), rows, context.getString(R.string.close), null) { true }; dlg.show()
     }
 
-    private fun pagesWord(n: Int) = if (n == 1) "1 page" else "$n pages"
-    private fun forgotten(n: Int) = if (n == 1) "Its 1 saved page is forgotten." else "Its $n saved pages are forgotten."
+    private fun pagesWord(n: Int) = context.resources.getQuantityString(R.plurals.page_count, n, n)
+    private fun forgotten(n: Int) = context.resources.getQuantityString(R.plurals.saved_pages_forgotten, n, n)
 
     /** The tabs stay, the group goes. Asked about only when saved pages would go with it. */
     private fun ungroup(g: TabGroups.Group) {
         val kept = g.saved.size
         if (kept == 0) actions.deleteGroup(g.id, false)
-        else StyledDialog.show(context, kit, "Ungroup “${g.name}”?", "Its open tabs stay. " + forgotten(kept), positive = "Ungroup", danger = true) { actions.deleteGroup(g.id, false) }
+        else StyledDialog.show(context, kit, context.getString(R.string.ungroup_named_title, g.name), context.getString(R.string.ungroup_body) + forgotten(kept), positive = context.getString(R.string.ungroup), danger = true) { actions.deleteGroup(g.id, false) }
     }
 
     /** Asks whether the group's tabs close with it or stay open. */
     fun delete(g: TabGroups.Group) {
         val n = model.groups.count(g.id)
         if (n == 0) {
-            StyledDialog.show(context, kit, "Delete “${g.name}”?", if (g.saved.isEmpty()) "The group has no tabs." else forgotten(g.saved.size), positive = "Delete", danger = true) { actions.deleteGroup(g.id, false) }
+            StyledDialog.show(context, kit, context.getString(R.string.delete_named_title, g.name), if (g.saved.isEmpty()) context.getString(R.string.group_empty_body) else forgotten(g.saved.size), positive = context.getString(R.string.delete), danger = true) { actions.deleteGroup(g.id, false) }
             return
         }
-        StyledDialog.choices(context, kit, "Delete “${g.name}”?", "It has ${tabsWord(n)}. Keep them open without a group, or close them too?" + if (g.saved.isEmpty()) "" else " " + forgotten(g.saved.size), buttons = listOf(
-            StyledDialog.Btn(if (n == 1) "Keep the tab" else "Keep tabs", StyledDialog.Btn.Kind.PRIMARY) { actions.deleteGroup(g.id, false) },
-            StyledDialog.Btn("Close ${tabsWord(n)}", StyledDialog.Btn.Kind.DANGER) { actions.deleteGroup(g.id, true) },
-            StyledDialog.Btn("Cancel"),
+        StyledDialog.choices(context, kit, context.getString(R.string.delete_named_title, g.name), context.getString(R.string.delete_group_body, tabsWord(n)) + if (g.saved.isEmpty()) "" else " " + forgotten(g.saved.size), buttons = listOf(
+            StyledDialog.Btn(context.resources.getQuantityString(R.plurals.keep_tabs, n), StyledDialog.Btn.Kind.PRIMARY) { actions.deleteGroup(g.id, false) },
+            StyledDialog.Btn(context.resources.getQuantityString(R.plurals.close_tab_count, n, n), StyledDialog.Btn.Kind.DANGER) { actions.deleteGroup(g.id, true) },
+            StyledDialog.Btn(context.getString(R.string.cancel)),
         ))
     }
 
     private companion object {
         /** The names of [TabGroupLogic.PALETTE], in order, for screen readers. */
-        val COLOR_NAMES = listOf("Blue", "Red", "Amber", "Green", "Purple", "Teal", "Pink", "Grey")
+        val COLOR_NAMES = listOf(R.string.colour_blue, R.string.colour_red, R.string.colour_amber, R.string.colour_green, R.string.colour_purple, R.string.colour_teal, R.string.colour_pink, R.string.colour_grey)
     }
 }

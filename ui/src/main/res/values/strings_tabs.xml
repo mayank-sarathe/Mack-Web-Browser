@@ -27,4 +27,120 @@
     <string name="move_tab_workspace">Move tab to workspace</string>
     <string name="cancel">Cancel</string>
     <string name="about_support_spoken">About and Support</string>
+    <string name="all_tabs">All tabs</string>
+    <string name="group_chip_description">Tab group: %1$s, %2$s. Switch tab group</string>
+    <plurals name="tab_count">
+        <item quantity="one">%1$d tab</item>
+        <item quantity="other">%1$d tabs</item>
+    </plurals>
+    <string name="open_group_pages">Open group (%1$s)</string>
+    <plurals name="open_saved_pages">
+        <item quantity="one">Open %1$d saved page</item>
+        <item quantity="other">Open %1$d saved pages</item>
+    </plurals>
+    <string name="colour_number">Colour %1$s</string>
+    <string name="value_selected">%1$s, selected</string>
+    <plurals name="page_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="saved_pages_forgotten">
+        <item quantity="one">Its %1$d saved page is forgotten.</item>
+        <item quantity="other">Its %1$d saved pages are forgotten.</item>
+    </plurals>
+    <string name="delete_group_body">It has %1$s. Keep them open without a group, or close them too?</string>
+    <plurals name="keep_tabs">
+        <item quantity="one">Keep the tab</item>
+        <item quantity="other">Keep tabs</item>
+    </plurals>
+    <plurals name="close_tab_count">
+        <item quantity="one">Close %1$d tab</item>
+        <item quantity="other">Close %1$d tabs</item>
+    </plurals>
+    <string name="colour_blue">Blue</string>
+    <string name="colour_red">Red</string>
+    <string name="colour_amber">Amber</string>
+    <string name="colour_green">Green</string>
+    <string name="colour_purple">Purple</string>
+    <string name="colour_teal">Teal</string>
+    <string name="colour_pink">Pink</string>
+    <string name="colour_grey">Grey</string>
+    <string name="tab_groups">Tab groups</string>
+    <string name="workspaces">Workspaces</string>
+    <string name="new_empty_group">New empty group</string>
+    <string name="new_group_this_tab">New group with this tab</string>
+    <string name="group_options">Options for group %1$s</string>
+    <string name="state_shown">shown</string>
+    <string name="show_only_group">Show only this group</string>
+    <string name="new_tab_in_group">New tab in group</string>
+    <string name="rename_group_menu">Rename group…</string>
+    <string name="change_colour_menu">Change colour…</string>
+    <string name="move_group_start">Move group towards the start</string>
+    <string name="move_group_end">Move group towards the end</string>
+    <string name="ungroup">Ungroup</string>
+    <string name="close_group">Close group</string>
+    <string name="delete_group_menu">Delete group…</string>
+    <string name="group_name">Group name</string>
+    <string name="name">Name</string>
+    <string name="new_tab_group">New tab group</string>
+    <string name="create">Create</string>
+    <string name="rename_group">Rename group</string>
+    <string name="save">Save</string>
+    <string name="group_colour">Group colour</string>
+    <string name="ungroup_named_title">Ungroup “%1$s”?</string>
+    <string name="ungroup_body">"Its open tabs stay. "</string>
+    <string name="delete_named_title">Delete “%1$s”?</string>
+    <string name="group_empty_body">The group has no tabs.</string>
+    <string name="delete">Delete</string>
+    <string name="private_tab_listed">Private tab, %1$s</string>
+    <string name="state_selected">selected</string>
+    <string name="state_sleeping">sleeping</string>
+    <string name="state_playing_sound">playing sound</string>
+    <string name="state_muted">muted</string>
+    <string name="state_pinned">pinned</string>
+    <string name="sleeping">Sleeping</string>
+    <string name="locked">Locked</string>
+    <string name="lock_now">Lock now</string>
+    <plurals name="private_tab_count">
+        <item quantity="one">%1$d private tab</item>
+        <item quantity="other">%1$d private tabs</item>
+    </plurals>
+    <string name="no_private_tabs">No private tabs</string>
+    <string name="add_private_tab">+ Private tab</string>
+    <string name="add_new_tab">+ New tab</string>
+    <string name="private_word">Private</string>
+    <string name="private_set_passcode">Set a passcode to hide these tabs when you leave Mack.</string>
+    <string name="private_no_history">Private tabs leave no history on this device.</string>
+    <string name="spoken_sleeping_tab_title">Sleeping: %1$s</string>
+    <string name="tabs_with_count">Tabs (%1$s)</string>
+    <string name="show_tabs_as_list">Show tabs as list</string>
+    <string name="show_tabs_as_cards">Show tabs as cards</string>
+    <plurals name="close_group_tabs_title">
+        <item quantity="one">Close the %1$d tab of %2$s?</item>
+        <item quantity="other">Close the %1$d tabs of %2$s?</item>
+    </plurals>
+    <plurals name="close_all_tabs_title">
+        <item quantity="one">Close all %1$d tab?</item>
+        <item quantity="other">Close all %1$d tabs?</item>
+    </plurals>
+    <string name="start_guest_title">Start a Guest session?</string>
+    <string name="start_guest_body">Your tabs are saved and come back when you leave Guest. Nothing browsed in Guest is kept.</string>
+    <string name="start_guest">Start Guest</string>
+    <string name="no_groups_yet">No tab groups yet</string>
+    <string name="no_groups_hint">Tap Group below to put the current tab in a new group.</string>
+    <string name="ungrouped">Ungrouped</string>
+    <string name="guest_banner">Guest session · nothing here is saved</string>
+    <string name="pinned">Pinned</string>
+    <string name="muted">Muted</string>
+    <string name="playing_sound">Playing sound</string>
+    <string name="pinned_unpin_first">Pinned tab. Unpin it first to close it</string>
+    <string name="tab_closed">Tab closed</string>
+    <string name="undo">Undo</string>
+    <string name="close_all">Close all</string>
+    <string name="group">Group</string>
+    <string name="close_all_body">Pinned tabs close too. You can reopen recent ones from the tab menu.</string>
+    <plurals name="tab_count_of_limit">
+        <item quantity="one">%1$s of %2$s tab</item>
+        <item quantity="other">%1$s of %2$s tabs</item>
+    </plurals>
 </resources>

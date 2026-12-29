@@ -388,7 +388,7 @@ class TabPanelView(
         workspace.contentDescription = chips.switcher.description(); workspace.tooltipText = "Tab groups"
         wsDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(chips.switcher.color()) }
         val full = !TabLimit.allows(null, model.size)
-        setTextIfChanged(count, TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)); count.setTextColor(if (full) kit.warn else kit.mute)
+        setTextIfChanged(count, context.tabCountLabel(model.size, PrefKeys.MAX_TABS)); count.setTextColor(if (full) kit.warn else kit.mute)
         newTab.alpha = if (full) .5f else 1f
         newTab.contentDescription = if (full) "New tab. The tab limit of ${PrefKeys.MAX_TABS} is reached" else "New tab"
         newTab.tooltipText = if (compact) newTab.contentDescription else null

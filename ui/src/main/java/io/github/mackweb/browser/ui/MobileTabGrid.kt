@@ -174,13 +174,13 @@ class MobileTabGrid(
         orientation = LinearLayout.VERTICAL
         val area = private.area
         val n = model.tabs.count { it.isPrivate }
-        if (header) addView(ui.header("Private tabs", if (n == 0) "No private tabs" else privateCount(n), area?.let { ui.statusOf(it.on, it.locked) }))
+        if (header) addView(ui.header(context.getString(R.string.private_tabs), if (n == 0) context.getString(R.string.no_private_tabs) else privateCount(n), area?.let { ui.statusOf(it.on, it.locked) }))
         if (area == null) return@apply
-        if (!area.on) addView(kit.text("Set a passcode to hide these tabs when you leave Mack.", 12.5f, kit.mute).apply { setPadding(ui.gap, 0, ui.gap, ui.dp(2)) })
+        if (!area.on) addView(kit.text(context.getString(R.string.private_set_passcode), 12.5f, kit.mute).apply { setPadding(ui.gap, 0, ui.gap, ui.dp(2)) })
         addView(privateActions(context, kit, area, n) { if (view.isVisible) render() })
     }
 
-    private fun privateCount(n: Int) = "$n private " + (if (n == 1) "tab" else "tabs")
+    private fun privateCount(n: Int) = context.resources.getQuantityString(R.plurals.private_tab_count, n, n)
 
     /** Scrolls instead of pushing the tabs off the screen when the text is large. */
     private fun cappedScroll(): ScrollView = object : ScrollView(context) {
@@ -217,7 +217,7 @@ class MobileTabGrid(
 
     private fun setCount() {
         val n = model.tabs.count { it.isPrivate }
-        val s = if (privateOnly) privateCount(n) else TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)
+        val s = if (privateOnly) privateCount(n) else context.tabCountLabel(model.size, PrefKeys.MAX_TABS)
         if (countLabel.text.toString() != s) countLabel.text = s
         countLabel.setTextColor(if (TabLimit.allows(null, model.size)) kit.mute else kit.warn)
         // The private area's header already says how many: the count stays only where there is no header, and an empty area has no view to choose.
@@ -248,10 +248,10 @@ class MobileTabGrid(
         PhoneTabView.entries.forEach { v ->
             val sel = v == prefs.phoneTabView
             viewSwitch.addView(TextView(context).apply {
-                text = v.label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; setPadding(dp(16), 0, dp(16), 0)
+                text = v.words(context); gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; setPadding(dp(16), 0, dp(16), 0)
                 setTextColor(if (sel) kit.ink else kit.mute); if (sel) setTypeface(typeface, android.graphics.Typeface.BOLD)
                 background = if (sel) GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.surfaceCard); setStroke(dp(1), kit.line) } else null
-                contentDescription = "Show tabs as ${v.label.lowercase()}"; isSelected = sel; isClickable = true; isFocusable = true
+                contentDescription = context.getString(if (v == PhoneTabView.LIST) R.string.show_tabs_as_list else R.string.show_tabs_as_cards); isSelected = sel; isClickable = true; isFocusable = true
                 minHeight = dp(48); minimumHeight = dp(48); minWidth = dp(48)
                 setOnClickListener { if (prefs.phoneTabView != v) { prefs.phoneTabView = v; render() } }
                 announceAs()
@@ -283,7 +283,7 @@ class MobileTabGrid(
         val track = LinearLayout(context).apply { background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(kit.surfacePill) }; setPadding(dp(3), dp(3), dp(3), dp(3)) }
         GridMode.entries.filter { !(listView && it == GridMode.GROUPS) }.forEach { m ->
             val sel = m == mode
-            val label = if (m == GridMode.TABS) "Tabs (${model.visible().size})" else m.label
+            val label = if (m == GridMode.TABS) context.getString(R.string.tabs_with_count, model.visible().size) else m.words(context)
             track.addView(TextView(context).apply {
                 text = label; gravity = Gravity.CENTER; textSize = 13f; maxLines = 1; contentDescription = label; minHeight = dp(48); isFocusable = true
                 setTextColor(if (sel) kit.ink else kit.mute); if (sel) setTypeface(typeface, android.graphics.Typeface.BOLD)
@@ -297,8 +297,8 @@ class MobileTabGrid(
     private fun pick(m: GridMode) {
         if (m == mode) return
         when (m) {
-            GridMode.GUEST -> StyledDialog.show(context, theme.kit, "Start a Guest session?",
-                "Your tabs are saved and come back when you leave Guest. Nothing browsed in Guest is kept.", positive = "Start Guest") { if (session.browseAsGuest()) { mode = GridMode.GUEST; render() } }
+            GridMode.GUEST -> StyledDialog.show(context, theme.kit, context.getString(R.string.start_guest_title),
+                context.getString(R.string.start_guest_body), positive = context.getString(R.string.start_guest)) { if (session.browseAsGuest()) { mode = GridMode.GUEST; render() } }
             else -> {
                 if (session.profiles.isGuest) session.switchProfile(session.profiles.leaveGuestTarget())
                 mode = m; render()
@@ -314,15 +314,15 @@ class MobileTabGrid(
             val mine = model.tabs.filter { it.isPrivate }
             if (short(ui)) body.addView(privateBlock(ui, header = false))
             body.addView(
-                if (mine.isEmpty()) ui.emptyState("No private tabs", "Private tabs leave no history on this device.",
-                    ui.button("+ Private tab", null, PrivateUi.Tone.PRIMARY) { if (actions.open(null, private = true) != null) done() })
+                if (mine.isEmpty()) ui.emptyState(context.getString(R.string.no_private_tabs), context.getString(R.string.private_no_history),
+                    ui.button(context.getString(R.string.add_private_tab), null, PrivateUi.Tone.PRIMARY) { if (actions.open(null, private = true) != null) done() })
                 else grid(mine))
             return
         }
         val list = model.visible()
         if (mode == GridMode.GROUPS) {
             val groups = model.groups.all()
-            if (groups.isEmpty()) body.addView(empty("No tab groups yet", "Tap Group below to put the current tab in a new group."))
+            if (groups.isEmpty()) body.addView(empty(context.getString(R.string.no_groups_yet), context.getString(R.string.no_groups_hint)))
             groups.forEach { g ->
                 val members = list.filter { model.groups.groupOf(it.id) == g.id }
                 if (members.isEmpty()) {
@@ -334,9 +334,9 @@ class MobileTabGrid(
                 body.addView(grid(members))
             }
             val rest = list.filter { model.groups.groupOf(it.id) == null }
-            if (rest.isNotEmpty() && groups.isNotEmpty()) { body.addView(header("Ungrouped", rest.size, kit.faint)); body.addView(grid(rest)) }
+            if (rest.isNotEmpty() && groups.isNotEmpty()) { body.addView(header(context.getString(R.string.ungrouped), rest.size, kit.faint)); body.addView(grid(rest)) }
         } else {
-            if (mode == GridMode.GUEST) body.addView(banner("Guest session \u00B7 nothing here is saved"))
+            if (mode == GridMode.GUEST) body.addView(banner(context.getString(R.string.guest_banner)))
             body.addView(grid(list))
         }
     }
@@ -372,8 +372,8 @@ class MobileTabGrid(
             orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(2), dp(6), dp(8))
             if (priv) {
                 background = ui.cardBackground(sel)
-                contentDescription = "Private tab, " + chips.tabTitle(tab) + (if (sel) ", selected" else "") + (if (tab.isSleeping) ", sleeping" else "") +
-                    (if (tab.isMuted) ", muted" else if (tab.isAudible) ", playing sound" else "") + (if (pinned) ", pinned" else "")
+                contentDescription = listOfNotNull(context.getString(R.string.private_tab_listed, chips.tabTitle(tab)), context.getString(R.string.state_selected).takeIf { sel }, context.getString(R.string.state_sleeping).takeIf { tab.isSleeping },
+                    if (tab.isMuted) context.getString(R.string.state_muted) else context.getString(R.string.state_playing_sound).takeIf { tab.isAudible }, context.getString(R.string.state_pinned).takeIf { pinned }).joinToString(", ")
                 isSelected = sel
             } else {
                 background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(kit.surfaceCard); setStroke(if (sel) dp(2) else 1, if (sel) kit.accent else kit.line) }
@@ -387,12 +387,12 @@ class MobileTabGrid(
         head.addView(chips.faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(6) })
         head.addView(TextView(context).apply { text = if (priv) chips.tabTitle(tab) else chips.tabLabel(tab); contentDescription = if (priv) null else chips.spokenLabel(tab); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 12.5f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(if (priv) ui.onSurface else kit.ink) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         fun badge(icon: String, label: String) = head.addView(kit.icon(icon, muteInk, 14).apply { contentDescription = label }, LayoutParams(dp(18), dp(18)))
-        if (pinned) badge("pin", "Pinned")
-        if (tab.isMuted) badge("mute", "Muted") else if (priv && tab.isAudible) badge("volume", "Playing sound")
-        if (priv && tab.isSleeping) badge("moon", "Sleeping")
+        if (pinned) badge("pin", context.getString(R.string.pinned))
+        if (tab.isMuted) badge("mute", context.getString(R.string.muted)) else if (priv && tab.isAudible) badge("volume", context.getString(R.string.playing_sound))
+        if (priv && tab.isSleeping) badge("moon", context.getString(R.string.sleeping))
         model.groups.get(model.groups.groupOf(tab.id))?.let { g -> head.addView(groupDot(context, model.groups.color(g), g.name), LayoutParams(dp(10), dp(10)).apply { marginStart = dp(4) }) }
         head.addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab: ${chips.tabTitle(tab)}"; setPadding(dp(16), dp(16), dp(16), dp(16)); setColorFilter(muteInk)
+            setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = context.getString(R.string.close_tab_named, chips.tabTitle(tab)); setPadding(dp(16), dp(16), dp(16), dp(16)); setColorFilter(muteInk)
             setOnClickListener { closeWithUndo(tab) }; announceAs()
         }, LayoutParams(dp(48), dp(48)))
         card.addView(head, LayoutParams(-1, LayoutParams.WRAP_CONTENT))
@@ -437,7 +437,7 @@ class MobileTabGrid(
                 if (internal) addView(internalEmblem(tab, accent), LayoutParams(dp(52), dp(52)))
                 else if (locked) addView(kit.icon("lock", accent, 34), LayoutParams(dp(34), dp(34)))
                 else addView(TextView(context).apply { text = ShieldsRequestFilter.hostOf(tab.url)?.removePrefix("www.")?.take(1)?.uppercase() ?: "?"; textSize = 34f; setTextColor(accent); gravity = Gravity.CENTER })
-                addView(kit.text(if (tab.isSleeping) "Sleeping" else if (locked) "Locked" else if (internal) tab.title.ifBlank { "Mack" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, if (priv) ui.onSurfaceMute else kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
+                addView(kit.text(if (tab.isSleeping) context.getString(R.string.sleeping) else if (locked) context.getString(R.string.locked) else if (internal) tab.title.ifBlank { "Mack" } else (ShieldsRequestFilter.hostOf(tab.url) ?: ""), 12f, if (priv) ui.onSurfaceMute else kit.mute).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(8), dp(4), dp(8), 0) })
             }, FrameLayout.LayoutParams(-1, -1))
         }
         return holder
@@ -461,7 +461,7 @@ class MobileTabGrid(
                         v.animate().translationX(if (dx > 0) cardW * 1.3f else -cardW * 1.3f).alpha(0f).setDuration(140).withEndAction { closeWithUndo(tab) }.start()
                     } else {
                         v.animate().translationX(0f).alpha(1f).setDuration(160).start()
-                        if (pinned && abs(dx) > cardW * CardSwipe.DISMISS_FRACTION) signals.toast("Pinned tab. Unpin it first to close it")
+                        if (pinned && abs(dx) > cardW * CardSwipe.DISMISS_FRACTION) signals.toast(context.getString(R.string.pinned_unpin_first))
                     }
                     dragging = false; return@setOnTouchListener true
                 }
@@ -474,7 +474,7 @@ class MobileTabGrid(
         val restorable = !tab.isPrivate && !session.profiles.isGuest && !MapPages.isInternal(tab.url)
         actions.close(tab)
         if (listView) tabsChanged() else render() // the list drops one row and keeps its place; the cards are laid out again
-        showSnack("Tab closed", if (restorable) "Undo" else null) { actions.reopenClosed(); if (listView) tabsChanged() else render() }
+        showSnack(context.getString(R.string.tab_closed), if (restorable) context.getString(R.string.undo) else null) { actions.reopenClosed(); if (listView) tabsChanged() else render() }
     }
 
     private fun showSnack(text: String, action: String?, onAction: () -> Unit) {
@@ -501,15 +501,15 @@ class MobileTabGrid(
         }
         fun private() = LinearLayout(context).apply {
             gravity = Gravity.CENTER; setPaddingRelative(dp(14), 0, dp(16), 0); isClickable = true; isFocusable = true; minimumHeight = dp(48)
-            contentDescription = "New private tab"
-            if (private.area != null) contentDescription = "Private tabs"
+            contentDescription = context.getString(R.string.new_private_tab)
+            if (private.area != null) contentDescription = context.getString(R.string.private_tabs)
             background = kit.ripple(GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.surfacePill) }, dp(24))
             addView(kit.icon("private", kit.ink, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
-            addView(kit.text("Private", 13.5f, kit.ink, bold = true))
+            addView(kit.text(context.getString(R.string.private_word), 13.5f, kit.ink, bold = true))
             setOnClickListener { privatePressed() }; announceAs()
         }
         fun newTab(private: Boolean) = TextView(context).apply {
-            text = "+ New tab"; if (privateOnly) { text = "+ Private tab" }
+            text = context.getString(R.string.add_new_tab); if (privateOnly) { text = context.getString(R.string.add_private_tab) }
             textSize = 14f; setTextColor(style.onAccent); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), 0); minHeight = dp(48)
             background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(kit.accent) }; isClickable = true; isFocusable = true; announceAs()
             setOnClickListener { if (actions.open(null, private = private) != null || !private) done() }
@@ -522,19 +522,19 @@ class MobileTabGrid(
         val upper = if (stacked) LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }.also { actionBar.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) } else actionBar
         val row = if (stacked) LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }.also { actionBar.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) } else actionBar
         if (privateOnly) {
-            upper.addView(text("All tabs") { privateOnly = false; render() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            upper.addView(text(context.getString(R.string.all_tabs)) { privateOnly = false; render() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
         else {
             // The list: groups are made from a row's own menu there, and "Close all" joins in when there is room for it.
-            if (!listView || gridWidth() >= dp(480)) upper.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-            if (!listView) upper.addView(text("Group") { groupCurrent() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            if (!listView || gridWidth() >= dp(480)) upper.addView(text(context.getString(R.string.close_all)) { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            if (!listView) upper.addView(text(context.getString(R.string.group)) { groupCurrent() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             row.addView(private(), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
         row.addView(View(context), LayoutParams(0, 1, 1f))
         row.addView(
             newTab(privateOnly || session.profiles.isGuest),
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4); marginEnd = dp(4) })
-        row.addView(text("Done") { done() }.apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        row.addView(text(context.getString(R.string.done)) { done() }.apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 
     /** Into the private area, after the passcode when there is one and it is needed. A Guest just gets a new private tab. */
@@ -548,8 +548,8 @@ class MobileTabGrid(
         val group = model.groups.get(model.activeGroup)
         val inGroup = group != null
         val n = if (inGroup) model.visible().size else model.size
-        val title = if (group != null) "Close the $n ${if (n == 1) "tab" else "tabs"} of ${group.name}?" else "Close all $n tabs?"
-        StyledDialog.show(context, theme.kit, title, "Pinned tabs close too. You can reopen recent ones from the tab menu.", positive = "Close all", danger = true) {
+        val title = if (group != null) context.resources.getQuantityString(R.plurals.close_group_tabs_title, n, n, group.name) else context.resources.getQuantityString(R.plurals.close_all_tabs_title, n, n)
+        StyledDialog.show(context, theme.kit, title, context.getString(R.string.close_all_body), positive = context.getString(R.string.close_all), danger = true) {
             // With one group shown only its tabs close; "All tabs" closes every tab and keeps the groups.
             if (inGroup) tabs.closeShown() else { tabs.closeAll(keepHidden = true, keepGroups = true); actions.open(null, private = session.profiles.isGuest) }
             done()

@@ -381,7 +381,7 @@ class TabLayoutWiringTest {
         val order = listOf("addView(header", "addView(searchBox", "addView(scroll", "addView(footLine", "addView(newTab", "addView(footer").map { column.indexOf(it) }
         assertTrue("$order", order.all { it >= 0 } && order == order.sorted())
         assertFalse("New tab is not a child of the scrolling list", p.contains("list.addView(newTab") || p.contains("want += newTab"))
-        assertTrue(p.contains("TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)"))
+        assertTrue(p.contains("context.tabCountLabel(model.size, PrefKeys.MAX_TABS)"))
         assertTrue("the limit is visible before it is hit", p.contains("\"New tab. The tab limit of \${PrefKeys.MAX_TABS} is reached\""))
     }
     @Test fun theStartPageRowCarriesTheRealMackLogo() {

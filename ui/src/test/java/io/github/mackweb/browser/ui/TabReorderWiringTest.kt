@@ -161,7 +161,8 @@ class TabReorderWiringTest {
         val g = read("MobileTabGrid.kt")
         assertTrue(g.contains("it.closeTab = { tab -> closeWithUndo(tab) }"))
         assertTrue(g.contains("prefs.phoneTabView = v")); assertTrue(g.contains("PhoneTabView.entries.forEach"))
-        assertEquals("one Undo snackbar for cards and list", 1, Regex("showSnack\\(\"Tab closed\"").findAll(g).count())
+        assertEquals("one Undo snackbar for cards and list", 1, Regex("showSnack\\(context\\.getString\\(R\\.string\\.tab_closed\\)").findAll(g).count())
+        assertEquals("Tab closed", StringResources.en("tab_closed"))
         val p = read("TabPanelView.kt")
         assertTrue("swipe a row away", p.contains("override val swipeClose: ((Int) -> Unit)? get() = if (phone)"))
         assertTrue("the search field is under the list", p.substring(p.indexOf("} else {\n            // The phone's list")).let { it.indexOf("addView(scroll") < it.indexOf("addView(searchBox") })
@@ -170,8 +171,9 @@ class TabReorderWiringTest {
     }
     @Test fun thePhoneListHasPrivateAndNewTabUnderTheThumbAndFollowsTheTabsLive() {
         val g = read("MobileTabGrid.kt")
-        assertTrue(g.contains("contentDescription = \"New private tab\"")); assertTrue(g.contains("actions.open(null, private = true)")); assertTrue(g.contains("text = \"+ New tab\""))
-        assertTrue(g.contains("TabPanelList.countLabel(model.size, PrefKeys.MAX_TABS)"))
+        assertTrue(g.contains("contentDescription = context.getString(R.string.new_private_tab)")); assertTrue(g.contains("actions.open(null, private = true)")); assertTrue(g.contains("text = context.getString(R.string.add_new_tab)"))
+        assertEquals("New private tab", StringResources.en("new_private_tab")); assertEquals("+ New tab", StringResources.en("add_new_tab"))
+        assertTrue(g.contains("context.tabCountLabel(model.size, PrefKeys.MAX_TABS)"))
         assertTrue(g.contains("fun tabsChanged()")); assertTrue(read("TabSwitcher.kt").contains("if ((m != null && touchMode()) != shownMobile) render() else if (shownMobile) m?.tabsChanged()"))
         assertTrue(read("BrowserView.kt").contains("c.tabBar.render(width); c.switcher.tabsChanged()"))
         assertTrue("a tablet held upright gets a centred column, not an 800 dp wide list", g.contains("const val LIST_MAX_DP = 640"))

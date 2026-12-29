@@ -52,7 +52,7 @@ interface AboutHost {
 
 /** About, Support, Contact and Credits in one full-page overlay, in the same card language as MackDex's own About and Support screens. */
 class AboutPage(private val context: Context, private var kit: Kit, private val host: AboutHost) {
-    enum class Tab(val label: String) { ABOUT("About"), PROJECTS("Projects"), SUPPORT("Support"), CONTACT("Contact"), CREDITS("Credits") }
+    enum class Tab(val label: Int) { ABOUT(R.string.tab_about), PROJECTS(R.string.tab_projects), SUPPORT(R.string.tab_support), CONTACT(R.string.tab_contact), CREDITS(R.string.tab_credits) }
 
     val root = FrameLayout(context).apply { visibility = View.GONE; isClickable = true }
     val isOpen get() = root.visibility == View.VISIBLE
@@ -77,13 +77,13 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         root.removeAllViews(); root.setBackgroundColor(kit.surfaceCanvas)
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(8), dp(8), dp(16), dp(8)); setBackgroundColor(kit.surfaceChrome) }
-        bar.addView(kit.icon("close", kit.mute, 18).apply { setPadding(dp(15), dp(15), dp(15), dp(15)); background = kit.ripple(null, dp(20)); contentDescription = "Close About and Support"; setOnClickListener { close() }; announceAs() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        bar.addView(kit.text("About & Support", 20f, kit.ink, true).apply { setPaddingRelative(dp(8), 0, 0, 0); isAccessibilityHeading = true })
+        bar.addView(kit.icon("close", kit.mute, 18).apply { setPadding(dp(15), dp(15), dp(15), dp(15)); background = kit.ripple(null, dp(20)); contentDescription = context.getString(R.string.close_about); setOnClickListener { close() }; announceAs() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        bar.addView(kit.text(context.getString(R.string.about_support), 20f, kit.ink, true).apply { setPaddingRelative(dp(8), 0, 0, 0); isAccessibilityHeading = true })
         col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         col.addView(kit.hairline())
         var tabsLp: FrameLayout.LayoutParams? = null
         val tabs = FrameLayout(context).apply { setPadding(dp(16), dp(14), dp(16), dp(4)) }
-        tabs.addView(kit.segmented(Tab.entries.map { it.label }, tab.ordinal) { tab = Tab.entries[it]; renderContent() }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).also { tabsLp = it })
+        tabs.addView(kit.segmented(Tab.entries.map { context.getString(it.label) }, tab.ordinal) { tab = Tab.entries[it]; renderContent() }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).also { tabsLp = it })
         col.addView(tabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val sv = ScrollView(context).apply { isFillViewport = true }
         val holder = FrameLayout(context)
@@ -132,13 +132,13 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
 
     private fun open(url: String) {
         try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (_: Exception) { Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show() }
+        catch (_: Exception) { Toast.makeText(context, context.getString(R.string.no_link_app), Toast.LENGTH_SHORT).show() }
     }
 
     private fun share() {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "I am using Mack Web Browser, a free open-source desktop-style browser for Android: ${AboutLinks.BROWSER_REPO}")
-        try { context.startActivity(Intent.createChooser(send, "Tell a friend").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+            .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.tell_friend_text, AboutLinks.BROWSER_REPO))
+        try { context.startActivity(Intent.createChooser(send, context.getString(R.string.tell_friend)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
     private fun appIcon(sizePx: Int): View = ImageView(context).apply {
@@ -153,7 +153,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         val hero = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, dp(12), 0, dp(6)) }
         hero.addView(appIcon(dp(76)))
         hero.addView(kit.text("Mack Web Browser", 22f, kit.ink, true).apply { setPadding(0, dp(12), 0, 0); gravity = Gravity.CENTER_HORIZONTAL }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        hero.addView(kit.text("Version ${host.appVersion()} · GPL-3", 13f, kit.mute).apply { setPadding(0, dp(2), 0, 0); gravity = Gravity.CENTER_HORIZONTAL }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        hero.addView(kit.text(context.getString(R.string.version_gpl, host.appVersion()), 13f, kit.mute).apply { setPadding(0, dp(2), 0, 0); gravity = Gravity.CENTER_HORIZONTAL }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         c.addView(hero)
 
         val me = LinearLayout(context).apply { orientation = if (narrow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = if (narrow) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16)); background = kit.shape(kit.surfaceCard, kit.radius, kit.line) }
@@ -163,14 +163,14 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             outlineProvider = ViewOutlineProvider.BACKGROUND; clipToOutline = true
         }, LinearLayout.LayoutParams(dp(84), dp(84)).apply { if (narrow) bottomMargin = dp(12) else marginEnd = dp(18) })
         val who = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        who.addView(kit.text("Created and developed by".uppercase(), 11f, kit.faint, true).apply { letterSpacing = .06f })
+        who.addView(kit.text(context.getString(R.string.created_by).uppercase(), 11f, kit.faint, true).apply { letterSpacing = .06f })
         who.addView(kit.text("Mayank Sarathe", 22f, kit.ink, true))
-        who.addView(kit.text("also known as Dynamic_Mack", 12.5f, kit.mute))
-        who.addView(kit.text("Mack Web Browser is the standalone companion to MackDex: a desktop-class Android browser with built-in ad blocking, separate profiles and real developer tools, designed and built by one developer. If it makes your tablet better, say hello.", 13f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
+        who.addView(kit.text(context.getString(R.string.also_known_as), 12.5f, kit.mute))
+        who.addView(kit.text(context.getString(R.string.about_developer), 13f, kit.mute).apply { setPadding(0, dp(8), 0, 0) })
         me.addView(who, if (narrow) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         c.addView(me, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
-        c.addView(label("Find me online"))
+        c.addView(label(context.getString(R.string.find_online)))
         c.addView(group(
             linkRow(R.drawable.ic_github, Brand.GITHUB, "GitHub", "@mayank-sarathe") { open(AboutLinks.GITHUB_PROFILE) },
             linkRow(R.drawable.ic_instagram, Brand.INSTAGRAM, "Instagram", "@dynamic_mack") { open(AboutLinks.INSTAGRAM) },
@@ -187,7 +187,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         val card = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(6)); background = kit.shape(kit.surfaceCard, kit.radius, kit.line) }
         val art = artOf(p)
         if (art != null) card.addView(ImageView(context).apply {
-            setImageResource(art); scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true; contentDescription = "${p.name} illustration"
+            setImageResource(art); scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true; contentDescription = context.getString(R.string.illustration_of, p.name)
             outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(14).toFloat()) } }
             clipToOutline = true
         // Full width on a phone; capped on a tablet, where a full-width drawing pushed the text below the fold.
@@ -213,13 +213,13 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
 
     private fun projects(c: LinearLayout) {
         val list = host.projects()
-        c.addView(kit.text("More from Dynamic Mack", 22f, kit.ink, true).apply { setPaddingRelative(dp(2), dp(14), 0, 0) })
-        c.addView(kit.text("Mack Web Browser is one of several projects by the same developer, Mayank Sarathe. These are his own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists; nothing else is loaded until you open a link.", 13.5f, kit.mute).apply { setPaddingRelative(dp(2), dp(6), 0, 0) })
+        c.addView(kit.text(context.getString(R.string.more_from), 22f, kit.ink, true).apply { setPaddingRelative(dp(2), dp(14), 0, 0) })
+        c.addView(kit.text(context.getString(R.string.more_from_note), 13.5f, kit.mute).apply { setPaddingRelative(dp(2), dp(6), 0, 0) })
         list.forEach { project(c, it) }
-        c.addView(label("The developer"))
+        c.addView(label(context.getString(R.string.the_developer)))
         c.addView(group(
-            kit.row(badge(R.drawable.ic_heart_small, Brand.HEART), "Support the work", "Star, share or sponsor. Always optional.", kit.icon("chevron", kit.faint, 16)) { tab = Tab.SUPPORT; build() }.apply { minimumHeight = dp(60) },
-            linkRow(R.drawable.ic_github, Brand.GITHUB, "Mayank Sarathe on GitHub", "@mayank-sarathe") { open(AboutLinks.GITHUB_PROFILE) },
+            kit.row(badge(R.drawable.ic_heart_small, Brand.HEART), context.getString(R.string.support_work), context.getString(R.string.support_work_note), kit.icon("chevron", kit.faint, 16)) { tab = Tab.SUPPORT; build() }.apply { minimumHeight = dp(60) },
+            linkRow(R.drawable.ic_github, Brand.GITHUB, context.getString(R.string.mayank_on_github), "@mayank-sarathe") { open(AboutLinks.GITHUB_PROFILE) },
         ))
     }
 
@@ -230,54 +230,54 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             addView(ImageView(context).apply { setImageResource(R.drawable.ic_heart_small); imageTintList = ColorStateList.valueOf(kit.heart) }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
             layoutParams = LinearLayout.LayoutParams(dp(76), dp(76))
         })
-        hero.addView(kit.text("Support Mack Web Browser", 22f, kit.ink, true).apply { setPadding(0, dp(12), 0, 0); gravity = Gravity.CENTER })
-        hero.addView(kit.text("Mack Web Browser is free, open source and built by one person. If it makes your tablet or phone better, here are a few ways to help it grow.", 13.5f, kit.mute).apply { setPadding(0, dp(6), 0, 0); gravity = Gravity.CENTER })
+        hero.addView(kit.text(context.getString(R.string.support_mack), 22f, kit.ink, true).apply { setPadding(0, dp(12), 0, 0); gravity = Gravity.CENTER })
+        hero.addView(kit.text(context.getString(R.string.support_note), 13.5f, kit.mute).apply { setPadding(0, dp(6), 0, 0); gravity = Gravity.CENTER })
         c.addView(hero)
 
-        c.addView(label("Help in a minute, for free"))
+        c.addView(label(context.getString(R.string.help_free)))
         c.addView(group(
-            linkRow(R.drawable.ic_star_small, Brand.STAR, "Star on GitHub", "The simplest way to help other people find it") { open(AboutLinks.BROWSER_REPO) },
-            linkRow(R.drawable.ic_discord, Brand.DISCORD, "Join the Discord community", "Chat with other MackDex users and the developer") { open(AboutLinks.DISCORD) },
-            linkRow(R.drawable.ic_heart_small, Brand.HEART, "Tell a friend", "Share Mack Web Browser with someone who would like it") { share() },
-            kit.row(badge(R.drawable.ic_github, Brand.GITHUB), "Send feedback", "Report a bug or suggest an idea", kit.icon("chevron", kit.faint, 16)) { tab = Tab.CONTACT; build() }.apply { minimumHeight = dp(60) },
+            linkRow(R.drawable.ic_star_small, Brand.STAR, context.getString(R.string.star_github), context.getString(R.string.star_note)) { open(AboutLinks.BROWSER_REPO) },
+            linkRow(R.drawable.ic_discord, Brand.DISCORD, context.getString(R.string.join_discord), context.getString(R.string.discord_note)) { open(AboutLinks.DISCORD) },
+            linkRow(R.drawable.ic_heart_small, Brand.HEART, context.getString(R.string.tell_friend), context.getString(R.string.tell_friend_note)) { share() },
+            kit.row(badge(R.drawable.ic_github, Brand.GITHUB), context.getString(R.string.send_feedback), context.getString(R.string.feedback_note), kit.icon("chevron", kit.faint, 16)) { tab = Tab.CONTACT; build() }.apply { minimumHeight = dp(60) },
         ))
         if (AboutLinks.DONATE_URL.isNotBlank()) {
-            c.addView(label("Sponsor the project"))
+            c.addView(label(context.getString(R.string.sponsor_project)))
             c.addView(group(
-                linkRow(R.drawable.ic_heart_small, Brand.HEART, "Sponsor / Donate", "GitHub Sponsors. Always optional.") { open(AboutLinks.DONATE_URL) },
-                linkRow(R.drawable.ic_heart_small, Brand.HEART, "Donate by UPI or card", "Razorpay, for India. Always optional.") { open(AboutLinks.RAZORPAY_URL) },
+                linkRow(R.drawable.ic_heart_small, Brand.HEART, context.getString(R.string.sponsor_donate), context.getString(R.string.sponsors_note)) { open(AboutLinks.DONATE_URL) },
+                linkRow(R.drawable.ic_heart_small, Brand.HEART, context.getString(R.string.donate_upi), context.getString(R.string.razorpay_note)) { open(AboutLinks.RAZORPAY_URL) },
             ))
         }
-        c.addView(label("Follow the developer"))
+        c.addView(label(context.getString(R.string.follow_developer)))
         c.addView(group(
             linkRow(R.drawable.ic_instagram, Brand.INSTAGRAM, "Instagram", "@dynamic_mack") { open(AboutLinks.INSTAGRAM) },
             linkRow(R.drawable.ic_linkedin, Brand.LINKEDIN, "LinkedIn", "Mayank Sarathe") { open(AboutLinks.LINKEDIN) },
         ))
-        c.addView(kit.text("Thank you for using Mack Web Browser.", 13f, kit.mute).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) })
+        c.addView(kit.text(context.getString(R.string.thank_you), 13f, kit.mute).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) })
     }
 
     private fun contact(c: LinearLayout) {
-        c.addView(kit.text("Found a bug or have an idea? Write it here and it opens as a new issue on the Mack Web Browser GitHub page, where the developer reads it. You need a free GitHub account, and no email address is involved.", 13f, kit.mute).apply { setPadding(dp(4), dp(10), dp(4), dp(10)) })
+        c.addView(kit.text(context.getString(R.string.contact_note), 13f, kit.mute).apply { setPadding(dp(4), dp(10), dp(4), dp(10)) })
         val form = kit.card(14)
-        form.addView(kit.segmented(listOf("Bug", "Idea", "Question"), kind) { kind = it })
+        form.addView(kit.segmented(listOf(context.getString(R.string.kind_bug), context.getString(R.string.kind_idea), context.getString(R.string.kind_question)), kind) { kind = it })
         form.addView(View(context), LinearLayout.LayoutParams(1, dp(12)))
-        val (box, subjectField) = kit.field("Subject", subject, "Subject")
+        val (box, subjectField) = kit.field(context.getString(R.string.subject), subject, context.getString(R.string.subject))
         subjectField.addTextChangedListener(watch { subject = it })
         form.addView(box)
         val msg = EditText(context).apply {
-            setText(message); hint = "What happened, or what would you like?"; textSize = 14f; setTextColor(kit.ink); setHintTextColor(kit.faint)
+            setText(message); hint = context.getString(R.string.message_hint); textSize = 14f; setTextColor(kit.ink); setHintTextColor(kit.faint)
             minLines = 6; gravity = Gravity.TOP or Gravity.START; setPadding(dp(12), dp(10), dp(12), dp(10)); background = kit.shape(kit.surfacePill, kit.radius)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             addTextChangedListener(watch { message = it })
         }
         msg.id = View.generateViewId()
-        form.addView(kit.text("Message", 12f, kit.mute, true).apply { setPaddingRelative(dp(2), 0, 0, dp(4)); labelFor = msg.id })
+        form.addView(kit.text(context.getString(R.string.message_word), 12f, kit.mute, true).apply { setPaddingRelative(dp(2), 0, 0, dp(4)); labelFor = msg.id })
         form.addView(msg, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        form.addView(kit.toggleRow("Include device and app version", null, includeInfo, { includeInfo = it }))
+        form.addView(kit.toggleRow(context.getString(R.string.include_device), null, includeInfo, { includeInfo = it }))
         c.addView(form)
-        c.addView(kit.smallButton("Send on GitHub", primary = true) {
-            if (subject.isBlank()) { Toast.makeText(context, "Write a subject first.", Toast.LENGTH_SHORT).show(); return@smallButton }
+        c.addView(kit.smallButton(context.getString(R.string.send_github), primary = true) {
+            if (subject.isBlank()) { Toast.makeText(context, context.getString(R.string.write_subject), Toast.LENGTH_SHORT).show(); return@smallButton }
             val name = listOf("Bug", "Idea", "Question")[kind]
             val body = buildString {
                 append(message.trim())
@@ -286,7 +286,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             val labelName = listOf("bug", "enhancement", "question")[kind]
             open("${AboutLinks.BROWSER_REPO}/issues/new?labels=${Uri.encode(labelName)}&title=${Uri.encode("[$name] ${subject.trim()}")}&body=${Uri.encode(body)}")
         }.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(16) } })
-        c.addView(label("Crash log"))
+        c.addView(label(context.getString(R.string.crash_log)))
         c.addView(CrashLogSection(context, kit, host, ::renderContent).view())
     }
 
@@ -297,22 +297,22 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
     }
 
     private fun credits(c: LinearLayout) {
-        c.addView(label("Open-source credits"))
+        c.addView(label(context.getString(R.string.credits_title)))
         c.addView(group(
-            linkRow(R.drawable.ic_github, Brand.GITHUB, "Smart Dock 1.15.0", "By axel358 and contributors · GPL-3. MackDex is based on it.") { open(AboutLinks.SMART_DOCK) },
-            kit.row(infoBadge("shield"), "Brave adblock-rust", "Ad and tracker blocking engine · MPL-2.0", null, null).apply { minimumHeight = dp(60) },
-            kit.row(infoBadge("code"), "EasyList and EasyPrivacy", "Filter lists bundled with the app · CC BY-SA 3.0", null, null).apply { minimumHeight = dp(60) },
-            linkRow(R.drawable.ic_github, Brand.GITHUB, "Mack Web Browser", "GPL-3 · free software, no warranty") { open(AboutLinks.GPL3) },
+            linkRow(R.drawable.ic_github, Brand.GITHUB, "Smart Dock 1.15.0", context.getString(R.string.smartdock_note)) { open(AboutLinks.SMART_DOCK) },
+            kit.row(infoBadge("shield"), "Brave adblock-rust", context.getString(R.string.adblock_note), null, null).apply { minimumHeight = dp(60) },
+            kit.row(infoBadge("code"), "EasyList and EasyPrivacy", context.getString(R.string.easylist_note), null, null).apply { minimumHeight = dp(60) },
+            linkRow(R.drawable.ic_github, Brand.GITHUB, "Mack Web Browser", context.getString(R.string.gpl_note)) { open(AboutLinks.GPL3) },
         ))
-        c.addView(label("Engine and limits"))
+        c.addView(label(context.getString(R.string.engine_limits)))
         c.addView(group(
-            kit.row(infoBadge("tools"), "Web engine", host.engineName(), null, null).apply { minimumHeight = dp(60) },
-            kit.row(infoBadge("shield"), "Filter engine", host.filterEngineName(), null, null).apply { minimumHeight = dp(60) },
-            kit.row(infoBadge("shield"), "Blocked today", "${host.blockedToday()} requests", null, null).apply { minimumHeight = dp(60) },
+            kit.row(infoBadge("tools"), context.getString(R.string.web_engine), host.engineName(), null, null).apply { minimumHeight = dp(60) },
+            kit.row(infoBadge("shield"), context.getString(R.string.filter_engine), host.filterEngineName(), null, null).apply { minimumHeight = dp(60) },
+            kit.row(infoBadge("shield"), context.getString(R.string.blocked_today_word), context.getString(R.string.requests_count, host.blockedToday()), null, null).apply { minimumHeight = dp(60) },
         ))
         val limits = kit.card(14)
-        limits.addView(kit.text("Known WebView limits", 14f, kit.ink, true))
-        limits.addView(kit.text("Pages run in Android System WebView, so the browser has no extensions and no sync. WebView adds an X-Requested-With header with this app's id to requests; versions that offer a switch have it turned off automatically, others (WebView 159 included) cannot remove it. Passkeys, Credential Manager and Chrome sync are not available.", 12.5f, kit.mute).apply { setPadding(0, dp(6), 0, 0) })
+        limits.addView(kit.text(context.getString(R.string.webview_limits), 14f, kit.ink, true))
+        limits.addView(kit.text(context.getString(R.string.webview_limits_note), 12.5f, kit.mute).apply { setPadding(0, dp(6), 0, 0) })
         c.addView(limits, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
     }
 

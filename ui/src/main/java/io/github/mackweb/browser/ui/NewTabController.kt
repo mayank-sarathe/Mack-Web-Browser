@@ -330,8 +330,8 @@ class NewTabController(
         val j = try { JSONObject(payload) } catch (_: Exception) { return }
         val store = favorites ?: return
         val url = UrlPolicy.resolveInput(j.optString("url").trim().take(2048))
-        if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast("That does not look like a web address"); return }
-        if (store.has(url)) { signals.toast("Already in Favorites"); return }
+        if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast(context.getString(R.string.not_web_address)); return }
+        if (store.has(url)) { signals.toast(context.getString(R.string.already_favorite)); return }
         store.add(j.optString("name").trim().take(80).ifEmpty { ShieldsRequestFilter.hostOf(url)?.removePrefix("www.") ?: url }, url)
         signals.renderPanel(); signals.refreshToolbar()
     }
@@ -474,10 +474,10 @@ class NewTabController(
         }
         if (j.optString("op") == "del") { if (i in list.indices) list.removeAt(i); data.setShortcuts(profile, list); return }
         val url = UrlPolicy.resolveInput(j.optString("url").trim())
-        if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast("That does not look like a web address"); return }
+        if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast(context.getString(R.string.not_web_address)); return }
         val name = j.optString("name").trim().ifEmpty { ShieldsRequestFilter.hostOf(url)?.removePrefix("www.") ?: url }.take(40)
         if (j.optString("op") == "edit" && i in list.indices) list[i] = Shortcut(name, url)
-        else if (list.size >= NewTabPrefs.MAX_SHORTCUTS) { signals.toast("Shortcut limit reached (${NewTabPrefs.MAX_SHORTCUTS})"); return } else list += Shortcut(name, url)
+        else if (list.size >= NewTabPrefs.MAX_SHORTCUTS) { signals.toast(context.getString(R.string.shortcut_limit, NewTabPrefs.MAX_SHORTCUTS)); return } else list += Shortcut(name, url)
         data.setShortcuts(profile, list)
     }
 
@@ -489,7 +489,7 @@ class NewTabController(
                 val ok = try { copyScaled(Uri.parse(uri), imageFile()) } catch (e: Throwable) { android.util.Log.w("NewTab", "background copy failed", e); false }
                 val tone = if (ok) measure(imageFile()) else null   // the readability rule: measured once, here, off the main thread
                 signals.ui.post {
-                    if (ok) { data.setImageTone(activeProfile(), tone); data.setBackground(activeProfile(), NewTabBackground.IMAGE); push(tab) } else signals.toast("Could not use that picture")
+                    if (ok) { data.setImageTone(activeProfile(), tone); data.setBackground(activeProfile(), NewTabBackground.IMAGE); push(tab) } else signals.toast(context.getString(R.string.picture_failed))
                 }
             }.start()
         }

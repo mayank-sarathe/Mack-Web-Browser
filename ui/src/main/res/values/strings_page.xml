@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upgraded_https">Upgraded to https</string>
+    <string name="userscript_word">Userscript</string>
+    <string name="script_copied">The script \"%1$s\" copied text</string>
+    <string name="popup_blocked">Popup blocked. Allow popups for this site in Site settings.</string>
+    <string name="what_mack_does">WHAT MACK DOES</string>
+    <string name="what_not_covered">WHAT IT DOES NOT COVER</string>
+    <string name="camera_no_file">The camera did not return a file</string>
+    <string name="add_file">Add a file</string>
+    <string name="password_word">Password</string>
+    <string name="sign_in_word">Sign in</string>
+</resources>

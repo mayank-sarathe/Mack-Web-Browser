@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="getting_image">इमेज लाई जा रही है…</string>
+    <string name="image_unreadable">यह इमेज पढ़ी नहीं जा सकी</string>
+    <string name="image_unsaved">यह इमेज सेव नहीं हो सकी</string>
+    <string name="image_fetch_failed">इमेज नहीं मिल सकी</string>
+    <string name="share_image">इमेज साझा करें</string>
+    <string name="no_image_app">इस इमेज को साझा करने वाला कोई ऐप नहीं</string>
+    <string name="share_screen_title">अपनी स्क्रीन साझा करें?</string>
+    <string name="share_screen_message">%1$s मीटिंग के साथ आपकी स्क्रीन साझा करना चाहता है. Android आगे पूछेगा: एक ऐप या पूरी स्क्रीन. एक ऐप चुनने पर देखने वालों को वह तभी दिखता है जब वह स्क्रीन पर हो, और मीटिंग एक छोटी विंडो में तैरती है जो सिर्फ़ आपको दिखती है.</string>
+    <string name="share_screen">स्क्रीन साझा करें</string>
+    <string name="sharing_with">%1$s के साथ आपकी स्क्रीन साझा हो रही है</string>
+</resources>

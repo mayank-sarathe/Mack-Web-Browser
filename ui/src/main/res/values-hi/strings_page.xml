@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upgraded_https">https पर बदला गया</string>
+    <string name="userscript_word">यूज़रस्क्रिप्ट</string>
+    <string name="script_copied">स्क्रिप्ट “%1$s” ने टेक्स्ट कॉपी किया</string>
+    <string name="popup_blocked">पॉपअप रोका गया. साइट सेटिंग में इस साइट के पॉपअप की अनुमति दें.</string>
+    <string name="what_mack_does">MACK क्या करता है</string>
+    <string name="what_not_covered">इसमें क्या शामिल नहीं</string>
+    <string name="camera_no_file">कैमरे से कोई फ़ाइल नहीं मिली</string>
+    <string name="add_file">फ़ाइल जोड़ें</string>
+    <string name="password_word">पासवर्ड</string>
+    <string name="sign_in_word">साइन इन करें</string>
+</resources>

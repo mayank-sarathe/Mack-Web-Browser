@@ -50,7 +50,7 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
     fun open() {
         // Mack's own pages are not web pages: there is nothing to search, so say so instead of a bar that answers nothing.
         if (current?.let { io.github.mackweb.browser.engine.InternalPage.isInternal(it.url) } == true) { toast(context.getString(R.string.find_unavailable)); return }
-        (current as? PdfTab)?.textUnavailable?.let { toast(it); return }
+        (current as? PdfTab)?.textUnavailable?.let { toast(context.said(it)); return }
         view.isVisible = true; input.requestFocus(); input.selectAll()
         val keyboard = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         // Private and Guest tabs ask the keyboard not to learn what is searched for.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="http_allowed">%1$s पर HTTP की अनुमति है. सेटिंग, अनुमतियां में वापस करें.</string>
+    <string name="approximate_only">सिर्फ़ अंदाज़न लोकेशन. GPS जैसी सटीकता के लिए Android के प्रॉम्प्ट में ‘सटीक’ चुनें.</string>
+    <string name="share_location_title">अपनी लोकेशन साझा करें?</string>
+    <string name="wants_location">%1$s जानना चाहता है कि आप कहां हैं.</string>
+    <string name="allow_once">एक बार अनुमति दें</string>
+</resources>

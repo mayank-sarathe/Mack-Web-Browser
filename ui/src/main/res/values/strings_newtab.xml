@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="not_web_address">That does not look like a web address</string>
+    <string name="already_favorite">Already in Favorites</string>
+    <string name="shortcut_limit">Shortcut limit reached (%1$s)</string>
+    <string name="picture_failed">Could not use that picture</string>
+</resources>

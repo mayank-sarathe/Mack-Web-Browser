@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="http_allowed">HTTP is allowed on %1$s. Undo in Settings, Permissions.</string>
+    <string name="approximate_only">Approximate location only. Choose Precise in Android\'s prompt for GPS accuracy.</string>
+    <string name="share_location_title">Share your location?</string>
+    <string name="wants_location">%1$s wants to know where you are.</string>
+    <string name="allow_once">Allow once</string>
+</resources>

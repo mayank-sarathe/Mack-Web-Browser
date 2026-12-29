@@ -31,8 +31,8 @@ class MediaController(private val model: TabsModel, private val host: BrowserHos
 
     /** The PiP command (menu, Ctrl+Alt+P, the button on the full-screen video). */
     fun enterPip(): Boolean {
-        if (!state.canEnter) { signals.toast("Play a video first"); return false }
-        return host.enterPictureInPicture(width, height).also { if (!it) signals.toast("Picture-in-picture is not available") }
+        if (!state.canEnter) { signals.toast(signals.words(R.string.play_video_first)); return false }
+        return host.enterPictureInPicture(width, height).also { if (!it) signals.toast(signals.words(R.string.pip_unavailable)) }
     }
 
     /**

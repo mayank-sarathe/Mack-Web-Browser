@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="getting_image">Getting the image…</string>
+    <string name="image_unreadable">This image could not be read</string>
+    <string name="image_unsaved">This image could not be saved</string>
+    <string name="image_fetch_failed">Couldn\'t get the image</string>
+    <string name="share_image">Share image</string>
+    <string name="no_image_app">No app can share this image</string>
+    <string name="share_screen_title">Share your screen?</string>
+    <string name="share_screen_message">%1$s wants to share your screen with the meeting. Android asks next: one app, or the entire screen. With one app, viewers see it only while it is on screen, and the meeting floats in a small window that only you can see.</string>
+    <string name="share_screen">Share screen</string>
+    <string name="sharing_with">Sharing your screen with %1$s</string>
+</resources>

@@ -80,7 +80,7 @@ class SitePolicy(
 
     /** The profile's "Always allow HTTP" list. */
     fun allowsHttp(h: String) = sites.httpAllowed(h)
-    fun allowHttpAlways(h: String) { sites.allowHttp(h); toast("HTTP is allowed on $h. Undo in Settings, Permissions.") }
+    fun allowHttpAlways(h: String) { sites.allowHttp(h); toast(context.getString(R.string.http_allowed, h)) }
 
     /** A meeting site is asked for as a desktop site unless the user said "Off" for it. */
     fun allowsMeetingDesktop(tab: EngineTab, url: String): Boolean = hostOf(url)?.let { sites.desktop(it, tab.isPrivate) } != false
@@ -114,7 +114,7 @@ class SitePolicy(
         }
         StyledDialog.show(context, theme.kit, "Use your $what?",
             "$origin wants to use your $what. Your choice is remembered for this site until you close the browser.",
-            positive = "Allow", negative = "Block", consent = true, onDecline = { answer(false, remember = false) }, onNegative = { answer(false, remember = true) },
+            positive = "Allow", negative = context.getString(R.string.perm_block), consent = true, onDecline = { answer(false, remember = false) }, onNegative = { answer(false, remember = true) },
             onPositive = { answer(true, remember = true) })
     }
 
@@ -136,7 +136,7 @@ class SitePolicy(
             if (host.hasPermission(fine)) { decision(true); return }
             host.requestPermissions(arrayOf(coarse, fine)) {
                 val ok = host.hasPermission(fine) || host.hasPermission(coarse)
-                if (ok && !host.hasPermission(fine)) toast("Approximate location only. Choose Precise in Android's prompt for GPS accuracy.")
+                if (ok && !host.hasPermission(fine)) toast(context.getString(R.string.approximate_only))
                 decision(ok)
             }
         }
@@ -145,8 +145,8 @@ class SitePolicy(
             Perm.ALLOW -> grant()
             Perm.ASK -> {
                 var answered = false
-                StyledDialog.show(context, theme.kit, "Share your location?", "$origin wants to know where you are.",
-                    positive = "Allow once", negative = "Block", consent = true,
+                StyledDialog.show(context, theme.kit, context.getString(R.string.share_location_title), context.getString(R.string.wants_location, origin),
+                    positive = context.getString(R.string.allow_once), negative = context.getString(R.string.perm_block), consent = true,
                     onDecline = { if (!answered) { answered = true; decision(false) } }, onPositive = { if (!answered) { answered = true; grant() } })
             }
         }

@@ -190,4 +190,8 @@
     <string name="layout_reason_compacted">पेज चौड़ा रखने के लिए टैब छोटे किए गए.</string>
     <string name="layout_reason_hidden">पेज चौड़ा रखने के लिए टैब छिपाए गए. टूलबार का टैब बटन उन्हें दिखाता है.</string>
     <string name="layout_reason_library">साइडबार खुला रहने तक टैब छोटे रहेंगे.</string>
+    <string name="private_needs_webview">प्राइवेट टैब के लिए नया Android System WebView चाहिए. उसे अपडेट करें.</string>
+    <string name="tab_limit">टैब की सीमा पूरी हो गई (%1$s)</string>
+    <string name="no_closed_tabs">हाल में बंद किया कोई टैब नहीं</string>
+    <string name="tab_limit_group">टैब की सीमा पूरी हो गई (%1$s). बाकी पेज %2$s में सेव रहेंगे.</string>
 </resources>

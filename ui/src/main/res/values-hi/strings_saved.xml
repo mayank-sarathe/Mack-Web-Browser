@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_copy_missing">सेव की हुई कॉपी नहीं मिली</string>
+    <string name="saved_unsupported">यह डिवाइस सेव पेज नहीं दिखा सकता</string>
+    <string name="saved_copy_from">%1$s की सेव कॉपी</string>
+    <string name="open_live">लाइव खोलें</string>
+    <string name="all_saved">सभी सेव पेज</string>
+    <string name="search_saved_pages">सेव पेज खोजें</string>
+    <string name="saved_count">%2$s में से %1$s, सिर्फ़ इस डिवाइस पर</string>
+    <string name="no_saved_pages">कोई सेव पेज नहीं</string>
+    <string name="save_offline_hint">बिना इंटरनेट पढ़ने के लिए मेन्यू में ‘ऑफ़लाइन के लिए पेज सेव करें’ चुनें.</string>
+    <string name="delete_saved_page">सेव पेज मिटाएं</string>
+    <string name="delete_saved_page_title">सेव पेज मिटाएं?</string>
+    <string name="saved_page_delete_message">%1$s की ऑफ़लाइन कॉपी मिट जाएगी. इसे वापस नहीं किया जा सकता.</string>
+    <string name="saved_full">आपके %1$s पेज सेव हैं. पहले कोई एक मिटाएं.</string>
+    <string name="saved_for_offline">ऑफ़लाइन पढ़ने के लिए सेव हुआ</string>
+    <string name="save_page_failed">यह पेज सेव नहीं हो सका</string>
+</resources>

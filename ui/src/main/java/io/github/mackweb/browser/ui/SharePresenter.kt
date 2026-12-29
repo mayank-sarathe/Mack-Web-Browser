@@ -35,7 +35,7 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     val banner = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(14), dp(4), dp(8), dp(4)); isVisible = false
         addView(bannerText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(Button(context).apply { text = "Stop sharing"; isAllCaps = false; setOnClickListener { onStop() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
+        addView(Button(context).apply { text = context.getString(R.string.stop_sharing); isAllCaps = false; setOnClickListener { onStop() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
     }
 
     fun restyle() {
@@ -54,16 +54,16 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
         dismissConsent()
         var answered = false
         fun answer(v: Boolean) { if (!answered) { answered = true; decision(v) } }
-        val dialog = StyledDialog.show(context, theme.kit, "Share your screen?",
-            "$origin wants to share your screen with the meeting. Android asks next: one app, or the entire screen. With one app, viewers see it only while it is on screen, and the meeting floats in a small window that only you can see.",
-            positive = "Share screen", negative = "Not now", guardMs = CONSENT_GUARD_MS, consent = true,
+        val dialog = StyledDialog.show(context, theme.kit, context.getString(R.string.share_screen_title),
+            context.getString(R.string.share_screen_message, origin),
+            positive = context.getString(R.string.share_screen), negative = context.getString(R.string.not_now), guardMs = CONSENT_GUARD_MS, consent = true,
             onDecline = { consentDialog = null; answer(false) }, onPositive = { answer(true) })
         consentDialog = dialog
         dialog.show()
     }
 
     override fun showBanner(origin: String) {
-        bannerText.text = "Sharing your screen with ${Uri.parse(origin).host ?: origin}"
+        bannerText.text = context.getString(R.string.sharing_with, Uri.parse(origin).host ?: origin)
         banner.isVisible = true
         onLiveChange()
     }

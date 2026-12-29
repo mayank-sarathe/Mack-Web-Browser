@@ -20,7 +20,7 @@ class PageActions(private val model: TabsModel, private val session: ProfileSess
     fun toggleBookmark() {
         val tab = model.current ?: return
         if (tab.url == UrlPolicy.BLANK || tab.isErrorPage) return
-        signals.toast(if (session.store.toggleBookmark(tab.title, tab.url)) "Bookmarked" else "Bookmark removed")
+        signals.toast(if (session.store.toggleBookmark(tab.title, tab.url)) signals.words(R.string.bookmarked) else signals.words(R.string.bookmark_removed))
         signals.refreshToolbar()
         signals.renderPanel()
     }

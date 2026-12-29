@@ -63,4 +63,5 @@
     <string name="qr_too_long">This address is too long for a QR code</string>
     <string name="qr_of_page">QR code of this page\'s address</string>
     <string name="qr_code">QR code</string>
+    <string name="no_shortcuts">This Home screen does not take shortcuts</string>
 </resources>

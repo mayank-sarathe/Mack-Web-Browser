@@ -97,7 +97,7 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
         val now = listOf(compact, kit.ink, kit.dark, list.map { listOf(it.id, it.name, it.color, it.saved.size) })
         if (now == sig) return views
         sig = now
-        val heading = if (compact || list.isEmpty()) emptyList<View>() else listOf(kit.text("Saved groups", 11f, kit.faint, bold = true).apply {
+        val heading = if (compact || list.isEmpty()) emptyList<View>() else listOf(kit.text(context.getString(R.string.saved_groups_word), 11f, kit.faint, bold = true).apply {
             setPaddingRelative(dp(6), dp(8), dp(6), dp(4)); ViewCompat.setAccessibilityHeading(this, true)
         })
         views = heading + list.map { row(it, compact, onOpen) }
@@ -126,5 +126,5 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
 /** The mark of a grouped tab on a card of the tab overview. */
 fun groupDot(context: Context, color: Int, name: String): View = View(context).apply {
     background = GradientDrawable().apply { cornerRadius = context.dpPx(3).toFloat(); setColor(color) }
-    contentDescription = "In tab group $name"
+    contentDescription = context.getString(R.string.in_tab_group, name)
 }

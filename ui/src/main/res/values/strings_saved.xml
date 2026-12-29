@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_copy_missing">The saved copy is missing</string>
+    <string name="saved_unsupported">This device cannot show saved pages</string>
+    <string name="saved_copy_from">Saved copy from %1$s</string>
+    <string name="open_live">Open live</string>
+    <string name="all_saved">All saved</string>
+    <string name="search_saved_pages">Search saved pages</string>
+    <string name="saved_count">%1$s of %2$s, on this device only</string>
+    <string name="no_saved_pages">No saved pages</string>
+    <string name="save_offline_hint">Choose Save page for offline in the menu to read a page without a connection.</string>
+    <string name="delete_saved_page">Delete saved page</string>
+    <string name="delete_saved_page_title">Delete saved page?</string>
+    <string name="saved_page_delete_message">The offline copy of %1$s is deleted. This cannot be undone.</string>
+    <string name="saved_full">You have %1$s saved pages. Delete one first.</string>
+    <string name="saved_for_offline">Saved for offline reading</string>
+    <string name="save_page_failed">Could not save this page</string>
+</resources>

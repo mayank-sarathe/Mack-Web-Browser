@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_explain">Kept only on this device. Mack never sends it: you choose whether to share it. It says where Mack\'s own code failed, with no web addresses, page text or account details.</string>
+    <string name="view_word">View</string>
+    <string name="view_crash_log">View the crash log</string>
+    <string name="share_crash_log">Share the crash log</string>
+    <string name="delete_crash_log">Delete the crash log</string>
+    <string name="crash_log">Crash log</string>
+    <string name="no_share_app">No app can share this</string>
+    <string name="delete_crash_log_title">Delete the crash log?</string>
+    <string name="crash_log_removed">The entries are removed from this device.</string>
+    <string name="usage_debug">This is a debug build: it sends nothing.</string>
+    <string name="usage_off">Usage counts are off. Nothing is sent.</string>
+    <string name="usage_not_yet">Nothing has been sent yet. Counting starts when you finish or skip the setup guide, unless you turn it off.</string>
+    <string name="usage_on">Usage counts are on.</string>
+    <string name="update_check_later">Could not check. Try again later.</string>
+    <string name="update_available_have">Mack %1$s is available. You have %2$s.</string>
+    <string name="you_have">You have Mack %1$s.</string>
+    <string name="no_newer">You have Mack %1$s. No newer version found, checked %2$s.</string>
+    <string name="update_available">Mack %1$s is available</string>
+</resources>

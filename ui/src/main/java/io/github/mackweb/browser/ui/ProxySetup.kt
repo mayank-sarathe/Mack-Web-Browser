@@ -73,7 +73,7 @@ object ProxyStore {
             val parsed = ProxySettings.parse(type, addressField.text.toString(), bypassField.text.toString())
             val proxy = parsed.settings
             when {
-                proxy == null -> error.text = parsed.error
+                proxy == null -> error.text = parsed.error?.let { context.said(it) }
                 !engine.canUseProxy -> error.text = "This Android System WebView cannot use a proxy."
                 else -> {
                     // Written at once: a process that dies right after must not come back without the proxy.

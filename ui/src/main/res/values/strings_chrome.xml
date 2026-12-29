@@ -61,4 +61,9 @@
     <string name="bmbar_desktop_only">The bookmarks bar is part of the desktop layout</string>
     <string name="bmbar_hidden">Bookmarks bar hidden</string>
     <string name="bmbar_shown">Bookmarks bar shown</string>
+    <string name="no_split_room">Not enough room for two pages side by side</string>
+    <string name="request_desktop">Request desktop sites</string>
+    <string name="dismiss_word">Dismiss</string>
+    <string name="overlay_blocking">Another app is drawing over Mack. Turn it off, then try again.</string>
+    <string name="read_more_mack">Read more about Mack, opens in a new tab</string>
 </resources>

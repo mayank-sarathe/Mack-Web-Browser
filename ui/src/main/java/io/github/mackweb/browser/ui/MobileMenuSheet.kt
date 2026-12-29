@@ -63,7 +63,7 @@ class MobileMenuSheet(
         sheet.addView(divider())
         sheet.addView(controls(d))
         pageRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action).apply { isEnabled = r.enabled; alpha = if (r.enabled) 1f else .38f }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
-        if (overlays.canBecomeDefault()) sheet.addView(wideRow(d, "external", DefaultBrowserPrompt.MENU_ITEM) { overlays.setAsDefaultBrowser() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        if (overlays.canBecomeDefault()) sheet.addView(wideRow(d, "external", context.said(DefaultBrowserPrompt.MENU_ITEM)) { overlays.setAsDefaultBrowser() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         openHelp?.let { help -> sheet.addView(wideRow(d, "help", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }
         d.setContentView(scroll)

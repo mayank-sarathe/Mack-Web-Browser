@@ -43,7 +43,7 @@ class DefaultBrowserSheet(
                 post { fill(d, this) } // posted: the chrome has switched its theme by then
             }
         }.apply { isVerticalScrollBarEnabled = false }
-        d.setTitle(DefaultBrowserPrompt.TITLE) // what TalkBack announces
+        d.setTitle(context.said(DefaultBrowserPrompt.TITLE)) // what TalkBack announces
         d.setContentView(root)
         fill(d, root)
         d.setCanceledOnTouchOutside(true)
@@ -73,14 +73,14 @@ class DefaultBrowserSheet(
         background = GradientDrawable().apply { setColor(kit.surfacePopover); cornerRadii = floatArrayOf(r, r, r, r, low, low, low, low); if (!phone) setStroke(1, kit.line) }
         if (phone) addView(View(context).apply { background = kit.shape(kit.faint, dp(2)) }, LayoutParams(dp(36), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12) })
         addView(logo(kit), LayoutParams(dp(72), dp(72)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        addView(kit.text(DefaultBrowserPrompt.TITLE, 22f, kit.ink, bold = true).apply { gravity = Gravity.CENTER; isAccessibilityHeading = true; setPadding(0, dp(12), 0, 0) })
-        addView(kit.text(DefaultBrowserPrompt.MESSAGE, 14f, kit.mute).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(12)) })
-        DefaultBrowserPrompt.REASONS.forEach { (icon, label) -> addView(reason(kit, icon, label), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
-        addView(button(kit, DefaultBrowserPrompt.READ_MORE, kit.accent, 14f, null) { d.dismiss(); onReadMore() }.apply { contentDescription = "Read more about Mack, opens in a new tab" },
+        addView(kit.text(context.said(DefaultBrowserPrompt.TITLE), 22f, kit.ink, bold = true).apply { gravity = Gravity.CENTER; isAccessibilityHeading = true; setPadding(0, dp(12), 0, 0) })
+        addView(kit.text(context.said(DefaultBrowserPrompt.MESSAGE), 14f, kit.mute).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(12)) })
+        DefaultBrowserPrompt.REASONS.forEach { (icon, label) -> addView(reason(kit, icon, context.said(label)), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+        addView(button(kit, context.said(DefaultBrowserPrompt.READ_MORE), kit.accent, 14f, null) { d.dismiss(); onReadMore() }.apply { contentDescription = context.getString(R.string.read_more_mack) },
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(4) })
-        addView(button(kit, DefaultBrowserPrompt.YES, kit.style.onAccent, 16f, kit.shape(kit.accent, dp(26))) { d.dismiss(); onAccept() }.apply { minHeight = dp(52) },
+        addView(button(kit, context.said(DefaultBrowserPrompt.YES), kit.style.onAccent, 16f, kit.shape(kit.accent, dp(26))) { d.dismiss(); onAccept() }.apply { minHeight = dp(52) },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        addView(button(kit, DefaultBrowserPrompt.NO, kit.mute, 14f, null) { d.dismiss() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+        addView(button(kit, context.said(DefaultBrowserPrompt.NO), kit.mute, 14f, null) { d.dismiss() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
     }
 
     /** The transparent mark on a dark surface, the white-tile mark on a light one. Decorative: the headline says the name. */

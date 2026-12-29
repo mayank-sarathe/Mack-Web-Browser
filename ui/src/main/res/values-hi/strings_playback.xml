@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">प्लेबैक</string>
+    <string name="stop_word">रोकें</string>
+    <string name="play_video_first">पहले कोई वीडियो चलाएं</string>
+    <string name="pip_unavailable">पिक्चर-इन-पिक्चर उपलब्ध नहीं</string>
+</resources>

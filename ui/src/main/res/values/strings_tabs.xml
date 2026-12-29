@@ -190,4 +190,8 @@
     <string name="layout_reason_compacted">Tabs compacted to keep the page wide.</string>
     <string name="layout_reason_hidden">Tabs hidden to keep the page wide. The tab button in the toolbar shows them.</string>
     <string name="layout_reason_library">Tabs compacted while the sidebar is docked.</string>
+    <string name="private_needs_webview">Private tabs need a newer Android System WebView. Update it.</string>
+    <string name="tab_limit">Tab limit reached (%1$s)</string>
+    <string name="no_closed_tabs">No recently closed tabs</string>
+    <string name="tab_limit_group">Tab limit reached (%1$s). The other pages stay saved in %2$s.</string>
 </resources>

@@ -80,7 +80,7 @@ class MainMenu(
         m.item("star", context.getString(R.string.nav_bookmarks), "Ctrl+B") { shell().showPanel("bookmarks") }
         m.item("history", context.getString(R.string.history), "Ctrl+H") { shell().showPanel("history") }
         m.item("download", context.getString(R.string.downloads), "Ctrl+J") { shell().showPanel("downloads") }
-        if (overlays.canBecomeDefault()) m.item("external", DefaultBrowserPrompt.MENU_ITEM) { overlays.setAsDefaultBrowser() }
+        if (overlays.canBecomeDefault()) m.item("external", context.said(DefaultBrowserPrompt.MENU_ITEM)) { overlays.setAsDefaultBrowser() }
         m.item("code", context.getString(R.string.scripts)) { shell().showPanel("scripts") }
         m.item("key", context.getString(R.string.passwords_autofill)) { overlays.openSettings(SettingsPage.Section.PASSWORDS) }
         m.divider()

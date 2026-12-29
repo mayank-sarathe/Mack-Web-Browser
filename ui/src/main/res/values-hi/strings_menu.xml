@@ -63,4 +63,5 @@
     <string name="qr_too_long">QR कोड के लिए यह पता बहुत लंबा है</string>
     <string name="qr_of_page">इस पेज के पते का QR कोड</string>
     <string name="qr_code">QR कोड</string>
+    <string name="no_shortcuts">यह होम स्क्रीन शॉर्टकट नहीं लेती</string>
 </resources>

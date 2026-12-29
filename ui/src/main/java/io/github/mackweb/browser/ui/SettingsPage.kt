@@ -435,7 +435,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
         val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(n); addView(k); addView(u); addView(err) }
         kit.sheet(if (e == null) context.getString(R.string.add_search_engine) else context.getString(R.string.edit_search_engine), body, context.getString(R.string.save)) {
             val m = host.search.save(e?.id, nf.text.toString(), kf.text.toString(), uf.text.toString())
-            if (m != null) { err.text = m; false } else { refresh(); true }
+            if (m != null) { err.text = context.said(m); false } else { refresh(); true }
         }.show()
     }
 
@@ -521,7 +521,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     .apply { ((getChildAt(1) as? LinearLayout)?.getChildAt(1) as? android.widget.TextView)?.maxLines = 3 } // the line under the title is the whole explanation
             }) } ?: emptyArray()),
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow(context.getString(R.string.data_saver), context.getString(R.string.data_saver_note), host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },
-            Entry("play in background audio video music sound notification") { kit.toggleRow(io.github.mackweb.browser.engine.BackgroundPlayback.TITLE, io.github.mackweb.browser.engine.BackgroundPlayback.NOTE, host.backgroundPlay, { host.backgroundPlay = it }, kit.icon("volume", kit.mute)) },
+            Entry("play in background audio video music sound notification") { kit.toggleRow(context.said(io.github.mackweb.browser.engine.BackgroundPlayback.TITLE), context.said(io.github.mackweb.browser.engine.BackgroundPlayback.NOTE), host.backgroundPlay, { host.backgroundPlay = it }, kit.icon("volume", kit.mute)) },
             Entry("blocked today counter statistics") { kit.row(kit.icon("trackers", kit.accent), context.getString(R.string.blocked_today, host.blockedToday()), context.getString(R.string.blocked_today_note)) },
             Entry("auto update filter lists easylist ublock uassets quick fixes download") {
                 kit.toggleRow(context.getString(R.string.auto_update_filters), context.getString(R.string.auto_update_filters_note), host.autoUpdateLists, { host.autoUpdateLists = it }, kit.icon("shield", kit.accent))
@@ -661,10 +661,10 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
 
     /** Nothing of a guest session is kept, so it has nothing to switch on. */
     private fun closeEntries(): List<Entry> = if (host.profiles.isGuest) emptyList() else listOf(
-        Entry("clear when mack closes on exit history automatically") { block(ClearOnClose.TITLE, kit.text(ClearOnClose.NOTE, 12.5f, kit.mute)) },
-        Entry("clear when mack closes on exit history") { kit.toggleRow(ClearOnClose.HISTORY, ClearOnClose.HISTORY_NOTE, host.clearHistoryOnClose, { host.clearHistoryOnClose = it }, kit.icon("history", kit.mute)) },
-        Entry("clear when mack closes on exit cookies site data sign out") { kit.toggleRow(ClearOnClose.COOKIES, ClearOnClose.COOKIES_NOTE, host.clearCookiesOnClose, { host.clearCookiesOnClose = it }, kit.icon("shield", kit.mute)) },
-        Entry("clear when mack closes on exit open tabs") { kit.toggleRow(ClearOnClose.TABS, ClearOnClose.TABS_NOTE, host.clearTabsOnClose, { host.clearTabsOnClose = it }, kit.icon("tab", kit.mute)) },
+        Entry("clear when mack closes on exit history automatically") { block(context.said(ClearOnClose.TITLE), kit.text(context.said(ClearOnClose.NOTE), 12.5f, kit.mute)) },
+        Entry("clear when mack closes on exit history") { kit.toggleRow(context.said(ClearOnClose.HISTORY), context.said(ClearOnClose.HISTORY_NOTE), host.clearHistoryOnClose, { host.clearHistoryOnClose = it }, kit.icon("history", kit.mute)) },
+        Entry("clear when mack closes on exit cookies site data sign out") { kit.toggleRow(context.said(ClearOnClose.COOKIES), context.said(ClearOnClose.COOKIES_NOTE), host.clearCookiesOnClose, { host.clearCookiesOnClose = it }, kit.icon("shield", kit.mute)) },
+        Entry("clear when mack closes on exit open tabs") { kit.toggleRow(context.said(ClearOnClose.TABS), context.said(ClearOnClose.TABS_NOTE), host.clearTabsOnClose, { host.clearTabsOnClose = it }, kit.icon("tab", kit.mute)) },
     )
 
     private fun profileEntries(): List<Entry> {

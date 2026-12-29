@@ -161,10 +161,10 @@ class TabController(
     /** [place]: puts the new tab where it belongs (group, workspace) before it can come to the front. */
     fun openTab(url: String?, select: Boolean = true, private: Boolean = false, insertAt: Int? = null, popup: Boolean = false, replacing: Boolean = false, place: ((EngineTab) -> Unit)? = null): EngineTab? {
         // Without separate WebView profiles a "private" tab would share the normal cookies and storage. Refuse it instead of pretending.
-        if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast("Private tabs need a newer Android System WebView. Update it."); return null }
+        if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast(signals.words(R.string.private_needs_webview)); return null }
         // The user asks for another private tab while they are locked: the passcode first, then this same call again. Popups and replacements of a locked tab stay locked with the rest.
         if (private && !profiles.isGuest && !popup && !replacing && privateGate?.invoke { openTab(url, select, private, insertAt, place = place) } == true) return null
-        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast(if (popup) io.github.mackweb.browser.engine.TabLimit.POPUP_REFUSED else "Tab limit reached (${PrefKeys.MAX_TABS})"); return null }
+        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast(if (popup) io.github.mackweb.browser.engine.TabLimit.POPUP_REFUSED else signals.words(R.string.tab_limit, PrefKeys.MAX_TABS)); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
         else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
@@ -262,7 +262,7 @@ class TabController(
 
     /** Ctrl+Shift+T: brings back the most recently closed tab of this profile. */
     fun reopenClosed(): EngineTab? {
-        val c = closed.of(profiles.activeId).peek() ?: run { signals.toast("No recently closed tabs"); return null }
+        val c = closed.of(profiles.activeId).peek() ?: run { signals.toast(signals.words(R.string.no_closed_tabs)); return null }
         return reopenClosed(c)
     }
 
@@ -436,7 +436,7 @@ class TabController(
             opened += tab
         }
         g.saved = g.saved.drop(opened.size)
-        if (g.saved.isNotEmpty()) signals.toast("Tab limit reached (${PrefKeys.MAX_TABS}). The other pages stay saved in ${g.name}.")
+        if (g.saved.isNotEmpty()) signals.toast(signals.words(R.string.tab_limit_group, PrefKeys.MAX_TABS, g.name))
         return opened
     }
 

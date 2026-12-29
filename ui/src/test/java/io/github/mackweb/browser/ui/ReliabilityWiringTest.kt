@@ -71,7 +71,7 @@ class ReliabilityWiringTest {
         assertTrue(lock.substringAfter("private fun release()").substringBefore("private fun dropHeld()").contains("tabs.applyDefaults(t)"))
         assertTrue(lock.substringAfter("private fun unlocked()").substringBefore("// ---- asking").contains("onReleased()"))
         assertTrue(ui("BrowserComponent.kt").contains("privateLock.onReleased = fileUpload::privateUnlocked"))
-        assertTrue("a page loaded again is not handed the file", ui("FileUpload.kt").contains("k.tab.view === k.page) k.give() else signals.toast(UploadFlow.LOST)"))
+        assertTrue("a page loaded again is not handed the file", ui("FileUpload.kt").contains("k.tab.view === k.page) k.give() else signals.toast(context.said(UploadFlow.LOST))"))
         val view = ui("BrowserView.kt")
         assertTrue(view.substringAfter("c.privateLock.closeOverlays = {").substringBefore("c.orientation.start()").contains("c.fileUpload.dismissSheet()"))
         assertTrue(view.substringAfter("private fun closeOverlays()").substringBefore("// ---- ShellOps").contains("c.fileUpload.dismissSheet()"))

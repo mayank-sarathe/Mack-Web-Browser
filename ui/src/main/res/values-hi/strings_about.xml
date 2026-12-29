@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_explain">सिर्फ़ इस डिवाइस पर रहता है. Mack इसे कभी नहीं भेजता: साझा करना है या नहीं, आप तय करते हैं. इसमें बस यह होता है कि Mack का अपना कोड कहां फ़ेल हुआ; कोई वेब पता, पेज का टेक्स्ट या खाते की जानकारी नहीं.</string>
+    <string name="view_word">देखें</string>
+    <string name="view_crash_log">क्रैश लॉग देखें</string>
+    <string name="share_crash_log">क्रैश लॉग साझा करें</string>
+    <string name="delete_crash_log">क्रैश लॉग मिटाएं</string>
+    <string name="crash_log">क्रैश लॉग</string>
+    <string name="no_share_app">इसे साझा करने वाला कोई ऐप नहीं</string>
+    <string name="delete_crash_log_title">क्रैश लॉग मिटाएं?</string>
+    <string name="crash_log_removed">एंट्री इस डिवाइस से हट जाती हैं.</string>
+    <string name="usage_debug">यह डिबग बिल्ड है: यह कुछ नहीं भेजता.</string>
+    <string name="usage_off">इस्तेमाल की गिनती बंद है. कुछ नहीं भेजा जाता.</string>
+    <string name="usage_not_yet">अभी कुछ नहीं भेजा गया. सेटअप गाइड पूरी करने या छोड़ने पर गिनती शुरू होती है, जब तक आप इसे बंद न करें.</string>
+    <string name="usage_on">इस्तेमाल की गिनती चालू है.</string>
+    <string name="update_check_later">जांच नहीं हो सकी. बाद में कोशिश करें.</string>
+    <string name="update_available_have">Mack %1$s उपलब्ध है. आपके पास %2$s है.</string>
+    <string name="you_have">आपके पास Mack %1$s है.</string>
+    <string name="no_newer">आपके पास Mack %1$s है. कोई नया वर्शन नहीं मिला, %2$s को जांचा गया.</string>
+    <string name="update_available">Mack %1$s उपलब्ध है</string>
+</resources>

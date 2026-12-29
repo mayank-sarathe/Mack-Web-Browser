@@ -218,9 +218,9 @@ class ProfileSession(
         val declined = prefs.getBoolean(PrefKeys.LINK_OFFER_DECLINED + id, false)
         if (!io.github.mackweb.browser.engine.ProfileLinkOffer.shouldOffer(had, has, tab.isPrivate, profiles.isGuest, profiles.active.account != null, googleAvailable, declined, id in offered)) return
         offered += id
-        signals.showPillFor(io.github.mackweb.browser.engine.ProfileLinkOffer.TEXT, listOf(
-            io.github.mackweb.browser.engine.ProfileLinkOffer.YES to { if (profiles.all().any { it.id == id }) signIn(id) },
-            io.github.mackweb.browser.engine.ProfileLinkOffer.NO to { prefs.edit { putBoolean(PrefKeys.LINK_OFFER_DECLINED + id, true) } },
+        signals.showPillFor(context.said(io.github.mackweb.browser.engine.ProfileLinkOffer.TEXT), listOf(
+            context.said(io.github.mackweb.browser.engine.ProfileLinkOffer.YES) to { if (profiles.all().any { it.id == id }) signIn(id) },
+            context.said(io.github.mackweb.browser.engine.ProfileLinkOffer.NO) to { prefs.edit { putBoolean(PrefKeys.LINK_OFFER_DECLINED + id, true) } },
         ), 20_000)
     }
 

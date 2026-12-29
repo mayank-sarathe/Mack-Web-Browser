@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="more_groups">
+        <item quantity="one">%1$d और टैब ग्रुप</item>
+        <item quantity="other">%1$d और टैब ग्रुप</item>
+    </plurals>
+    <string name="in_tab_group">टैब ग्रुप %1$s में</string>
+</resources>

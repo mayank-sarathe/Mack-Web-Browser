@@ -35,7 +35,7 @@ class PdfTab(
     private val name = TextView(context).apply { text = title; textSize = 14f; setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }
     private val position = TextView(context).apply { textSize = 12f; setPadding(context.dpPx(8), 0, context.dpPx(8), 0) }
     private val save = TextView(context).apply {
-        text = "Download"; textSize = 14f; gravity = Gravity.CENTER; minHeight = context.dpPx(48)
+        text = context.getString(R.string.download); textSize = 14f; gravity = Gravity.CENTER; minHeight = context.dpPx(48)
         setPadding(context.dpPx(12), 0, context.dpPx(12), 0)
         isClickable = true; isFocusable = true; setOnClickListener { download(this@PdfTab) }
     }

@@ -107,11 +107,14 @@ class Thumbnails(private val context: Context, private val ui: Handler, private 
         diskIo.execute { thumbDir.listFiles()?.forEach { if (it.name !in keep) it.delete() } }
     }
 
+    /** Set by the shell: true while something (the tab grid, the address panel) lies over the page, which a screen copy would pick up. */
+    var pageCovered: () -> Boolean = { false }
+
     /** Copies what the tab shows on screen into a small bitmap. Only works while the tab is visible. */
     fun captureThumb(tab: EngineTab, then: (() -> Unit)? = null) {
         val v = tab.view
         val win = activityWindow()
-        if (win == null || tab.isSleeping || v.width == 0 || v.height == 0 || !v.isShown) { then?.invoke(); return }
+        if (win == null || tab.isSleeping || v.width == 0 || v.height == 0 || !v.isShown || pageCovered()) { then?.invoke(); return }
         val loc = IntArray(2); v.getLocationInWindow(loc)
         val tw = 360; val th = (tw * v.height.toFloat() / v.width).toInt().coerceIn(120, 640)
         val bmp = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)

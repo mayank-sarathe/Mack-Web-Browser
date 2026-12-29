@@ -120,6 +120,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         overlays.blockBrowser = { blockForGuide(it) }
         overlays.peekShield = { markShield(it) }
         overlays.pageCovered = { c.switcher.isVisible || c.omnibox.panel.showing || c.privateLock.coverShown || customView != null }
+        c.thumbs.pageCovered = overlays.pageCovered
         c.privateLock.chromeRoot = { this }
         c.reader.covered = { customView != null || c.media.state.inPip }
         c.translate.covered = c.reader.covered

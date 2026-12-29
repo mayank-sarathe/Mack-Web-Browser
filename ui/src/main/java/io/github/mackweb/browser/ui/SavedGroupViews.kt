@@ -3,7 +3,6 @@ package io.github.mackweb.browser.ui
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -56,8 +55,9 @@ class BookmarksBarGroups(
     private fun pill(label: String, stroke: Int, fill: Int) = TextView(context).apply {
         text = label; textSize = 12f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTypeface(typeface, Typeface.BOLD)
         gravity = Gravity.CENTER; setTextColor(kit.ink); maxWidth = dp(128); minWidth = dp(48); isClickable = true; isFocusable = true
-        background = kit.ripple(InsetDrawable(GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(fill); setStroke(dp(2), stroke) }, 0, dp(11), 0, dp(11)), dp(8))
-        setPadding(dp(10), 0, dp(10), 0) // after the background, which brings its own
+        setPaddingRelative(dp(10), 0, dp(10), 0)
+        insetBackground(kit.ripple(GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(fill); setStroke(dp(2), stroke) }, dp(8)), dp(11))
+        announceAs()
     }
 
     private fun chip(g: TabGroups.Group): View {
@@ -98,7 +98,7 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
         if (now == sig) return views
         sig = now
         val heading = if (compact || list.isEmpty()) emptyList<View>() else listOf(kit.text("Saved groups", 11f, kit.faint, bold = true).apply {
-            setPadding(dp(6), dp(8), dp(6), dp(4)); ViewCompat.setAccessibilityHeading(this, true)
+            setPaddingRelative(dp(6), dp(8), dp(6), dp(4)); ViewCompat.setAccessibilityHeading(this, true)
         })
         views = heading + list.map { row(it, compact, onOpen) }
         return views
@@ -106,7 +106,7 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
 
     fun row(g: TabGroups.Group, compact: Boolean, onOpen: (Int) -> Unit): View = LinearLayout(context).apply {
         gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
-        setPadding(if (compact) 0 else dp(6), 0, if (compact) 0 else dp(6), 0)
+        setPaddingRelative(if (compact) 0 else dp(6), 0, if (compact) 0 else dp(6), 0)
         background = kit.ripple(null, dp(10))
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(48))
         addView(View(context).apply { background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setStroke(dp(2), model.groups.color(g)) } }, LayoutParams(dp(12), dp(12)))
@@ -116,6 +116,7 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
         }
         contentDescription = SavedGroups.describe(g.name, 0, g.saved.size) + ". Open"
         tooltipText = if (compact) g.name else null
+        announceAs()
         setOnClickListener { onOpen(g.id) }
         setOnLongClickListener { chips.groupMenu(g, this); true }
         setOnContextClickListener { chips.groupMenu(g, this); true }

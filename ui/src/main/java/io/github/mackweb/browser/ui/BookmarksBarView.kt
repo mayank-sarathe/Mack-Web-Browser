@@ -65,18 +65,13 @@ class BookmarksBarView(
     var groups: BookmarksBarGroups? = null
         set(v) { field = v; v?.let { row.addView(it.view, 0, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)) } }
     private var groupSig: Any? = null
-    private var plainHeight = 0
     /** A group or its tabs changed: the bar is drawn again only when a chip would differ. */
     fun groupsChanged() { if (view.visibility == View.VISIBLE && groups?.signature() != groupSig) refresh(true) }
 
-    /** The group chips get up to half the bar, and a bar with them is 48 dp high, so they can be touched. */
+    /** The group chips get up to half the bar. */
     private fun fillGroups(): Int {
         groupSig = groups?.signature()
         val used = groups?.fill((view.width - row.paddingLeft - row.paddingRight) / 2) ?: 0
-        val lp = row.layoutParams
-        if (plainHeight == 0) plainHeight = lp.height
-        val want = if (used > 0) maxOf(plainHeight, dp(48)) else plainHeight
-        if (lp.height != want) { lp.height = want; row.layoutParams = lp }
         return used
     }
 

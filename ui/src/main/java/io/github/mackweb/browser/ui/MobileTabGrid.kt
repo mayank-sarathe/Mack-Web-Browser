@@ -512,7 +512,7 @@ class MobileTabGrid(
         // Cards on a narrow screen: five controls do not fit one line, so Close all and Group get their own above.
         // In the private area the same happens to "All tabs" when large text would squeeze "Done" off the line.
         val large = context.resources.configuration.fontScale >= 1.3f
-        val stacked = (if (privateOnly) large else !listView) && view.width in 1 until dp(480)
+        val stacked = (if (privateOnly) large else !listView) && gridWidth() < dp(480) // not view.width: it is 0 on the first build
         actionBar.orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         val upper = if (stacked) LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }.also { actionBar.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) } else actionBar
         val row = if (stacked) LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }.also { actionBar.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) } else actionBar
@@ -521,7 +521,7 @@ class MobileTabGrid(
         }
         else {
             // The list: groups are made from a row's own menu there, and "Close all" joins in when there is room for it.
-            if (!listView || view.width >= dp(480)) upper.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            if (!listView || gridWidth() >= dp(480)) upper.addView(text("Close all") { confirmCloseAll() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             if (!listView) upper.addView(text("Group") { groupCurrent() }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             row.addView(private(), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }

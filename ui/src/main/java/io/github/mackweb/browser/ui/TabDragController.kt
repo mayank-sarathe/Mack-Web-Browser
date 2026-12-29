@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import io.github.mackweb.browser.engine.CardSwipe
+import io.github.mackweb.browser.engine.TabGroupMoves
 import io.github.mackweb.browser.engine.TabPanelList
 import io.github.mackweb.browser.engine.TabReorder
 import kotlin.math.abs
@@ -49,7 +50,9 @@ interface TabDragSurface {
  *   a collapsed group it would join), and the list scrolls when the tab is held near an end.
  * - Letting go commits. Esc ([cancel]), a cancelled touch, or letting go well outside the surface puts everything back.
  *
- * What a drop means is decided by [TabReorder]; this class only measures and draws. Nothing is drag-only: the tab menu has Move up /
+ * A group's name chip in the top strip is dragged the same way and takes its whole group along, past whole groups and single tabs.
+ *
+ * What a drop means is decided by [TabReorder] (and [TabGroupMoves] for a group); this class only measures and draws. Nothing is drag-only: the tab menu has Move up /
  * Move down, the keyboard has Alt+Up / Alt+Down and Ctrl+Shift+PageUp / PageDown, and TalkBack has "Move tab" actions on every tab.
  */
 class TabDragController(
@@ -68,6 +71,10 @@ class TabDragController(
     private var placement: TabReorder.Placement? = null
     private var shown: List<TabPanelList.Entry> = emptyList()
     private var outside = false
+    /** What moves with the pointer: the lifted view, or a group's name chip and its tab chips. */
+    private var moving: List<View> = emptyList()
+    /** Where a dragged group would go: beside this tab, after it when true. */
+    private var groupTarget: Pair<Int, Boolean>? = null
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private fun dp(v: Int) = context.dpPx(v)
 
@@ -102,6 +109,13 @@ class TabDragController(
             true
         }
     }
+
+    /** Makes the name chip of group [id] draggable. [TabDragSurface.canDrag] and [TabDragSurface.menu] are asked with [groupKey]. */
+    fun attachGroup(v: View, id: Int) = attach(v, groupKey(id))
+
+    private fun stillThere(): Boolean = groupOfKey(tabId)?.let { model.groups.get(it) != null } ?: (model.byId(tabId) != null)
+
+    private fun groupIdOf(e: TabPanelList.Entry): Int? = when (e) { is TabPanelList.Entry.Group -> e.groupId; is TabPanelList.Entry.Tab -> e.groupId; is TabPanelList.Entry.Pinned -> null }
 
     private fun onTouch(v: View, id: Int, e: MotionEvent): Boolean {
         when (e.actionMasked) {
@@ -167,7 +181,11 @@ class TabDragController(
         val parent = v.parent as? ViewGroup ?: return
         val at = IntArray(2); parent.getLocationOnScreen(at)
         grabX = lastX - at[0] - v.left; grabY = lastY - at[1] - v.top
-        v.animate().scaleX(1.03f).scaleY(1.03f).alpha(.94f).translationZ(dp(10).toFloat()).setDuration(120).start()
+        val group = groupOfKey(tabId)
+        moving = if (group == null) listOf(v) else surface.entries().let { entries -> entries.indices.filter { groupIdOf(entries[it]) == group }.mapNotNull(surface::viewOf) }
+        // A group's chips are lifted together and keep their size: grown, they would lie over each other.
+        val scale = if (group == null) 1.03f else 1f
+        moving.forEach { it.animate().scaleX(scale).scaleY(scale).alpha(.94f).translationZ(dp(10).toFloat()).setDuration(120).start() }
         phase = Phase.LIFTED
     }
 
@@ -182,17 +200,15 @@ class TabDragController(
     private fun follow() {
         val v = view ?: return
         val parent = v.parent as? ViewGroup
-        if (parent == null || !v.isAttachedToWindow || model.byId(tabId) == null) { finish(commit = false); return } // the tab was closed under the finger
+        if (parent == null || !v.isAttachedToWindow || !stillThere()) { finish(commit = false); return } // the tab was closed under the finger
+        groupOfKey(tabId)?.let { followGroup(v, parent, it); return }
         val at = IntArray(2); parent.getLocationOnScreen(at)
         val inGrid = parent === surface.grid
         val wantLeft = lastX - at[0] - grabX; val wantTop = lastY - at[1] - grabY
         if (inGrid || !surface.vertical) v.translationX = (wantLeft - v.left).coerceIn(-v.left.toFloat(), (parent.width - v.right).toFloat().coerceAtLeast(-v.left.toFloat()))
         if (inGrid || surface.vertical) v.translationY = (wantTop - v.top).coerceIn(-v.top.toFloat(), (parent.height - v.bottom).toFloat().coerceAtLeast(-v.top.toFloat()))
 
-        // Well outside the surface (across its short side): letting go there cancels, and the line goes away to say so.
-        val b = surface.bounds; val bl = IntArray(2); b.getLocationOnScreen(bl)
-        val margin = dp(64)
-        outside = if (surface.vertical) lastX < bl[0] - margin || lastX > bl[0] + b.width + margin else lastY < bl[1] - margin || lastY > bl[1] + b.height + margin
+        outside = isOutside()
 
         val entries = surface.entries(); shown = entries
         val host = if (inGrid) parent else surface.container
@@ -212,6 +228,54 @@ class TabDragController(
         // A place that would leave everything as it is gets no line: the line always means "something moves here".
         placement = p?.takeIf { TabReorder.plan(model.tabs.map { t -> t.id }, model.pinned, groupOf, tabId, it) != null }
         drawMarker()
+    }
+
+    /** Well outside the surface (across its short side): letting go there cancels, and the line goes away to say so. */
+    private fun isOutside(): Boolean {
+        val b = surface.bounds; val bl = IntArray(2); b.getLocationOnScreen(bl)
+        val margin = dp(64)
+        return if (surface.vertical) lastX < bl[0] - margin || lastX > bl[0] + b.width + margin else lastY < bl[1] - margin || lastY > bl[1] + b.height + margin
+    }
+
+    /** A group in the strip: its chips follow the pointer together, and every other group and every lone tab is one place to drop beside. */
+    private fun followGroup(v: View, parent: ViewGroup, group: Int) {
+        val at = IntArray(2); parent.getLocationOnScreen(at)
+        val first = moving.minOfOrNull { it.left } ?: v.left; val last = moving.maxOfOrNull { it.right } ?: v.right
+        val dx = (lastX - at[0] - grabX - v.left).coerceIn(-first.toFloat(), (parent.width - last).toFloat().coerceAtLeast(-first.toFloat()))
+        moving.forEach { it.translationX = dx }
+        outside = isOutside()
+
+        val entries = surface.entries(); shown = entries
+        val host = surface.container
+        val hl = IntArray(2); host.getLocationOnScreen(hl)
+        val px = (lastX - hl[0]).toInt()
+        val mirror = surface.rtl
+        val others = entries.indices.filter { entries[it] !is TabPanelList.Entry.Pinned && groupIdOf(entries[it]) != group }
+        val boxes = others.groupBy { i -> groupIdOf(entries[i])?.let { "group $it" } ?: "entry $i" }.values.mapNotNull { run ->
+            val chips = run.mapNotNull(surface::viewOf).filter { it.parent === host }
+            if (chips.isEmpty()) return@mapNotNull null
+            val left = chips.minOf { it.left }; val right = chips.maxOf { it.right }
+            TabReorder.Box(run.first(), if (mirror) host.width - right else left, chips.maxOf { it.top }, if (mirror) host.width - left else right, chips.minOf { it.bottom })
+        }
+        val at2 = if (outside) null else TabReorder.hitLinear(boxes, if (mirror) host.width - px else px, false, entries.size)
+        val box = at2?.let { h -> boxes.firstOrNull { it.index == h.over } ?: boxes.lastOrNull() }
+        val anchor = box?.let { b ->
+            when (val e = entries[b.index]) {
+                is TabPanelList.Entry.Tab -> e.tabId
+                is TabPanelList.Entry.Group -> model.tabs.firstOrNull { model.groups.groupOf(it.id) == e.groupId }?.id
+                is TabPanelList.Entry.Pinned -> null
+            }
+        }
+        // A place that would leave everything as it is gets no line.
+        groupTarget = anchor?.takeIf { TabGroupMoves.moveNextTo(model.tabs.map { it.id }, model.pinned, { model.groups.groupOf(it) }, group, it, at2!!.after) != null }?.let { it to at2!!.after }
+        if (groupTarget == null || box == null) { clearMarker(); return }
+        if (markerHost !== host || marker !== line) { clearMarker(); host.overlay.add(line); markerHost = host; marker = line }
+        val left = if (mirror) host.width - box.right else box.left; val right = if (mirror) host.width - box.left else box.right
+        val x = if (at2!!.after != mirror) right + dp(1) else left - dp(1)
+        val t = dp(3)
+        line.setColor(accent())
+        line.setBounds(x - t / 2, box.top + dp(4), x - t / 2 + t, box.bottom - dp(4))
+        host.invalidate()
     }
 
     private fun drawMarker() {
@@ -247,25 +311,27 @@ class TabDragController(
     /** Ends a lift or a drag. With [commit] and a real place under the pointer the tab moves there; otherwise it settles back. */
     private fun finish(commit: Boolean) {
         val v = view; val id = tabId; val h = hit; val p = placement; val entries = shown
+        val group = groupOfKey(id); val target = groupTarget; val lifted = moving
         val was = phase
         surface.scroller.removeCallbacks(tick)
         clearMarker()
-        phase = Phase.IDLE; view = null; hit = null; placement = null; shown = emptyList()
+        phase = Phase.IDLE; view = null; hit = null; placement = null; shown = emptyList(); groupTarget = null; moving = emptyList()
         if (was != Phase.LIFTED && was != Phase.DRAGGING) return
         v?.isPressed = false
         v?.parent?.requestDisallowInterceptTouchEvent(false)
-        val wanted = commit && was == Phase.DRAGGING && !outside && h != null && p != null
+        val wanted = commit && was == Phase.DRAGGING && !outside && (if (group != null) target != null else h != null && p != null)
         val settle = {
             // The controller is already idle here, so the redraw the drop causes is not held back.
             val tab = model.byId(id)
-            val moved = wanted && tab != null && h != null && actions.drop(tab, entries, h.over, h.after)
-            v?.animate()?.cancel()
-            if (v != null) {
-                if (moved) { v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f; v.alpha = 1f; v.translationZ = 0f }
-                else v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).translationZ(0f).setDuration(140).start()
+            val moved = wanted && if (group != null) target != null && actions.dropGroup(group, target.first, target.second)
+                else tab != null && h != null && actions.drop(tab, entries, h.over, h.after)
+            lifted.forEach { c ->
+                c.animate().cancel()
+                if (moved) { c.translationX = 0f; c.translationY = 0f; c.scaleX = 1f; c.scaleY = 1f; c.alpha = 1f; c.translationZ = 0f }
+                else c.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).translationZ(0f).setDuration(140).start()
             }
             surface.dragEnded()
-            if (moved) surface.bounds.announceForAccessibility(context.getString(R.string.tab_moved))
+            if (moved && group == null) surface.bounds.announceForAccessibility(context.getString(R.string.tab_moved))
         }
         // A drop moves or rebuilds the very view this touch is being delivered to, so it runs right after the touch, not inside it.
         if (wanted) surface.bounds.post { settle() } else settle()
@@ -299,5 +365,12 @@ class TabDragController(
             v.animate().translationX(0f).alpha(1f).setDuration(160).start()
             if (released && pinned && abs(dx) > w * CardSwipe.DISMISS_FRACTION) toast(context.getString(R.string.pinned_close_hint))
         }
+    }
+
+    companion object {
+        /** What a group's name chip is known by where a tab's id is expected. */
+        fun groupKey(groupId: Int): Int = Int.MIN_VALUE + groupId
+        /** The group of a [groupKey]; null for a tab's id. */
+        fun groupOfKey(key: Int): Int? = if (key < -1) key - Int.MIN_VALUE else null
     }
 }

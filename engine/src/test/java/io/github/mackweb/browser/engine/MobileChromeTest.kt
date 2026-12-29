@@ -72,6 +72,19 @@ class MobileMenuModelTest {
     }
 }
 
+class SheetColumnsTest {
+    @Test fun theUsualColumnsWhileEveryWordFits() {
+        assertEquals(6, SheetColumns.fit(listOf(6, 3, 2), 328, 4, 50f))
+        assertEquals(4, SheetColumns.fit(listOf(4, 3, 2), 328, 4, 78f))
+    }
+    @Test fun fewerColumnsWhenAWordWouldBeCut() {
+        assertEquals("Bookmark at a large text size", 3, SheetColumns.fit(listOf(6, 3, 2), 328, 4, 65f))
+        assertEquals(3, SheetColumns.fit(listOf(4, 3, 2), 328, 4, 90f))
+        assertEquals(2, SheetColumns.fit(listOf(4, 3, 2), 328, 4, 130f))
+        assertEquals("nothing fits: the fewest offered", 2, SheetColumns.fit(listOf(4, 3, 2), 328, 4, 400f))
+    }
+}
+
 class SheetActionsTest {
     @Test fun bookmarkAndShareOnlyOnRealPages() {
         assertTrue(SheetActions.canBookmarkOrShare("https://example.com/a", false))

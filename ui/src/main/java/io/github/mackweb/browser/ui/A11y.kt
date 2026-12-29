@@ -26,9 +26,10 @@ fun View.announceAs(role: Class<out View>? = android.widget.Button::class.java, 
  * [d] drawn [vertical] and [horizontal] pixels inside the view, so the view can be a 48 dp touch target and still look as small as
  * before. The padding stays: a background with insets would otherwise replace it.
  */
-fun View.insetBackground(d: Drawable?, vertical: Int, horizontal: Int = 0) {
+fun View.insetBackground(d: Drawable?, vertical: Int, horizontal: Int = 0, startExtra: Int = 0) {
     val s = paddingStart; val t = paddingTop; val e = paddingEnd; val b = paddingBottom
-    background = d?.let { InsetDrawable(it, horizontal, vertical, horizontal, vertical) }
+    val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    background = d?.let { InsetDrawable(it, horizontal + if (rtl) 0 else startExtra, vertical, horizontal + if (rtl) startExtra else 0, vertical) }
     setPaddingRelative(s, t, e, b)
 }
 

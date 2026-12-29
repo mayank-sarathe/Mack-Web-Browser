@@ -180,6 +180,7 @@ class BrowserComponent(
         override fun closeGroup(id: Int) = tabs.closeGroup(id)
         override fun newTabInGroup(id: Int) { tabs.newTabInGroup(id) }
         override fun moveGroup(id: Int, step: Int) = tabs.moveGroup(id, step)
+        override fun dropGroup(id: Int, anchor: Int, after: Boolean) = tabs.dropGroup(id, anchor, after)
         override fun groupsChanged() = signals.sessionChanged()
         override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
         override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }

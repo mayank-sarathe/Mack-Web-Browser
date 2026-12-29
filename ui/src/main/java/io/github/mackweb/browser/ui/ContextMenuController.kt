@@ -49,7 +49,7 @@ class ContextMenuController(
         lateinit var pw: PopupWindow
         groups.forEachIndexed { gi, g ->
             if (gi > 0) col.addView(kit.hairline(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply { topMargin = dp(4); bottomMargin = dp(4) })
-            g.forEach { item -> col.addView(row(item) { pw.dismiss(); run(item.action, tab, probe) }) }
+            g.forEach { item -> col.addView(row(item, item.words(context, probe.selection, search.default.name)) { pw.dismiss(); run(item.action, tab, probe) }) }
         }
         col.measure(View.MeasureSpec.makeMeasureSpec(dp(264), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
         val loc = IntArray(2); tab.view.getLocationOnScreen(loc)
@@ -68,31 +68,31 @@ class ContextMenuController(
         kit.animateIn(card)
     }
 
-    private fun row(item: CtxItem, onClick: () -> Unit): View = kit.text(item.label, 14f, if (item.action == CtxAction.INSPECT) kit.accent else kit.ink, false, 1).apply {
+    private fun row(item: CtxItem, label: String, onClick: () -> Unit): View = kit.text(label, 14f, if (item.action == CtxAction.INSPECT) kit.accent else kit.ink, false, 1).apply {
         setPadding(dp(16), 0, dp(16), 0); gravity = Gravity.CENTER_VERTICAL; minHeight = dp(48)
-        alpha = if (item.enabled) 1f else .38f; isEnabled = item.enabled; contentDescription = item.label
+        alpha = if (item.enabled) 1f else .38f; isEnabled = item.enabled; contentDescription = label
         if (item.enabled) { background = kit.ripple(null); setOnClickListener { onClick() } }
     }
 
     private fun copy(label: String, text: String) {
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(label, text))
-        signals.toast("Copied")
+        signals.toast(context.getString(R.string.copied))
     }
 
     private fun run(a: CtxAction, tab: EngineTab, p: ContextProbe) {
         when (a) {
-            CtxAction.OPEN_LINK_TAB -> p.linkUrl?.let { tabs.openTab(it, select = false, private = tab.isPrivate)?.also { signals.toast("Opened in a new tab") } }
+            CtxAction.OPEN_LINK_TAB -> p.linkUrl?.let { tabs.openTab(it, select = false, private = tab.isPrivate)?.also { signals.toast(context.getString(R.string.opened_in_new_tab)) } }
             CtxAction.OPEN_LINK_PRIVATE -> p.linkUrl?.let { tabs.openTab(it, select = true, private = true) }
             CtxAction.OPEN_LINK_SPLIT -> p.linkUrl?.let { split.openInSplit(it, private = tab.isPrivate) }
-            CtxAction.COPY_LINK -> p.linkUrl?.let { copy("Link", it) }
-            CtxAction.COPY_LINK_TEXT -> p.linkText?.let { copy("Link text", it) }
+            CtxAction.COPY_LINK -> p.linkUrl?.let { copy(context.getString(R.string.clip_label_link), it) }
+            CtxAction.COPY_LINK_TEXT -> p.linkText?.let { copy(context.getString(R.string.clip_label_link_text), it) }
             CtxAction.SHARE_LINK -> p.linkUrl?.let { sharePage(context, it, p.linkText?.take(200)?.replace('\n', ' ')?.trim()) }
             CtxAction.DOWNLOAD_LINK -> p.linkUrl?.let { downloads.requestLink(tab, it) }
             CtxAction.SHARE_IMAGE -> p.imageUrl?.let { shareImage.share(tab, it) }
-            CtxAction.OPEN_IMAGE_TAB -> p.imageUrl?.let { tabs.openTab(it, select = false, private = tab.isPrivate)?.also { signals.toast("Opened in a new tab") } }
+            CtxAction.OPEN_IMAGE_TAB -> p.imageUrl?.let { tabs.openTab(it, select = false, private = tab.isPrivate)?.also { signals.toast(context.getString(R.string.opened_in_new_tab)) } }
             CtxAction.SAVE_IMAGE -> p.imageUrl?.let { downloads.request(tab, it, tab.userAgent, null, null, -1L) }
-            CtxAction.COPY_IMAGE_URL -> p.imageUrl?.let { copy("Image address", it) }
-            CtxAction.COPY_SELECTION -> p.selection?.let { copy("Text", it) }
+            CtxAction.COPY_IMAGE_URL -> p.imageUrl?.let { copy(context.getString(R.string.clip_label_image_address), it) }
+            CtxAction.COPY_SELECTION -> p.selection?.let { copy(context.getString(R.string.clip_label_text), it) }
             CtxAction.SEARCH_SELECTION -> p.selection?.trim()?.let { tabs.openTab(search.default.urlFor(it), private = tab.isPrivate) }
             CtxAction.OPEN_SELECTION_URL -> p.selection?.trim()?.let { tabs.openTab(io.github.mackweb.browser.engine.HttpsOnly.keepTypedHttp(it, UrlPolicy.resolveInput(it, search.default, search.all())), private = tab.isPrivate) }
             CtxAction.BACK -> pageActions.navigate { it.goBack() }

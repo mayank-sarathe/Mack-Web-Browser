@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tabs_open">
+        <item quantity="one">टैब, %1$d खुला है</item>
+        <item quantity="other">टैब, %1$d खुले हैं</item>
+    </plurals>
+    <plurals name="show_tabs_open">
+        <item quantity="one">टैब दिखाएं, %1$d खुला है</item>
+        <item quantity="other">टैब दिखाएं, %1$d खुले हैं</item>
+    </plurals>
+    <string name="show_tabs_tooltip">टैब दिखाएं (Ctrl+Alt+B)</string>
+    <string name="back">वापस</string>
+    <string name="forward">आगे</string>
+    <string name="reload">फिर से लोड करें</string>
+    <string name="home">होम</string>
+    <string name="shields">शील्ड्स</string>
+    <string name="switch_to_desktop_mode">लैंडस्केप डेस्कटॉप मोड पर जाएं</string>
+    <string name="downloads">डाउनलोड</string>
+    <string name="tabs">टैब</string>
+    <string name="sidebar">साइडबार</string>
+    <string name="profile">प्रोफ़ाइल</string>
+    <string name="menu">मेन्यू</string>
+    <string name="copy_coords_desc">मैप कोऑर्डिनेट कॉपी करें. फ़ॉर्मैट के लिए देर तक दबाएं</string>
+    <string name="copy_coords_tooltip">मैप कोऑर्डिनेट कॉपी करें (फ़ॉर्मैट के लिए देर तक दबाएं)</string>
+    <string name="profile_named">प्रोफ़ाइल: %1$s</string>
+    <string name="switch_to_mobile_mode">पोर्ट्रेट मोबाइल मोड पर जाएं</string>
+    <string name="shields_off_site">शील्ड्स, इस साइट के लिए बंद</string>
+    <string name="shields_blocked">शील्ड्स, %1$s ब्लॉक किए गए</string>
+    <string name="dl_state_downloading">डाउनलोड: डाउनलोड हो रहा है</string>
+    <string name="dl_state_connecting">डाउनलोड: कनेक्ट हो रहा है</string>
+    <string name="dl_state_saving">डाउनलोड: सेव हो रहा है</string>
+    <string name="dl_state_paused">डाउनलोड: रोका गया</string>
+    <string name="dl_state_finished">डाउनलोड: पूरा हुआ</string>
+    <string name="dl_state_failed">डाउनलोड: एक डाउनलोड नहीं हो सका</string>
+    <string name="nav_bookmarks_marked">बुकमार्क. यह पेज बुकमार्क है</string>
+    <string name="bookmarked">बुकमार्क किया</string>
+    <string name="stop">रोकें</string>
+    <string name="theme_tap_to_change">थीम: %1$s. बदलने के लिए टैप करें.</string>
+    <string name="theme_value">थीम · %1$s</string>
+    <string name="spoken_private_tab">प्राइवेट टैब: %1$s</string>
+    <string name="spoken_sleeping_tab">सोया हुआ: %1$s</string>
+    <string name="spoken_private_sleeping_tab">प्राइवेट टैब: सोया हुआ: %1$s</string>
+    <string name="tab_group_collapsed">टैब ग्रुप %1$s, बंद</string>
+    <string name="tab_group_expanded">टैब ग्रुप %1$s, खुला</string>
+    <string name="add_to_group">%1$s में जोड़ें</string>
+    <string name="move_to_group">%1$s में ले जाएं</string>
+    <string name="none">कोई नहीं</string>
+    <string name="release_to_refresh">रीफ़्रेश करने के लिए छोड़ें</string>
+    <string name="exit_full_screen">"फ़ुल स्क्रीन से बाहर निकलें  (Esc)"</string>
+    <string name="tab_limit_reached">टैब की सीमा पूरी हो गई</string>
+    <string name="tab_limit_body">Mack में ज़्यादा से ज़्यादा %1$s टैब रहते हैं. “%3$s” की जगह %2$s खोलें? या रद्द करें, कोई टैब बंद करें और लिंक दोबारा खोलें.</string>
+    <string name="this_link">यह लिंक</string>
+    <string name="open_there">वहां खोलें</string>
+    <string name="leave_guest_for_todo">To-Do खोलने के लिए गेस्ट सेशन से बाहर निकलें</string>
+    <string name="voice_off_guest">गेस्ट सेशन में बोलकर खोजना बंद है</string>
+    <string name="no_camera">इस डिवाइस में कैमरा नहीं है</string>
+    <string name="pages_stopped_title">पेज दिखना बंद हो गया</string>
+    <string name="pages_stopped_body">डिवाइस का ग्राफ़िक्स ड्राइवर रुक गया, इसलिए Mack के दोबारा चालू होने तक पेज खाली या अटके रहेंगे. आपके टैब वापस आ जाएंगे. पेजों में लिखा टेक्स्ट, प्राइवेट टैब और चल रहे डाउनलोड चले जाएंगे.</string>
+    <string name="restart_mack">Mack दोबारा चालू करें</string>
+    <string name="not_now">अभी नहीं</string>
+    <string name="bmbar_desktop_only">बुकमार्क बार सिर्फ़ डेस्कटॉप लेआउट में होता है</string>
+    <string name="bmbar_hidden">बुकमार्क बार छिपाया गया</string>
+    <string name="bmbar_shown">बुकमार्क बार दिखाया गया</string>
+</resources>

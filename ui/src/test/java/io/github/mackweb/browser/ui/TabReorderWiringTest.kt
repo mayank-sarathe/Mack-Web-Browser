@@ -143,8 +143,8 @@ class TabReorderWiringTest {
     }
     @Test fun nothingIsDragOnly() {
         val chips = read("TabChips.kt")
-        assertTrue(chips.contains("addAccessibilityAction(this, \"Move tab towards the start\")")); assertTrue(chips.contains("addAccessibilityAction(this, \"Move tab towards the end\")"))
-        assertTrue(chips.contains("if (vertical) \"Move up\" else \"Move left\""))
+        assertTrue(chips.contains("addAccessibilityAction(this, context.getString(R.string.move_tab_start))")); assertTrue(chips.contains("addAccessibilityAction(this, context.getString(R.string.move_tab_end))"))
+        assertTrue(chips.contains("if (vertical) context.getString(R.string.move_up) else context.getString(R.string.move_left)"))
         val p = read("TabPanelView.kt")
         assertTrue(p.contains("ViewCompat.addAccessibilityAction(v, \"Move tab up\")")); assertTrue(p.contains("ViewCompat.addAccessibilityAction(v, \"Move tab down\")"))
         val v = read("BrowserView.kt")

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="in_group">In group %1$s</string>
+    <string name="close_tab_named">Close tab: %1$s</string>
+    <string name="tab_muted">Tab is muted. Tap to unmute</string>
+    <string name="tab_playing">Tab is playing sound. Tap to mute</string>
+    <string name="move_tab_start">Move tab towards the start</string>
+    <string name="move_tab_end">Move tab towards the end</string>
+    <string name="pinned_tab_named">Pinned tab: %1$s</string>
+    <string name="move_up">Move up</string>
+    <string name="move_left">Move left</string>
+    <string name="move_down">Move down</string>
+    <string name="move_right">Move right</string>
+    <string name="duplicate_tab">Duplicate tab</string>
+    <string name="unpin_tab">Unpin tab</string>
+    <string name="pin_tab">Pin tab</string>
+    <string name="unmute_tab">Unmute tab</string>
+    <string name="mute_tab">Mute tab</string>
+    <string name="new_group_with_tab">New group with this tab…</string>
+    <string name="remove_from_group">Remove from group</string>
+    <string name="move_to_workspace">Move to workspace…</string>
+    <string name="move_to_split">Move to Split View</string>
+    <string name="close_other_tabs">Close other tabs</string>
+    <string name="close_tabs_below">Close tabs below</string>
+    <string name="close_tabs_right">Close tabs to the right</string>
+    <string name="reopen_closed_tab">Reopen closed tab</string>
+    <string name="move_tab_workspace">Move tab to workspace</string>
+    <string name="cancel">Cancel</string>
+    <string name="about_support_spoken">About and Support</string>
+</resources>

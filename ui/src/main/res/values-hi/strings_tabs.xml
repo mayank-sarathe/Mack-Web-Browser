@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="in_group">ग्रुप %1$s में</string>
+    <string name="close_tab_named">टैब बंद करें: %1$s</string>
+    <string name="tab_muted">टैब म्यूट है. आवाज़ चालू करने के लिए टैप करें</string>
+    <string name="tab_playing">टैब से आवाज़ आ रही है. म्यूट करने के लिए टैप करें</string>
+    <string name="move_tab_start">टैब को शुरू की ओर ले जाएं</string>
+    <string name="move_tab_end">टैब को आख़िर की ओर ले जाएं</string>
+    <string name="pinned_tab_named">पिन किया टैब: %1$s</string>
+    <string name="move_up">ऊपर ले जाएं</string>
+    <string name="move_left">बाईं ओर ले जाएं</string>
+    <string name="move_down">नीचे ले जाएं</string>
+    <string name="move_right">दाईं ओर ले जाएं</string>
+    <string name="duplicate_tab">टैब की कॉपी बनाएं</string>
+    <string name="unpin_tab">टैब अनपिन करें</string>
+    <string name="pin_tab">टैब पिन करें</string>
+    <string name="unmute_tab">टैब की आवाज़ चालू करें</string>
+    <string name="mute_tab">टैब म्यूट करें</string>
+    <string name="new_group_with_tab">इस टैब से नया ग्रुप…</string>
+    <string name="remove_from_group">ग्रुप से हटाएं</string>
+    <string name="move_to_workspace">वर्कस्पेस में ले जाएं…</string>
+    <string name="move_to_split">स्प्लिट व्यू में ले जाएं</string>
+    <string name="close_other_tabs">बाकी टैब बंद करें</string>
+    <string name="close_tabs_below">नीचे के टैब बंद करें</string>
+    <string name="close_tabs_right">दाईं ओर के टैब बंद करें</string>
+    <string name="reopen_closed_tab">बंद किया टैब फिर खोलें</string>
+    <string name="move_tab_workspace">टैब को वर्कस्पेस में ले जाएं</string>
+    <string name="cancel">रद्द करें</string>
+    <string name="about_support_spoken">परिचय और सहायता</string>
+</resources>

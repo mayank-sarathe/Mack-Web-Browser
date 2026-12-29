@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tabs_open">
+        <item quantity="one">Tabs, %1$d open</item>
+        <item quantity="other">Tabs, %1$d open</item>
+    </plurals>
+    <plurals name="show_tabs_open">
+        <item quantity="one">Show tabs, %1$d open</item>
+        <item quantity="other">Show tabs, %1$d open</item>
+    </plurals>
+    <string name="show_tabs_tooltip">Show tabs (Ctrl+Alt+B)</string>
+    <string name="back">Back</string>
+    <string name="forward">Forward</string>
+    <string name="reload">Reload</string>
+    <string name="home">Home</string>
+    <string name="shields">Shields</string>
+    <string name="switch_to_desktop_mode">Switch to Landscape Desktop mode</string>
+    <string name="downloads">Downloads</string>
+    <string name="tabs">Tabs</string>
+    <string name="sidebar">Sidebar</string>
+    <string name="profile">Profile</string>
+    <string name="menu">Menu</string>
+    <string name="copy_coords_desc">Copy map coordinates. Long-press for formats</string>
+    <string name="copy_coords_tooltip">Copy map coordinates (long-press for formats)</string>
+    <string name="profile_named">Profile: %1$s</string>
+    <string name="switch_to_mobile_mode">Switch to Portrait Mobile mode</string>
+    <string name="shields_off_site">Shields, off for this site</string>
+    <string name="shields_blocked">Shields, %1$s blocked</string>
+    <string name="dl_state_downloading">Downloads: downloading</string>
+    <string name="dl_state_connecting">Downloads: connecting</string>
+    <string name="dl_state_saving">Downloads: saving</string>
+    <string name="dl_state_paused">Downloads: paused</string>
+    <string name="dl_state_finished">Downloads: finished</string>
+    <string name="dl_state_failed">Downloads: a download failed</string>
+    <string name="nav_bookmarks_marked">Bookmarks. This page is bookmarked</string>
+    <string name="bookmarked">Bookmarked</string>
+    <string name="stop">Stop</string>
+    <string name="theme_tap_to_change">Theme: %1$s. Tap to change.</string>
+    <string name="theme_value">Theme · %1$s</string>
+    <string name="spoken_private_tab">Private tab: %1$s</string>
+    <string name="spoken_sleeping_tab">Sleeping: %1$s</string>
+    <string name="spoken_private_sleeping_tab">Private tab: Sleeping: %1$s</string>
+    <string name="tab_group_collapsed">Tab group %1$s, collapsed</string>
+    <string name="tab_group_expanded">Tab group %1$s, expanded</string>
+    <string name="add_to_group">Add to %1$s</string>
+    <string name="move_to_group">Move to %1$s</string>
+    <string name="none">None</string>
+    <string name="release_to_refresh">Release to refresh</string>
+    <string name="exit_full_screen">"Exit full screen  (Esc)"</string>
+    <string name="tab_limit_reached">Tab limit reached</string>
+    <string name="tab_limit_body">Mack keeps at most %1$s tabs. Open %2$s in place of “%3$s”? Or cancel, close a tab and open the link again.</string>
+    <string name="this_link">this link</string>
+    <string name="open_there">Open there</string>
+    <string name="leave_guest_for_todo">Leave the Guest session to open To-Do</string>
+    <string name="voice_off_guest">Voice search is off in Guest sessions</string>
+    <string name="no_camera">This device has no camera</string>
+    <string name="pages_stopped_title">Pages stopped drawing</string>
+    <string name="pages_stopped_body">The device\'s graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.</string>
+    <string name="restart_mack">Restart Mack</string>
+    <string name="not_now">Not now</string>
+    <string name="bmbar_desktop_only">The bookmarks bar is part of the desktop layout</string>
+    <string name="bmbar_hidden">Bookmarks bar hidden</string>
+    <string name="bmbar_shown">Bookmarks bar shown</string>
+</resources>

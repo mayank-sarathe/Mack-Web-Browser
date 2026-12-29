@@ -324,8 +324,11 @@ class TabLayoutWiringTest {
     // ---- step 3: the ways in ----
     @Test fun theMainMenuHasOneRowAndTheHelpListHasTheShortcuts() {
         val m = read("MainMenu.kt")
-        assertTrue(m.contains("m.item(\"tabsSide\", \"Tabs on the side\", \"Ctrl+Shift+,\", checked = shell().tabsOnSide) { shell().toggleTabLayout() }"))
-        listOf("\"Ctrl+Shift+,\" to \"Tabs on top or on the side\"", "\"Ctrl+Alt+B\" to \"Side tab panel: expanded or compact\"", "\"F6\" to \"Move between address bar, tabs and page\"").forEach { assertTrue(it, m.contains(it)) }
+        assertTrue(m.contains("m.item(\"tabsSide\", context.getString(R.string.tabs_on_side), \"Ctrl+Shift+,\", checked = shell().tabsOnSide) { shell().toggleTabLayout() }"))
+        assertEquals("Tabs on the side", StringResources.en("tabs_on_side"))
+        listOf(Triple("Ctrl+Shift+,", "sc_tabs_top_or_side", "Tabs on top or on the side"), Triple("Ctrl+Alt+B", "sc_side_panel", "Side tab panel: expanded or compact"), Triple("F6", "sc_move_focus", "Move between address bar, tabs and page")).forEach { (keys, name, words) ->
+            assertTrue(name, m.contains("\"$keys\" to context.getString(R.string.$name)")); assertEquals(words, StringResources.en(name))
+        }
         assertTrue(Icons.has("tabsSide") && Icons.has("moon") && Icons.has("plus") && Icons.has("chevronsLeft") && Icons.has("chevronsRight"))
     }
     @Test fun theStripAndThePanelOpenTheLayoutMenuOnRightClickAndLongPress() {
@@ -405,7 +408,8 @@ class TabLayoutWiringTest {
     }
     @Test fun theTabMenuSpeaksOfBelowInASideListAndMiddleClickCloses() {
         val c = read("TabChips.kt")
-        assertTrue(c.contains("if (vertical) \"Close tabs below\" else \"Close tabs to the right\"")); assertTrue(c.contains("if (vertical) \"Move up\" else \"Move left\""))
+        assertTrue(c.contains("if (vertical) context.getString(R.string.close_tabs_below) else context.getString(R.string.close_tabs_right)")); assertTrue(c.contains("if (vertical) context.getString(R.string.move_up) else context.getString(R.string.move_left)"))
+        assertEquals("Close tabs below", StringResources.en("close_tabs_below")); assertEquals("Close tabs to the right", StringResources.en("close_tabs_right"))
         assertTrue(c.contains("MotionEvent.BUTTON_TERTIARY")); assertTrue(read("TabPanelView.kt").contains("MotionEvent.BUTTON_TERTIARY"))
         assertTrue("a moved tab is saved with the session at once", read("TabController.kt").let { it.substring(it.indexOf("fun move(tab: EngineTab, step: Int)"), it.indexOf("fun toggleMute")) }.contains("signals.sessionChanged()"))
     }

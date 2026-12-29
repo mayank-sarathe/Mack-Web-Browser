@@ -251,7 +251,7 @@ class SetupGuideWiringTest {
         val help = menu.substringAfter("fun showHelp() {").substringBefore("\n    }")
         assertTrue(help.contains("entry(\"play\", GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB) { overlays.openGuide() }"))
         assertTrue(help.contains("{ showShortcuts() }")); assertTrue(help.contains("{ overlays.showWhatsNew() }"))
-        assertTrue(menu.contains("m.pinned(\"help\", \"Help & shortcuts\") { showHelp() }")); assertTrue(menu.contains("fun showShortcuts() {"))
+        assertTrue(menu.contains("m.pinned(\"help\", context.getString(R.string.help_shortcuts)) { showHelp() }")); assertEquals("Help & shortcuts", StringResources.en("help_shortcuts")); assertTrue(menu.contains("fun showShortcuts() {"))
         val sheet = ui("MobileMenuSheet.kt")
         assertTrue(sheet.contains("var openHelp: (() -> Unit)? = null")); assertTrue(sheet.contains("wideRow(d, \"help\", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help)")); assertTrue(sheet.contains("setOnClickListener { d.dismiss(); action() }")); assertTrue(sheet.contains("minimumHeight = dp(48)"))
         assertTrue(browser.contains("mobileMenu.openHelp = { menu.showHelp() }"))

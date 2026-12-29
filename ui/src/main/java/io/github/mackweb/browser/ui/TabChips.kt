@@ -140,10 +140,18 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             tabTitle(tab)
 
     /** [tabLabel] for a screen reader: the two marks in words. */
-    fun spokenLabel(tab: EngineTab): String = (if (tab.isPrivate) "Private tab: " else "") + (if (tab.isSleeping) "Sleeping: " else "") + tabTitle(tab)
+    fun spokenLabel(tab: EngineTab): String {
+        val title = tabTitle(tab)
+        return when {
+            tab.isPrivate && tab.isSleeping -> context.getString(R.string.spoken_private_sleeping_tab, title)
+            tab.isPrivate -> context.getString(R.string.spoken_private_tab, title)
+            tab.isSleeping -> context.getString(R.string.spoken_sleeping_tab, title)
+            else -> title
+        }
+    }
 
     /** The title alone, without the emoji marks of [tabLabel]: the side panel shows private and sleeping as icons. */
-    fun tabTitle(tab: EngineTab): String = if (hidden(tab)) io.github.mackweb.browser.engine.PrivateLock.HIDDEN_TITLE else tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
+    fun tabTitle(tab: EngineTab): String = if (hidden(tab)) context.getString(R.string.private_tab_hidden) else context.shownTitle(tab.title, tab.url)
 
     /** A mouse middle-click on [v] closes [tab], as in every desktop browser. Pinned tabs are spared: they have no close button either. */
     fun closeOnMiddleClick(v: View, tab: EngineTab) = v.setOnGenericMotionListener { _, e ->
@@ -163,13 +171,13 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             isVisible = tabGroup[tab.id] != null
         }
         val close = ImageButton(context).apply {
-            setImageResource(R.drawable.ic_close); background = null; imageTintList = ColorStateList.valueOf(kit.mute); contentDescription = "Close tab: ${tabTitle(tab)}"
+            setImageResource(R.drawable.ic_close); background = null; imageTintList = ColorStateList.valueOf(kit.mute); contentDescription = context.getString(R.string.close_tab_named, tabTitle(tab))
             setPadding(dp(12), dp(16), dp(12), dp(16)); scaleType = ImageView.ScaleType.FIT_CENTER
             setOnClickListener { closeTab(tab) }
         }
         val pinned = model.isPinned(tab)
         val audio: View? = if (tab.isMuted || tab.isAudible) kit.icon(if (tab.isMuted) "mute" else "volume", if (tab.isMuted) kit.warn else kit.accent, 15).apply {
-            contentDescription = if (tab.isMuted) "Tab is muted. Tap to unmute" else "Tab is playing sound. Tap to mute"
+            contentDescription = if (tab.isMuted) context.getString(R.string.tab_muted) else context.getString(R.string.tab_playing)
             setPadding(if (model.isPinned(tab)) 0 else dp(7), dp(16), if (model.isPinned(tab)) 0 else dp(7), dp(16))
             setOnClickListener { actions.toggleMute(tab) }; announceAs()
         } else null
@@ -201,12 +209,12 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             setOnContextClickListener { tabMenu(tab, this); true } // mouse right-click
             closeOnMiddleClick(this, tab)
             // Nothing is drag-only: TalkBack can move a tab too, and hears which tab is the one in use.
-            androidx.core.view.ViewCompat.addAccessibilityAction(this, "Move tab towards the start") { _, _ -> actions.move(tab, -1); true }
-            androidx.core.view.ViewCompat.addAccessibilityAction(this, "Move tab towards the end") { _, _ -> actions.move(tab, 1); true }
+            androidx.core.view.ViewCompat.addAccessibilityAction(this, context.getString(R.string.move_tab_start)) { _, _ -> actions.move(tab, -1); true }
+            androidx.core.view.ViewCompat.addAccessibilityAction(this, context.getString(R.string.move_tab_end)) { _, _ -> actions.move(tab, 1); true }
             androidx.core.view.ViewCompat.setAccessibilityDelegate(this, object : androidx.core.view.AccessibilityDelegateCompat() {
                 override fun onInitializeAccessibilityNodeInfo(h: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) { super.onInitializeAccessibilityNodeInfo(h, info); info.isSelected = selected }
             })
-            if (pinned) { setPaddingRelative(dp(if (audio != null) 11 else 15), above, dp(if (audio != null) 8 else 15), gap); contentDescription = "Pinned tab: ${spokenLabel(tab)}" }
+            if (pinned) { setPaddingRelative(dp(if (audio != null) 11 else 15), above, dp(if (audio != null) 8 else 15), gap); contentDescription = context.getString(R.string.pinned_tab_named, spokenLabel(tab)) }
             layoutParams = LayoutParams(widthPx, dp(48)).apply { marginEnd = dp(style.tabGapDp) }
         }
     }
@@ -234,7 +242,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             // 48 dp to touch, drawn as a 26 dp pill 4 dp above the bottom of the strip.
             background = InsetDrawable(GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(if (closed) col else (col and 0x00FFFFFF) or (0xDD shl 24)) }, 0, dp(18), 0, dp(4))
             setPaddingRelative(dp(10), dp(18), dp(10), dp(4)); announceAs()
-            contentDescription = "Tab group ${g.name}, ${if (closed) "collapsed" else "expanded"}"
+            contentDescription = context.getString(if (closed) R.string.tab_group_collapsed else R.string.tab_group_expanded, g.name)
             setOnClickListener { headerPressed(g.id, this) }
             setOnLongClickListener { groupMenu(g, this); true }
             setOnContextClickListener { groupMenu(g, this); true } // mouse right-click
@@ -249,20 +257,20 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             val shown = model.visible()
             val idx = shown.indexOf(tab)
             val block = shown.filter { model.isPinned(it) == model.isPinned(tab) }
-            menu.add(0, 20, 40, if (vertical) "Move up" else "Move left").isEnabled = block.firstOrNull() !== tab
-            menu.add(0, 21, 41, if (vertical) "Move down" else "Move right").isEnabled = block.lastOrNull() !== tab
-            menu.add(0, 10, 0, "Duplicate tab")
-            menu.add(0, 11, 1, if (model.isPinned(tab)) "Unpin tab" else "Pin tab")
-            menu.add(0, 12, 2, if (tab.isMuted) "Unmute tab" else "Mute tab")
-            menu.add(0, 1, 3, "New group with this tab…")
-            tgroups.all().filter { it.id != cur }.forEachIndexed { i, g -> menu.add(0, 100 + g.id, 10 + i, "${if (cur == null) "Add" else "Move"} to ${g.name}") }
-            if (cur != null) menu.add(0, 2, 5, "Remove from group")
-            menu.add(0, 3, 50, "Move to workspace…")
-            menu.add(0, 13, 51, "Move to Split View").isEnabled = tabs.size > 1
-            menu.add(0, 14, 52, "Close other tabs").isEnabled = shown.any { it !== tab && !model.isPinned(it) }
-            menu.add(0, 15, 53, if (vertical) "Close tabs below" else "Close tabs to the right").isEnabled = idx >= 0 && shown.drop(idx + 1).any { !model.isPinned(it) }
-            menu.add(0, 16, 54, "Reopen closed tab").isEnabled = actions.hasClosed()
-            menu.add(0, 17, 55, "Close tab")
+            menu.add(0, 20, 40, if (vertical) context.getString(R.string.move_up) else context.getString(R.string.move_left)).isEnabled = block.firstOrNull() !== tab
+            menu.add(0, 21, 41, if (vertical) context.getString(R.string.move_down) else context.getString(R.string.move_right)).isEnabled = block.lastOrNull() !== tab
+            menu.add(0, 10, 0, context.getString(R.string.duplicate_tab))
+            menu.add(0, 11, 1, if (model.isPinned(tab)) context.getString(R.string.unpin_tab) else context.getString(R.string.pin_tab))
+            menu.add(0, 12, 2, if (tab.isMuted) context.getString(R.string.unmute_tab) else context.getString(R.string.mute_tab))
+            menu.add(0, 1, 3, context.getString(R.string.new_group_with_tab))
+            tgroups.all().filter { it.id != cur }.forEachIndexed { i, g -> menu.add(0, 100 + g.id, 10 + i, context.getString(if (cur == null) R.string.add_to_group else R.string.move_to_group, g.name)) }
+            if (cur != null) menu.add(0, 2, 5, context.getString(R.string.remove_from_group))
+            menu.add(0, 3, 50, context.getString(R.string.move_to_workspace))
+            menu.add(0, 13, 51, context.getString(R.string.move_to_split)).isEnabled = tabs.size > 1
+            menu.add(0, 14, 52, context.getString(R.string.close_other_tabs)).isEnabled = shown.any { it !== tab && !model.isPinned(it) }
+            menu.add(0, 15, 53, if (vertical) context.getString(R.string.close_tabs_below) else context.getString(R.string.close_tabs_right)).isEnabled = idx >= 0 && shown.drop(idx + 1).any { !model.isPinned(it) }
+            menu.add(0, 16, 54, context.getString(R.string.reopen_closed_tab)).isEnabled = actions.hasClosed()
+            menu.add(0, 17, 55, context.getString(R.string.close_tab))
             setOnMenuItemClickListener { m ->
                 when {
                     m.itemId == 10 -> actions.duplicate(tab)
@@ -288,15 +296,15 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     fun groupMenu(g: TabGroups.Group, anchor: View) = switcher.groupMenu(g, anchor)
 
     fun chooseGroup(tab: EngineTab) {
-        val names = listOf("None") + GROUPS
-        StyledDialog.choices(context, kit, "Move tab to workspace", buttons = names.mapIndexed { i, n ->
+        val names = listOf(context.getString(R.string.none)) + GROUPS.map(context::workspaceName)
+        StyledDialog.choices(context, kit, context.getString(R.string.move_tab_workspace), buttons = names.mapIndexed { i, n ->
             StyledDialog.Btn(n) {
-                if (i == 0) tabGroup.remove(tab.id) else tabGroup[tab.id] = n
+                if (i == 0) tabGroup.remove(tab.id) else tabGroup[tab.id] = GROUPS[i - 1]
                 // The tab in front takes the shown workspace with it: it is never left out of sight.
                 if (tab === current && model.activeWorkspace != null) model.activeWorkspace = tabGroup[tab.id]
                 refreshStrip()
             }
-        } + StyledDialog.Btn("Cancel", StyledDialog.Btn.Kind.PLAIN))
+        } + StyledDialog.Btn(context.getString(R.string.cancel), StyledDialog.Btn.Kind.PLAIN))
     }
 
     /**
@@ -307,7 +315,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         setImageDrawable(BrandIcons.heart())   // transparent button, solid #E53935 heart; 20% padding = the MackDex dock heart (8 dp in a 40 dp button)
         val p = if (size >= 48) dp(14) else (dp(size) * 0.2f).toInt(); setPadding(p, p, p, p) // the heart stays 20 dp in a 48 dp target
         scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        contentDescription = "About and Support"; isClickable = true; isFocusable = true
+        contentDescription = context.getString(R.string.about_support_spoken); isClickable = true; isFocusable = true
         background = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x33E53935),
             null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat() }) // no fill: only the press ripple, clipped to the rounded mask

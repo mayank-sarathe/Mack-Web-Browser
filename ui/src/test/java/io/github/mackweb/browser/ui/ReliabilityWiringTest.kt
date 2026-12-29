@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,8 +57,48 @@ class ReliabilityWiringTest {
         assertTrue(read("PRIVACY.md").contains("## Crash log (on your device only)"))
     }
 
-    @Test fun noInjectedNameIsMadeUpPerTab() {
-        for (name in listOf("FrameAudioBridge.kt", "WebViewTab.kt")) assertFalse(name, read(webview + name).contains("randomUUID"))
+    @Test fun theSoundNamesAreMadeUpForEachWebViewAndNoFixedOneIsLeft() {
+        val bridge = read(webview + "FrameAudioBridge.kt")
+        val install = bridge.substringAfter("fun install(view: WebView)").substringBefore("fun pause()")
+        assertTrue(install.contains("name = FrameAudio.newName()") && install.contains("val port = FrameAudio.newName()"))
+        assertTrue(install.contains("FrameAudio.script(port, name)"))
+        for (file in listOf("FrameAudioBridge.kt", "MuteScript.kt", "WebViewTab.kt")) for (fixed in listOf("__mdxAudio", "__mdxfa", "__mdxm", "__mdxo"))
+            assertFalse("$file $fixed", read(webview + file).contains(fixed))
+        for (fixed in listOf("__mdxAudio", "__mdxfa")) assertFalse(fixed, ui("MediaController.kt").contains(fixed))
+        val tab = read(webview + "WebViewTab.kt")
+        assertTrue(tab.contains("MuteScript.js(isMuted, frameAudio.name, webAudio = !silencesFully)"))
+        assertTrue(tab.contains("webView.evaluateJavascript(MuteScript.count(frameAudio.name))"))
+    }
+
+    @Test fun pauseAndPlayReachWhatTheDocumentsOwnListDoesNot() {
+        val tab = read(webview + "WebViewTab.kt")
+        assertTrue(tab.contains("web?.evaluateJavascript(MuteScript.pause(frameAudio.name), null); frameAudio.pause()"))
+        assertTrue(tab.contains("web?.evaluateJavascript(MuteScript.resume(frameAudio.name), null); frameAudio.resume()"))
+        val playback = ui("PlaybackController.kt")
+        assertTrue(playback.contains("tab.runScript(MediaScript.PAUSE); tab.pauseMedia()"))
+        assertTrue(playback.contains("tab.runScript(MediaScript.RESUME); tab.resumeMedia()"))
+    }
+
+    @Test fun onAnOldWebViewPageStartNeverWaitsForTheFilterLists() {
+        val started = read(webview + "WebViewTab.kt").substringAfter("override fun onPageStarted(view: WebView").substringBefore("override fun onPageFinished")
+        assertTrue(started.contains("lateScriptlets.start(url, filter::scriptletsNow, filter::scriptletsFor,"))
+        assertFalse("the waiting call is only handed over, never made here", started.contains("scriptletsFor("))
+        val engine = read("shields/src/main/java/io/github/mackweb/browser/shields/AdblockEngine.kt")
+        val now = engine.substringAfter("fun scriptletsNow(").substringBefore("\n")
+        assertTrue(now.contains("if (loading && !state.full && loaded.count > 0L) null else scriptlets(url, mode)"))
+        val filter = read("shields/src/main/java/io/github/mackweb/browser/shields/ShieldsRequestFilter.kt")
+        assertEquals("the normal and the private view", 2, Regex("override fun scriptletsNow\\(url: String\\).*wait = false\\)").findAll(filter).count())
+    }
+
+    @Test fun aPageCrashIsLoggedWithoutItsTabOrAddress() {
+        val gone = read(webview + "WebViewTab.kt").substringAfter("override fun onRenderProcessGone").substringBefore("private fun updateUrl")
+        assertTrue(gone.contains("if (CrashLog.notesPageCrash(detail.didCrash(), isPrivate)) listener.onPageCrashed(webViewVersion())"))
+        assertTrue(read("engine/src/main/java/io/github/mackweb/browser/engine/BrowserEngine.kt").contains("fun onPageCrashed(webViewVersion: String) {}"))
+        assertTrue(ui("BrowserTabListener.kt").contains("override fun onPageCrashed(webViewVersion: String) = CrashReports.pageCrash(context, webViewVersion)"))
+        val note = ui("CrashRecorder.kt").substringAfter("fun pageCrash(").substringBefore("fun entries(")
+        assertTrue(note.contains("CrashLog.pageCrash(System.currentTimeMillis(), appVersion, webViewVersion)"))
+        assertTrue(note.contains("if (CrashLog.samePageCrash(lastPageCrash, now)) return"))
+        for (no in listOf("url", "title", "tab.", "EngineTab")) assertFalse(no, note.substringAfter("{").contains(no))
     }
 
     @Test fun cachedFilesFollowTabsAndClearedData() {

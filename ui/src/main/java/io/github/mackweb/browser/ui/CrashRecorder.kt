@@ -5,6 +5,7 @@ import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import io.github.mackweb.browser.engine.CrashLog
 import java.io.File
 
@@ -45,14 +46,32 @@ internal class CrashRecorder(private val previous: Thread.UncaughtExceptionHandl
 
 /** The crash log as the app sees it. Nothing here sends anything: sharing is the user's own tap (see [CrashLogSection]). */
 object CrashReports {
+    @Volatile private var appVersion = ""
+    /** Main thread only. */
+    private var lastPageCrash = 0L
+
     /** Once per process, from the Application. */
     fun install(context: Context, version: String) {
+        appVersion = version
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         if (previous is CrashRecorder) return
         val file = CrashFile.of(context.applicationContext)
         Thread.setDefaultUncaughtExceptionHandler(CrashRecorder(previous) { thread, error ->
             file.add(CrashLog.entry(error, System.currentTimeMillis(), version, Build.VERSION.SDK_INT, thread === Looper.getMainLooper().thread))
         })
+    }
+
+    /**
+     * A page's process crashed while Mack kept running. Written off the main thread; told by several tabs at once it is one entry.
+     * Nothing of the tab or its page comes this far ([io.github.mackweb.browser.engine.TabListener.onPageCrashed]).
+     */
+    fun pageCrash(context: Context, webViewVersion: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (CrashLog.samePageCrash(lastPageCrash, now)) return
+        lastPageCrash = now
+        val file = CrashFile.of(context.applicationContext)
+        val entry = CrashLog.pageCrash(System.currentTimeMillis(), appVersion, webViewVersion)
+        Thread({ try { file.add(entry) } catch (_: Exception) {} }, "mdx-crash-log").start()
     }
 
     /** Newest first: Mack's own entries, and the endings Android noted that no handler could see (hang, native crash, low memory). */

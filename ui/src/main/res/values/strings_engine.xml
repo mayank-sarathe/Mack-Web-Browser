@@ -47,7 +47,7 @@
     <string name="gpc_title">Global Privacy Control is on</string>
     <string name="gpc_header">Sends Sec-GPC: 1 on main-frame page loads.</string>
     <string name="gpc_property">Sets navigator.globalPrivacyControl = true in pages (a document-start script).</string>
-    <string name="gpc_no_subresources">Not sent for sub-resources: images, scripts and XHR/fetch requests.</string>
+    <string name="gpc_no_subresources">Not sent for sub-resources (images, scripts, XHR/fetch), unless the every-request switch is on in Settings.</string>
     <string name="gpc_no_redirects">Not sent on redirects the WebView follows on its own, on form POSTs, or on back/forward loads.</string>
     <string name="gpc_request">Sites can still ignore it: GPC is a request, not enforcement.</string>
     <string name="gpc_requested_with">X-Requested-With: io.github.mackweb.browser is still sent. That is a known Android WebView limitation Mack cannot remove.</string>

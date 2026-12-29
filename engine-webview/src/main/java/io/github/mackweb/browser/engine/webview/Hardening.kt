@@ -15,12 +15,16 @@ internal object Hardening {
     /** The profile a WebView was bound to by [harden], or null. */
     fun profileOf(webView: WebView): String? = profiled[webView]
 
+    /** Whether this WebView can add a header to every request of a profile. */
+    fun canAddHeaders(): Boolean =
+        WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) && WebViewFeature.isFeatureSupported(WebViewFeature.CUSTOM_REQUEST_HEADERS)
+
     /**
      * Has [webView]'s profile add `Sec-GPC: 1` to every request, or takes that back when [on] is false. True only when the profile
      * now adds it; the caller then leaves it off its own loads.
      */
     fun gpcOnProfile(webView: WebView, on: Boolean): Boolean {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) || !WebViewFeature.isFeatureSupported(WebViewFeature.CUSTOM_REQUEST_HEADERS)) return false
+        if (!canAddHeaders()) return false
         return runCatching {
             val p = WebViewCompat.getProfile(webView)
             if (!on) p.clearCustomHeader("Sec-GPC")

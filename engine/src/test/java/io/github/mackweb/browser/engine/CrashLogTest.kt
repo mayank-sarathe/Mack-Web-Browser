@@ -94,4 +94,37 @@ class CrashLogTest {
         assertTrue(long.length <= CrashLog.MAX_ISSUE_URL)
         assertTrue("the newest, first lines are the ones kept", long.contains("Frame1.run"))
     }
+
+    @Test fun aPageCrashSaysWhenAndWhichVersionsAndNothingElse() {
+        assertEquals("2023-11-14T22:13:20Z | Mack 2.0.22 | WebView 131.0.6778.135 | a page's process crashed (Mack kept running)", CrashLog.pageCrash(at, "2.0.22", "131.0.6778.135"))
+        assertTrue(CrashLog.pageCrash(at, "2.0.22", "").contains("| WebView unknown |"))
+        // Even a version name that is not one cannot carry an address.
+        val odd = CrashLog.pageCrash(at, "2.0.22", "https://bank.example/a?b=c someone@example.com " + "9".repeat(500))
+        for (part in listOf("://", "/a", "@", " someone")) assertFalse(part, odd.contains(part))
+        assertTrue(odd.length < 200)
+        assertEquals(1, CrashLog.entries(CrashLog.add("", odd)).size)
+    }
+
+    @Test fun onlyARealCrashOfANormalTabIsNoted() {
+        assertTrue(CrashLog.notesPageCrash(didCrash = true, private = false))
+        assertFalse("memory taken back is not a crash", CrashLog.notesPageCrash(didCrash = false, private = false))
+        assertFalse("no trace of a private tab", CrashLog.notesPageCrash(didCrash = true, private = true))
+        assertFalse(CrashLog.notesPageCrash(didCrash = false, private = true))
+    }
+
+    @Test fun tabsThatSharedTheProcessMakeOneEntry() {
+        assertFalse("the first", CrashLog.samePageCrash(0, 50_000))
+        assertTrue(CrashLog.samePageCrash(50_000, 50_000))
+        assertTrue(CrashLog.samePageCrash(50_000, 50_000 + CrashLog.PAGE_CRASH_GAP_MS - 1))
+        assertFalse(CrashLog.samePageCrash(50_000, 50_000 + CrashLog.PAGE_CRASH_GAP_MS))
+        assertFalse("a clock that went back hides nothing", CrashLog.samePageCrash(50_000, 10))
+    }
+
+    @Test fun aPageCrashSortsAndCountsWithTheOtherEntries() {
+        val log = CrashLog.add(CrashLog.add("", entry(RuntimeException(), at)), CrashLog.pageCrash(at + 60_000, "2.0.22", "131.0"))
+        val shown = CrashLog.report(log, listOf(CrashLog.Exit.NATIVE_CRASH to at + 120_000))
+        assertEquals(3, shown.size)
+        assertTrue(shown[1].endsWith(CrashLog.PAGE_CRASH))
+        assertEquals("3 entries, newest first.", CrashLog.summary(shown))
+    }
 }

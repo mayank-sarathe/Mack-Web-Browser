@@ -76,8 +76,10 @@ object TodoReminderCenter {
     private fun open(c: Context, i: Intent): Boolean =
         try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { android.util.Log.w("TodoReminders", "cannot open ${i.action}", e); false }
 
-    private fun channel(c: Context) = manager(c).createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.todo_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
-        description = c.getString(R.string.todo_channel_note); lockscreenVisibility = Notification.VISIBILITY_PRIVATE })
+    private fun channel(c: Context) = c.inAppLanguage().let { w ->
+        manager(c).createNotificationChannel(NotificationChannel(CHANNEL, w.getString(R.string.todo_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = w.getString(R.string.todo_channel_note); lockscreenVisibility = Notification.VISIBILITY_PRIVATE })
+    }
 
     private fun lists(c: Context): NewTabPrefs {
         val p = c.getSharedPreferences("newtab", Context.MODE_PRIVATE)
@@ -125,8 +127,8 @@ object TodoReminderCenter {
             // while Android shows nothing, nothing counts as said: it is said once the user lets it through
             if (due.isNotEmpty() && blocked(c)) failed += due.map(TodoReminders::key)
             else {
-                plan.post.forEach { t -> post(listOf(t)) { nm.notify(t.profile + "|" + t.id, NOTIFICATION_ID, notification(c, text(t), c.getString(if (t.due!!.length == 10) R.string.todo_due_today else R.string.todo_deadline), t.profile, t.id)) } }
-                if (plan.missed.isNotEmpty()) post(plan.missed) { nm.notify(SUMMARY_TAG, NOTIFICATION_ID, notification(c, c.resources.getQuantityString(R.plurals.todo_missed, plan.missed.size, plan.missed.size), plan.missed.joinToString(" \u00b7 ") { text(it) }, plan.missed.first().profile, null)) }
+                plan.post.forEach { t -> post(listOf(t)) { nm.notify(t.profile + "|" + t.id, NOTIFICATION_ID, notification(c, text(t), c.inAppLanguage().getString(if (t.due!!.length == 10) R.string.todo_due_today else R.string.todo_deadline), t.profile, t.id)) } }
+                if (plan.missed.isNotEmpty()) post(plan.missed) { nm.notify(SUMMARY_TAG, NOTIFICATION_ID, notification(c, c.inAppLanguage().resources.getQuantityString(R.plurals.todo_missed, plan.missed.size, plan.missed.size), plan.missed.joinToString(" \u00b7 ") { text(it) }, plan.missed.first().profile, null)) }
             }
             save(TodoReminders.settle(plan, failed))
         } finally {
@@ -177,12 +179,13 @@ object TodoReminderCenter {
         val open = PendingIntent.getActivity(c, 0, Intent(ACTION_OPEN, Uri.parse("mackreminder://open/$profile")).setClassName(c.packageName, ENTRY).putExtra(EXTRA_PROFILE, profile)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun base() = Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_REMINDER)
+        val w = c.inAppLanguage()
         val b = base().setContentTitle(title).setContentText(body).setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(base().setContentTitle(c.getString(R.string.todo_reminder)).setContentText(c.getString(R.string.todo_open_mack)).build())
+            .setPublicVersion(base().setContentTitle(w.getString(R.string.todo_reminder)).setContentText(w.getString(R.string.todo_open_mack)).build())
         if (id != null) {
             val done = PendingIntent.getBroadcast(c, 0, Intent(c, TodoReminderReceiver::class.java).setAction(ACTION_DONE).setData(Uri.parse("mackreminder://done/$profile/$id"))
                 .putExtra(EXTRA_PROFILE, profile).putExtra(EXTRA_ID, id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            b.addAction(Notification.Action.Builder(null, c.getString(R.string.done_word), done).apply { if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build())
+            b.addAction(Notification.Action.Builder(null, w.getString(R.string.done_word), done).apply { if (Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build())
         }
         return b.build()
     }

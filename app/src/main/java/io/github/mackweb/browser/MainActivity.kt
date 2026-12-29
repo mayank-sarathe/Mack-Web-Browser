@@ -137,6 +137,11 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(r).build())
     } catch (_: Exception) { false }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::browser.isInitialized) browser.onLanguageApplied()
+    }
+
     override fun onUserLeaveHint() { super.onUserLeaveHint(); if (::browser.isInitialized) browser.onUserLeaveHint() }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {

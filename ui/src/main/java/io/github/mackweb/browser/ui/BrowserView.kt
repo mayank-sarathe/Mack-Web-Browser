@@ -837,6 +837,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         }
     }
 
+    /** Android 12 and older: a language chosen in Settings reaches the activity alone, so its views are told here. */
+    fun onLanguageApplied() {
+        if (lookOf(resources.configuration).languages != look.languages) onConfigurationChanged(resources.configuration)
+    }
+
     private var look = lookOf(resources.configuration)
     private val metrics = DisplayMetrics().apply { setTo(resources.displayMetrics) }
 

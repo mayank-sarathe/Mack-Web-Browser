@@ -104,6 +104,8 @@ class BrowserTabListener(
         return true
     }
 
+    override fun onPageCrashed(webViewVersion: String) = CrashReports.pageCrash(context, webViewVersion)
+
     /** Loads the page in front (and beside it) again if Android took it: at once while Mack is on screen, else when the user is back. */
     fun wakeReclaimed() {
         val gone = listOfNotNull(model.current, model.split).filter { it.id in reclaimed && it.isSleeping }

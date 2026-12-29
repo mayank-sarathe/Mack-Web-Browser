@@ -146,7 +146,9 @@ reveal your real address, and names a page asks the browser to look up in advanc
 
 When Mack's own code fails, it writes a short note to the app's private storage: the time, the Mack and Android versions, whether it
 was the main or a background thread, and the names of the error types and code locations (class, method, file and line). It **never**
-records an error's message, and so no web addresses, page text, searches, account details or tokens. At most 10 entries and 64 KB are
+records an error's message, and so no web addresses, page text, searches, account details or tokens. When the process that draws
+web pages crashes and Mack keeps running, one line is added with the time and the Mack and web engine versions; nothing about the
+page, and nothing at all for a private tab. At most 10 entries and 64 KB are
 kept, the oldest dropped first. **Nothing is ever sent by itself.** About & Support → Contact → **Crash log** shows the entries, together
 with up to 3 of the latest times Android says it ended Mack because it stopped responding, crashed in native code or needed the memory
 (Android's own record, of which Mack shows only the reason and the time). Closing an app that was only waiting in the background to free
@@ -174,6 +176,26 @@ Neither sends anything anywhere.
 Tapping the address bar shows the current page, your bookmarked or often visited sites, and a row for a copied link. Mack reads
 the clipboard only when you tap that row, never just because the bar was focused, and keeps nothing from it. In private tabs the sites
 come from bookmarks only, and history is not read. All of this stays on your device.
+
+## Search suggestions (off by default)
+
+Nothing you type is sent for suggestions unless you turn on **Search suggestions** (Settings → Search).
+
+- **While on:** what you have typed so far, as you type, in the address bar or the Material Mack Start Page's search box, is sent over
+  HTTPS to your default search engine: `search.brave.com`, `duckduckgo.com`, `suggestqueries.google.com` (Google), `api.bing.com` or
+  `ac.ecosia.org`. That can include an address you type without `https://`. Startpage and engines you add yourself give no suggestions,
+  so nothing is sent to them.
+- **Never from** private tabs or Guest sessions.
+- **With the request:** no cookies, and the user agent `MackWebBrowser`. The engine sees your IP address, and its own privacy policy
+  applies. The developer receives nothing.
+
+## Safe Browsing (Google, on)
+
+Mack has Android System WebView's Safe Browsing switched on for pages, and has no switch to turn it off. It uses Google's Safe Browsing
+service to check the addresses that pages load for known malware and phishing, and shows a warning page instead of a dangerous one. The
+check is made by the WebView and Google's services on your device, not by Mack: what is sent to Google is theirs to decide and is
+governed by the [Google Privacy Policy](https://policies.google.com/privacy). Mack and its developer receive nothing from it, and a
+proxy set in Mack does not cover these checks.
 
 ## Speed features that touch the network
 

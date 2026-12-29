@@ -48,6 +48,8 @@ class DownloadService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inAppLanguage())
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channel(this)
         when (intent?.action) {

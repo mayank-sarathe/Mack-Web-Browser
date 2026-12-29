@@ -446,6 +446,11 @@ class OverlayHost(
         override var dataSaver: Boolean
             get() = prefs.getBoolean(PrefKeys.DATA_SAVER, io.github.mackweb.browser.engine.DataSaver.DEFAULT_ON)
             set(v) { prefs.edit().putBoolean(PrefKeys.DATA_SAVER, v).apply(); engine.dataSaver = v }
+        override val gpcEverywhereSupported: Boolean get() = engine.canAddGpcToAllRequests
+        override var gpcEverywhere: Boolean
+            get() = prefs.getBoolean(PrefKeys.GPC_ALL_REQUESTS, false)
+            // Only "on" reaches the running engine: turned off under it, tabs already open would lose Sec-GPC on their own page loads.
+            set(v) { prefs.edit().putBoolean(PrefKeys.GPC_ALL_REQUESTS, v).apply(); if (v) engine.gpcOnAllRequests = true }
         override var voiceSearch: Boolean
             get() = prefs.getBoolean(PrefKeys.VOICE_SEARCH, io.github.mackweb.browser.engine.VoiceSearch.DEFAULT_ON)
             set(v) { prefs.edit().putBoolean(PrefKeys.VOICE_SEARCH, v).apply() }
@@ -455,6 +460,9 @@ class OverlayHost(
         override var themeChoice: ThemeChoice
             get() = theme.choice
             set(v) { theme.setChoice(v) }
+        override var language: AppLanguage
+            get() = AppLanguage.current()
+            set(v) { v.apply() }
         override var styleChoice: LayoutStyle
             get() = layoutPrefs.styleChoice
             set(v) { layoutPrefs.styleChoice = v; shell.applyLayout() }

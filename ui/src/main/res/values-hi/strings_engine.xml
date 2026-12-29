@@ -47,7 +47,7 @@
     <string name="gpc_title">Global Privacy Control चालू है</string>
     <string name="gpc_header">मुख्य पेज लोड होने पर Sec-GPC: 1 भेजता है.</string>
     <string name="gpc_property">पेजों में navigator.globalPrivacyControl = true सेट करता है (पेज की शुरुआत में चलने वाली स्क्रिप्ट).</string>
-    <string name="gpc_no_subresources">पेज के हिस्सों के साथ नहीं भेजा जाता: इमेज, स्क्रिप्ट और XHR/fetch अनुरोध.</string>
+    <string name="gpc_no_subresources">इमेज, स्क्रिप्ट और XHR/fetch अनुरोधों के साथ नहीं भेजा जाता, जब तक Settings में हर अनुरोध वाला स्विच चालू न हो.</string>
     <string name="gpc_no_redirects">WebView के अपने रीडायरेक्ट, फ़ॉर्म POST, या पीछे/आगे जाने पर नहीं भेजा जाता.</string>
     <string name="gpc_request">साइटें इसे अनदेखा कर सकती हैं: GPC एक अनुरोध है, ज़बरदस्ती नहीं.</string>
     <string name="gpc_requested_with">X-Requested-With: io.github.mackweb.browser फिर भी भेजा जाता है. यह Android WebView की जानी-पहचानी सीमा है जिसे Mack हटा नहीं सकता.</string>

@@ -32,6 +32,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewFeature
+import io.github.mackweb.browser.engine.CrashLog
 import io.github.mackweb.browser.engine.DevCapture
 import io.github.mackweb.browser.engine.DialogLimit
 import io.github.mackweb.browser.engine.ExternalLinks
@@ -337,6 +338,7 @@ internal class WebViewTab(
 
     /** Last scriptlet text handed to a page and the address it was for, kept for the CSP fallback below. */
     @Volatile private var lastScriptlets: Pair<String, String>? = null
+    private val lateScriptlets = LateScriptlets({ Thread(it, "mdx-scriptlets").start() }, { work -> web?.post(work) })
     private val docStart get() = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
 
     /**
@@ -543,18 +545,18 @@ internal class WebViewTab(
     /** The WebView's own mute where it has one (it reaches frames and audio the script cannot), and the script everywhere. */
     private fun applyMute(view: WebView) {
         if (silencesFully) WebViewCompat.setAudioMuted(view, isMuted)
-        view.evaluateJavascript(MuteScript.js(isMuted), null)
+        view.evaluateJavascript(MuteScript.js(isMuted, frameAudio.name, webAudio = !silencesFully), null)
     }
 
     override fun refreshAudio() {
         val webView = web ?: return
         if (destroyed) return
-        // The top page is counted by script; embedded frames report for themselves.
-        webView.evaluateJavascript("(window.__mdxAudio&&window.__mdxAudio.n())|0") { r -> isAudible = web === webView && !isMuted && ((r?.trim('"')?.toIntOrNull() ?: 0) > 0 || frameAudio.audible) }
+        // The top page is counted by script, Web Audio included; embedded frames report for themselves.
+        webView.evaluateJavascript(MuteScript.count(frameAudio.name)) { r -> isAudible = web === webView && !isMuted && ((r?.trim('"')?.toIntOrNull() ?: 0) > 0 || frameAudio.audible) }
     }
 
-    override fun pauseMedia() { if (!isSleeping && !destroyed) frameAudio.pause() }
-    override fun resumeMedia() { if (!isSleeping && !destroyed) frameAudio.resume() }
+    override fun pauseMedia() { if (!isSleeping && !destroyed) { web?.evaluateJavascript(MuteScript.pause(frameAudio.name), null); frameAudio.pause() } }
+    override fun resumeMedia() { if (!isSleeping && !destroyed) { web?.evaluateJavascript(MuteScript.resume(frameAudio.name), null); frameAudio.resume() } }
 
     override fun saveArchive(path: String, done: (Boolean) -> Unit) {
         val webView = web
@@ -712,6 +714,8 @@ internal class WebViewTab(
     }
 
     private var crashedUrl: String? = null
+
+    private fun webViewVersion(): String = try { WebViewCompat.getCurrentWebViewPackage(ctx)?.versionName.orEmpty() } catch (_: Exception) { "" }
 
     override fun showCrashed(url: String) {
         val webView = web ?: return
@@ -1138,7 +1142,9 @@ internal class WebViewTab(
             }
             this@WebViewTab.favicon = null; filter.onNavigation(id, url.orEmpty())
             applyFingerprint()
-            if (!docStart && url != null && (url.startsWith("https://") || url.startsWith("http://"))) filter.scriptletsFor(url).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) } // older WebViews: as early as onPageStarted allows
+            // Older WebViews: as early as onPageStarted allows, and never waiting here for filters that are still loading.
+            if (!docStart && url != null && (url.startsWith("https://") || url.startsWith("http://")))
+                lateScriptlets.start(url, filter::scriptletsNow, filter::scriptletsFor, { !destroyed && web === view && view.url == it }) { view.evaluateJavascript(it, null) }
             if (url != null && !isHomeUrl(url) && currentTitle.isNotEmpty()) { currentTitle = ""; listener.onTitleChanged(this@WebViewTab, "") } // no stale title from the previous page
             url?.let { updateUrl(it) }
             listener.onPageStarted(this@WebViewTab, url.orEmpty())
@@ -1228,6 +1234,7 @@ internal class WebViewTab(
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             onRendererGone() // first: the tab that may be opened next must not get a view of the dead process
             if (destroyed || isSleeping) return true
+            if (CrashLog.notesPageCrash(detail.didCrash(), isPrivate)) listener.onPageCrashed(webViewVersion()) // which tab and which page is not passed on
             // Memory taken back by Android is not a crash. The page that did crash is never loaded again by itself.
             val crashPage = errorUrl != null && errorUrl == crashedUrl
             if (!detail.didCrash() && !crashPage && listener.onRendererReclaimed(this@WebViewTab)) { releaseDeadView(); return true }

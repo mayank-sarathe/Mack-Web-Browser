@@ -199,6 +199,9 @@ class ProjectionService : Service() {
 
     override fun onDestroy() { teardown(null); if (instance === this) instance = null; super.onDestroy() }
 
+    /** The language chosen in Mack's Settings, which before Android 13 reaches only activities. */
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(androidx.core.content.ContextCompat.getContextForLanguage(base))
+
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.share_channel), NotificationManager.IMPORTANCE_LOW))

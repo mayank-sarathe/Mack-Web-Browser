@@ -145,6 +145,7 @@ class WebViewEngine(
         set(v) { field = v; liveTabs.toList().forEach { it.applyDataSaver(v) } }
 
     override var gpcOnAllRequests: Boolean = false
+    override val canAddGpcToAllRequests: Boolean get() = Hardening.canAddHeaders()
 
     override fun createArchiveViewer(onLink: (String) -> Unit): ArchiveViewer = SavedPageViewer(context, onLink)
     override var pageScripts: io.github.mackweb.browser.engine.PageScripts? = null

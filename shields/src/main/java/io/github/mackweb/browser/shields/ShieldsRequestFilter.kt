@@ -161,22 +161,25 @@ class ShieldsRequestFilter(context: Context, val sites: SiteShields = SiteShield
         override fun onNavigation(tabId: Int, url: String) = this@ShieldsRequestFilter.onNavigation(tabId, url)
         override fun rewriteNavigation(url: String) = rewrite(url, private = true)
         override fun replacementFor(tabId: Int, url: String) = this@ShieldsRequestFilter.replacementFor(tabId, url)
-        override fun scriptletsFor(url: String) = scriptlets(url, private = true)
+        override fun scriptletsFor(url: String) = scriptlets(url, private = true).orEmpty()
+        override fun scriptletsNow(url: String) = scriptlets(url, private = true, wait = false)
         override fun fingerprintScript(isPrivate: Boolean) = this@ShieldsRequestFilter.fingerprintScript(isPrivate)
         override fun onPrivateSessionEnded() = this@ShieldsRequestFilter.onPrivateSessionEnded()
     }
 
     /** Scriptlets for a main-frame page: only for http(s), never with Shields Off, never on sign-in / payment / meeting hosts. */
-    override fun scriptletsFor(url: String): String = scriptlets(url, private = false)
+    override fun scriptletsFor(url: String): String = scriptlets(url, private = false).orEmpty()
+    override fun scriptletsNow(url: String): String? = scriptlets(url, private = false, wait = false)
 
-    private fun scriptlets(url: String, private: Boolean): String {
+    /** Null only with [wait] false, while the lists are still loading. */
+    private fun scriptlets(url: String, private: Boolean, wait: Boolean = true): String? {
         val eng = engine as? AdblockEngine ?: return ""
         if (!url.startsWith("https://") && !url.startsWith("http://")) return ""
         val host = hostOf(url) ?: return ""
         if (host == "appassets.androidplatform.net") return ""
         val mode = sites.modeFor(host, private)
         if (mode == ShieldsMode.OFF || isMeetingHost(host) || SafeHosts.noPageEdits(host)) return ""
-        val code = eng.scriptlets(url, mode)
+        val code = if (wait) eng.scriptlets(url, mode) else eng.scriptletsNow(url, mode) ?: return null
         // uBlock's scriptlets read a free variable `scriptletGlobals` (their own injector declares it); without it the first call to safeSelf() throws and that scriptlet silently does nothing.
         return if (code.isEmpty()) "" else "(function(){const scriptletGlobals={};\n$code\n})();"
     }

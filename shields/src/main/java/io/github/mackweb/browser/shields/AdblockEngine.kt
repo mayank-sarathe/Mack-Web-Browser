@@ -105,6 +105,9 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
         } finally { lock.readLock().unlock() }
     }
 
+    /** [scriptlets] for the main thread: null, instead of waiting, while the first load of the lists is still running. */
+    fun scriptletsNow(url: String, mode: ShieldsMode): String? = if (loading && !state.full && loaded.count > 0L) null else scriptlets(url, mode)
+
     /** Scriptlet JavaScript for [url] in [mode], or "" when no `##+js` rule applies. One self-contained script, safe to run in the page's main world. */
     fun scriptlets(url: String, mode: ShieldsMode): String {
         awaitFull()

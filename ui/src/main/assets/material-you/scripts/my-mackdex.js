@@ -1514,26 +1514,46 @@
             if (shownFor) { shownFor.style.visibility = ""; shownFor = null; }
             if (ov) { try { ov.hidePopover(); } catch (e) {} }
         }
+        // The copy follows the tile only while something moves: a loop that never stopped checked the page on every frame, 120 times a second on a tablet.
+        var drawn = "", still = 0, SETTLE = 20;
+        function box() {
+            var tile = document.querySelector('.mdx-tile[aria-label="Google Meet"] .mdx-ico img'), strip = document.querySelector(".mdx-tiles");
+            if (!tile || !strip || !dark() || document.hidden || covered(tile.getBoundingClientRect())) return null;
+            var r = tile.getBoundingClientRect(), c = strip.getBoundingClientRect(), vb = cv ? cv.getBoundingClientRect() : c;
+            var l = Math.max(r.left, c.left), t = Math.max(r.top, c.top, vb.top), rr = Math.min(r.right, c.right), bb = Math.min(r.bottom, c.bottom, vb.bottom);
+            if (rr - l < 2 || bb - t < 2 || r.width < 2) return null;
+            return { tile: tile, css: "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;clip-path:inset(" + (t - r.top) + "px " + (r.right - rr) + "px " + (r.bottom - bb) + "px " + (l - r.left) + "px)" };
+        }
+        function draw(at) {
+            if (!at) { release(); return; }
+            ensure();
+            if (oi.getAttribute("src") !== at.tile.getAttribute("src")) oi.setAttribute("src", at.tile.getAttribute("src"));
+            ov.style.cssText = at.css;
+            if (!ov.matches(":popover-open")) { try { ov.showPopover(); } catch (e) {} }
+            if (shownFor !== at.tile) { if (shownFor) shownFor.style.visibility = ""; shownFor = at.tile; }
+            at.tile.style.visibility = "hidden";
+        }
         function tick() {
             raf = 0;
-            var tile = document.querySelector('.mdx-tile[aria-label="Google Meet"] .mdx-ico img'), strip = document.querySelector(".mdx-tiles");
-            if (!tile || !strip || !dark() || document.hidden || covered(tile.getBoundingClientRect())) { release(); }
-            else {
-                var r = tile.getBoundingClientRect(), c = strip.getBoundingClientRect(), vb = cv ? cv.getBoundingClientRect() : c;
-                var l = Math.max(r.left, c.left), t = Math.max(r.top, c.top, vb.top), rr = Math.min(r.right, c.right), bb = Math.min(r.bottom, c.bottom, vb.bottom);
-                if (rr - l < 2 || bb - t < 2 || r.width < 2) release();
-                else {
-                    ensure();
-                    if (oi.getAttribute("src") !== tile.getAttribute("src")) oi.setAttribute("src", tile.getAttribute("src"));
-                    ov.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;clip-path:inset(" + (t - r.top) + "px " + (r.right - rr) + "px " + (r.bottom - bb) + "px " + (l - r.left) + "px)";
-                    if (!ov.matches(":popover-open")) { try { ov.showPopover(); } catch (e) {} }
-                    if (shownFor !== tile) { if (shownFor) shownFor.style.visibility = ""; shownFor = tile; }
-                    tile.style.visibility = "hidden";
-                }
-            }
-            if (!document.hidden && dark()) raf = requestAnimationFrame(tick);
+            var at = box(), css = at ? at.css : "";
+            if (css !== drawn || (at && at.tile !== shownFor)) { drawn = css; still = 0; draw(at); } else still++;
+            if (still < SETTLE && !document.hidden && dark()) raf = requestAnimationFrame(tick);
         }
         function kick() { if (!raf) raf = requestAnimationFrame(tick); }
-        setInterval(kick, 800); document.addEventListener("visibilitychange", kick); window.addEventListener("resize", kick); kick();
+        function wake() { still = 0; kick(); }
+        ["scroll", "pointerdown", "pointerup", "click", "keydown", "focusin"].forEach(function (type) {
+            document.addEventListener(type, wake, { capture: true, passive: true });
+        });
+        // Only an animation of the tile, or of something holding it, moves it: the clock's hands animate every second.
+        function moving(e) {
+            var strip = document.querySelector(".mdx-tiles"), n = e.target;
+            if (strip && n && n.nodeType === 1 && (strip.contains(n) || n.contains(strip))) wake();
+        }
+        ["transitionstart", "transitionend", "animationstart", "animationend"].forEach(function (type) {
+            document.addEventListener(type, moving, { capture: true, passive: true });
+        });
+        new MutationObserver(wake).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+        // The timer is for a change that no event reports; it costs one check when nothing moved.
+        setInterval(kick, 800); document.addEventListener("visibilitychange", wake); window.addEventListener("resize", wake); kick();
     })();
 })();

@@ -352,7 +352,7 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.19 is `20,927,683` bytes with SHA-256 `9bb4f0b3777f6916035f28c432618faf38c1ea842b376f55e2099c59541f57c8`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.20 is `20,928,191` bytes with SHA-256 `5c45ee22e7b96ed0249b86c2236b3a5c042227c4f36a91799ab6c04eaf0caa48`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Releases after 2.0.11 tell you once when a newer one is out ([how](PRIVACY.md#new-version-check-on-by-default)); installing it is still up to you. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
@@ -434,7 +434,7 @@ tools/build-rust.sh
 - The uBlock and adblock-rust revisions and the hashes of the bundled filter files are recorded in `shields/filter-sources.json`; after changing one of them run `tools/record-filter-sources.py`.
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.19 release has **2,055** Debug tests, **2,055** Release tests and **14** Rust tests, all passing.
+- The 2.0.20 release has **2,058** Debug tests, **2,058** Release tests and **14** Rust tests, all passing.
 
 **Project layout**
 

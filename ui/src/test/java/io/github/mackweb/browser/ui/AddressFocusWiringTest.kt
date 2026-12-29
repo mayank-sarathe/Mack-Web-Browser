@@ -12,4 +12,12 @@ class AddressFocusWiringTest {
         assertTrue(focus.contains("val had = omnibox.hasFocus()"))
         assertTrue(focus.indexOf("requestFocus()") < focus.indexOf("if (had) selectAddress()"))
     }
+
+    /** The field's own text carries its watchers: cutting it for drawing would report typing on every draw. */
+    @Test fun theDrawnEllipsisIsCutFromPlainText() {
+        val omnibox = File("src/main/java/io/github/mackweb/browser/ui/Omnibox.kt").readText()
+        val cuts = Regex("TextUtils\\.ellipsize\\(([^,]+),").findAll(omnibox).map { it.groupValues[1] }.toList()
+        assertTrue(cuts.isNotEmpty())
+        assertTrue(cuts.all { it.endsWith(".toString()") })
+    }
 }

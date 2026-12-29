@@ -121,4 +121,17 @@ class StartProjectsTest {
         assertTrue(File(src + "MyState.kt").readText().contains("newtab.optBoolean(\"projects\", true)"))
         assertTrue(File(src + "BrowserComponent.kt").readText().contains("key == PrefKeys.START_PROJECTS"))
     }
+
+    /** The Meet icon copy in Dark used to check the page on every frame, for as long as the Start Page was open. */
+    @Test fun theMeetCopyStopsCheckingWhenNothingMoves() {
+        assertTrue(my.contains("if (still < SETTLE && !document.hidden && dark()) raf = requestAnimationFrame(tick);"))
+        assertFalse(my.contains("if (!document.hidden && dark()) raf = requestAnimationFrame(tick);"))
+    }
+
+    /** The hands are set every second: a glide as long as that keeps the screen redrawing for as long as the clock shows. */
+    @Test fun theClockHandsRestBetweenSeconds() {
+        val clock = File("src/main/assets/material-you/scripts/clock.js").readText()
+        assertTrue(clock.contains("style.transition = \"transform .2s ease-out\";"))
+        assertFalse(clock.contains("transform 1s"))
+    }
 }

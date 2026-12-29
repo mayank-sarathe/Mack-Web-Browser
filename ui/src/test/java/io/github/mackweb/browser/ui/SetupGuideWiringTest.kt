@@ -157,22 +157,23 @@ class SetupGuideWiringTest {
     @Test fun closingAsksNoQuestion() {
         assertFalse(view.contains("StyledDialog") || view.contains("AlertDialog"))
         assertTrue(view.contains("fun skipAll() = go(GuideNav.Move.SKIP_ALL)"))
-        assertTrue(view.contains("step.id == SetupGuide.WELCOME -> footer.addView(textButton(GuideText.WELCOME_SKIP, kit.ink, null, \"skipAll\") { skipAll() })"))
+        assertTrue(view.contains("step.id == SetupGuide.WELCOME -> footer.addView(textButton(t(GuideText.WELCOME_SKIP), kit.ink, null, \"skipAll\") { skipAll() })"))
     }
 
     // ---- TalkBack, touch targets, motion, direction ----
 
     @Test fun accessibilityOfTheGuide() {
         assertTrue(view.contains("isAccessibilityHeading = true; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE"))
-        assertTrue(view.contains("panel.accessibilityPaneTitle = progress?.let { GuideText.pane(it.first, it.second) } ?: GuideText.DIALOG"))
-        assertTrue(view.contains("c.stateDescription = \"\${if (on) GuideText.SELECTED else GuideText.NOT_SELECTED}, \${GuideText.position(i + 1, cells.size)}\""))
-        assertTrue(view.contains("c.contentDescription = listOfNotNull(\"\${setting.a11y}: \${o.label}\", o.sub).joinToString(\". \")"))
+        assertTrue(view.contains("panel.accessibilityPaneTitle = progress?.let { t(GuideText.pane(it.first, it.second)) } ?: t(GuideText.DIALOG)"))
+        assertTrue(view.contains("c.stateDescription = \"\${if (on) t(GuideText.SELECTED) else t(GuideText.NOT_SELECTED)}, \${t(GuideText.position(i + 1, cells.size))}\""))
+        assertTrue(view.contains("c.contentDescription = listOfNotNull(\"\${t(setting.a11y)}: \${t(o.label)}\", o.sub?.let(::t)).joinToString(\". \")"))
         assertTrue(view.contains("info.className = \"android.widget.RadioButton\"; info.isCheckable = true; info.isChecked = v.isSelected"))
         assertTrue(view.contains("title.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)"))
         assertTrue("the line that changes with a choice is announced", Regex("accessibilityLiveRegion = View\\.ACCESSIBILITY_LIVE_REGION_POLITE").findAll(view).count() >= 5)
-        assertTrue("the chart is one sentence", view.contains("isScreenReaderFocusable = true; contentDescription = \"\${b.a11y}. \${b.caption}\""))
-        assertTrue(view.contains("row.contentDescription = \"\${r.label}: \$cell\""))
-        assertTrue(view.contains("contentDescription = GuideText.summaryRowA11y(r.label, r.value, r.where)"))
+        assertTrue("the chart is one sentence", view.contains("isScreenReaderFocusable = true; contentDescription = \"\${t(b.a11y)}. \${t(b.caption)}\""))
+        assertTrue(view.contains("row.contentDescription = \"\${t(r.label)}: \${t(cell)}\""))
+        assertTrue(view.contains("contentDescription = context.getString(R.string.guide_summary_a11y, t(r.label), t(r.value), t(r.where))"))
+        assertEquals("%1\$s: %2\$s. Change it in %3\$s.", StringResources.en("guide_summary_a11y"))
     }
     @Test fun touchTargetsAre48DpAndNothingHasAFixedHeightThatLargeTextCouldOverflow() {
         assertEquals(3, Regex("minHeight = dp\\(48\\)|minimumHeight = dp\\(48\\)").findAll(view.substringAfter("private fun textButton").substringBefore("private val asButton")).count())
@@ -227,7 +228,7 @@ class SetupGuideWiringTest {
         assertTrue(view.contains("\"act:\${b.action.name}\") { act(b.action) }"))
         val settings = ui("SettingsPage.kt")
         assertEquals(1, Regex("host\\.requestBrowserRole").findAll(settings).count())
-        assertTrue(settings.contains("kit.smallButton(GuideText.DEFAULT_BUTTON) { host.requestBrowserRole { refresh() } }"))
+        assertTrue(settings.contains("kit.smallButton(context.said(GuideText.DEFAULT_BUTTON)) { host.requestBrowserRole { refresh() } }"))
         assertTrue("hidden where Android has no such role", settings.contains("host.browserRole().takeIf { it.first }?.let"))
         for (f in listOf(browser, ui("BrowserComponent.kt"), ui("MainMenu.kt"), ui("NewTabController.kt"), ui("WhatsNewCard.kt"))) assertFalse(f.contains("requestBrowserRole"))
     }
@@ -240,7 +241,7 @@ class SetupGuideWiringTest {
         assertTrue(panels.contains("env.toast(context.getString(R.string.file_unreadable))") && panels.contains("env.toast(context.getString(R.string.no_bookmarks_in_file))"))
         assertEquals(StringResources.en("file_unreadable"), GuideText.IMPORT_UNREADABLE); assertEquals(StringResources.en("no_bookmarks_in_file"), GuideText.IMPORT_EMPTY)
         assertTrue(overlay.contains("override fun importBookmarks(done: (BookmarkImporter.Result) -> Unit) = importer.pick {"))
-        assertTrue(view.contains("is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total, r.noRoom)"))
+        assertTrue(view.contains("is BookmarkImporter.Result.Done -> context.importDone(r.added, r.total, r.noRoom)"))
         assertTrue("a closed picker leaves the row as it was", view.contains("BookmarkImporter.Result.Cancelled -> importResult"))
     }
 
@@ -249,18 +250,18 @@ class SetupGuideWiringTest {
     @Test fun helpInTheMenuAndOnThePhoneSheet() {
         val menu = ui("MainMenu.kt")
         val help = menu.substringAfter("fun showHelp() {").substringBefore("\n    }")
-        assertTrue(help.contains("entry(\"play\", GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB) { overlays.openGuide() }"))
+        assertTrue(help.contains("entry(\"play\", context.said(GuideText.HELP_GUIDE), context.said(GuideText.HELP_GUIDE_SUB)) { overlays.openGuide() }"))
         assertTrue(help.contains("{ showShortcuts() }")); assertTrue(help.contains("{ overlays.showWhatsNew() }"))
         assertTrue(menu.contains("m.pinned(\"help\", context.getString(R.string.help_shortcuts)) { showHelp() }")); assertEquals("Help & shortcuts", StringResources.en("help_shortcuts")); assertTrue(menu.contains("fun showShortcuts() {"))
         val sheet = ui("MobileMenuSheet.kt")
-        assertTrue(sheet.contains("var openHelp: (() -> Unit)? = null")); assertTrue(sheet.contains("wideRow(d, \"help\", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help)")); assertTrue(sheet.contains("setOnClickListener { d.dismiss(); action() }")); assertTrue(sheet.contains("minimumHeight = dp(48)"))
+        assertTrue(sheet.contains("var openHelp: (() -> Unit)? = null")); assertTrue(sheet.contains("wideRow(d, \"help\", context.said(io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW), help)")); assertTrue(sheet.contains("setOnClickListener { d.dismiss(); action() }")); assertTrue(sheet.contains("minimumHeight = dp(48)"))
         assertTrue(browser.contains("mobileMenu.openHelp = { menu.showHelp() }"))
         assertEquals("Setup guide", GuideText.HELP_GUIDE)
     }
     @Test fun settingsAboutStartsWithTheSetupGuideAndTheSearchFindsIt() {
         val about = ui("SettingsPage.kt").substringAfter("Section.ABOUT -> listOfNotNull(").substringBefore("Entry(\"version\")")
         assertTrue(about.trimStart().startsWith("Entry(\"setup guide tour welcome"))
-        assertTrue(about.contains("GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB, chevron()) { host.openSetupGuide() }"))
+        assertTrue(about.contains("context.said(GuideText.HELP_GUIDE), context.said(GuideText.HELP_GUIDE_SUB), chevron()) { host.openSetupGuide() }"))
         assertTrue(overlay.contains("override fun openSetupGuide() = openGuide()"))
         assertTrue(overlay.contains("fun openGuide() { whatsNew.dismiss(); shell.hideTransients(); taskManager.close(); guide.open(welcome = false) }"))
     }
@@ -292,8 +293,8 @@ class SetupGuideWiringTest {
         assertTrue("any dismissal marks the version seen", overlay.contains("onDismissed = { prefs.edit { putInt(PrefKeys.WHATS_NEW_SEEN, versionCode()) }; pushStartPages() }"))
         assertTrue(overlay.contains("onShowMe = { openGuide() }"))
         val card = ui("WhatsNewCard.kt")
-        assertTrue(card.contains("button(GuideText.NEW_LATER, false) { dismiss() }")); assertTrue(card.contains("button(GuideText.NEW_SHOW, true) { dismiss(); onShowMe() }"))
-        assertTrue(card.contains("contentDescription = GuideText.NEW_CLOSE")); assertTrue(card.contains("LinearLayout.LayoutParams(dp(48), dp(48))"))
+        assertTrue(card.contains("button(context.said(GuideText.NEW_LATER), false) { dismiss() }")); assertTrue(card.contains("button(context.said(GuideText.NEW_SHOW), true) { dismiss(); onShowMe() }"))
+        assertTrue(card.contains("contentDescription = context.said(GuideText.NEW_CLOSE)")); assertTrue(card.contains("LinearLayout.LayoutParams(dp(48), dp(48))"))
         assertTrue(browser.contains("if (tab.url == UrlPolicy.BLANK) post { overlays.offerWhatsNew() }"))
     }
     @Test fun showMeTheShieldMarksTheRealButtonOrFallsBackToThePicture() {

@@ -124,10 +124,10 @@ class MainMenu(
         var dialog: android.app.Dialog? = null
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun entry(icon: String, title: String, sub: String, action: () -> Unit) = col.addView(kit.row(kit.icon(icon, kit.accent), title, sub, kit.icon("chevron", kit.faint, 18)) { dialog?.dismiss(); action() })
-        entry("play", GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB) { overlays.openGuide() }
-        entry("key", GuideText.HELP_SHORTCUTS, GuideText.HELP_SHORTCUTS_SUB) { showShortcuts() }
-        entry("star", GuideText.HELP_NEW, GuideText.HELP_NEW_SUB) { overlays.showWhatsNew() }
-        dialog = StyledDialog.choices(context, kit, GuideText.HELP_TITLE, content = col, buttons = listOf(StyledDialog.Btn(context.getString(R.string.close))))
+        entry("play", context.said(GuideText.HELP_GUIDE), context.said(GuideText.HELP_GUIDE_SUB)) { overlays.openGuide() }
+        entry("key", context.said(GuideText.HELP_SHORTCUTS), context.said(GuideText.HELP_SHORTCUTS_SUB)) { showShortcuts() }
+        entry("star", context.said(GuideText.HELP_NEW), context.said(GuideText.HELP_NEW_SUB)) { overlays.showWhatsNew() }
+        dialog = StyledDialog.choices(context, kit, context.said(GuideText.HELP_TITLE), content = col, buttons = listOf(StyledDialog.Btn(context.getString(R.string.close))))
     }
 
     fun showShortcuts() {

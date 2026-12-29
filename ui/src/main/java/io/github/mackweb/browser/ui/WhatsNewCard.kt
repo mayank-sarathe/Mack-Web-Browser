@@ -35,17 +35,17 @@ class WhatsNewCard(private val context: Context, private var kit: Kit, private v
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; setPaddingRelative(dp(18), dp(10), dp(10), dp(12)); elevation = dp(10).toFloat()
             background = kit.shape(kit.surfacePopover, dp(20), kit.line); isClickable = true // a tap on the card is not a tap on the page under it
-            accessibilityPaneTitle = GuideText.NEW_TITLE
+            accessibilityPaneTitle = context.said(GuideText.NEW_TITLE)
         }
         val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        head.addView(kit.text(GuideText.NEW_TITLE, 17f, kit.ink, true).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(kit.text(context.said(GuideText.NEW_TITLE), 17f, kit.ink, true).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(FrameLayout(context).apply {
-            contentDescription = GuideText.NEW_CLOSE; isClickable = true; isFocusable = true; background = kit.ripple(null, dp(24))
+            contentDescription = context.said(GuideText.NEW_CLOSE); isClickable = true; isFocusable = true; background = kit.ripple(null, dp(24))
             addView(kit.icon("close", kit.mute, 20), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)); setOnClickListener { dismiss() }
         }, LinearLayout.LayoutParams(dp(48), dp(48)))
         card.addView(head)
-        if (items.isEmpty()) card.addView(kit.text(GuideText.NEW_NONE, 14f, kit.mute).apply { setPaddingRelative(0, 0, dp(8), dp(4)) })
-        items.forEach { line ->
+        if (items.isEmpty()) card.addView(kit.text(context.said(GuideText.NEW_NONE), 14f, kit.mute).apply { setPaddingRelative(0, 0, dp(8), dp(4)) })
+        items.map(context::said).forEach { line ->
             card.addView(LinearLayout(context).apply {
                 setPaddingRelative(0, dp(4), dp(8), dp(4)); isScreenReaderFocusable = true; contentDescription = line
                 addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accent) } }, LinearLayout.LayoutParams(dp(6), dp(6)).apply { topMargin = dp(7); marginEnd = dp(10) })
@@ -58,10 +58,10 @@ class WhatsNewCard(private val context: Context, private var kit: Kit, private v
             background = kit.ripple(if (primary) kit.shape(kit.accent, dp(14)) else kit.shape(Color.TRANSPARENT, dp(14), kit.line), dp(14)); setOnClickListener { onClick() }
         }
         if (offerGuide) {
-            buttons.addView(button(GuideText.NEW_LATER, false) { dismiss() })
-            val go = button(GuideText.NEW_SHOW, true) { dismiss(); onShowMe() }
+            buttons.addView(button(context.said(GuideText.NEW_LATER), false) { dismiss() })
+            val go = button(context.said(GuideText.NEW_SHOW), true) { dismiss(); onShowMe() }
             buttons.addView(go); buttons.endChild = go
-        } else { val ok = button(GuideText.NEW_CLOSE, false) { dismiss() }; buttons.addView(ok); buttons.endChild = ok }
+        } else { val ok = button(context.said(GuideText.NEW_CLOSE), false) { dismiss() }; buttons.addView(ok); buttons.endChild = ok }
         card.addView(buttons)
         root.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         if (android.animation.ValueAnimator.areAnimatorsEnabled()) { card.alpha = 0f; card.translationY = dp(12).toFloat(); card.animate().alpha(1f).translationY(0f).setDuration(220).start() }

@@ -182,7 +182,7 @@ class BookmarksPanel(private val env: PanelEnv) : SidebarPanel {
                 BookmarkImporter.Result.Cancelled -> Unit
                 BookmarkImporter.Result.Unreadable -> env.toast(context.getString(R.string.file_unreadable))
                 BookmarkImporter.Result.Empty -> env.toast(context.getString(R.string.no_bookmarks_in_file))
-                is BookmarkImporter.Result.Done -> { env.toast(io.github.mackweb.browser.engine.GuideText.importDone(r.added, r.total, r.noRoom)); env.sidebar().render(); env.refreshToolbar() }
+                is BookmarkImporter.Result.Done -> { env.toast(env.context.importDone(r.added, r.total, r.noRoom)); env.sidebar().render(); env.refreshToolbar() }
             }
         }
     }

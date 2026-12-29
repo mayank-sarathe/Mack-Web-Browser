@@ -24,7 +24,7 @@ class UsageDetails(private val context: Context, private val kit: () -> Kit, pri
     fun show() {
         val k = kit()
         val text = k.text(describe(), 13f, k.ink).apply { setTextIsSelectable(true); setLineSpacing(0f, 1.15f) }
-        dialog = StyledDialog.choices(context, k, SEE, content = text, buttons = listOf(StyledDialog.Btn(context.getString(R.string.close))))
+        dialog = StyledDialog.choices(context, k, context.said(SEE), content = text, buttons = listOf(StyledDialog.Btn(context.getString(R.string.close))))
     }
 
     private fun describe(): String {

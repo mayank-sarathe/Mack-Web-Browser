@@ -536,7 +536,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("anonymous usage counts analytics telemetry statistics privacy") {
                 kit.toggleRow(context.getString(R.string.usage_counts), context.getString(R.string.usage_counts_note), host.usageCounts, { host.usageCounts = it }, kit.icon("trackers", kit.mute))
             },
-            Entry("see exactly what is sent usage counts") { kit.row(kit.icon("info", kit.mute), UsageDetails.SEE, context.getString(R.string.usage_details_note), chevron()) { host.showUsageCounts() } },
+            Entry("see exactly what is sent usage counts") { kit.row(kit.icon("info", kit.mute), context.said(UsageDetails.SEE), context.getString(R.string.usage_details_note), chevron()) { host.showUsageCounts() } },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), context.getString(R.string.gpc), context.getString(R.string.gpc_note)) },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), context.getString(R.string.upgrade_https), context.getString(R.string.upgrade_https_note)) },
             Entry("translate translation language models bergamot mozilla") { kit.row(kit.icon("translate", kit.mute), context.getString(R.string.translate_pages), context.getString(R.string.translate_pages_note), chevron()) { host.openTranslateSettings() } },
@@ -638,11 +638,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("reset site permissions camera microphone location popups") { kit.row(kit.icon("lock", kit.mute), context.getString(R.string.reset_permissions), context.getString(R.string.reset_permissions_note), kit.smallButton(context.getString(R.string.reset), danger = true) { host.resetSitePermissions(); refresh() }) },
         )
         Section.ABOUT -> listOfNotNull(
-            Entry("setup guide tour welcome first run onboarding get started") { kit.row(kit.icon("play", kit.accent), GuideText.HELP_GUIDE, GuideText.HELP_GUIDE_SUB, chevron()) { host.openSetupGuide() } },
+            Entry("setup guide tour welcome first run onboarding get started") { kit.row(kit.icon("play", kit.accent), context.said(GuideText.HELP_GUIDE), context.said(GuideText.HELP_GUIDE_SUB), chevron()) { host.openSetupGuide() } },
             // Only where Android has the role. The button is the one place that asks; it is gone once Mack holds the role.
             host.browserRole().takeIf { it.first }?.let { (_, held) -> Entry("default browser open links role") {
-                kit.row(kit.icon("external", kit.mute), GuideText.SETTINGS_DEFAULT, if (held) GuideText.SETTINGS_DEFAULT_YES else GuideText.SETTINGS_DEFAULT_NO,
-                    if (held) null else kit.smallButton(GuideText.DEFAULT_BUTTON) { host.requestBrowserRole { refresh() } })
+                kit.row(kit.icon("external", kit.mute), context.said(GuideText.SETTINGS_DEFAULT), if (held) context.said(GuideText.SETTINGS_DEFAULT_YES) else context.said(GuideText.SETTINGS_DEFAULT_NO),
+                    if (held) null else kit.smallButton(context.said(GuideText.DEFAULT_BUTTON)) { host.requestBrowserRole { refresh() } })
             } },
             Entry("version") { kit.row(kit.icon("info", kit.accent), context.getString(R.string.mack_web_browser), context.getString(R.string.version_license, host.appVersion())) },
             Entry("check for new versions update notification release") { kit.toggleRow(context.getString(R.string.check_new_versions), context.getString(R.string.check_new_versions_note), host.updateCheck, { host.updateCheck = it }, kit.icon("reset", kit.mute)) },

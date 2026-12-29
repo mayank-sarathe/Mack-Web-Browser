@@ -15,7 +15,8 @@ import io.github.mackweb.browser.engine.UploadFlow
  * up here as it is shown. One that is not listed is shown as it came.
  */
 internal fun Context.said(english: String): String {
-    SAID[english]?.let { return getString(it) }
+    (SAID[english] ?: GUIDE_WORDS[english])?.let { return getString(it) }
+    guideSentence(english)?.let { return it }
     for ((pattern, id) in SAID_PATTERNS) pattern.matchEntire(english)?.let { return getString(id, it.groupValues[1]) }
     SAID_ENTRIES.matchEntire(english)?.let { m -> return m.groupValues[1].toInt().let { resources.getQuantityString(R.plurals.crashes_many, it, it) } }
     if (english.endsWith(MEMORY_NOTE)) return getString(R.string.memory_not_crashes, said(english.removeSuffix(MEMORY_NOTE)))

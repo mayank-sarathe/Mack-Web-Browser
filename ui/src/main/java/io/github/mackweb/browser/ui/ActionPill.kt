@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import android.view.ViewGroup
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -22,11 +23,11 @@ class ActionPill(private val context: Context, private val theme: ChromeTheme, p
         dismiss()
         val row = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; background = kit.popover(); elevation = kit.dp(8).toFloat()
-            setPadding(kit.dp(16), kit.dp(6), kit.dp(8), kit.dp(6))
+            setPaddingRelative(kit.dp(16), kit.dp(6), kit.dp(8), kit.dp(6))
         }
-        row.addView(kit.text(text, 14f, kit.ink, false, 1).apply { setPadding(0, 0, kit.dp(14), 0) })
+        row.addView(kit.text(text, 14f, kit.ink, false, 1).apply { setPaddingRelative(0, 0, kit.dp(14), 0) })
         actions.forEach { (label, run) ->
-            row.addView(kit.smallButton(label, primary = true) { dismiss(); run() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginStart = kit.dp(4) })
+            row.addView(kit.smallButton(label, primary = true) { dismiss(); run() }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(4) })
         }
         val p = PopupWindow(row, LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, false).apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); isOutsideTouchable = false; isTouchable = true; elevation = kit.dp(8).toFloat()

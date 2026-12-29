@@ -66,7 +66,7 @@ class DownloadPrompt(
         head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(head)
         // File name: outlined, accent ring while focused.
-        box.addView(kit.text("File name", 12f, kit.mute, true).apply { setPadding(kit.dp(2), kit.dp(18), 0, kit.dp(6)) })
+        box.addView(kit.text("File name", 12f, kit.mute, true).apply { setPaddingRelative(kit.dp(2), kit.dp(18), 0, kit.dp(6)) })
         val edit = EditText(context).apply {
             setText(name); setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             setTextColor(kit.ink); textSize = 16f; contentDescription = "File name"
@@ -75,7 +75,7 @@ class DownloadPrompt(
             val dot = name.lastIndexOf('.'); setSelection(0, if (dot > 0) dot else name.length)
         }
         box.addView(edit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        val warn = kit.text("", 12.5f, kit.warn).apply { setPadding(kit.dp(2), kit.dp(6), 0, 0); visibility = android.view.View.GONE }
+        val warn = kit.text("", 12.5f, kit.warn).apply { setPaddingRelative(kit.dp(2), kit.dp(6), 0, 0); visibility = android.view.View.GONE }
         box.addView(warn)
         fun checkName() {
             val n = edit.text.toString()
@@ -93,11 +93,11 @@ class DownloadPrompt(
         })
         checkName()
         // Save folder: tapping it opens Android's folder picker directly.
-        box.addView(kit.text("Save to", 12f, kit.mute, true).apply { setPadding(kit.dp(2), kit.dp(16), 0, kit.dp(6)) })
+        box.addView(kit.text("Save to", 12f, kit.mute, true).apply { setPaddingRelative(kit.dp(2), kit.dp(16), 0, kit.dp(6)) })
         val folderValue = kit.text(label(target), 15f, kit.ink, false, 1).apply { ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }
         val folderRow = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; contentDescription = "Save folder"
-            background = kit.ripple(kit.shape(Color.TRANSPARENT, kit.radius, kit.line), kit.radius); setPadding(kit.dp(14), kit.dp(11), kit.dp(10), kit.dp(11))
+            background = kit.ripple(kit.shape(Color.TRANSPARENT, kit.radius, kit.line), kit.radius); setPaddingRelative(kit.dp(14), kit.dp(11), kit.dp(10), kit.dp(11))
         }
         folderRow.addView(kit.icon("folder", kit.mute, 20), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)).apply { marginEnd = kit.dp(12) })
         folderRow.addView(folderValue, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -118,8 +118,8 @@ class DownloadPrompt(
         if (narrow) box.addView(dont, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(8); marginStart = -kit.dp(2) })
         else footer.addView(dont, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (narrow) footer.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-        footer.addView(cancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(38)))
-        footer.addView(ok, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(38)).apply { marginStart = kit.dp(10) })
+        footer.addView(cancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        footer.addView(ok, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(10) })
         box.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(16) })
         folderRow.setOnClickListener { pickTree { t -> target = t; folderValue.text = label(t) } }
         box.isFocusableInTouchMode = true; box.requestFocus()   // the name field is not focused on open, so the keyboard stays down until it is tapped

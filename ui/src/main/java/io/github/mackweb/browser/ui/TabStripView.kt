@@ -21,6 +21,7 @@ class TabStripView(
     private val strip = object : LinearLayout(context) {
         override fun dispatchDraw(c: Canvas) {
             super.dispatchDraw(c)
+            drawGroupLines(c)
             val n = childCount
             if (n < 3) return
             val kinds = (0 until n).map { i -> val v = getChildAt(i); when { v.tag is io.github.mackweb.browser.engine.EngineTab -> TabDividers.Kind.TAB; v.tag == HEADER_TAG -> TabDividers.Kind.GROUP_HEADER; else -> TabDividers.Kind.OTHER } }
@@ -32,8 +33,8 @@ class TabStripView(
             for (i in 0 until n - 1) {
                 if (!TabDividers.shouldShowDividerAfter(i, kinds, active, hot)) continue
                 val a = getChildAt(i); val b = getChildAt(i + 1)
-                val x = (a.right + b.left) / 2 - w / 2
-                val cy = (a.top + a.bottom) / 2
+                val x = (if (a.left < b.left) a.right + b.left else b.right + a.left) / 2 - w / 2 // right to left, the next tab is on the left
+                val cy = (a.top + a.paddingTop + a.bottom - a.paddingBottom) / 2 // the middle of the drawn tab, not of its touch area
                 c.drawRect(x.toFloat(), (cy - h / 2).toFloat(), (x + w).toFloat(), (cy + h / 2).toFloat(), divider)
             }
         }
@@ -54,14 +55,14 @@ class TabStripView(
     /** A zero-size view under the pointer, so the menu opens where the strip was pressed and not at its far end. */
     private val menuAnchor = View(context)
     private fun layoutAnchor(x: Float): View { menuAnchor.translationX = x.coerceIn(0f, (anchorHost.width - 1).coerceAtLeast(0).toFloat()); return menuAnchor }
-    private val anchorHost = FrameLayout(context).apply { addView(menuAnchor, FrameLayout.LayoutParams(1, 1, Gravity.BOTTOM or Gravity.START)) }
+    private val anchorHost = FrameLayout(context).apply { addView(menuAnchor, FrameLayout.LayoutParams(1, 1, Gravity.BOTTOM or Gravity.LEFT)) }
     /** The Support heart stays put at the start; only the tabs scroll beside it. */
     private val heartHost = FrameLayout(context)
     /** The group switcher, fixed beside the heart. */
     private val groupHost = FrameLayout(context)
     val scroll = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
-        addView(heartHost, LayoutParams(dp(44), LayoutParams.MATCH_PARENT))
+        addView(heartHost, LayoutParams(dp(48), LayoutParams.MATCH_PARENT))
         addView(groupHost, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         addView(anchorHost.apply { addView(tabsScroll, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
     }
@@ -83,6 +84,25 @@ class TabStripView(
     private fun dp(v: Int) = context.dpPx(v)
 
     fun clear() { drag.cancel(); strip.removeAllViews(); shown = emptyList(); views = emptyList(); sig = null }
+
+    private val groupLine = Paint()
+    /** A group's colour runs from its name to its last tab, through the gaps between them. Not while a tab is being dragged. */
+    private fun drawGroupLines(c: Canvas) {
+        if (drag.active) return
+        var i = 0
+        while (i < shown.size) {
+            val head = shown[i] as? TabPanelList.Entry.Group
+            var end = i + 1
+            if (head != null) while ((shown.getOrNull(end) as? TabPanelList.Entry.Tab)?.groupId == head.groupId) end++
+            val group = model.groups.get(head?.groupId)
+            if (group != null && end > i + 1 && end <= views.size) {
+                val run = views.subList(i, end)
+                groupLine.color = model.groups.color(group)
+                c.drawRect(run.minOf { it.left }.toFloat(), (run[1].bottom - dp(3)).toFloat(), run.maxOf { it.right }.toFloat(), run[1].bottom.toFloat(), groupLine)
+            }
+            i = end
+        }
+    }
 
     // ---- drag to reorder ----
     private var shown: List<TabPanelList.Entry> = emptyList()
@@ -127,14 +147,14 @@ class TabStripView(
         if (drag.active) { pending = true; return }
         val vis = model.visible()
         val pinnedCount = vis.count { model.isPinned(it) }
-        val pinnedW = dp(44)
+        val pinnedW = dp(48)
         // The switcher's pill is made again only when what it says or the look changed; its width comes off the tabs' room.
         val groupSig = listOf(chips.switcher.signature(), lookGen)
         val groupChip = groupHost.getChildAt(0)?.takeIf { groupSig == groupChipSig }
             ?: chips.switcher.chip().also { it.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED) }
         groupChipSig = groupSig
-        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(40) - dp(44) - groupChip.measuredWidth - dp(6) - pinnedCount * pinnedW
-        val tabW = (avail / (vis.size - pinnedCount).coerceAtLeast(1)).coerceIn(dp(80), dp(220)) // never narrower than a label chip plus its close target
+        val avail = (scroll.width.takeIf { it > 0 } ?: fallbackWidth) - dp(48) - dp(48) - groupChip.measuredWidth - dp(6) - pinnedCount * pinnedW
+        val tabW = (avail / (vis.size - pinnedCount).coerceAtLeast(1)).coerceIn(dp(96), dp(220)) // never narrower than a label chip plus its close target
         val items = chips.arrangeTabs(vis)
         val now = listOf(tabW, lookGen, strip.layoutDirection, model.current?.id, model.split?.id, groupSig) + items.map { it.tabId?.let { id -> model.byId(id) }?.let { t ->
             listOf(t.id, chips.tabLabel(t), System.identityHashCode(t.favicon), t.url == io.github.mackweb.browser.engine.UrlPolicy.BLANK, t.isAudible, t.isMuted, t.isPrivate, model.isPinned(t), model.workspaces[t.id], it.groupId, model.groups.get(it.groupId)?.color)
@@ -143,7 +163,7 @@ class TabStripView(
         sig = now
         strip.removeAllViews()
         heartHost.removeAllViews()
-        heartHost.addView(chips.supportHeart(34), FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(4) })
+        heartHost.addView(chips.supportHeart(48), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER_VERTICAL or Gravity.START))
         if (groupHost.getChildAt(0) !== groupChip) groupHost.removeAllViews()
         if (groupChip.parent == null) groupHost.addView(groupChip, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(6) })
         val headers = HashMap<Int, View>()
@@ -151,7 +171,7 @@ class TabStripView(
         for (it in items) {
             val t = it.tabId?.let { id -> model.byId(id) }
             val v = if (t == null) chips.groupHeader(it).also { h -> h.tag = HEADER_TAG; it.groupId?.let { gid -> headers[gid] = h } }
-                else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id) }
+                else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id); model.groups.get(it.groupId)?.let { g -> androidx.core.view.ViewCompat.setStateDescription(c, "In group ${g.name}") } }
             strip.addView(v)
             entries += when {
                 t == null -> TabPanelList.Entry.Group(it.groupId ?: -1, it.count, it.groupId?.let(chips::isCollapsed) == true)
@@ -161,15 +181,16 @@ class TabStripView(
             made += v
         }
         shown = entries; views = made
-        strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, "New tab") { actions.open(null) }, LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.CENTER_VERTICAL })
+        strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, "New tab") { actions.open(null) }, LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.CENTER_VERTICAL })
         // The tab in use is brought into view when it changed or a tab came or went; not on every refresh, so scrolling the strip by hand is never fought.
         val cur = model.current
         if (cur != null && (cur.id != lastCurrent || vis.size != lastCount)) {
             tabsScroll.post {
                 val tabView = (0 until strip.childCount).map { strip.getChildAt(it) }.firstOrNull { v -> v.tag === cur } ?: return@post
                 // A tab in a group: bring the group's name pill into view with it (a new group would otherwise sit hidden off the left edge), as long as both fit.
-                val header = model.groups.groupOf(cur.id)?.let { headers[it] }?.takeIf { h -> tabView.right - h.left <= tabsScroll.width - dp(8) }
-                tabsScroll.smoothScrollTo(maxOf(0, (header ?: tabView).left - dp(40)), 0)
+                val header = model.groups.groupOf(cur.id)?.let { headers[it] }?.takeIf { h -> maxOf(h.right, tabView.right) - minOf(h.left, tabView.left) <= tabsScroll.width - dp(8) }
+                val first = header ?: tabView // right to left, "first" is on the right
+                tabsScroll.smoothScrollTo(maxOf(0, if (strip.layoutDirection == View.LAYOUT_DIRECTION_RTL) first.right + dp(40) - tabsScroll.width else first.left - dp(40)), 0)
             }
         }
         lastCurrent = cur?.id; lastCount = vis.size

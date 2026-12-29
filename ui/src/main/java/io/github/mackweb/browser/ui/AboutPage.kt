@@ -76,9 +76,9 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
     private fun build() {
         root.removeAllViews(); root.setBackgroundColor(kit.surfaceCanvas)
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(8), dp(16), dp(8)); setBackgroundColor(kit.surfaceChrome) }
-        bar.addView(kit.icon("close", kit.mute, 18).apply { setPadding(dp(9), dp(9), dp(9), dp(9)); background = kit.ripple(null, dp(20)); contentDescription = "Close About and Support"; setOnClickListener { close() } }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        bar.addView(kit.text("About & Support", 20f, kit.ink, true).apply { setPadding(dp(8), 0, 0, 0) })
+        val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(8), dp(8), dp(16), dp(8)); setBackgroundColor(kit.surfaceChrome) }
+        bar.addView(kit.icon("close", kit.mute, 18).apply { setPadding(dp(15), dp(15), dp(15), dp(15)); background = kit.ripple(null, dp(20)); contentDescription = "Close About and Support"; setOnClickListener { close() }; announceAs() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        bar.addView(kit.text("About & Support", 20f, kit.ink, true).apply { setPaddingRelative(dp(8), 0, 0, 0); isAccessibilityHeading = true })
         col.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         col.addView(kit.hairline())
         var tabsLp: FrameLayout.LayoutParams? = null
@@ -113,7 +113,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
 
     // ---- building blocks ----
 
-    private fun label(t: String) = kit.text(t.uppercase(), 11f, kit.faint, true).apply { letterSpacing = .08f; setPadding(dp(6), dp(18), dp(4), dp(8)) }
+    private fun label(t: String) = kit.text(t.uppercase(), 11f, kit.faint, true).apply { letterSpacing = .08f; setPaddingRelative(dp(6), dp(18), dp(4), dp(8)); isAccessibilityHeading = true }
 
     private fun group(vararg rows: View?): LinearLayout {
         val card = kit.card()
@@ -193,14 +193,14 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         // Full width on a phone; capped on a tablet, where a full-width drawing pushed the text below the fold.
         }, LinearLayout.LayoutParams(if (narrow) ViewGroup.LayoutParams.MATCH_PARENT else dp(340), ViewGroup.LayoutParams.WRAP_CONTENT))
         else card.addView(kit.text(p.name.take(1).uppercase(), 30f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = kit.shape(tint, dp(16)) }, LinearLayout.LayoutParams(dp(64), dp(64)))
-        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(14), 0, 0) }
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(2), dp(14), 0, 0) }
         head.addView(kit.text(p.name, 22f, kit.ink, true))
         if (p.tag.isNotEmpty()) head.addView(kit.text(p.tag.uppercase(), 10.5f, tint, true).apply { letterSpacing = .06f; setPadding(dp(8), dp(3), dp(8), dp(3)); background = kit.shape((tint and 0x00FFFFFF) or 0x26000000, dp(20)) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) })
         card.addView(head)
-        card.addView(kit.text(p.headline, 15f, kit.ink, true).apply { setPadding(dp(2), dp(6), 0, 0) })
-        if (p.body.isNotEmpty()) card.addView(kit.text(p.body, 13.5f, kit.mute).apply { setPadding(dp(2), dp(6), 0, dp(4)) })
-        p.points.forEach { pt -> card.addView(kit.text("•  $pt", 13.5f, kit.ink).apply { setPadding(dp(2), dp(6), 0, 0) }) }
+        card.addView(kit.text(p.headline, 15f, kit.ink, true).apply { setPaddingRelative(dp(2), dp(6), 0, 0) })
+        if (p.body.isNotEmpty()) card.addView(kit.text(p.body, 13.5f, kit.mute).apply { setPaddingRelative(dp(2), dp(6), 0, dp(4)) })
+        p.points.forEach { pt -> card.addView(kit.text("•  $pt", 13.5f, kit.ink).apply { setPaddingRelative(dp(2), dp(6), 0, 0) }) }
         p.note?.let { card.addView(kit.text(it, 12.5f, kit.ink).apply { setPadding(dp(10), dp(8), dp(10), dp(8)); background = kit.shape((kit.heart and 0x00FFFFFF) or 0x1F000000, dp(10)) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         card.addView(View(context), LinearLayout.LayoutParams(1, dp(8)))
@@ -213,8 +213,8 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
 
     private fun projects(c: LinearLayout) {
         val list = host.projects()
-        c.addView(kit.text("More from Dynamic Mack", 22f, kit.ink, true).apply { setPadding(dp(2), dp(14), 0, 0) })
-        c.addView(kit.text("Mack Web Browser is one of several projects by the same developer, Mayank Sarathe. These are his own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists; nothing else is loaded until you open a link.", 13.5f, kit.mute).apply { setPadding(dp(2), dp(6), 0, 0) })
+        c.addView(kit.text("More from Dynamic Mack", 22f, kit.ink, true).apply { setPaddingRelative(dp(2), dp(14), 0, 0) })
+        c.addView(kit.text("Mack Web Browser is one of several projects by the same developer, Mayank Sarathe. These are his own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists; nothing else is loaded until you open a link.", 13.5f, kit.mute).apply { setPaddingRelative(dp(2), dp(6), 0, 0) })
         list.forEach { project(c, it) }
         c.addView(label("The developer"))
         c.addView(group(
@@ -271,7 +271,8 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             addTextChangedListener(watch { message = it })
         }
-        form.addView(kit.text("Message", 12f, kit.mute, true).apply { setPadding(dp(2), 0, 0, dp(4)) })
+        msg.id = View.generateViewId()
+        form.addView(kit.text("Message", 12f, kit.mute, true).apply { setPaddingRelative(dp(2), 0, 0, dp(4)); labelFor = msg.id })
         form.addView(msg, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         form.addView(kit.toggleRow("Include device and app version", null, includeInfo, { includeInfo = it }))
         c.addView(form)

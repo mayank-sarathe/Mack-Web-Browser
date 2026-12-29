@@ -1,5 +1,7 @@
 package io.github.mackweb.browser.ui
 
+import android.graphics.drawable.InsetDrawable
+import io.github.mackweb.browser.engine.Contrast
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -60,6 +62,15 @@ interface TabActions {
     /** Null takes the tab out of its group. */
     fun moveToGroup(tab: EngineTab, id: Int?)
     fun deleteGroup(id: Int, closeTabs: Boolean)
+    /** Collapses or expands a group. */
+    fun toggleGroup(id: Int)
+    /** Opens a saved group, or goes to it when it is open. */
+    fun openGroup(id: Int)
+    /** Closes a group's tabs and keeps the group and their pages. */
+    fun closeGroup(id: Int)
+    fun newTabInGroup(id: Int)
+    /** Moves a whole group: -1 towards the start. */
+    fun moveGroup(id: Int, step: Int)
     /** A group was renamed or recoloured: saved with the session. */
     fun groupsChanged()
     fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean
@@ -128,6 +139,9 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         (if (tab.isPrivate) "\uD83D\uDD76 " else "") + (if (tab.isSleeping) "\uD83D\uDCA4 " else "") +
             tabTitle(tab)
 
+    /** [tabLabel] for a screen reader: the two marks in words. */
+    fun spokenLabel(tab: EngineTab): String = (if (tab.isPrivate) "Private tab: " else "") + (if (tab.isSleeping) "Sleeping: " else "") + tabTitle(tab)
+
     /** The title alone, without the emoji marks of [tabLabel]: the side panel shows private and sleeping as icons. */
     fun tabTitle(tab: EngineTab): String = if (hidden(tab)) io.github.mackweb.browser.engine.PrivateLock.HIDDEN_TITLE else tab.title.ifBlank { if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url }
 
@@ -141,6 +155,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
         val label = TextView(context).apply {
             text = tabLabel(tab)
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f
+            contentDescription = spokenLabel(tab)
             setTextColor(if (tab.isPrivate && !selected) style.privateTabText else if (selected) style.tabText else style.tabTextDim)
         }
         val dot = View(context).apply {
@@ -148,33 +163,38 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             isVisible = tabGroup[tab.id] != null
         }
         val close = ImageButton(context).apply {
-            setImageResource(R.drawable.ic_close); background = null; imageTintList = ColorStateList.valueOf(kit.mute); contentDescription = "Close tab"
-            setPadding(dp(6), dp(6), dp(6), dp(6)); scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageResource(R.drawable.ic_close); background = null; imageTintList = ColorStateList.valueOf(kit.mute); contentDescription = "Close tab: ${tabTitle(tab)}"
+            setPadding(dp(12), dp(16), dp(12), dp(16)); scaleType = ImageView.ScaleType.FIT_CENTER
             setOnClickListener { closeTab(tab) }
         }
         val pinned = model.isPinned(tab)
         val audio: View? = if (tab.isMuted || tab.isAudible) kit.icon(if (tab.isMuted) "mute" else "volume", if (tab.isMuted) kit.warn else kit.accent, 15).apply {
             contentDescription = if (tab.isMuted) "Tab is muted. Tap to unmute" else "Tab is playing sound. Tap to mute"
-            setOnClickListener { actions.toggleMute(tab) }
+            setPadding(if (model.isPinned(tab)) 0 else dp(7), dp(16), if (model.isPinned(tab)) 0 else dp(7), dp(16))
+            setOnClickListener { actions.toggleMute(tab) }; announceAs()
         } else null
         val grp = tgroups.get(tgroups.groupOf(tab.id))
+        // The chip is 48 dp to touch and drawn as high as the style's tab, at the bottom of the strip.
+        val gap = dp(style.tabBottomGapDp); val above = dp(48 - style.tabHeightDp) - gap
         return object : LinearLayout(context) {
             private val bar = Paint().apply { color = grp?.let { tgroups.color(it) } ?: 0 }
             override fun dispatchDraw(c: Canvas) { super.dispatchDraw(c); if (grp != null) c.drawRect(dp(6).toFloat(), height - dp(3).toFloat(), width - dp(6).toFloat(), height.toFloat(), bar) }
         }.apply {
             tag = tab; setWillNotDraw(false)
-            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12 + style.tabContentInsetDp()), 0, dp(2 + style.tabContentInsetDp()), 0)
-            background = style.tab(this, tab === current)
+            gravity = Gravity.CENTER_VERTICAL
+            background = InsetDrawable(style.tab(this, tab === current), 0, above, 0, gap)
+            setPaddingRelative(dp(12 + style.tabContentInsetDp()), above, dp(2 + style.tabContentInsetDp()), gap)
             if (tab === current) elevation = 0f
             addView(faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = if (pinned) 0 else dp(8) })
             if (pinned) {
                 // Pinned tabs are a favicon-only pill with no close button; a mute badge sits beside the icon when there is one.
-                audio?.let { addView(it, LayoutParams(dp(15), dp(15)).apply { marginStart = dp(3) }) }
+                audio?.let { addView(it, LayoutParams(dp(15), dp(48) - above - gap).apply { marginStart = dp(3) }); it.setPadding(0, 0, 0, 0) }
             } else {
                 addView(label, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                audio?.let { addView(it, LayoutParams(dp(18), dp(18)).apply { marginStart = dp(4) }) }
+                audio?.let { addView(it, LayoutParams(dp(32), LayoutParams.MATCH_PARENT)); it.setPadding(dp(7), 0, dp(7), 0) }
                 addView(dot, LayoutParams(dp(7), dp(7)).apply { marginStart = dp(6) })
-                addView(close, LayoutParams(dp(28), dp(28)).apply { marginStart = dp(4) })
+                addView(close, LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
+                close.setPadding(dp(12), 0, dp(12), 0)
             }
             setOnClickListener { select(tab) }
             setOnLongClickListener { tabMenu(tab, this); true }
@@ -186,8 +206,8 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             androidx.core.view.ViewCompat.setAccessibilityDelegate(this, object : androidx.core.view.AccessibilityDelegateCompat() {
                 override fun onInitializeAccessibilityNodeInfo(h: View, info: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) { super.onInitializeAccessibilityNodeInfo(h, info); info.isSelected = selected }
             })
-            if (pinned) { setPadding(dp(11), 0, dp(if (audio != null) 8 else 11), 0); contentDescription = "Pinned tab: ${tabLabel(tab)}" }
-            layoutParams = LayoutParams(widthPx, dp(style.tabHeightDp)).apply { marginEnd = dp(style.tabGapDp); bottomMargin = dp(style.tabBottomGapDp) }
+            if (pinned) { setPaddingRelative(dp(if (audio != null) 11 else 15), above, dp(if (audio != null) 8 else 15), gap); contentDescription = "Pinned tab: ${spokenLabel(tab)}" }
+            layoutParams = LayoutParams(widthPx, dp(48)).apply { marginEnd = dp(style.tabGapDp) }
         }
     }
 
@@ -197,7 +217,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     /** A tap on a group's header: closes or opens it, or its menu when it is the group being shown. */
     fun headerPressed(groupId: Int, anchor: View) {
         val g = tgroups.get(groupId) ?: return
-        if (model.activeGroup != null) groupMenu(g, anchor) else { tgroups.toggle(groupId); refreshStrip() }
+        if (model.activeGroup != null) groupMenu(g, anchor) else actions.toggleGroup(groupId)
     }
 
     fun arrangeTabs(vis: List<EngineTab>) = TabGroupLogic.arrange(vis.map { it.id }, { tgroups.groupOf(it) }, ::isCollapsed, current?.id)
@@ -210,13 +230,15 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
             val closed = isCollapsed(g.id)
             text = if (closed) "${g.name} · ${item.count}" else g.name
             textSize = 12f; gravity = Gravity.CENTER_VERTICAL; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE); setPadding(dp(10), 0, dp(10), 0)
-            background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(if (closed) col else (col and 0x00FFFFFF) or (0xDD shl 24)) }
+            setTextColor(Contrast.on(col)); minWidth = dp(48)
+            // 48 dp to touch, drawn as a 26 dp pill 4 dp above the bottom of the strip.
+            background = InsetDrawable(GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(if (closed) col else (col and 0x00FFFFFF) or (0xDD shl 24)) }, 0, dp(18), 0, dp(4))
+            setPaddingRelative(dp(10), dp(18), dp(10), dp(4)); announceAs()
             contentDescription = "Tab group ${g.name}, ${if (closed) "collapsed" else "expanded"}"
             setOnClickListener { headerPressed(g.id, this) }
             setOnLongClickListener { groupMenu(g, this); true }
             setOnContextClickListener { groupMenu(g, this); true } // mouse right-click
-            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(26)).apply { marginEnd = dp(3); gravity = Gravity.CENTER_VERTICAL; bottomMargin = dp(4) }
+            layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(3) }
         }
     }
 
@@ -281,13 +303,14 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
      * The Support heart at the start of the tab strip: a solid red heart on a solid white rounded square in Light and in Dark, so it never turns
      * black. A hairline keeps the white square visible on a light strip.
      */
-    fun supportHeart(size: Int = 34): View = android.widget.ImageView(context).apply {
+    fun supportHeart(size: Int = 48): View = android.widget.ImageView(context).apply {
         setImageDrawable(BrandIcons.heart())   // transparent button, solid #E53935 heart; 20% padding = the MackDex dock heart (8 dp in a 40 dp button)
-        val p = (dp(size) * 0.2f).toInt(); setPadding(p, p, p, p); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        val p = if (size >= 48) dp(14) else (dp(size) * 0.2f).toInt(); setPadding(p, p, p, p) // the heart stays 20 dp in a 48 dp target
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         contentDescription = "About and Support"; isClickable = true; isFocusable = true
         background = android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x33E53935),
             null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat() }) // no fill: only the press ripple, clipped to the rounded mask
-        setOnClickListener { actions.about() }
+        setOnClickListener { actions.about() }; announceAs()
     }
 }

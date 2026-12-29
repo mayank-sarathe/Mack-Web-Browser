@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import io.github.mackweb.browser.engine.Contrast
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -51,12 +52,13 @@ class Kit(val context: Context, val style: ChromeStyle) {
     val line = (ink and 0x00FFFFFF) or (if (kind == LayoutStyle.WIN10) 0x40000000 else if (dark) 0x2B000000 else 0x1F000000)
     val accent get() = style.accent
     val accentSoft get() = (style.accent and 0x00FFFFFF) or (if (dark) 0x33000000 else 0x1F000000)
-    val danger = Color.parseColor(if (dark) "#FFFF7B72" else "#FFC5382F")
+    private fun readable(hex: String) = Contrast.readable(Color.parseColor(hex), listOf(style.canvas, style.card, style.popover))
+    val danger = readable(if (dark) "#FFFF7B72" else "#FFC5382F")
     /** Status colours: a secure connection, and a warning. Tuned per theme so both stay readable. */
-    val ok = Color.parseColor(if (dark) "#FF4CC38A" else "#FF1E8E3E")
-    val warn = Color.parseColor(if (dark) "#FFFFB454" else "#FFC26A00")
+    val ok = readable(if (dark) "#FF4CC38A" else "#FF1E8E3E")
+    val warn = readable(if (dark) "#FFFFB454" else "#FFC26A00")
     /** The heart in the toolbar and the Support page. */
-    val heart = Color.parseColor(if (dark) "#FFFF7A85" else "#FFE5484D")
+    val heart = readable(if (dark) "#FFFF7A85" else "#FFE5484D")
     /** Dimmed backdrop behind full-screen panels. */
     val scrim = 0x80000000.toInt()
     /** Cards and rows: macOS rounded, Windows 11 medium, Windows 10 nearly square, ChromeOS generous. */
@@ -107,7 +109,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
         setBackgroundColor(line); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(inset) }
     }
 
-    fun section(label: String) = text(label.uppercase(), 11f, faint, true).apply { letterSpacing = .08f; setPadding(dp(4), dp(18), dp(4), dp(8)) }
+    fun section(label: String) = text(label.uppercase(), 11f, faint, true).apply { letterSpacing = .08f; setPadding(dp(4), dp(18), dp(4), dp(8)); isAccessibilityHeading = true }
 
     fun letterBadge(host: String, sizeDp: Int = 28): View {
         val colors = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())
@@ -117,6 +119,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
             textSize = sizeDp * 0.42f; setTypeface(typeface, Typeface.BOLD)
             background = shape(c, dp((sizeDp * 0.28f).toInt()))
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the name beside it says the site
         }
     }
 
@@ -127,6 +130,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
         val letter = LetterDrawable(h.take(1).uppercase().ifEmpty { "?" }, colors[(h.hashCode() and 0x7fffffff) % colors.size])
         return ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER; layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)); contentDescription = h
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the row, tile or heading it sits in says the site
             if (plate) { setPadding(dp(sizeDp / 8), dp(sizeDp / 8), dp(sizeDp / 8), dp(sizeDp / 8)); background = shape(0xFFFFFFFF.toInt(), dp((sizeDp * 0.28f).toInt())) }
             FaviconStore.shared?.bind(this, h, letter) ?: setImageDrawable(letter)
         }
@@ -151,14 +155,14 @@ class Kit(val context: Context, val style: ChromeStyle) {
     /** Leading visual + title + subtitle + optional trailing view; the whole row is the tap target. */
     fun row(lead: View?, title: String, sub: String? = null, trailing: View? = null, onClick: (() -> Unit)? = null): LinearLayout =
         LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(8), dp(10)); minimumHeight = dp(52)
+            gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(12), dp(10), dp(8), dp(10)); minimumHeight = dp(52)
             if (lead != null) addView(lead, LinearLayout.LayoutParams(lead.layoutParams?.width ?: dp(24), lead.layoutParams?.height ?: dp(24)).apply { marginEnd = dp(12) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
             col.addView(text(title, 14f, ink, false, 1))
             if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, mute, false, 1))
             addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (trailing != null) addView(trailing, LinearLayout.LayoutParams(trailing.layoutParams?.width ?: ViewGroup.LayoutParams.WRAP_CONTENT, trailing.layoutParams?.height ?: ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
-            if (onClick != null) { background = ripple(null); isClickable = true; isFocusable = true; setOnClickListener { onClick() } }
+            if (onClick != null) { background = ripple(null); isClickable = true; isFocusable = true; setOnClickListener { onClick() }; announceAs() }
         }
 
     fun toggleRow(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit, lead: View? = null): LinearLayout {
@@ -168,7 +172,12 @@ class Kit(val context: Context, val style: ChromeStyle) {
             thumbTintList = ColorStateList(states, intArrayOf(accent, faint))
             trackTintList = ColorStateList(states, intArrayOf((accent and 0x00FFFFFF) or 0x66000000, surfacePill))
         }
-        return row(lead, title, sub, sw) { sw.toggle() }.also { unclamp(it, sub) }
+        sw.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the row is the switch: one stop, with the name and the state
+        sw.isFocusable = false
+        return row(lead, title, sub, sw) { sw.toggle() }.also {
+            unclamp(it, sub)
+            it.announceAs(Switch::class.java, checked = { sw.isChecked })
+        }
     }
 
     /** A switch whose description has to be read in full wraps instead of ending in "…". */
@@ -179,38 +188,47 @@ class Kit(val context: Context, val style: ChromeStyle) {
     }
 
     fun smallButton(label: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) = TextView(context).apply {
-        text = label; textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(14), 0, dp(14), 0); minHeight = dp(34)
+        text = label; textSize = 13f; gravity = Gravity.CENTER; minHeight = dp(48); minimumHeight = dp(48); minWidth = dp(48); minimumWidth = dp(48)
         setTypeface(typeface, Typeface.BOLD)
         val fg = when { primary -> style.onAccent; danger -> this@Kit.danger; else -> accent }
         setTextColor(fg)
-        background = ripple(if (primary) shape(accent, radius) else shape(Color.TRANSPARENT, radius, if (danger) this@Kit.danger else line), radius)
-        isClickable = true; isFocusable = true; setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34))
+        // 48 dp to touch, drawn 34 dp high.
+        insetBackground(ripple(if (primary) shape(accent, radius) else shape(Color.TRANSPARENT, radius, if (danger) this@Kit.danger else line), radius), dp(7))
+        setPadding(dp(14), 0, dp(14), 0)
+        isClickable = true; isFocusable = true; setOnClickListener { onClick() }; announceAs()
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     /** Equal-width segments, one selected. Used for Standard / Strict / Off and the layout pickers. */
     fun segmented(options: List<String>, selected: Int, onPick: (Int) -> Unit): LinearLayout {
-        val box = LinearLayout(context).apply { background = shape(surfacePill, radius); setPadding(dp(3), dp(3), dp(3), dp(3)) }
+        // Each segment is 48 dp to touch; the track and the picked segment are drawn lower, as before.
+        val box = LinearLayout(context).apply { insetBackground(shape(surfacePill, radius), dp(3)); setPadding(dp(3), 0, dp(3), 0) }
         val cells = ArrayList<TextView>()
         fun paint(sel: Int) = cells.forEachIndexed { i, t ->
             val on = i == sel
-            t.background = if (on) shape(surfaceCard, (radius * .8f).toInt(), line) else null
+            t.insetBackground(if (on) shape(surfaceCard, (radius * .8f).toInt(), line) else null, dp(6))
             t.elevation = if (on) dp(1).toFloat() else 0f
             t.setTextColor(if (on) accent else mute); t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
         }
         options.forEachIndexed { i, o ->
             val t = TextView(context).apply {
-                text = o; gravity = Gravity.CENTER; textSize = 13f; setPadding(dp(6), dp(9), dp(6), dp(9)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                isClickable = true; isFocusable = true; setOnClickListener { paint(i); onPick(i) }
+                text = o; gravity = Gravity.CENTER; textSize = 13f; setPadding(dp(6), 0, dp(6), 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                minHeight = dp(48); minimumHeight = dp(48)
+                isClickable = true; isFocusable = true
             }
             cells += t; box.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        var picked = selected
+        cells.forEachIndexed { i, t ->
+            t.announceAs(selected = { i == picked })
+            t.setOnClickListener { picked = i; paint(i); onPick(i) }
         }
         paint(selected)
         return box
     }
 
     fun searchField(hint: String, onChange: (String) -> Unit) = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; background = shape(surfacePill, radius); setPadding(dp(10), 0, dp(10), 0)
+        gravity = Gravity.CENTER_VERTICAL; insetBackground(shape(surfacePill, radius), dp(4)); setPadding(dp(10), 0, dp(10), 0)
         addView(icon("search", mute, 18), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
         addView(EditText(context).apply {
             this.hint = hint; textSize = 14f; setSingleLine(); background = null; setTextColor(ink); setHintTextColor(faint)
@@ -220,7 +238,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { onChange(s?.toString().orEmpty()) }
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
-        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        }, LinearLayout.LayoutParams(0, dp(48), 1f))
     }
 
     fun empty(iconName: String, title: String, body: String) = LinearLayout(context).apply {
@@ -285,10 +303,10 @@ fun Kit.sheet(title: String, body: View, ok: String = "OK", cancel: String? = "C
     val d = android.app.Dialog(context)
     d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
     val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(14)) }
-    col.addView(text(title, 18f, ink, true).apply { setPadding(0, 0, 0, dp(12)) })
+    col.addView(text(title, 18f, ink, true).apply { setPadding(0, 0, 0, dp(12)); isAccessibilityHeading = true })
     col.addView(body)
     val foot = LinearLayout(context).apply { gravity = Gravity.END; setPadding(0, dp(16), 0, 0) }
-    if (cancel != null) foot.addView(smallButton(cancel) { d.dismiss() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { marginEnd = dp(8) })
+    if (cancel != null) foot.addView(smallButton(cancel) { d.dismiss() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
     foot.addView(smallButton(ok, primary = true) { if (onOk()) d.dismiss() })
     col.addView(foot)
     d.setContentView(col)
@@ -298,11 +316,11 @@ fun Kit.sheet(title: String, body: View, ok: String = "OK", cancel: String? = "C
 
 /** A labelled text field for [sheet]. */
 fun Kit.field(label: String, value: String = "", hint: String = ""): Pair<View, EditText> {
-    val et = EditText(context).apply { setText(value); this.hint = hint; textSize = 14f; setSingleLine(); setTextColor(ink); setHintTextColor(faint); setPadding(dp(12), 0, dp(12), 0)
-        background = shape(surfacePill, radius); imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI; setSelectAllOnFocus(true) }
+    val et = EditText(context).apply { id = View.generateViewId(); setText(value); this.hint = hint; textSize = 14f; setSingleLine(); setTextColor(ink); setHintTextColor(faint); setPadding(dp(12), 0, dp(12), 0)
+        insetBackground(shape(surfacePill, radius), dp(2)); imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI; setSelectAllOnFocus(true) }
     val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(10)) }
-    col.addView(text(label, 12f, mute, true).apply { setPadding(dp(2), 0, 0, dp(4)) })
-    col.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)))
+    col.addView(text(label, 12f, mute, true).apply { setPaddingRelative(dp(2), 0, 0, dp(4)); labelFor = et.id })
+    col.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
     return col to et
 }
 

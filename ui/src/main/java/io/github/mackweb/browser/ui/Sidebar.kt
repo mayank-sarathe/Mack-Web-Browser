@@ -80,8 +80,8 @@ class PanelKit(val env: PanelEnv) {
         body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
-    fun iconButton(icon: String, desc: String, size: Int = 36, tint: Int = kit.mute, onClick: () -> Unit) = kit.icon(icon, tint, 16).apply {
-        contentDescription = desc; (if (size >= 44) (size - 16) / 2 else 10).let { setPadding(dp(it), dp(it), dp(it), dp(it)) }; background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true
+    fun iconButton(icon: String, desc: String, size: Int = 48, tint: Int = kit.mute, onClick: () -> Unit) = kit.icon(icon, tint, 16).apply {
+        contentDescription = desc; ((size - 16) / 2).let { setPadding(dp(it), dp(it), dp(it), dp(it)) }; background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true; announceAs()
         layoutParams = LayoutParams(dp(size), dp(size)); setOnClickListener { onClick() }
     }
 
@@ -105,7 +105,7 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
     private val kit get() = theme.kit
     private companion object { const val TYPING_PAUSE_MS = 200L }
     private fun dp(v: Int) = context.dpPx(v)
-    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = pageMode; elevation = if (pageMode) 0f else dp(8).toFloat() }
+    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = pageMode; elevation = if (pageMode) 0f else dp(8).toFloat(); if (!pageMode) accessibilityPaneTitle = "Sidebar" }
     /** Page mode (an internal tab): the title, search field and list share one centred, scrolling column. */
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val tabsRow = LinearLayout(context)
@@ -135,11 +135,11 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
         if (pageMode) { restylePage(); return }
         root.removeAllViews()
         root.setBackgroundColor(kit.canvas)
-        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(6), dp(4)); setBackgroundColor(kit.surfaceChrome) }
-        header.addView(kit.text("Sidebar", 17f, kit.ink, true), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(16), dp(10), dp(6), dp(4)); setBackgroundColor(kit.surfaceChrome) }
+        header.addView(kit.text("Sidebar", 17f, kit.ink, true).apply { isAccessibilityHeading = true }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         header.addView(kit.icon("close", kit.mute, 16).apply {
-            contentDescription = "Close sidebar"; setPadding(dp(10), dp(10), dp(10), dp(10)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true
-            layoutParams = LayoutParams(dp(36), dp(36)); setOnClickListener { hide() }
+            contentDescription = "Close sidebar"; setPadding(dp(16), dp(16), dp(16), dp(16)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true; announceAs()
+            layoutParams = LayoutParams(dp(48), dp(48)); setOnClickListener { hide() }
         })
         root.addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         tabsRow.removeAllViews(); tabsRow.setBackgroundColor(kit.surfaceChrome); tabsRow.setPadding(dp(6), 0, dp(6), dp(6))
@@ -148,6 +148,8 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; tag = p; contentDescription = p.label; setPadding(dp(2), dp(7), dp(2), dp(6))
                 addView(kit.icon(p.icon, kit.mute, 20)); addView(kit.text(p.label, 11f, kit.mute, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
                 setOnClickListener { query = ""; show(p.id) }
+                minimumHeight = dp(48)
+                announceAs(selected = { p === current })
             }
             tabsRow.addView(cell, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -166,7 +168,7 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
         root.removeAllViews(); column.removeAllViews()
         root.setBackgroundColor(kit.canvas)
         column.setPadding(dp(20), dp(24), dp(20), dp(32))
-        column.addView(kit.text(current.label, 24f, kit.ink, true).apply { setPadding(dp(4), 0, 0, dp(8)) })
+        column.addView(kit.text(current.label, 24f, kit.ink, true).apply { setPaddingRelative(dp(4), 0, 0, dp(8)); isAccessibilityHeading = true })
         searchHost.removeAllViews(); searchHost.tag = null
         column.addView(searchHost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         (body.parent as? ViewGroup)?.removeView(body)
@@ -192,7 +194,7 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
             if (hint == null) { searchHost.removeAllViews(); searchHost.tag = null }
             else if (searchHost.childCount == 0 || searchHost.tag !== current) {
                 searchHost.removeAllViews(); searchHost.tag = current; searchHost.setPadding(0, dp(6), 0, dp(4))
-                searchHost.addView(kit.searchField(hint, ::search).also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(44)))
+                searchHost.addView(kit.searchField(hint, ::search).also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(48)))
             }
             renderBody(); return
         }
@@ -207,7 +209,7 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
         else if (searchHost.childCount == 0 || searchHost.tag !== current) {
             searchHost.removeAllViews(); searchHost.tag = current
             searchHost.setPadding(dp(12), dp(10), dp(12), dp(4))
-            searchHost.addView(kit.searchField(hint, ::search).also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(40)))
+            searchHost.addView(kit.searchField(hint, ::search).also { sf -> (sf.getChildAt(1) as? EditText)?.setText(query) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(48)))
         }
         renderBody()
     }

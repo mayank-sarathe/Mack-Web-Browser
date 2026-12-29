@@ -1,5 +1,7 @@
 package io.github.mackweb.browser.ui
 
+import io.github.mackweb.browser.engine.ConfigRedraw
+import android.util.DisplayMetrics
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -76,7 +78,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val exitFullscreen = TextView(context).apply {
         text = "Exit full screen  (Esc)"; textSize = 12.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
         background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xCC1F2430.toInt()) }; isVisible = false
-        setOnClickListener { setChromeFullscreen(false) }
+        minHeight = dp(48); setOnClickListener { setChromeFullscreen(false) }; announceAs()
     }
     /** Phone chrome: the address bar slides away while a page is read, and the bottom-sheet ⋮ menu (both Touch layout only). */
     private val navBar = MobileBottomNavBar(context, theme, object : MobileNavActions {
@@ -107,7 +109,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     init {
         orientation = VERTICAL
-        viewTreeObserver.addOnGlobalLayoutListener { syncBottomNavVisibility(); c.privateLock.sync() }
+        viewTreeObserver.addOnGlobalLayoutListener { syncBottomNavVisibility(); c.privateLock.sync(); syncScreenReaderCover() }
         c.omnibox.attach(this, c.pages)
         c.switcher.touchMode = { appliedMode == ChromeMode.TOUCH }
         c.newTab.touchChrome = { appliedMode == ChromeMode.TOUCH }
@@ -118,6 +120,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         overlays.blockBrowser = { blockForGuide(it) }
         overlays.peekShield = { markShield(it) }
         overlays.pageCovered = { c.switcher.isVisible || c.omnibox.panel.showing || c.privateLock.coverShown || customView != null }
+        c.thumbs.pageCovered = overlays.pageCovered
         c.privateLock.chromeRoot = { this }
         c.reader.covered = { customView != null || c.media.state.inPip }
         c.translate.covered = c.reader.covered
@@ -190,6 +193,19 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private fun fill() = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+
+    private val coveredBody = CoveredViews()
+    private val coveredFrame = CoveredViews()
+    private val coveredLayer = CoveredViews()
+    /**
+     * A screen reader must not read what a full-size layer has been drawn over: the page under the tab grid, the sidebar, a
+     * full-screen tool or video, or the chrome under the open side panel. Run after every layout, so a new overlay needs nothing here.
+     */
+    private fun syncScreenReaderCover() {
+        coveredBody.sync(body) { true }
+        coveredFrame.sync(c.tabBar.frame) { true }
+        coveredLayer.set(overlays.topLayer, c.privateLock.coverShown)
+    }
 
     // ---- public API (used by MainActivity) ----
 
@@ -502,7 +518,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** The layout itself (phone or desktop, side tabs or not) is still decided from the whole window, so nothing flips while the guide is open. */
     private fun setGuideReserve(px: Int) {
         if (px == guideReserve) return
-        guideReserve = px; basePadding?.let { setPadding(it[0], it[1], it[2], it[3]) }
+        guideReserve = px; basePadding?.let { setPaddingRelative(it[0], it[1], it[2], it[3]) }
         post { applyLayout() }
     }
     /** While the guide is open the browser takes no keyboard focus and the screen reader does not wander into it. */
@@ -579,7 +595,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         customView?.let { customHost.removeView(it) }
         customView = view
         customHost.addView(view, fill())
-        customHost.addView(pipButton, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { topMargin = dp(56); marginEnd = dp(16) })
+        customHost.addView(pipButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(56); marginEnd = dp(16) })
         customHost.isVisible = true
         c.media.setFullscreenVideo(true)
         c.tabBar.setCovered(true) // the strip and the side panel: a video owns the whole window, not just the page area beside a panel
@@ -762,12 +778,14 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
         c.privateLock.sync() // before the strips are drawn: a last private tab that closed ends the lock
         c.tabBar.render(width); c.switcher.tabsChanged() // the phone's tab list is open: it follows the change too
+        c.bookmarksBar.groupsChanged() // the saved tab groups at its start
         // Split view opened or closed: the page now has to keep 800 dp instead of 600 (or the reverse), so the tab panel is laid out again.
         if ((model.split != null) != appliedSplit && layout != null) post { applyLayout() }
     }
 
     /** Re-skins every piece after a theme or layout change. */
-    private fun restyleAll() {
+    /** [arrange] false keeps the bars where they are: taking the one with the focus out would end what is being typed in it. */
+    private fun restyleAll(arrange: Boolean = true) {
         val k = kit
         c.pages.setBackgroundColor(style.pageBg); body.setBackgroundColor(style.pageBg)
         toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.reader.restyle(); c.translate.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle(); c.tabBar.restyle()
@@ -777,7 +795,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         lastDark = theme.dark
         applyStyleViews()
         refreshStrip(); refreshToolbar(true)
-        if (layout != null) arrangeChromeNow()
+        if (arrange && layout != null) arrangeChromeNow()
     }
 
     private var lastDark: Boolean? = null
@@ -805,7 +823,43 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { applyLayout() } }
-    override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); theme.onSystemUiModeChanged(); post { applyLayout() } }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val typed = redrawFor(newConfig) // first: it reads the sizes on screen, which a theme change would already have made again
+        theme.onSystemUiModeChanged()
+        post {
+            applyLayout()
+            if (typed != null) { overlays.devTools.onResize(); signals.applyPagesFrame(); typed.restore() }
+        }
+    }
+
+    private var look = lookOf(resources.configuration)
+    private val metrics = DisplayMetrics().apply { setTo(resources.displayMetrics) }
+
+    /** Everything of the chrome that may hold a view: on screen, and kept aside until it is shown again. */
+    private fun redrawRoots(): List<View> = listOf(this, parent as? View ?: this, overlays.topLayer, toolbar.bar, navBar.bar, c.bookmarksBar.view, c.findBar.view, c.reader.view,
+        c.translate.view, c.sharePresenter.banner, c.sidebar.root, c.switcher.root, c.tabBar.strip.scroll, overlays.settings.root, overlays.about.root) +
+        model.tabs.filter { it is InternalTab || it is PdfTab }.map { it.view }
+
+    /**
+     * The activity is not rebuilt for a new display size, font size or app language (the manifest's configChanges), so the tabs,
+     * what has been typed and playing media stay. What is on screen is given its new sizes, then drawn again in its new look.
+     */
+    private fun redrawFor(config: Configuration): TypedInput? {
+        val now = lookOf(config)
+        if (!ConfigRedraw.change(look, now).any) return null
+        val old = DisplayMetrics().apply { setTo(metrics) }
+        look = now
+        metrics.setTo(resources.displayMetrics)
+        val typed = TypedInput(::redrawRoots)
+        val rescale = Rescale(old, metrics)
+        redrawRoots().forEachIndexed { i, v -> rescale.walk(v, keepPadding = i < 2) } // this view and its parent are padded by the insets
+        requestApplyInsets()
+        c.omnibox.dismissSuggestions()
+        restyleAll(arrange = false)
+        model.tabs.forEach { it.setZoomPercent(c.defaults.zoom) } // a page's text size includes the system's font size
+        return typed
+    }
 
     private val inputListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) { post { applyLayout() } }
@@ -901,9 +955,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private val pipButton by lazy {
         kit.icon("pip", Color.WHITE, 22).apply {
-            val pad = dp(9); setPadding(pad, pad, pad, pad); contentDescription = "Picture-in-picture"
+            val pad = dp(13); setPadding(pad, pad, pad, pad); contentDescription = "Picture-in-picture"
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
-            setOnClickListener { c.media.enterPip() }
+            setOnClickListener { c.media.enterPip() }; announceAs()
         }
     }
 
@@ -912,20 +966,20 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         removeAllViews()
         val mp = LayoutParams.MATCH_PARENT
         if (mode == ChromeMode.DESKTOP) {
-            addView(c.tabBar.strip.scroll, LayoutParams(mp, dp(style.tabHeightDp + style.tabBottomGapDp + 6)))
+            addView(c.tabBar.strip.scroll, LayoutParams(mp, dp(48))) // each tab is a 48 dp target and is drawn at its own height inside it
             addView(toolbar.bar, LayoutParams(mp, dp(52)))
             addView(c.bookmarksBar.view, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
-            addView(c.findBar.view, LayoutParams(mp, dp(44)))
-            addView(c.reader.view, LayoutParams(mp, dp(48)))
-            addView(c.translate.view, LayoutParams(mp, dp(48)))
-            addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
+            addView(c.findBar.view, LayoutParams(mp, dp(52)))
+            addView(c.reader.view, LayoutParams(mp, dp(52)))
+            addView(c.translate.view, LayoutParams(mp, dp(52)))
+            addView(c.sharePresenter.banner, LayoutParams(mp, dp(52)))
             addView(c.tabBar.frame, LayoutParams(mp, 0, 1f))
         } else {
             if (toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52)))
-            addView(c.findBar.view, LayoutParams(mp, dp(44)))
-            addView(c.reader.view, LayoutParams(mp, dp(48)))
-            addView(c.translate.view, LayoutParams(mp, dp(48)))
-            addView(c.sharePresenter.banner, LayoutParams(mp, dp(44)))
+            addView(c.findBar.view, LayoutParams(mp, dp(52)))
+            addView(c.reader.view, LayoutParams(mp, dp(52)))
+            addView(c.translate.view, LayoutParams(mp, dp(52)))
+            addView(c.sharePresenter.banner, LayoutParams(mp, dp(52)))
             addView(c.tabBar.frame, LayoutParams(mp, 0, 1f))
             if (splitLayout) addView(navBar.bar, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
             else if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52) + toolbar.extraBottom))

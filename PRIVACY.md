@@ -67,6 +67,11 @@ a profile's data or delete the profile, or when "Clear when Mack closes" removes
 too: clearing all of history or a time range removes it for every tab of that profile, and removing one entry, or using Forget this
 site, removes it for the tabs that lead to that address or site. Undo brings back the history entry, not a tab's Back history.
 
+**Saved tab groups.** When you close a tab group, or close the last tab in it, Mack keeps the group on your device with the addresses
+and titles of its pages, so that you can open it again. Private tabs are never written. A saved group stays until you delete it, like a
+bookmark: clearing browsing history does not remove it. Using Forget this site takes that site's pages out of it. "Clear when
+Mack closes", when set to remove open tabs, removes saved groups too, and so does deleting the profile.
+
 **Private tabs.** With "Lock private tabs" on, private tabs can be kept on your device. Mack encrypts its list of those tabs with a key held
 by Android. Cookies and site data of websites you signed in to are not encrypted by Mack; Android's app storage protects them. You choose
 whether, when Mack closes, private tabs stay signed in, sign out or are deleted. The passcode is stored only as a salted hash, and

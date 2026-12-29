@@ -38,7 +38,7 @@ interface TaskHost {
 /** Live table of tabs: state, blocked trackers, profile, plus End / Sleep. Refreshes once a second while visible. */
 class TaskManager(private val context: Context, private var kit: Kit, private val host: TaskHost) {
     private val ui = Handler(Looper.getMainLooper())
-    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(kit.scrim); isClickable = true; setOnClickListener { close() } }
+    val root = FrameLayout(context).apply { visibility = View.GONE; setBackgroundColor(kit.scrim); isClickable = true; setOnClickListener { close() }; accessibilityPaneTitle = "Task manager" }
     private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val summary = TextView(context)
     private val domCounts = HashMap<Int, Int>()
@@ -52,10 +52,10 @@ class TaskManager(private val context: Context, private var kit: Kit, private va
         // list and summary live on across opens: detach them from the previous card before re-adding.
         (list.parent as? ViewGroup)?.removeView(list); (summary.parent as? ViewGroup)?.removeView(summary)
         val card = kit.card().apply { elevation = kit.dp(8).toFloat(); isClickable = true }
-        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), kit.dp(12), kit.dp(8), kit.dp(6)) }
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(16), kit.dp(12), kit.dp(8), kit.dp(6)) }
         head.addView(kit.icon("tasks", kit.accent, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(10) })
-        head.addView(kit.text("Task manager", 16f, kit.ink, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(kit.icon("close", kit.mute, 18).apply { setPadding(kit.dp(7), kit.dp(7), kit.dp(7), kit.dp(7)); background = kit.ripple(null, kit.dp(18)); setOnClickListener { close() } }, LinearLayout.LayoutParams(kit.dp(36), kit.dp(36)))
+        head.addView(kit.text("Task manager", 16f, kit.ink, true).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(kit.icon("close", kit.mute, 18).apply { setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(18)); contentDescription = "Close task manager"; setOnClickListener { close() }; announceAs() }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         card.addView(head)
         summary.apply { textSize = 12f; setTextColor(kit.mute); setPadding(kit.dp(16), 0, kit.dp(16), kit.dp(8)) }
         card.addView(summary)
@@ -80,7 +80,7 @@ class TaskManager(private val context: Context, private var kit: Kit, private va
         list.removeAllViews()
         for (t in tabs) {
             val cur = t === host.currentTab
-            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), kit.dp(8), kit.dp(10), kit.dp(8)); if (cur) setBackgroundColor(kit.accentSoft) }
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(16), kit.dp(8), kit.dp(10), kit.dp(8)); if (cur) setBackgroundColor(kit.accentSoft) }
             val locked = host.hidden(t)
             val hostName = if (locked) io.github.mackweb.browser.engine.PrivateLock.HIDDEN_TITLE else runCatching { java.net.URI(t.url).host }.getOrNull().orEmpty().ifEmpty { "New tab" }
             val fav = if (locked) null else t.favicon
@@ -97,8 +97,8 @@ class TaskManager(private val context: Context, private var kit: Kit, private va
             row.addView(dot, LinearLayout.LayoutParams(kit.dp(8), kit.dp(8)).apply { marginEnd = kit.dp(6) })
             row.addView(kit.text(if (t.isSleeping) "Sleeping" else if (cur) "Active" else "Awake", 12f, if (t.isSleeping) kit.faint else if (cur) kit.accent else kit.ok, true).apply { width = kit.dp(64) })
             row.addView(kit.tnum(kit.text("${host.blocked(t)} blocked", 12f, kit.mute)).apply { width = kit.dp(76) })
-            if (!t.isSleeping && !cur) row.addView(kit.smallButton("Sleep") { host.sleep(t); fill() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)).apply { marginEnd = kit.dp(6) })
-            row.addView(kit.smallButton("End", danger = true) { host.end(t); fill() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(34)))
+            if (!t.isSleeping && !cur) row.addView(kit.smallButton("Sleep") { host.sleep(t); fill() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(6) })
+            row.addView(kit.smallButton("End", danger = true) { host.end(t); fill() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             row.setOnClickListener { host.select(t); close() }
             list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             list.addView(kit.hairline(16))

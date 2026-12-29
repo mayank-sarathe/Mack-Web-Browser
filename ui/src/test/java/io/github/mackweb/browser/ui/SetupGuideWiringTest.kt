@@ -177,7 +177,7 @@ class SetupGuideWiringTest {
     @Test fun touchTargetsAre48DpAndNothingHasAFixedHeightThatLargeTextCouldOverflow() {
         assertEquals(3, Regex("minHeight = dp\\(48\\)|minimumHeight = dp\\(48\\)").findAll(view.substringAfter("private fun textButton").substringBefore("private val asButton")).count())
         assertTrue(view.contains("minimumHeight = dp(48) }")) // the segmented track
-        assertTrue(view.contains("gravity = Gravity.CENTER; minHeight = dp(44); maxLines = 2"))
+        assertTrue(view.contains("gravity = Gravity.CENTER; minHeight = dp(48); maxLines = 2"))
         assertTrue(view.contains("class FlowRow(context: Context) : ViewGroup(context)")); assertTrue(view.contains("private val footer = FlowRow(context)"))
         assertTrue(view.contains("private val bigText get() = context.resources.configuration.fontScale >= 1.5f"))
         assertTrue("the middle scrolls, the buttons stay", view.contains("panel.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))"))

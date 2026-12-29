@@ -294,7 +294,7 @@ class ProfileSession(
         if (googleAvailable) body.addView(kit.smallButton("Sign in with Google", primary = true) {
             dialog.dismiss()
             signIn(null)
-        }, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(40)).apply { topMargin = kit.dp(14) })
+        }, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(14) })
         dialog.show()
     }
 
@@ -422,10 +422,11 @@ object ProfileDialogs {
     fun colorDots(context: Context, kit: Kit, selected: Int, onPick: (Int) -> Unit): View {
         val row = android.widget.LinearLayout(context).apply { gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(6), 0, 0) }
         val dots = ArrayList<View>()
-        fun paint(sel: Int) = dots.forEachIndexed { i, d -> d.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(ProfileRepository.COLORS[i]); if (ProfileRepository.COLORS[i] == sel) setStroke(kit.dp(3), kit.ink) } }
+        fun paint(sel: Int) = dots.forEachIndexed { i, d -> d.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(ProfileRepository.COLORS[i]); if (ProfileRepository.COLORS[i] == sel) setStroke(kit.dp(3), kit.ink) }.let { android.graphics.drawable.InsetDrawable(it, kit.dp(8)) } }
+        var picked = selected
         ProfileRepository.COLORS.forEachIndexed { i, c ->
-            val d = View(context).apply { isClickable = true; isFocusable = true; contentDescription = "Colour ${i + 1}"; setOnClickListener { paint(c); onPick(c) } }
-            dots += d; row.addView(d, android.widget.LinearLayout.LayoutParams(kit.dp(32), kit.dp(32)).apply { marginEnd = kit.dp(10) })
+            val d = View(context).apply { isClickable = true; isFocusable = true; contentDescription = "Colour ${i + 1}"; setOnClickListener { picked = c; paint(c); onPick(c) }; announceAs(android.widget.RadioButton::class.java, checked = { picked == c }) }
+            dots += d; row.addView(d, android.widget.LinearLayout.LayoutParams(kit.dp(48), kit.dp(48))) // drawn as 32 dp dots
         }
         paint(selected)
         return row

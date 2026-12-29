@@ -110,17 +110,17 @@ class TabPanelView(
     // ---- the fixed parts, built once ----
     private val wsDot = View(context)
     private val wsText = TextView(context).apply { textSize = 12.5f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTypeface(typeface, Typeface.BOLD) }
-    private val wsChevron = ImageView(context).apply { rotation = 90f }
+    private val wsChevron = ImageView(context)
     private val workspace = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; setPadding(dp(10), 0, dp(8), 0)
+        gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; setPaddingRelative(dp(10), 0, dp(8), 0)
         addView(wsDot, LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
         addView(wsText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(wsChevron, LayoutParams(dp(14), dp(14)))
-        setOnClickListener { chips.switcher.show() }
+        setOnClickListener { chips.switcher.show() }; announceAs()
     }
     private val searchBtn = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = "Search tabs"; tooltipText = "Search tabs"
-        setOnClickListener { if (compact) host.openFloating(focusSearch = true) else if (searchBox.isVisible && query.isEmpty()) hideSearch() else focusSearch() }
+        setOnClickListener { if (compact) host.openFloating(focusSearch = true) else if (searchBox.isVisible && query.isEmpty()) hideSearch() else focusSearch() }; announceAs()
     }
     private val header = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
@@ -148,10 +148,10 @@ class TabPanelView(
     }
     private val searchClear = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = "Clear search"
-        setOnClickListener { searchEdit.setText(""); searchEdit.requestFocus() }
+        setOnClickListener { searchEdit.setText(""); searchEdit.requestFocus() }; announceAs()
     }
     private val searchBox = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; isVisible = false; setPadding(dp(10), 0, dp(2), 0)
+        gravity = Gravity.CENTER_VERTICAL; isVisible = false; setPaddingRelative(dp(10), 0, dp(2), 0)
         addView(searchIcon, LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) })
         addView(searchEdit, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(searchClear, LayoutParams(dp(32), LayoutParams.MATCH_PARENT))
@@ -179,21 +179,21 @@ class TabPanelView(
         gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
         addView(newTabIcon, LayoutParams(dp(18), dp(18)))
         addView(newTabText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10) })
-        setOnClickListener { actions.open(null) }
+        setOnClickListener { actions.open(null) }; announceAs()
     }
-    private val heart = chips.supportHeart(34)
+    private val heart = chips.supportHeart(48)
     private val count = TextView(context).apply { textSize = 11.5f; gravity = Gravity.CENTER; maxLines = 1; fontFeatureSettings = "tnum" }
     private val gear = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = "Tab layout"; tooltipText = "Tab layout"
-        setOnClickListener { actions.layoutMenu(it) }
+        setOnClickListener { actions.layoutMenu(it) }; announceAs()
     }
     private val handle = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true
-        setOnClickListener { host.handlePressed(floating) }
+        setOnClickListener { host.handlePressed(floating) }; announceAs()
     }
     private val footer = LinearLayout(context).apply {
         gravity = Gravity.CENTER
-        addView(heart, LayoutParams(dp(34), dp(34)))
+        addView(heart, LayoutParams(dp(48), dp(48)))
         addView(count, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(gear, LayoutParams(dp(40), dp(40)))
         addView(handle, LayoutParams(dp(40), dp(40)))
@@ -242,7 +242,7 @@ class TabPanelView(
         isVisible = false; isClickable = true // a press on the panel never falls through to the page under a floating panel
         addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         addView(edge, FrameLayout.LayoutParams(1, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
-        addView(pressAnchor, FrameLayout.LayoutParams(1, 1))
+        addView(pressAnchor, FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.LEFT)) // moved by translationX, from the left
         if (!phone) setOnContextClickListener { actions.layoutMenu(anchorAtPress()); true } // right-click on the background (a row takes its own first)
         ViewCompat.setAccessibilityPaneTitle(this, "Tabs")
         if (floating) elevation = dp(8).toFloat()
@@ -280,6 +280,8 @@ class TabPanelView(
         override val swipeClose: ((Int) -> Unit)? get() = if (phone) ({ id: Int -> model.byId(id)?.let { closeTab(it) }; Unit }) else null
     }, { kit.accent }, toast)
 
+    private val closedGroups = ClosedGroupRows(context, theme, model, chips)
+
     /** A tab is lifted or being dragged here. */
     val dragging: Boolean get() = drag.active
     /** Esc while dragging: the tab goes back. False when nothing was being dragged. */
@@ -299,7 +301,7 @@ class TabPanelView(
         else root.setBackgroundColor(s.sidePanelBg)
         edge.setBackgroundColor(s.hairline); footLine.setBackgroundColor(k.line)
         workspace.background = kit.ripple(GradientDrawable().apply { cornerRadius = dp(s.sideRowRadiusDp.toInt().coerceAtMost(17)).toFloat(); setColor(s.pill) }, dp(s.sideRowRadiusDp.toInt().coerceAtMost(17)))
-        wsText.setTextColor(k.ink); wsChevron.setImageDrawable(Icons.get("chevron", k.mute))
+        wsText.setTextColor(k.ink); wsChevron.setImageDrawable(Icons.get("chevronDown", k.mute))
         searchBtn.setImageDrawable(Icons.get("search", k.ink)); searchBtn.background = s.sideControl(searchBtn, 20f)
         searchIcon.setImageDrawable(Icons.get("search", k.mute)); searchClear.setImageDrawable(Icons.get("close", k.mute)); searchClear.background = s.sideControl(searchClear, 16f)
         searchEdit.setTextColor(k.ink); searchEdit.setHintTextColor(k.faint)
@@ -331,13 +333,13 @@ class TabPanelView(
         val pad = dp(8); val target = dp(if (touch) 48 else 40)
         edge.isVisible = style.sidePanelLine && !floating
         (edge.layoutParams as FrameLayout.LayoutParams).let { it.gravity = if (atEnd) Gravity.START else Gravity.END; edge.layoutParams = it }
-        header.setPadding(if (compact) 0 else pad, 0, if (compact) 0 else dp(4), 0); header.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
+        header.setPaddingRelative(if (compact) 0 else pad, 0, if (compact) 0 else dp(4), 0); header.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
         // In the rail the group switcher is its colour alone, above the search button.
         header.orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         (header.layoutParams as LayoutParams).let { it.height = if (compact) LayoutParams.WRAP_CONTENT else dp(if (touch) 56 else 48); header.layoutParams = it }
         wsText.isVisible = !compact; wsChevron.isVisible = !compact
         workspace.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
-        workspace.setPadding(if (compact) 0 else dp(10), 0, if (compact) 0 else dp(8), 0)
+        workspace.setPaddingRelative(if (compact) 0 else dp(10), 0, if (compact) 0 else dp(8), 0)
         (wsDot.layoutParams as LayoutParams).let { it.marginEnd = if (compact) 0 else dp(8); it.width = dp(if (compact) 14 else 8); it.height = it.width; wsDot.layoutParams = it }
         (workspace.layoutParams as LayoutParams).let {
             it.width = if (compact) target else 0; it.weight = if (compact) 0f else 1f
@@ -356,7 +358,7 @@ class TabPanelView(
         (newTab.layoutParams as LayoutParams).let { it.height = target; it.setMargins(if (compact) dp(4) else pad, dp(4), if (compact) dp(4) else pad, 0); newTab.layoutParams = it }
         // Footer: heart, count, gear and handle in one quiet line; stacked in the rail, where the count and the gear have no room.
         footer.orientation = if (compact) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        footer.setPadding(if (compact) 0 else pad, dp(4), if (compact) 0 else dp(4), dp(6) + extraBottomPx)
+        footer.setPaddingRelative(if (compact) 0 else pad, dp(4), if (compact) 0 else dp(4), dp(6) + extraBottomPx)
         count.isVisible = !compact; gear.isVisible = !compact
         (gear.layoutParams as LayoutParams).let { it.width = target; it.height = target; gear.layoutParams = it }
         (handle.layoutParams as LayoutParams).let { it.width = target; it.height = target; it.topMargin = if (compact) dp(2) else 0; handle.layoutParams = it }
@@ -404,6 +406,7 @@ class TabPanelView(
         val want = ArrayList<View>()
         if (tileViews.isNotEmpty()) { if (!compact) want += pinnedLabel; want += grid; if (!compact && listViews.isNotEmpty()) want += tabsLabel }
         want += listViews
+        if (query.isEmpty() && only == null) want += closedGroups.views(compact) { actions.openGroup(it) }
         if (entries.isEmpty() && query.isNotEmpty()) want += emptyNote
         sync(grid, tileViews); sync(list, want)
         rows.keys.retainAll(liveRows); tiles.keys.retainAll(liveTiles); headers.keys.retainAll(liveHeaders)
@@ -507,7 +510,7 @@ class TabPanelView(
             code == KeyEvent.KEYCODE_MOVE_END -> go(TabListNav.Key.END)
             groupId != null && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) -> {
                 val g = model.groups.get(groupId)
-                if (g != null && TabListNav.collapseFor(code == KeyEvent.KEYCODE_DPAD_LEFT, host.rtl, g.collapsed) != null) { model.groups.toggle(groupId); actions.refreshStrip() }
+                if (g != null && TabListNav.collapseFor(code == KeyEvent.KEYCODE_DPAD_LEFT, host.rtl, g.collapsed) != null) actions.toggleGroup(groupId)
                 true
             }
             tab != null && (code == KeyEvent.KEYCODE_FORWARD_DEL || code == KeyEvent.KEYCODE_DEL) -> {
@@ -615,7 +618,7 @@ class TabPanelView(
         /** The site, under the title: only in the phone's list, where a row has the height for two lines. */
         private val site = TextView(context).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 11.5f; isVisible = false }
         private val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(site) }
-        private val audio = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; setOnClickListener { model.byId(tabId)?.let { actions.toggleMute(it) } } }
+        private val audio = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; setOnClickListener { model.byId(tabId)?.let { actions.toggleMute(it) } }; announceAs() }
         private val moon = ImageView(context).apply { contentDescription = "Sleeping" }
         private val glasses = ImageView(context).apply { contentDescription = "Private tab" }
         private val close = ImageView(context).apply {
@@ -665,7 +668,7 @@ class TabPanelView(
             val k = kit; val s = style
             (view.layoutParams as? LayoutParams ?: LayoutParams(LayoutParams.MATCH_PARENT, 0)).let { lp -> lp.height = dp(if (touch) 48 else 40) + (if (phone) dp(8) else 0); lp.bottomMargin = dp(s.sideGapDp); view.layoutParams = lp }
             view.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
-            view.setPadding(if (compact) 0 else dp(if (g != null) 14 else 10), 0, 0, 0)
+            view.setPaddingRelative(if (compact) 0 else dp(if (g != null) 14 else 10), 0, 0, 0)
             view.background = s.sideTab(view, sel); view.isSelected = sel
             barOn = g != null; if (g != null) barPaint.color = model.groups.color(g)
             box.bind(tab, loading, soundMark = compact)
@@ -679,8 +682,8 @@ class TabPanelView(
             if (sound) {
                 audio.setImageDrawable(Icons.get(if (tab.isMuted) "mute" else "volume", if (tab.isMuted) k.warn else k.accent))
                 audio.contentDescription = if (tab.isMuted) "Tab is muted. Tap to unmute" else "Tab is playing sound. Tap to mute"
-                audio.background = s.sideControl(audio, 14f); val p = dp(if (touch) 12 else 6); audio.setPadding(p, 0, p, 0)
-                (audio.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 40 else 28); audio.layoutParams = lp }
+                audio.background = s.sideControl(audio, 14f); val p = dp(if (touch) 16 else 6); audio.setPadding(p, 0, p, 0)
+                (audio.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 48 else 28); audio.layoutParams = lp }
             }
             moon.isVisible = !compact && tab.isSleeping; if (moon.isVisible) moon.setImageDrawable(Icons.get("moon", k.mute))
             glasses.isVisible = !compact && tab.isPrivate && only == null; if (glasses.isVisible) glasses.setImageDrawable(Icons.get("private", k.accent)) // in the private-only list every row is one
@@ -747,13 +750,12 @@ class TabPanelView(
             val k = kit; val s = style
             (view.layoutParams as? LayoutParams ?: LayoutParams(LayoutParams.MATCH_PARENT, 0)).let { lp -> lp.height = dp(if (touch) 48 else 36); lp.topMargin = dp(2); lp.bottomMargin = dp(s.sideGapDp); view.layoutParams = lp }
             view.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
-            view.setPadding(if (compact) 0 else dp(6), 0, if (compact) 0 else dp(8), 0)
+            view.setPaddingRelative(if (compact) 0 else dp(6), 0, if (compact) 0 else dp(8), 0)
             view.background = s.sideControl(view)
             square.background = GradientDrawable().apply { cornerRadius = dp(3).toFloat(); setColor(col) }
             setTextIfChanged(name, g.name); name.setTextColor(k.ink); name.isVisible = !compact
             setTextIfChanged(num, e.count.toString()); num.setTextColor(k.mute)
-            chevron.isVisible = !compact; chevron.setImageDrawable(Icons.get("chevron", k.mute))
-            chevron.rotation = if (!e.collapsed) 90f else if (host.rtl) 180f else 0f // down when open; pointing along the reading direction when closed
+            chevron.isVisible = !compact; chevron.setImageDrawable(Icons.get(if (e.collapsed) "chevron" else "chevronDown", k.mute)) // down when open; along the reading direction when closed
             val tabsWord = if (e.count == 1) "1 tab" else "${e.count} tabs"
             view.contentDescription = "Tab group ${g.name}, $tabsWord"
             ViewCompat.setStateDescription(view, if (e.collapsed) "collapsed" else "expanded")

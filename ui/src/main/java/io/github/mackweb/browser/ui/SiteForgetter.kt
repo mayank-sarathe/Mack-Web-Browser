@@ -43,6 +43,7 @@ class SiteForgetter(
         tabs.states.forgetSites(profiles.suffix()) { SiteForget.coversUrl(gone, it) }
         FaviconStore.shared?.forgetSite(gone)
         tabs.closed.of(profiles.activeId).removeIf { SiteForget.coversUrl(gone, it.url) }
+        model.groups.forgetSaved { SiteForget.coversUrl(gone, it) } // pages of that site a tab group kept
         sites.forget { SiteForget.covers(gone, it) }
         shields.sites.forget { SiteForget.covers(gone, it) }
         policy.forgetMediaChoices()

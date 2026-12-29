@@ -46,7 +46,8 @@ class OmniboxSwipeController(
             MotionEvent.ACTION_MOVE -> if (abs(dx) >= abs(dy)) { bar.translationX = dx * .45f; bar.translationY = 0f } else { bar.translationX = 0f; bar.translationY = (dy * .35f).coerceIn(-bar.height.toFloat(), bar.height.toFloat()) }
             MotionEvent.ACTION_UP -> {
                 velocity?.computeCurrentVelocity(1000)
-                val g = OmniboxSwipe.classify(dx, dy, velocity?.xVelocity ?: 0f, velocity?.yVelocity ?: 0f, slop, barOnTop(), bar.width.toFloat())
+                val along = if (bar.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) -1f else 1f // the next tab is on the left, right to left
+                val g = OmniboxSwipe.classify(dx * along, dy, (velocity?.xVelocity ?: 0f) * along, velocity?.yVelocity ?: 0f, slop, barOnTop(), bar.width.toFloat())
                 snapBack()
                 when (g) {
                     OmniboxGesture.NEXT_TAB -> switchTab(1)

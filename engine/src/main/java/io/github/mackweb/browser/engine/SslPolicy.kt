@@ -36,8 +36,10 @@ object SslPolicy {
 
     fun protocolIssue(url: String, description: String?): SecurityIssue {
         val code = Regex("ERR_[A-Z0-9_]+").find(description.orEmpty().uppercase())?.value ?: "ERR_SSL_PROTOCOL_ERROR"
-        return SecurityIssue(SslKind.PROTOCOL, hostOf(url), code,
-            "This site uses an outdated security protocol or cipher that Android System WebView blocks. It cannot be bypassed over HTTPS.", url)
+        // ERR_SSL_PROTOCOL_ERROR is mostly a server with no HTTPS at all (it answers in plain HTTP), not an old protocol.
+        val why = if (code == "ERR_SSL_PROTOCOL_ERROR") "This site did not answer with a secure (HTTPS) connection. It may not support HTTPS, or its setup is broken."
+        else "This site uses an outdated security protocol or cipher that Android System WebView blocks. It cannot be bypassed over HTTPS."
+        return SecurityIssue(SslKind.PROTOCOL, hostOf(url), code, why, url)
     }
 
     fun certIssue(url: String, primaryError: Int): SecurityIssue = certIssue(primaryError).let { (code, why) -> SecurityIssue(SslKind.CERT, hostOf(url), code, why, url) }

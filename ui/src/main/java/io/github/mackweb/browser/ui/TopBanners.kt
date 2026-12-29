@@ -58,7 +58,7 @@ class TopBanners(
 
     private fun card(): LinearLayout = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; background = kit.popover(); minimumHeight = kit.dp(56)
-        setPadding(kit.dp(16), kit.dp(8), kit.dp(12), kit.dp(8))
+        setPaddingRelative(kit.dp(16), kit.dp(8), kit.dp(12), kit.dp(8))
     }
 
     // ---- desktop site ----
@@ -82,9 +82,9 @@ class TopBanners(
         }
         row.addView(sw, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(14) })
         row.addView(kit.icon("close", kit.mute, 18).apply {
-            contentDescription = "Dismiss"; setPadding(kit.dp(6), kit.dp(6), kit.dp(6), kit.dp(6))
-            setOnClickListener { dismissed += reason; remove("desktop") }
-        }, LinearLayout.LayoutParams(kit.dp(34), kit.dp(34)).apply { marginStart = kit.dp(6) })
+            contentDescription = "Dismiss"; setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15))
+            setOnClickListener { dismissed += reason; remove("desktop") }; announceAs()
+        }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)).apply { marginStart = kit.dp(6) })
         add("desktop", row, null)
     }
 

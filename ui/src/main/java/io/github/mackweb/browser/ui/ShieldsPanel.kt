@@ -89,7 +89,7 @@ class ShieldsPanel(
         act.addView(kit.row(kit.icon("shield", kit.accent, 20), "Open Shields settings", "Mode, filter lists, sign-in protection", kit.icon("chevron", kit.faint, 16)) { openSettings() })
         act.addView(kit.hairline(52))
         val checkRow = kit.row(kit.icon("download", kit.accent, 20), "Check filter updates", "Downloads newer EasyList, EasyPrivacy and uBlock lists", kit.icon("chevron", kit.faint, 16))
-        checkRow.isClickable = true; checkRow.isFocusable = true; checkRow.background = kit.ripple(null)
+        checkRow.isClickable = true; checkRow.isFocusable = true; checkRow.background = kit.ripple(null); checkRow.announceAs()
         checkRow.setOnClickListener {
             env.toast("Checking filter lists\u2026")
             Thread({

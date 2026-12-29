@@ -1,5 +1,7 @@
 package io.github.mackweb.browser.ui
 
+import android.graphics.drawable.ColorDrawable
+import io.github.mackweb.browser.engine.Contrast
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Color
@@ -31,15 +33,17 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     private val bannerText = TextView(context).apply { setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) }
     /** Red on purpose in both themes: it has to read as an alert. */
     val banner = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(4), dp(8), dp(4)); isVisible = false
+        gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(14), dp(4), dp(8), dp(4)); isVisible = false
         addView(bannerText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(Button(context).apply { text = "Stop sharing"; isAllCaps = false; setOnClickListener { onStop() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(36)))
+        addView(Button(context).apply { text = "Stop sharing"; isAllCaps = false; setOnClickListener { onStop() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
     }
 
     fun restyle() {
         val k = theme.kit
         banner.setBackgroundColor(k.danger)
-        (banner.getChildAt(1) as Button).apply { setTextColor(k.danger); setBackgroundColor(Color.WHITE) }
+        val on = Contrast.on(k.danger) // white on the light theme's red, near-black on the paler red of the dark theme
+        bannerText.setTextColor(on)
+        (banner.getChildAt(1) as Button).apply { setTextColor(k.danger); insetBackground(ColorDrawable(on), dp(6)); setPadding(dp(14), 0, dp(14), 0) }
     }
 
     private var consentDialog: android.app.Dialog? = null

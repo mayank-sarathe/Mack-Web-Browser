@@ -197,4 +197,16 @@
     <string name="location">Location</string>
     <string name="popups">Pop-ups</string>
     <string name="never_translate">Never translate</string>
+    <string name="tab_in_use">This tab is in use</string>
+    <string name="profile_word">Profile</string>
+    <string name="autofill_on">On: your autofill service fills and saves sign-in forms</string>
+    <string name="autofill_none">No autofill service selected. Choose one below</string>
+    <string name="not_supported">Not supported on this device</string>
+    <string name="last_updated">Last updated: %1$s</string>
+    <string name="last_updated_never">Last updated: never (using the lists bundled with this version)</string>
+    <string name="checked_at">%1$s · checked %2$s%3$s</string>
+    <string name="open_autofill_settings">Open Android Settings, then Passwords &amp; autofill</string>
+    <string name="history_cleared">History cleared</string>
+    <string name="appearance_reset">Appearance reset</string>
+    <string name="permissions_reset">Site permissions reset</string>
 </resources>

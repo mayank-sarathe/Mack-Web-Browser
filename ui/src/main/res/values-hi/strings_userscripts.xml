@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="script_check_failed">स्क्रिप्ट जांची नहीं जा सकी.</string>
+    <string name="script_downloading">स्क्रिप्ट डाउनलोड हो रही है…</string>
+    <string name="install_script_title">यूज़रस्क्रिप्ट इंस्टॉल करें?</string>
+    <string name="replace_script_title">इंस्टॉल की हुई यूज़रस्क्रिप्ट बदलें?</string>
+    <string name="script_from">स्रोत: %1$s</string>
+    <string name="script_busy">पिछली स्क्रिप्ट पर काम चल रहा है.</string>
+    <string name="pasted_script">पेस्ट की हुई स्क्रिप्ट</string>
+    <string name="checking_updates">अपडेट जांचे जा रहे हैं…</string>
+    <plurals name="scripts_unchecked">
+        <item quantity="one">%1$d स्क्रिप्ट जांची नहीं जा सकी.</item>
+        <item quantity="other">%1$d स्क्रिप्ट जांची नहीं जा सकीं.</item>
+    </plurals>
+    <string name="scripts_up_to_date">सभी स्क्रिप्ट अप-टू-डेट हैं.</string>
+    <string name="script_newer">सर्वर पर नई कॉपी है. इसमें कोई नई साइट या अधिकार नहीं जुड़ता.</string>
+    <string name="script_newer_version">सर्वर पर नई कॉपी है, वर्शन %1$s. इसमें कोई नई साइट या अधिकार नहीं जुड़ता.</string>
+    <string name="script_update_of">%1$s का अपडेट</string>
+    <string name="script_update_of_version">%1$s का वर्शन %2$s में अपडेट</string>
+    <string name="update_named">%1$s अपडेट करें?</string>
+    <string name="update_word">अपडेट करें</string>
+    <string name="update_adds_powers">अपडेट में नई साइटें या अधिकार जुड़ते हैं</string>
+    <string name="new_in_update">इस अपडेट में नया</string>
+    <string name="install_word">इंस्टॉल करें</string>
+</resources>

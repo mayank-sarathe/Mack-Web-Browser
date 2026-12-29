@@ -197,4 +197,16 @@
     <string name="location">जगह</string>
     <string name="popups">पॉप-अप</string>
     <string name="never_translate">कभी अनुवाद न करें</string>
+    <string name="tab_in_use">यह टैब इस्तेमाल में है</string>
+    <string name="profile_word">प्रोफ़ाइल</string>
+    <string name="autofill_on">चालू: आपकी ऑटोफ़िल सेवा साइन-इन फ़ॉर्म भरती और सेव करती है</string>
+    <string name="autofill_none">कोई ऑटोफ़िल सेवा नहीं चुनी गई. नीचे से चुनें</string>
+    <string name="not_supported">इस डिवाइस पर उपलब्ध नहीं</string>
+    <string name="last_updated">पिछला अपडेट: %1$s</string>
+    <string name="last_updated_never">पिछला अपडेट: कभी नहीं (इस वर्शन के साथ आई सूचियां इस्तेमाल हो रही हैं)</string>
+    <string name="checked_at">%1$s · %2$s को जांचा गया%3$s</string>
+    <string name="open_autofill_settings">Android सेटिंग खोलें, फिर ‘पासवर्ड और ऑटोफ़िल’</string>
+    <string name="history_cleared">इतिहास साफ़ हो गया</string>
+    <string name="appearance_reset">रूप रीसेट हो गया</string>
+    <string name="permissions_reset">साइट अनुमतियां रीसेट हो गईं</string>
 </resources>

@@ -96,10 +96,10 @@ class OverlayHost(
             signals.refreshStrip(); return n
         }
         override fun trimCache() { thumbs.evictAll(); System.gc() }
-        override fun shieldsLabel(host: String) = shields.sites.modeFor(host, current?.isPrivate == true).label
+        override fun shieldsLabel(host: String) = shields.sites.modeFor(host, current?.isPrivate == true).words(context)
         override fun permissionsLabel(host: String): String {
-            val p = listOf("Camera" to SiteStore.CAMERA to Perm.ASK, "Microphone" to SiteStore.MIC to Perm.ASK, "Location" to SiteStore.LOCATION to Perm.BLOCK, "Popups" to SiteStore.POPUPS to Perm.BLOCK)
-            return p.joinToString(" · ") { (a, d) -> "${a.first} ${sites.perm(host, a.second, d, current?.isPrivate == true).name.lowercase()}" }
+            val p = listOf(R.string.camera to SiteStore.CAMERA to Perm.ASK, R.string.microphone to SiteStore.MIC to Perm.ASK, R.string.location to SiteStore.LOCATION to Perm.BLOCK, R.string.popups_row to SiteStore.POPUPS to Perm.BLOCK)
+            return p.joinToString(" · ") { (a, d) -> "${context.getString(a.first)} ${sites.perm(host, a.second, d, current?.isPrivate == true).words(context).lowercase()}" }
         }
         override fun docked(inset: Int, side: Int) { if (inset >= 0) { dockInset = inset; dockSide = side }; signals.applyPagesFrame() }
         override fun toggleDeviceMode() { deviceMode.toggle() }
@@ -327,13 +327,13 @@ class OverlayHost(
         override fun blocked(tab: EngineTab) = shields.blockedCount(tab.id)
         override fun hidden(tab: EngineTab) = privateLock?.hides(tab) == true
         override fun sleep(tab: EngineTab) {
-            if (tab === current || tab === model.split || tab === sharingTab()) { signals.toast("This tab is in use"); return }
+            if (tab === current || tab === model.split || tab === sharingTab()) { signals.toast(context.getString(R.string.tab_in_use)); return }
             tab.sleep(); signals.refreshStrip()
         }
         override fun end(tab: EngineTab) = tabs.closeTab(tab)
         override fun select(tab: EngineTab) = tabs.select(tab)
         override fun thumbnailBytes() = thumbs.sizeBytes
-        override fun profileName(tab: EngineTab) = session.profiles.all().firstOrNull { session.profiles.engineProfile(it.id) == tab.profile }?.name ?: "Profile"
+        override fun profileName(tab: EngineTab) = session.profiles.all().firstOrNull { session.profiles.engineProfile(it.id) == tab.profile }?.name ?: context.getString(R.string.profile_word)
         override fun close() { current?.view?.requestFocus() }
     })
 
@@ -379,8 +379,8 @@ class OverlayHost(
             set(v) { shields.sites.fingerprint = v }
         override val webAuthnStatus: String get() = engine.webAuthenticationStatus
         override val autofillStatus: String get() = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.let {
-            if (it.isAutofillSupported && it.hasEnabledAutofillServices()) "On: your autofill service fills and saves sign-in forms" else if (it.isAutofillSupported) "No autofill service selected. Choose one below" else "Not supported on this device"
-        } ?: "Not supported on this device"
+            if (it.isAutofillSupported && it.hasEnabledAutofillServices()) context.getString(R.string.autofill_on) else if (it.isAutofillSupported) context.getString(R.string.autofill_none) else context.getString(R.string.not_supported)
+        } ?: context.getString(R.string.not_supported)
         override var autoUpdateLists: Boolean
             get() = io.github.mackweb.browser.shields.FilterManager.of(context).autoUpdate
             set(v) { io.github.mackweb.browser.shields.FilterManager.of(context).autoUpdate = v }
@@ -388,8 +388,8 @@ class OverlayHost(
         override fun filterLastUpdated(): String {
             val m = io.github.mackweb.browser.shields.FilterManager.of(context)
             val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-            val updated = if (m.lastUpdated > 0) "Last updated: ${fmt.format(java.util.Date(m.lastUpdated))}" else "Last updated: never (using the lists bundled with this version)"
-            return if (m.lastCheck > 0) "$updated · checked ${fmt.format(java.util.Date(m.lastCheck))}${if (m.lastSummary.isNotEmpty()) " (${m.lastSummary})" else ""}" else updated
+            val updated = if (m.lastUpdated > 0) context.getString(R.string.last_updated, fmt.format(java.util.Date(m.lastUpdated))) else context.getString(R.string.last_updated_never)
+            return if (m.lastCheck > 0) context.getString(R.string.checked_at, updated, fmt.format(java.util.Date(m.lastCheck)), if (m.lastSummary.isNotEmpty()) " (${m.lastSummary})" else "") else updated
         }
         override fun checkFilterUpdates(done: (String) -> Unit) {
             val h = android.os.Handler(android.os.Looper.getMainLooper())
@@ -397,7 +397,7 @@ class OverlayHost(
                 val r = try { io.github.mackweb.browser.shields.FilterManager.of(context).checkNow() } catch (e: Throwable) { null }
                 val failed = r?.count { it.outcome == io.github.mackweb.browser.engine.UpdateOutcome.FAILED || it.outcome == io.github.mackweb.browser.engine.UpdateOutcome.REJECTED } ?: -1
                 val changed = r?.count { it.outcome == io.github.mackweb.browser.engine.UpdateOutcome.UPDATED } ?: 0
-                h.post { done(if (r == null) "Could not check for updates." else if (failed > 0 && changed == 0) "Could not reach $failed list(s); kept the previous copies." else if (changed > 0) "Updated $changed list(s)." else "Already up to date.") }
+                h.post { done(if (r == null) context.getString(R.string.update_check_failed) else if (failed > 0 && changed == 0) context.getString(R.string.filters_unreachable, failed) else if (changed > 0) context.getString(R.string.filters_updated, changed) else context.getString(R.string.up_to_date)) }
             }, "mdx-filter-check").start()
         }
         override var usageCounts: Boolean
@@ -527,7 +527,7 @@ class OverlayHost(
         override fun clearProfileData(id: String) = session.clearProfileData(id)
         override val googleAvailable get() = session.googleAvailable
         override fun signInProfile(id: String) = session.signIn(id)
-        override fun signOutProfile(id: String) { session.signOutProfile(id); signals.toast("Signed out. This profile is local again") }
+        override fun signOutProfile(id: String) { session.signOutProfile(id); signals.toast(context.getString(R.string.signed_out_local)) }
         override fun googleWebActive(id: String) = session.accounts.hasSession(id, WebProvider.GOOGLE)
         override fun connectGoogleWeb(id: String) = session.connectWebFor(id)
         override fun disconnectGoogleWeb(id: String) = session.disconnectWeb(id)
@@ -540,10 +540,10 @@ class OverlayHost(
         override fun openDownloads() { router.open(io.github.mackweb.browser.engine.InternalPage.DOWNLOADS) }
         override fun openAutofillSettings() {
             try { context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${context.packageName}"))) }
-            catch (_: Exception) { try { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) { signals.toast("Open Android Settings, then Passwords & autofill") } }
+            catch (_: Exception) { try { context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (_: Exception) { signals.toast(context.getString(R.string.open_autofill_settings)) } }
         }
         override fun confirmClearData() = shell.confirmClearData()
-        override fun clearHistory() { session.store.clearHistory(); signals.toast("History cleared") }
+        override fun clearHistory() { session.store.clearHistory(); signals.toast(context.getString(R.string.history_cleared)) }
         // Not a [CloseCleaner] of its own: only the activity's one may be made.
         private fun closeChoice() = CloseCleaner.choiceOf(prefs, session.profiles.suffix())
         private fun setCloseChoice(c: io.github.mackweb.browser.engine.ClearOnClose.Choice) = CloseCleaner.setChoice(prefs, session.profiles.suffix(), c)
@@ -553,9 +553,9 @@ class OverlayHost(
         override fun resetAppearance() {
             theme.setChoice(ThemeChoice.SYSTEM)
             layoutPrefs.styleChoice = LayoutStyle.AUTO; layoutPrefs.addressBar = io.github.mackweb.browser.engine.AddressBarPosition.BOTTOM; layoutPrefs.resetTabLayout() // top strip, expanded, 240 dp
-            shell.applyLayout(); signals.toast("Appearance reset")
+            shell.applyLayout(); signals.toast(context.getString(R.string.appearance_reset))
         }
-        override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast("Site permissions reset") }
+        override fun resetSitePermissions() { sites.clearAll(); policy.forgetMediaChoices(); signals.toast(context.getString(R.string.permissions_reset)) }
         override fun prompt(title: String, initial: String, ok: (String) -> Unit) = kit.prompt(title, initial, ok)
         override fun openAbout() { router.open(io.github.mackweb.browser.engine.InternalPage.ABOUT) }
         override fun openTranslateSettings() { translateSettings() }

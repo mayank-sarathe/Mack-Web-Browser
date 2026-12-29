@@ -21,27 +21,27 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
 
     private fun <T> background(work: () -> T, done: (T) -> Unit) {
         busy = true
-        Thread { val result = runCatching(work); signals.ui.post { busy = false; result.onSuccess(done).onFailure { toast("The script could not be checked.") } } }.apply { isDaemon = true }.start()
+        Thread { val result = runCatching(work); signals.ui.post { busy = false; result.onSuccess(done).onFailure { toast(context.getString(R.string.script_check_failed)) } } }.apply { isDaemon = true }.start()
     }
 
     fun fromLink(url: String, saved: () -> Unit = {}) {
         if (busy) return
-        toast("Downloading the script…")
+        toast(context.getString(R.string.script_downloading))
         background({ install.fromLink(url, System.currentTimeMillis()) }) { draft ->
             val script = draft.script
             if (script == null) toast(draft.error.orEmpty())
-            else ScriptInstall.sameAs(store.all(), script).let { s -> review(s, if (s.id == script.id) "Install userscript?" else "Replace installed userscript?", "From $url", saved) }
+            else ScriptInstall.sameAs(store.all(), script).let { s -> review(s, if (s.id == script.id) context.getString(R.string.install_script_title) else context.getString(R.string.replace_script_title), context.getString(R.string.script_from, url), saved) }
         }
     }
 
     /** A script typed or pasted in. Returns an error to show on the form, or null when the form is done with. */
     fun fromText(name: String, patterns: String, source: String, saved: () -> Unit): String? {
-        if (busy) return "Still working on the last script."
+        if (busy) return context.getString(R.string.script_busy)
         val draft = UserscriptStore.draft(System.currentTimeMillis(), name, patterns, source)
         val script = draft.script ?: return draft.error
         // Nothing to approve: saved at once, as it always was.
         if (script.grants.isEmpty() && script.meta.requires.isEmpty()) return store.install(script).also { if (it == null) saved() }
-        background({ install.withRequires(script) }) { d -> d.script?.let { review(it, "Install userscript?", "Pasted script", saved) } ?: toast(d.error.orEmpty()) }
+        background({ install.withRequires(script) }) { d -> d.script?.let { review(it, context.getString(R.string.install_script_title), context.getString(R.string.pasted_script), saved) } ?: toast(d.error.orEmpty()) }
         return null
     }
 
@@ -49,14 +49,14 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
     fun checkUpdates(changed: () -> Unit) {
         if (busy) return
         val installed = store.all().filter { it.sourceUrl.isNotEmpty() }
-        toast("Checking for updates…")
+        toast(context.getString(R.string.checking_updates))
         background({
             var failed = 0
             val found = installed.mapNotNull { old -> try { install.update(old) } catch (_: IOException) { failed++; null } }
             found to failed
         }) { (found, failed) ->
-            if (failed > 0) toast("$failed script${if (failed == 1) "" else "s"} could not be checked.")
-            else if (found.isEmpty()) toast("All scripts are up to date.")
+            if (failed > 0) toast(context.resources.getQuantityString(R.plurals.scripts_unchecked, failed, failed))
+            else if (found.isEmpty()) toast(context.getString(R.string.scripts_up_to_date))
             offer(found, changed)
         }
     }
@@ -65,15 +65,15 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
     private fun offer(updates: List<ScriptInstall.Update>, changed: () -> Unit) {
         val u = updates.firstOrNull() ?: return
         val next = { offer(updates.drop(1), changed) }
-        val version = u.script.meta.version.take(30).let { if (it.isEmpty()) "" else " to version $it" }
-        if (u.added.isEmpty()) StyledDialog.show(context, kit, "Update ${u.script.name}?", "A newer copy$version is on the server. It adds no sites or powers.", positive = "Update", onDecline = next) {
+        val version = u.script.meta.version.take(30)
+        if (u.added.isEmpty()) StyledDialog.show(context, kit, context.getString(R.string.update_named, u.script.name), if (version.isEmpty()) context.getString(R.string.script_newer) else context.getString(R.string.script_newer_version, version), positive = context.getString(R.string.update_word), onDecline = next) {
             apply(u.script, changed); next()
-        } else review(u.script, "Update adds sites or powers", "Update of ${u.script.name}$version", changed, listOf(ScriptRules.Section("New in this update", u.added)), next)
+        } else review(u.script, context.getString(R.string.update_adds_powers), if (version.isEmpty()) context.getString(R.string.script_update_of, u.script.name) else context.getString(R.string.script_update_of_version, u.script.name, version), changed, listOf(ScriptRules.Section(context.getString(R.string.new_in_update), u.added)), next)
     }
 
     private fun apply(script: Userscript, saved: () -> Unit) {
         val error = store.install(script)
-        if (error != null) toast(error) else { toast("Saved ${script.name}"); saved() }
+        if (error != null) toast(error) else { toast(context.getString(R.string.saved_named, script.name)); saved() }
     }
 
     private fun review(script: Userscript, title: String, from: String, saved: () -> Unit, first: List<ScriptRules.Section> = emptyList(), after: () -> Unit = {}) {
@@ -89,7 +89,7 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
             section.lines.forEach { line(it, 13f, kit.mute) }
         }
         val scroll = ScrollView(context).apply { addView(box) }
-        StyledDialog.show(context, kit, title, content = scroll, positive = "Install", guardMs = 800, consent = true, onDecline = after) {
+        StyledDialog.show(context, kit, title, content = scroll, positive = context.getString(R.string.install_word), guardMs = 800, consent = true, onDecline = after) {
             apply(script, saved); after()
         }
     }

@@ -19,11 +19,21 @@ import io.github.mackweb.browser.engine.UploadFlow
 internal fun Context.said(english: String): String {
     (SAID[english] ?: GUIDE_WORDS[english])?.let { return getString(it) }
     guideSentence(english)?.let { return it }
-    for ((pattern, id) in SAID_PATTERNS) pattern.matchEntire(english)?.let { return getString(id, it.groupValues[1]) }
+    for ((pattern, id) in SAID_PATTERNS) pattern.matchEntire(english)?.let { return getString(id, *it.groupValues.drop(1).toTypedArray()) }
     SAID_ENTRIES.matchEntire(english)?.let { m -> return m.groupValues[1].toInt().let { resources.getQuantityString(R.plurals.crashes_many, it, it) } }
     if (english.endsWith(MEMORY_NOTE)) return getString(R.string.memory_not_crashes, said(english.removeSuffix(MEMORY_NOTE)))
     return english
 }
+
+/** How the last filter update went, as the filter manager keeps it: "2 updated, 1 failed (kept the previous copy)". */
+internal fun Context.filterSummary(english: String): String {
+    val m = FILTER_SUMMARY.matchEntire(english) ?: return english
+    val (changed, failed) = m.destructured
+    val done = if (changed.isEmpty()) getString(R.string.filter_up_to_date) else getString(R.string.filter_updated, changed)
+    return if (failed.isEmpty()) done else getString(R.string.filter_summary_failed, done, failed)
+}
+
+private val FILTER_SUMMARY = Regex("(?:(\\d+) updated|up to date)(?:, (\\d+) failed \\(kept the previous copy\\))?")
 
 private const val MEMORY_NOTE = " Memory closes are not crashes."
 private val SAID_ENTRIES = Regex("(\\d+) entries, newest first\\.")
@@ -35,10 +45,24 @@ private val SAID_PATTERNS = listOf(
     Regex("The address is for another kind of proxy\\. Leave out (.*)://") to R.string.proxy_other_kind,
     Regex("\"(.*)\" is not a host\\. Use names such as router\\.lan or \\*\\.example\\.com\\.") to R.string.proxy_not_host,
     Regex("(@.*) is already used") to R.string.keyword_used,
+    // the filter engine's name and the passkey status, on About and in Settings
+    Regex("adblock-rust (.*) \\(([^)]*) rules\\)") to R.string.filter_engine_rules,
+    Regex("adblock-rust (.*) \\(([^)]*) rules, loading lists\\)") to R.string.filter_engine_loading,
+    Regex("host list \\(([^)]*) rules\\)") to R.string.filter_host_list,
+    Regex("Not available: WebView (.*) does not offer WEB_AUTHENTICATION") to R.string.passkeys_not_offered,
+    Regex("Off in this browser \\(mode (.*)\\); sites use your password\\. WebView (.*) could support passkeys") to R.string.passkeys_off_could,
+    Regex("Off in this browser; sites use your password \\(WebView (.*)\\)") to R.string.passkeys_off,
 )
 
 private val SAID = mapOf(
     ProfilePolicy.createBlockedReason(false)!! to R.string.profiles_blocked,
+    "That address is not an image" to R.string.image_not_image,
+    "The image is empty" to R.string.image_empty,
+    "This image is too large to share (over 20 MB)" to R.string.image_too_large,
+    "downloaded" to R.string.filter_source_downloaded,
+    "bundled copy" to R.string.filter_source_bundled,
+    "not downloaded yet" to R.string.filter_source_missing,
+    "Chosen folder" to R.string.chosen_folder,
     "1 entry." to R.string.crashes_one,
     DefaultBrowserPrompt.MENU_ITEM to R.string.set_default_browser,
     DefaultBrowserPrompt.TITLE to R.string.default_prompt_title,

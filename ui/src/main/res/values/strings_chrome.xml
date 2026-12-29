@@ -66,4 +66,22 @@
     <string name="dismiss_word">Dismiss</string>
     <string name="overlay_blocking">Another app is drawing over Mack. Turn it off, then try again.</string>
     <string name="read_more_mack">Read more about Mack, opens in a new tab</string>
+    <string name="coord_title">Coordinates</string>
+    <string name="coord_copied">Copied: %1$s</string>
+    <string name="coord_looking">Looking for coordinates…</string>
+    <string name="coord_none">No coordinates found on this page</string>
+    <string name="coord_none_allow">No coordinates here. Allow location to use GPS</string>
+    <string name="coord_note">Copied exactly as the map shows them, no rounding.</string>
+    <string name="coord_drop_pin">Drop pin here: right-click (or press and hold) the exact spot on the map, then tap the pin button. Pin, map centre and GPS are shown below; the pin is the one to copy.</string>
+    <string name="coord_page_pin">Page pin</string>
+    <string name="coord_map_centre">Map centre</string>
+    <string name="coord_live_gps">Live GPS</string>
+    <string name="coord_allow">Tap to allow location</string>
+    <string name="coord_unavailable">Not available on this page</string>
+    <string name="coord_loading">Looking…</string>
+    <string name="coord_copy">Copy</string>
+    <string name="coord_decimal">Decimal</string>
+    <string name="coord_maps_link">Maps link</string>
+    <string name="coord_open_maps">Open in Maps</string>
+    <string name="coord_open_maps_note">Opens the best coordinate in a new tab</string>
 </resources>

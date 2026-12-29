@@ -248,7 +248,7 @@ class NewTabController(
             val op = TodoList.parse(message)
             if ((op is TodoList.Add && op.due != null) || (op is TodoList.SetDue && op.due != null)) askForReminders(tab)
         }
-        out.toast?.let { signals.toast(it) }
+        out.toast?.let { signals.toast(signals.said(it)) }
         // the asking page always gets an answer (so it can never wait on a refused wish); the others only when something changed
         val others = if (out.changed) openTabs().filter { it !== tab && it.url == UrlPolicy.BLANK } else emptyList()
         (others + tab).forEach { t -> t.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", TodoBridge.STATE_KEY).put(TodoBridge.STATE_KEY, todo.json(profile, todoAllowed(t)))
@@ -274,7 +274,8 @@ class NewTabController(
         // the same LayoutPrefs store Settings → Appearance & Layout reads and writes
         o.put("style", layout.styleChoice.name).put("bar", layout.bookmarksBar.name).put("abar", layout.addressBar.name).put("my", layout.materialYou).put("touch", touchChrome())
         o.put("big", bigScreen()) // optional for the pages: absent or false means "go by your own size"
-        o.put(TabLayoutBridge.STATE_KEY, TabLayoutBridge.json(layout, tabLayoutNow(), touchChrome(), context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL))
+        val rtl = context.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        o.put(TabLayoutBridge.STATE_KEY, TabLayoutBridge.json(layout, tabLayoutNow(), touchChrome(), rtl).also { tabWords(it, rtl) })
         o.put("chips", chips())
         o.put("hero", layout.startHero)
         o.put("projects", layout.startProjects)
@@ -287,7 +288,7 @@ class NewTabController(
         o.put("share", MyState.share(sharingUrl()))
         o.put("tour", tourAvailable())
         whatsNew()?.let { o.put("whatsNew", it) }
-        o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn()))
+        o.put("privacy", PrivacyPayload.json(io.github.mackweb.browser.engine.PrivacyStatsSnapshot.of(history, stats.visible(profile)), stats.meetingsShown(), protectionOn(), java.util.Locale.forLanguageTag(context.getString(R.string.web_lang))))
         // `wall` is the built-in wallpaper to draw, `tone` the tone of the picture behind the wordmark ("d" or "l"; null on Clean and Gradient,
         // which follow the theme) and `pool` how strong the soft local pool behind the wordmark must be on the user's own picture (0 = none).
         val wall = data.wall(profile).ifEmpty { StartLayout.defaultWall(dark) }
@@ -437,18 +438,35 @@ class NewTabController(
 
     /** The Material You page asked for its state, or something changed that it shows. */
     override fun pushMy(tab: EngineTab) = tab.postToPage(PrefKeys.HOME_BRIDGE, myState().also { s -> downloadsBridge?.let { s.put("downloads", it.state(tab)) } }
-        .put(TodoBridge.STATE_KEY, todo.json(activeProfile(), todoAllowed(tab))).toString()).also { nudgeTodo(tab) }   // the same list the Classic page draws, per tab: a private tab is told it has none
+        .put("i18n", StartWords.data(context)).put(TodoBridge.STATE_KEY, todo.json(activeProfile(), todoAllowed(tab))).toString()).also { nudgeTodo(tab) }   // the same list the Classic page draws, per tab: a private tab is told it has none
     /** Set by the composition root: the live downloads list and the Downloads settings for the Turbo panel (`downloads`, see [DownloadsPayload]). Per tab: a private tab's downloads stay out of normal tabs. */
     var downloadsBridge: DownloadsBridge? = null
     /** The Connections setting (0 = Auto 8x, 1, 4, 16), read and written through the same store Settings > Downloads uses. */
     var downloadThreads: () -> Int = { 0 }
     var setDownloadThreads: (Int) -> Unit = {}
+    /** The tab layout's names and its note in the app's language. */
+    private fun tabWords(tabs: JSONObject, rtl: Boolean) {
+        val labels = tabs.getJSONObject("labels"); val modes = tabs.getJSONObject("modes")
+        io.github.mackweb.browser.engine.TabBarPosition.entries.forEach { labels.put(it.name, it.words(context, rtl)) }
+        io.github.mackweb.browser.engine.TabPanelMode.entries.forEach { modes.put(it.name, it.words(context)) }
+        tabLayoutNow()?.reason?.words(context)?.let { tabs.put("note", it) }
+    }
+    /** The Turbo lines in the app's language; the figures are [io.github.mackweb.browser.engine.TurboDownloads]' own. */
     private fun turboJson(): JSONObject {
-        val v = io.github.mackweb.browser.engine.TurboDownloads.view(downloadThreads())
-        return JSONObject().put("threads", v.threads).put("mode", v.mode).put("connections", v.connections).put("pill", v.pill).put("subtitle", v.subtitle)
-            .put("measured", io.github.mackweb.browser.engine.TurboDownloads.measuredLine(v.threads))
-            .put("speedup", v.speedup ?: JSONObject.NULL)
-            .put("choices", JSONArray().also { a -> io.github.mackweb.browser.engine.TurboDownloads.CHOICES.forEach { (k, l) -> a.put(JSONObject().put("k", k).put("label", l)) } })
+        val turbo = io.github.mackweb.browser.engine.TurboDownloads
+        val v = turbo.view(downloadThreads())
+        fun mode(threads: Int, label: String) = if (threads == 0) context.getString(R.string.turbo_auto) else label
+        val name = mode(v.threads, v.mode)
+        val seconds = turbo.MEASURED_SECONDS
+        fun s(n: Int) = "%.1f s".format(java.util.Locale.US, seconds.getValue(n))
+        val measured = if (v.connections == 1) context.getString(R.string.turbo_measured_single, s(1))
+            else if (v.connections in seconds) context.getString(R.string.turbo_measured_many, s(v.connections), v.connections.toString(), s(1)) else ""
+        val faster = v.speedup?.let { Regex("\\d+").find(it)?.value }
+        return JSONObject().put("threads", v.threads).put("mode", name).put("connections", v.connections)
+            .put("pill", if (v.connections == 1) context.getString(R.string.turbo_pill_single, name) else context.getString(R.string.turbo_pill_connections, name, v.connections.toString()))
+            .put("measured", measured)
+            .put("speedup", faster?.let { context.getString(R.string.turbo_speedup, it) } ?: JSONObject.NULL)
+            .put("choices", JSONArray().also { a -> turbo.CHOICES.forEach { (k, l) -> a.put(JSONObject().put("k", k).put("label", mode(k, l))) } })
     }
     /** Set by the composition root: the two Start Page chips' state ([ChipsController.stateJson]). */
     var chips: () -> JSONObject = { JSONObject() }

@@ -173,10 +173,10 @@ class SharedTodoTest {
         assertTrue(layer.contains("document.addEventListener(\"mdx:todo\", function () { syncCorners(); });") && page.contains("document.dispatchEvent(new CustomEvent(\"mdx:todo\"))"))
         assertTrue("the count is the browser's", layer.contains("function todoCount() { return window.mdxTodo ? window.mdxTodo.left || 0 : 0; }"))
         assertTrue(page.contains("To-Do is not kept in a Guest session or a private tab."))
-        assertTrue(page.contains("\"The list is full (\" + T.max + \" tasks). Complete or delete one to add more.\"")); assertEquals("The list is full (100 tasks). Complete or delete one to add more.", TodoList.FULL_MESSAGE)
+        assertTrue(page.contains("_f(\"The list is full (%1\$s tasks). Complete or delete one to add more.\", T.max)")); assertEquals("The list is full (100 tasks). Complete or delete one to add more.", TodoList.FULL_MESSAGE)
     }
     @Test fun thePanelHasNamesForEveryControl() {
-        for (name in listOf("\"Edit: \" + x.text", "\"Delete: \" + x.text", "\"Pin: \"", "\"Unpin: \"", "\"Move up: \" + x.text", "\"Move down: \" + x.text", "\"Edit the task\"", "button(\"todoUndo\", \"Undo\")", "button(\"todoSort\", \"Reorder\")", "button(\"todoClear\", \"Clear completed\")"))
+        for (name in listOf("_f(\"Edit: %1\$s\", x.text)", "_f(\"Delete: %1\$s\", x.text)", "\"Pin: %1\$s\"", "\"Unpin: %1\$s\"", "_f(\"Move up: %1\$s\", x.text)", "_f(\"Move down: %1\$s\", x.text)", "_t(\"Edit the task\")", "button(\"todoUndo\", _t(\"Undo\"))", "button(\"todoSort\", _t(\"Reorder\"))", "button(\"todoClear\", _t(\"Clear completed\"))"))
             assertTrue(name, page.contains(name))
         assertTrue(page.contains("s.setAttribute(\"role\", \"button\"); s.setAttribute(\"tabindex\", \"0\"); s.setAttribute(\"aria-label\", label);"))
         for (rule in listOf("#mdxPanel #todoFoot {", "#mdxPanel #todoFoot button { min-height: 48px;", "#mdxPanel #todoNote {", "#mdxPanel #todoEmpty {", "#mdxPanel #todoullist li .todoupbtn { right: 46px; }")) assertTrue(rule, css.contains(rule))

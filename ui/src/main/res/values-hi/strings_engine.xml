@@ -91,4 +91,9 @@
     <string name="share_start_failed">स्क्रीन कैप्चर शुरू नहीं हो सका</string>
     <string name="private_area_title">प्राइवेट टैब</string>
     <string name="private_area_note">इन्हें प्राइवेट टैब के अंदर सेट और संभालें</string>
+    <string name="turbo_pill_single">%1$s · एक धारा</string>
+    <string name="turbo_pill_connections">%1$s · %2$s कनेक्शन</string>
+    <string name="turbo_speedup">सीमित रफ़्तार वाले सर्वर पर %1$s× तक तेज़</string>
+    <string name="turbo_measured_single">मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल 1 कनेक्शन से %1$s में आई.</string>
+    <string name="turbo_measured_many">मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल %2$s कनेक्शन से %1$s में आई, और 1 कनेक्शन से %3$s में.</string>
 </resources>

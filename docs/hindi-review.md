@@ -99,7 +99,7 @@ Every translated string, with its English. To correct one, change it in the `val
 | blocked_today_word | Blocked today | आज रोके गए |
 | requests_count | %1$d requests | %1$d अनुरोध |
 | webview_limits | Known WebView limits | WebView की जानी-पहचानी सीमाएं |
-| webview_limits_note | Pages run in Android System WebView, so the browser has no extensions and no sync. WebView adds an X-Requested-With header with this app's id to requests; versions that offer a switch have it turned off automatically, others (WebView 159 included) cannot remove it. Passkeys, Credential Manager and Chrome sync are not available. | पेज Android System WebView में चलते हैं, इसलिए ब्राउज़र में एक्सटेंशन और सिंक नहीं हैं. WebView अनुरोधों में इस ऐप की पहचान वाला X-Requested-With हेडर जोड़ता है; जिन वर्शन में स्विच है वहां इसे अपने आप बंद कर दिया जाता है, बाकी (WebView 159 समेत) इसे हटा नहीं सकते. पासकी, Credential Manager और Chrome सिंक उपलब्ध नहीं हैं. |
+| webview_limits_note | Pages run in Android System WebView, so the browser has no extensions and cannot use Chrome sync. Mack has its own sync, only when you sign in with Google: bookmarks through your Google Drive and, if you set it up, open tabs (and history, if you switch it on) between your devices, encrypted with your passphrase. WebView adds an X-Requested-With header with this app's id to requests; versions that offer a switch have it turned off automatically, others (WebView 159 included) cannot remove it. Passkeys, Credential Manager and Chrome sync are not available. | पेज Android System WebView में चलते हैं, इसलिए ब्राउज़र में एक्सटेंशन नहीं हैं और Chrome सिंक नहीं चल सकता. Mack का अपना सिंक है, सिर्फ़ Google से साइन इन करने पर: बुकमार्क आपके Google Drive से और, अगर आप सेट अप करें, तो खुले टैब (और चालू करने पर इतिहास) आपके डिवाइस के बीच, आपके पासफ़्रेज़ से एन्क्रिप्ट होकर. WebView अनुरोधों में इस ऐप की पहचान वाला X-Requested-With हेडर जोड़ता है; जिन वर्शन में स्विच है वहां इसे अपने आप बंद कर दिया जाता है, बाकी (WebView 159 समेत) इसे हटा नहीं सकते. पासकी, Credential Manager और Chrome सिंक उपलब्ध नहीं हैं. |
 | kind_bug | Bug | गड़बड़ी |
 | kind_idea | Idea | सुझाव |
 | kind_question | Question | सवाल |
@@ -403,6 +403,11 @@ Every translated string, with its English. To correct one, change it in the `val
 | share_start_failed | Could not start screen capture | स्क्रीन कैप्चर शुरू नहीं हो सका |
 | private_area_title | Private tabs | प्राइवेट टैब |
 | private_area_note | Set up and manage them inside Private tabs | इन्हें प्राइवेट टैब के अंदर सेट और संभालें |
+| turbo_pill_single | %1$s · single stream | %1$s · एक धारा |
+| turbo_pill_connections | %1$s · %2$s connections | %1$s · %2$s कनेक्शन |
+| turbo_speedup | Up to %1$s× faster on capped mirrors | सीमित रफ़्तार वाले सर्वर पर %1$s× तक तेज़ |
+| turbo_measured_single | Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with 1 connection. | मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल 1 कनेक्शन से %1$s में आई. |
+| turbo_measured_many | Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with %2$s connections, and %3$s with 1. | मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल %2$s कनेक्शन से %1$s में आई, और 1 कनेक्शन से %3$s में. |
 
 ## ui/src/main/res/values-hi/strings_external.xml
 
@@ -929,6 +934,10 @@ Every translated string, with its English. To correct one, change it in the `val
 | script_code_hint | JavaScript (max 1 MB), or a .user.js link | JavaScript (ज़्यादा से ज़्यादा 1 MB), या .user.js लिंक |
 | add_userscript | Add userscript | यूज़रस्क्रिप्ट जोड़ें |
 | close_sidebar | Close sidebar | साइडबार बंद करें |
+| dl_error_link_expired_short | Link expired | लिंक की समय-सीमा खत्म |
+| downloads_count (one) | %1$d download | %1$d डाउनलोड |
+| downloads_count (other) | %1$d downloads | %1$d डाउनलोड |
+| todo_list_full | The list is full (%1$s tasks). Complete or delete one to add more. | सूची भर गई है (%1$s काम). और जोड़ने के लिए किसी काम को पूरा करें या मिटाएं. |
 
 ## ui/src/main/res/values-hi/strings_pdf.xml
 
@@ -1169,6 +1178,7 @@ Every translated string, with its English. To correct one, change it in the `val
 | clear_profile_message | Bookmarks, history, saved pages, cookies and site data of this profile are deleted. The profile and its Google account stay. | इस प्रोफ़ाइल के बुकमार्क, इतिहास, सेव पेज, कुकी और साइट डेटा मिट जाएंगे. प्रोफ़ाइल और उसका Google खाता रहेंगे. |
 | data_cleared_for | Data cleared for %1$s | %1$s का डेटा साफ़ हो गया |
 | signed_out_local | Signed out. This profile is local again | साइन आउट हो गए. यह प्रोफ़ाइल फिर लोकल है |
+| profiles_blocked | This Android WebView cannot keep profiles apart, so extra profiles are off. Update Android System WebView to use them. | यह Android WebView प्रोफ़ाइलों को अलग नहीं रख सकता, इसलिए अतिरिक्त प्रोफ़ाइलें बंद हैं. इन्हें इस्तेमाल करने के लिए Android System WebView अपडेट करें. |
 
 ## ui/src/main/res/values-hi/strings_reader.xml
 
@@ -1672,7 +1682,7 @@ Every translated string, with its English. To correct one, change it in the `val
 | save | Save | सेव करें |
 | group_colour | Group colour | ग्रुप का रंग |
 | ungroup_named_title | Ungroup “%1$s”? | “%1$s” ग्रुप हटाएं? |
-| ungroup_body | Its open tabs stay.  | इसके खुले टैब बने रहेंगे. |
+| ungroup_body | Its open tabs stay. | इसके खुले टैब बने रहेंगे. |
 | delete_named_title | Delete “%1$s”? | “%1$s” मिटाएं? |
 | group_empty_body | The group has no tabs. | इस ग्रुप में कोई टैब नहीं है. |
 | delete | Delete | मिटाएं |
@@ -1768,6 +1778,7 @@ Every translated string, with its English. To correct one, change it in the `val
 | tab_limit | Tab limit reached (%1$s) | टैब की सीमा पूरी हो गई (%1$s) |
 | no_closed_tabs | No recently closed tabs | हाल में बंद किया कोई टैब नहीं |
 | tab_limit_group | Tab limit reached (%1$s). The other pages stay saved in %2$s. | टैब की सीमा पूरी हो गई (%1$s). बाकी पेज %2$s में सेव रहेंगे. |
+| popup_refused | Tab limit reached (%1$s). The page's new window was not opened. | टैब की सीमा (%1$s) पूरी हो गई. पेज की नई विंडो नहीं खोली गई. |
 
 ## ui/src/main/res/values-hi/strings_translate.xml
 
@@ -1860,6 +1871,525 @@ Every translated string, with its English. To correct one, change it in the `val
 | update_adds_powers | Update adds sites or powers | अपडेट में नई साइटें या अधिकार जुड़ते हैं |
 | new_in_update | New in this update | इस अपडेट में नया |
 | install_word | Install | इंस्टॉल करें |
+
+## ui/src/main/res/values-hi/strings_web.xml
+
+| Key | English | Hindi |
+| --- | --- | --- |
+| web_lang | en | hi |
+| web_open_n_in_mack_screen_sharing | Open %1$s in Mack: screen sharing with no app | Mack में %1$s खोलें: बिना ऐप के स्क्रीन शेयरिंग |
+| web_dusk_ridge | Dusk Ridge | डस्क रिज |
+| web_ribbon | Ribbon | रिबन |
+| web_aurora | Aurora | ऑरोरा |
+| web_paper_dawn | Paper Dawn | पेपर डॉन |
+| web_tide | Tide | टाइड |
+| web_clean | Clean | सादा |
+| web_gradient | Gradient | ग्रेडिएंट |
+| web_your_picture | Your picture | आपकी तस्वीर |
+| web_shields | Shields | Shields |
+| web_blocked_today | Blocked today | आज ब्लॉक हुए |
+| web_turbo_downloads | Turbo downloads | टर्बो डाउनलोड |
+| web_connections_per_file | Connections per file | हर फ़ाइल के कनेक्शन |
+| web_to_do | To-Do | To-Do |
+| web_your_next_task | Your next task | आपका अगला काम |
+| web_screen_sharing | Screen sharing | स्क्रीन शेयरिंग |
+| web_no_app_needed | No app needed | ऐप की ज़रूरत नहीं |
+| web_today_all_time_and_the_last | Today, all-time and the last days | आज, अब तक और पिछले दिन |
+| web_connections_and_what_is_downloading | Connections and what is downloading | कनेक्शन और चल रहे डाउनलोड |
+| web_how_it_works_in_three_steps | How it works, in three steps | तीन कदम में समझें |
+| web_logo | Logo | लोगो |
+| web_opens_mack_today | Opens Mack today | 'आज का Mack' खुलता है |
+| web_clock | Clock | घड़ी |
+| web_the_time_in_the_clock_style | The time, in the clock style chosen above | समय, ऊपर चुनी घड़ी की शैली में |
+| web_date | Date | तारीख |
+| web_with_the_clock | With the clock | घड़ी के साथ |
+| web_search_box | Search box | खोज बॉक्स |
+| web_in_the_page_as_well_as | In the page, as well as the address bar | पेज में भी, पता बार के अलावा |
+| web_shortcut_row | Shortcut row | शॉर्टकट पंक्ति |
+| web_favorites_and_meetings_always_one_row | Favorites and meetings, always one row | पसंदीदा और मीटिंग, हमेशा एक पंक्ति |
+| web_status_line | Status line | स्थिति पंक्ति |
+| web_shields_turbo_and_screen_sharing | Shields, Turbo and screen sharing | Shields, टर्बो और स्क्रीन शेयरिंग |
+| web_cards | Cards | कार्ड |
+| web_the_widgets_that_are_on_below | The widgets that are on, below | चालू विजेट, नीचे |
+| web_to_do_button | To-Do button | To-Do बटन |
+| web_your_task_list | Your task list | आपके कामों की सूची |
+| web_apps_button | Apps button | ऐप्स बटन |
+| web_google_apps | Google apps | Google ऐप्स |
+| web_dynamic_mack_link | Dynamic Mack link | Dynamic Mack लिंक |
+| web_the_developers_own_projects | The developer's own projects | डेवलपर के अपने प्रोजेक्ट |
+| web_join | Join | जुड़ें |
+| web_open | Open | खोलें |
+| web_search | Search | खोजें |
+| web_join_meeting | Join meeting | मीटिंग में जुड़ें |
+| web_open_link | Open link | लिंक खोलें |
+| web_search_or_paste_a_link | Search or paste a link | खोजें या लिंक चिपकाएं |
+| web_search_or_paste_a_meeting_link | Search, or paste a meeting link | खोजें या मीटिंग लिंक चिपकाएं |
+| web_the_desktop_shell_is_installed_and | The desktop shell is installed and trusted | डेस्कटॉप शेल इंस्टॉल है और भरोसेमंद है |
+| web_installed_but_not_the_build_mack | Installed, but not the build Mack trusts | इंस्टॉल है, पर वह build नहीं जिस पर Mack भरोसा करता है |
+| web_optional_desktop_shell_mack_works_without | Optional desktop shell. Mack works without it | वैकल्पिक डेस्कटॉप शेल. Mack इसके बिना भी चलता है |
+| web_n_blocked_all_time | %1$s blocked all-time | अब तक %1$s ब्लॉक |
+| web_shields_off_for_now | Shields · off for now | Shields · अभी बंद |
+| web_hide_numbers | Hide numbers | आंकड़े छिपाएं |
+| web_show_numbers | Show numbers | आंकड़े दिखाएं |
+| web_bars_blocked_per_day_last_n | Bars: blocked per day, last %1$s days. Data and time saved are all-time estimates. | स्तंभ: हर दिन ब्लॉक हुए, पिछले %1$s दिन. बचा डेटा और समय अब तक के अनुमान हैं. |
+| web_data_and_time_saved_are_all | Data and time saved are all-time estimates. | बचा डेटा और समय अब तक के अनुमान हैं. |
+| web_ads_and_trackers_blocked_per_day | Ads and trackers blocked per day, oldest first: %1$s | हर दिन ब्लॉक हुए विज्ञापन और ट्रैकर, पुराने पहले: %1$s |
+| web_ads_and_trackers_blocked_on_each | Ads and trackers blocked on each of the last %1$s days (numbers hidden) | पिछले %1$s दिनों में हर दिन ब्लॉक हुए विज्ञापन और ट्रैकर (आंकड़े छिपे हैं) |
+| web_all_projects | All projects | सभी प्रोजेक्ट |
+| web_other_projects | Other projects | दूसरे प्रोजेक्ट |
+| web_learn_more | Learn more | और जानें |
+| web_learn_more_about_n | Learn more about %1$s | %1$s के बारे में और जानें |
+| web_auto | Auto | ऑटो |
+| web_connections_per_download_n | Connections per download: %1$s | हर डाउनलोड के कनेक्शन: %1$s |
+| web_single_stream_no_speedup_claimed | Single stream, no speedup claimed | एक ही धारा, तेज़ होने का कोई दावा नहीं |
+| web_n_of_n | %1$s of %2$s | %2$s में से %1$s |
+| web_n_so_far | %1$s so far | अब तक %1$s |
+| web_checking_the_file | Checking the file | फ़ाइल जांची जा रही है |
+| web_waiting_for_its_turn | Waiting for its turn | अपनी बारी का इंतज़ार |
+| web_saving_to_your_folder | Saving to your folder | आपके फ़ोल्डर में सेव हो रही है |
+| web_waiting | Waiting | इंतज़ार |
+| web_paused | Paused | रुका हुआ |
+| web_n_downloading_pause_or_cancel_in | %1$s downloading. Pause or cancel in the list | %1$s डाउनलोड हो रहे हैं. सूची में रोकें या रद्द करें |
+| web_n_waiting_or_paused_open_the | %1$s waiting or paused. Open the list | %1$s इंतज़ार में या रुके हुए. सूची खोलें |
+| web_open_the_downloads_list | Open the downloads list | डाउनलोड सूची खोलें |
+| web_add_a_favorite | Add a favorite | पसंदीदा जोड़ें |
+| web_add | Add | जोड़ें |
+| web_no_favorites_yet | No favorites yet | अभी कोई पसंदीदा नहीं |
+| web_add_one_here_or_star_any | Add one here, or star any page. | यहां जोड़ें, या किसी पेज पर तारा लगाएं. |
+| web_shields_off | Shields off | Shields बंद |
+| web_shields_are_off_for_now | Shields are off for now | Shields अभी बंद हैं |
+| web_blocked | blocked | ब्लॉक |
+| web_today | today | आज |
+| web_shields_n_blocked_today | Shields: %1$s blocked today | Shields: आज %1$s ब्लॉक |
+| web_hidden_number | hidden number | छिपी संख्या |
+| web_turbo | Turbo | टर्बो |
+| web_turbo_downloads_n | Turbo downloads: %1$s | टर्बो डाउनलोड: %1$s |
+| web_no_app_needed_2 | no app needed | ऐप की ज़रूरत नहीं |
+| web_screen_sharing_no_app_needed | Screen sharing, no app needed | स्क्रीन शेयरिंग, ऐप की ज़रूरत नहीं |
+| web_digital | Digital | डिजिटल |
+| web_bold | Bold | मोटी |
+| web_analog | Analog | सुई वाली |
+| web_numbers | Numbers | आंकड़े |
+| web_analog_with_numbers | Analog with numbers | अंकों वाली सुई घड़ी |
+| web_shields_n_blocked_today_open_mack | Shields: %1$s blocked today. Open Mack today | Shields: आज %1$s ब्लॉक. 'आज का Mack' खोलें |
+| web_n_downloading | %1$s downloading | %1$s डाउनलोड हो रहे हैं |
+| web_open_mack_today | Open Mack today | 'आज का Mack' खोलें |
+| web_how_it_works | How it works | यह कैसे काम करता है |
+| web_screen_sharing_no_app_needed_how | Screen sharing, no app needed. How it works | स्क्रीन शेयरिंग, ऐप की ज़रूरत नहीं. यह कैसे काम करता है |
+| web_more_from_dynamic_mack | More from Dynamic Mack | Dynamic Mack की और चीज़ें |
+| web_n_downloading_now | %1$s downloading now | अभी %1$s डाउनलोड हो रहे हैं |
+| web_to_do_n_left_open_the | To-Do: %1$s left. Open the list | To-Do: %1$s बाकी. सूची खोलें |
+| web_to_do_open_the_list | To-Do. Open the list | To-Do. सूची खोलें |
+| web_change_the_deadline_n | Change the deadline: %1$s | समय-सीमा बदलें: %1$s |
+| web_add_a_deadline | Add a deadline | समय-सीमा जोड़ें |
+| web_open_list | Open list | सूची खोलें |
+| web_add_the_task | Add the task | काम जोड़ें |
+| web_add_a_task | Add a task | काम जोड़ें |
+| web_n_left | %1$s left | %1$s बाकी |
+| web_all_done | All done | सब पूरा |
+| web_nothing_to_do_yet | Nothing to do yet | अभी कोई काम नहीं |
+| web_every_task_is_ticked | Every task is ticked | सभी काम पूरे हैं |
+| web_mark_done_n | Mark done: %1$s | पूरा करें: %1$s |
+| web_to_do_n | To-Do: %1$s | To-Do: %1$s |
+| web_no_tasks_yet | no tasks yet | अभी कोई काम नहीं |
+| web_next_n | Next: %1$s | अगला: %1$s |
+| web_open_the_list | Open the list | सूची खोलें |
+| web_list_is_full | List is full | सूची भर गई है |
+| web_the_list_is_full_n_tasks | The list is full (%1$s tasks). Complete or delete one to add more. | सूची भर गई है (%1$s काम). और जोड़ने के लिए कोई काम पूरा करें या हटाएं. |
+| web_n_done | %1$s done | %1$s पूरे |
+| web_done_reordering | Done reordering | क्रम तय हुआ |
+| web_reorder | Reorder | क्रम बदलें |
+| web_finish_reordering | Finish reordering | क्रम बदलना पूरा करें |
+| web_reorder_the_tasks | Reorder the tasks | कामों का क्रम बदलें |
+| web_clear_completed | Clear completed | पूरे हुए हटाएं |
+| web_edit_the_task | Edit the task | काम बदलें |
+| web_save_the_task | Save the task | काम सेव करें |
+| web_cancel_the_edit | Cancel the edit | बदलाव रद्द करें |
+| web_move_up_n | Move up: %1$s | ऊपर ले जाएं: %1$s |
+| web_move_down_n | Move down: %1$s | नीचे ले जाएं: %1$s |
+| web_mark_not_done_n | Mark not done: %1$s | अधूरा करें: %1$s |
+| web_edit_n | Edit: %1$s | बदलें: %1$s |
+| web_delete_n | Delete: %1$s | मिटाएं: %1$s |
+| web_unpin_n | Unpin: %1$s | पिन हटाएं: %1$s |
+| web_pin_n | Pin: %1$s | पिन करें: %1$s |
+| web_task_deleted | Task deleted | काम हटाया गया |
+| web_n_completed_tasks_cleared | %1$s completed tasks cleared | पूरे हुए %1$s काम हटाए गए |
+| web_android_is_not_showing_macks_reminders | Android is not showing Mack’s reminders. | Android, Mack के रिमाइंडर नहीं दिखा रहा. |
+| web_reminders_may_arrive_a_few_minutes | Reminders may arrive a few minutes late. | रिमाइंडर कुछ मिनट देर से आ सकते हैं. |
+| web_deadline_reminders_are_on | Deadline reminders are on. | समय-सीमा के रिमाइंडर चालू हैं. |
+| web_deadline_reminders_are_off | Deadline reminders are off. | समय-सीमा के रिमाइंडर बंद हैं. |
+| web_allow | Allow | अनुमति दें |
+| web_allow_exact_time | Allow exact time | सही समय की अनुमति दें |
+| web_turn_off | Turn off | बंद करें |
+| web_turn_on | Turn on | चालू करें |
+| web_custom | Custom | अपनी पसंद |
+| web_gradient_n | Gradient %1$s | ग्रेडिएंट %1$s |
+| web_always_shown | always shown | हमेशा दिखता है |
+| web_only_on_new_tab | only on New Tab | सिर्फ़ नए टैब पर |
+| web_hidden | hidden | छिपा |
+| web_n_style | %1$s style | %1$s शैली |
+| web_set_once | Set once | एक बार तय करें |
+| web_bookmarks_bar_n | bookmarks bar %1$s | बुकमार्क बार %1$s |
+| web_scroll_down_for_more_from_dynamic | Scroll down for More from Dynamic Mack and more | Dynamic Mack की और चीज़ें देखने के लिए नीचे स्क्रोल करें |
+| web_off_everything_opens_in_a_side | Off: everything opens in a side panel | बंद: सब कुछ किनारे के पैनल में खुलता है |
+| web_n_below_the_first_screen | %1$s, below the first screen | %1$s, पहली स्क्रीन के नीचे |
+| web_n_of_n_on | %1$s of %2$s on | %2$s में से %1$s चालू |
+| web_not_kept_in_guest_or_private | Not kept in Guest or private tabs | गेस्ट या प्राइवेट टैब में नहीं रहता |
+| web_move_n_earlier | Move %1$s earlier | %1$s को पहले करें |
+| web_move_n_later | Move %1$s later | %1$s को बाद में करें |
+| web_n_widget | %1$s widget | %1$s विजेट |
+| web_turn_a_widget_on_below_first | Turn a widget on below first | पहले नीचे कोई विजेट चालू करें |
+| web_not_available_here | Not available here | यहां उपलब्ध नहीं |
+| web_phone_upright | phone upright | फ़ोन सीधा |
+| web_phone_on_its_side | phone on its side | फ़ोन आड़ा |
+| web_now_n_dp_wide | Now %1$s dp wide | अभी %1$s dp चौड़ा |
+| web_search_engine_n_change | Search engine: %1$s. Change | सर्च इंजन: %1$s. बदलें |
+| web_search_with_n_or_paste_a | Search with %1$s, or paste a link or meeting link | %1$s से खोजें, या लिंक या मीटिंग लिंक चिपकाएं |
+| web_tools | Tools | टूल |
+| web_greeting_and_date | Greeting and date | अभिवादन और तारीख |
+| web_shields_turbo_and_sharing | Shields, Turbo and sharing | Shields, टर्बो और शेयरिंग |
+| web_meeting_shortcuts | Meeting shortcuts | मीटिंग शॉर्टकट |
+| web_projects | Projects | प्रोजेक्ट |
+| web_bookmarks | Bookmarks | बुकमार्क |
+| web_apps | Apps | ऐप्स |
+| web_ai_tools | AI tools | AI टूल |
+| web_available | Available | उपलब्ध |
+| web_needs_permission | Needs permission | अनुमति चाहिए |
+| web_notifications_are_off | Notifications are off | सूचनाएं बंद हैं |
+| web_needs_a_fix | Needs a fix | ठीक करना है |
+| web_fix | Fix | ठीक करें |
+| web_sharing_now | Sharing now | अभी शेयर हो रही है |
+| web_live_now | Live now | लाइव |
+| web_stop | Stop | रोकें |
+| web_update_webview | Update WebView | WebView अपडेट करें |
+| web_version_too_old | Version too old | संस्करण बहुत पुराना है |
+| web_needs_mackdex | Needs MackDex | MackDex चाहिए |
+| web_not_connected | Not connected | कनेक्ट नहीं है |
+| web_in_this_browser | in this browser | इस ब्राउज़र में |
+| web_1_connection | 1 connection | 1 कनेक्शन |
+| web_up_to_n_connections | up to %1$s connections | %1$s तक कनेक्शन |
+| web_connections_per_download | Connections per download | हर डाउनलोड के कनेक्शन |
+| web_blocked_today_2 | blocked today | आज ब्लॉक |
+| web_open_shields | Open Shields | Shields खोलें |
+| web_open_turbo_downloads | Open Turbo downloads | टर्बो डाउनलोड खोलें |
+| web_show_n | Show %1$s | %1$s दिखाएं |
+| web_screen_sharing_2 | screen sharing | स्क्रीन शेयरिंग |
+| web_sharing | Sharing | शेयरिंग |
+| web_how_screen_sharing_works | How screen sharing works | स्क्रीन शेयरिंग कैसे काम करती है |
+| web_gpc_on | GPC on | GPC चालू |
+| web_gpc_off | GPC off | GPC बंद |
+| web_n_saved | %1$s saved | %1$s बचत |
+| web_shields_paused | Shields paused | Shields रुके हैं |
+| web_last_7_days | last 7 days | पिछले 7 दिन |
+| web_last_n_days | last %1$s days | पिछले %1$s दिन |
+| web_n_global_privacy_control_details | %1$s. Global Privacy Control details | %1$s. Global Privacy Control का विवरण |
+| web_global_privacy_control | Global Privacy Control | Global Privacy Control |
+| web_n_days | %1$s days | %1$s दिन |
+| web_today_2 | Today | आज |
+| web_meetings | Meetings | मीटिंग |
+| web_search_engine_n | Search engine: %1$s | सर्च इंजन: %1$s |
+| web_good_morning | Good morning | सुप्रभात |
+| web_good_afternoon | Good afternoon | नमस्कार |
+| web_good_evening | Good evening | शुभ संध्या |
+| web_search_or_link | Search or link | खोजें या लिंक |
+| web_customize | Customize | कस्टमाइज़ करें |
+| web_projects_more_from_dynamic_mack | Projects: more from Dynamic Mack | प्रोजेक्ट: Dynamic Mack की और चीज़ें |
+| web_search_apps | Search apps | ऐप खोजें |
+| web_no_app_with_that_name | No app with that name. | इस नाम का कोई ऐप नहीं. |
+| web_choose_tools | Choose tools | टूल चुनें |
+| web_show_hide_and_reorder | Show, hide and reorder | दिखाएं, छिपाएं और क्रम बदलें |
+| web_search_bookmarks | Search bookmarks | बुकमार्क खोजें |
+| web_developer_of_mack | Developer of Mack | Mack के डेवलपर |
+| web_support | Support | सहयोग दें |
+| web_mack_is_one_of_several_projects | Mack is one of several projects by the same developer. These are his own projects, not paid ads. | Mack इसी डेवलपर के कई प्रोजेक्ट में से एक है. ये उनके अपने प्रोजेक्ट हैं, पैसे वाले विज्ञापन नहीं. |
+| web_the_list_has_not_been_fetched | The list has not been fetched yet. It arrives with the filter lists, on Wi-Fi only. | सूची अभी नहीं आई है. यह फ़िल्टर सूचियों के साथ, सिर्फ़ Wi-Fi पर आती है. |
+| web_about_mack | About Mack | Mack के बारे में |
+| web_version_licences_privacy | Version, licences, privacy | संस्करण, लाइसेंस, निजता |
+| web_the_list_is_refreshed_from_the | The list is refreshed from the developer's GitHub page together with the filter lists, on Wi-Fi only. Nothing else loads until you tap a link. Hide this panel's button in Customize. | यह सूची फ़िल्टर सूचियों के साथ डेवलपर के GitHub पेज से, सिर्फ़ Wi-Fi पर ताज़ा होती है. लिंक पर टैप करने तक और कुछ लोड नहीं होता. इस पैनल का बटन 'कस्टमाइज़' में छिपा सकते हैं. |
+| web_off_counts_show_as_dots | Off: counts show as dots | बंद: गिनती बिंदुओं में दिखती है |
+| web_shields_history | Shields history | Shields का इतिहास |
+| web_what_was_blocked_by_site | What was blocked, by site | साइट के हिसाब से क्या ब्लॉक हुआ |
+| web_shields_settings | Shields settings | Shields की सेटिंग |
+| web_privacy_and_protection | Privacy and protection | निजता और सुरक्षा |
+| web_today_n_saved | Today: %1$s saved | आज: %1$s बचत |
+| web_numbers_are_hidden | Numbers are hidden | आंकड़े छिपे हैं |
+| web_all_time_n_blocked | All-time: %1$s blocked | अब तक: %1$s ब्लॉक |
+| web_shields_are_paused | Shields are paused. | Shields रुके हैं. |
+| web_last_n_days_daily_totals | Last %1$s days (daily totals) | पिछले %1$s दिन (हर दिन का कुल) |
+| web_daily_totals_appear_after_two_days | Daily totals appear after two days of use | दो दिन इस्तेमाल के बाद हर दिन का कुल दिखेगा |
+| web_blocked_per_day_oldest_first_n | Blocked per day, oldest first: %1$s | हर दिन ब्लॉक, पुराने पहले: %1$s |
+| web_blocked_per_day_oldest_first | Blocked per day, oldest first | हर दिन ब्लॉक, पुराने पहले |
+| web_on | On | चालू |
+| web_off | Off | बंद |
+| web_pause | Pause | रोकें |
+| web_resume | Resume | फिर शुरू करें |
+| web_try_again | Try again | फिर कोशिश करें |
+| web_cancel | Cancel | रद्द करें |
+| web_started_just_now | started just now | अभी शुरू हुआ |
+| web_started_n_min_ago | started %1$s min ago | %1$s मिनट पहले शुरू हुआ |
+| web_started_n_h_ago | started %1$s h ago | %1$s घंटे पहले शुरू हुआ |
+| web_started_n | started %1$s | %1$s को शुरू हुआ |
+| web_n_connections | %1$s connections | %1$s कनेक्शन |
+| web_try_now | Try now | अभी कोशिश करें |
+| web_size_unknown | Size unknown | साइज़ पता नहीं |
+| web_speed | Speed | रफ़्तार |
+| web_used_by_downloads_that_start_or | Used by downloads that start or continue after you change it. | बदलने के बाद शुरू या जारी होने वाले डाउनलोड पर लागू. |
+| web_now_downloading | Now downloading | अभी डाउनलोड हो रहा है |
+| web_pause_all | Pause all | सभी रोकें |
+| web_downloads_in_progress | Downloads in progress | चल रहे डाउनलोड |
+| web_no_downloads_yet | No downloads yet | अभी कोई डाउनलोड नहीं |
+| web_a_file_you_download_shows_here | A file you download shows here while it arrives, with its speed and time left. Tap a download link on any page to start one. | डाउनलोड होती फ़ाइल यहां अपनी रफ़्तार और बचे समय के साथ दिखती है. शुरू करने के लिए किसी पेज पर डाउनलोड लिंक पर टैप करें. |
+| web_nothing_is_downloading_right_now | Nothing is downloading right now. | अभी कुछ डाउनलोड नहीं हो रहा. |
+| web_recent | Recent | हाल के |
+| web_settings | Settings | सेटिंग |
+| web_wi_fi_only | Wi-Fi only | सिर्फ़ Wi-Fi |
+| web_downloads_wait_until_you_are_on | Downloads wait until you are on Wi-Fi or Ethernet | Wi-Fi या Ethernet मिलने तक डाउनलोड रुके रहते हैं |
+| web_ask_where_to_save_each_file | Ask where to save each file | हर फ़ाइल से पहले पूछें कि कहां सेव करें |
+| web_rename_the_file_or_pick_a | Rename the file or pick a folder first | पहले फ़ाइल का नाम बदलें या फ़ोल्डर चुनें |
+| web_downloads_at_once | Downloads at once | एक साथ डाउनलोड |
+| web_the_rest_wait_for_their_turn | The rest wait for their turn | बाकी अपनी बारी का इंतज़ार करते हैं |
+| web_how_turbo_works | How Turbo works | टर्बो कैसे काम करता है |
+| web_turbo_fetches_one_file_in_several | Turbo fetches one file in several parts at the same time, each over its own connection, and joins them as they arrive. | टर्बो एक फ़ाइल को कई हिस्सों में एक साथ, हर हिस्से को अलग कनेक्शन से लाता है और आते-आते जोड़ देता है. |
+| web_it_helps_most_with_servers_that | It helps most with servers that limit the speed of each connection. A server that does not allow parts gets one plain connection, and the file is the same either way. | यह सबसे ज़्यादा उन सर्वर पर काम आता है जो हर कनेक्शन की रफ़्तार सीमित करते हैं. जो सर्वर हिस्सों की अनुमति नहीं देता, उससे एक सादा कनेक्शन होता है, और फ़ाइल दोनों तरह से वही रहती है. |
+| web_your_real_speed_still_depends_on | Your real speed still depends on your network and on the server. | असली रफ़्तार फिर भी आपके नेटवर्क और सर्वर पर निर्भर है. |
+| web_all_downloads | All downloads | सभी डाउनलोड |
+| web_the_full_list_with_folders_and | The full list, with folders and sharing | पूरी सूची, फ़ोल्डर और शेयर करने के साथ |
+| web_and_n_more_in_all_downloads | And %1$s more in All downloads. | और %1$s 'सभी डाउनलोड' में. |
+| web_new_link | New link | नया लिंक |
+| web_open_downloads_to_give_n_a | Open Downloads to give %1$s a new link | %1$s को नया लिंक देने के लिए डाउनलोड खोलें |
+| web_failed | Failed | नहीं हो पाया |
+| web_how_sharing_works | How sharing works | शेयरिंग कैसे काम करती है |
+| web_open_the_meeting_here | Open the meeting here | मीटिंग यहीं खोलें |
+| web_no_app_to_install | No app to install | कोई ऐप इंस्टॉल नहीं करना |
+| web_press_share_in_the_meeting | Press Share in the meeting | मीटिंग में Share दबाएं |
+| web_mack_asks_before_anything_is_shared | Mack asks before anything is shared | कुछ भी शेयर होने से पहले Mack पूछता है |
+| web_a_ring_closes_while_you_are | A ring closes while you are live | लाइव होने पर एक घेरा पूरा होता है |
+| web_stop_from_the_ring_at_any | Stop from the ring at any time | घेरे से कभी भी रोकें |
+| web_no_status_is_shown_until_the | No status is shown until the browser can check it | ब्राउज़र के जांच पाने तक कोई स्थिति नहीं दिखाई जाती |
+| web_connected | Connected | कनेक्ट है |
+| web_installed_not_verified | Installed, not verified | इंस्टॉल है, सत्यापित नहीं |
+| web_not_installed_mack_works_without_it | Not installed. Mack works without it | इंस्टॉल नहीं है. Mack इसके बिना भी चलता है |
+| web_the_row_with_the_ribbon | The row with the ribbon | रिबन वाली पंक्ति |
+| web_clock_and_date | Clock and date | घड़ी और तारीख |
+| web_projects_and_developer_credit | Projects and developer credit | प्रोजेक्ट और डेवलपर का नाम |
+| web_the_projects_button_and_panel | The Projects button and panel | प्रोजेक्ट बटन और पैनल |
+| web_motion | Motion | एनिमेशन |
+| web_off_nothing_slides_or_fades | Off: nothing slides or fades | बंद: कुछ खिसकता या धुंधलाता नहीं |
+| web_open_on_hover | Open on hover | पॉइंटर ले जाने पर खोलें |
+| web_true_dark | True Dark | पूरा डार्क |
+| web_off_the_older_filtered_dark_which | Off: the older filtered Dark, which dulls app icons | बंद: पुराना फ़िल्टर वाला डार्क, जिसमें ऐप आइकन फीके दिखते हैं |
+| web_off_under_show_on_this_page | Off under Show on this page | 'इस पेज पर दिखाएं' में बंद है |
+| web_the_address_bar_above_does_the | The address bar above does the same | ऊपर का पता बार भी यही करता है |
+| web_not_available_in_this_tab | Not available in this tab | इस टैब में उपलब्ध नहीं |
+| web_off_under_more_options | Off under More options | 'और विकल्प' में बंद है |
+| web_start_page | Start Page | Start Page |
+| web_classic | Classic | क्लासिक |
+| web_material_mack | Material Mack | Material Mack |
+| web_theme | Theme | थीम |
+| web_system | System | सिस्टम |
+| web_light | Light | लाइट |
+| web_dark | Dark | डार्क |
+| web_compact | Compact | छोटा |
+| web_expanded | Expanded | बड़ा |
+| web_compact_is_used_while_the_page | Compact is used while the page is this narrow. Your choice comes back when there is room. | पेज इतना संकरा होने तक 'छोटा' रहता है. जगह होने पर आपकी पसंद लौट आती है. |
+| web_show_on_this_page | Show on this page | इस पेज पर दिखाएं |
+| web_phone_layout | Phone layout | फ़ोन लेआउट |
+| web_phone_upright_2 | Phone upright | फ़ोन सीधा |
+| web_phone_on_its_side_2 | Phone on its side | फ़ोन आड़ा |
+| web_back_to_the_default | Back to the default | डिफ़ॉल्ट पर लौटें |
+| web_tabs | Tabs | टैब |
+| web_top | Top | ऊपर |
+| web_left | Left | बाएं |
+| web_right | Right | दाएं |
+| web_auto_hide | Auto-hide | अपने आप छिपे |
+| web_side_tabs | Side tabs | साइड टैब |
+| web_a_compact_or_hidden_panel_opens | A compact or hidden panel opens under the pointer | छोटा या छिपा पैनल पॉइंटर के नीचे खुलता है |
+| web_open_side_tabs_on_hover | Open side tabs on hover | पॉइंटर ले जाने पर साइड टैब खोलें |
+| web_reset_the_panel_width | Reset the panel width | पैनल की चौड़ाई रीसेट करें |
+| web_help | Help | मदद |
+| web_take_the_tour | Take the tour | टूर लें |
+| web_about_two_minutes | About two minutes | करीब दो मिनट |
+| web_new | New | नया |
+| web_what_is_new | What is new | नया क्या है |
+| web_version_notes | Version notes | संस्करण के नोट |
+| web_more_options | More options | और विकल्प |
+| web_browser_layout_clock_style_language_backup | Browser layout, clock style, language, backup | ब्राउज़र लेआउट, घड़ी की शैली, भाषा, बैकअप |
+| web_browser_layout | Browser layout | ब्राउज़र लेआउट |
+| web_layout_style | Layout style | लेआउट शैली |
+| web_address_bar_position | Address bar position | पता बार की जगह |
+| web_split | Split | बंटा हुआ |
+| web_bottom | Bottom | नीचे |
+| web_bookmarks_bar | Bookmarks bar | बुकमार्क बार |
+| web_always | Always | हमेशा |
+| web_new_tab | New Tab | नया टैब |
+| web_hide | Hide | छिपाएं |
+| web_new_tab_background | New Tab background | नए टैब का बैकग्राउंड |
+| web_classic_start_page_only | Classic start page only | सिर्फ़ क्लासिक Start Page पर |
+| web_gradients | Gradients | ग्रेडिएंट |
+| web_image | Image | तस्वीर |
+| web_name_in_the_greeting | Name in the greeting | अभिवादन में नाम |
+| web_what_the_page_shows_while_the | What the page shows while the phone is on its side. Customize always stays. | फ़ोन आड़ा रखने पर पेज क्या दिखाए. 'कस्टमाइज़' हमेशा रहता है. |
+| web_what_the_page_shows_while_the_2 | What the page shows while the phone is held upright. Customize always stays. | फ़ोन सीधा रखने पर पेज क्या दिखाए. 'कस्टमाइज़' हमेशा रहता है. |
+| web_the_search_box_meetings_and_customize | The search box, Meetings and Customize | खोज बॉक्स, मीटिंग और कस्टमाइज़ |
+| web_everything_but_the_search_box | Everything but the search box | खोज बॉक्स को छोड़कर सब कुछ |
+| web_now_n_dp | Now %1$s dp | अभी %1$s dp |
+| web_new_in_this_version | New in this version | इस संस्करण में नया |
+| web_add_bookmark | Add bookmark | बुकमार्क जोड़ें |
+| web_search_by_voice | Search by voice | बोलकर खोजें |
+| web_ai_tools_settings | AI tools settings | AI टूल की सेटिंग |
+| web_bookmark_options | Bookmark options | बुकमार्क के विकल्प |
+| web_back_up_settings | Back up settings | सेटिंग का बैकअप लें |
+| web_restore_settings | Restore settings | सेटिंग वापस लाएं |
+| web_nothing_to_do_add_a_task | Nothing to do. Add a task above. Your list is kept on this device, for this profile, and is the same on both Start Pages. | कोई काम नहीं. ऊपर काम जोड़ें. आपकी सूची इसी डिवाइस पर, इसी प्रोफ़ाइल के लिए रहती है और दोनों Start Page पर एक जैसी है. |
+| web_undo | Undo | पहले जैसा करें |
+| web_remove | Remove | हटाएं |
+| web_remove_the_deadline | Remove the deadline | समय-सीमा हटाएं |
+| web_add_a_deadline_n | Add a deadline: %1$s | समय-सीमा जोड़ें: %1$s |
+| web_to_do_is_not_kept_in | To-Do is not kept in a Guest session or a private tab. | गेस्ट सेशन या प्राइवेट टैब में To-Do नहीं रहता. |
+| web_n_older_task_is_waiting_for | %1$s older task is waiting for room and will be added as soon as there is some. | %1$s पुराना काम जगह का इंतज़ार कर रहा है और जगह होते ही जुड़ जाएगा. |
+| web_n_older_tasks_are_waiting_for | %1$s older tasks are waiting for room and will be added as soon as there is some. | %1$s पुराने काम जगह का इंतज़ार कर रहे हैं और जगह होते ही जुड़ जाएंगे. |
+| web_n_task_was_shortened_to_n | %1$s task was shortened to %2$s characters. | %1$s काम को %2$s अक्षरों तक छोटा किया गया. |
+| web_n_tasks_were_shortened_to_n | %1$s tasks were shortened to %2$s characters. | %1$s कामों को %2$s अक्षरों तक छोटा किया गया. |
+| web_due_n | Due %1$s | %1$s तक |
+| web_overdue_since_n | Overdue since %1$s | %1$s से देरी |
+| web_overdue_by_1_day | Overdue by 1 day | 1 दिन की देरी |
+| web_overdue_by_n_days | Overdue by %1$s days | %1$s दिन की देरी |
+| web_due_today | Due today | आज तक |
+| web_due_tomorrow | Due tomorrow | कल तक |
+| web_n_overdue | %1$s overdue | %1$s की देरी |
+| web_n_due_today | %1$s due today | %1$s आज के |
+| web_deadline | Deadline | समय-सीमा |
+| web_tomorrow | Tomorrow | कल |
+| web_time_optional | Time (optional) | समय (वैकल्पिक) |
+| web_set | Set | तय करें |
+| web_mack_today_shields_turbo_downloads_and | Mack today: Shields, Turbo downloads and screen sharing | आज का Mack: Shields, टर्बो डाउनलोड और स्क्रीन शेयरिंग |
+| web_search_engine | Search engine | सर्च इंजन |
+| web_search_or_paste_a_link_or | Search, or paste a link or meeting link | खोजें, या लिंक या मीटिंग लिंक चिपकाएं |
+| web_shortcuts | Shortcuts | शॉर्टकट |
+| web_favorites | Favorites | पसंदीदा |
+| web_paste_a_link_from_the_clipboard | Paste a link from the clipboard into the search box | क्लिपबोर्ड का लिंक खोज बॉक्स में चिपकाएं |
+| web_paste_link | Paste link | लिंक चिपकाएं |
+| web_mack_today | Mack today | आज का Mack |
+| web_widgets | Widgets | विजेट |
+| web_ads_and_trackers_that_mack_stopped | Ads and trackers that Mack stopped before they could load, with what that saved you. | विज्ञापन और ट्रैकर जिन्हें Mack ने लोड होने से पहले रोका, और इससे हुई बचत. |
+| web_blocked_all_time | blocked all-time | अब तक ब्लॉक |
+| web_data_saved | data saved | डेटा की बचत |
+| web_time_saved | time saved | समय की बचत |
+| web_downloads | Downloads | डाउनलोड |
+| web_share_your_screen_no_app_needed | Share your screen, no app needed | स्क्रीन शेयर करें, ऐप की ज़रूरत नहीं |
+| web_meetings_run_in_mack_itself_nothing | Meetings run in Mack itself. Nothing is captured until you agree. | मीटिंग Mack में ही चलती है. आपकी सहमति के बिना कुछ कैप्चर नहीं होता. |
+| web_open_a_meeting | Open a meeting | मीटिंग खोलें |
+| web_open_a_meeting_link_here_or | Open a meeting link here, or pick a service in Meetings. | मीटिंग लिंक यहां खोलें, या 'मीटिंग' में कोई सेवा चुनें. |
+| web_press_share_screen | Press Share screen | Share screen दबाएं |
+| web_use_the_button_inside_the_meeting | Use the button inside the meeting, as you would on a computer. | मीटिंग के अंदर का बटन दबाएं, जैसे कंप्यूटर पर करते हैं. |
+| web_choose_what_to_share | Choose what to share | चुनें कि क्या शेयर करना है |
+| web_nothing_is_captured_until_you_agree | Nothing is captured until you agree. | आपकी सहमति के बिना कुछ कैप्चर नहीं होता. |
+| web_show_the_meeting_services | Show the meeting services | मीटिंग सेवाएं दिखाएं |
+| web_mack_is_one_of_several_projects_2 | Mack is one of several projects by the same developer. | Mack इसी डेवलपर के कई प्रोजेक्ट में से एक है. |
+| web_created_and_developed_by | Created and developed by | बनाया और विकसित किया |
+| web_also_known_as_dynamic_mack | also known as Dynamic_Mack. | जिन्हें Dynamic_Mack भी कहते हैं. |
+| web_about_the_developer | About the developer | डेवलपर के बारे में |
+| web_support_the_work | Support the work | काम को सहयोग दें |
+| web_these_are_the_developers_own_projects | These are the developer's own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists, on Wi-Fi only; nothing else loads and nothing is tracked until you tap a button. You can hide this in Customize. | ये डेवलपर के अपने प्रोजेक्ट हैं, पैसे वाले विज्ञापन नहीं. यह सूची फ़िल्टर सूचियों के साथ उनके GitHub पेज से, सिर्फ़ Wi-Fi पर ताज़ा होती है; बटन पर टैप करने तक और कुछ लोड नहीं होता और कुछ ट्रैक नहीं होता. इसे 'कस्टमाइज़' में छिपा सकते हैं. |
+| web_these_are_the_developers_own_projects_2 | These are the developer's own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists, on Wi-Fi only; nothing else loads and nothing is tracked until you tap a button. You can hide the link in Customize. | ये डेवलपर के अपने प्रोजेक्ट हैं, पैसे वाले विज्ञापन नहीं. यह सूची फ़िल्टर सूचियों के साथ उनके GitHub पेज से, सिर्फ़ Wi-Fi पर ताज़ा होती है; बटन पर टैप करने तक और कुछ लोड नहीं होता और कुछ ट्रैक नहीं होता. लिंक को 'कस्टमाइज़' में छिपा सकते हैं. |
+| web_more_from | More from | और चीज़ें |
+| web_start_page_layout | Start Page layout | Start Page का लेआउट |
+| web_close_customize | Close Customize | कस्टमाइज़ बंद करें |
+| web_how_much_on_the_page | How much on the page | पेज पर कितना हो |
+| web_on_this_phone | On this phone | इस फ़ोन पर |
+| web_reset | Reset | रीसेट करें |
+| web_which_way_the_phone_is_held | Which way the phone is held | फ़ोन कैसे पकड़ा है |
+| web_each_way_of_holding_the_phone | Each way of holding the phone keeps its own parts. Shortcuts are always one row, and Customize is always there. | फ़ोन पकड़ने के हर तरीके के अपने हिस्से रहते हैं. शॉर्टकट हमेशा एक पंक्ति में, और 'कस्टमाइज़' हमेशा रहता है. |
+| web_wallpaper | Wallpaper | वॉलपेपर |
+| web_choose_picture | Choose picture | तस्वीर चुनें |
+| web_remove_picture | Remove picture | तस्वीर हटाएं |
+| web_top_of_the_page | Top of the page | पेज का ऊपरी हिस्सा |
+| web_logo_clock | Logo + clock | लोगो + घड़ी |
+| web_nothing | Nothing | कुछ नहीं |
+| web_clock_style | Clock style | घड़ी की शैली |
+| web_layout | Layout | लेआउट |
+| web_centred | Centred | बीच में |
+| web_two_columns | Two columns | दो कॉलम |
+| web_two_columns_applies_when_the_tablet | Two columns applies when the tablet is on its side. Portrait and phone stay centred. | दो कॉलम तब लागू होते हैं जब टैबलेट आड़ा हो. सीधे टैबलेट और फ़ोन पर सब बीच में रहता है. |
+| web_both_as_tabs | Both, as tabs | दोनों, टैब की तरह |
+| web_on_the_page | On the page | पेज पर |
+| web_shields_turbo_and_screen_sharing_in | Shields, Turbo and screen sharing in one line | Shields, टर्बो और स्क्रीन शेयरिंग एक पंक्ति में |
+| web_turn_off_before_you_share_your | Turn off before you share your screen | स्क्रीन शेयर करने से पहले बंद करें |
+| web_the_developers_own_projects_not_paid | The developer's own projects, not paid ads | डेवलपर के अपने प्रोजेक्ट, पैसे वाले विज्ञापन नहीं |
+| web_page_scrolls | Page scrolls | पेज स्क्रोल होता है |
+| web_getting_busy_this_many_widgets_covers | Getting busy. This many widgets covers most of the wallpaper. | पेज भर रहा है. इतने विजेट वॉलपेपर का ज़्यादातर हिस्सा ढक देते हैं. |
+| web_back_to_balanced | Back to Balanced | संतुलित पर लौटें |
+| web_below_the_first_screen | Below the first screen | पहली स्क्रीन के नीचे |
+| web_each_one_also_stays_where_it | Each one also stays where it is now: in the status line and in its side panel. | हर चीज़ अपनी अभी की जगह पर भी रहती है: स्थिति पंक्ति में और अपने साइड पैनल में. |
+| web_where_the_tabs_are | Where the tabs are | टैब कहां हों |
+| web_top_strip | Top strip | ऊपर की पट्टी |
+| web_side_left | Side, left | किनारे पर, बाईं ओर |
+| web_side_right | Side, right | किनारे पर, दाईं ओर |
+| web_side_tabs_widen_when_the_pointer | Side tabs widen when the pointer is over them | पॉइंटर ले जाने पर साइड टैब चौड़े होते हैं |
+| web_reset_the_side_width | Reset the side width | साइड की चौड़ाई रीसेट करें |
+| web_mack_theme | Mack theme | Mack थीम |
+| web_browser | Browser | ब्राउज़र |
+| web_layout_style_address_bar_bookmarks_bar | Layout style, address bar, bookmarks bar | लेआउट शैली, पता बार, बुकमार्क बार |
+| web_set_once_they_apply_to_the | Set once; they apply to the whole browser | एक बार तय करें; पूरे ब्राउज़र पर लागू |
+| web_automatic | Automatic | अपने आप |
+| web_address_bar_position_phone_layout | Address bar position (phone layout) | पता बार की जगह (फ़ोन लेआउट) |
+| web_applies_to_portrait_mobile_mode_only | Applies to Portrait / Mobile mode only. | सिर्फ़ पोर्ट्रेट / मोबाइल मोड में लागू. |
+| web_always_show | Always show | हमेशा दिखाएं |
+| web_only_on_new_tab_2 | Only on New Tab | सिर्फ़ नए टैब पर |
+| web_all_appearance_settings | All appearance settings | रंग-रूप की सभी सेटिंग |
+| web_opens_settings | Opens Settings | सेटिंग खुलती है |
+| web_setup_guide | Setup guide | सेटअप गाइड |
+| web_start_page_layout_shields_and_turbo | Start Page, layout, Shields and Turbo in about a minute | Start Page, लेआउट, Shields और टर्बो, लगभग एक मिनट में |
+| web_close_mack_today | Close Mack today | 'आज का Mack' बंद करें |
+| web_screen_sharing_no_app_needed_2 | Screen sharing · no app needed | स्क्रीन शेयरिंग · ऐप की ज़रूरत नहीं |
+| web_press_share_screen_inside_the_meeting | Press Share screen inside the meeting. | मीटिंग के अंदर Share screen दबाएं. |
+| web_choose_what_to_share_nothing_is | Choose what to share. Nothing is captured until you agree. | चुनें कि क्या शेयर करना है. आपकी सहमति के बिना कुछ कैप्चर नहीं होता. |
+| web_status | Status | स्थिति |
+| web_close_more_from_dynamic_mack | Close More from Dynamic Mack | 'Dynamic Mack की और चीज़ें' बंद करें |
+| web_more_projects_from_the_developer_of | More projects from the developer of Mack | Mack के डेवलपर के और प्रोजेक्ट |
+| web_mack_is_one_of_several_projects_3 | Mack is one of several projects by the same developer. Here they are. | Mack इसी डेवलपर के कई प्रोजेक्ट में से एक है. वे ये रहे. |
+| web_a_drawing_of_the_mackdex_desktop | A drawing of the MackDex desktop: a top bar, two app windows and a dock | MackDex डेस्कटॉप का चित्र: ऊपरी पट्टी, दो ऐप विंडो और एक डॉक |
+| web_the_mack_logo_above_a_browser | The Mack logo above a browser tab strip and address bar | ब्राउज़र की टैब पट्टी और पता बार के ऊपर Mack का लोगो |
+| web_the_vantage_logo_a_pulse_line | The Vantage logo: a pulse line on a blue and teal tile | Vantage का लोगो: नीली-हरी टाइल पर नब्ज़ की रेखा |
+| web_a_drawing_of_the_visionpath_cane | A drawing of the VisionPath cane sensing ahead at head, knee and ground level | सिर, घुटने और ज़मीन की ऊंचाई पर आगे भांपती VisionPath छड़ी का चित्र |
+| web_head | HEAD | सिर |
+| web_knee | KNEE | घुटना |
+| web_ground | GROUND | ज़मीन |
+| web_close_to_do | Close To-Do | To-Do बंद करें |
+| web_tasks | Tasks | काम |
+| web_nothing_to_do | Nothing to do | कोई काम नहीं |
+| web_add_a_task_above_your_list | Add a task above. Your list is kept on this device, for this profile only. | ऊपर काम जोड़ें. आपकी सूची इसी डिवाइस पर, सिर्फ़ इसी प्रोफ़ाइल के लिए रहती है. |
+| web_this_list_is_the_same_on | This list is the same on both Start Pages. | यह सूची दोनों Start Page पर एक जैसी है. |
+| web_close_apps | Close Apps | ऐप्स बंद करें |
+| web_close_add_a_favorite | Close Add a favorite | 'पसंदीदा जोड़ें' बंद करें |
+| web_address | Address | पता |
+| web_name_optional | Name (optional) | नाम (वैकल्पिक) |
+| web_favorites_are_your_bookmarks_you_can | Favorites are your bookmarks. You can also star any page from the address bar. | पसंदीदा आपके बुकमार्क ही हैं. पता बार से किसी भी पेज पर तारा भी लगा सकते हैं. |
+| web_manage_bookmarks | Manage bookmarks | बुकमार्क प्रबंधित करें |
+| web_bookmarks_saved | Bookmarks saved | सेव बुकमार्क |
+| web_close_bookmarks | Close bookmarks | बुकमार्क बंद करें |
+| web_close | Close | बंद करें |
+| web_no_bookmarks_yet | No bookmarks yet | अभी कोई बुकमार्क नहीं |
+| web_star_a_page_and_it_lands | Star a page and it lands here. | किसी पेज पर तारा लगाएं और वह यहां आ जाएगा. |
+| web_manage_all_bookmarks | Manage all bookmarks | सभी बुकमार्क प्रबंधित करें |
+| web_to_share_your_screen | to share your screen | अपनी स्क्रीन शेयर करने के लिए |
+| web_on_this_device | on this device | इस डिवाइस पर |
+| web_resize_the_sheet | Resize the sheet | शीट का आकार बदलें |
+| web_switch_panel | Switch panel | पैनल बदलें |
+| web_mackdex_connected | MackDex connected | MackDex कनेक्ट है |
+| web_mackdex_untrusted | MackDex untrusted | MackDex भरोसेमंद नहीं |
+| web_get_mackdex | Get MackDex | MackDex पाएं |
+| web_new_meeting | New meeting | नई मीटिंग |
+| web_join_a_meeting | Join a meeting | मीटिंग में जुड़ें |
+| web_private_tab | Private tab | प्राइवेट टैब |
+| web_search_or_enter_an_address_below | Search or enter an address below, or use the address bar. | नीचे खोजें या पता लिखें, या पता बार का इस्तेमाल करें. |
+| web_search_or_enter_address | Search or enter address | खोजें या पता लिखें |
+| web_go | Go | जाएं |
+| web_not_saved | Not saved | सेव नहीं होता |
+| web_browsing_history_page_pictures_site_icons | Browsing history, page pictures, site icons and To-Do. | ब्राउज़िंग इतिहास, पेज की तस्वीरें, साइट आइकन और To-Do. |
+| web_still_visible | Still visible | फिर भी दिखता है |
+| web_websites_your_network_provider_and_your | Websites, your network provider and your employer or school can see what you visit. Files you download and bookmarks you add stay on this device. | आप क्या देखते हैं, यह वेबसाइटें, आपका नेटवर्क प्रदाता और आपका दफ़्तर या स्कूल देख सकते हैं. डाउनलोड की गई फ़ाइलें और जोड़े गए बुकमार्क इस डिवाइस पर रहते हैं. |
+| web_closing_the_last_private_tab_clears | Closing the last private tab clears its cookies and site data. | आखिरी प्राइवेट टैब बंद करने पर उसकी कुकी और साइट डेटा मिट जाते हैं. |
 
 ## ui/src/main/res/values-hi/strings_words.xml
 

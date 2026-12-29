@@ -180,7 +180,7 @@ class TurboPanelTest {
     }
 
     @Test fun theTileShowsWorkAndRespectsReducedMotion() {
-        assertTrue(js.contains("w.run ? w.run + \" downloading\""))
+        assertTrue(js.contains("w.run ? _f(\"%1\$s downloading\", w.run)"))
         assertTrue(js.contains("trio.classList.toggle(\"mdx-busy\", work.run > 0)") && js.contains("class=\"mdx-flow\""))
         assertTrue(css.contains("html.mdx-rm .mdx-flow { display: none; }"))
         assertTrue(css.substringAfter("@media (prefers-reduced-motion: reduce)").contains(".mdx-flow { display: none; }"))

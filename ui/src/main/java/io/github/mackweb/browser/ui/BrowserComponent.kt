@@ -339,7 +339,7 @@ class BrowserComponent(
     /** The Start Pages' Turbo panel: live downloads and the Downloads settings, sent only to a Start Page that is on screen. */
     val downloadsBridge = DownloadsBridge(downloads, dlPrefs, signals) {
         listOfNotNull(model.current, model.split).filter { it.url == UrlPolicy.BLANK && !it.isSleeping && rootView?.let { v -> v.isShown && v.windowVisibility == android.view.View.VISIBLE } == true }
-    }.also { newTab.downloadsBridge = it }
+    }.also { newTab.downloadsBridge = it; it.wording = downloadWording(context) }
     /** Filled in by the chrome: the toolbar's Downloads button. */
     var badgeSink: (DownloadIconInfo, Boolean) -> Unit = { _, _ -> }
 

@@ -73,7 +73,7 @@
     <string name="blocked_today_word">आज रोके गए</string>
     <string name="requests_count">%1$d अनुरोध</string>
     <string name="webview_limits">WebView की जानी-पहचानी सीमाएं</string>
-    <string name="webview_limits_note">पेज Android System WebView में चलते हैं, इसलिए ब्राउज़र में एक्सटेंशन और सिंक नहीं हैं. WebView अनुरोधों में इस ऐप की पहचान वाला X-Requested-With हेडर जोड़ता है; जिन वर्शन में स्विच है वहां इसे अपने आप बंद कर दिया जाता है, बाकी (WebView 159 समेत) इसे हटा नहीं सकते. पासकी, Credential Manager और Chrome सिंक उपलब्ध नहीं हैं.</string>
+    <string name="webview_limits_note">पेज Android System WebView में चलते हैं, इसलिए ब्राउज़र में एक्सटेंशन नहीं हैं और Chrome सिंक नहीं चल सकता. Mack का अपना सिंक है, सिर्फ़ Google से साइन इन करने पर: बुकमार्क आपके Google Drive से और, अगर आप सेट अप करें, तो खुले टैब (और चालू करने पर इतिहास) आपके डिवाइस के बीच, आपके पासफ़्रेज़ से एन्क्रिप्ट होकर. WebView अनुरोधों में इस ऐप की पहचान वाला X-Requested-With हेडर जोड़ता है; जिन वर्शन में स्विच है वहां इसे अपने आप बंद कर दिया जाता है, बाकी (WebView 159 समेत) इसे हटा नहीं सकते. पासकी, Credential Manager और Chrome सिंक उपलब्ध नहीं हैं.</string>
     <string name="kind_bug">गड़बड़ी</string>
     <string name="kind_idea">सुझाव</string>
     <string name="kind_question">सवाल</string>

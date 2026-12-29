@@ -8,6 +8,13 @@ import io.github.mackweb.browser.engine.DownloadNotifier
 import io.github.mackweb.browser.engine.DownloadStage
 import io.github.mackweb.browser.engine.DownloadStages
 
+/** The Start Pages' download rows in the app's language. */
+internal fun downloadWording(context: Context) = object : DownloadsPayload.Wording {
+    override fun note(english: String) = if (english.isEmpty()) "" else context.downloadMessage(english)
+    override fun left(seconds: Long) = context.timeLeft(seconds)
+    override fun size(bytes: Long) = context.sizeLabel(bytes)
+}
+
 // The engine words downloads in English, and English is what gets stored with a download. Here it is put into the user's language.
 
 /** What is stored in a download's error, or said by the engine, in the user's language. Anything else is shown as it came. */
@@ -29,7 +36,7 @@ private val DOWNLOAD_MESSAGES = mapOf(
     "Connection lost" to R.string.dl_error_connection_lost, "No internet connection" to R.string.dl_error_no_internet,
     "Connection timed out" to R.string.dl_error_timed_out, "Could not connect to the server" to R.string.dl_error_no_server,
     "Secure connection failed" to R.string.dl_error_secure, "Not enough storage space" to R.string.dl_error_no_space,
-    "Download failed" to R.string.dl_error_failed, "Interrupted: download it again from the page" to R.string.dl_error_interrupted,
+    "Download failed" to R.string.dl_error_failed, "Link expired" to R.string.dl_error_link_expired_short, "Interrupted: download it again from the page" to R.string.dl_error_interrupted,
     "Android would not save the file" to R.string.dl_error_android_save, "Could not save the file" to R.string.dl_error_save,
     "Could not write the file" to R.string.dl_error_write, "The page took too long to hand over the file" to R.string.dl_error_page_slow,
     "The page closed the file before it was saved" to R.string.dl_error_page_closed, "The page returned no data" to R.string.dl_error_no_data,

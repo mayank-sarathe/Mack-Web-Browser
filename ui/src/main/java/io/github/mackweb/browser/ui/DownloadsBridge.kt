@@ -16,6 +16,8 @@ class DownloadsBridge(
     private val shownTabs: () -> List<EngineTab>,
 ) {
     private val watchers: MutableSet<EngineTab> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    /** The rows' words in the app's language; set by the composition root. */
+    var wording: DownloadsPayload.Wording = DownloadsPayload.Wording.ENGLISH
     private val told = java.util.WeakHashMap<EngineTab, String>()
     private var lastPush = 0L
     private val tick = Runnable { push() }
@@ -25,7 +27,7 @@ class DownloadsBridge(
     }, tab.isPrivate, tab.profile)
 
     /** The `downloads` object for [tab]'s Start Page. */
-    fun state(tab: EngineTab): JSONObject = DownloadsPayload.json(items(tab), prefs.wifiOnly, prefs.askWhere, prefs.maxConcurrent, System.currentTimeMillis())
+    fun state(tab: EngineTab): JSONObject = DownloadsPayload.json(items(tab), prefs.wifiOnly, prefs.askWhere, prefs.maxConcurrent, System.currentTimeMillis(), wording)
 
     /** A `dl:` message from [tab]'s Start Page (not `dl:threads:`, which is the Connections setting). Anything that fails the rules is dropped. */
     fun handle(tab: EngineTab, message: String) {
@@ -69,7 +71,7 @@ class DownloadsBridge(
             if (watching || told[tab] != sig) {
                 told[tab] = sig
                 tab.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "dl")
-                    .put("downloads", DownloadsPayload.json(list, prefs.wifiOnly, prefs.askWhere, prefs.maxConcurrent, System.currentTimeMillis())).toString())
+                    .put("downloads", DownloadsPayload.json(list, prefs.wifiOnly, prefs.askWhere, prefs.maxConcurrent, System.currentTimeMillis(), wording)).toString())
             }
         }
         lastPush = now

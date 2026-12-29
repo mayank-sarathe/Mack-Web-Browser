@@ -76,20 +76,20 @@ class PrivateUi(val context: Context, val kit: Kit) {
     }
 
     /** The state of the private area, said in words and a colour (never colour alone). */
-    enum class Status(val label: String, val icon: String) {
-        UNLOCKED("Unlocked", "check"), LOCKED("Locked", "lock"), OFF("Lock off", "info")
+    enum class Status(@androidx.annotation.StringRes val label: Int, val icon: String) {
+        UNLOCKED(R.string.status_unlocked, "check"), LOCKED(R.string.status_locked, "lock"), OFF(R.string.status_off, "info")
     }
 
     fun statusOf(on: Boolean, locked: Boolean) = if (!on) Status.OFF else if (locked) Status.LOCKED else Status.UNLOCKED
 
     fun statusChip(status: Status): TextView {
         val color = when (status) { Status.UNLOCKED -> kit.ok; Status.LOCKED -> kit.accent; Status.OFF -> kit.warn }
-        return kit.text(status.label, 12f, kit.ink, true, 1).apply {
+        return kit.text(context.getString(status.label), 12f, kit.ink, true, 1).apply {
             gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(10), dp(4), dp(12), dp(4)); minHeight = dp(28)
             background = kit.shape((color and 0x00FFFFFF) or 0x24000000, buttonRadius, color, dp(1))
             setCompoundDrawablesRelative(Icons.get(status.icon, color).apply { setBounds(0, 0, dp(14), dp(14)) }, null, null, null)
             compoundDrawablePadding = dp(6)
-            contentDescription = "Private tabs status: ${status.label}"
+            contentDescription = context.getString(R.string.private_status, context.getString(status.label))
         }
     }
 

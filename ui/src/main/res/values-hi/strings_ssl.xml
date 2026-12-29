@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ssl_not_yet_valid">सर्टिफ़िकेट अभी मान्य नहीं हुआ है.</string>
+    <string name="ssl_expired">सर्टिफ़िकेट की अवधि खत्म हो चुकी है.</string>
+    <string name="ssl_wrong_name">सर्टिफ़िकेट किसी दूसरी वेबसाइट के नाम का है.</string>
+    <string name="ssl_untrusted">सर्टिफ़िकेट किसी भरोसेमंद संस्था ने जारी नहीं किया (शायद खुद साइन किया हुआ है).</string>
+    <string name="ssl_date">सर्टिफ़िकेट की अवधि खत्म हो चुकी है या वह अभी मान्य नहीं हुआ (हर साइट पर ऐसा दिखे तो डिवाइस की तारीख जांचें).</string>
+    <string name="ssl_invalid">सर्टिफ़िकेट मान्य नहीं है.</string>
+    <string name="ssl_no_https">इस साइट ने सुरक्षित (HTTPS) कनेक्शन से जवाब नहीं दिया. हो सकता है वह HTTPS न देती हो या उसकी सेटिंग बिगड़ी हो.</string>
+    <string name="ssl_outdated">यह साइट पुराना सुरक्षा प्रोटोकॉल या साइफ़र इस्तेमाल करती है जिसे Android System WebView रोकता है. HTTPS पर इसे पार नहीं किया जा सकता.</string>
+    <string name="ssl_not_possible_title">सुरक्षित कनेक्शन संभव नहीं</string>
+    <string name="ssl_protocol_message">%1$s\n\n%2$s\n\n%3$s\n\nHTTP आज़माने पर सब कुछ बिना एन्क्रिप्शन के जाता है, और यह तभी चलेगा जब साइट अभी भी सादा HTTP देती हो.</string>
+    <string name="go_back">वापस जाएं</string>
+    <string name="try_http">HTTP आज़माएं (सुरक्षित नहीं)</string>
+    <string name="ssl_ignored_title">सर्टिफ़िकेट की गड़बड़ी अनदेखी की गई</string>
+    <string name="ssl_ignored_message">%1$s\n\n%2$s\n(%3$s)\n\nआपने इस सेशन के लिए यह साइट फिर भी खोलना चुना था. इस नेटवर्क पर हमलावर आपका भेजा डेटा पढ़ या बदल सकते हैं.</string>
+    <string name="keep_for_now">अभी रहने दें</string>
+    <string name="remove_exception">अपवाद हटाएं</string>
+    <string name="ssl_not_private_title">आपका कनेक्शन प्राइवेट नहीं है</string>
+    <string name="ssl_not_private_message">%1$s\n\n%2$s\n(%3$s)\n\nइस नेटवर्क पर हमलावर इस साइट को भेजा डेटा, जैसे पासवर्ड या कार्ड नंबर, पढ़ या बदल सकते हैं.</string>
+    <string name="go_back_recommended">वापस जाएं (सुझाया गया)</string>
+    <string name="proceed_unsafe">फिर भी आगे बढ़ें (असुरक्षित)</string>
+</resources>

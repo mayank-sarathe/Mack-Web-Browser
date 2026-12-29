@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="this_page">यह पेज</string>
+    <string name="or_open_here">या %1$s का वेब पेज यहीं Mack में खोलें.</string>
+    <string name="open_in_app_title">दूसरे ऐप में खोलें?</string>
+    <string name="open_web_page">वेब पेज खोलें</string>
+    <string name="stay_in_mack">Mack में ही रहें</string>
+    <string name="stay_here">यहीं रहें</string>
+    <string name="no_app_for_link">इस डिवाइस का कोई ऐप यह लिंक नहीं खोल सकता</string>
+</resources>

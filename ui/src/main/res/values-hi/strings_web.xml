@@ -443,6 +443,9 @@
     <string name="web_page_scrolls">पेज स्क्रोल होता है</string>
     <string name="web_getting_busy_this_many_widgets_covers">पेज भर रहा है. इतने विजेट वॉलपेपर का ज़्यादातर हिस्सा ढक देते हैं.</string>
     <string name="web_back_to_balanced">संतुलित पर लौटें</string>
+    <string name="web_preset_minimal">सादा</string>
+    <string name="web_preset_balanced">संतुलित</string>
+    <string name="web_preset_everything">सब कुछ</string>
     <string name="web_below_the_first_screen">पहली स्क्रीन के नीचे</string>
     <string name="web_each_one_also_stays_where_it">हर चीज़ अपनी अभी की जगह पर भी रहती है: स्थिति पंक्ति में और अपने साइड पैनल में.</string>
     <string name="web_where_the_tabs_are">टैब कहां हों</string>

@@ -1567,8 +1567,8 @@
     return s+'</svg>' }
   function drawCustomize(n){ var st=n.start||{}, bg=n.bg||{}, dark=!!(n.palette&&n.palette.dark), p=n.privacy||{}, on=wOn(n), order=wOrder(n), cnt=order.filter(function(k){ return on[k] }).length;
     // presets: a starting point. Any later change reads "Custom"; picking a preset again resets to it.
-    var pb=$('presets'); if(changed('presets',dark)){ pb.textContent=''; ['minimal','balanced','everything'].forEach(function(k){ var x=el('button'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k);
-      x.appendChild(art(mini(k,dark))); x.appendChild(document.createTextNode(k.charAt(0).toUpperCase()+k.slice(1))); x.onclick=function(){ send('preset:'+k) }; pb.appendChild(x) }) }
+    var pb=$('presets'); if(changed('presets',dark)){ pb.textContent=''; var PN={minimal:_t('Minimal'),balanced:_t('Balanced'),everything:_t('Everything')}; ['minimal','balanced','everything'].forEach(function(k){ var x=el('button'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k);
+      x.appendChild(art(mini(k,dark))); x.appendChild(document.createTextNode(PN[k])); x.onclick=function(){ send('preset:'+k) }; pb.appendChild(x) }) }
     Array.prototype.forEach.call(pb.children,function(x){ x.setAttribute('aria-checked',x.getAttribute('data-v')===st.preset) }); $('pcap').textContent=st.preset==='custom'?_t('Custom'):'';
     // wallpapers
     var cur=bg.kind==='GRADIENT'?'gradient':bg.kind==='IMAGE'?'image':bg.kind==='WALL'?bg.wall:'clean', wb=$('walls');

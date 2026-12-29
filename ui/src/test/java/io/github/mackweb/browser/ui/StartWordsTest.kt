@@ -158,6 +158,12 @@ class StartWordsTest {
         assertTrue("GPC on" in words)
     }
 
+    /** A label made from an internal key ("minimal" capitalised) is a word no reader of the source can see, so the tests above miss it. */
+    @Test fun noLabelIsMadeByCapitalisingAKey() {
+        assertTrue(!home.contains("createTextNode(k.charAt(0).toUpperCase()"))
+        for (name in listOf("Minimal", "Balanced", "Everything")) { assertTrue(home.contains("_t('$name')")); assertTrue(name in words) }
+    }
+
     @Test fun wordsGoIntoAPageAsDataOnly() {
         val cut = StartWords.inBlock("{\"a\":\"</script><script>alert(1)</script>\"}")
         assertTrue(cut, "<" !in cut)

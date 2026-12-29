@@ -2319,6 +2319,9 @@ Every translated string, with its English. To correct one, change it in the `val
 | web_page_scrolls | Page scrolls | पेज स्क्रोल होता है |
 | web_getting_busy_this_many_widgets_covers | Getting busy. This many widgets covers most of the wallpaper. | पेज भर रहा है. इतने विजेट वॉलपेपर का ज़्यादातर हिस्सा ढक देते हैं. |
 | web_back_to_balanced | Back to Balanced | संतुलित पर लौटें |
+| web_preset_minimal | Minimal | सादा |
+| web_preset_balanced | Balanced | संतुलित |
+| web_preset_everything | Everything | सब कुछ |
 | web_below_the_first_screen | Below the first screen | पहली स्क्रीन के नीचे |
 | web_each_one_also_stays_where_it | Each one also stays where it is now: in the status line and in its side panel. | हर चीज़ अपनी अभी की जगह पर भी रहती है: स्थिति पंक्ति में और अपने साइड पैनल में. |
 | web_where_the_tabs_are | Where the tabs are | टैब कहां हों |

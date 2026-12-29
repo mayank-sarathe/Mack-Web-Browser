@@ -443,6 +443,9 @@
     <string name="web_page_scrolls">Page scrolls</string>
     <string name="web_getting_busy_this_many_widgets_covers">Getting busy. This many widgets covers most of the wallpaper.</string>
     <string name="web_back_to_balanced">Back to Balanced</string>
+    <string name="web_preset_minimal">Minimal</string>
+    <string name="web_preset_balanced">Balanced</string>
+    <string name="web_preset_everything">Everything</string>
     <string name="web_below_the_first_screen">Below the first screen</string>
     <string name="web_each_one_also_stays_where_it">Each one also stays where it is now: in the status line and in its side panel.</string>
     <string name="web_where_the_tabs_are">Where the tabs are</string>

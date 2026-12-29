@@ -128,10 +128,10 @@ class StartProjectsTest {
         assertFalse(my.contains("if (!document.hidden && dark()) raf = requestAnimationFrame(tick);"))
     }
 
-    /** The hands are set every second: a glide as long as that keeps the screen redrawing for as long as the clock shows. */
+    /** The hands are set every second: any glide keeps the screen redrawing while the clock shows. */
     @Test fun theClockHandsRestBetweenSeconds() {
         val clock = File("src/main/assets/material-you/scripts/clock.js").readText()
-        assertTrue(clock.contains("style.transition = \"transform .2s ease-out\";"))
-        assertFalse(clock.contains("transform 1s"))
+        assertTrue(clock.contains("style.transition = \"none\";"))
+        assertFalse(clock.contains("style.transition = \"transform"))
     }
 }

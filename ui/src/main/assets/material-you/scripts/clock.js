@@ -215,8 +215,8 @@ async function initializeClock() {
             newTotal = newRotation + Math.floor(currentTotal / 360) * 360;
         }
 
-        // A short tick: the hands move every second, so a one-second glide never rested and redrew the whole screen at the display's full rate.
-        document.getElementById(handId).style.transition = "transform .2s ease-out";
+        // The hands jump, like a quartz watch: they are set every second, and any glide redraws the whole screen at the display's full rate.
+        document.getElementById(handId).style.transition = "none";
         document.getElementById(handId).style.transform = `rotate(${newTotal}deg)`;
 
         return newTotal;

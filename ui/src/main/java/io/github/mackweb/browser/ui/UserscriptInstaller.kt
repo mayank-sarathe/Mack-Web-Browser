@@ -18,6 +18,7 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
     private var busy = false
     private val kit get() = theme.kit
     private fun toast(t: String) = signals.toast(t)
+    private fun said(error: String?) = context.scriptSaid(error.orEmpty())
 
     private fun <T> background(work: () -> T, done: (T) -> Unit) {
         busy = true
@@ -29,7 +30,7 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
         toast(context.getString(R.string.script_downloading))
         background({ install.fromLink(url, System.currentTimeMillis()) }) { draft ->
             val script = draft.script
-            if (script == null) toast(draft.error.orEmpty())
+            if (script == null) toast(said(draft.error))
             else ScriptInstall.sameAs(store.all(), script).let { s -> review(s, if (s.id == script.id) context.getString(R.string.install_script_title) else context.getString(R.string.replace_script_title), context.getString(R.string.script_from, url), saved) }
         }
     }
@@ -38,10 +39,10 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
     fun fromText(name: String, patterns: String, source: String, saved: () -> Unit): String? {
         if (busy) return context.getString(R.string.script_busy)
         val draft = UserscriptStore.draft(System.currentTimeMillis(), name, patterns, source)
-        val script = draft.script ?: return draft.error
+        val script = draft.script ?: return said(draft.error)
         // Nothing to approve: saved at once, as it always was.
-        if (script.grants.isEmpty() && script.meta.requires.isEmpty()) return store.install(script).also { if (it == null) saved() }
-        background({ install.withRequires(script) }) { d -> d.script?.let { review(it, context.getString(R.string.install_script_title), context.getString(R.string.pasted_script), saved) } ?: toast(d.error.orEmpty()) }
+        if (script.grants.isEmpty() && script.meta.requires.isEmpty()) return store.install(script)?.let(context::scriptSaid).also { if (it == null) saved() }
+        background({ install.withRequires(script) }) { d -> d.script?.let { review(it, context.getString(R.string.install_script_title), context.getString(R.string.pasted_script), saved) } ?: toast(said(d.error)) }
         return null
     }
 
@@ -68,12 +69,12 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
         val version = u.script.meta.version.take(30)
         if (u.added.isEmpty()) StyledDialog.show(context, kit, context.getString(R.string.update_named, u.script.name), if (version.isEmpty()) context.getString(R.string.script_newer) else context.getString(R.string.script_newer_version, version), positive = context.getString(R.string.update_word), onDecline = next) {
             apply(u.script, changed); next()
-        } else review(u.script, context.getString(R.string.update_adds_powers), if (version.isEmpty()) context.getString(R.string.script_update_of, u.script.name) else context.getString(R.string.script_update_of_version, u.script.name, version), changed, listOf(ScriptRules.Section(context.getString(R.string.new_in_update), u.added)), next)
+        } else review(u.script, context.getString(R.string.update_adds_powers), if (version.isEmpty()) context.getString(R.string.script_update_of, u.script.name) else context.getString(R.string.script_update_of_version, u.script.name, version), changed, listOf(ScriptRules.Section(context.getString(R.string.new_in_update), u.added.map(context::scriptSaid))), next)
     }
 
     private fun apply(script: Userscript, saved: () -> Unit) {
         val error = store.install(script)
-        if (error != null) toast(error) else { toast(context.getString(R.string.saved_named, script.name)); saved() }
+        if (error != null) toast(said(error)) else { toast(context.getString(R.string.saved_named, script.name)); saved() }
     }
 
     private fun review(script: Userscript, title: String, from: String, saved: () -> Unit, first: List<ScriptRules.Section> = emptyList(), after: () -> Unit = {}) {
@@ -83,7 +84,8 @@ class UserscriptInstaller(private val context: Context, private val theme: Chrom
         line(script.name, 16f, kit.ink, true, 0)
         script.meta.description.take(200).takeIf { it.isNotBlank() }?.let { line(it, 13f, kit.mute) }
         line(from.take(200), 12f, kit.faint)
-        for (section in first + ScriptRules.review(script)) {
+        val sections = first + ScriptRules.review(script).map { s -> ScriptRules.Section(context.scriptSaid(s.title), s.lines.map(context::scriptSaid)) }
+        for (section in sections) {
             line(section.title, 13f, kit.ink, true, 12)
             // Every line: a site left off here would be one the user approved without seeing. The script rules bound the number.
             section.lines.forEach { line(it, 13f, kit.mute) }

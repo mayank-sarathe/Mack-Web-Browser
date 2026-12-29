@@ -107,11 +107,18 @@ def main():
         device.open(f'{site}/second{stamp}')
         check('loads a second page', wait_for(f'/second{stamp}'))
         first = device.pid()
-        for key in (T, T, T, W, W, W):
-            device('shell', 'input', 'keycombination', CTRL, key)
-            time.sleep(1.5)  # a slow emulator delivers a key late, and a late Ctrl+W closes the next page instead
+        keys = int(device('shell', 'getprop', 'ro.build.version.sdk')) >= 31  # Android 11 has no `input keycombination`
+        if keys:
+            for key in (T, T, T, W, W, W):
+                device('shell', 'input', 'keycombination', CTRL, key)
+                time.sleep(1.5)  # a slow emulator delivers a key late, and a late Ctrl+W closes the next page instead
         device.open(f'{site}/after-tabs{stamp}')
-        check('opens and closes tabs without restarting', wait_for(f'/after-tabs{stamp}') and device.pid() == first)
+        loaded = wait_for(f'/after-tabs{stamp}') and device.pid() == first
+        if keys:
+            check('opens and closes tabs without restarting', loaded)
+        else:
+            print('SKIP  opening and closing tabs: this Android cannot send Ctrl shortcuts')
+            check('loads a third page without restarting', loaded)
 
         time.sleep(5)  # the tab list is saved shortly after it changes
         device('shell', 'input', 'keyevent', 'KEYCODE_HOME')

@@ -1579,7 +1579,7 @@ function createMoreButton() {
         const button = document.createElement("button");
         button.type = "button";
         button.classList.add("bookmark-more-button");
-        button.setAttribute("aria-label", "Bookmark options");
+        button.setAttribute("aria-label", window._t("Bookmark options"));
         button.setAttribute("aria-haspopup", "true");
         button.innerHTML = bmIcon("dots");
         bookmarkMoreButtonTemplate = button;
@@ -1592,7 +1592,7 @@ function createChevronButton(isOpen) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "bm-chevron-btn";
-        button.setAttribute("aria-label", "Expand / collapse");
+        button.setAttribute("aria-label", window._t("Expand / collapse"));
         button.innerHTML = bmIcon("chevrondown", "bm-chevron");
         bookmarkChevronButtonTemplate = button;
     }
@@ -1622,7 +1622,7 @@ function createBookmarkSection(key, title, count, list, { hasMenu = false } = {}
     if (hasMenu) {
         const more = createMoreButton();
         more.classList.add("bm-section-more");
-        more.setAttribute("aria-label", "Section options");
+        more.setAttribute("aria-label", window._t("Section options"));
         header.appendChild(more);
     }
     header.appendChild(createChevronButton(true));

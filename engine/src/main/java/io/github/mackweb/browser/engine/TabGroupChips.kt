@@ -80,4 +80,23 @@ object TabGroupMoves {
         blocks[i] = blocks[j].also { blocks[j] = blocks[i] }
         return pins + blocks.flatten()
     }
+
+    /**
+     * The tab order after group [group] is dragged next to the tab [anchor]: before it, or [after] it. A group is never split: beside a
+     * tab of another group means beside that whole group. Pinned tabs stay where they are. Null when nothing would change.
+     */
+    fun moveNextTo(ids: List<Int>, pinned: Set<Int>, groupOf: (Int) -> Int?, group: Int, anchor: Int, after: Boolean): List<Int>? {
+        val pins = ids.filter { it in pinned }
+        // The strip draws a group where its first member is, so one with a pinned tab cannot be seen to move.
+        if (pins.any { groupOf(it) == group }) return null
+        val shown = TabGroupLogic.order(ids.filter { it !in pinned }, groupOf)
+        val moving = shown.filter { groupOf(it) == group }
+        val others = shown.filter { groupOf(it) != group }
+        if (moving.isEmpty() || anchor !in others) return null
+        val beside = groupOf(anchor)
+        val at = if (beside == null) others.indexOf(anchor) + (if (after) 1 else 0)
+            else if (after) others.indexOfLast { groupOf(it) == beside } + 1 else others.indexOfFirst { groupOf(it) == beside }
+        val next = others.toMutableList().apply { addAll(at, moving) }
+        return if (next == shown) null else pins + next
+    }
 }

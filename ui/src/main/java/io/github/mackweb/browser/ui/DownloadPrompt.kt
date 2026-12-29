@@ -39,7 +39,12 @@ class DownloadPrompt(
         open.toList().forEach { it.dismiss() }
     }
 
-    fun label(t: SaveTarget): String = SavePaths.label(t, (t as? SaveTarget.Tree)?.let { saver.treeName(it.uri) })
+    fun label(t: SaveTarget): String {
+        val folder = (t as? SaveTarget.Tree)?.let { saver.treeName(it.uri) }
+        val label = SavePaths.label(t, folder)
+        // A folder the user named keeps its name: only the browser's own words are translated.
+        return if (folder.isNullOrBlank()) context.said(label) else label
+    }
 
     @android.annotation.SuppressLint("MissingPermission") // HIDE_OVERLAY_WINDOWS is declared by the app module
     /**

@@ -49,6 +49,18 @@ class ShownWordsTest {
         assertTrue("the pattern still reads the engine's sentence", popup.matches(io.github.mackweb.browser.engine.TabLimit.POPUP_REFUSED))
     }
 
+    @Test fun everyReasonADownloadFailsWithHasWords() {
+        val words = sources.getValue("DownloadWords.kt")
+        val reasons = listOf("SegmentDownloader.kt", "HttpDownloadJob.kt").flatMap { name ->
+            val text = File("../engine/src/main/java/io/github/mackweb/browser/engine/$name").readText()
+            Regex("FAILED, (?:e\\.message \\?: )?\"([^\"$]+)\"").findAll(text).map { it.groupValues[1] }.toList()
+        }.toSet()
+        assertTrue("$reasons", reasons.size >= 8)
+        // an HTTP status is first reworded by friendlyError, and its sentences are matched by their beginnings
+        reasons.map { io.github.mackweb.browser.engine.DownloadFlyoutText.friendlyError(it)!! }.filter { "(HTTP " !in it }
+            .forEach { assertTrue("no words for: $it", "\"$it\" to R.string." in words) }
+    }
+
     @Test fun keptRowsAndTheMediaChannelTakeANewLanguage() {
         val panel = sources.getValue("TabPanelView.kt")
         assertEquals("row and tile name their actions again", 2, Regex("sayActions\\(view, tabId, actionIds\\)").findAll(panel).count())

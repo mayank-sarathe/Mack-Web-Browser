@@ -164,6 +164,24 @@ class StartWordsTest {
         for (name in listOf("Minimal", "Balanced", "Everything")) { assertTrue(home.contains("_t('$name')")); assertTrue(name in words) }
     }
 
+    /** The Material Mack page's own language files name most labels by id; these are the ones only mack-words.js can translate. */
+    @Test fun theLabelsTheLanguageFilesDoNotNameAreTranslated() {
+        val index = File("src/main/assets/material-you/index.html").readText()
+        val panel = index.substringAfter("id=\"bookmarksContainer\"").substringBefore("End of Bookmarks")
+        val spoken = Regex("\\b(?:aria-label|title|alt)=\"([^\"]+)\"").findAll(panel).map { it.groupValues[1] }
+        val unnamed = Regex("<span>([^<>]*[A-Za-z]{2}[^<>]*)</span>").findAll(panel).map { it.groupValues[1].trim() }
+        val missing = (spoken + unnamed).distinct().filter { it !in words && it !in kept }.toList()
+        assertEquals(missing.joinToString("\n"), 0, missing.size)
+
+        val bookmarks = source(scripts + "bookmarks.js")
+        assertTrue("a spoken name written in English", !Regex("setAttribute\\(\"aria-label\", \"").containsMatchIn(bookmarks))
+        Regex("window\\._t\\(\"([^\"]+)\"\\)").findAll(bookmarks).map { it.groupValues[1] }.toList()
+            .also { assertEquals(3, it.size) }.forEach { assertTrue(it, it in words) }
+        // the parts of the page whose markup words are put into the app's language
+        val layer = source(scripts + "my-mackdex.js")
+        for (id in listOf("bookmarkSidebar", "editBookmarkModal", "searchbar", "menuBar")) assertTrue(id, Regex("\\[[^\\]]*\"$id\"[^\\]]*]\\.forEach\\(function \\(id\\) \\{ window\\._apply").containsMatchIn(layer))
+    }
+
     @Test fun wordsGoIntoAPageAsDataOnly() {
         val cut = StartWords.inBlock("{\"a\":\"</script><script>alert(1)</script>\"}")
         assertTrue(cut, "<" !in cut)

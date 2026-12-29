@@ -229,6 +229,24 @@ Every translated string, with its English. To correct one, change it in the `val
 | dismiss_word | Dismiss | खारिज करें |
 | overlay_blocking | Another app is drawing over Mack. Turn it off, then try again. | कोई दूसरा ऐप Mack के ऊपर कुछ दिखा रहा है. उसे बंद करके फिर कोशिश करें. |
 | read_more_mack | Read more about Mack, opens in a new tab | Mack के बारे में और पढ़ें, नए टैब में खुलता है |
+| coord_title | Coordinates | निर्देशांक |
+| coord_copied | Copied: %1$s | कॉपी किया गया: %1$s |
+| coord_looking | Looking for coordinates… | निर्देशांक खोजे जा रहे हैं… |
+| coord_none | No coordinates found on this page | इस पेज पर कोई निर्देशांक नहीं मिला |
+| coord_none_allow | No coordinates here. Allow location to use GPS | यहां कोई निर्देशांक नहीं है. GPS के लिए लोकेशन की अनुमति दें |
+| coord_note | Copied exactly as the map shows them, no rounding. | मैप पर जैसे दिखते हैं ठीक वैसे ही कॉपी होते हैं, बिना राउंड किए. |
+| coord_drop_pin | Drop pin here: right-click (or press and hold) the exact spot on the map, then tap the pin button. Pin, map centre and GPS are shown below; the pin is the one to copy. | यहां पिन लगाएं: मैप पर सही जगह को राइट-क्लिक करें (या दबाकर रखें), फिर पिन बटन पर टैप करें. पिन, मैप का बीच वाला बिंदु और GPS नीचे दिखते हैं; कॉपी करने के लिए पिन वाला सही है. |
+| coord_page_pin | Page pin | पेज का पिन |
+| coord_map_centre | Map centre | मैप का बीच |
+| coord_live_gps | Live GPS | लाइव GPS |
+| coord_allow | Tap to allow location | लोकेशन की अनुमति देने के लिए टैप करें |
+| coord_unavailable | Not available on this page | इस पेज पर उपलब्ध नहीं |
+| coord_loading | Looking… | खोज रहे हैं… |
+| coord_copy | Copy | कॉपी करें |
+| coord_decimal | Decimal | दशमलव |
+| coord_maps_link | Maps link | Maps लिंक |
+| coord_open_maps | Open in Maps | Maps में खोलें |
+| coord_open_maps_note | Opens the best coordinate in a new tab | सबसे सटीक निर्देशांक नए टैब में खुलता है |
 
 ## ui/src/main/res/values-hi/strings_cleardata.xml
 
@@ -309,6 +327,15 @@ Every translated string, with its English. To correct one, change it in the `val
 | saved_named | Saved %1$s | %1$s सेव हुआ |
 | no_app_for_file | No app can open this file | कोई ऐप यह फ़ाइल नहीं खोल सकता |
 | file_gone | The file is gone | फ़ाइल अब मौजूद नहीं है |
+| dl_error_page_too_large | Files over %1$s MB cannot be saved from a page | %1$s MB से बड़ी फ़ाइलें पेज से सेव नहीं हो सकतीं |
+| dl_error_network | Network error | नेटवर्क की गड़बड़ी |
+| dl_error_closed_early | Connection closed early | कनेक्शन बीच में ही बंद हो गया |
+| dl_error_stalled | Connection stalled | कनेक्शन अटक गया |
+| dl_error_incomplete | Download incomplete | डाउनलोड अधूरा रह गया |
+| dl_error_size_mismatch | File size mismatch | फ़ाइल का साइज़ मेल नहीं खाता |
+| dl_error_replace_partial | Could not replace the partial file | अधूरी फ़ाइल बदली नहीं जा सकी |
+| dl_error_redirects | Too many redirects | बहुत ज़्यादा रीडायरेक्ट |
+| dl_error_no_parallel | Server keeps refusing parallel connections | सर्वर एक साथ कई कनेक्शन लेने से बार-बार मना कर रहा है |
 
 ## ui/src/main/res/values-hi/strings_engine.xml
 
@@ -408,6 +435,22 @@ Every translated string, with its English. To correct one, change it in the `val
 | turbo_speedup | Up to %1$s× faster on capped mirrors | सीमित रफ़्तार वाले सर्वर पर %1$s× तक तेज़ |
 | turbo_measured_single | Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with 1 connection. | मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल 1 कनेक्शन से %1$s में आई. |
 | turbo_measured_many | Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with %2$s connections, and %3$s with 1. | मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल %2$s कनेक्शन से %1$s में आई, और 1 कनेक्शन से %3$s में. |
+| filter_engine_rules | adblock-rust %1$s (%2$s rules) | adblock-rust %1$s (%2$s नियम) |
+| filter_engine_loading | adblock-rust %1$s (%2$s rules, loading lists) | adblock-rust %1$s (%2$s नियम, सूचियां लोड हो रही हैं) |
+| filter_host_list | host list (%1$s rules) | होस्ट सूची (%1$s नियम) |
+| passkeys_not_offered | Not available: WebView %1$s does not offer WEB_AUTHENTICATION | उपलब्ध नहीं: WebView %1$s में WEB_AUTHENTICATION की सुविधा नहीं है |
+| passkeys_off_could | Off in this browser (mode %1$s); sites use your password. WebView %2$s could support passkeys | इस ब्राउज़र में बंद (मोड %1$s); साइटें आपका पासवर्ड इस्तेमाल करती हैं. WebView %2$s पासकी चला सकता है |
+| passkeys_off | Off in this browser; sites use your password (WebView %1$s) | इस ब्राउज़र में बंद; साइटें आपका पासवर्ड इस्तेमाल करती हैं (WebView %1$s) |
+| image_not_image | That address is not an image | यह पता किसी इमेज का नहीं है |
+| image_empty | The image is empty | इमेज खाली है |
+| image_too_large | This image is too large to share (over 20 MB) | यह इमेज शेयर करने के लिए बहुत बड़ी है (20 MB से ज़्यादा) |
+| filter_source_downloaded | downloaded | डाउनलोड की हुई |
+| filter_source_bundled | bundled copy | ऐप के साथ आई कॉपी |
+| filter_source_missing | not downloaded yet | अभी डाउनलोड नहीं हुई |
+| filter_updated | %1$s updated | %1$s अपडेट हुईं |
+| filter_up_to_date | up to date | सब अप-टू-डेट |
+| filter_summary_failed | %1$s, %2$s failed (kept the previous copy) | %1$s, %2$s अपडेट नहीं हो सकीं (पिछली कॉपी रखी गई) |
+| chosen_folder | Chosen folder | चुना हुआ फ़ोल्डर |
 
 ## ui/src/main/res/values-hi/strings_external.xml
 
@@ -1871,6 +1914,52 @@ Every translated string, with its English. To correct one, change it in the `val
 | update_adds_powers | Update adds sites or powers | अपडेट में नई साइटें या अधिकार जुड़ते हैं |
 | new_in_update | New in this update | इस अपडेट में नया |
 | install_word | Install | इंस्टॉल करें |
+| userscript_too_many | Too many scripts (max %1$s). | बहुत ज़्यादा स्क्रिप्ट (ज़्यादा से ज़्यादा %1$s). |
+| userscript_all_too_large | All scripts together would be larger than %1$s MB. | सभी स्क्रिप्ट मिलाकर %1$s MB से बड़ी हो जाएंगी. |
+| userscript_not_saved | The script could not be saved. | स्क्रिप्ट सेव नहीं हो सकी. |
+| userscript_needs_name | Give the script a name. | स्क्रिप्ट को कोई नाम दें. |
+| userscript_needs_pattern | Add a URL pattern, for example https://example.com/*, or @match lines in the script. | कोई URL पैटर्न जोड़ें, जैसे https://example.com/*, या स्क्रिप्ट में @match वाली लाइनें. |
+| userscript_too_many_patterns | The script has too many URL patterns, or one that is too long to review. | स्क्रिप्ट में बहुत ज़्यादा URL पैटर्न हैं, या कोई पैटर्न इतना लंबा है कि पूरा दिखाया नहीं जा सकता. |
+| userscript_bad_pattern | "%1$s" is not a valid pattern. Use https://example.com/* or https://*.example.com/*; in the host, * may only be all of it or a leading *. | "%1$s" सही पैटर्न नहीं है. https://example.com/* या https://*.example.com/* लिखें; होस्ट में * या तो पूरा होस्ट हो सकता है या सिर्फ़ शुरू में *. के रूप में. |
+| userscript_empty | The script is empty. | स्क्रिप्ट खाली है. |
+| userscript_too_large | The script is larger than 1 MB. | स्क्रिप्ट 1 MB से बड़ी है. |
+| userscript_server_answered | The server answered %1$s | सर्वर का जवाब: %1$s |
+| userscript_not_utf8 | The file is not UTF-8 text | फ़ाइल UTF-8 टेक्स्ट नहीं है |
+| userscript_too_many_libraries | The script needs more than %1$s libraries. | स्क्रिप्ट को %1$s से ज़्यादा लाइब्रेरी चाहिए. |
+| userscript_library_address | A library is not on a public https address: %1$s | एक लाइब्रेरी सार्वजनिक https पते पर नहीं है: %1$s |
+| userscript_library_download | A library could not be downloaded: %1$s | एक लाइब्रेरी डाउनलोड नहीं हो सकी: %1$s |
+| userscript_library_hash | A library does not have the hash the script names: %1$s | एक लाइब्रेरी का हैश स्क्रिप्ट में लिखे हैश से नहीं मिलता: %1$s |
+| userscript_not_downloaded | The script could not be downloaded. | स्क्रिप्ट डाउनलोड नहीं हो सकी. |
+| userscript_not_userscript | That file is not a userscript. | यह फ़ाइल यूज़रस्क्रिप्ट नहीं है. |
+| userscript_method | Method not supported | अनुरोध का यह तरीका समर्थित नहीं है |
+| userscript_not_allowed_address | Not an address this script may use | यह स्क्रिप्ट इस पते का इस्तेमाल नहीं कर सकती |
+| userscript_proxy_on | Userscript downloads and requests are off while a proxy is on | प्रॉक्सी चालू रहते यूज़रस्क्रिप्ट के डाउनलोड और अनुरोध बंद रहते हैं |
+| userscript_local_network | That name points into the local network | यह नाम लोकल नेटवर्क के पते पर जाता है |
+| userscript_answer_too_large | The answer is too large | सर्वर का जवाब बहुत बड़ा है |
+| userscript_redirects | Too many redirects | बहुत ज़्यादा रीडायरेक्ट |
+| userscript_title_runs_on | Runs on | इन पर चलती है |
+| userscript_title_can | Can | यह क्या कर सकती है |
+| userscript_title_when | When | कब चलती है |
+| userscript_title_libraries | Also runs this code | यह कोड भी चलता है |
+| userscript_title_unsupported | Not supported, so it may not work | समर्थित नहीं, इसलिए शायद काम न करे |
+| userscript_title_limit | Limit | सीमा |
+| userscript_any_site | Patterns for any site skip the sign-in and payment sites Mack knows. | हर साइट वाले पैटर्न उन साइन-इन और भुगतान साइटों पर नहीं चलते जिन्हें Mack पहचानता है. |
+| userscript_not_on | Not on %1$s | इस पर नहीं: %1$s |
+| userscript_read_change | Read and change everything on those pages, and send what it reads anywhere the page can. | उन पेजों पर सब कुछ पढ़ना और बदलना, और पढ़ी हुई जानकारी वहां-वहां भेजना जहां पेज भेज सकता है. |
+| userscript_own_data | Keep its own data on this device. | इस डिवाइस पर अपना डेटा रखना. |
+| userscript_clipboard | Put text on your clipboard (not from private tabs). | आपके क्लिपबोर्ड पर टेक्स्ट कॉपी करना (प्राइवेट टैब से नहीं). |
+| userscript_open_tabs | Open tabs. | टैब खोलना. |
+| userscript_names_no_server | It asks to contact other servers but names none it may use, so it cannot. | यह दूसरे सर्वर से संपर्क करना चाहती है, पर ऐसा कोई सर्वर नहीं बताती जिसकी अनुमति दी जा सके, इसलिए नहीं कर सकती. |
+| userscript_contact | Contact these servers and their subdomains, without your cookies: %1$s | इन सर्वर और इनके सबडोमेन से संपर्क करना, आपकी कुकी के बिना: %1$s |
+| userscript_before_page | Before the page's own scripts. | पेज की अपनी स्क्रिप्ट से पहले. |
+| userscript_page_ready | When the page's structure is ready. | जब पेज का ढांचा तैयार हो जाए. |
+| userscript_page_loaded | After the page has loaded. | पेज लोड होने के बाद. |
+| userscript_shared_world | Scripts share the page's own JavaScript world. This is weaker than a browser extension: a page can watch or change what a script does there. Add only scripts you trust, on sites you trust. | स्क्रिप्ट पेज के ही JavaScript माहौल में चलती हैं. यह ब्राउज़र एक्सटेंशन से कमज़ोर सुरक्षा है: पेज देख या बदल सकता है कि स्क्रिप्ट वहां क्या करती है. सिर्फ़ भरोसेमंद स्क्रिप्ट जोड़ें, और भरोसेमंद साइटों पर. |
+| userscript_adds_site | Runs on %1$s | इस पर चलेगी: %1$s |
+| userscript_adds_excluded | No longer excluded: %1$s | अब बाहर नहीं रखा गया: %1$s |
+| userscript_adds_power | New power: %1$s | नया अधिकार: %1$s |
+| userscript_adds_server | Sends to %1$s | इस सर्वर को भेजेगी: %1$s |
+| userscript_adds_library | New or changed library: %1$s | नई या बदली हुई लाइब्रेरी: %1$s |
 
 ## ui/src/main/res/values-hi/strings_web.xml
 
@@ -2393,6 +2482,15 @@ Every translated string, with its English. To correct one, change it in the `val
 | web_still_visible | Still visible | फिर भी दिखता है |
 | web_websites_your_network_provider_and_your | Websites, your network provider and your employer or school can see what you visit. Files you download and bookmarks you add stay on this device. | आप क्या देखते हैं, यह वेबसाइटें, आपका नेटवर्क प्रदाता और आपका दफ़्तर या स्कूल देख सकते हैं. डाउनलोड की गई फ़ाइलें और जोड़े गए बुकमार्क इस डिवाइस पर रहते हैं. |
 | web_closing_the_last_private_tab_clears | Closing the last private tab clears its cookies and site data. | आखिरी प्राइवेट टैब बंद करने पर उसकी कुकी और साइट डेटा मिट जाते हैं. |
+| web_open_in_new_tab | Open in new tab | नए टैब में खोलें |
+| web_copy_url | Copy URL | URL कॉपी करें |
+| web_clear_search | Clear search | खोज साफ़ करें |
+| web_decrease | Decrease | घटाएं |
+| web_increase | Increase | बढ़ाएं |
+| web_favicon | Favicon | साइट का आइकन |
+| web_language | Language | भाषा |
+| web_expand_collapse | Expand / collapse | खोलें या समेटें |
+| web_section_options | Section options | सेक्शन के विकल्प |
 
 ## ui/src/main/res/values-hi/strings_words.xml
 

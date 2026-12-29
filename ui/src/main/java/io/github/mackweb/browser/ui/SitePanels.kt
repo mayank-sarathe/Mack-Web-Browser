@@ -86,7 +86,7 @@ class SitePanels(
         ShieldsCard.show(context, kit,
             ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h, priv),
                 sites.desktop(h, priv) ?: desktopMode, sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW,
-                shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, shields.engineName,
+                shields.sites.defaultMode, tab.favicon, SponsorBlockController.of(context).enabled, context.said(shields.engineName),
                 cookies = { m -> shields.sites.hidesCookieBanners(h, m, private = priv) },
                 fingerprint = if (Fingerprint.exempt(h)) null else { m -> shields.sites.protectsFingerprint(h, priv, m) },
                 cookiesBlocked = { m -> !policy.cookiesAllowed(h, m, siteAllowed = false) }, thirdPartyAllowed = shields.sites.thirdPartyAllowed(h, priv)),

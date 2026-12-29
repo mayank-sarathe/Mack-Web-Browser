@@ -96,4 +96,20 @@
     <string name="turbo_speedup">सीमित रफ़्तार वाले सर्वर पर %1$s× तक तेज़</string>
     <string name="turbo_measured_single">मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल 1 कनेक्शन से %1$s में आई.</string>
     <string name="turbo_measured_many">मापा गया: हर कनेक्शन पर 500 KB/s तक सीमित सर्वर से 100 MiB की फ़ाइल %2$s कनेक्शन से %1$s में आई, और 1 कनेक्शन से %3$s में.</string>
+    <string name="filter_engine_rules">adblock-rust %1$s (%2$s नियम)</string>
+    <string name="filter_engine_loading">adblock-rust %1$s (%2$s नियम, सूचियां लोड हो रही हैं)</string>
+    <string name="filter_host_list">होस्ट सूची (%1$s नियम)</string>
+    <string name="passkeys_not_offered">उपलब्ध नहीं: WebView %1$s में WEB_AUTHENTICATION की सुविधा नहीं है</string>
+    <string name="passkeys_off_could">इस ब्राउज़र में बंद (मोड %1$s); साइटें आपका पासवर्ड इस्तेमाल करती हैं. WebView %2$s पासकी चला सकता है</string>
+    <string name="passkeys_off">इस ब्राउज़र में बंद; साइटें आपका पासवर्ड इस्तेमाल करती हैं (WebView %1$s)</string>
+    <string name="image_not_image">यह पता किसी इमेज का नहीं है</string>
+    <string name="image_empty">इमेज खाली है</string>
+    <string name="image_too_large">यह इमेज शेयर करने के लिए बहुत बड़ी है (20 MB से ज़्यादा)</string>
+    <string name="filter_source_downloaded">डाउनलोड की हुई</string>
+    <string name="filter_source_bundled">ऐप के साथ आई कॉपी</string>
+    <string name="filter_source_missing">अभी डाउनलोड नहीं हुई</string>
+    <string name="filter_updated">%1$s अपडेट हुईं</string>
+    <string name="filter_up_to_date">सब अप-टू-डेट</string>
+    <string name="filter_summary_failed">%1$s, %2$s अपडेट नहीं हो सकीं (पिछली कॉपी रखी गई)</string>
+    <string name="chosen_folder">चुना हुआ फ़ोल्डर</string>
 </resources>

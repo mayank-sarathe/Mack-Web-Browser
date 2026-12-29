@@ -112,8 +112,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
     fun section(label: String) = text(label.uppercase(), 11f, faint, true).apply { letterSpacing = .08f; setPadding(dp(4), dp(18), dp(4), dp(8)); isAccessibilityHeading = true }
 
     fun letterBadge(host: String, sizeDp: Int = 28): View {
-        val colors = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())
-        val c = colors[(host.hashCode() and 0x7fffffff) % colors.size]
+        val c = siteColor(host)
         return TextView(context).apply {
             text = host.removePrefix("www.").take(1).uppercase().ifEmpty { "?" }; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
             textSize = sizeDp * 0.42f; setTypeface(typeface, Typeface.BOLD)
@@ -126,8 +125,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
     /** The site's real icon (cached, fetched in the background); a coloured letter only while there is none. */
     fun siteIcon(host: String, sizeDp: Int = 28, plate: Boolean = false): View {
         val h = host.removePrefix("www.")
-        val colors = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())
-        val letter = LetterDrawable(h.take(1).uppercase().ifEmpty { "?" }, colors[(h.hashCode() and 0x7fffffff) % colors.size])
+        val letter = LetterDrawable(h.take(1).uppercase().ifEmpty { "?" }, siteColor(h))
         return ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER; layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)); contentDescription = h
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the row, tile or heading it sits in says the site
@@ -250,7 +248,7 @@ class Kit(val context: Context, val style: ChromeStyle) {
 
     fun avatar(name: String, color: Int, sizeDp: Int = 32) = TextView(context).apply {
         text = name.trim().take(1).uppercase().ifEmpty { "?" }; gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = sizeDp * .42f
-        setTypeface(typeface, Typeface.BOLD); background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        setTypeface(typeface, Typeface.BOLD); background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(monogramFill(color)) }
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
     }
 }
@@ -263,6 +261,13 @@ class CappedScroll(context: Context) : android.widget.ScrollView(context) {
         super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(minOf(maxHeightPx, View.MeasureSpec.getSize(h).takeIf { it > 0 } ?: Int.MAX_VALUE), View.MeasureSpec.AT_MOST))
     }
 }
+
+/** What a white initial is drawn on: the profile's colour, darkened where needed until the letter reaches 4.5:1. */
+fun monogramFill(color: Int): Int = Contrast.readable(color, listOf(-1))
+
+private val SITE_COLORS = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())
+/** The colour of [host]'s letter badge, dark enough for its white letter. */
+fun siteColor(host: String): Int = monogramFill(SITE_COLORS[(host.hashCode() and 0x7fffffff) % SITE_COLORS.size])
 
 /** A circular avatar: the account photo when there is one, otherwise a gradient monogram. A ring marks a signed-in account. */
 fun Kit.profileAvatar(name: String, color: Int, photo: java.io.File?, sizeDp: Int, ring: Int = 0): View {
@@ -281,8 +286,8 @@ fun Kit.profileAvatar(name: String, color: Int, photo: java.io.File?, sizeDp: In
                 val m = android.graphics.Matrix(); val sc = (2 * r) / minOf(bmp.width, bmp.height); m.setScale(sc, sc); m.postTranslate(inset - (bmp.width * sc - 2 * r) / 2, inset - (bmp.height * sc - 2 * r) / 2)
                 sh.setLocalMatrix(m); paint.shader = sh; c.drawCircle(w / 2, w / 2, r, paint)
             } else {
-                val hsv = FloatArray(3); Color.colorToHSV(color, hsv); hsv[2] *= .72f
-                paint.shader = android.graphics.LinearGradient(inset, inset, w - inset, w - inset, color, Color.HSVToColor(hsv), android.graphics.Shader.TileMode.CLAMP)
+                val fill = monogramFill(color); val hsv = FloatArray(3); Color.colorToHSV(fill, hsv); hsv[2] *= .72f
+                paint.shader = android.graphics.LinearGradient(inset, inset, w - inset, w - inset, fill, Color.HSVToColor(hsv), android.graphics.Shader.TileMode.CLAMP)
                 c.drawCircle(w / 2, w / 2, r, paint)
                 txt.textSize = r * 0.95f; c.drawText(name.trim().take(1).uppercase().ifEmpty { "?" }, w / 2, w / 2 - (txt.ascent() + txt.descent()) / 2, txt)
             }

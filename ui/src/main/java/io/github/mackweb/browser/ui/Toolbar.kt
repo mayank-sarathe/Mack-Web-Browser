@@ -139,11 +139,17 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     /** Space kept free under the bar when it sits at the bottom (the MackDex dock). */
     var extraBottom = 0; private set
     fun setExtraBottom(px: Int) {
-        extraBottom = px; bar.setPadding(dp(8), dp(2), dp(8), dp(2) + px)
+        extraBottom = px; padBar()
         bar.layoutParams?.let { if (it.height > 0) { it.height = dp(52) + px; bar.layoutParams = it } }
     }
 
-    val bar = LinearLayout(context).apply {
+    /**
+     * The phone bar has no side space of its own: at the start it is inside the address pill's row (the search engine's touch area), and
+     * at the end the icons' own space inside their 48 dp is enough, which leaves the address that much more.
+     */
+    private fun padBar() = dp(if (docked == true) 0 else 8).let { side -> bar.setPaddingRelative(side, dp(2), side, dp(2) + extraBottom) }
+
+    val bar: LinearLayout = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2))
         addView(back); addView(forward); addView(reload); addView(homeButton)
         addView(omnibox.omniWrap, LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
@@ -207,7 +213,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             profileAvatar.background = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(resources, photo).apply { isCircular = true }
         } else {
             profileAvatar.text = name.trim().take(1).uppercase().ifEmpty { "?" }
-            profileAvatar.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+            profileAvatar.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(monogramFill(color)) }
         }
         profileSlot.contentDescription = context.getString(R.string.profile_named, name)
     }
@@ -222,7 +228,8 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         omnibox.engineLeading = true
         omnibox.compactUnfocused = touch // before minWidthPx: the icons before the address are narrower on the phone
         fun lpw(v: View) = ((v.layoutParams?.width ?: dp(48)).takeIf { it > 0 } ?: dp(48))
-        val avail = totalWidth - bar.paddingLeft - bar.paddingRight - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
+        // 16 dp are kept back in both chromes: the desktop bar's side padding, and on the phone the space the address gains.
+        val avail = totalWidth - dp(16) - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
         // Phone bars keep Home right after the mode switch; the desktop bar keeps its own order.
         val wanted = slots.filter { it.wanted() }.let { l -> if (touch) l.sortedBy { ToolbarBudget.phonePriority(it.id) } else l }
         val fit = ToolbarBudget.fit(avail, wanted.map { lpw(it.view) })
@@ -255,6 +262,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     private fun dock(on: Boolean) {
         if (on == docked) return
         docked = on
+        padBar()
         val wrap = omnibox.omniWrap
         listOf(shieldWrap, coordButton, reload).forEach { (it.parent as? ViewGroup)?.removeView(it) }
         if (on) {
@@ -270,7 +278,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             omnibox.star.isVisible = true
         }
         omnibox.pill = on
-        (wrap.layoutParams as LayoutParams).let { it.marginStart = dp(if (on) 4 else 6); it.marginEnd = dp(if (on) 4 else 6) }
+        (wrap.layoutParams as LayoutParams).let { it.marginStart = dp(if (on) 0 else 6); it.marginEnd = dp(if (on) 0 else 6) }
         wrap.requestLayout()
     }
 

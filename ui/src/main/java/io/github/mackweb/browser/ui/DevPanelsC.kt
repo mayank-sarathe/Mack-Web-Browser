@@ -43,7 +43,7 @@ class SettingsDrawer(private val c: DevCtx, private val host: DevHost) {
         fun devs() { devBox.removeAllViews()
             val list = c.devices
             if (list.isEmpty()) devBox.addView(kit.text("No custom presets. Built-ins: Phone, Pixel, Tablet, MackDex, Desktop, Full HD.", 12f, kit.faint).apply { setPadding(kit.dp(12), 0, kit.dp(12), kit.dp(4)) })
-            list.forEachIndexed { i, d -> devBox.addView(kit.row(kit.icon("device", kit.mute, 20), d.first, "${d.second} × ${d.third}", kit.smallButton("Remove", danger = true) { c.devices = c.devices.toMutableList().also { it.removeAt(i) }; devs() }).apply { minimumHeight = kit.dp(44) }) }
+            list.forEachIndexed { i, d -> devBox.addView(kit.row(kit.icon("device", kit.mute, 20), d.first, "${d.second} × ${d.third}", kit.smallButton("Remove", danger = true) { c.devices = c.devices.toMutableList().also { it.removeAt(i) }; devs() }).apply { minimumHeight = kit.dp(48) }) }
             val nf = c.input("Name"); val wf = c.input("Width"); val hf = c.input("Height")
             devBox.addView(LinearLayout(c.context).apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(4)); gravity = Gravity.CENTER_VERTICAL; addView(nf, c.weight(1.4f)); addView(c.gap(6)); addView(wf, c.weight(.8f)); addView(c.gap(6)); addView(hf, c.weight(.8f)); addView(c.gap(6))
                 addView(kit.smallButton("Add", primary = true) { val w = wf.text.toString().toIntOrNull(); val h = hf.text.toString().toIntOrNull(); if (nf.text.isNotBlank() && w != null && h != null && w in 200..4000 && h in 200..4000) { c.devices = c.devices + Triple(nf.text.toString().trim(), w, h); devs() } }) })

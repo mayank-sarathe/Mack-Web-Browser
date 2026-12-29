@@ -51,6 +51,7 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
     }
 
     private var anchor: View? = null
+    private var anchorStartInset = 0
     private var content: AddressPanel.Content? = null
     private var favicon: Bitmap? = null
     private var cachedIcons = false
@@ -70,7 +71,9 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
      * [cachedIconsOnly]: a private tab or a Guest, where drawing the panel must not fetch a site icon. [pageIcon] is the icon the
      * page in front reported.
      */
-    fun show(next: AddressPanel.Content, by: View, pageIcon: Bitmap?, cachedIconsOnly: Boolean) {
+    /** [startInset] is the part of [by] before its drawn pill, which a panel narrower than the window leaves clear too. */
+    fun show(next: AddressPanel.Content, by: View, pageIcon: Bitmap?, cachedIconsOnly: Boolean, startInset: Int = 0) {
+        anchorStartInset = startInset
         if (next.isEmpty) { hide(); return }
         anchor = by
         if (next != content || pageIcon !== favicon || cachedIconsOnly != cachedIcons) {
@@ -201,8 +204,9 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
         val barAt = IntArray(2).also { by.getLocationInWindow(it) }
         val areaAt = IntArray(2).also { area.getLocationInWindow(it) }
         val wide = area.width >= dp(600)
-        val width = if (wide) minOf(maxOf(by.width, dp(420)), area.width - margin * 2) else area.width - margin * 2
-        val left = if (wide) (barAt[0] - areaAt[0]).coerceIn(margin, area.width - width - margin) else margin
+        val barStart = barAt[0] + if (by.layoutDirection == View.LAYOUT_DIRECTION_RTL) 0 else anchorStartInset
+        val width = if (wide) minOf(maxOf(by.width - anchorStartInset, dp(420)), area.width - margin * 2) else area.width - margin * 2
+        val left = if (wide) (barStart - areaAt[0]).coerceIn(margin, area.width - width - margin) else margin
         @android.annotation.SuppressLint("RtlHardcoded") // the margin is measured from the left of the window
         val gravity = (if (barAt[1] < areaAt[1] + area.height / 2) Gravity.TOP else Gravity.BOTTOM) or Gravity.LEFT
         val lp = card.layoutParams as FrameLayout.LayoutParams

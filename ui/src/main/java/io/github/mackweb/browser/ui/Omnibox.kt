@@ -5,8 +5,10 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
@@ -33,6 +35,7 @@ import io.github.mackweb.browser.engine.SearchEngine
 import io.github.mackweb.browser.engine.SearchEngines
 import io.github.mackweb.browser.engine.UrlPolicy
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /** Search-engine query suggestions. Off until the user turns them on in Settings, because every keystroke leaves the device. */
 class SearchSuggestionSource(private val search: SearchBook) : SuggestionSource {
@@ -99,6 +102,20 @@ class OmniboxController(
             }
             return super.onKeyPreIme(keyCode, event)
         }
+
+        /**
+         * The phone bar at rest never cuts a letter: what does not fit is shortened with an ellipsis, which an editable field cannot
+         * do by itself. A long site loses its middle, so the end that says whose it is stays. The text itself is not changed.
+         */
+        override fun onDraw(canvas: Canvas) {
+            val typed = !text.isNullOrEmpty()
+            val whole: CharSequence = if (typed) text else hint ?: ""
+            val room = (width - compoundPaddingLeft - compoundPaddingRight).toFloat()
+            if (!compactUnfocused || hasFocus() || room <= 0 || paint.measureText(whole, 0, whole.length) <= room) return super.onDraw(canvas)
+            val cut = TextUtils.ellipsize(whole, paint, room, if (typed) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END)
+            paint.color = if (typed) currentTextColor else currentHintTextColor
+            canvas.drawText(cut, 0, cut.length, (scrollX + compoundPaddingLeft).toFloat(), baseline.toFloat(), paint)
+        }
     }.apply {
         setSingleLine(); background = null; hint = context.getString(R.string.enter_address); textSize = 15f
         inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
@@ -110,9 +127,11 @@ class OmniboxController(
             if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { if (!activateSelected() && !panel.activate()) submit(); true } else false
         }
     }
+    /** The field's own side padding, which the phone bar gives up to the address. */
+    private val fieldPadDp = (omnibox.paddingLeft / context.resources.displayMetrics.density).roundToInt()
     /** Phone split layout: the engine logo leads the pill while searching (tap to switch engines) and the hint names the engine. */
     var engineLeading = false
-        set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48) }; security.setPadding(dp(14), 0, dp(14), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
+        set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48); marginEnd = 0 }; security.translationZ = 0f; security.setPadding(dp(14), 0, dp(14), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
     private var leadingSearching = false
     /** Phone chrome: show only the site while the bar is not focused; the full address returns on focus. */
     var compactUnfocused = false
@@ -171,8 +190,9 @@ class OmniboxController(
 
     val omniWrap = GestureLinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        // 48 dp high everywhere. The two icons before the address share the pill's start, so on the phone they are narrower than 48 dp.
-        addView(engineLead, LayoutParams(dp(36), dp(48)))
+        // 48 dp to touch, each way. On the phone the pill is drawn [PILL_START_DP] in from this row's start and the lock reaches
+        // over the start of the address, so the two icons before the address are full targets and still look close together.
+        addView(engineLead, LayoutParams(dp(48), dp(48)))
         addView(security, LayoutParams(dp(48), dp(48)))
         addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(6) })
         addView(omnibox, LayoutParams(0, dp(48), 1f))
@@ -250,11 +270,18 @@ class OmniboxController(
     fun applyBackground() {
         val b = style.omniBackground(omniWrap, omniFocused, if (pill) 24f else null)
         // The row is always 48 dp to touch; the pill is drawn 40 dp high, 44 on the phone, and fills the row while it is edited.
-        omniBg = b; omniWrap.insetBackground(b.drawable, dp(if (omniFocused) 0 else if (pill) 2 else 4))
+        omniBg = b; omniWrap.insetBackground(b.drawable, dp(if (omniFocused) 0 else if (pill) 2 else 4), startExtra = if (pill) dp(PILL_START_DP) else 0)
         b.setProgress(host.currentTab?.progress ?: 0)
     }
 
-    fun focus() { quiet = false; omnibox.requestFocus(); refreshPanel() }
+    fun focus() {
+        quiet = false
+        // Asked for again while it has the focus (Ctrl+L, the search button): select everything, so typing replaces the old text.
+        val had = omnibox.hasFocus()
+        omnibox.requestFocus()
+        if (had) selectAddress()
+        refreshPanel()
+    }
     /** Focus given by the browser itself: the caret and the keyboard's keys go to the bar, and the page stays in view. */
     fun focusQuietly() { quiet = true; panel.hide(); omnibox.requestFocus() }
     fun blur() { omnibox.clearFocus() }
@@ -340,12 +367,15 @@ class OmniboxController(
         engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = context.getString(R.string.engine_tap_change, d.name)
         engineButton.isVisible = false
         val kind = io.github.mackweb.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
-        val lead = dp(if (compactUnfocused) 36 else 48)
-        val lock = dp(if (compactUnfocused) 32 else 48)
-        engineLead.layoutParams = (engineLead.layoutParams as LayoutParams).apply { width = lead }
-        engineLead.setPadding((lead - dp(20)) / 2, dp(14), (lead - dp(20)) / 2, dp(14))
-        security.setPadding((lock - dp(18)) / 2, 0, (lock - dp(18)) / 2, 0)
-        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = lock }
+        // Both are 48 dp wide. On the phone the logo's extra width is the space before the pill, and the lock reaches only
+        // [LOCK_OVERLAP_DP] over the address (drawn above it): less than a letter, so a tap on the address still edits it.
+        val compact = compactUnfocused
+        engineLead.setPaddingRelative(dp(if (compact) 8 + PILL_START_DP else 14), dp(14), dp(if (compact) 8 else 14), dp(14))
+        security.setPaddingRelative(dp(if (compact) 9 else 15), 0, dp(if (compact) 21 else 15), 0)
+        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48); marginEnd = dp(if (compact) -LOCK_OVERLAP_DP else 0) }
+        security.translationZ = if (compact) 1f else 0f
+        val pad = dp(if (compact) 0 else fieldPadDp)
+        omnibox.setPadding(pad, omnibox.paddingTop, pad, omnibox.paddingBottom)
         if (tab.url == UrlPolicy.BLANK && tab.isPrivate) { showPrivateMark(); return }
         if (searching || kind == io.github.mackweb.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
         security.isVisible = true
@@ -509,7 +539,7 @@ class OmniboxController(
         if (tab == null || quiet || !AddressPanel.shown(omniFocused, userEditing, omnibox.text.isNullOrEmpty(), chipEngine != null)) { panel.hide(); return }
         val clip = clipDescription()
         val content = AddressPanel.content(tab.url, tab.title, tab.isPrivate, clipOffer(clip), host::bookmarkedPages, host::visitedPages, clip?.timestamp ?: 0L)
-        panel.show(content, omniWrap, tab.favicon, typingPrivately(tab))
+        panel.show(content, omniWrap, tab.favicon, typingPrivately(tab), startInset = if (pill) dp(PILL_START_DP) else 0)
     }
 
     /** What kind of thing is on the clipboard. Asking this reads nothing from it, so Android shows no paste notice. */
@@ -569,14 +599,20 @@ class OmniboxController(
         }
         rowViews = views
         col.background = kit.popover()
-        val pw = PopupWindow(col, omniWrap.width, ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        // As wide as the pill that is drawn, which on the phone starts inside the row.
+        val inset = if (pill) dp(PILL_START_DP) else 0
+        val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val pw = PopupWindow(col, omniWrap.width - inset, ViewGroup.LayoutParams.WRAP_CONTENT, false)
         pw.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(10).toFloat()
         suggestPop = pw
-        pw.showAsDropDown(omniWrap, 0, dp(4))
+        pw.showAsDropDown(omniWrap, if (rtl) -inset else inset, dp(4))
     }
 
-    private companion object {
-        const val MAX_SUGGESTIONS = 8
-        const val ADDRESS_IME_OPTIONS = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    companion object {
+        /** Phone chrome: how far in from the start of [omniWrap] the pill is drawn. The bar gives up as much side space. */
+        const val PILL_START_DP = 12
+        private const val LOCK_OVERLAP_DP = 6
+        private const val MAX_SUGGESTIONS = 8
+        private const val ADDRESS_IME_OPTIONS = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
     }
 }

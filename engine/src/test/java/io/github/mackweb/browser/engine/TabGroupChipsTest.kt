@@ -73,7 +73,32 @@ class TabGroupChipsTest {
         assertNull(TabGroupMoves.move(ids, emptySet(), groupOf, 99, 1))
     }
 
+    @Test fun aDraggedGroupLandsBesideATabOrAWholeGroup() {
+        val ids = listOf(1, 2, 3, 4, 5) // 1 alone, 2 and 3 in group 7, 4 and 5 as groupOf says
+        assertEquals(listOf(2, 3, 1, 4, 5), TabGroupMoves.moveNextTo(ids, emptySet(), groupOf, 7, 1, false))
+        assertEquals(listOf(1, 4, 2, 3, 5), TabGroupMoves.moveNextTo(ids, emptySet(), groupOf, 7, 4, true))
+        assertNull("where it already is", TabGroupMoves.moveNextTo(ids, emptySet(), groupOf, 7, 1, true))
+        assertNull("where it already is", TabGroupMoves.moveNextTo(ids, emptySet(), groupOf, 7, 4, false))
+        assertNull("beside itself", TabGroupMoves.moveNextTo(ids, emptySet(), groupOf, 7, 2, true))
+        assertNull("no such group", TabGroupMoves.moveNextTo(ids, emptySet(), groupOf, 99, 1, false))
+    }
+
+    @Test fun aDraggedGroupNeverSplitsAnotherOrPassesThePinnedTabs() {
+        val two: (Int) -> Int? = { mapOf(1 to 1, 2 to 1, 3 to 2, 4 to 2)[it] }
+        val ids = listOf(1, 2, 3, 4, 5)
+        assertEquals("beside the second tab of a group is beside the group", listOf(3, 4, 1, 2, 5), TabGroupMoves.moveNextTo(ids, emptySet(), two, 2, 2, false))
+        assertEquals(listOf(3, 4, 1, 2, 5), TabGroupMoves.moveNextTo(ids, emptySet(), two, 1, 3, true))
+        assertNull(TabGroupMoves.moveNextTo(listOf(9, 1, 2), setOf(9), two, 1, 9, false))
+        assertEquals(listOf(9, 3, 1, 2), TabGroupMoves.moveNextTo(listOf(9, 1, 2, 3), setOf(9), two, 1, 3, true))
+    }
+
     @Test fun membersScatteredInTheListMoveTogether() {
         assertEquals(listOf(4, 2, 3, 1), TabGroupMoves.move(listOf(2, 4, 3, 1), emptySet(), groupOf, 7, 1))
+    }
+
+    @Test fun aGroupWithAPinnedTabIsNotMoved() {
+        val ids = listOf(1, 2, 3)
+        val group: (Int) -> Int? = { if (it == 3) null else 7 }
+        assertNull(TabGroupMoves.moveNextTo(ids, setOf(1), group, 7, 3, true))
     }
 }

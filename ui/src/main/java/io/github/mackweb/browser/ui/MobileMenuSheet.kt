@@ -20,6 +20,7 @@ import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.MobileTile
 import io.github.mackweb.browser.engine.MobileUtility
 import io.github.mackweb.browser.engine.SheetActions
+import io.github.mackweb.browser.engine.SheetColumns
 
 /**
  * The phone ⋮ menu: a rounded bottom sheet in thumb reach (Touch chrome only; the desktop layout keeps its dropdown). A top row of
@@ -59,7 +60,8 @@ class MobileMenuSheet(
         sheet.addView(divider())
         if (privateRows().isNotEmpty()) sheet.addView(kit.section(context.getString(R.string.private_tabs)).apply { setPadding(dp(4), dp(4), dp(4), dp(8)); isAccessibilityHeading = true })
         privateRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }) }
-        MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
+        val across = columns(MobileTile.entries.map { it.words(context) }, listOf(MobileTile.COLUMNS, 3, 2))
+        MobileTile.entries.chunked(across).forEach { row -> sheet.addView(evenRow(row.map { tile(d, it) }, across)) }
         sheet.addView(divider())
         sheet.addView(controls(d))
         pageRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action).apply { isEnabled = r.enabled; alpha = if (r.enabled) 1f else .38f }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
@@ -76,6 +78,19 @@ class MobileMenuSheet(
         d.setCanceledOnTouchOutside(true)
         d.setOnDismissListener { if (dialog === d) dialog = null }
         dialog = d; d.show()
+    }
+
+    private fun columns(labels: List<String>, choices: List<Int>) = SheetColumns.fit(choices, rowWidth(), dp(4), widestWord(labels))
+    /** The sheet spans the window, less its side padding. */
+    private fun rowWidth() = context.resources.displayMetrics.widthPixels - dp(32)
+    private fun widestWord(labels: List<String>): Float {
+        val paint = kit.text("", LABEL_SP).paint
+        return labels.flatMap { it.split(' ') }.maxOfOrNull { paint.measureText(it) } ?: 0f
+    }
+    /** [cells] side by side in [across] equal columns; a short last row keeps the columns' width. */
+    private fun evenRow(cells: List<View>, across: Int) = LinearLayout(context).apply {
+        cells.forEach { addView(it, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }
+        repeat(across - cells.size) { addView(View(context), LayoutParams(0, 1, 1f)) }
     }
 
     /** A full-width row under the tiles: an icon, a label and a chevron. */
@@ -116,11 +131,14 @@ class MobileMenuSheet(
     }
 
     private fun utilityRow(d: Dialog) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        // All in one row, or two or three rows when a word would be cut.
+        val across = columns(MobileUtility.entries.map { it.words(context) }, listOf(MobileUtility.entries.size, 3, 2))
         val tab = model.current
         val url = tab?.url
         val real = tab != null && SheetActions.canBookmarkOrShare(url, tab.isErrorPage)
         val bookmarked = real && session.store.isBookmarked(url!!)
-        MobileUtility.entries.forEach { u ->
+        val cells = MobileUtility.entries.map { u ->
             val enabled = when (u) {
                 MobileUtility.BACK -> tab?.canGoBack == true
                 MobileUtility.FORWARD -> tab?.canGoForward == true
@@ -131,7 +149,10 @@ class MobileMenuSheet(
             val tint = when { u == MobileUtility.SUPPORT -> SUPPORT_RED; u == MobileUtility.BOOKMARK && bookmarked -> kit.accent; else -> kit.ink }
             val loading = tab != null && tab.progress in 1..99
             val icon = if (u == MobileUtility.RELOAD && loading) "close" else u.icon
-            addView(cell(icon, if (u == MobileUtility.RELOAD && loading) context.getString(R.string.stop) else if (u == MobileUtility.BOOKMARK && bookmarked) context.getString(R.string.bookmarked) else u.words(context), tint, enabled, filled = u == MobileUtility.BOOKMARK && bookmarked, badge = u == MobileUtility.SUPPORT) {
+            val spoken = if (u == MobileUtility.RELOAD && loading) context.getString(R.string.stop) else if (u == MobileUtility.BOOKMARK && bookmarked) context.getString(R.string.bookmarked) else u.words(context)
+            // "Bookmarked" is one long word in English: where it would be cut, the filled star says it and the label stays "Bookmark".
+            val shown = if (widestWord(listOf(spoken)) <= rowWidth() / across - dp(4)) spoken else u.words(context)
+            cell(icon, shown, tint, enabled, filled = u == MobileUtility.BOOKMARK && bookmarked, badge = u == MobileUtility.SUPPORT, spoken = spoken) {
                 d.dismiss()
                 when (u) {
                     MobileUtility.BACK -> actions.navigate { it.goBack() }
@@ -141,8 +162,9 @@ class MobileMenuSheet(
                     MobileUtility.SHARE -> sharePage(context, url!!, tab?.title)
                     MobileUtility.SUPPORT -> overlays.openAbout()
                 }
-            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            }
         }
+        cells.chunked(across).forEach { addView(evenRow(it, across), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
     }
 
     private fun tile(d: Dialog, t: MobileTile): View {
@@ -174,9 +196,9 @@ class MobileMenuSheet(
     }
 
     /** One icon over a label; [filled] puts a tinted rounded square behind the icon (an active toggle). */
-    private fun cell(icon: String, label: String, tint: Int, enabled: Boolean, filled: Boolean, badge: Boolean = false, toggled: Boolean? = null, onClick: () -> Unit) = LinearLayout(context).apply {
+    private fun cell(icon: String, label: String, tint: Int, enabled: Boolean, filled: Boolean, badge: Boolean = false, toggled: Boolean? = null, spoken: String = label, onClick: () -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(2), dp(8), dp(2), dp(8))
-        isClickable = true; isFocusable = true; contentDescription = label; background = pressFeedback(context)
+        isClickable = true; isFocusable = true; contentDescription = spoken; background = pressFeedback(context)
         alpha = if (enabled) 1f else .38f; isEnabled = enabled
         val box = LinearLayout(context).apply {
             gravity = Gravity.CENTER
@@ -187,7 +209,7 @@ class MobileMenuSheet(
             addView(kit.icon(icon, tint, 24))
         }
         addView(box, LayoutParams(dp(52), dp(52)))
-        addView(kit.text(label, 11f, kit.ink, lines = 1).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(kit.text(label, LABEL_SP, kit.ink, lines = 2).apply { gravity = Gravity.CENTER; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         setOnClickListener { if (isEnabled) onClick() }
         if (toggled == null) announceAs() else announceAs(android.widget.Switch::class.java, checked = { toggled })
     }
@@ -218,9 +240,10 @@ class MobileMenuSheet(
         return LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(zoom, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-            addView(themeRow, LayoutParams(0, dp(48), 1f).apply { marginStart = dp(12) })
+            themeRow.minimumHeight = dp(48) // the words may take two lines at a large text size
+            addView(themeRow, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
         }
     }
 
-    private companion object { const val SUPPORT_RED = 0xFFE53935.toInt() }
+    private companion object { const val SUPPORT_RED = 0xFFE53935.toInt(); const val LABEL_SP = 11f }
 }

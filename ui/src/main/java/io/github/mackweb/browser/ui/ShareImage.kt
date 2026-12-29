@@ -64,7 +64,7 @@ class ShareImage(
                 signals.ui.post { deliver(tab, id, file, mime) }
             } catch (e: Exception) {
                 folder.deleteRecursively()
-                signals.ui.post { if (id == image.current) signals.toast((e as? PageFetch.Refused)?.message ?: context.getString(R.string.image_fetch_failed)) }
+                signals.ui.post { if (id == image.current) signals.toast((e as? PageFetch.Refused)?.message?.let(context::said) ?: context.getString(R.string.image_fetch_failed)) }
             }
         }
     }

@@ -61,4 +61,5 @@
     <string name="never_offer_for">इनके लिए कभी न पूछें</string>
     <string name="allow">अनुमति दें</string>
     <string name="delete_all_languages">सभी भाषाएं मिटाएं</string>
+    <string name="translate_models_message">%1$s\n\nMozilla (%3$s) से %2$s, सिर्फ़ एक बार; इस डिवाइस पर %4$s जगह लगेगी. पेज का टेक्स्ट कहीं नहीं भेजा जाता. भाषाएं सेटिंग में मिटा सकते हैं.%5$s</string>
 </resources>

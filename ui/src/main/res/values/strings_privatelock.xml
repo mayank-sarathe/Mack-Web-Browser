@@ -106,4 +106,5 @@
     <string name="status_locked">Locked</string>
     <string name="status_off">Lock off</string>
     <string name="private_status">Private tabs status: %1$s</string>
+    <string name="forgot_passcode_title">Forgot the passcode?</string>
 </resources>

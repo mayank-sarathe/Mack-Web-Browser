@@ -122,4 +122,9 @@
     <string name="ctx_forward">Forward</string>
     <string name="ctx_reload">Reload</string>
     <string name="ctx_inspect">Inspect element</string>
+    <string name="pdf_page_of">PDF, page %1$s of %2$s</string>
+    <string name="release_refresh">Release to refresh</string>
+    <string name="pull_refresh">Pull to refresh</string>
+    <string name="zoom_percent">Zoom %1$s%%</string>
+    <string name="auto_rotate_back">Automatic orientation restored</string>
 </resources>

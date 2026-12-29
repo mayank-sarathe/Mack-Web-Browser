@@ -19,4 +19,5 @@
     <string name="top_level">सबसे ऊपरी स्तर</string>
     <string name="no_other_folder">अभी कोई और फ़ोल्डर नहीं है.</string>
     <string name="bookmark_removed">बुकमार्क हटाया गया</string>
+    <string name="bookmarks_full_removed">बुकमार्क भर गए (%1$s). जगह बनाने के लिए “%2$s” हटाया गया.</string>
 </resources>

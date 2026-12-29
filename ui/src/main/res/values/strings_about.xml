@@ -77,4 +77,12 @@
     <string name="kind_bug">Bug</string>
     <string name="kind_idea">Idea</string>
     <string name="kind_question">Question</string>
+    <string name="usage_how">Each count is one request to fetch a tiny file from Mack\'s release page on GitHub:\n%1$s\nGitHub passes it on to a githubusercontent.com address and counts the download. No body, no cookies, no token, no id; the user agent is %2$s. GitHub sees your IP address. The totals are public.</string>
+    <string name="usage_daily">NAME, on a day you use Mack:\n%1$s</string>
+    <string name="usage_weekly">Also with the first one of a week:\nweekly\n%1$s</string>
+    <string name="usage_monthly">Also with the first one of a month: monthly. With the very first one: first.</string>
+    <string name="usage_delay">Each goes on its own, after a random delay of up to six hours, and is tried once. Nothing from private tabs or guest sessions.</string>
+    <string name="usage_waiting">Waiting to be sent:\n%1$s</string>
+    <string name="usage_last">Last ten sent:\n%1$s</string>
+    <string name="nothing_word">nothing</string>
 </resources>

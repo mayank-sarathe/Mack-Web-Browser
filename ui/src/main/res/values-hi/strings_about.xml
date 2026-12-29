@@ -77,4 +77,12 @@
     <string name="kind_bug">गड़बड़ी</string>
     <string name="kind_idea">सुझाव</string>
     <string name="kind_question">सवाल</string>
+    <string name="usage_how">हर गिनती GitHub पर Mack के release पेज से एक छोटी फ़ाइल लाने का एक अनुरोध है:\n%1$s\nGitHub इसे githubusercontent.com के पते पर भेजता है और डाउनलोड गिनता है. न कोई बॉडी, न कुकी, न टोकन, न पहचान; user agent %2$s है. GitHub को आपका IP पता दिखता है. कुल संख्या सार्वजनिक है.</string>
+    <string name="usage_daily">NAME, जिस दिन आप Mack इस्तेमाल करें:\n%1$s</string>
+    <string name="usage_weekly">हफ़्ते की पहली गिनती के साथ यह भी:\nweekly\n%1$s</string>
+    <string name="usage_monthly">महीने की पहली के साथ यह भी: monthly. सबसे पहली के साथ: first.</string>
+    <string name="usage_delay">हर एक अलग से, छह घंटे तक की अनियमित देरी के बाद जाती है, और एक ही बार कोशिश होती है. प्राइवेट टैब या गेस्ट सेशन से कुछ नहीं.</string>
+    <string name="usage_waiting">भेजे जाने के इंतज़ार में:\n%1$s</string>
+    <string name="usage_last">पिछली दस भेजी गईं:\n%1$s</string>
+    <string name="nothing_word">कुछ नहीं</string>
 </resources>

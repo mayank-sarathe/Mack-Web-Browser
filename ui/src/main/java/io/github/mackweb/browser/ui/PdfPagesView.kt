@@ -61,7 +61,7 @@ class PdfPagesView(context: Context, private val sizes: List<Pair<Int, Int>>, pr
 
     init { isFocusable = true; isFocusableInTouchMode = true; describe(0) }
 
-    private fun describe(first: Int) { contentDescription = "PDF, page ${first + 1} of ${sizes.size}" }
+    private fun describe(first: Int) { contentDescription = context.getString(R.string.pdf_page_of, first + 1, sizes.size) }
 
     /** Frees the pictures; they are drawn again when the pages show. */
     fun trim() { pictures.evictAll(); asked.clear(); failed.clear(); invalidate() }

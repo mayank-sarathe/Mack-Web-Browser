@@ -106,4 +106,5 @@
     <string name="status_locked">लॉक</string>
     <string name="status_off">लॉक बंद</string>
     <string name="private_status">प्राइवेट टैब की स्थिति: %1$s</string>
+    <string name="forgot_passcode_title">पासकोड भूल गए?</string>
 </resources>

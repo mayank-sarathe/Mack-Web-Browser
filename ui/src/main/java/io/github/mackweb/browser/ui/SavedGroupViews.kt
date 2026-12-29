@@ -72,7 +72,7 @@ class BookmarksBarGroups(
     }
 
     private fun overflow(rest: List<TabGroups.Group>): View = pill("+${rest.size}", kit.line, 0).apply {
-        contentDescription = if (rest.size == 1) "1 more tab group" else "${rest.size} more tab groups"
+        contentDescription = context.resources.getQuantityString(R.plurals.more_groups, rest.size, rest.size)
         setOnClickListener { anchor ->
             PopupMenu(context, anchor).apply {
                 rest.forEach { g -> menu.add(0, g.id, 0, g.name) }

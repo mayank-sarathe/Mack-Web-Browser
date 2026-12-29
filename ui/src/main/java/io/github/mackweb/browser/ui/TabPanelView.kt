@@ -85,7 +85,7 @@ class TabPanelView(
     /** Room kept free under the footer for the MackDex dock. */
     var extraBottomPx = 0
     /** What the handle at the foot does here, for TalkBack and the tooltip: "Collapse tab panel", "Expand tab panel", "Keep tab panel open" ... */
-    var handleLabel = "Collapse tab panel"
+    var handleLabel = context.getString(R.string.collapse_tab_panel)
     /** The handle's arrows point away from the panel's own edge (it opens further) instead of towards it (it closes). */
     var handleOpens = false
     /** The mouse pointer entered or left the panel (hover-open and the delayed close are the host's). */

@@ -61,4 +61,5 @@
     <string name="never_offer_for">Never offer for</string>
     <string name="allow">Allow</string>
     <string name="delete_all_languages">Delete all languages</string>
+    <string name="translate_models_message">%1$s\n\n%2$s from Mozilla (%3$s), once, using %4$s on this device. The page\'s text is not sent anywhere. You can delete languages in Settings.%5$s</string>
 </resources>

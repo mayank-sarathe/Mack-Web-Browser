@@ -39,7 +39,7 @@ class PageDefaults(private val prefs: SharedPreferences, private val model: Tabs
         zoom = percent.coerceIn(50, 200)
         prefs.edit { putInt(PrefKeys.ZOOM, zoom) }
         model.tabs.forEach { it.setZoomPercent(zoom) }
-        signals.toast("Zoom $zoom%")
+        signals.toast(signals.words(R.string.zoom_percent, zoom))
     }
 
     private companion object { val ZOOM_STEPS = listOf(50, 75, 90, 100, 110, 125, 150, 175, 200) }

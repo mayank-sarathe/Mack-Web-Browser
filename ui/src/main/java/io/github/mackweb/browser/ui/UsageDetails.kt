@@ -40,15 +40,13 @@ class UsageDetails(private val context: Context, private val kit: () -> Kit, pri
                 !started() -> context.getString(R.string.usage_not_yet)
                 else -> context.getString(R.string.usage_on)
             },
-            "Each count is one request to fetch a tiny file from Mack's release page on GitHub:\n${UsageAssets.url("NAME")}\n" +
-                "GitHub passes it on to a githubusercontent.com address and counts the download. No body, no cookies, no token, no id; " +
-                "the user agent is ${UsageCounts.USER_AGENT}. GitHub sees your IP address. The totals are public.",
-            "NAME, on a day you use Mack:\n${ping.joinToString("\n")}",
-            "Also with the first one of a week:\nweekly\n${UsageAssets.answers(state()).joinToString("\n")}",
-            "Also with the first one of a month: monthly. With the very first one: first.",
-            "Each goes on its own, after a random delay of up to six hours, and is tried once. Nothing from private tabs or guest sessions.",
-            "Waiting to be sent:\n" + if (waiting.isEmpty()) "nothing" else waiting.joinToString("\n"),
-            "Last ten sent:\n" + if (recent.isEmpty()) "nothing" else recent.joinToString("\n"),
+            context.getString(R.string.usage_how, UsageAssets.url("NAME"), UsageCounts.USER_AGENT),
+            context.getString(R.string.usage_daily, ping.joinToString("\n")),
+            context.getString(R.string.usage_weekly, UsageAssets.answers(state()).joinToString("\n")),
+            context.getString(R.string.usage_monthly),
+            context.getString(R.string.usage_delay),
+            context.getString(R.string.usage_waiting, if (waiting.isEmpty()) context.getString(R.string.nothing_word) else waiting.joinToString("\n")),
+            context.getString(R.string.usage_last, if (recent.isEmpty()) context.getString(R.string.nothing_word) else recent.joinToString("\n")),
         ).joinToString("\n\n")
     }
 

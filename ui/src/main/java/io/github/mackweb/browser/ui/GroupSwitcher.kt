@@ -93,7 +93,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
         fun leadIcon(name: String, color: Int = kit.mute) = kit.icon(name, color, 24).apply { setPadding(dp(2), dp(2), dp(2), dp(2)) }
 
         val shownGroup = model.activeGroup
-        row(leadIcon("tab"), "All tabs", model.size, shownGroup == null && model.activeWorkspace == null, null) { actions.showGroup(null) }
+        row(leadIcon("tab"), context.getString(R.string.all_tabs), model.size, shownGroup == null && model.activeWorkspace == null, null) { actions.showGroup(null) }
         model.groups.all().forEach { g -> row(leadDot(model.groups.color(g)), g.name, model.groups.count(g.id) + g.saved.size, g.id == shownGroup, g) { actions.showGroup(g.id) } }
         // The workspaces that have tabs (tabs are filed in them from a tab's menu).
         val spaces = Workspaces.NAMES.filter { w -> w == model.activeWorkspace || model.tabs.any { model.workspaces[it.id] == w } }

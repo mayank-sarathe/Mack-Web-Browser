@@ -19,4 +19,5 @@
     <string name="top_level">Top level</string>
     <string name="no_other_folder">There is no other folder yet.</string>
     <string name="bookmark_removed">Bookmark removed</string>
+    <string name="bookmarks_full_removed">Bookmarks are full (%1$s). “%2$s” was removed to make room.</string>
 </resources>

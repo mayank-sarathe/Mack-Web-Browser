@@ -304,9 +304,8 @@ class TranslateBar(
         val through = if (plan.size == 2) "\n" + context.getString(R.string.through_english) else ""
         dialog = StyledDialog.show(
             context, kit, context.getString(R.string.download_to_translate),
-            "$list\n\n${megabytes(missing.sumOf { it.downloadSize })} from Mozilla (${TranslateModels.HOST}), once, " +
-                "using ${megabytes(missing.sumOf { it.diskSize })} on this device. The page's text is not sent anywhere. " +
-                "You can delete languages in Settings.$through",
+            context.getString(R.string.translate_models_message, list, megabytes(missing.sumOf { it.downloadSize }), TranslateModels.HOST,
+                megabytes(missing.sumOf { it.diskSize }), through),
             content = mobile, positive = context.getString(R.string.download), onDecline = { drop(job) },
         ) {
             val onlyWifi = !mobile.isChecked

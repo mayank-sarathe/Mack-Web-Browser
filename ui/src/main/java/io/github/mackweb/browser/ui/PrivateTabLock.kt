@@ -881,7 +881,7 @@ class PrivateTabLock(
 
     fun reset(done: () -> Unit) {
         val n = privateTabs()
-        tracked(StyledDialog.show(context, kit, "Forgot the passcode?",
+        tracked(StyledDialog.show(context, kit, context.getString(R.string.forgot_passcode_title),
             context.getString(if (others().isEmpty()) R.string.forgot_message else R.string.forgot_message_all, if (n > 0) " " + context.getString(R.string.forgot_open_count, n) else "") +
                 if (biometric && biometricAvailable) " " + context.getString(R.string.forgot_biometric) else "",
             positive = context.getString(R.string.delete_and_remove_lock), danger = true, onDecline = done) { removeForgotten(done) })

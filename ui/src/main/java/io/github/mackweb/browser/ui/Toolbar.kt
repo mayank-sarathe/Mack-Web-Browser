@@ -143,8 +143,11 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         bar.layoutParams?.let { if (it.height > 0) { it.height = dp(52) + px; bar.layoutParams = it } }
     }
 
-    /** On the phone the space at the start is inside the address pill's row, where it widens the search engine's touch area. */
-    private fun padBar() = bar.setPaddingRelative(dp(if (docked == true) 0 else 8), dp(2), dp(8), dp(2) + extraBottom)
+    /**
+     * The phone bar has no side space of its own: at the start it is inside the address pill's row (the search engine's touch area), and
+     * at the end the icons' own space inside their 48 dp is enough, which leaves the address that much more.
+     */
+    private fun padBar() = dp(if (docked == true) 0 else 8).let { side -> bar.setPaddingRelative(side, dp(2), side, dp(2) + extraBottom) }
 
     val bar: LinearLayout = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2))
@@ -225,9 +228,8 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         omnibox.engineLeading = true
         omnibox.compactUnfocused = touch // before minWidthPx: the icons before the address are narrower on the phone
         fun lpw(v: View) = ((v.layoutParams?.width ?: dp(48)).takeIf { it > 0 } ?: dp(48))
-        // 16 dp of side space in both chromes: the phone keeps the start half of it inside the pill's row.
-        val room = totalWidth - dp(16) - (if (touch && splitLayout) 0 else lpw(menu))
-        val avail = room - omnibox.minWidthPx()
+        // 16 dp are kept back in both chromes: the desktop bar's side padding, and on the phone the space the address gains.
+        val avail = totalWidth - dp(16) - (if (touch && splitLayout) 0 else lpw(menu)) - omnibox.minWidthPx()
         // Phone bars keep Home right after the mode switch; the desktop bar keeps its own order.
         val wanted = slots.filter { it.wanted() }.let { l -> if (touch) l.sortedBy { ToolbarBudget.phonePriority(it.id) } else l }
         val fit = ToolbarBudget.fit(avail, wanted.map { lpw(it.view) })
@@ -235,10 +237,6 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         for (sl in slots) if (!sl.wanted()) sl.view.isVisible = false
         wanted.forEachIndexed { i, sl -> sl.view.isVisible = fit[i]; if (!fit[i]) hiddenSlots += sl.id }
         dock(touch)
-        // What is left for the pill: the room less the buttons that stay and the pill's own margins, then less what is docked in it.
-        val inPill = omnibox.pillButtonsDp + if (coordsVisible) 48 else 0
-        val onBar = wanted.indices.filter { fit[it] }.sumOf { lpw(wanted[it].view) }
-        omnibox.micYields = touch && !omnibox.micFits(room - onBar - dp(8 + inPill))
         menu.isVisible = !split
         if (touch) { showPillButtons(); omnibox.star.isVisible = false }
     }
@@ -280,7 +278,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             omnibox.star.isVisible = true
         }
         omnibox.pill = on
-        (wrap.layoutParams as LayoutParams).let { it.marginStart = dp(if (on) 0 else 6); it.marginEnd = dp(if (on) 4 else 6) }
+        (wrap.layoutParams as LayoutParams).let { it.marginStart = dp(if (on) 0 else 6); it.marginEnd = dp(if (on) 0 else 6) }
         wrap.requestLayout()
     }
 

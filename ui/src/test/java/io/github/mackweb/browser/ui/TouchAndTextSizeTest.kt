@@ -28,14 +28,23 @@ class TouchAndTextSizeTest {
         assertTrue(read("Toolbar.kt").contains("it.marginStart = dp(if (on) 0 else 6)"))
     }
 
-    /** 1080 px at about 500 dpi is a 345 dp window: the pill then had 61 dp for "localhost", which needs a little more. */
-    @Test fun theMicWaitsForATapWhenTheSiteNameWouldBeCut() {
-        fun room(windowDp: Int) = windowDp - 16 /*bar*/ - 8 /*pill margins*/ - 96 /*profile, mode switch*/ - 48 /*Shields*/ - 68 /*logo and lock*/ - 48 /*mic*/
-        val siteName = 75.4f // "github.com" at 15 sp
-        assertFalse(ToolbarBudget.micFits(room(345), siteName))
-        assertTrue("a 360 dp phone keeps it", ToolbarBudget.micFits(room(360), siteName))
-        assertFalse("not at a large text size", ToolbarBudget.micFits(room(360), siteName * 1.3f))
-        assertTrue(read("Omnibox.kt").contains("val crowded = micYields && !omniFocused && !omnibox.text.isNullOrEmpty()"))
+    /** 1080 px at about 500 dpi is a 345 dp window, where the pill had too little room for "localhost" (61.3 dp at 15 sp). */
+    @Test fun theMicStaysAndTheAddressIsNeverCutThroughALetter() {
+        val o = read("Omnibox.kt")
+        assertTrue("nothing but the setting, the text and a private tab hides the mic", Regex("micButton\\.isVisible = [^\n]*isPrivate != false\\)\n").containsMatchIn(o))
+        val overlap = Regex("LOCK_OVERLAP_DP = (\\d+)").find(o)!!.groupValues[1].toInt()
+        assertTrue("the lock leaves the first letters to the address", overlap <= 8)
+        val room = 345 - 96 /*profile, mode switch*/ - 48 /*logo*/ - (48 - overlap) /*lock*/ - 48 /*mic*/ - 48 /*Shields*/
+        assertTrue("$room", room >= 62)
+        assertTrue("the field's own padding is given up", o.contains("omnibox.setPadding(pad, omnibox.paddingTop, pad, omnibox.paddingBottom)"))
+        assertTrue("a site loses its middle, not its end", o.contains("if (typed) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END"))
+    }
+
+    @Test fun aWhiteLetterReachesTextContrastOnEverySiteColour() {
+        val fills = (0..99).map { siteColor("site$it.example") }.toSet()
+        assertEquals(6, fills.size)
+        for (fill in fills) assertTrue("${Integer.toHexString(fill)}: ${Contrast.ratio(-1, fill)}", Contrast.ratio(-1, fill) >= Contrast.TEXT)
+        assertTrue(read("TabChips.kt").contains("fun iconColor(host: String): Int = siteColor(host)"))
     }
 
     @Test fun theMenuSheetsLabelsAreNotCut() {

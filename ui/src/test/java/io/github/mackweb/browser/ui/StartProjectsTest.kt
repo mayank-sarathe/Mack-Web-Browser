@@ -61,7 +61,8 @@ class StartProjectsTest {
     }
     @Test fun theSectionSaysWhatItIsAndWhereTheListComesFrom() {
         assertTrue(section.contains("not paid ads") && section.contains("refreshed from his GitHub page together with the filter lists"))
-        assertTrue(about.contains("not paid ads") && about.contains("refreshed from his GitHub page together with the filter lists"))
+        val note = StringResources.en("more_from_note")
+        assertTrue(about.contains("R.string.more_from_note") && note.contains("not paid ads") && note.contains("refreshed from his GitHub page together with the filter lists"))
     }
     @Test fun theListIsFetchedOnlyWithTheFilterListsAndNeverWhenHidden() {
         val fm = File("../shields/src/main/java/io/github/mackweb/browser/shields/FilterManager.kt").readText()
@@ -82,7 +83,7 @@ class StartProjectsTest {
         assertEquals(InternalPage.SETTINGS to null, PageRoutes.parse("page:settings:projects")) // an About tab is not a Settings section
         assertTrue(home.contains("querySelectorAll('#pcard [data-page]')"))
         // the tab the route names exists, and the router resolves a section by the tab's name
-        assertTrue(about.contains("PROJECTS(\"Projects\")") && about.contains("Tab.PROJECTS -> projects(c)"))
+        assertTrue(about.contains("PROJECTS(R.string.tab_projects)") && about.contains("Tab.PROJECTS -> projects(c)"))
         assertTrue(File(src + "InternalPageViews.kt").readText().contains("AboutPage.Tab.entries.firstOrNull { it.name.equals(section, true) }"))
     }
     @Test fun materialYouGetsOneLabelledButtonBesideToDoOnTabletsAndPhones() {

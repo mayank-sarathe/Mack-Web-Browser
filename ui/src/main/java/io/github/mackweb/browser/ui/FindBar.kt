@@ -20,7 +20,7 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
     private val current get() = model.current
 
     private val input = EditText(context).apply {
-        setSingleLine(); hint = "Find in page"; textSize = 14f; imeOptions = IME
+        setSingleLine(); textSize = 14f; imeOptions = IME
         setOnEditorActionListener { _, _, _ -> current?.findNext(true); true }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
@@ -28,16 +28,17 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
             override fun afterTextChanged(s: Editable?) {}
         })
     }
+    init { input.localized { hint = context.getString(R.string.find_in_page) } }
     private val count = TextView(context).apply { textSize = 13f; setPadding(dp(8), 0, dp(8), 0); accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE }
     private val tinted = ArrayList<android.widget.ImageButton>()
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
         addView(input, LayoutParams(0, dp(48), 1f)); addView(count)
-        for ((icon, desc, act) in listOf<Triple<Int, String, () -> Unit>>(
-            Triple(R.drawable.ic_up, "Previous match") { current?.findNext(false) },
-            Triple(R.drawable.ic_down, "Next match") { current?.findNext(true) },
-            Triple(R.drawable.ic_close, "Close find") { close() },
-        )) addView(toolButton(context, kit, icon, desc) { act() }.also { tinted += it })
+        for ((icon, desc, act) in listOf<Triple<Int, Int, () -> Unit>>(
+            Triple(R.drawable.ic_up, R.string.previous_match) { current?.findNext(false) },
+            Triple(R.drawable.ic_down, R.string.next_match) { current?.findNext(true) },
+            Triple(R.drawable.ic_close, R.string.close_find) { close() },
+        )) addView(toolButton(context, kit, icon, "") { act() }.localized { contentDescription = context.getString(desc) }.also { tinted += it })
     }
     val isVisible get() = view.isVisible
 
@@ -48,8 +49,8 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
 
     fun open() {
         // Mack's own pages are not web pages: there is nothing to search, so say so instead of a bar that answers nothing.
-        if (current?.let { io.github.mackweb.browser.engine.InternalPage.isInternal(it.url) } == true) { toast("Find isn’t available on this page"); return }
-        (current as? PdfTab)?.textUnavailable?.let { toast(it); return }
+        if (current?.let { io.github.mackweb.browser.engine.InternalPage.isInternal(it.url) } == true) { toast(context.getString(R.string.find_unavailable)); return }
+        (current as? PdfTab)?.textUnavailable?.let { toast(context.said(it)); return }
         view.isVisible = true; input.requestFocus(); input.selectAll()
         val keyboard = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         // Private and Guest tabs ask the keyboard not to learn what is searched for.
@@ -68,6 +69,6 @@ class FindBar(private val context: Context, private val theme: ChromeTheme, priv
 
     fun onResult(tab: EngineTab, activeIndex: Int, total: Int) {
         // A total below zero: a long search (a PDF) that has found nothing yet.
-        if (tab === current && view.isVisible) count.text = if (input.text.isNullOrEmpty()) "" else if (total < 0) "Searching…" else if (total == 0) "No matches" else "$activeIndex of $total"
+        if (tab === current && view.isVisible) count.text = if (input.text.isNullOrEmpty()) "" else if (total < 0) context.getString(R.string.searching) else if (total == 0) context.getString(R.string.no_matches) else context.getString(R.string.match_position, activeIndex, total)
     }
 }

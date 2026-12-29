@@ -202,7 +202,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         val was = env
         val now = host.env()
         if (now == was) return
-        if (askedDefault && now.roleHeld && !was.roleHeld) defaultResult = GuideText.DEFAULT_YES
+        if (askedDefault && now.roleHeld && !was.roleHeld) defaultResult = t(GuideText.DEFAULT_YES)
         recompute(); render(0, focusTitle = false)
     }
 
@@ -250,26 +250,26 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         host.savedStep = step.id
         if (step.id == SetupGuide.DONE) host.reachedEnd()
         val progress = SetupGuide.progress(steps, index)
-        panel.accessibilityPaneTitle = progress?.let { GuideText.pane(it.first, it.second) } ?: GuideText.DIALOG
+        panel.accessibilityPaneTitle = progress?.let { t(GuideText.pane(it.first, it.second)) } ?: t(GuideText.DIALOG)
 
         header.removeAllViews(); header.minimumHeight = dp(56)
         if (progress != null) {
             val bars = LinearLayout(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
             for (i in 1..progress.second) bars.addView(View(context).apply { background = kit.shape(if (i <= progress.first) kit.accent else kit.surfacePill, dp(2)) }, LinearLayout.LayoutParams(0, dp(4), 1f).apply { marginEnd = dp(4) })
             header.addView(bars, LinearLayout.LayoutParams(0, WRAP, 1f))
-            header.addView(kit.text(GuideText.progress(progress.first, progress.second), 13f, kit.mute).apply { setPaddingRelative(dp(8), 0, dp(4), 0) })
-            header.addView(textButton(GuideText.SKIP_ALL, kit.ink, GuideText.SKIP_ALL_A11Y, "skipAll") { skipAll() }.apply { id = skipAllId; nextFocusForwardId = titleId })
+            header.addView(kit.text(t(GuideText.progress(progress.first, progress.second)), 13f, kit.mute).apply { setPaddingRelative(dp(8), 0, dp(4), 0) })
+            header.addView(textButton(t(GuideText.SKIP_ALL), kit.ink, t(GuideText.SKIP_ALL_A11Y), "skipAll") { skipAll() }.apply { id = skipAllId; nextFocusForwardId = titleId })
         }
 
         content.removeAllViews()
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         if (step.id == SetupGuide.WELCOME) column.addView(logo(), LinearLayout.LayoutParams(dp(56), dp(56)).apply { bottomMargin = dp(16) })
-        val title = kit.text(step.title, 24f, kit.ink, true).apply {
+        val title = kit.text(t(step.title), 24f, kit.ink, true).apply {
             id = titleId; tag = "title"; isAccessibilityHeading = true; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false
         }
         column.addView(title)
-        column.addView(kit.text(step.body, 15f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, dp(6), 0, dp(4)) })
+        column.addView(kit.text(t(step.body), 15f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, dp(6), 0, dp(4)) })
         val hideTable = peekOpen && !peekLive && !sideForm // on a phone the table gives way to the picture, so the sentence under it is never cut off
         step.blocks.forEach { b -> if (!(hideTable && b is GuideBlock.Table)) block(b)?.let { column.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(14) }) } }
         content.addView(column, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -277,10 +277,10 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         footer.removeAllViews(); footer.endChild = null
         val main = filledButton(step.primary, step.primaryA11y, "primary") { primary() }
         when {
-            step.id == SetupGuide.WELCOME -> footer.addView(textButton(GuideText.WELCOME_SKIP, kit.ink, null, "skipAll") { skipAll() })
+            step.id == SetupGuide.WELCOME -> footer.addView(textButton(t(GuideText.WELCOME_SKIP), kit.ink, null, "skipAll") { skipAll() })
             else -> {
-                footer.addView(textButton(GuideText.BACK, kit.accent, null, "back") { back() })
-                if (step.counted) footer.addView(textButton(GuideText.SKIP, kit.ink, GuideText.SKIP_A11Y, "skip") { go(GuideNav.Move.SKIP) })
+                footer.addView(textButton(t(GuideText.BACK), kit.accent, null, "back") { back() })
+                if (step.counted) footer.addView(textButton(t(GuideText.SKIP), kit.ink, t(GuideText.SKIP_A11Y), "skip") { go(GuideNav.Move.SKIP) })
             }
         }
         footer.addView(main); footer.endChild = main
@@ -310,12 +310,12 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         is GuideBlock.Table -> table(b)
         is GuideBlock.Bars -> bars(b)
         is GuideBlock.Flow -> flow(b)
-        is GuideBlock.StateLine -> iconLine("info", kit.mute, b.text, kit.ink, false).apply { background = kit.shape(kit.surfacePill, dp(12)); setPadding(dp(12), dp(10), dp(12), dp(10)) }
+        is GuideBlock.StateLine -> iconLine("info", kit.mute, t(b.text), kit.ink, false).apply { background = kit.shape(kit.surfacePill, dp(12)); setPadding(dp(12), dp(10), dp(12), dp(10)) }
         is GuideBlock.ActionRow -> actionRow(b)
         is GuideBlock.Note -> when (b.tone) {
-            GuideBlock.Tone.PROMISE -> iconLine("check", okText, b.text, kit.ink, true)
-            GuideBlock.Tone.STRONG -> kit.text(b.text, 14f, kit.ink).apply { setLineSpacing(0f, 1.15f) }
-            GuideBlock.Tone.CREDIT, GuideBlock.Tone.PLAIN -> kit.text(b.text, 13f, kit.mute).apply { setLineSpacing(0f, 1.15f) }
+            GuideBlock.Tone.PROMISE -> iconLine("check", okText, t(b.text), kit.ink, true)
+            GuideBlock.Tone.STRONG -> kit.text(t(b.text), 14f, kit.ink).apply { setLineSpacing(0f, 1.15f) }
+            GuideBlock.Tone.CREDIT, GuideBlock.Tone.PLAIN -> kit.text(t(b.text), 13f, kit.mute).apply { setLineSpacing(0f, 1.15f) }
         }
         is GuideBlock.Peek -> peek(b)
         is GuideBlock.Switches -> switches(b)
@@ -348,14 +348,17 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         orientation = LinearLayout.VERTICAL; background = kit.shape(kit.surfacePill, dp(18)); setPadding(dp(14), dp(6), dp(14), dp(6))
         b.items.forEach { item ->
             val (fg, bg) = tone(item.tone)
-            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)); isScreenReaderFocusable = true; contentDescription = "${item.title}. ${item.body}" }
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)); isScreenReaderFocusable = true; contentDescription = "${t(item.title)}. ${t(item.body)}" }
             row.addView(FrameLayout(context).apply { background = kit.shape(bg, dp(12)); addView(kit.icon(item.icon, fg, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)) }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(14) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
-            col.addView(kit.text(item.title, 15f, kit.ink, true)); col.addView(kit.text(item.body, 13f, kit.mute))
+            col.addView(kit.text(t(item.title), 15f, kit.ink, true)); col.addView(kit.text(t(item.body), 13f, kit.mute))
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(row)
         }
     }
+
+    /** The guide's words are written in English by the engine; this is what is shown. */
+    private fun t(english: String) = context.said(english)
 
     private fun iconLine(icon: String, iconColor: Int, text: String, color: Int, bold: Boolean) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
@@ -410,15 +413,16 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             cells.forEachIndexed { i, c ->
                 val on = i == sel
                 c.isSelected = on; paint(i, on); c.isFocusable = on || (sel < 0 && i == 0)
-                c.stateDescription = "${if (on) GuideText.SELECTED else GuideText.NOT_SELECTED}, ${GuideText.position(i + 1, cells.size)}"
+                c.stateDescription = "${if (on) t(GuideText.SELECTED) else t(GuideText.NOT_SELECTED)}, ${t(GuideText.position(i + 1, cells.size))}"
             }
             val line = options.getOrNull(sel)?.desc ?: fallback.takeIf { sel < 0 }
-            if (desc != null && desc.text.toString() != line.orEmpty()) desc.text = line.orEmpty()
+            val shown = line?.let(::t).orEmpty()
+            if (desc != null && desc.text.toString() != shown) desc.text = shown
         }
         cells.forEachIndexed { i, c ->
             val o = options[i]
             c.tag = "opt:${setting.name}:${o.value}"; c.isClickable = true
-            c.contentDescription = listOfNotNull("${setting.a11y}: ${o.label}", o.sub).joinToString(". ")
+            c.contentDescription = listOfNotNull("${t(setting.a11y)}: ${t(o.label)}", o.sub?.let(::t)).joinToString(". ")
             c.accessibilityDelegate = asRadio
             c.setOnClickListener { choose(setting, o.value) }
             c.setOnKeyListener { _, code, ev ->
@@ -457,9 +461,9 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             cell.addView(LinearLayout(context).apply {
                 orientation = if (three && !stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = if (three && !stacked) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
                 addView(dot, LinearLayout.LayoutParams(dp(18), dp(18)).apply { if (three && !stacked) bottomMargin = dp(6) else marginEnd = dp(8) })
-                addView(kit.text(o.label, if (three) 14f else 15f, kit.ink, true).apply { if (three && !stacked) gravity = Gravity.CENTER }, if (three && !stacked) LinearLayout.LayoutParams(MATCH, WRAP) else LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(kit.text(t(o.label), if (three) 14f else 15f, kit.ink, true).apply { if (three && !stacked) gravity = Gravity.CENTER }, if (three && !stacked) LinearLayout.LayoutParams(MATCH, WRAP) else LinearLayout.LayoutParams(0, WRAP, 1f))
             })
-            if (o.sub != null) cell.addView(kit.text(o.sub!!, 13f, kit.mute).apply { setPadding(0, dp(4), 0, 0) })
+            if (o.sub != null) cell.addView(kit.text(t(o.sub!!), 13f, kit.mute).apply { setPadding(0, dp(4), 0, 0) })
             cells += cell
             row.addView(cell, if (stacked) LinearLayout.LayoutParams(MATCH, WRAP).apply { if (i > 0) topMargin = dp(10) } else LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (i > 0) marginStart = dp(10) })
         }
@@ -475,12 +479,12 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
     /** A segmented control in a 48 dp track; labels wrap to a second line at large font sizes instead of being cut. */
     private fun segments(b: GuideBlock.Segments): View {
         val wrap = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        if (b.caption != null) wrap.addView(kit.text(b.caption!!, 14f, kit.ink, true).apply { setPaddingRelative(dp(2), 0, 0, dp(8)) })
+        if (b.caption != null) wrap.addView(kit.text(t(b.caption!!), 14f, kit.ink, true).apply { setPaddingRelative(dp(2), 0, 0, dp(8)) })
         // At large font sizes a long single word ("Standard", "Maximum") does not fit a third of a phone: the segments are then stacked.
-        val stacked = bigText && b.options.size > 2 && b.options.any { o -> o.label.split(' ').any { it.length > 6 } }
+        val stacked = bigText && b.options.size > 2 && b.options.any { o -> t(o.label).split(' ').any { it.length > 6 } }
         val track = LinearLayout(context).apply { orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; background = kit.shape(kit.surfacePill, dp(14)); setPadding(dp(2), dp(2), dp(2), dp(2)); minimumHeight = dp(48) }
         val cells = b.options.map { o ->
-            kit.text(o.label, 14f, kit.ink).apply { gravity = Gravity.CENTER; minHeight = dp(48); maxLines = 2; setPadding(dp(4), dp(4), dp(4), dp(4)) }.focusRing(dp(12))
+            kit.text(t(o.label), 14f, kit.ink).apply { gravity = Gravity.CENTER; minHeight = dp(48); maxLines = 2; setPadding(dp(4), dp(4), dp(4), dp(4)) }.focusRing(dp(12))
                 .also { track.addView(it, if (stacked) LinearLayout.LayoutParams(MATCH, WRAP) else LinearLayout.LayoutParams(0, MATCH, 1f)) }
         }
         wrap.addView(track)
@@ -500,16 +504,16 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             col.addView(kit.hairline())
             val value = kit.text("", 14f, kit.mute, true)
             val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(10), dp(2), dp(10)); isScreenReaderFocusable = true }
-            row.addView(kit.text(r.label, 14f, kit.ink).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(12) })
+            row.addView(kit.text(t(r.label), 14f, kit.ink).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(12) })
             row.addView(value.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
             col.addView(row); Triple(r, row, value)
         }
         refreshers += {
             val v = host.read(b.setting)
             cells.forEach { (r, row, value) ->
-                val cell = r.cells[v] ?: GuideText.SHIELDS_OFF
-                value.text = cell; value.setTextColor(if (cell == GuideText.CELL_BLOCKED) okText else kit.mute)
-                row.contentDescription = "${r.label}: $cell"
+                val cell = r.cells[v] ?: t(GuideText.SHIELDS_OFF)
+                value.text = t(cell); value.setTextColor(if (cell == t(GuideText.CELL_BLOCKED)) okText else kit.mute)
+                row.contentDescription = "${t(r.label)}: ${t(cell)}"
             }
         }
         return col
@@ -517,10 +521,10 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
 
     /** The measured Turbo times as bars; the selected speed is the accented one. Read to a screen reader as one sentence. */
     private fun bars(b: GuideBlock.Bars): View {
-        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isScreenReaderFocusable = true; contentDescription = "${b.a11y}. ${b.caption}" }
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isScreenReaderFocusable = true; contentDescription = "${t(b.a11y)}. ${t(b.caption)}" }
         val max = b.rows.maxOf { it.seconds }.coerceAtLeast(1)
         val parts = b.rows.map { r ->
-            val label = kit.tnum(kit.text(r.label, 13f, kit.ink)); val fill = View(context); val secs = kit.tnum(kit.text("${r.seconds} s", 13f, kit.mute))
+            val label = kit.tnum(kit.text(t(r.label), 13f, kit.ink)); val fill = View(context); val secs = kit.tnum(kit.text("${r.seconds} s", 13f, kit.mute))
             val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(5), 0, dp(5)); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
             row.addView(label, LinearLayout.LayoutParams(dp(72), WRAP))
             row.addView(LinearLayout(context).apply {
@@ -529,7 +533,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
             row.addView(secs.apply { gravity = Gravity.END }, LinearLayout.LayoutParams(dp(56), WRAP))
             col.addView(row); Triple(r, label, fill)
         }
-        col.addView(kit.text(b.caption, 12.5f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, dp(6), 0, 0); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+        col.addView(kit.text(t(b.caption), 12.5f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, dp(6), 0, 0); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
         refreshers += {
             val v = host.read(b.setting)
             parts.forEach { (r, label, fill) -> val on = r.value == v; label.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL); fill.background = kit.shape(if (on) kit.accent else (kit.mute and 0x00FFFFFF) or 0x66000000, dp(5)) }
@@ -542,33 +546,33 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         b.steps.forEachIndexed { i, s ->
             if (i > 0) addView(kit.hairline())
             addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); isScreenReaderFocusable = true; contentDescription = "${i + 1}. $s"
+                gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); isScreenReaderFocusable = true; contentDescription = "${i + 1}. ${t(s)}"
                 addView(kit.text("${i + 1}", 13f, kit.accent, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(kit.accentSoft) }; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
-                addView(kit.text(s, 14.5f, kit.ink).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(kit.text(t(s), 14.5f, kit.ink).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(0, WRAP, 1f))
             })
         }
     }
 
     private fun actionRow(b: GuideBlock.ActionRow): View {
         val card = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; background = kit.shape(kit.surfacePill, dp(18)); setPadding(dp(16), dp(14), dp(16), dp(16)) }
-        card.addView(kit.text(b.title, 15f, kit.ink, true))
-        card.addView(kit.text(b.before, 13f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, dp(4), 0, dp(12)) })
+        card.addView(kit.text(t(b.title), 15f, kit.ink, true))
+        card.addView(kit.text(t(b.before), 13f, kit.mute).apply { setLineSpacing(0f, 1.15f); setPadding(0, dp(4), 0, dp(12)) })
         val result = if (b.action == GuideAction.DEFAULT_BROWSER) defaultResult else importResult
         val held = b.action == GuideAction.DEFAULT_BROWSER && env.roleHeld
-        if (!held) card.addView(softButton(if (b.action == GuideAction.IMPORT_BOOKMARKS && importResult != null) GuideText.IMPORT_AGAIN else b.button, null, "act:${b.action.name}") { act(b.action) }, LinearLayout.LayoutParams(WRAP, WRAP))
+        if (!held) card.addView(softButton(if (b.action == GuideAction.IMPORT_BOOKMARKS && importResult != null) t(GuideText.IMPORT_AGAIN) else t(b.button), null, "act:${b.action.name}") { act(b.action) }, LinearLayout.LayoutParams(WRAP, WRAP))
         if (result != null) card.addView(kit.text(result, 13.5f, kit.ink).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; setLineSpacing(0f, 1.15f); setPadding(0, dp(if (held) 0 else 12), 0, 0) })
         return card
     }
 
     private fun act(action: GuideAction) = when (action) {
         // Only this tap asks. Whatever the answer, the guide does not ask again by itself.
-        GuideAction.DEFAULT_BROWSER -> { askedDefault = true; host.requestBrowserRole { held -> defaultResult = if (held) GuideText.DEFAULT_YES else GuideText.DEFAULT_NO; if (isOpen) { recompute(); render(0, focusTitle = false) } } }
+        GuideAction.DEFAULT_BROWSER -> { askedDefault = true; host.requestBrowserRole { held -> defaultResult = if (held) t(GuideText.DEFAULT_YES) else t(GuideText.DEFAULT_NO); if (isOpen) { recompute(); render(0, focusTitle = false) } } }
         GuideAction.IMPORT_BOOKMARKS -> host.importBookmarks { r ->
             importResult = when (r) {
                 BookmarkImporter.Result.Cancelled -> importResult
-                BookmarkImporter.Result.Unreadable -> GuideText.IMPORT_UNREADABLE
-                BookmarkImporter.Result.Empty -> GuideText.IMPORT_EMPTY
-                is BookmarkImporter.Result.Done -> GuideText.importDone(r.added, r.total, r.noRoom)
+                BookmarkImporter.Result.Unreadable -> t(GuideText.IMPORT_UNREADABLE)
+                BookmarkImporter.Result.Empty -> t(GuideText.IMPORT_EMPTY)
+                is BookmarkImporter.Result.Done -> context.importDone(r.added, r.total, r.noRoom)
             }
             if (isOpen) render(0, focusTitle = false)
         }
@@ -583,10 +587,10 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
     /** "Show me the shield": the real button gets a ring when it is on screen beside the panel; otherwise a picture of the address bar. */
     private fun peek(b: GuideBlock.Peek): View {
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(softButton(if (peekOpen) b.hide else b.show, "shield", "peek") { setPeek(!peekOpen); render(0, focusTitle = false) }, LinearLayout.LayoutParams(WRAP, WRAP))
+        col.addView(softButton(t(if (peekOpen) b.hide else b.show), "shield", "peek") { setPeek(!peekOpen); render(0, focusTitle = false) }, LinearLayout.LayoutParams(WRAP, WRAP))
         if (peekOpen) {
-            if (!peekLive) col.addView(ArtView(context, GuideArt(GuideArt.Kind.SHIELD, kit, rtl), GuideArt.Kind.SHIELD.aspect, dp(64)).apply { contentDescription = GuideText.SHIELDS_PEEK_A11Y }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
-            col.addView(kit.text(if (peekLive) b.live else b.picture, 14f, kit.ink).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; setLineSpacing(0f, 1.15f); setPadding(dp(2), dp(10), dp(2), 0) })
+            if (!peekLive) col.addView(ArtView(context, GuideArt(GuideArt.Kind.SHIELD, kit, rtl), GuideArt.Kind.SHIELD.aspect, dp(64)).apply { contentDescription = t(GuideText.SHIELDS_PEEK_A11Y) }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+            col.addView(kit.text(t(if (peekLive) b.live else b.picture), 14f, kit.ink).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE; setLineSpacing(0f, 1.15f); setPadding(dp(2), dp(10), dp(2), 0) })
         }
         return col
     }
@@ -596,10 +600,10 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         b.rows.forEachIndexed { i, r ->
             if (i > 0) card.addView(kit.hairline())
             val usage = r.toggle == GuideToggle.USAGE
-            card.addView(kit.toggleRow(r.title, r.line, if (usage) host.usageOn else r.toggle !in switchedOff, { on ->
+            card.addView(kit.toggleRow(t(r.title), t(r.line), if (usage) host.usageOn else r.toggle !in switchedOff, { on ->
                 if (usage) host.usageOn = on else if (on) switchedOff.remove(r.toggle) else switchedOff.add(r.toggle)
             }).apply { tag = "switch:${r.toggle.name}" })
-            if (usage) card.addView(textButton(GuideText.DONE_USAGE_SEE, kit.accent, null, "usageSee") { host.showUsageCounts() }, LinearLayout.LayoutParams(WRAP, WRAP))
+            if (usage) card.addView(textButton(t(GuideText.DONE_USAGE_SEE), kit.accent, null, "usageSee") { host.showUsageCounts() }, LinearLayout.LayoutParams(WRAP, WRAP))
         }
         return card
     }
@@ -610,11 +614,11 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         SetupGuide.summary(env, host::read).forEachIndexed { i, r ->
             if (i > 0) card.addView(kit.hairline())
             card.addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)); isScreenReaderFocusable = true; contentDescription = GuideText.summaryRowA11y(r.label, r.value, r.where)
+                gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)); isScreenReaderFocusable = true; contentDescription = context.getString(R.string.guide_summary_a11y, t(r.label), t(r.value), t(r.where))
                 val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
-                left.addView(kit.text(r.label, 14f, kit.ink)); left.addView(kit.text(r.where, 12f, kit.mute))
+                left.addView(kit.text(t(r.label), 14f, kit.ink)); left.addView(kit.text(t(r.where), 12f, kit.mute))
                 addView(left, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginEnd = dp(12) })
-                addView(kit.text(r.value, 14.5f, kit.ink, true).apply { gravity = Gravity.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(WRAP, WRAP))
+                addView(kit.text(t(r.value), 14.5f, kit.ink, true).apply { gravity = Gravity.END; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(WRAP, WRAP))
             })
         }
         return card
@@ -624,9 +628,9 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48)
             addView(kit.icon("heart", kit.heart, 16), LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) })
-            addView(kit.text(b.text, 13f, kit.mute))
+            addView(kit.text(t(b.text), 13f, kit.mute))
         })
-        addView(textButton(b.label, kit.accent, null, "link:${b.action.name}") { act(b.action) })
+        addView(textButton(t(b.label), kit.accent, null, "link:${b.action.name}") { act(b.action) })
     }
 
     private companion object { const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT; const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT }

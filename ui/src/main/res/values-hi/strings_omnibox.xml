@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="type_url_private">प्राइवेट तौर पर खोजें या URL लिखें</string>
+    <string name="type_url">खोजें या URL लिखें</string>
+    <string name="enter_address_private">प्राइवेट तौर पर खोजें या पता लिखें</string>
+    <string name="enter_address">खोजें या पता लिखें</string>
+    <string name="search_named">%1$s पर खोजें</string>
+    <string name="engine_tap_change">सर्च इंजन: %1$s. बदलने के लिए टैप करें.</string>
+    <string name="engine_named">सर्च इंजन: %1$s</string>
+    <string name="chip_remove">इस खोज का सर्च इंजन. हटाने के लिए टैप करें.</string>
+    <string name="bookmark_this_page">इस पेज को बुकमार्क करें</string>
+    <string name="scan_qr">QR कोड स्कैन करें</string>
+    <string name="link_copied">लिंक कॉपी हो गया</string>
+    <string name="search_word">खोजें</string>
+    <string name="engine_settings">सर्च इंजन सेटिंग</string>
+    <string name="switch_to_tab">इस टैब पर जाएं</string>
+    <string name="close_word">बंद करें</string>
+    <string name="share_this_page">यह पेज शेयर करें</string>
+    <string name="copy_link">लिंक कॉपी करें</string>
+    <string name="edit_address">पता बदलें</string>
+    <string name="tap_to_show">दिखाने के लिए टैप करें</string>
+    <string name="nothing_to_show">दिखाने को कुछ नहीं</string>
+    <string name="didnt_catch">समझ नहीं आया</string>
+    <string name="voice_needs_net">बोलकर खोजने के लिए इंटरनेट चाहिए</string>
+    <string name="mic_busy">माइक्रोफ़ोन इस्तेमाल में है</string>
+    <string name="no_voice_app">इस डिवाइस में बोलकर लिखने वाला कोई ऐप नहीं</string>
+    <string name="listening">सुन रहे हैं…</string>
+    <string name="stop_listening">सुनना बंद करके खोजें</string>
+</resources>

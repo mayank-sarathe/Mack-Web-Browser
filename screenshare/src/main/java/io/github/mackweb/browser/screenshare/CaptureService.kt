@@ -12,7 +12,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.util.Log
-import io.github.mackweb.browser.engine.PrivateLock
 
 /**
  * Android cuts an app's camera and microphone once it is off screen unless a foreground service of those types runs.
@@ -43,12 +42,12 @@ class CaptureService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) { stopSelf() }
 
     private fun notification(): Notification {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Calls", NotificationManager.IMPORTANCE_LOW))
+        getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.calls_channel), NotificationManager.IMPORTANCE_LOW))
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
         val end = PendingIntent.getService(this, 0, Intent(this, CaptureService::class.java).setAction(ACTION_END), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.presence_audio_online)
-            .setContentTitle("Mack is using your camera or microphone").setContentIntent(open).setOngoing(true)
-            .addAction(Notification.Action.Builder(null, PrivateLock.END_CALL, end).build()).build()
+            .setContentTitle(getString(R.string.call_in_use)).setContentIntent(open).setOngoing(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.call_end), end).build()).build()
     }
 
     companion object {

@@ -30,17 +30,20 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     override fun floatWindow() = float()
     override fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = projection(intent, result)
 
+    private var sharedWith: String? = null
     private val bannerText = TextView(context).apply { setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) }
     /** Red on purpose in both themes: it has to read as an alert. */
     val banner = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(14), dp(4), dp(8), dp(4)); isVisible = false
         addView(bannerText, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(Button(context).apply { text = "Stop sharing"; isAllCaps = false; setOnClickListener { onStop() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
+        addView(Button(context).apply { text = context.getString(R.string.stop_sharing); isAllCaps = false; setOnClickListener { onStop() } }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)))
     }
 
     fun restyle() {
         val k = theme.kit
         banner.setBackgroundColor(k.danger)
+        (banner.getChildAt(1) as Button).text = context.getString(R.string.stop_sharing)
+        sharedWith?.let { bannerText.text = context.getString(R.string.sharing_with, it) }
         val on = Contrast.on(k.danger) // white on the light theme's red, near-black on the paler red of the dark theme
         bannerText.setTextColor(on)
         (banner.getChildAt(1) as Button).apply { setTextColor(k.danger); insetBackground(ColorDrawable(on), dp(6)); setPadding(dp(14), 0, dp(14), 0) }
@@ -54,22 +57,23 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
         dismissConsent()
         var answered = false
         fun answer(v: Boolean) { if (!answered) { answered = true; decision(v) } }
-        val dialog = StyledDialog.show(context, theme.kit, "Share your screen?",
-            "$origin wants to share your screen with the meeting. Android asks next: one app, or the entire screen. With one app, viewers see it only while it is on screen, and the meeting floats in a small window that only you can see.",
-            positive = "Share screen", negative = "Not now", guardMs = CONSENT_GUARD_MS, consent = true,
+        val dialog = StyledDialog.show(context, theme.kit, context.getString(R.string.share_screen_title),
+            context.getString(R.string.share_screen_message, origin),
+            positive = context.getString(R.string.share_screen), negative = context.getString(R.string.not_now), guardMs = CONSENT_GUARD_MS, consent = true,
             onDecline = { consentDialog = null; answer(false) }, onPositive = { answer(true) })
         consentDialog = dialog
         dialog.show()
     }
 
     override fun showBanner(origin: String) {
-        bannerText.text = "Sharing your screen with ${Uri.parse(origin).host ?: origin}"
+        sharedWith = Uri.parse(origin).host ?: origin
+        bannerText.text = context.getString(R.string.sharing_with, sharedWith)
         banner.isVisible = true
         onLiveChange()
     }
 
     override fun hideBanner() { banner.isVisible = false; onLiveChange() }
-    override fun notify(message: String) { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+    override fun notify(message: String) { Toast.makeText(context, context.said(message), Toast.LENGTH_LONG).show() }
 
     private companion object { const val CONSENT_GUARD_MS = 700L }
 }

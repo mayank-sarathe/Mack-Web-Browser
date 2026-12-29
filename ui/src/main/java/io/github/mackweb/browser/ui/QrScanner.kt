@@ -55,12 +55,12 @@ class QrScanner(
     fun start() {
         val tab = model.current ?: return
         if (hidden(tab)) return
-        if (inCall()) { signals.toast("The camera may be in use by a call. End the call first."); return } // opening it would take it from the page
+        if (inCall()) { signals.toast(context.getString(R.string.camera_in_call)); return } // opening it would take it from the page
         val id = tab.id
         val private = tab.isPrivate
         if (host.hasPermission(Manifest.permission.CAMERA)) open(id, private)
         else host.requestPermissions(arrayOf(Manifest.permission.CAMERA)) { granted ->
-            if (!granted) signals.toast("Mack needs the camera to scan a code")
+            if (!granted) signals.toast(context.getString(R.string.camera_needed))
             else if (model.current?.let { it.id == id && !hidden(it) } == true) open(id, private)
         }
     }
@@ -76,7 +76,7 @@ class QrScanner(
         val dialog = Dialog(context, android.R.style.Theme_Material_NoActionBar)
         val preview = TextureView(context)
         val camera = Camera(preview) { text -> if (scanner === dialog) { closeCamera(); show(text, tabId, private) } }
-        val failed = { if (scanner === dialog) { closeCamera(); signals.toast("The camera is not available") } }
+        val failed = { if (scanner === dialog) { closeCamera(); signals.toast(context.getString(R.string.camera_unavailable)) } }
         camera.onFailed = failed
 
         val root = FrameLayout(context).apply { setBackgroundColor(Color.BLACK); keepScreenOn = true }
@@ -85,9 +85,9 @@ class QrScanner(
         val side = (minOf(context.resources.displayMetrics.widthPixels, context.resources.displayMetrics.heightPixels) * .65f).toInt()
         root.addView(frame, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
         val bars = FrameLayout(context) // text and button stay clear of the system bars
-        bars.addView(kit.text("Point the camera at a QR code", 15f, Color.WHITE, true).apply { setShadowLayer(6f, 0f, 0f, Color.BLACK); setPadding(dp(16), dp(16), dp(16), 0) },
+        bars.addView(kit.text(context.getString(R.string.point_camera), 15f, Color.WHITE, true).apply { setShadowLayer(6f, 0f, 0f, Color.BLACK); setPadding(dp(16), dp(16), dp(16), 0) },
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        bars.addView(kit.smallButton("Cancel") { closeCamera() }.apply { minHeight = dp(48); minimumHeight = dp(48); background = kit.popover() },
+        bars.addView(kit.smallButton(context.getString(R.string.cancel)) { closeCamera() }.apply { minHeight = dp(48); minimumHeight = dp(48); background = kit.popover() },
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(20) })
         root.addView(bars, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         bars.setOnApplyWindowInsetsListener { v, insets ->
@@ -119,11 +119,11 @@ class QrScanner(
         col.addView(kit.text(read.shown, 13f, kit.mute).apply { setPadding(0, dp(if (read.host != null) 8 else 0), 0, 0) })
         val url = read.url
         val buttons = listOfNotNull(
-            url?.let { StyledDialog.Btn("Open", StyledDialog.Btn.Kind.PRIMARY) { openLink(it, tabId, private) } },
-            StyledDialog.Btn("Copy", if (url == null) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { copy(read.text) },
-            StyledDialog.Btn("Cancel"),
+            url?.let { StyledDialog.Btn(context.getString(R.string.open), StyledDialog.Btn.Kind.PRIMARY) { openLink(it, tabId, private) } },
+            StyledDialog.Btn(context.getString(R.string.ctx_copy), if (url == null) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { copy(read.text) },
+            StyledDialog.Btn(context.getString(R.string.cancel)),
         )
-        result = StyledDialog.choices(context, kit, if (url != null) "Scanned link" else "Scanned code", content = col, buttons = buttons)
+        result = StyledDialog.choices(context, kit, if (url != null) context.getString(R.string.scanned_link) else context.getString(R.string.scanned_code), content = col, buttons = buttons)
             .also { if (private) it.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 
@@ -135,8 +135,8 @@ class QrScanner(
     }
 
     private fun copy(text: String) {
-        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("QR code", text))
-        signals.toast("Copied")
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.qr_code), text))
+        signals.toast(context.getString(R.string.copied))
     }
 
     /**

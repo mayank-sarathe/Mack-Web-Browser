@@ -146,7 +146,9 @@ class ClassicTodoTest {
         val all = File("../").walkTopDown().onEnter { it.name !in setOf("build", ".git", ".gradle", ".claude", "node_modules", "rustlibs") }.filter { it.isFile && (it.extension == "kt" || it.extension == "html" || it.extension == "xml") && !it.path.contains("/test/") }
         assertEquals("the old title is gone from the code", emptyList<String>(), all.filter { it.readText().contains("\"Meetings home\"") || it.readText().contains("<title>Meetings home") }.map { it.name }.toList())
         val chips = File(src + "TabChips.kt").readText()
-        assertTrue(chips.contains("if (tab.url == UrlPolicy.BLANK) io.github.mackweb.browser.engine.HomePageTarget.TITLE else tab.url"))
+        assertTrue(chips.contains("else context.shownTitle(tab.title, tab.url)"))
+        assertTrue(File(src + "Words.kt").readText().contains("url == UrlPolicy.BLANK && (title.isBlank() || title == HomePageTarget.TITLE) -> getString(R.string.new_tab_title)"))
+        assertEquals(HomePageTarget.TITLE, StringResources.en("new_tab_title"))
         // the tab icon of the Start Page is the real logo in every tab list, never a drawn mark or a letter
         assertTrue(chips.contains("if (tab.url == UrlPolicy.BLANK) return ImageView(context).apply {\n            setImageResource(R.drawable.brand_logo_clear)"))
         assertFalse(chips.contains("\\u2726"))

@@ -167,7 +167,9 @@ class ClassicOpenSkyTest {
         assertFalse(fav.contains("toUpperCase")); assertFalse(fav.contains("innerHTML"))
         assertTrue(fav.contains("'No favorites yet'") && fav.contains("add.onclick=function(){ openPanel('fav') }"))
         assertTrue("every favorite the app sends, in one line that scrolls sideways", fav.contains("list=ok.slice(0,12)"))
-        assertTrue(controller.contains("if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast(\"That does not look like a web address\"); return }"))
-        assertTrue(controller.contains("if (store.has(url)) { signals.toast(\"Already in Favorites\"); return }"))
+        assertTrue(controller.contains("if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast(context.getString(R.string.not_web_address)); return }"))
+        assertEquals("That does not look like a web address", StringResources.en("not_web_address"))
+        assertTrue(controller.contains("if (store.has(url)) { signals.toast(context.getString(R.string.already_favorite)); return }"))
+        assertEquals("Already in Favorites", StringResources.en("already_favorite"))
     }
 }

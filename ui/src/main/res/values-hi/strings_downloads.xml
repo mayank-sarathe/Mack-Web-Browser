@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="remove_all_downloads">
+        <item quantity="one">इस सूची से %1$d डाउनलोड हटाएं? चल रहे और रुके हुए डाउनलोड बंद हो जाएंगे.</item>
+        <item quantity="other">इस सूची से सभी %1$d डाउनलोड हटाएं? चल रहे और रुके हुए डाउनलोड बंद हो जाएंगे.</item>
+    </plurals>
+    <plurals name="remove_finished_downloads">
+        <item quantity="one">इस सूची से %1$d पूरा हुआ, विफल या रद्द डाउनलोड हटाएं? चल रहे और रुके हुए डाउनलोड बने रहेंगे.</item>
+        <item quantity="other">इस सूची से %1$d पूरे हुए, विफल या रद्द डाउनलोड हटाएं? चल रहे और रुके हुए डाउनलोड बने रहेंगे.</item>
+    </plurals>
+    <plurals name="cleared_downloads">
+        <item quantity="one">%1$d डाउनलोड हटाया गया</item>
+        <item quantity="other">%1$d डाउनलोड हटाए गए</item>
+    </plurals>
+    <string name="nothing_to_clear">हटाने के लिए कुछ नहीं</string>
+    <string name="also_delete_files">सेव की गई फ़ाइलें भी मिटाएं</string>
+    <string name="clear_all_downloads">सभी डाउनलोड हटाएं</string>
+    <string name="paste_new_link">नया डाउनलोड लिंक पेस्ट करें</string>
+    <string name="refresh_link_message">पुराने लिंक की अवधि खत्म हो गई. उसी फ़ाइल का नया लिंक पेस्ट करें, डाउनलोड पहले से सेव हिस्से से आगे चलेगा.</string>
+    <string name="refresh">ताज़ा करें</string>
+    <string name="open_downloads_folder">Downloads फ़ोल्डर खोलें</string>
+    <string name="filter_downloads">डाउनलोड फ़िल्टर करें</string>
+    <string name="open_all_downloads">सभी डाउनलोड खोलें</string>
+    <string name="see_all_downloads">सभी डाउनलोड देखें</string>
+    <string name="open_file">फ़ाइल खोलें</string>
+    <string name="show_in_folder">फ़ोल्डर में दिखाएं</string>
+    <string name="no_app_for_folder">कोई ऐप Downloads फ़ोल्डर नहीं खोल सकता</string>
+    <string name="choose_where">कहां डाउनलोड करें</string>
+    <string name="site_wants_download">%1$s एक फ़ाइल डाउनलोड करना चाहता है</string>
+    <string name="file_name">फ़ाइल का नाम</string>
+    <string name="risky_file">इस तरह की फ़ाइल कोड इंस्टॉल कर या चला सकती है. साइट पर भरोसा हो तभी रखें.</string>
+    <string name="extension_changed">फ़ाइल का एक्सटेंशन बदल गया है, इसलिए हो सकता है वह उसी ऐप में न खुले.</string>
+    <string name="save_to">यहां सेव करें</string>
+    <string name="save_folder">सेव करने का फ़ोल्डर</string>
+    <string name="dont_show_again">दोबारा न दिखाएं</string>
+    <string name="download">डाउनलोड करें</string>
+    <string name="folder_unusable">उस फ़ोल्डर में डाउनलोड नहीं हो सकता</string>
+    <string name="downloads_paused">डाउनलोड रुक गए</string>
+    <string name="background_limit">बैकग्राउंड ट्रांसफ़र के लिए Android की समय-सीमा पूरी हो गई. फिर शुरू करने के लिए डाउनलोड खोलें.</string>
+    <string name="preparing_download">डाउनलोड की तैयारी…</string>
+    <string name="download_unreadable">यह डाउनलोड पढ़ा नहीं जा सका</string>
+    <string name="download_unsupported">इस तरह का डाउनलोड नहीं हो सकता</string>
+    <string name="downloads_blocked">उस पेज के और डाउनलोड रोक दिए गए</string>
+    <string name="file_exists_using">%1$s नाम की फ़ाइल पहले से है: %2$s नाम इस्तेमाल होगा</string>
+    <string name="waiting_wifi_toast">Wi-Fi का इंतज़ार (सेटिंग &gt; डाउनलोड &gt; सिर्फ़ Wi-Fi)</string>
+    <string name="download_not_found">डाउनलोड नहीं मिला</string>
+    <string name="paste_full_link">पूरा http(s) लिंक पेस्ट करें</string>
+    <string name="link_different_file">उस लिंक पर दूसरी फ़ाइल है (आकार या वर्शन अलग है)</string>
+    <string name="link_unreachable">वह लिंक नहीं खुल सका</string>
+    <string name="folder_gone_saved">वह फ़ोल्डर अब नहीं है, इसलिए Downloads में सेव किया गया</string>
+    <string name="saved_named">%1$s सेव हुआ</string>
+    <string name="no_app_for_file">कोई ऐप यह फ़ाइल नहीं खोल सकता</string>
+    <string name="file_gone">फ़ाइल अब मौजूद नहीं है</string>
+</resources>

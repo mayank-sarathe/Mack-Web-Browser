@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="synced_bookmarks">
+        <item quantity="one">%1$d बुकमार्क Google Drive से सिंक हुआ</item>
+        <item quantity="other">%1$d बुकमार्क Google Drive से सिंक हुए</item>
+    </plurals>
+    <string name="drive_error">Google Drive की गड़बड़ी %1$s</string>
+    <string name="account_in_use">वह Google खाता “%1$s” पर पहले से साइन इन है</string>
+    <string name="signed_in_as">%1$s के रूप में Google से साइन इन किया</string>
+    <string name="account_sheet_failed">Android Google खाते की सूची नहीं खोल सका (%1$s)</string>
+    <string name="sign_in_failed">Google साइन-इन नहीं हो सका (%1$s). बार-बार ऐसा हो तो Google Play services अपडेट करें.</string>
+    <string name="sync_running">सिंक पहले से चल रहा है</string>
+    <string name="sync_no_window">Google से अनुमति मांगने के लिए कोई विंडो नहीं है</string>
+    <string name="drive_rejected">Google ने साइन-इन स्वीकार नहीं किया. फिर साइन इन करके कोशिश करें</string>
+    <string name="drive_refused">Google Drive ने पहुंच से मना किया (क्या इस ऐप के Google प्रोजेक्ट में Drive API चालू है?)</string>
+    <string name="drive_unreachable">Google Drive तक पहुंच नहीं हो सकी</string>
+    <string name="drive_no_token">Google से एक्सेस टोकन नहीं मिला</string>
+    <string name="drive_not_granted">अनुमति नहीं दी गई</string>
+    <string name="drive_screen_failed">Google की अनुमति वाली स्क्रीन नहीं खुल सकी. फिर कोशिश करें.</string>
+    <string name="drive_not_authorised">Google इस डिवाइस पर Drive की अनुमति नहीं दे सका</string>
+    <string name="drive_needs_permission">Google को Drive के लिए आपकी अनुमति चाहिए. ‘सिंक करें’ पर टैप करें.</string>
+    <string name="sign_in_needs_front">Google साइन-इन के लिए ब्राउज़र की विंडो सामने होनी चाहिए. फिर कोशिश करें.</string>
+    <string name="account_unreadable_type">Android ने ऐसा खाता लौटाया जिसे यह ब्राउज़र पढ़ नहीं सकता</string>
+    <string name="sign_in_not_saved">साइन इन हो गया, पर प्रोफ़ाइल अपडेट नहीं हो सकी. फिर कोशिश करें.</string>
+    <string name="account_unreadable">Google खाता पढ़ा नहीं जा सका</string>
+    <string name="profile_gone">वह प्रोफ़ाइल अब नहीं है</string>
+    <string name="sign_in_no_account">Google साइन-इन को कोई काम का खाता नहीं मिला. Android सेटिंग में खाता जांचें, फिर कोशिश करें.</string>
+    <string name="sign_in_no_play">यहां Google साइन-इन उपलब्ध नहीं है (Google Play services नहीं है या पुराना है)</string>
+    <string name="tab_sync_off">टैब सिंक बंद है</string>
+    <string name="tab_sync_key_lost">इस डिवाइस की सिंक कुंजी खो गई. टैब सिंक फिर सेट करें.</string>
+    <string name="synced_devices">आपके दूसरे डिवाइस से सिंक हुआ</string>
+    <string name="tab_sync_turned_off">टैब सिंक बंद हो गया: सिंक किया डेटा किसी दूसरे डिवाइस से मिटा दिया गया</string>
+    <string name="sync_paused">सिंक रुका है · ‘सिंक करें’ पर टैप करें</string>
+    <string name="never_synced">कभी सिंक नहीं हुआ</string>
+    <string name="last_synced">पिछला सिंक %1$s</string>
+    <string name="will_retry">%1$s · फिर कोशिश होगी</string>
+    <string name="sign_in_to_sync_profile">सिंक के लिए इस प्रोफ़ाइल पर Google से साइन इन करें</string>
+    <string name="guest_needs_webview">गेस्ट के लिए नया Android System WebView चाहिए. उसे अपडेट करें.</string>
+    <string name="guest_session_toast">गेस्ट सेशन. कुछ सेव नहीं होता.</string>
+    <string name="one_more_step">एक और कदम: यहां Google की साइटों में साइन इन करें</string>
+    <string name="web_session_signed_out">सिर्फ़ इस प्रोफ़ाइल से Google वेब सेशन साइन आउट हुआ</string>
+    <string name="add_profile_title">प्रोफ़ाइल जोड़ें</string>
+    <string name="continue_without_account">खाते के बिना जारी रखें</string>
+    <string name="name_empty">नाम खाली नहीं हो सकता</string>
+    <string name="cannot_delete_personal">Personal प्रोफ़ाइल मिटाई नहीं जा सकती. इसके बजाय ‘डेटा साफ़ करें’ इस्तेमाल करें.</string>
+    <string name="cannot_delete_only">इकलौती प्रोफ़ाइल मिटाई नहीं जा सकती</string>
+    <string name="profile_delete_all">इस डिवाइस से इसके बुकमार्क, इतिहास, सेव पेज, कुकी, लॉगिन और फ़ोटो मिट जाएंगे.</string>
+    <string name="profile_delete_shared">इस डिवाइस से इसके बुकमार्क, इतिहास, सेव पेज और फ़ोटो मिट जाएंगे. यह WebView सभी प्रोफ़ाइल की कुकी और लॉगिन एक साथ रखता है, इसलिए वे रहेंगे.</string>
+    <string name="then_cannot_undo">%1$s इसे वापस नहीं किया जा सकता.</string>
+    <string name="profile_deleted">प्रोफ़ाइल मिटाई गई</string>
+    <string name="profile_deleted_shared">प्रोफ़ाइल मिटाई गई. इस WebView पर कुकी और साइट डेटा साझा हैं, इसलिए वे नहीं हटाए गए.</string>
+    <string name="profile_deleted_later">प्रोफ़ाइल मिटाई गई. उसका बचा वेब डेटा अगली बार Mack खुलने पर हटेगा.</string>
+    <string name="clear_profile_title">%1$s का डेटा साफ़ करें?</string>
+    <string name="clear_profile_message">इस प्रोफ़ाइल के बुकमार्क, इतिहास, सेव पेज, कुकी और साइट डेटा मिट जाएंगे. प्रोफ़ाइल और उसका Google खाता रहेंगे.</string>
+    <string name="data_cleared_for">%1$s का डेटा साफ़ हो गया</string>
+    <string name="signed_out_local">साइन आउट हो गए. यह प्रोफ़ाइल फिर लोकल है</string>
+</resources>

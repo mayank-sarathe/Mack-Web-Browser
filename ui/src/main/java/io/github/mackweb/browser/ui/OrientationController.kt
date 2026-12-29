@@ -56,7 +56,7 @@ class OrientationController(
     private fun clearLock(announce: Boolean) {
         val changed = state.reset()
         if (activity?.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        if (announce) signals.toast("Automatic orientation restored")
+        if (announce) signals.toast(context.getString(R.string.auto_rotate_back))
         if (changed || announce) signals.applyLayout()
     }
 

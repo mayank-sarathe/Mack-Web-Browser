@@ -51,7 +51,6 @@ import io.github.mackweb.browser.screenshare.MackDexPresence
 import androidx.core.view.isVisible
 import io.github.mackweb.browser.engine.EngineTab
 import io.github.mackweb.browser.engine.Fingerprint
-import io.github.mackweb.browser.engine.SiteForget
 import io.github.mackweb.browser.engine.TabGroupLogic
 import io.github.mackweb.browser.engine.UrlPolicy
 import io.github.mackweb.browser.shields.ShieldsRequestFilter
@@ -82,7 +81,7 @@ class SitePanels(
     fun showShields() {
         val tab = current ?: return
         val h = hostOf(tab.url)
-        if (h == null) { toast("Shields apply to websites"); return }
+        if (h == null) { toast(context.getString(R.string.shields_websites_only)); return }
         val priv = tab.isPrivate
         ShieldsCard.show(context, kit,
             ShieldsState(h, shields.blockedCount(tab.id), shields.blockedToday(), shields.strippedTotal(), shields.sites.modeFor(h, priv),
@@ -117,12 +116,13 @@ class SitePanels(
     fun showSitePanel() {
         val tab = current ?: return
         val h = hostOf(tab.url)
-        if (h == null) { toast("Site settings apply to websites"); return }
+        if (h == null) { toast(context.getString(R.string.site_settings_websites_only)); return }
         val priv = tab.isPrivate
         val form = LinearLayout(context).apply { orientation = VERTICAL }
         val insecure = tab.url.startsWith("http://", true) && !UrlPolicy.isLoopback(h)
         form.addView(TextView(context).apply {
-            text = (if (UrlPolicy.isSecure(tab.url)) "Secure connection (HTTPS)\n" else if (insecure) "Your connection to this site is not secure\n" else "Not secure\n") + h + (if (insecure) "\nWhat you send or read here can be seen or changed on the network. Do not enter passwords or card details." else "") + if (priv) "\nPrivate tab: choices here are forgotten when it closes." else ""
+            val state = context.getString(if (UrlPolicy.isSecure(tab.url)) R.string.secure_connection else if (insecure) R.string.connection_not_secure else R.string.not_secure)
+            text = state + "\n" + h + (if (insecure) "\n" + context.getString(R.string.insecure_note) else "") + (if (priv) "\n" + context.getString(R.string.private_choices_forgotten) else "")
             textSize = 13f; setPadding(0, 0, 0, dp(8)); setTextColor(kit.ink)
         })
         fun row(label: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
@@ -137,28 +137,28 @@ class SitePanels(
             })
             form.addView(line)
         }
-        val permNames = Perm.values().map { it.label }
+        val permNames = Perm.values().map { it.words(context) }
         fun permRow(label: String, key: String, def: Perm, after: () -> Unit = {}) =
             row(label, permNames, sites.perm(h, key, def, priv).ordinal) { sites.setPerm(h, key, Perm.values()[it], priv); after() }
-        permRow("Camera", SiteStore.CAMERA, Perm.ASK) { policy.forgetMediaChoices(h) }
-        permRow("Microphone", SiteStore.MIC, Perm.ASK) { policy.forgetMediaChoices(h) }
-        permRow("Location", SiteStore.LOCATION, Perm.BLOCK)
-        permRow("Popups", SiteStore.POPUPS, Perm.BLOCK) { tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW) }
+        permRow(context.getString(R.string.camera), SiteStore.CAMERA, Perm.ASK) { policy.forgetMediaChoices(h) }
+        permRow(context.getString(R.string.microphone), SiteStore.MIC, Perm.ASK) { policy.forgetMediaChoices(h) }
+        permRow(context.getString(R.string.location), SiteStore.LOCATION, Perm.BLOCK)
+        permRow(context.getString(R.string.popups_row), SiteStore.POPUPS, Perm.BLOCK) { tab.setPopupsAllowed(sites.perm(h, SiteStore.POPUPS, Perm.BLOCK, priv) == Perm.ALLOW) }
         val d = sites.desktop(h, priv)
-        row("Desktop site", listOf("Default (${if (desktopMode) "on" else "off"})", "On", "Off"), when (d) { null -> 0; true -> 1; false -> 2 }) {
+        row(context.getString(R.string.desktop_site), listOf(context.getString(if (desktopMode) R.string.default_on else R.string.default_off), context.getString(R.string.on_word), context.getString(R.string.off_word)), when (d) { null -> 0; true -> 1; false -> 2 }) {
             sites.setDesktop(h, when (it) { 1 -> true; 2 -> false; else -> null }, priv)
             val want = sites.desktop(h, priv) ?: desktopMode
             if (want != tab.desktopMode) { tab.setDesktopMode(want); tab.reload() }
             refreshToolbar()
         }
-        row("Shields", ShieldsMode.values().map { it.label }, shields.sites.modeFor(h, priv).ordinal) {
+        row(context.getString(R.string.shields_word), ShieldsMode.values().map { it.words(context) }, shields.sites.modeFor(h, priv).ordinal) {
             shields.sites.setMode(h, ShieldsMode.values()[it], priv); tab.setThirdPartyCookies(policy.cookiesAllowed(h, priv)); tab.reload(); refreshToolbar()
         }
         val k = kit
-        val title = if (insecure) "Not secure" else "Site settings"
-        val forget = StyledDialog.Btn(SiteForget.ACTION, StyledDialog.Btn.Kind.DANGER) { forgetSite(h) }
+        val title = context.getString(if (insecure) R.string.not_secure else R.string.site_settings)
+        val forget = StyledDialog.Btn(context.getString(R.string.forget_site), StyledDialog.Btn.Kind.DANGER) { forgetSite(h) }
         if (insecure) StyledDialog.choices(context, k, title, content = form, buttons = listOf(forget,
-            StyledDialog.Btn("Try HTTPS") { tab.loadUrl("https://" + tab.url.substring(7)) }, StyledDialog.Btn("Continue on HTTP", StyledDialog.Btn.Kind.DANGER)))
-        else StyledDialog.choices(context, k, title, content = form, buttons = listOf(forget, StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY)))
+            StyledDialog.Btn(context.getString(R.string.try_https)) { tab.loadUrl("https://" + tab.url.substring(7)) }, StyledDialog.Btn(context.getString(R.string.continue_http), StyledDialog.Btn.Kind.DANGER)))
+        else StyledDialog.choices(context, k, title, content = form, buttons = listOf(forget, StyledDialog.Btn(context.getString(R.string.done_word), StyledDialog.Btn.Kind.PRIMARY)))
     }
 }

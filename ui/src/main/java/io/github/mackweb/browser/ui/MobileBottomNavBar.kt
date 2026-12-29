@@ -58,7 +58,6 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     fun setBookmarked(b: Boolean) {
         if (bookmarked == b) return
         bookmarked = b
-        cells[MobileNavItem.BOOKMARKS]?.contentDescription = MobileNavItem.BOOKMARKS.label + if (b) ". This page is bookmarked" else ""
         restyle()
     }
 
@@ -69,7 +68,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     init {
         for (item in MobileNavItem.entries) {
             val cell = FrameLayout(context).apply {
-                contentDescription = item.label; isClickable = true; isFocusable = true; background = pressFeedback(context)
+                localized { contentDescription = item.words(context) }; isClickable = true; isFocusable = true; background = pressFeedback(context)
                 setOnClickListener { fire(item, it) }
                 if (item.longPress != null) setOnLongClickListener { longFire(item, it); true }
                 announceAs()
@@ -105,7 +104,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
     fun setTabCount(n: Int) {
         count = n; countText.text = n.toString()
         countText.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        cells[MobileNavItem.TABS]?.contentDescription = "${MobileNavItem.TABS.label}, $n open"
+        cells[MobileNavItem.TABS]?.contentDescription = context.resources.getQuantityString(R.plurals.tabs_open, n, n)
         // A 22 dp rounded square (4 dp corners) inside the 30 dp cell.
         countText.background = InsetDrawable(GradientDrawable().apply { cornerRadius = dp(5).toFloat(); setStroke(dp(2), ink()); setColor(Color.TRANSPARENT) }, dp(4))
     }
@@ -152,6 +151,7 @@ class MobileBottomNavBar(private val context: Context, private val theme: Chrome
         bar.background = android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(surface()), android.graphics.drawable.ColorDrawable(line))).also { it.setLayerGravity(1, Gravity.TOP); it.setLayerHeight(1, dp(1).coerceAtLeast(1)) }
         bar.elevation = 0f
         setTabCount(count)
+        cells[MobileNavItem.BOOKMARKS]?.contentDescription = if (bookmarked) context.getString(R.string.nav_bookmarks_marked) else MobileNavItem.BOOKMARKS.words(context)
     }
 
     fun setDownloads(info: DownloadIconInfo, finished: Boolean) { menuRing.set(info.state, info.fraction, info.count); if (finished) menuRing.pulse() }

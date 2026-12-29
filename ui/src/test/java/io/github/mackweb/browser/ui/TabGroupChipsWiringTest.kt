@@ -38,8 +38,11 @@ class TabGroupChipsWiringTest {
 
     @Test fun theGroupMenuHasEveryAction() {
         val menu = read("GroupSwitcher.kt").substringAfter("fun groupMenu(").substringBefore("private fun askName")
-        for (item in listOf("Rename group", "Change colour", "New tab in group", "Ungroup", "Close group", "Delete group", "Move group towards the start"))
-            assertTrue(item, item in menu)
+        for ((name, words) in listOf("rename_group_menu" to "Rename group", "change_colour_menu" to "Change colour", "new_tab_in_group" to "New tab in group",
+            "ungroup" to "Ungroup", "close_group" to "Close group", "delete_group_menu" to "Delete group", "move_group_start" to "Move group towards the start")) {
+            assertTrue(words, "context.getString(R.string.$name)" in menu)
+            assertTrue(words, StringResources.en(name).startsWith(words))
+        }
     }
 
     @Test fun savedGroupsAreInTheBarTheSidePanelAndThePhone() {

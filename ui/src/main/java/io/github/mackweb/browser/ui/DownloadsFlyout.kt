@@ -27,18 +27,17 @@ import io.github.mackweb.browser.engine.FlyoutDismissPolicy
 object DownloadDialogs {
     fun confirmClear(context: Context, kit: Kit, downloads: DownloadController, all: Boolean, toast: (String) -> Unit, after: () -> Unit) {
         val n = downloads.rows().count { io.github.mackweb.browser.engine.DownloadClear.removes(it.state, all) }
-        if (n == 0) { toast("Nothing to clear"); return }
-        val box = StyledDialog.check(context, kit, "Also delete the saved files")
-        val noun = if (n == 1) "download" else "downloads"
-        val msg = if (all) "Remove all $n $noun from this list? Running and paused ones are stopped." else "Remove $n finished, failed or canceled $noun from this list? Running and paused ones stay."
-        StyledDialog.show(context, kit, if (all) "Clear all downloads" else "Clear finished", msg, box, positive = if (all) "Clear all" else "Clear", danger = all) {
-            val c = downloads.clear(all, box.isChecked); toast("Cleared $c ${if (c == 1) "download" else "downloads"}"); after()
+        if (n == 0) { toast(context.getString(R.string.nothing_to_clear)); return }
+        val box = StyledDialog.check(context, kit, context.getString(R.string.also_delete_files))
+        val msg = context.resources.getQuantityString(if (all) R.plurals.remove_all_downloads else R.plurals.remove_finished_downloads, n, n)
+        StyledDialog.show(context, kit, if (all) context.getString(R.string.clear_all_downloads) else context.getString(R.string.clear_finished), msg, box, positive = if (all) context.getString(R.string.clear_all) else context.getString(R.string.clear), danger = all) {
+            val c = downloads.clear(all, box.isChecked); toast(context.resources.getQuantityString(R.plurals.cleared_downloads, c, c)); after()
         }
     }
 
     fun askNewLink(context: Context, kit: Kit, downloads: DownloadController, id: Long, toast: (String) -> Unit, after: () -> Unit) {
-        val input = StyledDialog.field(context, kit, "Paste the new download link").apply { inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI }
-        StyledDialog.show(context, kit, "Refresh link", "The old link expired. Paste a fresh link to the same file and the download continues from the bytes already saved.", input, positive = "Refresh") {
+        val input = StyledDialog.field(context, kit, context.getString(R.string.paste_new_link)).apply { inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI }
+        StyledDialog.show(context, kit, context.getString(R.string.refresh_link), context.getString(R.string.refresh_link_message), input, positive = context.getString(R.string.refresh)) {
             downloads.refreshLink(id, input.text.toString().trim()) { msg -> if (msg != null) toast(msg); after() }
         }
     }
@@ -169,13 +168,13 @@ class DownloadsFlyout(
 
     private fun header(card: LinearLayout): View {
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(16), kit.dp(6), kit.dp(8), kit.dp(6)) }
-        bar.addView(kit.text("Downloads", 16f, kit.ink, true).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(kit.text(context.getString(R.string.downloads), 16f, kit.ink, true).apply { isAccessibilityHeading = true }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         fun btn(icon: String, desc: String, run: () -> Unit) = kit.icon(icon, kit.ink, 20).apply {
             contentDescription = desc; scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; setPadding(kit.dp(14), kit.dp(14), kit.dp(14), kit.dp(14)); background = pressFeedback(context); setOnClickListener { policy.interacted(); run() }; announceAs()
         }.also { bar.addView(it, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48))) }
-        btn("folder", "Open Downloads folder") { openFolder() }
-        btn("search", "Filter downloads") { toggleFilter(card) }
-        btn("more", "Open all downloads") { dismiss(); openAll() }
+        btn("folder", context.getString(R.string.open_downloads_folder)) { openFolder() }
+        btn("search", context.getString(R.string.filter_downloads)) { toggleFilter(card) }
+        btn("more", context.getString(R.string.open_all_downloads)) { dismiss(); openAll() }
         return bar
     }
 
@@ -183,7 +182,7 @@ class DownloadsFlyout(
     private fun toggleFilter(card: LinearLayout) {
         val existing = filterRow
         if (existing != null) { card.removeView(existing); filterRow = null; query = ""; sig = ""; refresh(); return }
-        val f = kit.searchField("Filter downloads") { q -> query = q.trim(); sig = ""; refresh() }
+        val f = kit.searchField(context.getString(R.string.filter_downloads)) { q -> query = q.trim(); sig = ""; refresh() }
         card.addView(f, 2, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(kit.dp(12), kit.dp(8), kit.dp(12), kit.dp(4)) })
         filterRow = f
         // The popup does not take keyboard focus by itself.
@@ -193,8 +192,8 @@ class DownloadsFlyout(
 
     private fun footer(): View {
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(8), kit.dp(2), kit.dp(8), kit.dp(2)) }
-        bar.addView(link("See all downloads", kit.accent) { dismiss(); openAll() }, LinearLayout.LayoutParams(0, kit.dp(48), 1f))
-        footerClear = link("Clear finished", kit.mute) { DownloadDialogs.confirmClear(context, kit, downloads, all = false, toast) { sig = ""; refresh() } }
+        bar.addView(link(context.getString(R.string.see_all_downloads), kit.accent) { dismiss(); openAll() }, LinearLayout.LayoutParams(0, kit.dp(48), 1f))
+        footerClear = link(context.getString(R.string.clear_finished), kit.mute) { DownloadDialogs.confirmClear(context, kit, downloads, all = false, toast) { sig = ""; refresh() } }
         (footerClear.parent as? ViewGroup)?.removeView(footerClear)
         bar.addView(footerClear, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(48)))
         return bar
@@ -221,7 +220,7 @@ class DownloadsFlyout(
         if (all.isEmpty()) {
             val e = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(kit.dp(20), kit.dp(28), kit.dp(20), kit.dp(28)) }
             e.addView(kit.icon("download", kit.faint, 28), LinearLayout.LayoutParams(kit.dp(30), kit.dp(30)))
-            e.addView(kit.text(if (query.isEmpty()) "No downloads yet" else "No matches", 14f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+            e.addView(kit.text(if (query.isEmpty()) context.getString(R.string.no_downloads) else context.getString(R.string.no_matches), 14f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
             list.addView(e); return
         }
         all.forEachIndexed { i, r -> if (i > 0) list.addView(kit.hairline(56)); list.addView(rowView(r)) }
@@ -253,7 +252,7 @@ class DownloadsFlyout(
 
     private fun paint(r: DownloadController.Row, v: RowViews) {
         val stage = r.stage
-        v.status.text = DownloadFlyoutText.line(stage, r.done, r.total, r.bytesPerSecond, r.threads, r.d.error)
+        v.status.text = context.downloadLine(stage, r.done, r.total, r.bytesPerSecond, r.threads, r.d.error)
         v.status.setTextColor(when (stage) { DownloadStage.FAILED -> kit.danger; DownloadStage.PAUSED -> kit.warn; else -> kit.mute })
         val frac = if (r.total > 0) r.done.toFloat() / r.total else 0f
         val c = accentFor(stage)
@@ -272,22 +271,22 @@ class DownloadsFlyout(
         val box = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         fun add(label: String, color: Int = kit.accent, run: () -> Unit) = box.addView(link(label, color) { run(); sig = ""; refresh() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(48)))
         when (r.stage) {
-            DownloadStage.QUEUED, DownloadStage.PROBING -> add("Cancel", kit.danger) { downloads.cancel(d.id) }
-            DownloadStage.DOWNLOADING -> { if (http) add("Pause") { downloads.pause(d.id) }; add("Cancel", kit.danger) { downloads.cancel(d.id) } }
+            DownloadStage.QUEUED, DownloadStage.PROBING -> add(context.getString(R.string.cancel), kit.danger) { downloads.cancel(d.id) }
+            DownloadStage.DOWNLOADING -> { if (http) add(context.getString(R.string.pause)) { downloads.pause(d.id) }; add(context.getString(R.string.cancel), kit.danger) { downloads.cancel(d.id) } }
             DownloadStage.SAVING -> {}
-            DownloadStage.PAUSED -> { add("Resume") { downloads.resume(d.id) }; add("Cancel", kit.danger) { downloads.cancel(d.id) } }
+            DownloadStage.PAUSED -> { add(context.getString(R.string.resume)) { downloads.resume(d.id) }; add(context.getString(R.string.cancel), kit.danger) { downloads.cancel(d.id) } }
             DownloadStage.FAILED, DownloadStage.CANCELED -> {
-                if (r.linkExpired) add("Refresh link") { DownloadDialogs.askNewLink(context, kit, downloads, d.id, toast) { sig = ""; refresh() } }
-                if (http) add("Retry") { downloads.retry(d.id) }
-                add("Remove", kit.danger) { downloads.delete(d.id) }
+                if (r.linkExpired) add(context.getString(R.string.refresh_link)) { DownloadDialogs.askNewLink(context, kit, downloads, d.id, toast) { sig = ""; refresh() } }
+                if (http) add(context.getString(R.string.retry)) { downloads.retry(d.id) }
+                add(context.getString(R.string.remove), kit.danger) { downloads.delete(d.id) }
             }
-            DownloadStage.COMPLETED -> { add("Open file") { downloads.open(d.id) }; add("Show in folder") { openFolder() } }
+            DownloadStage.COMPLETED -> { add(context.getString(R.string.open_file)) { downloads.open(d.id) }; add(context.getString(R.string.show_in_folder)) { openFolder() } }
         }
         return box
     }
 
     private fun openFolder() {
         val ok = runCatching { context.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        if (!ok) toast("No app can open the Downloads folder")
+        if (!ok) toast(context.getString(R.string.no_app_for_folder))
     }
 }

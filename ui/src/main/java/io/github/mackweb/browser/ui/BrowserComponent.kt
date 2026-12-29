@@ -259,7 +259,7 @@ class BrowserComponent(
         override fun openInNewTab(url: String) { tabs.openTab(url) }
         override fun pressed(url: String) { io.github.mackweb.browser.engine.Preconnect.target(io.github.mackweb.browser.engine.Preconnect.Trigger.TILE_DOWN, url, null)?.let { model.current?.preconnect(it) } }
         override fun allBookmarks() { internal.open(io.github.mackweb.browser.engine.InternalPage.BOOKMARKS) }
-        override fun rename(url: String, title: String) { kit0().prompt("Edit bookmark", title) { n -> profileSession.store.renameBookmark(url, n.trim()); signals.renderPanel(); signals.refreshToolbar() } }
+        override fun rename(url: String, title: String) { kit0().prompt(context.getString(R.string.edit_bookmark), title) { n -> profileSession.store.renameBookmark(url, n.trim()); signals.renderPanel(); signals.refreshToolbar() } }
         override fun remove(url: String) { profileSession.store.removeBookmark(url); signals.renderPanel(); signals.refreshToolbar() }
         override fun changed() { signals.renderPanel(); signals.refreshToolbar() }
     })

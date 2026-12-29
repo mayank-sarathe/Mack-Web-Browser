@@ -41,7 +41,7 @@ class MediaPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Playback", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, this.getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         session = MediaSession(this, "mack-playback").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() { MediaHub.source?.play() }
@@ -74,7 +74,7 @@ class MediaPlaybackService : Service() {
         s.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP)
-                .addCustomAction(ACTION_STOP, "Stop", android.R.drawable.ic_menu_close_clear_cancel)
+                .addCustomAction(ACTION_STOP, this.getString(R.string.stop_word), android.R.drawable.ic_menu_close_clear_cancel)
                 .setState(if (p.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
                 .build(),
         )
@@ -96,8 +96,8 @@ class MediaPlaybackService : Service() {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(p.title)
             .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(p.playing)
-            .addAction(if (p.playing) action(android.R.drawable.ic_media_pause, "Pause", ACTION_PAUSE) else action(android.R.drawable.ic_media_play, "Play", ACTION_PLAY))
-            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, "Stop", ACTION_STOP))
+            .addAction(if (p.playing) action(android.R.drawable.ic_media_pause, this.getString(R.string.pause), ACTION_PAUSE) else action(android.R.drawable.ic_media_play, this.getString(R.string.play_word), ACTION_PLAY))
+            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, this.getString(R.string.stop_word), ACTION_STOP))
             .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken).setShowActionsInCompactView(0, 1))
             .build()
     }

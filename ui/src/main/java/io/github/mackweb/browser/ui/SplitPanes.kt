@@ -125,7 +125,7 @@ class SplitPanes(
     /** Opens [url] in a new tab shown beside the current one. */
     /** [private]: a link opened from a private tab stays private in the other pane too. */
     fun openInSplit(url: String, private: Boolean = false) {
-        if (!canSplit()) { signals.toast("Not enough room for two pages side by side"); tabs.openTab(url, private = private); return }
+        if (!canSplit()) { signals.toast(context.getString(R.string.no_split_room)); tabs.openTab(url, private = private); return }
         val t = tabs.openTab(url, select = false, private = private) ?: return
         tabs.ensureAwake(t)
         model.split = t; model.currentOnRight = false
@@ -135,7 +135,7 @@ class SplitPanes(
 
     /** "Move to Split View": shows [tab] beside the current one (or, if it is the current one, beside another tab). */
     fun showInSplit(tab: EngineTab) {
-        if (!canSplit()) { signals.toast("Not enough room for two pages side by side"); return }
+        if (!canSplit()) { signals.toast(context.getString(R.string.no_split_room)); return }
         val shown = if (tab === model.current) (model.visible().firstOrNull { it !== tab } ?: model.tabs.firstOrNull { it !== tab } ?: return) else tab
         if (shown !== tab) { model.split = shown; model.currentOnRight = false }
         else { model.split = tab; model.currentOnRight = false }
@@ -145,7 +145,7 @@ class SplitPanes(
 
     fun toggle() {
         if (model.split != null) { model.split = null; layout(); signals.refreshStrip(); return }
-        if (!canSplit()) { signals.toast("Not enough room for two pages side by side"); return }
+        if (!canSplit()) { signals.toast(context.getString(R.string.no_split_room)); return }
         val other = model.tabs.firstOrNull { it !== model.current } ?: tabs.openTab(null, select = false) ?: return
         tabs.ensureAwake(other)
         model.split = other; model.currentOnRight = false

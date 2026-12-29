@@ -90,7 +90,10 @@ class PrivacyTodayStripTest {
     }
     @Test fun settingsCopyNoLongerPromisesShortcuts() {
         val st = File("src/main/java/io/github/mackweb/browser/ui/SettingsPage.kt").readText()
-        assertTrue(st.contains("Classic: the Mack start page with Privacy stats, Turbo and meetings.") && !st.contains("with shortcuts and meetings") && !st.contains("Bookmarks and shortcuts load icons"))
+        assertTrue(st.contains("R.string.start_page_note"))
+        val words = StringResources.of("values").values.joinToString("\n") { it.values.joinToString("\n") }
+        assertTrue(StringResources.en("start_page_note").startsWith("Classic: the Mack start page with Privacy stats, Turbo and meetings."))
+        assertTrue(!words.contains("with shortcuts and meetings") && !words.contains("Bookmarks and shortcuts load icons"))
     }
     @Test fun theIdleWarmWebViewHandlesRendererLoss() {
         val src = File("../engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewEngine.kt").readText()

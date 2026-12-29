@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="script_check_failed">The script could not be checked.</string>
+    <string name="script_downloading">Downloading the script…</string>
+    <string name="install_script_title">Install userscript?</string>
+    <string name="replace_script_title">Replace installed userscript?</string>
+    <string name="script_from">From %1$s</string>
+    <string name="script_busy">Still working on the last script.</string>
+    <string name="pasted_script">Pasted script</string>
+    <string name="checking_updates">Checking for updates…</string>
+    <plurals name="scripts_unchecked">
+        <item quantity="one">%1$d script could not be checked.</item>
+        <item quantity="other">%1$d scripts could not be checked.</item>
+    </plurals>
+    <string name="scripts_up_to_date">All scripts are up to date.</string>
+    <string name="script_newer">A newer copy is on the server. It adds no sites or powers.</string>
+    <string name="script_newer_version">A newer copy, version %1$s, is on the server. It adds no sites or powers.</string>
+    <string name="script_update_of">Update of %1$s</string>
+    <string name="script_update_of_version">Update of %1$s to version %2$s</string>
+    <string name="update_named">Update %1$s?</string>
+    <string name="update_word">Update</string>
+    <string name="update_adds_powers">Update adds sites or powers</string>
+    <string name="new_in_update">New in this update</string>
+    <string name="install_word">Install</string>
+</resources>

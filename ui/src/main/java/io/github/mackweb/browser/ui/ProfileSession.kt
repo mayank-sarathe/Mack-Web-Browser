@@ -48,8 +48,8 @@ class ProfileSession(
 
     fun syncBookmarks(done: (String) -> Unit = {}) {
         val email = profiles.active.account?.email
-        if (!canSync() || email == null) { toast("Sign in with Google on this profile to sync"); return }
-        runSync(email, interactive = true) { _, msg -> toast(msg); done(msg) }
+        if (!canSync() || email == null) { toast(context.getString(R.string.sign_in_to_sync_profile)); return }
+        runSync(email, interactive = true) { _, msg -> toast(context.accountMessage(msg)); done(msg) }
     }
 
     // ---- sync by itself ----
@@ -154,7 +154,7 @@ class ProfileSession(
         store = BrowserStore(context, profiles.suffix())
         restoreTabs(); if (model.current == null) tabsCtl.openTab(null)
         listener.profileChanged(); listener.refreshSettings()
-        toast("Profile: ${profiles.active.name}")
+        toast(context.getString(R.string.profile_named, profiles.active.name))
         onSwitched()
         autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.OPEN)
     }
@@ -166,7 +166,7 @@ class ProfileSession(
     fun browseAsGuest(): Boolean {
         if (profiles.isGuest) return true
         // Without separate engine profiles a Guest would have the saved cookies and sign-ins: refused, like a private tab.
-        if (!engine.supportsProfiles) { toast("Guest needs a newer Android System WebView. Update it."); return false }
+        if (!engine.supportsProfiles) { toast(context.getString(R.string.guest_needs_webview)); return false }
         onProfileLeft()
         engine.releaseWarm()
         engine.flushCookies(); keepTabStates(); session.save(); leavePrivate(); tabsCtl.closeAll()
@@ -175,7 +175,7 @@ class ProfileSession(
         profiles.activate(ProfileRepository.GUEST); wipeGuestScope()
         tabsCtl.openTab(null)
         listener.profileChanged()
-        toast("Guest session. Nothing is saved.")
+        toast(context.getString(R.string.guest_session_toast))
         return true
     }
 
@@ -186,9 +186,9 @@ class ProfileSession(
 
     /** "Last synced 3 min ago", or "Never synced". */
     fun syncStatus(id: String): String {
-        if (id in syncNeedsConsent) return "Sync paused · tap Sync"
-        val last = lastSyncOf(id).let { t -> if (t <= 0L) "Never synced" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS) }
-        return if ((syncFailures[id] ?: 0) > 0) "$last · will retry" else last
+        if (id in syncNeedsConsent) return context.getString(R.string.sync_paused)
+        val last = lastSyncOf(id).let { t -> if (t <= 0L) context.getString(R.string.never_synced) else context.getString(R.string.last_synced, android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)) }
+        return if ((syncFailures[id] ?: 0) > 0) context.getString(R.string.will_retry, last) else last
     }
 
     // ---- Google identity ----
@@ -218,25 +218,25 @@ class ProfileSession(
         val declined = prefs.getBoolean(PrefKeys.LINK_OFFER_DECLINED + id, false)
         if (!io.github.mackweb.browser.engine.ProfileLinkOffer.shouldOffer(had, has, tab.isPrivate, profiles.isGuest, profiles.active.account != null, googleAvailable, declined, id in offered)) return
         offered += id
-        signals.showPillFor(io.github.mackweb.browser.engine.ProfileLinkOffer.TEXT, listOf(
-            io.github.mackweb.browser.engine.ProfileLinkOffer.YES to { if (profiles.all().any { it.id == id }) signIn(id) },
-            io.github.mackweb.browser.engine.ProfileLinkOffer.NO to { prefs.edit { putBoolean(PrefKeys.LINK_OFFER_DECLINED + id, true) } },
+        signals.showPillFor(context.said(io.github.mackweb.browser.engine.ProfileLinkOffer.TEXT), listOf(
+            context.said(io.github.mackweb.browser.engine.ProfileLinkOffer.YES) to { if (profiles.all().any { it.id == id }) signIn(id) },
+            context.said(io.github.mackweb.browser.engine.ProfileLinkOffer.NO) to { prefs.edit { putBoolean(PrefKeys.LINK_OFFER_DECLINED + id, true) } },
         ), 20_000)
     }
 
     /** The one sign-in. [target] null creates a profile for the account. Every outcome is visible: a toast for success and failure, silence only on cancel. */
     fun signIn(target: String?) {
         val a = auth
-        if (a == null || !a.available) { toast("Google sign-in is not set up in this build"); return }
+        if (a == null || !a.available) { toast(context.getString(R.string.sign_in_unavailable)); return }
         if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
         a.signIn(target) { r ->
             when (r) {
                 is SignInOutcome.Success -> {
-                    listener.profileChanged(); listener.refreshSettings(); toast(r.message); if (target == null) switchProfile(r.profileId)
+                    listener.profileChanged(); listener.refreshSettings(); toast(context.accountMessage(r.message)); if (target == null) switchProfile(r.profileId)
                     if (r.profileId == profiles.activeId) { autoSync(io.github.mackweb.browser.engine.AutoSyncPolicy.Reason.SIGN_IN); offerGoogleWeb(r.profileId) }
                 }
                 SignInOutcome.Cancelled -> Unit
-                is SignInOutcome.Failure -> toast(r.message)
+                is SignInOutcome.Failure -> toast(context.accountMessage(r.message))
             }
         }
     }
@@ -264,17 +264,17 @@ class ProfileSession(
         if (profiles.isGuest || profileId != profiles.activeId || accounts.hasSession(profileId, WebProvider.GOOGLE)) return
         webSession[profileId] = false; offered += profileId // the web sign-in that follows must not ask about the profile again
         connectWebFor(profileId)
-        toast("One more step: sign in to Google’s sites here")
+        toast(context.getString(R.string.one_more_step))
     }
 
     fun connectWebFor(profileId: String) {
-        if (profiles.all().none { it.id == profileId }) { toast("That profile no longer exists"); return }
+        if (profiles.all().none { it.id == profileId }) { toast(context.getString(R.string.profile_gone)); return }
         if (profileId != profiles.activeId || profiles.isGuest) switchProfile(profileId)
         accounts.markConnected(profileId, WebProvider.GOOGLE)
         tabsCtl.openTab(WebProvider.GOOGLE.loginUrl)
     }
 
-    fun disconnectWeb(profileId: String) { accounts.disconnect(profileId, WebProvider.GOOGLE); listener.refreshSettings(); toast("Google web session signed out of this profile only") }
+    fun disconnectWeb(profileId: String) { accounts.disconnect(profileId, WebProvider.GOOGLE); listener.refreshSettings(); toast(context.getString(R.string.web_session_signed_out)) }
 
     // ---- profile lifecycle ----
 
@@ -283,15 +283,15 @@ class ProfileSession(
         ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
         val kit = theme.kit
         var color = ProfileRepository.COLORS[profiles.all().size % ProfileRepository.COLORS.size]
-        val (nameField, name) = kit.field("Name", "", "Profile ${profiles.all().size + 1}")
+        val (nameField, name) = kit.field(context.getString(R.string.name), "", "Profile ${profiles.all().size + 1}")
         val body = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
         body.addView(nameField)
         body.addView(ProfileDialogs.colorDots(context, kit, color) { color = it })
-        val dialog = kit.sheet("Add profile", body, ok = "Continue without an account", cancel = "Cancel") {
+        val dialog = kit.sheet(context.getString(R.string.add_profile_title), body, ok = context.getString(R.string.continue_without_account), cancel = context.getString(R.string.cancel)) {
             val n = name.text.toString().trim().ifEmpty { "Profile ${profiles.all().size + 1}" }
             val p = profiles.add(n); profiles.setColor(p.id, color); switchProfile(p.id); true
         }
-        if (googleAvailable) body.addView(kit.smallButton("Sign in with Google", primary = true) {
+        if (googleAvailable) body.addView(kit.smallButton(context.getString(R.string.sign_in_google), primary = true) {
             dialog.dismiss()
             signIn(null)
         }, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(14) })
@@ -300,15 +300,15 @@ class ProfileSession(
 
     /** Rename and colour of one profile (the pencil on the card, Edit in Settings). Empty names are refused with a message. */
     fun editProfile(id: String) {
-        val p = profiles.get(id) ?: run { toast("That profile no longer exists"); return }
+        val p = profiles.get(id) ?: run { toast(context.getString(R.string.profile_gone)); return }
         val kit = theme.kit
         var color = p.color
-        val (nameField, name) = kit.field("Name", p.name, "Name")
+        val (nameField, name) = kit.field(context.getString(R.string.name), p.name, context.getString(R.string.name))
         val body = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
         body.addView(nameField)
         body.addView(ProfileDialogs.colorDots(context, kit, color) { color = it })
-        kit.sheet("Edit profile", body, ok = "Save") {
-            if (!profiles.rename(id, name.text.toString())) { toast("The name can\u2019t be empty"); false }
+        kit.sheet(context.getString(R.string.edit_profile), body, ok = context.getString(R.string.save)) {
+            if (!profiles.rename(id, name.text.toString())) { toast(context.getString(R.string.name_empty)); false }
             else { profiles.setColor(id, color); listener.profileChanged(); listener.refreshSettings(); true }
         }.show()
     }
@@ -316,10 +316,10 @@ class ProfileSession(
     fun removeProfile(id: String) {
         engine.releaseWarm()
         val p = profiles.get(id) ?: return
-        if (!profiles.canRemove(id)) { toast(if (id == ProfileRepository.DEFAULT) "The Personal profile can\u2019t be deleted. Use Clear data instead." else "You can\u2019t delete the only profile"); return }
-        val whatGoes = if (engine.supportsProfiles) "Its bookmarks, history, saved pages, cookies, logins and photo on this device are deleted."
-            else "Its bookmarks, history, saved pages and photo on this device are deleted. This WebView keeps one set of cookies and logins for all profiles, so those stay."
-        StyledDialog.show(context, theme.kit, "Delete ${p.name}?", "$whatGoes This cannot be undone.", positive = "Delete", danger = true) {
+        if (!profiles.canRemove(id)) { toast(if (id == ProfileRepository.DEFAULT) context.getString(R.string.cannot_delete_personal) else context.getString(R.string.cannot_delete_only)); return }
+        val whatGoes = if (engine.supportsProfiles) context.getString(R.string.profile_delete_all)
+            else context.getString(R.string.profile_delete_shared)
+        StyledDialog.show(context, theme.kit, context.getString(R.string.delete_named_question, p.name), context.getString(R.string.then_cannot_undo, whatGoes), positive = context.getString(R.string.delete), danger = true) {
                 if (profiles.activeId == id) switchProfile(ProfileRepository.DEFAULT)
                 val suffix = profiles.suffix(id)
                 onDataWipe(profiles.engineProfile(id))
@@ -337,9 +337,9 @@ class ProfileSession(
                 accounts.forget(id); profiles.remove(id); TodoReminderCenter.sync(context); listener.refreshSettings()
                 FaviconStore.shared?.forgetVisited() // after the profile is gone: the icons of its bookmarks and history are no longer kept
                 toast(when {
-                    gone -> "Profile deleted"
-                    !engine.supportsProfiles -> "Profile deleted. Cookies and site data are shared on this WebView and were not removed."
-                    else -> "Profile deleted. What is left of its web data is removed the next time Mack starts."
+                    gone -> context.getString(R.string.profile_deleted)
+                    !engine.supportsProfiles -> context.getString(R.string.profile_deleted_shared)
+                    else -> context.getString(R.string.profile_deleted_later)
                 })
             }
     }
@@ -374,7 +374,7 @@ class ProfileSession(
     /** Bookmarks, history, saved pages and cookies of one profile; the profile, its name and its Google account stay. */
     fun clearProfileData(id: String) {
         val p = profiles.get(id) ?: return
-        StyledDialog.show(context, theme.kit, "Clear data for ${p.name}?", "Bookmarks, history, saved pages, cookies and site data of this profile are deleted. The profile and its Google account stay.", positive = "Clear", danger = true) {
+        StyledDialog.show(context, theme.kit, context.getString(R.string.clear_profile_title, p.name), context.getString(R.string.clear_profile_message), positive = context.getString(R.string.clear), danger = true) {
                 onDataWipe(profiles.engineProfile(id))
                 BrowserStore(context, profiles.suffix(id)).wipe()
                 FaviconStore.shared?.forgetVisited()
@@ -385,7 +385,7 @@ class ProfileSession(
                 accounts.forget(id)
                 if (id == profiles.activeId) { tabsCtl.cachedFilesCleared(); tabsCtl.clearLockedPrivate() } else forgetPrivate(id)
                 if (id == profiles.activeId) store = BrowserStore(context, profiles.suffix())
-                listener.profileChanged(); listener.refreshSettings(); toast("Data cleared for ${p.name}")
+                listener.profileChanged(); listener.refreshSettings(); toast(context.getString(R.string.data_cleared_for, p.name))
             }
     }
 
@@ -409,7 +409,7 @@ class ProfileSession(
             onGuest = { browseAsGuest() },
             onManage = { listener.openSettings(SettingsPage.Section.PROFILES) }, // mackdex://settings#profiles
             onSignIn = { signInActive() },
-            onSignOut = { signOutProfile(profiles.activeId); toast("Signed out. This profile is local again") },
+            onSignOut = { signOutProfile(profiles.activeId); toast(context.getString(R.string.signed_out_local)) },
             onSync = { syncBookmarks() },
             onTile = { when { it.startsWith("url:") -> { openService(it.removePrefix("url:")); Unit } else -> when (it) { "autofill" -> listener.openSettings(SettingsPage.Section.PASSWORDS); "history" -> listener.showPanel("history"); "downloads" -> listener.showPanel("downloads"); else -> listener.openSettings(null) } } },
         ))
@@ -425,7 +425,7 @@ object ProfileDialogs {
         fun paint(sel: Int) = dots.forEachIndexed { i, d -> d.background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(ProfileRepository.COLORS[i]); if (ProfileRepository.COLORS[i] == sel) setStroke(kit.dp(3), kit.ink) }.let { android.graphics.drawable.InsetDrawable(it, kit.dp(8)) } }
         var picked = selected
         ProfileRepository.COLORS.forEachIndexed { i, c ->
-            val d = View(context).apply { isClickable = true; isFocusable = true; contentDescription = "Colour ${i + 1}"; setOnClickListener { picked = c; paint(c); onPick(c) }; announceAs(android.widget.RadioButton::class.java, checked = { picked == c }) }
+            val d = View(context).apply { isClickable = true; isFocusable = true; contentDescription = context.getString(R.string.colour_number, i + 1); setOnClickListener { picked = c; paint(c); onPick(c) }; announceAs(android.widget.RadioButton::class.java, checked = { picked == c }) }
             dots += d; row.addView(d, android.widget.LinearLayout.LayoutParams(kit.dp(48), kit.dp(48))) // drawn as 32 dp dots
         }
         paint(selected)

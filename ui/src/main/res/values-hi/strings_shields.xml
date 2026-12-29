@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shields_history">शील्ड्स का इतिहास</string>
+    <string name="today">आज</string>
+    <string name="seven_days">7 दिन</string>
+    <string name="all_time">अब तक</string>
+    <string name="blocked_word">रोके गए</string>
+    <string name="estimated_savings">अनुमानित बचत</string>
+    <string name="data_saved">बचा हुआ डेटा</string>
+    <string name="today_all_time">आज %1$s · अब तक %2$s</string>
+    <string name="time_saved">बचा हुआ समय</string>
+    <string name="estimates_note">अनुमान: हर रोके गए अनुरोध के लिए %1$d KB और %2$d ms.</string>
+    <string name="numbers_hidden">संख्याएं छिपी हैं. शुरुआती पेज के ‘पसंद बदलें’ मेन्यू में ‘Show numbers’ चालू करें.</string>
+    <string name="top_blocked_sites">सबसे ज़्यादा रोकी गई साइटें (पिछले 30 दिन)</string>
+    <string name="no_per_site_data">अभी साइट के हिसाब से डेटा नहीं है. पहले की कुल गिनती ऊपर रखी गई है; रोके गए होस्ट नामों की सूची इस वर्शन से, पेज लोड होने के साथ बनती है.</string>
+    <string name="nothing_blocked">अभी कुछ नहीं रोका गया. पेज लोड होने पर रोके गए होस्ट नाम यहां दिखेंगे.</string>
+    <string name="per_site_since">साइट के हिसाब से गिनती %1$s से रखी जा रही है. उससे पहले की कुल गिनती ऊपर के कार्ड में शामिल है.</string>
+    <string name="breakdown">श्रेणी के हिसाब से</string>
+    <string name="blocked_requests">रोके गए अनुरोध</string>
+    <string name="breakdown_note">विज्ञापन, ट्रैकर, स्क्रिप्ट और पेज के छिपाए गए हिस्से अलग-अलग नहीं गिने जाते: फ़िल्टर इंजन सिर्फ़ यह बताता है कि अनुरोध रोका गया, इसलिए मनगढ़ंत बंटवारे के बजाय कोई बंटवारा नहीं दिखाया जाता.</string>
+    <string name="actions">कार्रवाइयां</string>
+    <string name="open_shields">शील्ड्स सेटिंग खोलें</string>
+    <string name="open_shields_note">मोड, फ़िल्टर सूचियां, साइन-इन सुरक्षा</string>
+    <string name="check_filters">फ़िल्टर अपडेट जांचें</string>
+    <string name="check_filters_note">नई EasyList, EasyPrivacy और uBlock सूचियां डाउनलोड करता है</string>
+    <string name="checking_filters">फ़िल्टर सूचियां जांची जा रही हैं…</string>
+    <string name="update_check_failed">अपडेट नहीं जांचे जा सके.</string>
+    <string name="filters_unreachable">%1$d सूचियां नहीं मिलीं; पिछली प्रतियां रखी गई हैं.</string>
+    <string name="filters_updated">%1$d सूचियां अपडेट हुईं.</string>
+    <string name="up_to_date">पहले से अप-टू-डेट है.</string>
+    <string name="clear_shields_history">शील्ड्स का इतिहास साफ़ करें</string>
+    <string name="clear_shields_note">इस डिवाइस पर सेव गिनती और रोके गए होस्ट नाम मिटाता है</string>
+    <string name="clear_shields_title">शील्ड्स का इतिहास साफ़ करें?</string>
+    <string name="clear_shields_message">रोके जाने की गिनती (आज, 7 दिन, अब तक) और रोके गए होस्ट नामों की सूची इस डिवाइस से मिट जाएगी. शील्ड्स रोकना जारी रखेगा. इसे वापस नहीं किया जा सकता.</string>
+    <string name="shields_cleared">शील्ड्स का इतिहास साफ़ हो गया</string>
+</resources>

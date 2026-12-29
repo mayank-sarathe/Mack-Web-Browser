@@ -16,16 +16,32 @@ class SslWarning(private val context: Context, private val theme: ChromeTheme, p
         fun goBack() { if (tab.canGoBack) tab.goBack() else if (model.size > 1) tabs.closeTab(tab) }
         val k = theme.kit
         when {
-            issue.kind == SslKind.PROTOCOL -> StyledDialog.choices(context, k, "Secure connection not possible",
-                "${issue.host}\n\n${issue.reason}\n\n${issue.code}\n\nTrying HTTP sends everything unencrypted, and only works if the site still serves plain HTTP.",
-                buttons = listOfNotNull(StyledDialog.Btn("Go back", StyledDialog.Btn.Kind.PRIMARY) { goBack() }, StyledDialog.Btn("Retry") { tab.reload() },
-                    issue.httpUrl?.let { StyledDialog.Btn("Try HTTP (not secure)", StyledDialog.Btn.Kind.DANGER) { tab.tryHttp() } }))
-            issue.bypassed -> StyledDialog.choices(context, k, "Certificate error ignored",
-                "${issue.host}\n\n${issue.reason}\n(${issue.code})\n\nYou chose to open this site anyway for this session. Attackers on this network could read or change what you send to it.",
-                buttons = listOf(StyledDialog.Btn("Keep for now"), StyledDialog.Btn("Remove exception", StyledDialog.Btn.Kind.PRIMARY) { tab.revokeSslException() }))
-            else -> StyledDialog.choices(context, k, "Your connection is not private",
-                "${issue.host}\n\n${issue.reason}\n(${issue.code})\n\nAttackers on this network could read or alter data sent to this site, such as passwords or card numbers.",
-                buttons = listOf(StyledDialog.Btn("Go back (recommended)", StyledDialog.Btn.Kind.PRIMARY) { goBack() }, StyledDialog.Btn("Proceed anyway (unsafe)", StyledDialog.Btn.Kind.DANGER) { tab.proceedAnyway() }))
+            issue.kind == SslKind.PROTOCOL -> StyledDialog.choices(context, k, context.getString(R.string.ssl_not_possible_title),
+                context.getString(R.string.ssl_protocol_message, issue.host, context.sslReason(issue.reason), issue.code),
+                buttons = listOfNotNull(StyledDialog.Btn(context.getString(R.string.go_back), StyledDialog.Btn.Kind.PRIMARY) { goBack() }, StyledDialog.Btn(context.getString(R.string.retry)) { tab.reload() },
+                    issue.httpUrl?.let { StyledDialog.Btn(context.getString(R.string.try_http), StyledDialog.Btn.Kind.DANGER) { tab.tryHttp() } }))
+            issue.bypassed -> StyledDialog.choices(context, k, context.getString(R.string.ssl_ignored_title),
+                context.getString(R.string.ssl_ignored_message, issue.host, context.sslReason(issue.reason), issue.code),
+                buttons = listOf(StyledDialog.Btn(context.getString(R.string.keep_for_now)), StyledDialog.Btn(context.getString(R.string.remove_exception), StyledDialog.Btn.Kind.PRIMARY) { tab.revokeSslException() }))
+            else -> StyledDialog.choices(context, k, context.getString(R.string.ssl_not_private_title),
+                context.getString(R.string.ssl_not_private_message, issue.host, context.sslReason(issue.reason), issue.code),
+                buttons = listOf(StyledDialog.Btn(context.getString(R.string.go_back_recommended), StyledDialog.Btn.Kind.PRIMARY) { goBack() }, StyledDialog.Btn(context.getString(R.string.proceed_unsafe), StyledDialog.Btn.Kind.DANGER) { tab.proceedAnyway() }))
         }
     }
+}
+
+/** [io.github.mackweb.browser.engine.SslPolicy]'s reason, which it writes in English, in the user's language. */
+private fun Context.sslReason(english: String): String {
+    val words = when {
+    english.startsWith("The certificate is not valid yet") -> R.string.ssl_not_yet_valid
+    english == "The certificate has expired." -> R.string.ssl_expired
+    english.startsWith("The certificate is for a different") -> R.string.ssl_wrong_name
+    english.startsWith("The certificate was not issued") -> R.string.ssl_untrusted
+    english.startsWith("The certificate has expired or") -> R.string.ssl_date
+    english.startsWith("The certificate is not valid") -> R.string.ssl_invalid
+    english.startsWith("This site did not answer") -> R.string.ssl_no_https
+    english.startsWith("This site uses an outdated") -> R.string.ssl_outdated
+    else -> return english
+    }
+    return getString(words)
 }

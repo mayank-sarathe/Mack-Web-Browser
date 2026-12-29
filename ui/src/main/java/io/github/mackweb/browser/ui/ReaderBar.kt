@@ -53,17 +53,17 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
         set(v) { prefs.edit { putFloat(PrefKeys.READER_RATE, v) } }
 
     private val buttons = ArrayList<TextView>()
-    private fun button(label: String, description: String, onClick: () -> Unit) = TextView(context).apply {
-        text = label; contentDescription = description; textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(48); setPadding(dp(8), 0, dp(8), 0)
+    private fun button(label: String, onClick: () -> Unit) = TextView(context).apply {
+        text = label; textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(48); setPadding(dp(8), 0, dp(8), 0)
         isClickable = true; isFocusable = true; setOnClickListener { onClick() }; announceAs()
     }.also { buttons += it }
 
-    private val listen = button("Listen", "Read aloud") { toggleSpeech() }
-    private val speed = button("1×", "Reading speed") { rate = ReaderPrefs.nextRate(rate); speech.setRate(rate); labels() }
-    private val smaller = button("A−", "Smaller text") { size = ReaderPrefs.stepSize(size, -1); restyleArticle() }
-    private val larger = button("A+", "Larger text") { size = ReaderPrefs.stepSize(size, 1); restyleArticle() }
-    private val colours = button("Light", "Page colour") { pageTheme = pageTheme.next(); restyleArticle() }
-    private val close = button("✕", "Close reader view") { model.current?.let { leave(it) } }
+    private val listen = button("") { toggleSpeech() }
+    private val speed = button("1×") { rate = ReaderPrefs.nextRate(rate); speech.setRate(rate); labels() }
+    private val smaller = button("A−") { size = ReaderPrefs.stepSize(size, -1); restyleArticle() }
+    private val larger = button("A+") { size = ReaderPrefs.stepSize(size, 1); restyleArticle() }
+    private val colours = button("Light") { pageTheme = pageTheme.next(); restyleArticle() }
+    private val close = button("✕") { model.current?.let { leave(it) } }
 
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
@@ -80,10 +80,12 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
     }
 
     private fun labels() {
-        listen.text = when (speech.state) { ReadAloud.State.IDLE -> "Listen"; ReadAloud.State.STARTING -> "Starting…"; ReadAloud.State.PLAYING -> "Pause"; ReadAloud.State.PAUSED -> "Resume" }
-        listen.contentDescription = if (speech.state == ReadAloud.State.IDLE) "Read aloud" else listen.text
-        speed.text = ReaderPrefs.rateLabel(rate); speed.contentDescription = "Reading speed ${speed.text}"
-        colours.text = pageTheme.label; colours.contentDescription = "Page colour: ${pageTheme.label}"
+        listen.setText(when (speech.state) { ReadAloud.State.IDLE -> R.string.listen; ReadAloud.State.STARTING -> R.string.starting; ReadAloud.State.PLAYING -> R.string.pause; ReadAloud.State.PAUSED -> R.string.resume })
+        listen.contentDescription = if (speech.state == ReadAloud.State.IDLE) context.getString(R.string.read_aloud) else listen.text
+        speed.text = ReaderPrefs.rateLabel(rate); speed.contentDescription = context.getString(R.string.reading_speed_value, speed.text)
+        colours.text = pageTheme.words(context); colours.contentDescription = context.getString(R.string.page_colour_value, pageTheme.words(context))
+        smaller.contentDescription = context.getString(R.string.smaller_text); larger.contentDescription = context.getString(R.string.larger_text)
+        close.contentDescription = context.getString(R.string.close_reader)
     }
 
     private fun shows(tab: EngineTab) = showing[tab.id]?.let { ReaderScript.samePage(it, tab.url) } == true && !tab.isSleeping
@@ -93,12 +95,12 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
         val tab = model.current ?: return
         if (shows(tab)) { leave(tab); return }
         val url = tab.url
-        if (url == UrlPolicy.BLANK || tab.isErrorPage || InternalPage.isInternal(url)) { signals.toast("Reader view works on web pages"); return }
+        if (url == UrlPolicy.BLANK || tab.isErrorPage || InternalPage.isInternal(url)) { signals.toast(context.getString(R.string.reader_web_only)); return }
         if (asked[tab.id] == url) return
         asked[tab.id] = url
         tab.evaluate(ReaderScript.enter(readability, pageTheme, size)) { answer ->
             if (asked.remove(tab.id, url) && tab.url == url) {
-                if (answer == ReaderScript.SHOWN) { showing[tab.id] = url; sync() } else signals.toast("No article found on this page")
+                if (answer == ReaderScript.SHOWN) { showing[tab.id] = url; sync() } else signals.toast(context.getString(R.string.no_article))
             }
         }
     }
@@ -124,7 +126,7 @@ class ReaderBar(private val context: Context, private val theme: ChromeTheme, pr
                 tab.evaluate(ReaderScript.text()) { answer ->
                     if (model.current !== tab || !shows(tab)) return@evaluate
                     val article = decode(answer)
-                    if (article == null) signals.toast("Nothing to read on this page")
+                    if (article == null) signals.toast(context.getString(R.string.nothing_to_read))
                     else { speaking = tab.id; speakingTab = tab; speech.start(article.second, article.first, rate) }
                 }
             }

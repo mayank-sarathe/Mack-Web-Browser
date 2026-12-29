@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="more_groups">
+        <item quantity="one">%1$d more tab group</item>
+        <item quantity="other">%1$d more tab groups</item>
+    </plurals>
+    <string name="in_tab_group">In tab group %1$s</string>
+    <plurals name="n_tabs_open">
+        <item quantity="one">%1$d tab open</item>
+        <item quantity="other">%1$d tabs open</item>
+    </plurals>
+    <plurals name="n_saved_pages">
+        <item quantity="one">%1$d saved page</item>
+        <item quantity="other">%1$d saved pages</item>
+    </plurals>
+    <string name="group_open_saved">Tab group %1$s, %2$s, %3$s</string>
+    <string name="group_open">Tab group %1$s, %2$s</string>
+    <string name="group_closed">Saved tab group %1$s, closed, %2$s</string>
+    <string name="group_empty">Saved tab group %1$s, empty</string>
+    <string name="group_then_open">%1$s. Open</string>
+</resources>

@@ -13,14 +13,14 @@ class PrivateLockChangeGateTest {
 
     @Test fun `each change asks before it writes`() {
         listOf("turnOff", "changePasscode", "setBiometric", "setLockWhen", "setOnClose").forEach { name ->
-            assertTrue("$name must ask first", body(name).contains("confirm(\""))
+            assertTrue("$name must ask first", body(name).contains("confirm(context.getString(R.string."))
         }
     }
 
     @Test fun `fingerprint off is asked for, fingerprint on takes the passcode`() {
         val b = body("setBiometric")
-        assertTrue(b.contains("confirm(\"Turn off fingerprint or face\""))
-        assertTrue(b.contains("askPasscode(\"Passcode, to allow fingerprint or face\""))
+        assertTrue(b.contains("confirm(context.getString(R.string.turn_off_biometric)"))
+        assertTrue(b.contains("askPasscode(context.getString(R.string.passcode_for_biometric)"))
         assertFalse("off must not be written without asking", b.contains("if (!on) { prefs.edit()"))
     }
 
@@ -36,7 +36,7 @@ class PrivateLockChangeGateTest {
         assertFalse("the warning alone must not remove the lock", body("reset").contains("clear()"))
         val b = body("removeForgotten")
         assertTrue(b.contains("if (!biometric || !biometricAvailable) { remove(); return }"))
-        assertTrue(b.contains("negative = \"Cancel\", passcode = refused"))
+        assertTrue(b.contains("negative = context.getString(R.string.cancel), passcode = refused"))
         assertTrue(b.contains("cancelled = done"))
         assertTrue(b.contains("!away && on && asked == departures"))
         assertFalse(b.substringAfter("val refused").substringBefore("val shown").contains("remove()"))

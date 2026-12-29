@@ -87,8 +87,8 @@ internal class PdfTextLayer(
                 if (s.total > 0) report(s.activeNumber, s.total) else if (s.done) report(0, 0)
                 view.invalidate()
                 if (!s.done) step(s)
-                else if (s.capped) toast("Showing the first ${PdfText.MAX_MATCHES} matches")
-                else if (s.total == 0 && !sawText && !unread) toast("This PDF has no text to search. It may be scanned pictures")
+                else if (s.capped) toast(context.getString(R.string.pdf_first_matches, PdfText.MAX_MATCHES))
+                else if (s.total == 0 && !sawText && !unread) toast(context.getString(R.string.pdf_no_search))
             }
         }
     }
@@ -115,7 +115,7 @@ internal class PdfTextLayer(
     val hasSelection get() = selected != null
 
     fun longPress(x: Float, y: Float) {
-        unavailable?.let { toast(it); return }
+        unavailable?.let { toast(context.said(it)); return }
         val placed = view.placement()
         val page = placed.pageAt(x, y) ?: return
         val (px, py) = placed.pointOn(page, x, y)
@@ -124,7 +124,7 @@ internal class PdfTextLayer(
         ask(page, at, at) { answer ->
             val found = answer.selection
             if (found != null) { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); select(Selected(page, found)) }
-            else if (!answer.hasText) toast("This page has no text to select. It may be a scanned picture")
+            else if (!answer.hasText) toast(context.getString(R.string.pdf_no_select))
         }
     }
 
@@ -167,8 +167,8 @@ internal class PdfTextLayer(
 
     fun copy() {
         val text = selected?.on?.text ?: return
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("PDF text", text))
-        if (Build.VERSION.SDK_INT < 33) toast("Copied") // newer Android says so itself
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.pdf_text), text))
+        if (Build.VERSION.SDK_INT < 33) toast(context.getString(R.string.copied)) // newer Android says so itself
         clearSelection()
     }
 
@@ -267,7 +267,7 @@ internal class PdfTextLayer(
         when {
             url == null -> if (link.page in 0 until pageCount) view.goToPage(link.page)
             PdfText.isWebLink(url) -> openLink(url)
-            else -> toast("Only web links open from a PDF")
+            else -> toast(context.getString(R.string.pdf_web_links))
         }
     }
 

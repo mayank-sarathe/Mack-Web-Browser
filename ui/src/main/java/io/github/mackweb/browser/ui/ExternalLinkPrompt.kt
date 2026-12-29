@@ -23,11 +23,11 @@ class ExternalLinkPrompt(private val context: Context, private val kit: () -> Ki
         // navigation the page chose and the user never agreed to.
         val intent = intentFor(link, context.packageName) ?: return
         throttle.asked(tab.id)
-        val site = io.github.mackweb.browser.engine.UrlPolicy.webHostOf(tab.url) ?: "This page"
+        val site = io.github.mackweb.browser.engine.UrlPolicy.webHostOf(tab.url) ?: context.getString(R.string.this_page)
         val fallback = link.fallback
-        val web = fallback?.let { "\n\nOr open the web page at ${ExternalLaunch.clean(io.github.mackweb.browser.engine.UrlPolicy.webHostOf(it) ?: it)} here in Mack." }.orEmpty()
-        dialog = StyledDialog.show(context, kit(), "Open in another app?", ExternalLaunch.question(site, intent.dataString, intent.action, intent.`package`) + web,
-            positive = "Open", negative = if (fallback != null) "Open web page" else "Stay in Mack", cancel = if (fallback != null) "Stay here" else null,
+        val web = fallback?.let { "\n\n" + context.getString(R.string.or_open_here, ExternalLaunch.clean(io.github.mackweb.browser.engine.UrlPolicy.webHostOf(it) ?: it)) }.orEmpty()
+        dialog = StyledDialog.show(context, kit(), context.getString(R.string.open_in_app_title), context.launchQuestion(site, intent.dataString, intent.action, intent.`package`) + web,
+            positive = context.getString(R.string.open), negative = if (fallback != null) context.getString(R.string.open_web_page) else context.getString(R.string.stay_in_mack), cancel = if (fallback != null) context.getString(R.string.stay_here) else null,
             guardMs = 500, consent = true, onNegative = fallback?.let { url -> { tab.loadUrl(url) } }) {
             try { context.startActivity(intent) } catch (_: Exception) { noApp(tab, link) }
         }
@@ -35,7 +35,7 @@ class ExternalLinkPrompt(private val context: Context, private val kit: () -> Ki
 
     private fun noApp(tab: EngineTab, link: ExternalLinks.Link) {
         val fb = link.fallback
-        if (fb != null) tab.loadUrl(fb) else toast("No app on this device can open this link")
+        if (fb != null) tab.loadUrl(fb) else toast(context.getString(R.string.no_app_for_link))
     }
 
     companion object {

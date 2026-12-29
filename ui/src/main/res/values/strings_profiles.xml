@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="synced_bookmarks">
+        <item quantity="one">Synced %1$d bookmarks with Google Drive</item>
+        <item quantity="other">Synced %1$d bookmarks with Google Drive</item>
+    </plurals>
+    <string name="drive_error">Google Drive error %1$s</string>
+    <string name="account_in_use">That Google account is already signed in on “%1$s”</string>
+    <string name="signed_in_as">Signed in with Google as %1$s</string>
+    <string name="account_sheet_failed">Android could not open the Google account sheet (%1$s)</string>
+    <string name="sign_in_failed">Google sign-in failed (%1$s). If this keeps happening, update Google Play services.</string>
+    <string name="sync_running">A sync is already running</string>
+    <string name="sync_no_window">No window to ask Google for permission in</string>
+    <string name="drive_rejected">Google rejected the sign-in. Sign in again and retry</string>
+    <string name="drive_refused">Google Drive refused access (is the Drive API enabled for this app\'s Google project?)</string>
+    <string name="drive_unreachable">Could not reach Google Drive</string>
+    <string name="drive_no_token">Google gave no access token</string>
+    <string name="drive_not_granted">Permission was not granted</string>
+    <string name="drive_screen_failed">Google\'s permission screen could not open. Try again.</string>
+    <string name="drive_not_authorised">Google could not authorise Drive access on this device</string>
+    <string name="drive_needs_permission">Google needs your permission for Drive. Tap Sync.</string>
+    <string name="sign_in_needs_front">Google sign-in needs the browser window in front. Try again.</string>
+    <string name="account_unreadable_type">Android returned an account this browser cannot read</string>
+    <string name="sign_in_not_saved">Signed in, but the profile could not be updated. Try again.</string>
+    <string name="account_unreadable">Could not read the Google account</string>
+    <string name="profile_gone">That profile no longer exists</string>
+    <string name="sign_in_no_account">Google sign-in found no usable account. Check the account in Android Settings, then try again.</string>
+    <string name="sign_in_no_play">Google sign-in is not available here (Google Play services is missing or out of date)</string>
+    <string name="tab_sync_off">Tab sync is off</string>
+    <string name="tab_sync_key_lost">This device lost its sync key. Set up tab sync again.</string>
+    <string name="synced_devices">Synced with your other devices</string>
+    <string name="tab_sync_turned_off">Tab sync was turned off: the synced data was deleted from another device</string>
+    <string name="sync_paused">Sync paused · tap Sync</string>
+    <string name="never_synced">Never synced</string>
+    <string name="last_synced">Last synced %1$s</string>
+    <string name="will_retry">%1$s · will retry</string>
+    <string name="sign_in_to_sync_profile">Sign in with Google on this profile to sync</string>
+    <string name="guest_needs_webview">Guest needs a newer Android System WebView. Update it.</string>
+    <string name="guest_session_toast">Guest session. Nothing is saved.</string>
+    <string name="one_more_step">One more step: sign in to Google’s sites here</string>
+    <string name="web_session_signed_out">Google web session signed out of this profile only</string>
+    <string name="add_profile_title">Add profile</string>
+    <string name="continue_without_account">Continue without an account</string>
+    <string name="name_empty">The name can’t be empty</string>
+    <string name="cannot_delete_personal">The Personal profile can’t be deleted. Use Clear data instead.</string>
+    <string name="cannot_delete_only">You can’t delete the only profile</string>
+    <string name="profile_delete_all">Its bookmarks, history, saved pages, cookies, logins and photo on this device are deleted.</string>
+    <string name="profile_delete_shared">Its bookmarks, history, saved pages and photo on this device are deleted. This WebView keeps one set of cookies and logins for all profiles, so those stay.</string>
+    <string name="then_cannot_undo">%1$s This cannot be undone.</string>
+    <string name="profile_deleted">Profile deleted</string>
+    <string name="profile_deleted_shared">Profile deleted. Cookies and site data are shared on this WebView and were not removed.</string>
+    <string name="profile_deleted_later">Profile deleted. What is left of its web data is removed the next time Mack starts.</string>
+    <string name="clear_profile_title">Clear data for %1$s?</string>
+    <string name="clear_profile_message">Bookmarks, history, saved pages, cookies and site data of this profile are deleted. The profile and its Google account stay.</string>
+    <string name="data_cleared_for">Data cleared for %1$s</string>
+    <string name="signed_out_local">Signed out. This profile is local again</string>
+</resources>

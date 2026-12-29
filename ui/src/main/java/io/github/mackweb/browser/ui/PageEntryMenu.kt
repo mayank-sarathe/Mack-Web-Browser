@@ -39,8 +39,8 @@ class PageEntryMenu(
         val title = tab.title
         val private = tab.isPrivate
         return listOf(
-            PageMenuRow("qr", "Show QR for this page", true) { showQr(url, private) },
-            PageMenuRow("home", "Add to Home screen", PageEntryPoints.canAddToHome(url, false, private, profiles.isGuest)) { dismiss(); open = shortcuts.ask(title, url) },
+            PageMenuRow("qr", context.getString(R.string.show_qr), true) { showQr(url, private) },
+            PageMenuRow("home", context.getString(R.string.add_to_home), PageEntryPoints.canAddToHome(url, false, private, profiles.isGuest)) { dismiss(); open = shortcuts.ask(title, url) },
         ) + moreRows(tab)
     }
 
@@ -49,23 +49,23 @@ class PageEntryMenu(
 
     private fun showQr(url: String, private: Boolean) {
         dismiss()
-        val code = QrCode.encode(url) ?: run { signals.toast("This address is too long for a QR code"); return }
+        val code = QrCode.encode(url) ?: run { signals.toast(context.getString(R.string.qr_too_long)); return }
         val pixels = IntArray(code.size * code.size) { if (code.isDark(it % code.size, it / code.size)) Color.BLACK else Color.WHITE }
         val image = BitmapDrawable(context.resources, Bitmap.createBitmap(pixels, code.size, code.size, Bitmap.Config.ARGB_8888))
             .apply { isFilterBitmap = false; setAntiAlias(false) } // one pixel per module, scaled with hard edges
         // Black on white in both themes, so any camera reads it; smaller on a phone on its side so it needs no scrolling.
         val side = minOf(dp(240), (context.resources.displayMetrics.heightPixels * .4f).toInt())
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        col.addView(ImageView(context).apply { setImageDrawable(image); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "QR code of this page's address" }, LayoutParams(side, side))
+        col.addView(ImageView(context).apply { setImageDrawable(image); scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = context.getString(R.string.qr_of_page) }, LayoutParams(side, side))
         col.addView(kit.text(url, 12.5f, kit.mute, lines = 3).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) })
-        open = StyledDialog.choices(context, kit, "QR code", content = col, buttons = listOf(
-            StyledDialog.Btn("Close"),
-            StyledDialog.Btn("Copy link", StyledDialog.Btn.Kind.PRIMARY) { copy(url) },
+        open = StyledDialog.choices(context, kit, context.getString(R.string.qr_code), content = col, buttons = listOf(
+            StyledDialog.Btn(context.getString(R.string.close_word)),
+            StyledDialog.Btn(context.getString(R.string.copy_link), StyledDialog.Btn.Kind.PRIMARY) { copy(url) },
         )).also { if (private) it.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
 
     private fun copy(url: String) {
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Link", url))
-        signals.toast("Link copied")
+        signals.toast(context.getString(R.string.link_copied))
     }
 }

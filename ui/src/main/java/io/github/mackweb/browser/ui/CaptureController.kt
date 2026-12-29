@@ -25,24 +25,24 @@ class CaptureController(
     private fun activity(): Activity? { var c: Context? = context; while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }; return null }
 
     fun print() {
-        val tab = model.current ?: return signals.toast("Nothing to print")
-        val act = activity() ?: return signals.toast("Printing needs a window")
+        val tab = model.current ?: return signals.toast(context.getString(R.string.nothing_to_print))
+        val act = activity() ?: return signals.toast(context.getString(R.string.print_needs_window))
         val name = "Mack-" + (tab.title.ifBlank { hostOf(tab.url) }).take(48)
-        val adapter = tab.printAdapter(name) ?: return signals.toast("This page cannot be printed")
+        val adapter = tab.printAdapter(name) ?: return signals.toast(context.getString(R.string.cannot_print))
         io.github.mackweb.browser.engine.PrivateLock.away.started(android.os.SystemClock.elapsedRealtime(), answers = false) // Android's print screen is Mack's own doing: it does not lock the private tabs
         (act.getSystemService(Context.PRINT_SERVICE) as PrintManager).print(name, adapter, PrintAttributes.Builder().build())
     }
 
     /** Asks what to capture (the visible area, or the whole page when it fits), then does it. */
     fun screenshot() {
-        val tab = model.current ?: return signals.toast("Nothing to capture")
+        val tab = model.current ?: return signals.toast(context.getString(R.string.nothing_to_capture))
         if (busy) return
         val full = fullPageHeight(tab)
         if (full == null) { captureVisible(tab); return }
-        StyledDialog.choices(context, theme.kit, "Screenshot", buttons = listOf(
-            StyledDialog.Btn("Visible area", StyledDialog.Btn.Kind.PRIMARY) { captureVisible(tab) },
-            StyledDialog.Btn("Full page") { captureFull(tab, full) },
-            StyledDialog.Btn("Cancel")))
+        StyledDialog.choices(context, theme.kit, context.getString(R.string.screenshot_word), buttons = listOf(
+            StyledDialog.Btn(context.getString(R.string.visible_area), StyledDialog.Btn.Kind.PRIMARY) { captureVisible(tab) },
+            StyledDialog.Btn(context.getString(R.string.full_page)) { captureFull(tab, full) },
+            StyledDialog.Btn(context.getString(R.string.cancel))))
     }
 
     /** The page height when the whole page is taller than the window and small enough to hold in memory; otherwise null. */
@@ -66,15 +66,15 @@ class CaptureController(
 
     private fun captureVisible(tab: EngineTab) {
         busy = true
-        grab(tab.view) { bmp -> if (bmp == null) { busy = false; signals.toast("Could not capture the page") } else save(tab, bmp) }
+        grab(tab.view) { bmp -> if (bmp == null) { busy = false; signals.toast(context.getString(R.string.capture_failed)) } else save(tab, bmp) }
     }
 
     /** Scrolls the page one window at a time, copies each slice into one tall bitmap, then puts the scroll position back. */
     private fun captureFull(tab: EngineTab, total: Int) {
         val v = tab.view; val w = v.width; val h = v.height
-        val out = try { Bitmap.createBitmap(w, total, Bitmap.Config.ARGB_8888) } catch (_: OutOfMemoryError) { return signals.toast("Not enough memory for the whole page") }
+        val out = try { Bitmap.createBitmap(w, total, Bitmap.Config.ARGB_8888) } catch (_: OutOfMemoryError) { return signals.toast(context.getString(R.string.capture_no_memory)) }
         val oc = Canvas(out); val start = v.scrollY; busy = true
-        fun finish(ok: Boolean) { v.scrollTo(0, start); if (ok) save(tab, out) else { busy = false; out.recycle(); signals.toast("Could not capture the whole page") } }
+        fun finish(ok: Boolean) { v.scrollTo(0, start); if (ok) save(tab, out) else { busy = false; out.recycle(); signals.toast(context.getString(R.string.capture_whole_failed)) } }
         fun step(y: Int, guard: Int) {
             v.scrollTo(0, y)
             signals.ui.postDelayed({
@@ -97,8 +97,8 @@ class CaptureController(
             val uri = saver.savePicture(bmp, name); bmp.recycle()
             signals.ui.post {
                 busy = false
-                if (uri == null) signals.toast("Could not save the screenshot")
-                else signals.showPill("Screenshot saved", listOf("Open" to { saver.open(uri.toString(), "image/png") }, "Share" to { saver.share(uri.toString(), "image/png") }))
+                if (uri == null) signals.toast(context.getString(R.string.screenshot_failed))
+                else signals.showPill(context.getString(R.string.screenshot_saved), listOf(context.getString(R.string.open) to { saver.open(uri.toString(), "image/png") }, context.getString(R.string.share) to { saver.share(uri.toString(), "image/png") }))
             }
         }
     }

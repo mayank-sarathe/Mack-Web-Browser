@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_word">जोड़ें</string>
+    <string name="play_word">चलाएं</string>
+    <string name="save_offline_word">ऑफ़लाइन के लिए पेज सेव करें</string>
+    <string name="saved_groups_word">सेव किए गए ग्रुप</string>
+    <string name="try_again_word">फिर कोशिश करें</string>
+    <string name="nothing_to_print">प्रिंट करने के लिए कुछ नहीं</string>
+    <string name="print_needs_window">प्रिंट के लिए विंडो चाहिए</string>
+    <string name="cannot_print">यह पेज प्रिंट नहीं हो सकता</string>
+    <string name="nothing_to_capture">कैप्चर करने के लिए कुछ नहीं</string>
+    <string name="screenshot_word">स्क्रीनशॉट</string>
+    <string name="visible_area">दिख रहा हिस्सा</string>
+    <string name="full_page">पूरा पेज</string>
+    <string name="capture_failed">पेज कैप्चर नहीं हो सका</string>
+    <string name="capture_no_memory">पूरे पेज के लिए मेमोरी कम है</string>
+    <string name="capture_whole_failed">पूरा पेज कैप्चर नहीं हो सका</string>
+    <string name="screenshot_failed">स्क्रीनशॉट सेव नहीं हो सका</string>
+    <string name="screenshot_saved">स्क्रीनशॉट सेव हुआ</string>
+    <string name="camera_in_call">कैमरा किसी कॉल में इस्तेमाल हो सकता है. पहले कॉल खत्म करें.</string>
+    <string name="camera_needed">कोड स्कैन करने के लिए Mack को कैमरा चाहिए</string>
+    <string name="camera_unavailable">कैमरा उपलब्ध नहीं</string>
+    <string name="point_camera">कैमरा QR कोड की ओर करें</string>
+    <string name="scanned_link">स्कैन किया लिंक</string>
+    <string name="scanned_code">स्कैन किया कोड</string>
+</resources>

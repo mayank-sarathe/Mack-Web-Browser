@@ -41,7 +41,7 @@ class TouchGestures(
                 val dy = ev.rawY - downY; val dx = abs(ev.rawX - downX)
                 if (dy > slop * 3 && dy > dx * 2) {
                     pullReady = dy > pages.height / 6f
-                    pullHint.text = if (pullReady) "Release to refresh" else "Pull to refresh"; pullHint.isVisible = true
+                    pullHint.text = context.getString(if (pullReady) R.string.release_refresh else R.string.pull_refresh); pullHint.isVisible = true
                 } else if (dy <= 0) { pullHint.isVisible = false; pullReady = false }
               }
             }

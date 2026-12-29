@@ -33,5 +33,7 @@ class UiSignals(private val context: Context) {
     var desktopHint: (sharing: Boolean) -> Unit = {}
 
     fun refreshToolbar() = refreshToolbar(false)
+    /** A string in the current language, for a collaborator that has no context of its own. */
+    fun words(id: Int, vararg args: Any): String = context.getString(id, *args)
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 }

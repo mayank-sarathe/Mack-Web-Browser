@@ -20,7 +20,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
-import io.github.mackweb.browser.engine.PrivateLock
 import io.github.mackweb.browser.engine.TaskRemoval
 
 /**
@@ -202,11 +201,11 @@ class ProjectionService : Service() {
 
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Screen sharing", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.share_channel), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 0, Intent(this, ProjectionService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.presence_video_online)
-            .setContentTitle("Mack is sharing your screen").setOngoing(true)
-            .addAction(Notification.Action.Builder(null, PrivateLock.STOP_SHARING, stop).build()).build()
+            .setContentTitle(getString(R.string.share_running)).setOngoing(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.share_stop), stop).build()).build()
     }
 
     companion object {

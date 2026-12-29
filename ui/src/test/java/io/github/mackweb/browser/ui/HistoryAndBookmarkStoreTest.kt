@@ -116,13 +116,14 @@ class HistoryAndBookmarkStoreTest {
         val menu = read("MainMenu.kt")
         assertFalse(menu.contains("clearBrowsingData"))
         assertTrue(menu.contains("setOf(session.profiles.engineProfile(), tabs.privateProfile()).forEach(engine::clearProfileData)"))
-        assertTrue(read("ClearDataDialog.kt").contains("Always all time"))
+        assertTrue(read("ClearDataDialog.kt").contains("R.string.clear_site_data_hint"))
+        assertTrue(StringResources.en("clear_site_data_hint").startsWith("Always all time"))
         assertFalse(read("SettingsPage.kt").contains("in every profile"))
     }
 
     @Test fun closedTabsAreListedAboveHistoryAndNeverPrivateOnes() {
         val panel = read("SidebarPanels.kt").substringAfter("class HistoryPanel(")
-        assertTrue(panel.indexOf("recentlyClosed(body") in 0 until panel.indexOf("History is empty"))
+        assertTrue(panel.indexOf("recentlyClosed(body") in 0 until panel.indexOf("R.string.history_empty"))
         assertTrue(read("TabController.kt").contains("if (tab.isPrivate || profiles.isGuest || tab is InternalTab) return"))
         val component = read("BrowserComponent.kt")
         assertTrue(component.contains("BrowserStore.historyRangeCleared = {"))

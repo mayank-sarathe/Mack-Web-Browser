@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="remove_all_downloads">
+        <item quantity="one">Remove all %1$d download from this list? Running and paused ones are stopped.</item>
+        <item quantity="other">Remove all %1$d downloads from this list? Running and paused ones are stopped.</item>
+    </plurals>
+    <plurals name="remove_finished_downloads">
+        <item quantity="one">Remove %1$d finished, failed or canceled download from this list? Running and paused ones stay.</item>
+        <item quantity="other">Remove %1$d finished, failed or canceled downloads from this list? Running and paused ones stay.</item>
+    </plurals>
+    <plurals name="cleared_downloads">
+        <item quantity="one">Cleared %1$d download</item>
+        <item quantity="other">Cleared %1$d downloads</item>
+    </plurals>
+    <string name="nothing_to_clear">Nothing to clear</string>
+    <string name="also_delete_files">Also delete the saved files</string>
+    <string name="clear_all_downloads">Clear all downloads</string>
+    <string name="paste_new_link">Paste the new download link</string>
+    <string name="refresh_link_message">The old link expired. Paste a fresh link to the same file and the download continues from the bytes already saved.</string>
+    <string name="refresh">Refresh</string>
+    <string name="open_downloads_folder">Open Downloads folder</string>
+    <string name="filter_downloads">Filter downloads</string>
+    <string name="open_all_downloads">Open all downloads</string>
+    <string name="see_all_downloads">See all downloads</string>
+    <string name="open_file">Open file</string>
+    <string name="show_in_folder">Show in folder</string>
+    <string name="no_app_for_folder">No app can open the Downloads folder</string>
+    <string name="choose_where">Choose where to download</string>
+    <string name="site_wants_download">%1$s wants to download a file</string>
+    <string name="file_name">File name</string>
+    <string name="risky_file">This type of file can install or run code. Keep it only if you trust the site.</string>
+    <string name="extension_changed">The file extension changed, so it may not open with the same app.</string>
+    <string name="save_to">Save to</string>
+    <string name="save_folder">Save folder</string>
+    <string name="dont_show_again">Don\'t show again</string>
+    <string name="download">Download</string>
+    <string name="folder_unusable">That folder cannot be used for downloads</string>
+    <string name="downloads_paused">Downloads paused</string>
+    <string name="background_limit">Android\'s time limit for background transfers was reached. Open Downloads to resume.</string>
+    <string name="preparing_download">Preparing the download…</string>
+    <string name="download_unreadable">This download could not be read</string>
+    <string name="download_unsupported">This download type is not supported</string>
+    <string name="downloads_blocked">More downloads from that page were blocked</string>
+    <string name="file_exists_using">A file named %1$s is already there: using %2$s</string>
+    <string name="waiting_wifi_toast">Waiting for Wi-Fi (Settings &gt; Downloads &gt; Wi-Fi only)</string>
+    <string name="download_not_found">Download not found</string>
+    <string name="paste_full_link">Paste a full http(s) link</string>
+    <string name="link_different_file">That link serves a different file (size or version differs)</string>
+    <string name="link_unreachable">Could not reach that link</string>
+    <string name="folder_gone_saved">That folder is gone, so it was saved to Downloads</string>
+    <string name="saved_named">Saved %1$s</string>
+    <string name="no_app_for_file">No app can open this file</string>
+    <string name="file_gone">The file is gone</string>
+</resources>

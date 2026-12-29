@@ -57,13 +57,13 @@ class ChipsController(
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun block(head: String, lines: List<String>) {
             col.addView(k.text(head, 12f, k.faint, true).apply { setPadding(0, k.dp(8), 0, k.dp(4)) })
-            lines.forEach { col.addView(k.text("\u2022  $it", 13.5f, k.ink).apply { setLineSpacing(0f, 1.12f); setPadding(0, k.dp(2), 0, k.dp(2)) }) }
+            lines.forEach { col.addView(k.text("\u2022  ${context.said(it)}", 13.5f, k.ink).apply { setLineSpacing(0f, 1.12f); setPadding(0, k.dp(2), 0, k.dp(2)) }) }
         }
-        block("WHAT MACK DOES", GpcInfo.SENDS)
-        block("WHAT IT DOES NOT COVER", GpcInfo.LIMITS)
-        StyledDialog.choices(context, k, GpcInfo.TITLE, null, col, listOf(
-            StyledDialog.Btn(GpcInfo.SETTINGS_LINK, StyledDialog.Btn.Kind.PRIMARY) { route(GpcInfo.SETTINGS_ROUTE) },
-            StyledDialog.Btn("Close"),
+        block(context.getString(R.string.what_mack_does), GpcInfo.SENDS)
+        block(context.getString(R.string.what_not_covered), GpcInfo.LIMITS)
+        StyledDialog.choices(context, k, context.said(GpcInfo.TITLE), null, col, listOf(
+            StyledDialog.Btn(context.said(GpcInfo.SETTINGS_LINK), StyledDialog.Btn.Kind.PRIMARY) { route(GpcInfo.SETTINGS_ROUTE) },
+            StyledDialog.Btn(context.getString(R.string.close)),
         ))
     }
 
@@ -77,15 +77,15 @@ class ChipsController(
         val state = helper()
         val m = MackDexChip.modal(state, workModeActive())
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        m.status?.let { col.addView(k.text(it, 13f, if (state == HelperState.READY) k.accent else k.danger, true).apply { setPadding(0, 0, 0, k.dp(6)) }) }
-        m.headline?.let { col.addView(k.text(it, 14.5f, k.ink, true).apply { setLineSpacing(0f, 1.12f); setPadding(0, k.dp(2), 0, k.dp(8)) }) }
-        m.bullets.forEach { col.addView(k.text("\u2022  $it", 13.5f, k.mute).apply { setLineSpacing(0f, 1.12f); setPadding(0, k.dp(3), 0, k.dp(3)) }) }
+        m.status?.let { col.addView(k.text(context.said(it), 13f, if (state == HelperState.READY) k.accent else k.danger, true).apply { setPadding(0, 0, 0, k.dp(6)) }) }
+        m.headline?.let { col.addView(k.text(context.said(it), 14.5f, k.ink, true).apply { setLineSpacing(0f, 1.12f); setPadding(0, k.dp(2), 0, k.dp(8)) }) }
+        m.bullets.forEach { col.addView(k.text("\u2022  ${context.said(it)}", 13.5f, k.mute).apply { setLineSpacing(0f, 1.12f); setPadding(0, k.dp(3), 0, k.dp(3)) }) }
         val primary = when (m.primaryAction) {
-            MackDexModal.Action.OPEN_MACKDEX -> StyledDialog.Btn(m.primary, StyledDialog.Btn.Kind.PRIMARY) { launchMackDex() }
-            MackDexModal.Action.DOWNLOAD -> StyledDialog.Btn(m.primary, StyledDialog.Btn.Kind.PRIMARY) { openUrl(MackDexChip.DOWNLOAD_URL) }
-            MackDexModal.Action.CLOSE -> StyledDialog.Btn(m.primary, StyledDialog.Btn.Kind.PRIMARY)
+            MackDexModal.Action.OPEN_MACKDEX -> StyledDialog.Btn(context.said(m.primary), StyledDialog.Btn.Kind.PRIMARY) { launchMackDex() }
+            MackDexModal.Action.DOWNLOAD -> StyledDialog.Btn(context.said(m.primary), StyledDialog.Btn.Kind.PRIMARY) { openUrl(MackDexChip.DOWNLOAD_URL) }
+            MackDexModal.Action.CLOSE -> StyledDialog.Btn(context.said(m.primary), StyledDialog.Btn.Kind.PRIMARY)
         }
-        StyledDialog.choices(context, k, m.title, null, col, listOf(primary, StyledDialog.Btn(m.secondary)))
+        StyledDialog.choices(context, k, context.said(m.title), null, col, listOf(primary, StyledDialog.Btn(context.said(m.secondary))))
     }
 
     private fun launchMackDex() {

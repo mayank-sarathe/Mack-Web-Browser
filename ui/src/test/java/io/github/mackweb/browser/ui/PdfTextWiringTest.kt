@@ -18,8 +18,8 @@ class PdfTextWiringTest {
     }
 
     @Test fun oldAndroidIsToldWhyInsteadOfAnEmptyFindBar() {
-        assertTrue("(current as? PdfTab)?.textUnavailable?.let { toast(it); return }" in ui("FindBar"))
-        assertTrue("unavailable?.let { toast(it); return }" in ui("PdfTextLayer").substringAfter("fun longPress("))
+        assertTrue("(current as? PdfTab)?.textUnavailable?.let { toast(context.said(it)); return }" in ui("FindBar"))
+        assertTrue("unavailable?.let { toast(context.said(it)); return }" in ui("PdfTextLayer").substringAfter("fun longPress("))
         assertTrue("pdfTextUnavailable() != null -> null" in ui("PdfRenderService"))
     }
 

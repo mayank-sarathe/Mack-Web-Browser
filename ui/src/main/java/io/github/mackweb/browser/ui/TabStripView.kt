@@ -171,7 +171,7 @@ class TabStripView(
         for (it in items) {
             val t = it.tabId?.let { id -> model.byId(id) }
             val v = if (t == null) chips.groupHeader(it).also { h -> h.tag = HEADER_TAG; it.groupId?.let { gid -> headers[gid] = h } }
-                else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id); model.groups.get(it.groupId)?.let { g -> androidx.core.view.ViewCompat.setStateDescription(c, "In group ${g.name}") } }
+                else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id); model.groups.get(it.groupId)?.let { g -> androidx.core.view.ViewCompat.setStateDescription(c, context.getString(R.string.in_group, g.name)) } }
             strip.addView(v)
             entries += when {
                 t == null -> TabPanelList.Entry.Group(it.groupId ?: -1, it.count, it.groupId?.let(chips::isCollapsed) == true)
@@ -181,7 +181,7 @@ class TabStripView(
             made += v
         }
         shown = entries; views = made
-        strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, "New tab") { actions.open(null) }, LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.CENTER_VERTICAL })
+        strip.addView(toolButton(context, theme.kit, R.drawable.ic_add, context.getString(R.string.pill_new_tab)) { actions.open(null) }, LayoutParams(dp(48), dp(48)).apply { gravity = Gravity.CENTER_VERTICAL })
         // The tab in use is brought into view when it changed or a tab came or went; not on every refresh, so scrolling the strip by hand is never fought.
         val cur = model.current
         if (cur != null && (cur.id != lastCurrent || vis.size != lastCount)) {

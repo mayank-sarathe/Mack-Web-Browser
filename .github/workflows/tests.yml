@@ -1,5 +1,5 @@
-# Unit tests for every module that has them, the Rust tests of the filter engine, and a debug build and lint of the whole app.
-# Uses no secrets: it builds no release, and a debug build is signed with a throwaway key made on the runner.
+# Unit tests for every module that has them, the Rust tests of the filter engine, and a debug and release build and lint of
+# the whole app. Uses no secrets: both builds are signed with a throwaway key made on the runner, and neither APK is kept.
 name: Tests
 
 on:
@@ -43,7 +43,7 @@ jobs:
   app:
     name: App build and lint
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       NDK_VERSION: 27.2.12479018 # shields/build.gradle and tools/build-rust.sh
     steps:
@@ -66,3 +66,6 @@ jobs:
       - name: Filter engine libraries (not committed)
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" tools/build-rust.sh
       - run: ./gradlew --no-daemon assembleDebug lintDebug
+      # R8 and release lint can fail when debug does not. There is no release key here, so this APK is for checking only.
+      - name: Release build and lint
+        run: ./gradlew --no-daemon assembleRelease lintRelease -Pmack.allowDebugSignedRelease

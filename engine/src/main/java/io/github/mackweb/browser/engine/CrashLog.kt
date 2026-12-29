@@ -22,7 +22,12 @@ object CrashLog {
     private const val MAX_FRAMES = 40
     private const val MAX_CAUSES = 4
     private const val MAX_WORD = 200
+    private const val MAX_VERSION = 40
     private const val SEPARATOR = "\n\n"
+    /** What a page-process entry says after the versions. The app itself kept running. */
+    const val PAGE_CRASH = "a page's process crashed (Mack kept running)"
+    /** One dying process is reported by every tab that shared it: reports this close together are one crash. */
+    const val PAGE_CRASH_GAP_MS = 5_000L
     private const val ISSUE_PAGE = "https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new"
     const val MAX_ISSUE_URL = 7000
 
@@ -48,6 +53,19 @@ object CrashLog {
         }
         return out.toString().take(MAX_CHARS)
     }
+
+    /**
+     * A page's process crashed and the app went on. When, and which Mack and WebView, and nothing else: there is no parameter an
+     * address, a title or a profile could come in by. [webView] is the version name of Android System WebView, "" when unknown.
+     */
+    fun pageCrash(at: Long, version: String, webView: String) =
+        "${time(at)} | Mack ${word(version)} | WebView ${if (webView.isEmpty()) "unknown" else word(webView).take(MAX_VERSION)} | $PAGE_CRASH"
+
+    /** Whether a lost page process goes into the log: a real crash only, and never one of a private tab, of which no trace is kept. */
+    fun notesPageCrash(didCrash: Boolean, private: Boolean) = didCrash && !private
+
+    /** [now] and [last] (0: none yet) are times on one running clock. */
+    fun samePageCrash(last: Long, now: Long) = last != 0L && now - last in 0 until PAGE_CRASH_GAP_MS
 
     fun exit(kind: Exit, at: Long) = "${time(at)} | ${kind.text}"
 

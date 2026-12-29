@@ -77,7 +77,7 @@ object GpcInfo {
         "Sets navigator.globalPrivacyControl = true in pages (a document-start script).",
     )
     val LIMITS = listOf(
-        "Not sent for sub-resources: images, scripts and XHR/fetch requests.",
+        "Not sent for sub-resources (images, scripts, XHR/fetch), unless the every-request switch is on in Settings.",
         "Not sent on redirects the WebView follows on its own, on form POSTs, or on back/forward loads.",
         "Sites can still ignore it: GPC is a request, not enforcement.",
         "X-Requested-With: io.github.mackweb.browser is still sent. That is a known Android WebView limitation Mack cannot remove.",

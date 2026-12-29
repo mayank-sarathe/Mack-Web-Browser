@@ -80,7 +80,7 @@ internal object PrefKeys {
     const val MAX_TABS = io.github.mackweb.browser.engine.TabLimit.MAX_TABS
     const val VOICE_SEARCH = "voice_search"
     const val DATA_SAVER = "data_saver"
-    /** Hidden switch: Sec-GPC on every request, where the WebView supports it. */
+    /** Sec-GPC on every request, where the WebView supports it. Off by default. */
     const val GPC_ALL_REQUESTS = "gpc_all_requests"
     const val DL_THREADS = "dl_threads"
     const val DL_MAX_CONCURRENT = "dl_max_concurrent"

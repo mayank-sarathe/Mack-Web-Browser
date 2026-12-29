@@ -65,6 +65,9 @@ interface SettingsHost {
     var voiceSearch: Boolean
     /** Data Saver / Fast Browse: Save-Data header, lazy images, no autoplay. Default off. */
     var dataSaver: Boolean
+    /** "Global Privacy Control on every request", off by default. */
+    var gpcEverywhere: Boolean
+    val gpcEverywhereSupported: Boolean
     /** "Play in background", default off. */
     var backgroundPlay: Boolean
     /** "Auto-update filter lists" (on by default). */
@@ -91,6 +94,7 @@ interface SettingsHost {
     var sponsorBlock: Boolean
     var sponsorCategories: Set<String>
     var themeChoice: ThemeChoice
+    var language: AppLanguage
     var styleChoice: LayoutStyle
     var materialYou: Boolean
     var addressBar: io.github.mackweb.browser.engine.AddressBarPosition
@@ -538,6 +542,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             },
             Entry("see exactly what is sent usage counts") { kit.row(kit.icon("info", kit.mute), context.said(UsageDetails.SEE), context.getString(R.string.usage_details_note), chevron()) { host.showUsageCounts() } },
             Entry("global privacy control gpc") { kit.row(kit.icon("check", kit.accent), context.getString(R.string.gpc), context.getString(R.string.gpc_note)) },
+            Entry("global privacy control gpc every request sec-gpc images scripts") {
+                if (!host.gpcEverywhereSupported) kit.row(kit.icon("shield", kit.mute), context.getString(R.string.gpc_everywhere), context.getString(R.string.gpc_everywhere_missing))
+                else kit.toggleRow(context.getString(R.string.gpc_everywhere), context.getString(R.string.gpc_everywhere_note), host.gpcEverywhere, { host.gpcEverywhere = it }, kit.icon("shield", kit.accent))
+                    .apply { ((getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView)?.maxLines = 4 } // the line says when it takes effect
+            },
             Entry("https upgrade secure") { kit.row(kit.icon("check", kit.accent), context.getString(R.string.upgrade_https), context.getString(R.string.upgrade_https_note)) },
             Entry("translate translation language models bergamot mozilla") { kit.row(kit.icon("translate", kit.mute), context.getString(R.string.translate_pages), context.getString(R.string.translate_pages_note), chevron()) { host.openTranslateSettings() } },
             Entry("tracking parameters clean links utm") { kit.row(kit.icon("check", kit.accent), context.getString(R.string.clean_links), context.getString(R.string.clean_links_note)) },
@@ -552,6 +561,11 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
             Entry("theme light dark system night mode appearance") {
                 block(context.getString(R.string.theme), kit.segmented(ThemeChoice.entries.map { it.words(context) }, host.themeChoice.ordinal) { host.themeChoice = ThemeChoice.entries[it] }).also { b ->
                     b.addView(kit.text(context.getString(R.string.theme_note), 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                }
+            },
+            Entry("language english hindi locale translation of mack") {
+                block(context.getString(R.string.language), kit.segmented(AppLanguage.entries.map { context.getString(it.label) }, host.language.ordinal) { host.language = AppLanguage.entries[it] }).also { b ->
+                    b.addView(kit.text(context.getString(R.string.language_note), 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
             Entry("layout style macos windows chromeos bar_dock centered classic shelf theme") {

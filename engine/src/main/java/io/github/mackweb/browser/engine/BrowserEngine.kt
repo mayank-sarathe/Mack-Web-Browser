@@ -88,6 +88,9 @@ interface BrowserEngine {
     var gpcOnAllRequests: Boolean
         get() = false
         set(_) {}
+    /** False on a WebView that cannot add headers: [gpcOnAllRequests] then changes nothing. */
+    val canAddGpcToAllRequests: Boolean
+        get() = false
 
     /** A viewer for a page saved with [EngineTab.saveArchive], or null when this engine has none. Links tapped in it go to [onLink]. */
     fun createArchiveViewer(onLink: (String) -> Unit): ArchiveViewer? = null
@@ -176,6 +179,12 @@ interface TabListener {
      * to sleep (address and title kept, and the steps of [EngineTab.keepStateForReclaim]) once this returns, and the browser wakes it. False: it is reported as [LoadError.CRASHED].
      */
     fun onRendererReclaimed(tab: EngineTab): Boolean = false
+
+    /**
+     * A page's process crashed (not memory taken back), for the crash log. [webViewVersion] is all that is said: which tab or page it
+     * was is not passed on, and a private tab does not report at all ([CrashLog.notesPageCrash]). One crash can be told once per tab that shared the process.
+     */
+    fun onPageCrashed(webViewVersion: String) {}
 
     /** A page asked for a new window (user gesture only). Return the tab that should host it, or null to refuse. */
     fun onCreateTab(opener: EngineTab): EngineTab?
@@ -395,6 +404,9 @@ interface RequestFilter {
      * when Shields are off for the site, the site is a sign-in / payment / meeting host, or no list rule applies. Never null.
      */
     fun scriptletsFor(url: String): String = ""
+
+    /** [scriptletsFor] for the main thread: null, instead of waiting, while the filter lists are still loading. */
+    fun scriptletsNow(url: String): String? = scriptletsFor(url)
 
     /** The fingerprinting protection to run at document start in every page of a normal or private tab ([Fingerprint]), or "" for none. */
     fun fingerprintScript(isPrivate: Boolean): String = ""

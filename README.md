@@ -173,7 +173,7 @@ When Mack is launched from MackDex it follows MackDex's desktop style: macOS, Wi
 - **Cookie-banner hiding** with the EasyList Cookie List and uBlock cookie notices. It hides banners, and presses their own buttons to refuse them where DuckDuckGo's autoconsent rules or uBlock's cookie list know the banner. Mack does not check each of those rules; it leaves alone buttons that read as a plain "accept" in a few common languages. Off in Standard, on in Strict and Maximum, with a switch for all sites (Settings) and one per site (Shields popup). What you flip for a site in a private tab, this switch or the Shields mode, is kept in memory only. The two lists are downloaded, not bundled, so nothing is hidden until they have arrived on Wi-Fi or through **Check for filter updates now**.
 - A Shields badge and popup on every page shows what was blocked, with an **Advanced options** section.
 - A **Shields history** page (`mack://shields`) with today, 7-day and all-time counts, estimated data and time saved, and your top blocked sites.
-- Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads.
+- Sends a **Global Privacy Control** signal (`Sec-GPC: 1`) on page loads. A switch in Settings → Privacy & Shields (off by default) adds it to every request where the WebView supports that.
 - **Fingerprinting protection, partial and off by default.** Adds small noise to what sites read back from canvas and audio and rounds down two device values, differently for each site and each run. A switch for all sites (Settings) and one per site (Shields popup; memory only in private tabs). Never on sign-in, payment and meeting sites.
 - **HTTPS first.** When a site cannot be opened over HTTPS, including one typed as a bare host name, a warning page offers **Go back**, **Continue once** (that host, in that tab) or **Always allow HTTP** on it (saved per profile; not offered in private tabs).
 - Optional **SponsorBlock** for YouTube (off by default).
@@ -228,7 +228,7 @@ Both pages share one To-Do list, have a button for Google apps, and have a searc
 
 - Tab groups you can switch between ('All tabs' or one group, remembered per profile), with named colour chips in the tab strip that fold their tabs (drag a chip to move the whole group); a closed group waits on the bookmarks bar until you reopen it. Also pinned tabs, **tabs on top or in a side panel** (left or right; expanded, compact or auto-hide), **split view** (`Ctrl+\`), private tabs and a tab switcher with thumbnails.
 - **Locked private tabs.** A passcode, with fingerprint or face if you like. Leaving Mack hides them; you choose whether they stay signed in, sign out or are deleted when Mack closes. They are set up and managed inside the Private tabs view. A call or screen share keeps running while locked; **End call** and **Stop sharing** on the lock screen and the notification end it without the passcode. Swiping Mack away from Recents ends a screen share.
-- **Accessibility and languages.** English and Hindi (follows your phone, or choose a language for Mack in Android's app settings on Android 13 and newer). Screen reader names and states, 48 dp touch targets, readable contrast and right-to-left layout. Changing the font size or language keeps your tabs and typed text.
+- **Accessibility and languages.** English and Hindi (follows your phone, or choose one for Mack under Settings, Appearance & Layout; on Android 13 and newer also in Android's app settings). Screen reader names and states, 48 dp touch targets, readable contrast and right-to-left layout. Changing the font size or language keeps your tabs and typed text.
 - **Separate profiles** with their own cookies and sessions.
 - Optional **Google sign-in** and **Drive bookmark sync** (you build it with your own OAuth client, see [Build from source](#build-from-source)).
 - **Tabs on your other devices** (off until set up in Settings → Profiles; needs the Google sign-in above): see the other devices' open tabs under **Devices** in the sidebar, **Send to your devices** from a page's menu, and optionally their history. Files are encrypted with a passphrase before they go to your own Drive; a forgotten passphrase cannot be recovered, and a sent tab arrives when the other device next opens Mack (it waits 7 days). Private and guest tabs are never included.
@@ -352,7 +352,7 @@ You need a device with **Android 11 (API 30) or newer** and a recent **Android S
 2. Open it from your browser's download list. If your browser warns that the file might be harmful, choose **Download anyway**. If Android asks, allow installs from that browser.
 3. Open **Mack**. Pick a Start Page under **Settings, Appearance & Layout** if you want to change it.
 
-Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.22 is `20,951,175` bytes with SHA-256 `c53aa7f88a5b2820afb2027ea8c745241dd8613704e87c47ee4d058729ece492`.
+Each release page shows the APK's size and SHA-256 so you can check the file. For example, v2.0.23 is `20,955,199` bytes with SHA-256 `7ec54d452e799c0be09ef1913ec9867181afd499b9b5b5fd5bf9a088256c3f46`.
 
 **Updating.** Versions 2.0.0 and newer share the package id `io.github.mackweb.browser` and the same signing key, so a new APK installs over the old one and keeps your tabs, bookmarks and settings. Releases after 2.0.11 tell you once when a newer one is out ([how](PRIVACY.md#new-version-check-on-by-default)); installing it is still up to you. Version 1.x used a different package id (`io.github.mackdex.browser`) and installs next to Mack 2.x as a separate app. Export your bookmarks from 1.x before you remove it.
 
@@ -434,7 +434,7 @@ tools/build-rust.sh
 - The uBlock and adblock-rust revisions and the hashes of the bundled filter files are recorded in `shields/filter-sources.json`; after changing one of them run `tools/record-filter-sources.py`.
 - Copy `keystore.properties.example` to `keystore.properties` and fill in your own signing key to build a release. Without it the release build fails; pass `-Pmack.allowDebugSignedRelease` to build one signed with the debug key.
 - Copy `oauth.properties.example` to `oauth.properties` and add the ID of a Web application OAuth client from a Google Cloud project that also has an Android OAuth client for `io.github.mackweb.browser` and your signing key if you want Google sign-in and Drive bookmark sync. Without it the browser builds and runs, and sign-in is unavailable.
-- The 2.0.22 release has **2,078** Debug tests, **2,078** Release tests and **14** Rust tests, all passing.
+- The 2.0.23 release has **2,114** Debug tests, **2,114** Release tests and **14** Rust tests, all passing.
 
 **Project layout**
 

@@ -41,19 +41,37 @@ class FrameAudioTest {
         assertTrue("f99" in beats.frames())
     }
 
-    @Test fun theScriptStaysOutOfTheTopPageAndUsesNoTimer() {
-        val js = FrameAudio.script("__port")
-        assertTrue(js.contains("window['__port'];if(!p||window.top===window)return;"))
-        assertFalse(js.contains("setInterval"))
-        assertFalse(js.contains("setTimeout"))
+    @Test fun inTheTopPageTheScriptOnlyLeavesTheWebAudioTrackerUnderItsName() {
+        val js = FrameAudio.script("_port", "_name")
+        assertTrue(js.contains("var top=window.top===window;if(!p&&!top)return;"))
+        assertTrue(js.contains("if(top){try{Object.defineProperty(window,'_name',{value:{wa:W},writable:true,configurable:true})}catch(e){}return}"))
+        assertFalse("not listed among the page's own globals", js.contains("enumerable:true"))
         assertEquals(js.count { it == '{' }, js.count { it == '}' })
         assertEquals(js.count { it == '(' }, js.count { it == ')' })
     }
 
-    @Test fun theNameASiteCanSeeIsTheSameForEveryTab() {
-        val js = FrameAudio.script()
-        assertEquals(js, FrameAudio.script())
-        assertTrue(js.contains("window['${FrameAudio.PORT}']"))
-        assertFalse("nothing made up per tab or install", Regex("[0-9a-f]{16,}").containsMatchIn(js + FrameAudio.PORT + PageScripts.BRIDGE))
+    @Test fun theOnlyTimerRunsWhileWebAudioIsRunning() {
+        val js = FrameAudio.script("_port", "_name").replace(WebAudioScript.TRACKER, "")
+        assertEquals(1, Regex("setInterval").findAll(js).count())
+        assertTrue(js.contains("W.cb=function(){if(W.live()>0){if(!T)T=setInterval(beat,1000)}else if(T){clearInterval(T);T=0}beat()};"))
+        assertFalse(js.contains("setTimeout"))
+        assertFalse("the tracker itself has none", WebAudioScript.TRACKER.contains("setInterval") || WebAudioScript.TRACKER.contains("setTimeout"))
+    }
+
+    @Test fun webAudioIsHeardPausedAndResumedWithTheMedia() {
+        val js = FrameAudio.script("_port", "_name")
+        assertTrue(js.contains("if(!a&&W.n()>0)a=true;"))
+        assertTrue(js.contains("on.forEach(function(m){m.pause()});W.pause()}"))
+        assertTrue(js.contains("held=[];W.play()}"))
+    }
+
+    @Test fun noPageCanTellMackByTheNamesOrKnowTheTabAgainByThePort() {
+        val names = List(50) { FrameAudio.newName() }
+        assertEquals("made up each time", 50, names.toSet().size)
+        for (n in names) assertTrue(n, Regex("_[0-9a-f]{32}").matches(n))
+        val js = FrameAudio.script("_port", "_name")
+        // Taken away before the page's own scripts run: a frame cannot read the port's name and meet the same tab again on another site.
+        assertTrue(js.startsWith("(function(){try{var p=window['_port'];try{delete window['_port']}catch(e){}"))
+        for (fixed in listOf("__mdx", "mdxfa", "Mack", "mack")) assertFalse(fixed, js.contains(fixed))
     }
 }

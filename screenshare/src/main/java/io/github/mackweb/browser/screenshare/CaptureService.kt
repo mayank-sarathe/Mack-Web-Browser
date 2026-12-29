@@ -41,6 +41,9 @@ class CaptureService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) { stopSelf() }
 
+    /** The language chosen in Mack's Settings, which before Android 13 reaches only activities. */
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(androidx.core.content.ContextCompat.getContextForLanguage(base))
+
     private fun notification(): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.calls_channel), NotificationManager.IMPORTANCE_LOW))
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }

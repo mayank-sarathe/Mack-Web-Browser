@@ -38,6 +38,8 @@ class MediaPlaybackService : Service() {
 
     override fun onBind(i: Intent?): IBinder? = null
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inAppLanguage())
+
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)

@@ -5,8 +5,10 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
@@ -33,6 +35,7 @@ import io.github.mackweb.browser.engine.SearchEngine
 import io.github.mackweb.browser.engine.SearchEngines
 import io.github.mackweb.browser.engine.UrlPolicy
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /** Search-engine query suggestions. Off until the user turns them on in Settings, because every keystroke leaves the device. */
 class SearchSuggestionSource(private val search: SearchBook) : SuggestionSource {
@@ -99,6 +102,20 @@ class OmniboxController(
             }
             return super.onKeyPreIme(keyCode, event)
         }
+
+        /**
+         * The phone bar at rest never cuts a letter: what does not fit is shortened with an ellipsis, which an editable field cannot
+         * do by itself. A long site loses its middle, so the end that says whose it is stays. The text itself is not changed.
+         */
+        override fun onDraw(canvas: Canvas) {
+            val typed = !text.isNullOrEmpty()
+            val whole: CharSequence = if (typed) text else hint ?: ""
+            val room = (width - compoundPaddingLeft - compoundPaddingRight).toFloat()
+            if (!compactUnfocused || hasFocus() || room <= 0 || paint.measureText(whole, 0, whole.length) <= room) return super.onDraw(canvas)
+            val cut = TextUtils.ellipsize(whole, paint, room, if (typed) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END)
+            paint.color = if (typed) currentTextColor else currentHintTextColor
+            canvas.drawText(cut, 0, cut.length, (scrollX + compoundPaddingLeft).toFloat(), baseline.toFloat(), paint)
+        }
     }.apply {
         setSingleLine(); background = null; hint = context.getString(R.string.enter_address); textSize = 15f
         inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
@@ -110,6 +127,8 @@ class OmniboxController(
             if (action == EditorInfo.IME_ACTION_GO || event?.keyCode == KeyEvent.KEYCODE_ENTER) { if (!activateSelected() && !panel.activate()) submit(); true } else false
         }
     }
+    /** The field's own side padding, which the phone bar gives up to the address. */
+    private val fieldPadDp = (omnibox.paddingLeft / context.resources.displayMetrics.density).roundToInt()
     /** Phone split layout: the engine logo leads the pill while searching (tap to switch engines) and the hint names the engine. */
     var engineLeading = false
         set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48); marginEnd = 0 }; security.translationZ = 0f; security.setPadding(dp(14), 0, dp(14), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
@@ -263,11 +282,6 @@ class OmniboxController(
     /** Minimum width the address text needs: the budget never squeezes the field below this. */
     /** Width of the buttons inside the phone pill: Shields plus Reload, or Shields alone while idle Reload is hidden. */
     var pillButtonsDp = 96
-    /** The phone pill is too narrow for the mic and a site name together: the mic then waits until the bar is tapped. */
-    var micYields = false
-        set(v) { if (field != v) { field = v; showEntryButtons() } }
-    /** Whether the unfocused phone pill has room for the mic beside a site name. [roomPx] is the pill less the buttons docked in it. */
-    fun micFits(roomPx: Int) = ToolbarBudget.micFits(roomPx - dp(LEAD_DP + MIC_DP), omnibox.paint.measureText("github.com"))
     fun minWidthPx(): Int {
         // The phone pill shows the bare domain and carries Reload and Shields inside it; the desktop bar shows the path and keeps them outside.
         val sample = if (compactUnfocused) "github.com" else "https://www.example.com/path"
@@ -310,8 +324,7 @@ class OmniboxController(
     private fun showEntryButtons() {
         // "Empty" means untyped: the page's own address, selected when the bar is tapped, does not count.
         val empty = !userEditing || omnibox.text.isNullOrEmpty()
-        val crowded = micYields && !omniFocused && !omnibox.text.isNullOrEmpty()
-        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, empty, host.currentTab?.isPrivate != false) && !crowded
+        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, empty, host.currentTab?.isPrivate != false)
         scanButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.scanOffered(omniFocused, empty, host.canScan)
     }
 
@@ -347,13 +360,15 @@ class OmniboxController(
         engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = context.getString(R.string.engine_tap_change, d.name)
         engineButton.isVisible = false
         val kind = io.github.mackweb.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
-        // Both are 48 dp wide. On the phone the logo's extra width is the space before the pill, and the lock's lies over the first
-        // 16 dp of the address (drawn above it, so the touch goes to the lock): neither icon nor the address moves.
+        // Both are 48 dp wide. On the phone the logo's extra width is the space before the pill, and the lock reaches only
+        // [LOCK_OVERLAP_DP] over the address (drawn above it): less than a letter, so a tap on the address still edits it.
         val compact = compactUnfocused
         engineLead.setPaddingRelative(dp(if (compact) 8 + PILL_START_DP else 14), dp(14), dp(if (compact) 8 else 14), dp(14))
-        security.setPaddingRelative(dp(if (compact) 7 else 15), 0, dp(if (compact) 7 + LOCK_OVERLAP_DP else 15), 0)
+        security.setPaddingRelative(dp(if (compact) 9 else 15), 0, dp(if (compact) 21 else 15), 0)
         security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48); marginEnd = dp(if (compact) -LOCK_OVERLAP_DP else 0) }
         security.translationZ = if (compact) 1f else 0f
+        val pad = dp(if (compact) 0 else fieldPadDp)
+        omnibox.setPadding(pad, omnibox.paddingTop, pad, omnibox.paddingBottom)
         if (tab.url == UrlPolicy.BLANK && tab.isPrivate) { showPrivateMark(); return }
         if (searching || kind == io.github.mackweb.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
         security.isVisible = true
@@ -589,10 +604,7 @@ class OmniboxController(
     companion object {
         /** Phone chrome: how far in from the start of [omniWrap] the pill is drawn. The bar gives up as much side space. */
         const val PILL_START_DP = 12
-        private const val LOCK_OVERLAP_DP = 16
-        /** The logo and the lock as they look, before the address, and the mic. */
-        private const val LEAD_DP = 36 + 32
-        private const val MIC_DP = 48
+        private const val LOCK_OVERLAP_DP = 6
         private const val MAX_SUGGESTIONS = 8
         private const val ADDRESS_IME_OPTIONS = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
     }

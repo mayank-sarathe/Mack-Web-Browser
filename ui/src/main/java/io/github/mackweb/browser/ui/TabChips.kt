@@ -100,7 +100,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     private fun refreshStrip() = actions.refreshStrip()
     private fun hostOf(url: String) = ShieldsRequestFilter.hostOf(url)
 
-    fun iconColor(host: String): Int = intArrayOf(0xFF2F6BFF.toInt(), 0xFF8B5CF6.toInt(), 0xFFE0561F.toInt(), 0xFF0E9AA7.toInt(), 0xFFC2417A.toInt(), 0xFF5B8A1D.toInt())[(host.hashCode() and 0x7fffffff) % 6]
+    fun iconColor(host: String): Int = siteColor(host)
 
     /** Set by the composition root: true while this private tab is locked ([PrivateTabLock]). Its title, address, icon and picture are then not shown anywhere. */
     var hidden: (EngineTab) -> Boolean = { false }

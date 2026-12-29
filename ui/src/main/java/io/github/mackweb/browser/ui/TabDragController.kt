@@ -262,7 +262,7 @@ class TabDragController(
         val anchor = box?.let { b ->
             when (val e = entries[b.index]) {
                 is TabPanelList.Entry.Tab -> e.tabId
-                is TabPanelList.Entry.Group -> model.tabs.firstOrNull { model.groups.groupOf(it.id) == e.groupId }?.id
+                is TabPanelList.Entry.Group -> model.tabs.firstOrNull { it.id !in model.pinned && model.groups.groupOf(it.id) == e.groupId }?.id
                 is TabPanelList.Entry.Pinned -> null
             }
         }

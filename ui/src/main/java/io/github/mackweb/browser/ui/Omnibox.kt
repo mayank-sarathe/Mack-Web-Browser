@@ -524,7 +524,7 @@ class OmniboxController(
         if (tab == null || quiet || !AddressPanel.shown(omniFocused, userEditing, omnibox.text.isNullOrEmpty(), chipEngine != null)) { panel.hide(); return }
         val clip = clipDescription()
         val content = AddressPanel.content(tab.url, tab.title, tab.isPrivate, clipOffer(clip), host::bookmarkedPages, host::visitedPages, clip?.timestamp ?: 0L)
-        panel.show(content, omniWrap, tab.favicon, typingPrivately(tab))
+        panel.show(content, omniWrap, tab.favicon, typingPrivately(tab), startInset = if (pill) dp(PILL_START_DP) else 0)
     }
 
     /** What kind of thing is on the clipboard. Asking this reads nothing from it, so Android shows no paste notice. */

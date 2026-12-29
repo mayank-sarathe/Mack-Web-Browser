@@ -87,6 +87,8 @@ object TabGroupMoves {
      */
     fun moveNextTo(ids: List<Int>, pinned: Set<Int>, groupOf: (Int) -> Int?, group: Int, anchor: Int, after: Boolean): List<Int>? {
         val pins = ids.filter { it in pinned }
+        // The strip draws a group where its first member is, so one with a pinned tab cannot be seen to move.
+        if (pins.any { groupOf(it) == group }) return null
         val shown = TabGroupLogic.order(ids.filter { it !in pinned }, groupOf)
         val moving = shown.filter { groupOf(it) == group }
         val others = shown.filter { groupOf(it) != group }

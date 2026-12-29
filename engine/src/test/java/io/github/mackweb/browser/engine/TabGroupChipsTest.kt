@@ -95,4 +95,10 @@ class TabGroupChipsTest {
     @Test fun membersScatteredInTheListMoveTogether() {
         assertEquals(listOf(4, 2, 3, 1), TabGroupMoves.move(listOf(2, 4, 3, 1), emptySet(), groupOf, 7, 1))
     }
+
+    @Test fun aGroupWithAPinnedTabIsNotMoved() {
+        val ids = listOf(1, 2, 3)
+        val group: (Int) -> Int? = { if (it == 3) null else 7 }
+        assertNull(TabGroupMoves.moveNextTo(ids, setOf(1), group, 7, 3, true))
+    }
 }

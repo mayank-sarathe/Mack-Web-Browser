@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forget_site">Forget this site</string>
+    <string name="forget_confirm">Forget</string>
+    <string name="forget_unsupported">Update Android System WebView to forget a single site.</string>
+    <string name="forget_failed">This site could not be forgotten. Use Clear browsing data.</string>
+    <string name="forget_title">Forget %1$s?</string>
+    <string name="forget_message">Cookies, site data and cache for %1$s and all its subdomains are deleted in this profile, with its history, saved site choices and open tabs. You will be signed out there, except that a name and password typed into its sign-in box may be remembered until Mack closes. Bookmarks and downloads stay. This cannot be undone.</string>
+    <string name="forgot_site">Forgot %1$s</string>
+    <string name="secure_connection">Secure connection (HTTPS)</string>
+    <string name="connection_not_secure">Your connection to this site is not secure</string>
+    <string name="not_secure">Not secure</string>
+    <string name="insecure_note">What you send or read here can be seen or changed on the network. Do not enter passwords or card details.</string>
+    <string name="private_choices_forgotten">Private tab: choices here are forgotten when it closes.</string>
+    <string name="default_on">Default (on)</string>
+    <string name="default_off">Default (off)</string>
+    <string name="on_word">On</string>
+    <string name="off_word">Off</string>
+    <string name="microphone">Microphone</string>
+    <string name="popups_row">Popups</string>
+    <string name="shields_word">Shields</string>
+    <string name="shields_websites_only">Shields apply to websites</string>
+    <string name="site_settings_websites_only">Site settings apply to websites</string>
+    <string name="try_https">Try HTTPS</string>
+    <string name="continue_http">Continue on HTTP</string>
+    <string name="done_word">Done</string>
+</resources>

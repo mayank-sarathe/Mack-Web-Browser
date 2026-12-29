@@ -33,8 +33,8 @@ class HttpAuthPrompt(private val context: Context, private val kit: () -> Kit) {
         }
         val a = Ask(tab, challenge).also { it.waiting += answer; open = it }
         val k = kit()
-        val name = StyledDialog.field(context, k, "Name").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; setAutofillHints(View.AUTOFILL_HINT_USERNAME); imeOptions = EditorInfo.IME_ACTION_NEXT }
-        val password = StyledDialog.field(context, k, "Password").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; setAutofillHints(View.AUTOFILL_HINT_PASSWORD); imeOptions = EditorInfo.IME_ACTION_DONE }
+        val name = StyledDialog.field(context, k, context.getString(R.string.name)).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS; setAutofillHints(View.AUTOFILL_HINT_USERNAME); imeOptions = EditorInfo.IME_ACTION_NEXT }
+        val password = StyledDialog.field(context, k, context.getString(R.string.password_word)).apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; setAutofillHints(View.AUTOFILL_HINT_PASSWORD); imeOptions = EditorInfo.IME_ACTION_DONE }
         if (tab.isPrivate) listOf<EditText>(name, password).forEach { it.imeOptions = it.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING }
         val fields = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -42,7 +42,7 @@ class HttpAuthPrompt(private val context: Context, private val kit: () -> Kit) {
             addView(password, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = k.dp(8) })
         }
         var signIn: View? = null
-        a.dialog = StyledDialog.show(context, k, challenge.host, HttpAuthPolicy.message(challenge), content = fields, positive = "Sign in",
+        a.dialog = StyledDialog.show(context, k, challenge.host, context.authMessage(HttpAuthPolicy.message(challenge)), content = fields, positive = context.getString(R.string.sign_in_word),
             guardMs = 500, onDecline = { finish(a, null) }, positiveView = { signIn = it }) {
             finish(a, if (mayStillAsk()) HttpAuthPolicy.Login(name.text.toString(), password.text.toString()) else null)
         }.apply {

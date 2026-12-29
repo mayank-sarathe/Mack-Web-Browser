@@ -194,7 +194,7 @@ class WebViewEngine(
         val rules = if (isPrivate) filter.forPrivate() else filter
         val client = object : android.webkit.ServiceWorkerClient() {
             override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
-                ProxyApplier.refusal(request)?.let { return it }
+                ProxyApplier.refusal(request, context)?.let { return it }
                 val url = request.url.toString()
                 val source = ServiceWorkerRules.source(request.requestHeaders.orEmpty()) ?: return null
                 return if (rules.shouldBlock(NO_TAB, url, source, false)) blockedResponse(rules, NO_TAB, request) else null

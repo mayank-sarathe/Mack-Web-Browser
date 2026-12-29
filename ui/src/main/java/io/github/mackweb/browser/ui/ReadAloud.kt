@@ -44,7 +44,7 @@ class ReadAloud(private val context: Context, private val ui: Handler, private v
     fun start(blocks: List<String>, pageLanguage: String, speed: Float) {
         stop()
         pieces = ReaderText.pieces(blocks)
-        if (pieces.isEmpty()) { toast("Nothing to read on this page"); return }
+        if (pieces.isEmpty()) { toast(context.getString(R.string.nothing_to_read)); return }
         rate = speed; index = 0; state = State.STARTING
         val mine = ++generation
         // Posted: with no engine installed the answer can arrive before the constructor has returned.
@@ -54,7 +54,7 @@ class ReadAloud(private val context: Context, private val ui: Handler, private v
 
     private fun ready(status: Int, pageLanguage: String) {
         val engine = tts ?: return
-        if (status != TextToSpeech.SUCCESS) return fail("No text-to-speech engine on this device")
+        if (status != TextToSpeech.SUCCESS) return fail(context.getString(R.string.no_tts))
         val voices = try { engine.voices?.filterNotNull().orEmpty() } catch (_: Exception) { emptyList() }
         val device = context.resources.configuration.locales[0].toLanguageTag()
         val preferred = try { engine.defaultVoice?.name } catch (_: Exception) { null }
@@ -64,13 +64,13 @@ class ReadAloud(private val context: Context, private val ui: Handler, private v
         )
         val voice = voices.firstOrNull { it.name == chosen?.name }
         if (voice == null || engine.setVoice(voice) != TextToSpeech.SUCCESS) {
-            return fail("No offline voice for ${ReaderText.languageName(pageLanguage, device)}. Add one in Android's text-to-speech settings.")
+            return fail(context.getString(R.string.no_offline_voice, languageName(pageLanguage, device)))
         }
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) { ui.post { finished(utteranceId) } }
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { ui.post { if (utteranceId == currentId()) fail("Reading stopped: the voice failed") } }
+            override fun onError(utteranceId: String?) { ui.post { if (utteranceId == currentId()) fail(context.getString(R.string.voice_failed)) } }
         })
         play()
     }
@@ -94,7 +94,7 @@ class ReadAloud(private val context: Context, private val ui: Handler, private v
     private fun speak() {
         val engine = tts ?: return
         engine.setSpeechRate(rate)
-        if (engine.speak(pieces[index], TextToSpeech.QUEUE_FLUSH, null, currentId()) != TextToSpeech.SUCCESS) fail("Reading stopped: the voice failed")
+        if (engine.speak(pieces[index], TextToSpeech.QUEUE_FLUSH, null, currentId()) != TextToSpeech.SUCCESS) fail(context.getString(R.string.voice_failed))
     }
 
     fun pause() {
@@ -123,6 +123,13 @@ class ReadAloud(private val context: Context, private val ui: Handler, private v
         audio.abandonAudioFocusRequest(focus)
         if (listening) { context.unregisterReceiver(noisy); listening = false }
         onChange()
+    }
+
+    /** [ReaderText.languageName] in the language of the interface. */
+    private fun languageName(pageTag: String, deviceTag: String): String {
+        fun locale(tag: String) = java.util.Locale.forLanguageTag(tag.trim().replace('_', '-'))
+        val of = locale(pageTag).takeIf { it.language.isNotEmpty() } ?: locale(deviceTag)
+        return of.getDisplayLanguage(context.resources.configuration.locales[0]).ifEmpty { context.getString(R.string.this_language) }
     }
 
     private fun fail(message: String) { stop(); toast(message) }

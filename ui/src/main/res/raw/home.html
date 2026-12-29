@@ -1004,9 +1004,15 @@
   </form>
 </aside>
 <!-- To-Do deadlines: the file the Material You page also loads, written in by HomePage.kt -->
+<!-- The page's own words in the app's language: data from the app (never run), then the script that puts them in as text. -->
+<script type="application/json" id="mw">{{words}}</script>
+<script>{{wordsjs}}</script>
 <script>{{tododue}}</script>
 <script>
   var b = window.mackdexHome, R = document.documentElement;
+  _apply(document.body); document.title=_t(document.title);   // what is written above, before anything of the user's is drawn
+  document.querySelectorAll('#meet a.mt').forEach(function(a){ a.setAttribute('aria-label',_f('Open %1$s in Mack: screen sharing with no app',a.lastElementChild.textContent)) });
+  var LOC=window.mackWords.lang()==='en'?[]:window.mackWords.lang();   // dates and times are said in the language of the words
   var LOGO='{{logo}}';   // the real Mack logo (transparent background), put in by HomePage.kt as a data URL; the page never draws or letters an "M"
   function $(id){return document.getElementById(id)}
   function send(m){ if(b) b.postMessage(m) }
@@ -1035,7 +1041,7 @@
 
   /* ---------- built-in wallpapers: drawn here as SVG (no network, no image files, no blur filters, so they paint cheaply in System WebView) ---------- */
   var WALLS={
-   dusk:{name:'Dusk Ridge',svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
+   dusk:{name:_t('Dusk Ridge'),svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
     '<linearGradient id="'+p+'a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1230"/><stop offset=".36" stop-color="#231b4c"/><stop offset=".6" stop-color="#52295f"/><stop offset=".78" stop-color="#a8466a"/><stop offset=".9" stop-color="#ee8468"/></linearGradient>'+
     '<radialGradient id="'+p+'b" cx=".81" cy=".75" r=".42"><stop offset="0" stop-color="#ffb37a" stop-opacity=".8"/><stop offset=".5" stop-color="#ff7a6b" stop-opacity=".25"/><stop offset="1" stop-color="#ff7a6b" stop-opacity="0"/></radialGradient>'+
     '<linearGradient id="'+p+'c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6ea0ff"/><stop offset=".55" stop-color="#b197fc"/><stop offset="1" stop-color="#ff7a6b"/></linearGradient></defs>'+
@@ -1048,7 +1054,7 @@
     '<path d="M0 824 L180 744 L330 802 L520 714 L690 792 L880 734 L1060 812 L1250 738 L1420 802 L1600 752 V1100 H0Z" fill="#412858"/>'+
     '<path d="M0 892 L220 802 L400 872 L620 784 L820 872 L1040 802 L1240 882 L1440 812 L1600 862 V1100 H0Z" fill="#2a1c44"/>'+
     '<path d="M0 952 L260 882 L480 942 L760 872 L1000 946 L1280 882 L1600 942 V1100 H0Z" fill="#161027"/></g></svg>'}},
-   ribbon:{name:'Ribbon',svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
+   ribbon:{name:_t('Ribbon'),svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
     '<linearGradient id="'+p+'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0c1434"/><stop offset=".55" stop-color="#211541"/><stop offset="1" stop-color="#3a1945"/></linearGradient>'+
     '<linearGradient id="'+p+'b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f6bff"/><stop offset=".5" stop-color="#9f86f5"/><stop offset="1" stop-color="#ff7a6b"/></linearGradient>'+
     '<linearGradient id="'+p+'c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6ec3ff"/><stop offset="1" stop-color="#8a6cf0"/></linearGradient></defs>'+
@@ -1061,11 +1067,11 @@
     '<path d="M-120 906 C 260 656 520 1056 880 846 S 1370 516 1760 686" fill="none" stroke="#0c1434" stroke-width="22" opacity=".22"/>'+
     '<path d="M-100 170 C 200 40 420 260 720 130 S 1240 -60 1700 120" fill="none" stroke="url(#'+p+'c)" stroke-width="58" opacity=".34"/>'+
     '<path d="M-100 150 C 200 20 420 240 720 110 S 1240 -80 1700 100" fill="none" stroke="#fff" stroke-width="8" opacity=".12"/></svg>'}},
-   aurora:{name:'Aurora',svg:function(p){function g(i,x,y,r,c,o){return '<radialGradient id="'+p+i+'" gradientUnits="userSpaceOnUse" cx="'+x+'" cy="'+y+'" r="'+r+'"><stop offset="0" stop-color="'+c+'" stop-opacity="'+o+'"/><stop offset=".45" stop-color="'+c+'" stop-opacity="'+(o*.55).toFixed(2)+'"/><stop offset="1" stop-color="'+c+'" stop-opacity="0"/></radialGradient>'}
+   aurora:{name:_t('Aurora'),svg:function(p){function g(i,x,y,r,c,o){return '<radialGradient id="'+p+i+'" gradientUnits="userSpaceOnUse" cx="'+x+'" cy="'+y+'" r="'+r+'"><stop offset="0" stop-color="'+c+'" stop-opacity="'+o+'"/><stop offset=".45" stop-color="'+c+'" stop-opacity="'+(o*.55).toFixed(2)+'"/><stop offset="1" stop-color="'+c+'" stop-opacity="0"/></radialGradient>'}
     return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+g('a',260,240,720,'#2f6bff',.78)+g('b',1300,250,680,'#8a5cf6',.7)+g('c',1080,980,760,'#ff7a6b',.66)+g('d',240,960,600,'#5a3fd0',.56)+'</defs>'+
     '<rect width="1600" height="1000" fill="#0b1030"/><rect width="1600" height="1000" fill="url(#'+p+'a)"/><rect width="1600" height="1000" fill="url(#'+p+'b)"/><rect width="1600" height="1000" fill="url(#'+p+'c)"/><rect width="1600" height="1000" fill="url(#'+p+'d)"/>'+
     '<ellipse cx="800" cy="520" rx="760" ry="250" transform="rotate(-12 800 520)" fill="none" stroke="#fff" stroke-width="2" opacity=".14"/><ellipse cx="800" cy="520" rx="980" ry="340" transform="rotate(-12 800 520)" fill="none" stroke="#fff" stroke-width="1.5" opacity=".09"/></svg>'}},
-   dawn:{name:'Paper Dawn',svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
+   dawn:{name:_t('Paper Dawn'),svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
     '<linearGradient id="'+p+'a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9dcff"/><stop offset=".42" stop-color="#ecdcf6"/><stop offset=".72" stop-color="#ffe2d4"/><stop offset="1" stop-color="#ffc9ae"/></linearGradient>'+
     '<radialGradient id="'+p+'b" cx=".68" cy=".66" r=".4"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>'+
     '<rect width="1600" height="1000" fill="url(#'+p+'a)"/><rect width="1600" height="1000" fill="url(#'+p+'b)"/><circle cx="1088" cy="664" r="70" fill="#fffaf0"/>'+
@@ -1074,7 +1080,7 @@
     '<path d="M0 810 C 240 730 420 800 640 740 S 1000 800 1220 750 S 1480 760 1600 780 V1000 H0Z" fill="#b6a9e8"/>'+
     '<path d="M0 880 C 260 800 480 880 720 820 S 1100 890 1320 830 S 1520 850 1600 860 V1000 H0Z" fill="#9d90da"/>'+
     '<path d="M0 950 C 280 880 520 950 800 890 S 1240 960 1600 920 V1000 H0Z" fill="#8073c6"/></svg>'}},
-   tide:{name:'Tide',svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
+   tide:{name:_t('Tide'),svg:function(p){return '<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs>'+
     '<linearGradient id="'+p+'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2ebff"/><stop offset="1" stop-color="#f4e6f8"/></linearGradient>'+
     '<radialGradient id="'+p+'b" gradientUnits="userSpaceOnUse" cx="250" cy="170" r="470"><stop offset="0" stop-color="#c9b8fb" stop-opacity=".66"/><stop offset=".5" stop-color="#c9b8fb" stop-opacity=".36"/><stop offset="1" stop-color="#c9b8fb" stop-opacity="0"/></radialGradient>'+
     '<radialGradient id="'+p+'c" gradientUnits="userSpaceOnUse" cx="1400" cy="230" r="430"><stop offset="0" stop-color="#a9c8ff" stop-opacity=".7"/><stop offset=".5" stop-color="#a9c8ff" stop-opacity=".38"/><stop offset="1" stop-color="#a9c8ff" stop-opacity="0"/></radialGradient></defs>'+
@@ -1085,14 +1091,14 @@
     '<path d="M0 860 C 320 790 580 920 900 850 S 1360 800 1600 870 V1000 H0Z" fill="#ffb3a2" opacity=".9"/>'+
     '<path d="M0 940 C 340 890 620 980 940 930 S 1380 900 1600 945 V1000 H0Z" fill="#ff9483"/></svg>'}}
   };
-  var WALL_ORDER=['clean','gradient','dusk','ribbon','aurora','dawn','tide','image'], WALL_NAME={clean:'Clean',gradient:'Gradient',image:'Your picture'};
+  var WALL_ORDER=['clean','gradient','dusk','ribbon','aurora','dawn','tide','image'], WALL_NAME={clean:_t('Clean'),gradient:_t('Gradient'),image:_t('Your picture')};
   var GRADS={l:[['#e6efff','#f7e8f6'],['#e3f6ee','#e8f0ff'],['#fff0e0','#ffe4ec'],['#ece8ff','#dff3ff'],['#eef1f6','#dfe6f1'],['#fff7d9','#e6f6e9']],d:[['#17213d','#2a1b36'],['#112a22','#172238'],['#33200f','#341826'],['#241d44','#14283a'],['#1c2129','#262e3b'],['#2e2a10','#14281c']]};
   /* the card row: the same four names as StartLayout.WIDGETS. To-Do draws the profile's real task list, kept by the browser (n.todo).
      The clock is not a card: it stands at the top of the page, beside the logo. Dynamic Mack is not one either: it has its link and its band. */
-  var WDEF={ shields:{name:'Shields',desc:'Blocked today',icon:'shield'}, turbo:{name:'Turbo downloads',desc:'Connections per file',icon:'turbo'},
-    todo:{name:'To-Do',desc:'Your next task',icon:'todo'}, share:{name:'Screen sharing',desc:'No app needed',icon:'share'} };
+  var WDEF={ shields:{name:_t('Shields'),desc:_t('Blocked today'),icon:'shield'}, turbo:{name:_t('Turbo downloads'),desc:_t('Connections per file'),icon:'turbo'},
+    todo:{name:_t('To-Do'),desc:_t('Your next task'),icon:'todo'}, share:{name:_t('Screen sharing'),desc:_t('No app needed'),icon:'share'} };
   /* the bands below the first screen: the same names as StartLayout.SECTIONS */
-  var BDEF={ shields:{name:'Shields',desc:'Today, all-time and the last days',icon:'shield'}, turbo:{name:'Turbo downloads',desc:'Connections and what is downloading',icon:'turbo'}, share:{name:'Screen sharing',desc:'How it works, in three steps',icon:'share'} };
+  var BDEF={ shields:{name:_t('Shields'),desc:_t('Today, all-time and the last days'),icon:'shield'}, turbo:{name:_t('Turbo downloads'),desc:_t('Connections and what is downloading'),icon:'turbo'}, share:{name:_t('Screen sharing'),desc:_t('How it works, in three steps'),icon:'share'} };
 
   /* ---------- state: everything drawn comes from the last payload (NT); a part is redrawn only when what it shows changed, so a push never flickers ---------- */
   var NT=null, ICONS={}, FAVS=[], TABSEL=null, FORM='', SIG={}, DOTS='\u2022\u2022\u2022', FIRST=true;
@@ -1101,9 +1107,9 @@
      this page's own storage ('mdxparts') beside what the next load paints first; nothing about it is sent to the app. Only what the user
      changed is stored. The rest is the default: upright, everything the browser's settings show except the search box (the address bar
      is right above the page); on its side, only the search box and the shortcut row. ---------- */
-  var PARTS=[['logo','Logo','Opens Mack today'],['clock','Clock','The time, in the clock style chosen above'],['date','Date','With the clock'],['search','Search box','In the page, as well as the address bar'],
-    ['row','Shortcut row','Favorites and meetings, always one row'],['line','Status line','Shields, Turbo and screen sharing'],['cards','Cards','The widgets that are on, below'],
-    ['todo','To-Do button','Your task list'],['apps','Apps button','Google apps'],['proj','Dynamic Mack link','The developer\'s own projects']];
+  var PARTS=[['logo',_t('Logo'),_t('Opens Mack today')],['clock',_t('Clock'),_t('The time, in the clock style chosen above')],['date',_t('Date'),_t('With the clock')],['search',_t('Search box'),_t('In the page, as well as the address bar')],
+    ['row',_t('Shortcut row'),_t('Favorites and meetings, always one row')],['line',_t('Status line'),_t('Shields, Turbo and screen sharing')],['cards',_t('Cards'),_t('The widgets that are on, below')],
+    ['todo',_t('To-Do button'),_t('Your task list')],['apps',_t('Apps button'),_t('Google apps')],['proj',_t('Dynamic Mack link'),_t('The developer\'s own projects')]];
   var PDEF={u:{date:true,search:false,row:true,line:true,cards:true,todo:true,apps:true,proj:true},s:{logo:false,clock:false,date:true,search:true,row:true,line:false,cards:false,todo:false,apps:false,proj:false}};
   var PST={u:{},s:{}}, ORI='', PSEL='', NHEAD='';
   try{ var ps0=JSON.parse(localStorage.getItem('mdxparts')); ['u','s'].forEach(function(o){ PARTS.forEach(function(p){ if(ps0&&ps0[o]&&typeof ps0[o][p[0]]==='boolean') PST[o][p[0]]=ps0[o][p[0]] }) }) }catch(x){}
@@ -1144,8 +1150,8 @@
     if(!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(h)) return 's';
     for(var i=0;i<MH.length;i++) if(h===MH[i]||h.slice(-MH[i].length-1)==='.'+MH[i]) return 'm'; return 'l' }
   function goDraw(){ var k=linkKind($('q').value), g=$('go');
-    g.className='go'+(k==='m'?' is-m':k==='l'?' is-l':''); $('gl').textContent=k==='m'?'Join':k==='l'?'Open':'Search'; g.setAttribute('aria-label',k==='m'?'Join meeting':k==='l'?'Open link':'Search');
-    var fw=$('sf').clientWidth; $('q').placeholder=(window.innerWidth<380||(fw&&fw<340))?'Search or paste a link':'Search, or paste a meeting link' }
+    g.className='go'+(k==='m'?' is-m':k==='l'?' is-l':''); $('gl').textContent=k==='m'?_t('Join'):k==='l'?_t('Open'):_t('Search'); g.setAttribute('aria-label',k==='m'?_t('Join meeting'):k==='l'?_t('Open link'):_t('Search'));
+    var fw=$('sf').clientWidth; $('q').placeholder=(window.innerWidth<380||(fw&&fw<340))?_t('Search or paste a link'):_t('Search, or paste a meeting link') }
   $('q').addEventListener('input',goDraw); $('q').addEventListener('paste',function(){setTimeout(goDraw,0)});
 
   /* ---------- panels: one open at a time. Close button, a tap outside, Escape, and Android Back (the app sends {type:'back'}) ---------- */
@@ -1176,26 +1182,26 @@
   // The two status rows: state and every action come from the shared Kotlin handler (ChipsController); this page only draws and sends chip:<key>.
   // Screen sharing never claims a status of its own: the page says "no app needed" and shows the MackDex helper's real state here.
   function chipsDraw(c){ if(!c) return;
-    if(c.gpc){ $('gpc-t').textContent=c.gpc.label||'GPC'; $('gpc').className='rw s-'+(c.gpc.state||'on') }
-    if(c.mackdex){ var s=c.mackdex.state; $('helper-t').textContent=c.mackdex.label||'MackDex'; $('helper').className='rw s-'+s;
-      $('helper-s').textContent=s==='ready'?'The desktop shell is installed and trusted':s==='untrusted'?'Installed, but not the build Mack trusts':'Optional desktop shell. Mack works without it';
+    if(c.gpc){ $('gpc-t').textContent=_t(c.gpc.label||'GPC'); $('gpc').className='rw s-'+(c.gpc.state||'on') }
+    if(c.mackdex){ var s=c.mackdex.state; $('helper-t').textContent=_t(c.mackdex.label||'MackDex'); $('helper').className='rw s-'+s;
+      $('helper-s').textContent=s==='ready'?_t('The desktop shell is installed and trusted'):s==='untrusted'?_t('Installed, but not the build Mack trusts'):_t('Optional desktop shell. Mack works without it');
       $('b-helper-t').textContent=$('helper-t').textContent; $('b-helper-s').textContent=$('helper-s').textContent; $('b-helper').className=$('helper').className } }
   $('gpc').onclick=function(){ send('chip:gpc') }; $('helper').onclick=$('b-helper').onclick=function(){ send('chip:mackdex') };
 
   // Shields: one snapshot (PrivacyStatsSnapshot) for today, all-time, data and time; numbers become dots when Show numbers is off.
   // The bars are the real per-day totals (p.days). With fewer than two days there is nothing to chart, so nothing is drawn.
   function privacy(p){ if(!p) return; var vis=p.visible!==false, prot=p.protected!==false;
-    $('n-today').textContent=vis?fmtN(p.today||0):DOTS; $('n-all').textContent=(vis?fmtN(p.all||0):DOTS)+' blocked all-time';
+    $('n-today').textContent=vis?fmtN(p.today||0):DOTS; $('n-all').textContent=_f('%1$s blocked all-time',vis?fmtN(p.all||0):DOTS);
     $('n-data').textContent=vis?(p.dataAll||'0 KB'):DOTS; $('n-time').textContent=vis?(p.timeAll||'0 s'):DOTS;
-    $('sh-state').textContent=prot?'Shields':'Shields \u00b7 off for now';
-    var e=$('eye'); if(changed('eye',vis)){ e.textContent=''; e.appendChild(I(vis?'eye':'eyeoff')); e.setAttribute('aria-label',vis?'Hide numbers':'Show numbers') }
+    $('sh-state').textContent=prot?_t('Shields'):_t('Shields \u00b7 off for now');
+    var e=$('eye'); if(changed('eye',vis)){ e.textContent=''; e.appendChild(I(vis?'eye':'eyeoff')); e.setAttribute('aria-label',vis?_t('Hide numbers'):_t('Show numbers')) }
     e.onclick=function(){ send('privacy:'+(vis?'hide':'show')) }; sw('sw-num',vis,function(){ send('privacy:'+(vis?'hide':'show')) });
     var d=p.days||[], box=$('days'), has=d.length>=2;
-    $('days-note').textContent=has?'Bars: blocked per day, last '+d.length+' days. Data and time saved are all-time estimates.':'Data and time saved are all-time estimates.';
+    $('days-note').textContent=has?_f('Bars: blocked per day, last %1$s days. Data and time saved are all-time estimates.',d.length):_t('Data and time saved are all-time estimates.');
     if(!changed('days',JSON.stringify(d)+vis)) return; box.textContent=''; box.hidden=!has; if(!has) return;
     var m=1; d.forEach(function(x){ if(x.n>m) m=x.n });
     d.forEach(function(x){ var c=el('div'), bar=el('i'); bar.style.height=Math.round((x.n||0)/m*40)+'px'; c.appendChild(bar); c.appendChild(document.createTextNode(x.w||'')); box.appendChild(c) });
-    box.setAttribute('aria-label',vis?'Ads and trackers blocked per day, oldest first: '+d.map(function(x){return fmtN(x.n||0)}).join(', '):'Ads and trackers blocked on each of the last '+d.length+' days (numbers hidden)') }
+    box.setAttribute('aria-label',vis?_f('Ads and trackers blocked per day, oldest first: %1$s',d.map(function(x){return fmtN(x.n||0)}).join(', ')):_f('Ads and trackers blocked on each of the last %1$s days (numbers hidden)',d.length)) }
   function barsNode(d){ var box=el('div','bars'); box.setAttribute('aria-hidden','true'); var m=1; d.forEach(function(x){ if(x.n>m) m=x.n });
     d.forEach(function(x){ var bar=el('i'); bar.style.height=Math.round((x.n||0)/m*100)+'%'; box.appendChild(bar) }); return box }
   function sw(id,val,fn){ var x=$(id); x.setAttribute('aria-checked',!!val); x.onclick=fn }
@@ -1218,7 +1224,7 @@
   function pside(id){ var side=$('pdetail'), list=$('pcard'), p=null; PJ.forEach(function(x){ if(x.id===id) p=x });
     if(!p){ side.hidden=true; side.textContent=''; list.hidden=false; return }
     side.textContent=''; side.className=p.accent==='coral'?'co':''; side.setAttribute('data-id',p.id);
-    var back=el('button','btn back','All projects'); back.type='button'; back.insertBefore(I('back'),back.firstChild); back.onclick=function(){ pside(null); $('pside').querySelector('.x').focus() }; side.appendChild(back);
+    var back=el('button','btn back',_t('All projects')); back.type='button'; back.insertBefore(I('back'),back.firstChild); back.onclick=function(){ pside(null); $('pside').querySelector('.x').focus() }; side.appendChild(back);
     side.appendChild(artNode(p));
     var pn=el('div','pn',p.name); if(p.tag) pn.appendChild(el('span','tag'+(p.accent==='coral'?' co':''),p.tag)); side.appendChild(pn);
     side.appendChild(el('div','ph',p.headline)); if(p.body) side.appendChild(el('p',null,p.body));
@@ -1226,7 +1232,7 @@
     if(p.note) side.appendChild(el('div','note',p.note));
     var row=el('div','pbtn'); (p.links||[]).forEach(function(l,i){ if(!PJ_OK.test(l.url)) return; var a=el('a',(i||p.installed)?'sec':'pri',l.label); a.href=l.url; row.appendChild(a) }); side.appendChild(row);
     var rest=PJ.filter(function(o){ return o.id!==p.id });
-    if(rest.length){ side.appendChild(el('h4',null,'Other projects')); var os=el('div','others'); rest.forEach(function(o){ var bt=el('button','btn',o.name); bt.type='button'; bt.onclick=function(){ pside(o.id) }; os.appendChild(bt) }); side.appendChild(os) }
+    if(rest.length){ side.appendChild(el('h4',null,_t('Other projects'))); var os=el('div','others'); rest.forEach(function(o){ var bt=el('button','btn',o.name); bt.type='button'; bt.onclick=function(){ pside(o.id) }; os.appendChild(bt) }); side.appendChild(os) }
     list.hidden=true; side.hidden=false; if(openName!=='proj') openPanel('proj'); $('pside').querySelector('.body').scrollTop=0; back.focus({preventScroll:true}) }
   document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&openName==='todo'&&TDED){ e.preventDefault(); tdCancel(); return }   // Escape leaves the edit first, the panel second
     if(e.key==='Escape'&&openName){ e.preventDefault(); closePanel(); return }
@@ -1248,7 +1254,7 @@
       card.appendChild(artNode(p));
       var pn=el('div','pn',p.name); if(p.tag) pn.appendChild(el('span','tag'+(p.accent==='coral'?' co':''),p.tag)); card.appendChild(pn);
       card.appendChild(el('div','ph',p.headline));
-      var row=el('div','pbtn'); var more=el('button','pri','Learn more'); more.type='button'; more.setAttribute('aria-label','Learn more about '+p.name); more.onclick=function(){ pside(p.id) }; row.appendChild(more);
+      var row=el('div','pbtn'); var more=el('button','pri',_t('Learn more')); more.type='button'; more.setAttribute('aria-label',_f('Learn more about %1$s',p.name)); more.onclick=function(){ pside(p.id) }; row.appendChild(more);
       (p.links||[]).slice(0,1).forEach(function(l){ if(!PJ_OK.test(l.url)) return; var a=el('a','sec',l.label); a.href=l.url; row.appendChild(a) });
       card.appendChild(row); host.appendChild(card) });
     var open=$('pdetail').getAttribute('data-id'); if(!$('pdetail').hidden&&!list.some(function(p){ return p.id===open })) pside(null) }
@@ -1256,12 +1262,12 @@
   Array.prototype.forEach.call(document.querySelectorAll('#drawer [data-page],#today [data-page],#favadd [data-page],#below [data-page]'),function(x){ x.onclick=function(){ send(x.getAttribute('data-page')) } });
 
   // Turbo: the real Connections setting. The caption comes from Kotlin (TurboDownloads), so it never claims more than that setting measured.
-  function segFill(box,t,key,short){ box.textContent=''; (t.choices||[]).forEach(function(c){ var bt=el('button',null,short?String(c.label).replace(/^Auto.*$/,'Auto'):c.label); bt.type='button';
-    bt.setAttribute('role','radio'); bt.setAttribute('aria-checked',c.k===t.threads); bt.setAttribute('aria-label','Connections per download: '+c.label); bt.setAttribute('data-fk',key+c.k);
+  function segFill(box,t,key,short){ box.textContent=''; (t.choices||[]).forEach(function(c){ var bt=el('button',null,short&&c.k===0?_t('Auto'):c.label); bt.type='button';
+    bt.setAttribute('role','radio'); bt.setAttribute('aria-checked',c.k===t.threads); bt.setAttribute('aria-label',_f('Connections per download: %1$s',c.label)); bt.setAttribute('data-fk',key+c.k);
     bt.onclick=function(ev){ ev.stopPropagation(); send('dl:threads:'+c.k) }; box.appendChild(bt) }) }
   function turbo(t,hero){ var on=hero!==false; sw('sw-line',on,function(){ send('hero:'+(on?'hide':'show')) });
     if(!t||!t.choices) return;
-    $('tsub').textContent=(t.pill||t.mode||'')+'. '+(t.speedup||'Single stream, no speedup claimed')+'.';
+    $('tsub').textContent=(t.pill||t.mode||'')+'. '+(t.speedup||_t('Single stream, no speedup claimed'))+'.';
     if(changed('tseg',JSON.stringify([t.threads,t.choices]))) keepFocus(function(){ segFill($('tseg'),t,'pt',false) }) }
 
   // Live downloads in Mack today: the same `downloads` state the Material You page's Turbo panel shows (the `dl` message). The browser
@@ -1271,9 +1277,9 @@
   function dlWatch(){ var want=(openName==='today'||BSEEN)&&document.visibilityState==='visible'; if(want===DLW) return; DLW=want; send('dl:watch:'+(want?'on':'off')) }
   document.addEventListener('visibilitychange',dlWatch);
   function dlRun(){ return DL?(DL.running|0):0 }
-  function dlLine(a){ var size=a.total?a.done+' of '+a.total:a.done+' so far', o;
-    switch(a.stage){ case 'downloading': o=[typeof a.pct==='number'?a.pct+'%':size,a.speed,a.left]; break; case 'connecting': o=['Checking the file']; break; case 'queued': o=['Waiting for its turn']; break;
-      case 'saving': o=['Saving to your folder']; break; case 'waiting': o=[a.note||'Waiting',size]; break; default: o=['Paused',size] }
+  function dlLine(a){ var size=a.total?_f('%1$s of %2$s',a.done,a.total):_f('%1$s so far',a.done), o;
+    switch(a.stage){ case 'downloading': o=[typeof a.pct==='number'?a.pct+'%':size,a.speed,a.left]; break; case 'connecting': o=[_t('Checking the file')]; break; case 'queued': o=[_t('Waiting for its turn')]; break;
+      case 'saving': o=[_t('Saving to your folder')]; break; case 'waiting': o=[a.note||_t('Waiting'),size]; break; default: o=[_t('Paused'),size] }
     return o.filter(Boolean).join(' \u00b7 ') }
   function dlDraw(d){ if(!d||!d.active) return; var was=dlRun(); DL=d; DLB.forEach(function(x){ dlFill($(x[0]),$(x[1]),x[2],d) });
     if(NT&&was!==dlRun()){ drawShelf(NT); bandsDraw(NT) } }   // the Turbo card and band say how many are downloading
@@ -1288,7 +1294,7 @@
       if(/paused|waiting|queued/.test(a.stage)) r.setAttribute('data-held','1'); else r.removeAttribute('data-held') });
     Object.keys(DLR).forEach(function(id){ if(!seen[id]){ if(DLR[id].parentNode) DLR[id].parentNode.removeChild(DLR[id]); delete DLR[id] } });
     box.hidden=!d.active.length;
-    cap.textContent=run?run+' downloading. Pause or cancel in the list':n?n+' waiting or paused. Open the list':'Open the downloads list' }
+    cap.textContent=run?_f('%1$s downloading. Pause or cancel in the list',run):n?_f('%1$s waiting or paused. Open the list',n):_t('Open the downloads list') }
 
   /* ---------- the shortcut row: Favorites | Meetings ---------- */
   function hostOf(u){ try{ return new URL(u).hostname.replace(/^www\./,'') }catch(x){ return '' } }
@@ -1299,9 +1305,9 @@
       list.forEach(function(e,i){ var host=hostOf(e.u), a=el('a','tile plate'); a.href=e.u; a.title=host; a.setAttribute('data-fk','fav'+i);
         var ic=el('span','bi fv'); if(ICONS[host]){ var im=document.createElement('img'); im.alt=''; im.src=ICONS[host]; ic.appendChild(im) } else ic.appendChild(I('globe'));
         a.appendChild(ic); a.appendChild(el('span',null,e.t||host)); g.appendChild(a) });
-      var add=el('button','tile plate'), bi=el('span','bi add'); add.type='button'; add.id='favnew'; add.setAttribute('data-fk','favadd'); add.setAttribute('aria-label','Add a favorite');
-      bi.appendChild(I('plus')); add.appendChild(bi); add.appendChild(el('span',null,'Add')); add.onclick=function(){ openPanel('fav') }; g.appendChild(add);
-      if(!list.length){ var em=el('div','empty plate'); em.appendChild(el('b',null,'No favorites yet')); em.appendChild(document.createTextNode('Add one here, or star any page.')); g.appendChild(em) } });
+      var add=el('button','tile plate'), bi=el('span','bi add'); add.type='button'; add.id='favnew'; add.setAttribute('data-fk','favadd'); add.setAttribute('aria-label',_t('Add a favorite'));
+      bi.appendChild(I('plus')); add.appendChild(bi); add.appendChild(el('span',null,_t('Add'))); add.onclick=function(){ openPanel('fav') }; g.appendChild(add);
+      if(!list.length){ var em=el('div','empty plate'); em.appendChild(el('b',null,_t('No favorites yet'))); em.appendChild(document.createTextNode(_t('Add one here, or star any page.'))); g.appendChild(em) } });
     rowEdges() }
   // The row scrolls sideways once it is wider than the page allows. data-more says which edge has more tiles (that edge fades); on a phone
   // data-fit marks a row of four or fewer, which then fills the width. A mouse wheel turns the row when the row can still turn.
@@ -1326,10 +1332,10 @@
 
   /* ---------- the one quiet line. A widget takes its own segment out of the line, so no fact shows twice. ---------- */
   function drawLine(n){ var L=$('line'), p=n.privacy||{}, t=n.turbo||{}, vis=p.visible!==false, on=wOn(n), segs=[];
-    if(!on.shields){ if(p.protected===false) segs.push(['s-sh off','shield','Shields off','','','Shields are off for now','t-sh']);
-      else segs.push(['s-sh','shield',vis?fmtN(p.today||0):DOTS,' blocked',' today','Shields: '+(vis?fmtN(p.today||0):'hidden number')+' blocked today','t-sh']) }
-    if(!on.turbo&&t.mode){ var m=String(t.mode), a=/^Auto /.test(m); segs.push(['s-tu','turbo','Turbo',' '+(a?m.replace(/^Auto /,''):m),a?'Auto ':'','Turbo downloads: '+(t.pill||m),'t-tu',a]) }
-    if(!on.share) segs.push(['s-sc','share','Screen sharing','',' \u00b7 no app needed','Screen sharing, no app needed','t-sc']);
+    if(!on.shields){ if(p.protected===false) segs.push(['s-sh off','shield',_t('Shields off'),'','',_t('Shields are off for now'),'t-sh']);
+      else segs.push(['s-sh','shield',vis?fmtN(p.today||0):DOTS,' '+_t('blocked'),' '+_t('today'),_f('Shields: %1$s blocked today',vis?fmtN(p.today||0):_t('hidden number')),'t-sh']) }
+    if(!on.turbo&&t.mode){ var m=String(t.mode), a=t.threads===0; segs.push(['s-tu','turbo',_t('Turbo'),' '+(a?m.replace(/^\D+/,''):m),a?_t('Auto')+' ':'',_f('Turbo downloads: %1$s',t.pill||m),'t-tu',a]) }
+    if(!on.share) segs.push(['s-sc','share',_t('Screen sharing'),'',' \u00b7 '+_t('no app needed'),_t('Screen sharing, no app needed'),'t-sc']);
     L.hidden=n.hero===false||!segs.length; L.setAttribute('data-n',segs.length);
     if(!changed('line',JSON.stringify(segs))) return;
     keepFocus(function(){ L.textContent=''; segs.forEach(function(s){ var x=el('button',s[0]); x.type='button'; x.setAttribute('aria-label',s[5]); x.setAttribute('data-fk','ln'+s[6]);
@@ -1339,7 +1345,7 @@
       bb.appendChild(sp); x.onclick=function(){ openPanel('today',s[6]) }; L.appendChild(x) }) }) }
 
   /* ---------- widget shelf ---------- */
-  function now(){ var d=new Date(); return [d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}), d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}), d.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})] }
+  function now(){ var d=new Date(); return [d.toLocaleTimeString(LOC, {hour:'numeric',minute:'2-digit'}), d.toLocaleDateString(LOC, {weekday:'long',day:'numeric',month:'long'}), d.toLocaleDateString(LOC, {weekday:'short',day:'numeric',month:'short'})] }
   function drawClock(){ var t=now(), d=(FORM==='phone'&&R.getAttribute('data-head')==='both'&&!R.hasAttribute('data-ph'))?t[2]:t[1];   // beside the logo on a phone: the short date
     if(R.hasAttribute('data-sh')) d=t[2];   // in the band of a phone on its side too
     if(changed('ckt',t[0])) timeDraw(t[0]); if($('ck-d').textContent!==d) $('ck-d').textContent=d; handDraw() }
@@ -1354,12 +1360,12 @@
     if(changed('dial',f)){ svg.textContent=''; svg.appendChild(dialSvg('',f==='numbers')) } hands(svg,d.getHours(),d.getMinutes(),d.getSeconds()) }
   function dialSvg(cls,nums){ return art('<svg class="'+cls+'" viewBox="-50 -50 100 100" direction="ltr" aria-hidden="true" focusable="false">'+dialFace(nums)+'</svg>') }
   function setFace(f){ if(f==='bold'||f==='analog'||f==='numbers') R.setAttribute('data-face',f); else R.removeAttribute('data-face') }
-  var FACES={digital:'Digital',bold:'Bold',analog:'Analog',numbers:'Numbers'};
+  var FACES={digital:_t('Digital'),bold:_t('Bold'),analog:_t('Analog'),numbers:_t('Numbers')};
   function facesDraw(st){ var box=$('faces'), head=st.head||'both'; $('faceblk').hidden=head!=='both'&&head!=='clock'&&!(PST.u.clock||PST.s.clock)
     if(!box.firstChild) Object.keys(FACES).forEach(function(k){ var x=el('button'), th=el('span','th'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k)
       if(k==='digital'||k==='bold'){ var g=el('span',k==='bold'?'dg bd':'dg','10:09'); g.dir='ltr'; th.appendChild(g) }
       else { var s=dialSvg('dl',k==='numbers'); hands(s,10,9,36); th.appendChild(s) }
-      th.firstChild.setAttribute('aria-hidden','true'); x.appendChild(th); x.appendChild(document.createTextNode(FACES[k])); if(k==='numbers') x.setAttribute('aria-label','Analog with numbers'); box.appendChild(x) })
+      th.firstChild.setAttribute('aria-hidden','true'); x.appendChild(th); x.appendChild(document.createTextNode(FACES[k])); if(k==='numbers') x.setAttribute('aria-label',_t('Analog with numbers')); box.appendChild(x) })
     radios('faces','data-v',st.face||'digital',function(v){ send('face:'+v) }) }
   // every digit and colon in a box of its own width (tabular time); AM/PM small. A screen reader gets the time once, as plain text.
   function timeDraw(s){ var T=$('ck-t'), v=el('bdi'), h=el('span','vh',s); v.dir='ltr'; v.setAttribute('aria-hidden','true'); T.textContent=''
@@ -1371,16 +1377,16 @@
   // Every card reads the same way: a header, one primary line (.pl), one caption.
   var WN={};
   function wBuild(k,n,v){ var w, x, r, p=n.privacy||{}, t=n.turbo||{}, vis=v.vis, days=v.days;
-      if(k==='shields'){ w=el('button','wg plate w-shields'); w.type='button'; w.appendChild(wHead('shield',p.protected===false?'Shields \u00b7 off for now':'Shields'));
+      if(k==='shields'){ w=el('button','wg plate w-shields'); w.type='button'; w.appendChild(wHead('shield',p.protected===false?_t('Shields \u00b7 off for now'):_t('Shields')));
         r=el('div','rowx'); r.appendChild(el('div','pl',vis?fmtN(p.today||0):DOTS)); if(days.length) r.appendChild(barsNode(days)); w.appendChild(r);
-        w.appendChild(el('div','grow')); w.appendChild(el('div','cap','blocked today'));
-        w.setAttribute('aria-label','Shields: '+(vis?fmtN(p.today||0):'hidden number')+' blocked today. Open Mack today'); w.onclick=function(){ openPanel('today','t-sh') } }
-      else if(k==='turbo'){ w=el('button','wg plate w-turbo'); w.type='button'; w.appendChild(wHead('turbo','Turbo downloads'));
-        w.appendChild(el('div','pl',v.run?v.run+' downloading':(t.mode||''))); w.appendChild(el('div','grow'));
-        w.appendChild(el('div','cap',v.run?(t.pill||t.mode||''):(t.speedup||'Single stream, no speedup claimed')));
-        w.setAttribute('aria-label','Turbo downloads: '+(v.run?v.run+' downloading. ':'')+(t.pill||t.mode||'')+'. Open Mack today'); w.onclick=function(){ openPanel('today','t-tu') } }
-      else if(k==='share'){ w=el('button','wg plate w-share'); w.type='button'; w.appendChild(wHead('share','Screen sharing')); w.appendChild(el('div','pl','No app needed'));
-        w.appendChild(el('div','grow')); w.appendChild(el('span','linkish','How it works')); w.setAttribute('aria-label','Screen sharing, no app needed. How it works'); w.onclick=function(){ openPanel('today','t-sc') } }
+        w.appendChild(el('div','grow')); w.appendChild(el('div','cap',_t('blocked today')));
+        w.setAttribute('aria-label',_f('Shields: %1$s blocked today. Open Mack today',vis?fmtN(p.today||0):_t('hidden number'))); w.onclick=function(){ openPanel('today','t-sh') } }
+      else if(k==='turbo'){ w=el('button','wg plate w-turbo'); w.type='button'; w.appendChild(wHead('turbo',_t('Turbo downloads')));
+        w.appendChild(el('div','pl',v.run?_f('%1$s downloading',v.run):(t.mode||''))); w.appendChild(el('div','grow'));
+        w.appendChild(el('div','cap',v.run?(t.pill||t.mode||''):(t.speedup||_t('Single stream, no speedup claimed'))));
+        w.setAttribute('aria-label',_f('Turbo downloads: %1$s',(v.run?_f('%1$s downloading',v.run)+'. ':'')+(t.pill||t.mode||''))+'. '+_t('Open Mack today')); w.onclick=function(){ openPanel('today','t-tu') } }
+      else if(k==='share'){ w=el('button','wg plate w-share'); w.type='button'; w.appendChild(wHead('share',_t('Screen sharing'))); w.appendChild(el('div','pl',_t('No app needed')));
+        w.appendChild(el('div','grow')); w.appendChild(el('span','linkish',_t('How it works'))); w.setAttribute('aria-label',_t('Screen sharing, no app needed. How it works')); w.onclick=function(){ openPanel('today','t-sc') } }
       else if(k==='todo') w=todoBuild();
       return w }
   function drawShelf(n){ var sh=$('shelf'), on=wOn(n), list=wOrder(n).filter(function(k){ return on[k] }), p=n.privacy||{}, t=n.turbo||{}, vis=p.visible!==false, days=(p.days||[]).length>=2?p.days:[];
@@ -1404,17 +1410,17 @@
     $('b-shields').hidden=!on.shields; $('b-turbo').hidden=!on.turbo; $('b-share').hidden=!on.share; $('b-proj').hidden=!pj;
     var any=!!(on.shields||on.turbo||on.share||pj); $('below').hidden=!any;
     if(changed('scr',sc+'|'+any)&&!any&&window.scrollY>0) window.scrollTo(0,0);   // scrolling was turned off while the page was scrolled: back to the first screen
-    kick('bk-sh','shield',p.protected===false?'Shields \u00b7 off for now':'Shields'); kick('bk-tu','turbo','Turbo downloads'); kick('bk-sc','share','Screen sharing'); kick('bk-pj','heart','More from Dynamic Mack');
+    kick('bk-sh','shield',p.protected===false?_t('Shields \u00b7 off for now'):_t('Shields')); kick('bk-tu','turbo',_t('Turbo downloads')); kick('bk-sc','share',_t('Screen sharing')); kick('bk-pj','heart',_t('More from Dynamic Mack'));
     if(on.shields){ $('b-today').textContent=vis?fmtN(p.today||0):DOTS; $('b-all').textContent=vis?fmtN(p.all||0):DOTS; $('b-data').textContent=vis?(p.dataAll||'0 KB'):DOTS; $('b-time').textContent=vis?(p.timeAll||'0 s'):DOTS;
-      $('b-eye').textContent=vis?'Hide numbers':'Show numbers'; $('b-eye').onclick=function(){ send('privacy:'+(vis?'hide':'show')) };
+      $('b-eye').textContent=vis?_t('Hide numbers'):_t('Show numbers'); $('b-eye').onclick=function(){ send('privacy:'+(vis?'hide':'show')) };
       var d=p.days||[], box=$('b-days'), has=d.length>=2;   // the same rule as the panel: with fewer than two days there is nothing to chart
-      $('b-note').textContent=has?'Bars: blocked per day, last '+d.length+' days. Data and time saved are all-time estimates.':'Data and time saved are all-time estimates.';
+      $('b-note').textContent=has?_f('Bars: blocked per day, last %1$s days. Data and time saved are all-time estimates.',d.length):_t('Data and time saved are all-time estimates.');
       if(changed('bdays',JSON.stringify(d)+vis)){ box.textContent=''; box.hidden=!has;
         if(has){ var m=1; d.forEach(function(x){ if(x.n>m) m=x.n });
           d.forEach(function(x){ var c=el('div'), bar=el('i'); bar.style.height=Math.round((x.n||0)/m*100)+'%'; c.appendChild(bar); c.appendChild(document.createTextNode(x.w||'')); box.appendChild(c) });
-          box.setAttribute('aria-label',vis?'Ads and trackers blocked per day, oldest first: '+d.map(function(x){return fmtN(x.n||0)}).join(', '):'Ads and trackers blocked on each of the last '+d.length+' days (numbers hidden)') } } }
-    if(on.turbo&&t.choices){ var run=dlRun(); $('bh-tu').textContent=run?run+' downloading now':(t.pill||t.mode||'Turbo downloads');
-      $('b-tsub').textContent=(run?(t.pill||t.mode||'')+'. ':'')+(t.speedup||'Single stream, no speedup claimed')+'.';
+          box.setAttribute('aria-label',vis?_f('Ads and trackers blocked per day, oldest first: %1$s',d.map(function(x){return fmtN(x.n||0)}).join(', ')):_f('Ads and trackers blocked on each of the last %1$s days (numbers hidden)',d.length)) } } }
+    if(on.turbo&&t.choices){ var run=dlRun(); $('bh-tu').textContent=run?_f('%1$s downloading now',run):(t.pill||t.mode||_t('Turbo downloads'));
+      $('b-tsub').textContent=(run?(t.pill||t.mode||'')+'. ':'')+(t.speedup||_t('Single stream, no speedup claimed'))+'.';
       if(changed('btseg',JSON.stringify([t.threads,t.choices]))) keepFocus(function(){ segFill($('b-tseg'),t,'bt',false) }) }
     bandWatch() }
   // Live download numbers are asked for only while the Turbo band is really on screen (and stopped when it leaves).
@@ -1442,7 +1448,7 @@
   // the To-Do button: shown wherever a list is kept (never in a Guest session or a private tab), with the number of tasks left
   function tdBadge(n){ var bt=$('tdbtn'), ok=tdOk(n), left=(td(n).items||[]).filter(function(x){ return !x.done }).length; bt.hidden=!ok; if(!changed('tdb',ok+'|'+left)) return;
     var c=bt.querySelector('.n'); if(left){ if(!c){ c=el('span','n'); c.setAttribute('aria-hidden','true'); bt.appendChild(c) } c.textContent=left>99?'99+':left } else if(c) bt.removeChild(c);
-    bt.setAttribute('aria-label','To-Do'+(left?': '+left+' left':'')+'. Open the list') }
+    bt.setAttribute('aria-label',left?_f('To-Do: %1$s left. Open the list',left):_t('To-Do. Open the list')) }
 
   /* ---------- To-Do: the profile's task list. The page only draws n.todo and sends a wish (todo:add:, todo:done:, ...); the browser checks and stores it,
      then sends the list back to every open Start Page. Task text always goes in with textContent, never as HTML. ---------- */
@@ -1458,29 +1464,29 @@
   // The picker. With no panel open it holds Android Back itself; under an open panel the panel already does.
   function askDue(value,done,back){ var alone=!openName; if(alone) send('panel:open');
     TodoDue.ask({value:value,done:done,closed:function(){ if(alone) send('panel:closed'); var f=back&&back(); if(f&&f.focus) f.focus({preventScroll:true}) }}) }
-  function addDraw(){ var l=dueWords(ADDDUE), bt=$('td-due'); $('td-pick').hidden=!l; bt.classList.toggle('set',!!l); bt.setAttribute('aria-label',l?'Change the deadline: '+l.text:'Add a deadline');
+  function addDraw(){ var l=dueWords(ADDDUE), bt=$('td-due'); $('td-pick').hidden=!l; bt.classList.toggle('set',!!l); bt.setAttribute('aria-label',l?_f('Change the deadline: %1$s',l.text):_t('Add a deadline'));
     if(l){ $('td-pick-t').textContent=l.text; $('td-pick-t').className='due'+(l.late?' late':'') } }
   function qaDraw(){ var w=WN.todo&&WN.todo.node, q=w&&w.querySelector('.qa input'), d=w&&w.querySelector('.qd'); if(!q) return; var l=dueWords(QDUE);
-    d.hidden=!q.value&&!l; d.classList.toggle('set',!!l); d.setAttribute('aria-label',l?'Change the deadline: '+l.text:'Add a deadline') }
+    d.hidden=!q.value&&!l; d.classList.toggle('set',!!l); d.setAttribute('aria-label',l?_f('Change the deadline: %1$s',l.text):_t('Add a deadline')) }
   function todoTick(){ if(!NT||!tdOk(NT)) return; var now=TodoDue.stamp(td(NT).items,new Date()); if(now!==TDSTAMP&&!TDED){ todoFill(NT); todoDraw(NT) } }
   setInterval(todoTick,20000); document.addEventListener('visibilitychange',todoTick);
   function todoBuild(){ var w=el('div','wg plate w-todo'), o=el('button','open'), c=ckBtn(false); o.type='button'; o.setAttribute('data-fk','tdopen');
-    var tt=el('span','tt'); tt.appendChild(el('span','nx')); tt.appendChild(el('span','du')); o.appendChild(wHead('todo','To-Do')); o.appendChild(tt); o.onclick=function(){ openPanel('todo') }; w.appendChild(o); c.setAttribute('data-fk','tdnext'); w.appendChild(c);
-    if(small()){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }
-    else { var f=el('form','qa'), q=document.createElement('input'), a=icBtn('qb','plus','Add the task','tdqb'); a.type='submit'; q.type='text'; q.maxLength=200; q.autocomplete='off'; q.setAttribute('enterkeyhint','done'); q.setAttribute('aria-label','Add a task'); q.setAttribute('data-fk','tdq');
-      var dd=icBtn('qd','due','Add a deadline','tdqd'); dd.setAttribute('aria-haspopup','dialog'); q.oninput=qaDraw;
+    var tt=el('span','tt'); tt.appendChild(el('span','nx')); tt.appendChild(el('span','du')); o.appendChild(wHead('todo',_t('To-Do'))); o.appendChild(tt); o.onclick=function(){ openPanel('todo') }; w.appendChild(o); c.setAttribute('data-fk','tdnext'); w.appendChild(c);
+    if(small()){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish',_t('Open list'))) }
+    else { var f=el('form','qa'), q=document.createElement('input'), a=icBtn('qb','plus',_t('Add the task'),'tdqb'); a.type='submit'; q.type='text'; q.maxLength=200; q.autocomplete='off'; q.setAttribute('enterkeyhint','done'); q.setAttribute('aria-label',_t('Add a task')); q.setAttribute('data-fk','tdq');
+      var dd=icBtn('qd','due',_t('Add a deadline'),'tdqd'); dd.setAttribute('aria-haspopup','dialog'); q.oninput=qaDraw;
       dd.onclick=function(){ askDue(QDUE,function(v){ QDUE=v; qaDraw() },function(){ return q }) };
       f.appendChild(q); f.appendChild(dd); f.appendChild(a); f.onclick=function(e){ if(e.target===f) q.focus() };
       f.addEventListener('submit',function(e){ e.preventDefault(); var val=q.value.trim(); if(val){ send(addMsg(val,QDUE)); q.value=''; QDUE='' } qaDraw(); q.focus() }); w.appendChild(f) }
     return w }
   function todoFill(n){ var w=WN.todo&&WN.todo.node; if(!w) return; var t=td(n), items=t.items||[], open=items.filter(function(x){ return !x.done }), nx=TodoDue.headline(items), tx=w.querySelector('.nx'), c=w.querySelector('.ck'), q=w.querySelector('.qa input');
-    w.querySelector('h3 span').textContent='To-Do'+(open.length?' \u00b7 '+open.length+' left':'');
-    tx.textContent=nx?nx.text:(items.length?'All done':'Nothing to do yet'); tx.classList.toggle('none',!nx);
-    var du=w.querySelector('.du'), l=nx?dueWords(nx.due):null, sub=l?l.text:(!nx&&items.length?'Every task is ticked':'');
+    w.querySelector('h3 span').textContent=_t('To-Do')+(open.length?' \u00b7 '+_f('%1$s left',open.length):'');
+    tx.textContent=nx?nx.text:(items.length?_t('All done'):_t('Nothing to do yet')); tx.classList.toggle('none',!nx);
+    var du=w.querySelector('.du'), l=nx?dueWords(nx.due):null, sub=l?l.text:(!nx&&items.length?_t('Every task is ticked'):'');
     du.textContent=sub; du.hidden=!sub; du.className='du due'+(nx?'':' none')+(l&&l.late?' late':l&&l.soon?' soon':'');
-    c.hidden=!nx; if(nx){ c.setAttribute('aria-label','Mark done: '+nx.text); c.onclick=function(){ send('todo:done:'+nx.id+':1') } }
-    w.querySelector('.open').setAttribute('aria-label','To-Do: '+(items.length?open.length+' left':'no tasks yet')+(nx?'. Next: '+nx.text+(l?', '+l.text:''):'')+'. Open the list');
-    if(q){ q.disabled=!!t.full; q.placeholder=t.full?'List is full':'Add a task'; w.querySelector('.qb').disabled=!!t.full; w.querySelector('.qd').disabled=!!t.full; qaDraw() } }
+    c.hidden=!nx; if(nx){ c.setAttribute('aria-label',_f('Mark done: %1$s',nx.text)); c.onclick=function(){ send('todo:done:'+nx.id+':1') } }
+    w.querySelector('.open').setAttribute('aria-label',_f('To-Do: %1$s',items.length?_f('%1$s left',open.length):_t('no tasks yet'))+(nx?'. '+_f('Next: %1$s',nx.text+(l?', '+l.text:'')):'')+'. '+_t('Open the list'));
+    if(q){ q.disabled=!!t.full; q.placeholder=t.full?_t('List is full'):_t('Add a task'); w.querySelector('.qb').disabled=!!t.full; w.querySelector('.qd').disabled=!!t.full; qaDraw() } }
   // The panel. TDED: the task being edited in place ({id, v}); TDSORT: reorder mode (up and down buttons instead of tick and delete); TDFOCUS: where the keyboard focus goes once the answer is drawn.
   var TDED=null, TDSORT=false, TDFOCUS=null, TDT=null;
   function tdEdit(x){ if(TDED) tdSave(true); TDED={id:x.id,v:x.text,was:x.text,due:x.due||'',wasDue:x.due||''}; todoDraw(NT); var i=document.querySelector('[data-fk="te'+x.id+'"]'); if(i){ i.focus({preventScroll:true}); i.select() } }
@@ -1491,38 +1497,38 @@
     TDSTAMP=TodoDue.stamp(items,new Date()); var urgent=TodoDue.summary(items,new Date()); addDraw();
     if(!ok&&openName==='todo'){ closePanel(); return }
     remDraw(t,ok);
-    $('td-in').disabled=!ok||full; $('td-add').disabled=!ok||full; $('td-due').disabled=!ok||full; $('td-in').placeholder=full?'List is full':'Add a task';
-    $('td-note').hidden=!full; $('td-note').textContent=full?'The list is full ('+(t.max||items.length)+' tasks). Complete or delete one to add more.':'';
+    $('td-in').disabled=!ok||full; $('td-add').disabled=!ok||full; $('td-due').disabled=!ok||full; $('td-in').placeholder=full?_t('List is full'):_t('Add a task');
+    $('td-note').hidden=!full; $('td-note').textContent=full?_f('The list is full (%1$s tasks). Complete or delete one to add more.',t.max||items.length):'';
     if(items.length<2) TDSORT=false; if(TDED&&(TDSORT||!items.some(function(x){ return x.id===TDED.id }))) TDED=null;
     $('td-head').hidden=!items.length; $('td-list').hidden=!items.length; $('td-empty').hidden=!!items.length||!ok;
-    $('td-count').textContent=(left?left+' left':'All done')+(done&&left?' \u00b7 '+done+' done':'')+(urgent?' \u00b7 '+urgent:'');
-    $('td-sort').hidden=items.length<2; $('td-sort').setAttribute('aria-pressed',TDSORT); $('td-sort').textContent=TDSORT?'Done reordering':'Reorder'; $('td-sort').setAttribute('aria-label',TDSORT?'Finish reordering':'Reorder the tasks');
+    $('td-count').textContent=(left?_f('%1$s left',left):_t('All done'))+(done&&left?' \u00b7 '+_f('%1$s done',done):'')+(urgent?' \u00b7 '+urgent:'');
+    $('td-sort').hidden=items.length<2; $('td-sort').setAttribute('aria-pressed',TDSORT); $('td-sort').textContent=TDSORT?_t('Done reordering'):_t('Reorder'); $('td-sort').setAttribute('aria-label',TDSORT?_t('Finish reordering'):_t('Reorder the tasks'));
     // Optional fields of a newer browser: a task can be pinned (x.pinned), and `clearable` says how many tasks "Clear completed" would remove
     // (a pinned task is kept even when it is done). Without them the page works as before: no pin button, and every done task counts.
     var pins=typeof t.clearable==='number'||items.some(function(x){ return typeof x.pinned==='boolean' }), cl=typeof t.clearable==='number'?t.clearable:done;
-    $('td-clear').hidden=!done||TDSORT; $('td-clear').disabled=!cl; $('td-clear').textContent='Clear completed'+(typeof t.clearable==='number'&&cl?' ('+cl+')':'');
+    $('td-clear').hidden=!done||TDSORT; $('td-clear').disabled=!cl; $('td-clear').textContent=_t('Clear completed')+(typeof t.clearable==='number'&&cl?' ('+cl+')':'');
     if(changed('tdlist',JSON.stringify([items,TDSORT,TDED&&TDED.id,TDED&&TDED.due,pins,TDSTAMP]))) keepFocus(function(){ var L=$('td-list'); L.textContent='';
       items.forEach(function(x,i){ var r=el('div','td'+(x.done?' done':'')), a, z; r.setAttribute('role','listitem');
-        if(TDED&&TDED.id===x.id){ r.className='td ed'; var inp=document.createElement('input'); inp.type='text'; inp.value=TDED.v; inp.maxLength=200; inp.autocomplete='off'; inp.setAttribute('enterkeyhint','done'); inp.setAttribute('aria-label','Edit the task'); inp.setAttribute('data-fk','te'+x.id);
+        if(TDED&&TDED.id===x.id){ r.className='td ed'; var inp=document.createElement('input'); inp.type='text'; inp.value=TDED.v; inp.maxLength=200; inp.autocomplete='off'; inp.setAttribute('enterkeyhint','done'); inp.setAttribute('aria-label',_t('Edit the task')); inp.setAttribute('data-fk','te'+x.id);
           inp.oninput=function(){ if(TDED) TDED.v=inp.value };
           inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); tdSave() } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); tdCancel() } };
-          a=icBtn('mv','check','Save the task','ts'+x.id); a.onclick=function(){ tdSave() }; z=icBtn('mv','close','Cancel the edit','tn'+x.id); z.onclick=tdCancel;
-          var el2=dueWords(TDED.due), dk=icBtn('tddue'+(el2?' set':''),'due',el2?'Change the deadline: '+el2.text:'Add a deadline','tk'+x.id); dk.setAttribute('aria-haspopup','dialog');
+          a=icBtn('mv','check',_t('Save the task'),'ts'+x.id); a.onclick=function(){ tdSave() }; z=icBtn('mv','close',_t('Cancel the edit'),'tn'+x.id); z.onclick=tdCancel;
+          var el2=dueWords(TDED.due), dk=icBtn('tddue'+(el2?' set':''),'due',el2?_f('Change the deadline: %1$s',el2.text):_t('Add a deadline'),'tk'+x.id); dk.setAttribute('aria-haspopup','dialog');
           dk.onclick=function(){ askDue(TDED.due,function(v){ if(TDED&&TDED.id===x.id){ TDED.due=v; todoDraw(NT) } },function(){ return document.querySelector('[data-fk="tk'+x.id+'"]') }) };
           r.appendChild(inp); r.appendChild(dk); r.appendChild(a); r.appendChild(z); var ed=dueNode('span',TDED.due,false); if(ed){ ed.className+=' edue'; r.appendChild(ed) } }
         else if(TDSORT){ r.className+=' sort'; r.appendChild(el('div','tx',x.text));
-          a=icBtn('mv','up','Move up: '+x.text,'tu'+x.id); a.disabled=i===0; z=icBtn('mv','down','Move down: '+x.text,'tw'+x.id); z.disabled=i===items.length-1;
+          a=icBtn('mv','up',_f('Move up: %1$s',x.text),'tu'+x.id); a.disabled=i===0; z=icBtn('mv','down',_f('Move down: %1$s',x.text),'tw'+x.id); z.disabled=i===items.length-1;
           var mv=function(to,fk){ var o=items.map(function(y){ return y.id }); o.splice(to,0,o.splice(i,1)[0]); TDFOCUS=fk+x.id; send('todo:order:'+o.join(',')) };
           a.onclick=function(){ mv(i-1,'tu') }; z.onclick=function(){ mv(i+1,'tw') }; r.appendChild(a); r.appendChild(z) }
-        else { a=ckBtn(x.done); a.setAttribute('aria-label',(x.done?'Mark not done: ':'Mark done: ')+x.text); a.setAttribute('data-fk','tc'+x.id); a.onclick=function(){ send('todo:done:'+x.id+':'+(x.done?0:1)) };
-          var b2=el('button','tx',x.text); b2.type='button'; b2.setAttribute('aria-label','Edit: '+x.text); b2.setAttribute('data-fk','tx'+x.id); b2.onclick=function(){ tdEdit(x) };
-          var dl=dueNode('span',x.due,x.done); if(dl){ b2.appendChild(dl); b2.setAttribute('aria-label','Edit: '+x.text+'. '+dl.textContent) }
-          z=icBtn('mv','trash','Delete: '+x.text,'tdl'+x.id); z.onclick=function(){ TDFOCUS='undo'; send('todo:del:'+x.id) }; r.appendChild(a); r.appendChild(b2);
-          if(pins){ var pn=icBtn('mv pin',"pin",(x.pinned?'Unpin: ':'Pin: ')+x.text,'tp'+x.id); pn.setAttribute('aria-pressed',!!x.pinned); pn.onclick=function(){ TDFOCUS='tp'+x.id; send('todo:pin:'+x.id+':'+(x.pinned?0:1)) }; r.appendChild(pn) }
+        else { a=ckBtn(x.done); a.setAttribute('aria-label',_f(x.done?'Mark not done: %1$s':'Mark done: %1$s',x.text)); a.setAttribute('data-fk','tc'+x.id); a.onclick=function(){ send('todo:done:'+x.id+':'+(x.done?0:1)) };
+          var b2=el('button','tx',x.text); b2.type='button'; b2.setAttribute('aria-label',_f('Edit: %1$s',x.text)); b2.setAttribute('data-fk','tx'+x.id); b2.onclick=function(){ tdEdit(x) };
+          var dl=dueNode('span',x.due,x.done); if(dl){ b2.appendChild(dl); b2.setAttribute('aria-label',_f('Edit: %1$s',x.text+'. '+dl.textContent)) }
+          z=icBtn('mv','trash',_f('Delete: %1$s',x.text),'tdl'+x.id); z.onclick=function(){ TDFOCUS='undo'; send('todo:del:'+x.id) }; r.appendChild(a); r.appendChild(b2);
+          if(pins){ var pn=icBtn('mv pin',"pin",_f(x.pinned?'Unpin: %1$s':'Pin: %1$s',x.text),'tp'+x.id); pn.setAttribute('aria-pressed',!!x.pinned); pn.onclick=function(){ TDFOCUS='tp'+x.id; send('todo:pin:'+x.id+':'+(x.pinned?0:1)) }; r.appendChild(pn) }
           r.appendChild(z) }
         L.appendChild(r) }) });
     // Undo: offered for a few seconds after a delete or a clear. The offer is the browser's (t.undo), so it shows wherever the list is open.
-    var cnt=ok?(t.undo||0):0; $('td-undo').hidden=!cnt; if(cnt) $('td-undo-t').textContent=cnt===1?'Task deleted':cnt+' completed tasks cleared';
+    var cnt=ok?(t.undo||0):0; $('td-undo').hidden=!cnt; if(cnt) $('td-undo-t').textContent=cnt===1?_t('Task deleted'):_f('%1$s completed tasks cleared',cnt);
     if(changed('tdundo',cnt+'|'+items.length)){ clearTimeout(TDT); if(cnt) TDT=setTimeout(function(){ send('todo:forget') },8000) }
     if(TDFOCUS&&openName==='todo'){ var f=TDFOCUS==='undo'?(cnt?$('td-undo-b'):null):document.querySelector('[data-fk="'+TDFOCUS+'"]');
       if(f&&f.disabled) f=document.querySelector('[data-fk="'+(TDFOCUS.slice(0,2)==='tu'?'tw':'tu')+TDFOCUS.slice(2)+'"]');
@@ -1533,8 +1539,8 @@
   function remDraw(t,ok){ var r=t.rem, p=$('td-rem'), bt=$('td-rem-b'); p.hidden=!ok||!r; if(p.hidden) return;
     var bad=r.on&&r.blocked&&(t.items||[]).some(function(x){ return !x.done&&x.due });
     var late=r.on&&!bad&&r.exact===false, off=$('td-rem-off');
-    $('td-rem-t').textContent=bad?'Android is not showing Mack\u2019s reminders.':late?'Reminders may arrive a few minutes late.':r.on?'Deadline reminders are on.':'Deadline reminders are off.';
-    bt.textContent=bad?'Allow':late?'Allow exact time':r.on?'Turn off':'Turn on'; bt.onclick=function(){ send(bad?'todo:remindfix':late?'todo:remindexact':'todo:remind:'+(r.on?0:1)) };
+    $('td-rem-t').textContent=bad?_t('Android is not showing Mack\u2019s reminders.'):late?_t('Reminders may arrive a few minutes late.'):r.on?_t('Deadline reminders are on.'):_t('Deadline reminders are off.');
+    bt.textContent=bad?_t('Allow'):late?_t('Allow exact time'):r.on?_t('Turn off'):_t('Turn on'); bt.onclick=function(){ send(bad?'todo:remindfix':late?'todo:remindexact':'todo:remind:'+(r.on?0:1)) };
     off.hidden=!late; off.onclick=function(){ send('todo:remind:0') } }
   $('td-sort').onclick=function(){ TDSORT=!TDSORT; TDED=null; todoDraw(NT) };
   $('td-clear').onclick=function(){ TDFOCUS='undo'; send('todo:clear') };
@@ -1561,9 +1567,9 @@
     return s+'</svg>' }
   function drawCustomize(n){ var st=n.start||{}, bg=n.bg||{}, dark=!!(n.palette&&n.palette.dark), p=n.privacy||{}, on=wOn(n), order=wOrder(n), cnt=order.filter(function(k){ return on[k] }).length;
     // presets: a starting point. Any later change reads "Custom"; picking a preset again resets to it.
-    var pb=$('presets'); if(changed('presets',dark)){ pb.textContent=''; ['minimal','balanced','everything'].forEach(function(k){ var x=el('button'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k);
-      x.appendChild(art(mini(k,dark))); x.appendChild(document.createTextNode(k.charAt(0).toUpperCase()+k.slice(1))); x.onclick=function(){ send('preset:'+k) }; pb.appendChild(x) }) }
-    Array.prototype.forEach.call(pb.children,function(x){ x.setAttribute('aria-checked',x.getAttribute('data-v')===st.preset) }); $('pcap').textContent=st.preset==='custom'?'Custom':'';
+    var pb=$('presets'); if(changed('presets',dark)){ pb.textContent=''; var PN={minimal:_t('Minimal'),balanced:_t('Balanced'),everything:_t('Everything')}; ['minimal','balanced','everything'].forEach(function(k){ var x=el('button'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k);
+      x.appendChild(art(mini(k,dark))); x.appendChild(document.createTextNode(PN[k])); x.onclick=function(){ send('preset:'+k) }; pb.appendChild(x) }) }
+    Array.prototype.forEach.call(pb.children,function(x){ x.setAttribute('aria-checked',x.getAttribute('data-v')===st.preset) }); $('pcap').textContent=st.preset==='custom'?_t('Custom'):'';
     // wallpapers
     var cur=bg.kind==='GRADIENT'?'gradient':bg.kind==='IMAGE'?'image':bg.kind==='WALL'?bg.wall:'clean', wb=$('walls');
     if(changed('walls',dark)){ wb.textContent=''; WALL_ORDER.forEach(function(k){ var x=el('button'), th=el('span','th'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('data-v',k);
@@ -1574,7 +1580,7 @@
       if(k==='image'){ var th=x.firstChild, has=bg.kind==='IMAGE'&&bg.image; th.style.backgroundImage=has?'url('+bg.image+')':''; th.firstChild.style.display=has?'none':'' } });
     var gr=$('gr'); gr.hidden=bg.kind!=='GRADIENT';
     if(bg.kind==='GRADIENT'&&changed('gr',dark+'|'+bg.gradient)) keepFocus(function(){ gr.textContent=''; GRADS[dark?'d':'l'].forEach(function(cs,g){ var x=el('button'); x.type='button'; x.setAttribute('role','radio'); x.setAttribute('aria-checked',bg.gradient===g);
-      x.setAttribute('data-fk','gr'+g); x.style.background='linear-gradient(135deg,'+cs[0]+','+cs[1]+')'; x.setAttribute('aria-label','Gradient '+(g+1)); x.onclick=function(){ send('bg:grad:'+g) }; gr.appendChild(x) }) });
+      x.setAttribute('data-fk','gr'+g); x.style.background='linear-gradient(135deg,'+cs[0]+','+cs[1]+')'; x.setAttribute('aria-label',_f('Gradient %1$s',g+1)); x.onclick=function(){ send('bg:grad:'+g) }; gr.appendChild(x) }) });
     $('imgrow').hidden=bg.kind!=='IMAGE';
     radios('headsel','data-v',ORI?headNow():(st.head||'both'),headPick);
     partsDraw(n);
@@ -1584,26 +1590,26 @@
     Array.prototype.forEach.call(document.querySelectorAll('#modes button'),function(x){ var o=x.getAttribute('data-m').toUpperCase()===n.mode; x.className=o?'on':''; x.setAttribute('aria-checked',o) });
     [['styles','style'],['bars','bar'],['abars','abar']].forEach(function(g){ Array.prototype.forEach.call(document.querySelectorAll('#'+g[0]+' button'),function(x){ var o=x.getAttribute('data-k')===n[g[1]]; x.className=o?'on':''; x.setAttribute('aria-checked',o) }) });
     (function(){ var t=n.touch!==false; Array.prototype.forEach.call($('abars').querySelectorAll('button'),function(x){ x.disabled=!t }); $('abnote').hidden=t })();
-    var bn={ALWAYS:'always shown',NEW_TAB:'only on New Tab',HIDE:'hidden'}[n.bar], sn=(document.querySelector('#styles button.on')||{}).textContent;
-    $('more-sum').textContent=(sn?sn+' style':'Set once')+(bn?' \u00b7 bookmarks bar '+bn:'');
+    var bn={ALWAYS:_t('always shown'),NEW_TAB:_t('only on New Tab'),HIDE:_t('hidden')}[n.bar], sn=(document.querySelector('#styles button.on')||{}).textContent;
+    $('more-sum').textContent=(sn?_f('%1$s style',sn):_t('Set once'))+(bn?' \u00b7 '+_f('bookmarks bar %1$s',_t(bn)):'');
     tabsDraw(n.tabs);
     // "Page scrolls": on, the page scrolls and shows the bands below the first screen; off, the page stays put and everything opens in a side panel
     var sc=scrolls(n), bon=bOn(n); sw('sw-scroll',sc,function(){ send('pagescroll:'+(sc?'off':'on')) });
-    $('scroll-s').textContent=sc?'Scroll down for More from Dynamic Mack and more':'Off: everything opens in a side panel';
+    $('scroll-s').textContent=sc?_t('Scroll down for More from Dynamic Mack and more'):_t('Off: everything opens in a side panel');
     $('belowblk').hidden=!sc;
     if(changed('blist',JSON.stringify([sc,bon]))) keepFocus(function(){ var bl=$('blist'); bl.textContent='';
       Object.keys(BDEF).forEach(function(k){ var d=BDEF[k], r=el('div','rw'), t=el('div','t'), x=el('button','sw'); r.appendChild(I(d.icon)); t.appendChild(el('b',null,d.name)); t.appendChild(el('small',null,d.desc)); r.appendChild(t);
-        x.type='button'; x.appendChild(el('i')); x.setAttribute('role','switch'); x.setAttribute('aria-checked',!!bon[k]); x.setAttribute('aria-label',d.name+', below the first screen'); x.setAttribute('data-fk','bs'+k);
+        x.type='button'; x.appendChild(el('i')); x.setAttribute('role','switch'); x.setAttribute('aria-checked',!!bon[k]); x.setAttribute('aria-label',_f('%1$s, below the first screen',d.name)); x.setAttribute('data-fk','bs'+k);
         x.onclick=function(){ send('below:'+k+':'+(bon[k]?'off':'on')) }; r.appendChild(x); bl.appendChild(r) }) });
     // widgets: one switch each, and up / down buttons to reorder (never drag only)
-    $('wcount').textContent=cnt+' of '+order.length+' on'; $('busy').hidden=cnt<=busyAt();
+    $('wcount').textContent=_f('%1$s of %2$s on',cnt,order.length); $('busy').hidden=cnt<=busyAt();
     var noTd=!tdOk(n);   // a Guest session or a private tab keeps no list: the To-Do switch says so and cannot be turned on
     if(changed('wlist',JSON.stringify([order,on,noTd]))) keepFocus(function(){ var wl=$('wlist'); wl.textContent='';
-      order.forEach(function(k,i){ var d=WDEF[k], r=el('div','rw'), t=el('div','t'), na=k==='todo'&&noTd; r.appendChild(I(d.icon)); t.appendChild(el('b',null,d.name)); t.appendChild(el('small',null,na?'Not kept in Guest or private tabs':d.desc)); r.appendChild(t);
+      order.forEach(function(k,i){ var d=WDEF[k], r=el('div','rw'), t=el('div','t'), na=k==='todo'&&noTd; r.appendChild(I(d.icon)); t.appendChild(el('b',null,d.name)); t.appendChild(el('small',null,na?_t('Not kept in Guest or private tabs'):d.desc)); r.appendChild(t);
         function move(to,fk){ var o=order.slice(); o.splice(to,0,o.splice(i,1)[0]); send('widgets:order:'+o.join(',')); MVFOCUS=[k,fk] }
-        var up=el('button','mv'); up.type='button'; up.appendChild(I('up')); up.setAttribute('aria-label','Move '+d.name+' earlier'); up.setAttribute('data-fk','wu'+k); up.disabled=i===0; up.onclick=function(){ move(i-1,'wu') };
-        var dn=el('button','mv'); dn.type='button'; dn.appendChild(I('down')); dn.setAttribute('aria-label','Move '+d.name+' later'); dn.setAttribute('data-fk','wd'+k); dn.disabled=i===order.length-1; dn.onclick=function(){ move(i+1,'wd') };
-        var s=el('button','sw'); s.type='button'; s.appendChild(el('i')); s.setAttribute('role','switch'); s.setAttribute('aria-checked',!!on[k]); s.setAttribute('aria-label',d.name+' widget'); s.setAttribute('data-fk','ws'+k); s.disabled=na;
+        var up=el('button','mv'); up.type='button'; up.appendChild(I('up')); up.setAttribute('aria-label',_f('Move %1$s earlier',d.name)); up.setAttribute('data-fk','wu'+k); up.disabled=i===0; up.onclick=function(){ move(i-1,'wu') };
+        var dn=el('button','mv'); dn.type='button'; dn.appendChild(I('down')); dn.setAttribute('aria-label',_f('Move %1$s later',d.name)); dn.setAttribute('data-fk','wd'+k); dn.disabled=i===order.length-1; dn.onclick=function(){ move(i+1,'wd') };
+        var s=el('button','sw'); s.type='button'; s.appendChild(el('i')); s.setAttribute('role','switch'); s.setAttribute('aria-checked',!!on[k]); s.setAttribute('aria-label',_f('%1$s widget',d.name)); s.setAttribute('data-fk','ws'+k); s.disabled=na;
         s.onclick=function(){ send('widget:'+k+':'+(on[k]?'off':'on')) };
         r.appendChild(up); r.appendChild(dn); r.appendChild(s); wl.appendChild(r) }) });
     if(MVFOCUS){ var f=document.querySelector('[data-fk="'+MVFOCUS[1]+MVFOCUS[0]+'"]'); if(f&&f.disabled) f=document.querySelector('[data-fk="'+(MVFOCUS[1]==='wu'?'wd':'wu')+MVFOCUS[0]+'"]'); if(f&&document.activeElement!==f&&openName==='cust') f.focus({preventScroll:true}); MVFOCUS=null } }
@@ -1620,9 +1626,9 @@
     $('ph-reset').hidden=!(Object.keys(PST.u).length+Object.keys(PST.s).length);
     if(changed('phlist',o+JSON.stringify(st))) keepFocus(function(){ var bl=$('phlist'); bl.textContent='';
       PARTS.forEach(function(p,i){ var k=p[0], has=st[i][1], on=st[i][0]&&has, fixed=!has&&k!=='line'&&k!=='proj', r=el('div','rw'), t=el('div','t'), x=el('button','sw');
-        var why=k==='cards'?'Turn a widget on below first':k==='todo'?'Not kept in Guest or private tabs':'Not available here';
+        var why=k==='cards'?_t('Turn a widget on below first'):k==='todo'?_t('Not kept in Guest or private tabs'):_t('Not available here');
         t.appendChild(el('b',null,p[1])); t.appendChild(el('small',null,fixed?why:p[2])); r.appendChild(t);
-        x.type='button'; x.appendChild(el('i')); x.setAttribute('role','switch'); x.setAttribute('aria-checked',on); x.setAttribute('aria-label',p[1]+', '+(o==='u'?'phone upright':'phone on its side')); x.setAttribute('data-fk','ph'+k); x.disabled=fixed;
+        x.type='button'; x.appendChild(el('i')); x.setAttribute('role','switch'); x.setAttribute('aria-checked',on); x.setAttribute('aria-label',p[1]+', '+(o==='u'?_t('phone upright'):_t('phone on its side'))); x.setAttribute('data-fk','ph'+k); x.disabled=fixed;
         x.onclick=function(){ pSet(o,k,!on) }; r.appendChild(x); bl.appendChild(r) }) }) }
   $('ph-reset').onclick=function(){ PST={u:{},s:{}}; pSave(); phone(); if(NT) applyNT(NT); $('phsel').querySelector('.on').focus({preventScroll:true}) };
   // Tab layout (top strip, or a side bar on the left or right): drawn only from n.tabs, which the browser sends when it has that feature.
@@ -1634,7 +1640,7 @@
     fill('tabpos',t.position,'tabs:'); fill('tabmode',t.mode,'tabmode:'); $('tabmode').hidden=!side;
     var hov=typeof t.hover==='boolean', wid=typeof t.width==='number'&&t.width>0; $('tabmore').hidden=!side||(!hov&&!wid); $('tabhover-row').hidden=!hov; $('tabwidth').hidden=!wid;
     if(hov) sw('sw-tabhover',t.hover,function(){ send('tabhover:'+(t.hover?'off':'on')) });
-    if(wid){ $('tabwidth-s').textContent='Now '+Math.round(t.width)+' dp wide'; $('tabwidth').onclick=function(){ send('tabwidth:reset') } }
+    if(wid){ $('tabwidth-s').textContent=_f('Now %1$s dp wide',Math.round(t.width)); $('tabwidth').onclick=function(){ send('tabwidth:reset') } }
     var note=typeof t.note==='string'?t.note:''; $('tabnote').hidden=!note; $('tabnote').textContent=note }
   /* Start Page layout switch (Classic | Material You): only the buttons' state lives here; the Material You page itself is bundled separately. */
   function myApply(on){ Array.prototype.forEach.call(document.querySelectorAll('#mys button'),function(x){ var o=(x.getAttribute('data-k')==='on')===!!on; x.className=o?'on':''; x.setAttribute('aria-checked',o) }) }
@@ -1695,7 +1701,7 @@ function tint(p){var r=document.documentElement, dark=!!(p&&p.dark); r.style.set
   window.addEventListener('resize',function(){ phone(); if(NT) applyNT(NT); else goDraw(); rowEdges() });
   function setEngine(e){ if(!e) return; var btn=$('eng'), src=e.img||e.icon; if(!changed('eng',JSON.stringify([e.name,src,e.color]))) return;
     btn.textContent=''; if(src){ var im=document.createElement('img'); im.alt=''; im.src=src; btn.appendChild(im) } else { var sq=el('i'); sq.style.background=e.color||'#6b7280'; btn.appendChild(sq) }
-    btn.setAttribute('aria-label','Search engine: '+e.name+'. Change'); btn.title=e.name; $('sf').classList.add('hasEng'); $('q').setAttribute('aria-label','Search with '+e.name+', or paste a link or meeting link') }
+    btn.setAttribute('aria-label',_f('Search engine: %1$s. Change',e.name)); btn.title=e.name; $('sf').classList.add('hasEng'); $('q').setAttribute('aria-label',_f('Search with %1$s, or paste a link or meeting link',e.name)) }
 
   function applyNT(n){
     if(!n) return; NT=n; if(n.meetHosts&&n.meetHosts.length) MH=n.meetHosts;

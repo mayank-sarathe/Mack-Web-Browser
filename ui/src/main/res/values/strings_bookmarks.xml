@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_bookmarks">All Bookmarks</string>
+    <string name="bookmarks_bar_empty">Bookmarks you save show up here. Press Ctrl+D on a page.</string>
+    <string name="folder_named">Folder %1$s</string>
+    <string name="more_bookmarks">More bookmarks</string>
+    <string name="more_in_all_bookmarks">%1$d more in All Bookmarks</string>
+    <string name="edit_ellipsis">Edit…</string>
+    <plurals name="n_folders">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="and_folders">%1$s and %2$s</string>
+    <string name="no_room_for_folder">No room for another folder here (%1$d folders, %2$d levels)</string>
+    <string name="rename_folder">Rename folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="delete_named_question">Delete %1$s?</string>
+    <string name="delete_folder_message">The folder and everything in it (%1$s) will be deleted. This cannot be undone.</string>
+    <string name="top_level">Top level</string>
+    <string name="no_other_folder">There is no other folder yet.</string>
+    <string name="bookmark_removed">Bookmark removed</string>
+    <string name="bookmarks_full_removed">Bookmarks are full (%1$s). “%2$s” was removed to make room.</string>
+</resources>

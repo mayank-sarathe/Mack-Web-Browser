@@ -168,7 +168,7 @@ class BrowserTabListener(
     private fun heldByLock(tab: EngineTab) = tab.isPrivate && tab !in model.tabs
     override fun onCreateTab(opener: EngineTab): EngineTab? = if (heldByLock(opener)) null else tabs.openTab(null, private = opener.isPrivate, popup = true, place = { tabs.sameHome(it, opener) })?.also { tabs.openedBy(it, opener) }
     override fun onCloseRequested(tab: EngineTab) = tabs.closeRequested(tab)
-    override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast("Upgraded to https") }
+    override fun onHttpsUpgrade(tab: EngineTab, from: String, to: String) { toast(context.getString(R.string.upgraded_https)) }
     /** Only the tab in front may ask: a background tab cannot raise a dialog over the page the user is looking at. */
     override fun onExternalLink(tab: EngineTab, link: io.github.mackweb.browser.engine.ExternalLinks.Link) { if (tab === current) overlays.externalLinks.ask(tab, link) }
 
@@ -235,8 +235,8 @@ class BrowserTabListener(
     override fun onScriptCopy(tab: EngineTab, scriptName: String, text: String) {
         if (tab.isPrivate || !scriptMayAct(tab)) return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Userscript", text))
-        toast("The script \"${scriptName.take(30)}\" copied text")
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(context.getString(R.string.userscript_word), text))
+        toast(context.getString(R.string.script_copied, scriptName.take(30)))
     }
 
     override fun onFindResult(tab: EngineTab, activeIndex: Int, total: Int) = findBar.onResult(tab, activeIndex, total)
@@ -261,5 +261,5 @@ class BrowserTabListener(
 
     override fun onGeolocationRequest(tab: EngineTab, origin: String, decision: (Boolean) -> Unit) = if (heldByLock(tab)) decision(false) else policy.onGeolocationRequest(tab, origin, decision)
 
-    override fun onPopupBlocked(tab: EngineTab) { toast("Popup blocked. Allow popups for this site in Site settings.") }
+    override fun onPopupBlocked(tab: EngineTab) { toast(context.getString(R.string.popup_blocked)) }
 }

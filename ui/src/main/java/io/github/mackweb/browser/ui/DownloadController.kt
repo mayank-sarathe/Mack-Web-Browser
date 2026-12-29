@@ -289,7 +289,7 @@ class DownloadController(
     fun requestLink(tab: EngineTab, url: String) {
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return
         val userAgent = tab.userAgent; val page = tab.url; val profile = tab.profile
-        toast("Preparing the download\u2026")
+        toast(context.getString(R.string.preparing_download))
         pool.execute {
             val info = PageFetch(userAgent, page, { u -> cookiesOnMain(u, profile) }, timeoutMs = 8_000).head(url)
             // Closed or locked meanwhile: nothing is started for a tab that is gone.
@@ -302,12 +302,12 @@ class DownloadController(
         when (scheme) {
             "http", "https" -> ask(DownloadNames.resolve(url, contentDisposition, mimeType), contentLength, url, tab) { name, to -> startHttp(tab, url, name, mimeType, userAgent, to) }
             "data" -> {
-                val data = DataUrl.decode(url) ?: return toast("This download could not be read")
+                val data = DataUrl.decode(url) ?: return toast(context.getString(R.string.download_unreadable))
                 val name = DownloadNames.resolve(url, contentDisposition, mimeType ?: data.mime)
                 ask(name, data.bytes.size.toLong(), null, tab) { n, to -> saveData(tab, n, data, to) }
             }
             "blob" -> ask(DownloadNames.resolve(url, contentDisposition, mimeType), contentLength, null, tab) { name, to -> startBlob(tab, url, name, mimeType, to) }
-            else -> toast("This download type is not supported")
+            else -> toast(context.getString(R.string.download_unsupported))
         }
     }
 
@@ -326,7 +326,7 @@ class DownloadController(
         val now = android.os.SystemClock.elapsedRealtime()
         if (p == null || !DownloadConsent.mustAsk(dlPrefs.askWhere, inFront, automatic[key], now, tab.usedRecently)) { automatic[key] = now; start(FileNames.sanitize(name), dlPrefs.target); return }
         val open = asking[tab.id] ?: 0
-        if (open >= MAX_QUESTIONS) return toast("More downloads from that page were blocked")
+        if (open >= MAX_QUESTIONS) return toast(context.getString(R.string.downloads_blocked))
         asking[tab.id] = open + 1
         val userAgent = tab.userAgent
         p.show(name, size, probeUrl?.takeIf { inFront && size <= 0 }?.let { u -> { cb: (Long) -> Unit -> probeSize(u, userAgent, cb) } },
@@ -348,7 +348,7 @@ class DownloadController(
         val busy = (allRows() + live.keys.mapNotNull { id -> find(id)?.let { row(it) } })
             .filter { !it.state.isFinished() && dlPrefs.targetOf(it.d.id) == target }.map { it.d.name }.distinct()
         val unique = FileNames.unique(name, saver.existingNames(target) + busy)
-        if (unique != name) toast("A file named $name is already there: using $unique")
+        if (unique != name) toast(context.getString(R.string.file_exists_using, name, unique))
         return unique
     }
     private fun DownloadState.isFinished() = this == DownloadState.COMPLETED || this == DownloadState.FAILED || this == DownloadState.CANCELED
@@ -406,7 +406,7 @@ class DownloadController(
             heldByNetwork.remove(id); waiting.remove(id); update(id) { it.copy(state = DownloadState.RUNNING.name, error = null) }; saveFromPart(id); return
         }
         if (dlPrefs.wifiOnly && !onWifi()) {
-            toast("Waiting for Wi-Fi (Settings > Downloads > Wi-Fi only)")
+            toast(context.getString(R.string.waiting_wifi_toast))
             heldByNetwork += id   // continues by itself when Wi-Fi is back
             update(id) { it.copy(state = DownloadState.PAUSED.name, error = "Waiting for Wi-Fi") }; signals.renderPanel(); return
         }
@@ -526,8 +526,8 @@ class DownloadController(
 
     /** Swaps in a fresh link for a failed/expired download when it serves the same file, then continues from the saved bytes. */
     fun refreshLink(id: Long, newUrl: String, done: (String?) -> Unit) {
-        val d = find(id) ?: return done("Download not found")
-        if (!newUrl.startsWith("http://") && !newUrl.startsWith("https://")) return done("Paste a full http(s) link")
+        val d = find(id) ?: return done(context.getString(R.string.download_not_found))
+        if (!newUrl.startsWith("http://") && !newUrl.startsWith("https://")) return done(context.getString(R.string.paste_full_link))
         pool.execute {
             val msg: String? = try {
                 val probe = SegmentDownloader(newUrl, partOf(id), planOf(id), d.ua, referers[id], { u -> cookiesOnMain(u, d.profile) }, { _, _ -> }, 1, backoff)
@@ -535,13 +535,13 @@ class DownloadController(
                 val saved = PlanState.load(planOf(id))
                 val knownTotal = saved?.total ?: d.total
                 val knownTag = saved?.validator ?: d.etag
-                if (knownTotal > 0 && info.total > 0 && !ThreadPolicy.sameFile(knownTotal, knownTag, info.total, info.validator)) "That link serves a different file (size or version differs)"
+                if (knownTotal > 0 && info.total > 0 && !ThreadPolicy.sameFile(knownTotal, knownTag, info.total, info.validator)) context.getString(R.string.link_different_file)
                 else {
                     saved?.let { PlanState.save(planOf(id), PlanState(newUrl, it.total, it.validator ?: info.validator, it.segments)) }
                     ui.post { current().let { c -> c.update(id) { it.copy(url = newUrl, state = DownloadState.PAUSED.name, error = null, etag = it.etag ?: info.validator) }; c.run(id); c.signals.renderPanel() } }
                     null
                 }
-            } catch (e: Exception) { DownloadFlyoutText.friendlyError(e.message) ?: "Could not reach that link" }
+            } catch (e: Exception) { context.downloadError(e.message) ?: context.getString(R.string.link_unreachable) }
             ui.post { done(msg) }
         }
     }
@@ -575,11 +575,11 @@ class DownloadController(
         val d = find(id)
         live.remove(id)
         if (fellBack) {
-            toast("That folder is gone, so it was saved to Downloads")
+            toast(context.getString(R.string.folder_gone_saved))
             (dlPrefs.target as? SaveTarget.Tree)?.let { saver.forgetTree(it.uri); dlPrefs.target = SaveTarget.Downloads("") }   // the next download starts on Downloads, not on a dead folder
         }
         // The name of a private download is not shown over a normal tab.
-        if (uri != null && d != null && visible(d) && d.id !in ended && flyout?.isShowing != true) signals.showPill("Saved ${d.name}", listOf("Open" to { saver.open(uri, d.mime) }, "Share" to { saver.share(uri, d.mime) }))
+        if (uri != null && d != null && visible(d) && d.id !in ended && flyout?.isShowing != true) signals.showPill(context.getString(R.string.saved_named, d.name), listOf(context.getString(R.string.open) to { saver.open(uri, d.mime) }, context.getString(R.string.share) to { saver.share(uri, d.mime) }))
         forgetEnded()
         signals.renderPanel()
     }
@@ -598,8 +598,8 @@ class DownloadController(
         if (d.state == DownloadState.CANCELED.name) { dropPartial(id); update(id) { it.copy(done = 0, total = -1, etag = null) } }
         run(id)
     }
-    fun open(id: Long) { val d = find(id) ?: return; if (!d.uri.isNullOrBlank() && saver.exists(d.uri)) { if (!saver.open(d.uri, d.mime)) toast("No app can open this file") } else toast("The file is gone") }
-    fun share(id: Long) { val d = find(id) ?: return; if (!d.uri.isNullOrBlank() && saver.exists(d.uri)) saver.share(d.uri, d.mime) else toast("The file is gone") }
+    fun open(id: Long) { val d = find(id) ?: return; if (!d.uri.isNullOrBlank() && saver.exists(d.uri)) { if (!saver.open(d.uri, d.mime)) toast(context.getString(R.string.no_app_for_file)) } else toast(context.getString(R.string.file_gone)) }
+    fun share(id: Long) { val d = find(id) ?: return; if (!d.uri.isNullOrBlank() && saver.exists(d.uri)) saver.share(d.uri, d.mime) else toast(context.getString(R.string.file_gone)) }
 
     /** Removes the entry. For a finished download this also deletes the saved file; for a running one it stops it first. */
     fun delete(id: Long) {

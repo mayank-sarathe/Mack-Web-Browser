@@ -81,7 +81,7 @@ class FileUpload(
     fun privateUnlocked() {
         val k = kept?.takeUnless { hidden(it.tab) } ?: return
         kept = null
-        if (k.tab in model.tabs && !k.tab.isSleeping && k.tab.view === k.page) k.give() else signals.toast(UploadFlow.LOST)
+        if (k.tab in model.tabs && !k.tab.isSleeping && k.tab.view === k.page) k.give() else signals.toast(context.said(UploadFlow.LOST))
     }
 
     private inner class Ports(private val tab: EngineTab) : UploadPorts {
@@ -107,7 +107,7 @@ class FileUpload(
                     if (!open) return@startForResult
                     context.revokeUriPermission(uri, GRANT)
                     val taken = code == Activity.RESULT_OK && target.length() > 0
-                    if (code == Activity.RESULT_OK && !taken) note("The camera did not return a file")
+                    if (code == Activity.RESULT_OK && !taken) note(context.getString(R.string.camera_no_file))
                     if (!done(if (taken) uri.toString() else null)) files.discard(target)
                 }
                 true
@@ -123,12 +123,12 @@ class FileUpload(
         override fun showOptions(options: List<UploadOption>, onPick: (UploadOption) -> Unit, onDismiss: () -> Unit) {
             var picked = false
             val buttons = options.mapIndexed { i, o ->
-                StyledDialog.Btn(o.label, if (i == 0) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { picked = true; onPick(o) }
-            } + StyledDialog.Btn("Cancel")
-            val dialog = StyledDialog.choices(context, theme.kit, TITLE, buttons = buttons)
+                StyledDialog.Btn(o.words(context), if (i == 0) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { picked = true; onPick(o) }
+            } + StyledDialog.Btn(context.getString(R.string.cancel))
+            val dialog = StyledDialog.choices(context, theme.kit, context.getString(R.string.add_file), buttons = buttons)
             if (!dialog.isShowing) return onDismiss()
             sheet = dialog
-            dialog.setTitle(TITLE) // what TalkBack announces
+            dialog.setTitle(context.getString(R.string.add_file)) // what TalkBack announces
             // Posted, so that a button's own action has run whatever order Android reports the two in.
             dialog.setOnDismissListener { signals.ui.post { if (!picked) onDismiss() } }
         }
@@ -141,11 +141,10 @@ class FileUpload(
             return true
         }
 
-        override fun note(text: String) = signals.toast(text)
+        override fun note(text: String) = signals.toast(context.said(text))
     }
 
     private companion object {
-        const val TITLE = "Add a file"
         const val GRANT = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
 }

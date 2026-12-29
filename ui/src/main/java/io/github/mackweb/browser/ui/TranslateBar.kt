@@ -48,7 +48,7 @@ class TranslateBar(
         var declared = ""
         var source: String? = null
         var target = ""
-        var status = "Reading the page…"
+        var status = ""
         var run: BergamotTranslator.Run? = null
         /** Read by the download thread: the user closed the bar, so what is being downloaded for it is no longer wanted. */
         @Volatile var stopped = false
@@ -88,26 +88,27 @@ class TranslateBar(
         get() = prefs.getStringSet(NEVER_LANGUAGES_KEY, null)?.toSet().orEmpty()
         set(v) { prefs.edit { putStringSet(NEVER_LANGUAGES_KEY, v) } }
 
-    private fun name(language: String): String = Locale.forLanguageTag(language).getDisplayName(Locale.ENGLISH).ifEmpty { language }
+    private fun name(language: String): String = Locale.forLanguageTag(language).getDisplayName(context.resources.configuration.locales[0]).ifEmpty { language }
     private fun pair(from: String, to: String) = "${name(from)} → ${name(to)}"
-    private fun megabytes(bytes: Long) = "${maxOf(1L, (bytes + 500_000) / 1_000_000)} MB"
+    private fun megabytes(bytes: Long) = context.getString(R.string.megabytes, "${maxOf(1L, (bytes + 500_000) / 1_000_000)}")
 
     // ---- the bar ----
 
     private val buttons = ArrayList<TextView>()
-    private fun button(label: String, description: String, onClick: () -> Unit) = TextView(context).apply {
-        text = label; contentDescription = description; textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(48); setPadding(dp(8), 0, dp(8), 0)
+    /** [label] 0 is the ✕ button. */
+    private fun button(label: Int, description: Int, onClick: () -> Unit) = TextView(context).apply {
+        textSize = 14f; gravity = Gravity.CENTER; minWidth = dp(48); setPadding(dp(8), 0, dp(8), 0)
         isClickable = true; isFocusable = true; setOnClickListener { onClick() }; announceAs()
-    }.also { buttons += it }
+    }.localized { if (label == 0) text = "✕" else setText(label); contentDescription = context.getString(description) }.also { buttons += it }
 
     private val label = TextView(context).apply { textSize = 13f; maxLines = 2; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, dp(4), 0); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-    private val retry = button("Retry", "Translate the page again") { translateAgain() }
-    private val original = button("Original", "Show the original text") { toggleOriginal() }
-    private val options = button("Options", "Translation options") { showOptions() }
-    private val close = button("✕", "Close translation") { model.current?.let { decline(it); leave(it) } }
-    private val accept = button("Translate", "Translate this page") { acceptOffer() }.apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }
-    private val notNow = button("Not now", "Do not translate this page now") { model.current?.let { decline(it); forget(it) } }
-    private val neverOffer = button("Never…", "Stop offering for this language or this site") { showNever() }
+    private val retry = button(R.string.retry, R.string.translate_page_again) { translateAgain() }
+    private val original = button(R.string.original_text, R.string.show_original) { toggleOriginal() }
+    private val options = button(R.string.options_word, R.string.translation_options) { showOptions() }
+    private val close = button(0, R.string.close_translation) { model.current?.let { decline(it); leave(it) } }
+    private val accept = button(R.string.translate, R.string.translate_this_page) { acceptOffer() }.apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }
+    private val notNow = button(R.string.not_now, R.string.not_now_description) { model.current?.let { decline(it); forget(it) } }
+    private val neverOffer = button(R.string.never_ellipsis, R.string.stop_offering_description) { showNever() }
 
     val view = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(2), dp(8), dp(2)); isVisible = false
@@ -121,6 +122,8 @@ class TranslateBar(
         label.setTextColor(kit.ink)
         buttons.forEach { it.setTextColor(kit.ink); it.background = pressFeedback(context) }
         accept.setTextColor(kit.accent)
+        // A change of language has just put "Original" back on a button that may be offering the translation.
+        model.current?.let { jobs[it.id] }?.let { nameOriginal(it.original) }
     }
 
     /** Called whenever the tab in front or its page may have changed. */
@@ -133,17 +136,21 @@ class TranslateBar(
         close.isVisible = job != null
         options.isVisible = job != null
         if (offer != null) {
-            val question = "Translate from ${name(offer.source)}?"
+            val question = context.getString(R.string.translate_from_question, name(offer.source))
             label.text = question; label.contentDescription = question
-            accept.contentDescription = "Translate this page from ${name(offer.source)} into ${name(target)}"
+            accept.contentDescription = context.getString(R.string.translate_page_from_into, name(offer.source), name(target))
             retry.isVisible = false; original.isVisible = false
         }
         if (job == null) return
         label.text = job.status; label.contentDescription = job.status
         retry.isVisible = job.partial
         original.isVisible = job.run != null
-        original.text = if (job.original) "Translation" else "Original"
-        original.contentDescription = if (job.original) "Show the translation" else "Show the original text"
+        nameOriginal(job.original)
+    }
+
+    private fun nameOriginal(shown: Boolean) {
+        original.setText(if (shown) R.string.translation_shown else R.string.original_text)
+        original.contentDescription = context.getString(if (shown) R.string.show_translation else R.string.show_original)
     }
 
     // ---- the offer ----
@@ -191,9 +198,9 @@ class TranslateBar(
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         var shown: Dialog? = null
         fun entry(title: String, sub: String?, action: () -> Unit) = col.addView(kit.row(null, title, sub) { shown?.dismiss(); action(); forget(offer.tab) })
-        entry("Never for ${name(offer.source)}", "Do not offer to translate pages in ${name(offer.source)}") { neverLanguages = neverLanguages + offer.source }
-        entry("Never for this site", host) { sites.setPerm(host, SiteStore.TRANSLATE, Perm.BLOCK, false) }
-        shown = StyledDialog.choices(context, kit, "Stop offering", content = col, buttons = listOf(StyledDialog.Btn("Cancel")))
+        entry(context.getString(R.string.never_for_language, name(offer.source)), context.getString(R.string.never_for_language_note, name(offer.source))) { neverLanguages = neverLanguages + offer.source }
+        entry(context.getString(R.string.never_for_site), host) { sites.setPerm(host, SiteStore.TRANSLATE, Perm.BLOCK, false) }
+        shown = StyledDialog.choices(context, kit, context.getString(R.string.stop_offering), content = col, buttons = listOf(StyledDialog.Btn(context.getString(R.string.cancel))))
         dialog = shown
     }
 
@@ -206,7 +213,7 @@ class TranslateBar(
     fun rows(): List<PageMenuRow> {
         val tab = model.current?.takeIf { usable(it) } ?: return emptyList()
         val off = never(UrlPolicy.hostOf(tab.url))
-        return listOf(PageMenuRow("translate", if (off) "Translate page (off for this site)" else "Translate page", true) { open() })
+        return listOf(PageMenuRow("translate", if (off) context.getString(R.string.translate_page_off) else context.getString(R.string.translate_page), true) { open() })
     }
 
     private fun open() {
@@ -214,7 +221,7 @@ class TranslateBar(
         val host = UrlPolicy.hostOf(tab.url)
         when {
             jobs[tab.id]?.let { alive(it) } == true -> showOptions()
-            never(host) -> ask("Translation is off for this site", "You chose never to translate $host.", "Allow again") {
+            never(host) -> ask(context.getString(R.string.translation_off_title), context.getString(R.string.translation_off_message, host), context.getString(R.string.allow_again)) {
                 sites.setPerm(host, SiteStore.TRANSLATE, Perm.ASK, false); open()
             }
             else -> start(tab)
@@ -230,19 +237,19 @@ class TranslateBar(
 
     private fun start(tab: EngineTab, source: String? = null, into: String? = null) {
         forget(tab)
-        val job = Job(tab, tab.url, ++sessions)
+        val job = Job(tab, tab.url, ++sessions).apply { status = context.getString(R.string.reading_page) }
         job.source = source; job.target = into ?: target
         jobs[tab.id] = job
         sync()
         tab.evaluate(PageTranslate.collect(job.session)) { answer ->
             if (!alive(job)) return@evaluate
             val page = decode(answer)
-            if (page == null || page.second.isEmpty()) { drop(job); signals.toast("No text to translate on this page"); return@evaluate }
+            if (page == null || page.second.isEmpty()) { drop(job); signals.toast(context.getString(R.string.no_text_to_translate)); return@evaluate }
             job.declared = page.first; job.texts = page.second
             fun known(detected: String?) {
                 job.source = PageTranslate.source(job.declared, detected, catalogue.languages)
                 if (job.source != null) prepare(job)
-                else chooseLanguage(job, "What language is this page in?") { job.source = it; prepare(job) }
+                else chooseLanguage(job, context.getString(R.string.what_language)) { job.source = it; prepare(job) }
             }
             when {
                 job.source != null -> prepare(job)
@@ -279,31 +286,30 @@ class TranslateBar(
     private fun prepare(job: Job) {
         val source = job.source ?: return
         if (source == job.target) {
-            ask(job, "Already in ${name(source)}", "This page looks like it is already in ${name(source)}.", "Choose another language") {
-                chooseLanguage(job, "Translate into") { job.target = it; prepare(job) }
+            ask(job, context.getString(R.string.already_in, name(source)), context.getString(R.string.already_in_message, name(source)), context.getString(R.string.choose_language)) {
+                chooseLanguage(job, context.getString(R.string.translate_into)) { job.target = it; prepare(job) }
             }
             return
         }
         val plan = catalogue.plan(source, job.target)
-        if (plan == null) { drop(job); signals.toast("${pair(source, job.target)} cannot be translated"); return }
+        if (plan == null) { drop(job); signals.toast(context.getString(R.string.cannot_translate_pair, pair(source, job.target))); return }
         val missing = plan.filterNot { store.has(it) }
         if (missing.isEmpty()) translate(job, plan) else askDownload(job, plan, missing)
     }
 
     private fun askDownload(job: Job, plan: List<TranslateModels.Model>, missing: List<TranslateModels.Model>) {
         if (!inFront(job)) { drop(job); return }
-        val mobile = StyledDialog.check(context, kit, "Also use mobile data").apply { isChecked = !wifiOnly; isVisible = !store.onWifi() }
+        val mobile = StyledDialog.check(context, kit, context.getString(R.string.also_mobile_data)).apply { isChecked = !wifiOnly; isVisible = !store.onWifi() }
         val list = missing.joinToString("\n") { "${pair(it.from, it.to)}: ${megabytes(it.downloadSize)}" }
-        val through = if (plan.size == 2) "\nThis pair is translated through English." else ""
+        val through = if (plan.size == 2) "\n" + context.getString(R.string.through_english) else ""
         dialog = StyledDialog.show(
-            context, kit, "Download to translate?",
-            "$list\n\n${megabytes(missing.sumOf { it.downloadSize })} from Mozilla (${TranslateModels.HOST}), once, " +
-                "using ${megabytes(missing.sumOf { it.diskSize })} on this device. The page's text is not sent anywhere. " +
-                "You can delete languages in Settings.$through",
-            content = mobile, positive = "Download", onDecline = { drop(job) },
+            context, kit, context.getString(R.string.download_to_translate),
+            context.getString(R.string.translate_models_message, list, megabytes(missing.sumOf { it.downloadSize }), TranslateModels.HOST,
+                megabytes(missing.sumOf { it.diskSize }), through),
+            content = mobile, positive = context.getString(R.string.download), onDecline = { drop(job) },
         ) {
             val onlyWifi = !mobile.isChecked
-            if (onlyWifi && !store.onWifi()) { drop(job); signals.toast("Not on Wi-Fi. Connect, or tick Also use mobile data") }
+            if (onlyWifi && !store.onWifi()) { drop(job); signals.toast(context.getString(R.string.not_on_wifi)) }
             else download(job, plan, missing, onlyWifi)
         }
     }
@@ -311,15 +317,15 @@ class TranslateBar(
     private fun download(job: Job, plan: List<TranslateModels.Model>, missing: List<TranslateModels.Model>, onlyWifi: Boolean) {
         if (!alive(job)) return
         val total = megabytes(missing.sumOf { it.downloadSize })
-        status(job, "Downloading language models, $total…")
-        store.download(missing, onlyWifi, { job.stopped }, { if (alive(job)) status(job, "Downloading ${megabytes(it)} of $total…") }) { outcome ->
+        status(job, context.getString(R.string.downloading_models, total))
+        store.download(missing, onlyWifi, { job.stopped }, { if (alive(job)) status(job, context.getString(R.string.downloading_of, megabytes(it), total)) }) { outcome ->
             if (!alive(job)) return@download
             val problem = when (outcome) {
                 TranslationModelStore.Outcome.DONE -> return@download translate(job, plan)
                 TranslationModelStore.Outcome.STOPPED -> null
-                TranslationModelStore.Outcome.NOT_ON_WIFI -> "The download stopped: not on Wi-Fi"
-                TranslationModelStore.Outcome.NO_SPACE -> "Not enough free space for the language models"
-                TranslationModelStore.Outcome.FAILED -> "The language models could not be downloaded"
+                TranslationModelStore.Outcome.NOT_ON_WIFI -> context.getString(R.string.stopped_no_wifi)
+                TranslationModelStore.Outcome.NO_SPACE -> context.getString(R.string.no_space_models)
+                TranslationModelStore.Outcome.FAILED -> context.getString(R.string.models_failed)
             }
             drop(job)
             problem?.let { signals.toast(it) }
@@ -332,14 +338,14 @@ class TranslateBar(
         val pair = pair(job.source!!, job.target)
         val batch = ArrayList<String?>(PageTranslate.BATCH)
         var translated = 0
-        status(job, "$pair · Starting…")
+        status(job, context.getString(R.string.pair_starting, pair))
         fun step(i: Int) {
             if (!alive(job)) return
             if (i == job.texts.size) {
                 job.finished = true
                 run.close() // frees the models; the translated text stays with the page
-                val end = translatedStatus(pair, translated, job.texts.size)
-                if (end == null) { drop(job); signals.toast("This page could not be translated") }
+                val end = translatedStatus(pair, translated, job.texts.size) { id, what -> context.getString(id, what) }
+                if (end == null) { drop(job); signals.toast(context.getString(R.string.translate_failed)) }
                 else { job.partial = translated < job.texts.size; status(job, end) }
                 return
             }
@@ -370,7 +376,7 @@ class TranslateBar(
         val job = jobs[tab.id]?.takeIf { alive(it) && it.run != null } ?: return
         job.original = !job.original
         tab.evaluate(PageTranslate.show(job.session, job.original)) { answer ->
-            if (answer == "false" && job.finished) { drop(job); signals.toast("The page has changed. Translate it again") }
+            if (answer == "false" && job.finished) { drop(job); signals.toast(context.getString(R.string.page_changed)) }
         }
         sync()
     }
@@ -383,11 +389,11 @@ class TranslateBar(
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         var shown: Dialog? = null
         fun entry(title: String, sub: String?, action: () -> Unit) = col.addView(kit.row(null, title, sub, kit.icon("chevron", kit.faint, 18)) { shown?.dismiss(); action() })
-        entry("Translate into", name(job.target)) { chooseLanguage(job, "Translate into") { target = it; restart(job, job.source, it) } }
-        entry("Page language", job.source?.let { name(it) }) { chooseLanguage(job, "What language is this page in?") { restart(job, it, job.target) } }
-        entry("Translate again", "For text that has appeared since") { restart(job, job.source, job.target) }
-        if (!profiles.isGuest) entry("Never translate this site", host) { sites.setPerm(host, SiteStore.TRANSLATE, Perm.BLOCK, false); leave(job.tab) }
-        shown = StyledDialog.choices(context, kit, "Translation", content = col, buttons = listOf(StyledDialog.Btn("Close")))
+        entry(context.getString(R.string.translate_into), name(job.target)) { chooseLanguage(job, context.getString(R.string.translate_into)) { target = it; restart(job, job.source, it) } }
+        entry(context.getString(R.string.page_language), job.source?.let { name(it) }) { chooseLanguage(job, context.getString(R.string.what_language)) { restart(job, it, job.target) } }
+        entry(context.getString(R.string.translate_again), context.getString(R.string.translate_again_note)) { restart(job, job.source, job.target) }
+        if (!profiles.isGuest) entry(context.getString(R.string.never_translate_site), host) { sites.setPerm(host, SiteStore.TRANSLATE, Perm.BLOCK, false); leave(job.tab) }
+        shown = StyledDialog.choices(context, kit, context.getString(R.string.translation_shown), content = col, buttons = listOf(StyledDialog.Btn(context.getString(R.string.close_word))))
         dialog = shown
     }
 
@@ -403,7 +409,7 @@ class TranslateBar(
         catalogue.languages.sortedBy { name(it) }.forEach { code ->
             col.addView(kit.row(null, name(code), onClick = { answered = true; shown?.dismiss(); picked(code) }))
         }
-        shown = StyledDialog.choices(context, kit, title, content = col, buttons = listOf(StyledDialog.Btn("Cancel")))
+        shown = StyledDialog.choices(context, kit, title, content = col, buttons = listOf(StyledDialog.Btn(context.getString(R.string.cancel))))
         if (job != null && job.run == null) shown.setOnDismissListener { if (!answered) drop(job) }
         dialog = shown
     }
@@ -458,29 +464,29 @@ class TranslateBar(
         dismiss()
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         fun reopen() { showSettings() }
-        col.addView(kit.row(null, "Translate into", name(target), kit.icon("chevron", kit.faint, 18)) { dismiss(); chooseLanguage(null, "Translate into") { target = it; reopen() } })
-        col.addView(kit.toggleRow("Offer to translate pages", "When a page says it is in another language", offering, { offering = it }))
-        col.addView(kit.toggleRow("Download models on Wi-Fi only", "One for each direction, usually 15 to 40 MB", wifiOnly, { wifiOnly = it }))
-        col.addView(kit.section("Downloaded languages"))
+        col.addView(kit.row(null, context.getString(R.string.translate_into), name(target), kit.icon("chevron", kit.faint, 18)) { dismiss(); chooseLanguage(null, context.getString(R.string.translate_into)) { target = it; reopen() } })
+        col.addView(kit.toggleRow(context.getString(R.string.offer_translate), context.getString(R.string.offer_translate_note), offering, { offering = it }))
+        col.addView(kit.toggleRow(context.getString(R.string.models_wifi_only), context.getString(R.string.models_size_note), wifiOnly, { wifiOnly = it }))
+        col.addView(kit.section(context.getString(R.string.downloaded_languages)))
         fun note(text: String) = kit.text(text, 12.5f, kit.mute).apply { setPadding(dp(12), dp(6), dp(12), dp(6)) }
         val downloaded = catalogue.models.filter { store.has(it) }
-        if (downloaded.isEmpty()) col.addView(note("None."))
+        if (downloaded.isEmpty()) col.addView(note(context.getString(R.string.none_dot)))
         downloaded.groupBy { it.language }.entries.sortedBy { name(it.key) }.forEach { (code, models) ->
             val sub = models.joinToString(", ") { pair(it.from, it.to) } + " · " + megabytes(models.sumOf { it.diskSize })
-            col.addView(kit.row(null, name(code), sub, kit.smallButton("Delete", danger = true) { delete(models); reopen() }))
+            col.addView(kit.row(null, name(code), sub, kit.smallButton(context.getString(R.string.delete), danger = true) { delete(models); reopen() }))
         }
         val unwanted = neverLanguages
-        if (unwanted.isNotEmpty()) col.addView(kit.section("Never offer for"))
+        if (unwanted.isNotEmpty()) col.addView(kit.section(context.getString(R.string.never_offer_for)))
         unwanted.sortedBy { name(it) }.forEach { code ->
-            col.addView(kit.row(null, name(code), trailing = kit.smallButton("Allow") { neverLanguages = neverLanguages - code; dismiss(); reopen() }))
+            col.addView(kit.row(null, name(code), trailing = kit.smallButton(context.getString(R.string.allow)) { neverLanguages = neverLanguages - code; dismiss(); reopen() }))
         }
         val blocked = sites.hosts().filter { never(it) }
-        if (blocked.isNotEmpty()) col.addView(kit.section("Never translate"))
-        blocked.forEach { host -> col.addView(kit.row(null, host, trailing = kit.smallButton("Allow") { sites.setPerm(host, SiteStore.TRANSLATE, Perm.ASK, false); dismiss(); reopen() })) }
-        col.addView(kit.section("About"))
-        col.addView(note(ABOUT))
-        val all = StyledDialog.Btn("Delete all languages", StyledDialog.Btn.Kind.DANGER) { delete(downloaded) }
-        dialog = StyledDialog.choices(context, kit, "Translate pages", content = col, buttons = listOfNotNull(StyledDialog.Btn("Close"), all.takeIf { downloaded.isNotEmpty() }))
+        if (blocked.isNotEmpty()) col.addView(kit.section(context.getString(R.string.never_translate)))
+        blocked.forEach { host -> col.addView(kit.row(null, host, trailing = kit.smallButton(context.getString(R.string.allow)) { sites.setPerm(host, SiteStore.TRANSLATE, Perm.ASK, false); dismiss(); reopen() })) }
+        col.addView(kit.section(context.getString(R.string.section_about)))
+        col.addView(note(context.getString(R.string.translate_about, TranslateModels.HOST)))
+        val all = StyledDialog.Btn(context.getString(R.string.delete_all_languages), StyledDialog.Btn.Kind.DANGER) { delete(downloaded) }
+        dialog = StyledDialog.choices(context, kit, context.getString(R.string.translate_pages), content = col, buttons = listOfNotNull(StyledDialog.Btn(context.getString(R.string.close_word)), all.takeIf { downloaded.isNotEmpty() }))
     }
 
     /** Translations that are running end first: their models are about to go. */
@@ -494,16 +500,15 @@ class TranslateBar(
         /** Offer to translate a page in another language (on by default), and the languages it is never offered for. */
         const val OFFER_KEY = "translate_offer"
         const val NEVER_LANGUAGES_KEY = "translate_never_languages"
-        const val ABOUT = "Pages are translated on this device by Bergamot, the open-source translator Firefox uses. The page's text is not " +
-            "sent anywhere. Language models are downloaded from Mozilla (${TranslateModels.HOST}) when you agree. If a page does not " +
-            "say its language, Android's on-device text classifier guesses it. Frames a page shows from other sites are not " +
-            "translated. Machine translation makes mistakes. Not available in private tabs."
     }
 }
 
-/** What the bar says once every block was tried; null when none was translated. "Partly" comes first: a narrow bar cuts the end off. */
-internal fun translatedStatus(pair: String, translated: Int, total: Int): String? = when {
+/**
+ * What the bar says once every block was tried; null when none was translated. "Partly" comes first: a narrow bar cuts the end off.
+ * [words] puts the pair into one of the two sentences.
+ */
+internal fun translatedStatus(pair: String, translated: Int, total: Int, words: (Int, String) -> String): String? = when {
     translated <= 0 -> null
-    translated < total -> "Partly translated · $pair"
-    else -> "$pair · Translated on this device"
+    translated < total -> words(R.string.partly_translated, pair)
+    else -> words(R.string.translated_on_device, pair)
 }

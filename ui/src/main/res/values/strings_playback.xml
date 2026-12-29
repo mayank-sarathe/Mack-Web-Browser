@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_channel">Playback</string>
+    <string name="stop_word">Stop</string>
+    <string name="play_video_first">Play a video first</string>
+    <string name="pip_unavailable">Picture-in-picture is not available</string>
+</resources>

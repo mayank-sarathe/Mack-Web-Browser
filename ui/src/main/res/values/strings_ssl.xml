@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ssl_not_yet_valid">The certificate is not valid yet.</string>
+    <string name="ssl_expired">The certificate has expired.</string>
+    <string name="ssl_wrong_name">The certificate is for a different website name.</string>
+    <string name="ssl_untrusted">The certificate was not issued by a trusted authority (it may be self-signed).</string>
+    <string name="ssl_date">The certificate has expired or is not valid yet (if every site says this, check the date on this device).</string>
+    <string name="ssl_invalid">The certificate is not valid.</string>
+    <string name="ssl_no_https">This site did not answer with a secure (HTTPS) connection. It may not support HTTPS, or its setup is broken.</string>
+    <string name="ssl_outdated">This site uses an outdated security protocol or cipher that Android System WebView blocks. It cannot be bypassed over HTTPS.</string>
+    <string name="ssl_not_possible_title">Secure connection not possible</string>
+    <string name="ssl_protocol_message">%1$s\n\n%2$s\n\n%3$s\n\nTrying HTTP sends everything unencrypted, and only works if the site still serves plain HTTP.</string>
+    <string name="go_back">Go back</string>
+    <string name="try_http">Try HTTP (not secure)</string>
+    <string name="ssl_ignored_title">Certificate error ignored</string>
+    <string name="ssl_ignored_message">%1$s\n\n%2$s\n(%3$s)\n\nYou chose to open this site anyway for this session. Attackers on this network could read or change what you send to it.</string>
+    <string name="keep_for_now">Keep for now</string>
+    <string name="remove_exception">Remove exception</string>
+    <string name="ssl_not_private_title">Your connection is not private</string>
+    <string name="ssl_not_private_message">%1$s\n\n%2$s\n(%3$s)\n\nAttackers on this network could read or alter data sent to this site, such as passwords or card numbers.</string>
+    <string name="go_back_recommended">Go back (recommended)</string>
+    <string name="proceed_unsafe">Proceed anyway (unsafe)</string>
+</resources>

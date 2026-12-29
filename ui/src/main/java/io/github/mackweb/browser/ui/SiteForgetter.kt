@@ -16,9 +16,9 @@ class SiteForgetter(
     private val shields: ShieldsRequestFilter, private val policy: SitePolicy, private val signals: UiSignals,
 ) {
     fun ask(host: String) {
-        if (!engine.canForgetSite) { signals.toast(SiteForget.UNSUPPORTED); return }
+        if (!engine.canForgetSite) { signals.toast(context.getString(R.string.forget_unsupported)); return }
         val site = SiteForget.siteOf(host)
-        StyledDialog.show(context, theme.kit, SiteForget.title(site), SiteForget.message(site), positive = SiteForget.CONFIRM, danger = true) { forget(site) }
+        StyledDialog.show(context, theme.kit, context.getString(R.string.forget_title, site), context.getString(R.string.forget_message, site), positive = context.getString(R.string.forget_confirm), danger = true) { forget(site) }
     }
 
     private fun forget(site: String) {
@@ -28,14 +28,14 @@ class SiteForgetter(
         closeTabs(site)
         var running = 0
         var domain: String? = null
-        val done = { if (--running == 0) signals.toast(SiteForget.done(domain ?: site)) }
+        val done = { if (--running == 0) signals.toast(context.getString(R.string.forgot_site, domain ?: site)) }
         for (p in listOf(own, tabs.privateProfile()).distinct()) {
             running++
             val deleted = engine.forgetSite(p, site, done)
             if (deleted == null) running-- else domain = deleted
         }
         // WebView knows the real boundary of the site: the rest follows what it deleted, never a wider guess.
-        val gone = domain ?: run { signals.toast(SiteForget.FAILED); return }
+        val gone = domain ?: run { signals.toast(context.getString(R.string.forget_failed)); return }
         closeTabs(gone)
         session.store.removeHistory { SiteForget.coversUrl(gone, it) }
         // Tabs that left the site can still go Back to it: in memory and in what is saved of them.

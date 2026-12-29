@@ -47,24 +47,24 @@ class ShareImage(
         val folder = image.folder(id)
         val userAgent = tab.userAgent; val page = tab.url; val profile = tab.profile
         val cookies = ImageShare.cookies(page, blocksThirdPartyCookies(tab)) { u -> engine.cookiesFromWorker(signals.ui, u, profile) }
-        if (!url.startsWith("data:", true)) signals.toast("Getting the image\u2026")
+        if (!url.startsWith("data:", true)) signals.toast(context.getString(R.string.getting_image))
         pool.execute {
             try {
                 folder.mkdirs()
                 val part = File(folder, "part")
                 val mime = if (url.startsWith("data:", true)) {
-                    val data = ImageShare.fromData(url) ?: throw PageFetch.Refused("This image could not be read")
+                    val data = ImageShare.fromData(url) ?: throw PageFetch.Refused(context.getString(R.string.image_unreadable))
                     part.writeBytes(data.bytes)
                     data.mime
                 } else part.outputStream().use { out ->
                     PageFetch(userAgent, page, cookies).image(url, out, stop = { id != image.current })
                 }
                 val file = File(folder, ImageShare.fileName(url, mime))
-                if (!part.renameTo(file)) throw PageFetch.Refused("This image could not be saved")
+                if (!part.renameTo(file)) throw PageFetch.Refused(context.getString(R.string.image_unsaved))
                 signals.ui.post { deliver(tab, id, file, mime) }
             } catch (e: Exception) {
                 folder.deleteRecursively()
-                signals.ui.post { if (id == image.current) signals.toast((e as? PageFetch.Refused)?.message ?: "Couldn't get the image") }
+                signals.ui.post { if (id == image.current) signals.toast((e as? PageFetch.Refused)?.message ?: context.getString(R.string.image_fetch_failed)) }
             }
         }
     }
@@ -76,8 +76,8 @@ class ShareImage(
             val uri = MackFileProvider.uriFor(context, file)
             val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = ClipData.newRawUri(file.name, uri)
-            context.startActivity(Intent.createChooser(send, "Share image"))
-        } catch (_: Exception) { signals.toast("No app can share this image") }
+            context.startActivity(Intent.createChooser(send, context.getString(R.string.share_image)))
+        } catch (_: Exception) { signals.toast(context.getString(R.string.no_image_app)) }
     }
 }
 

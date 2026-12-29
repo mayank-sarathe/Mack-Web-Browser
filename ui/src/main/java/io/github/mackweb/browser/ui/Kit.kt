@@ -299,7 +299,7 @@ fun Kit.badge(label: String, fg: Int = mute, bg: Int = surfacePill) = TextView(c
 }
 
 /** A styled modal card instead of a stock AlertDialog: title, body view, Cancel / OK. [onOk] returns false to keep the dialog open. */
-fun Kit.sheet(title: String, body: View, ok: String = "OK", cancel: String? = "Cancel", onOk: () -> Boolean): android.app.Dialog {
+fun Kit.sheet(title: String, body: View, ok: String = "OK", cancel: String? = context.getString(R.string.cancel), onOk: () -> Boolean): android.app.Dialog {
     val d = android.app.Dialog(context)
     d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
     val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(14)) }
@@ -326,6 +326,6 @@ fun Kit.field(label: String, value: String = "", hint: String = ""): Pair<View, 
 
 /** A small name-entry card (new profile, rename). */
 fun Kit.prompt(title: String, initial: String, ok: (String) -> Unit) {
-    val (f, input) = field("Name", initial, "Name")
+    val (f, input) = field(context.getString(R.string.name), initial, context.getString(R.string.name))
     sheet(title, f, "OK") { ok(input.text.toString()); true }.show()
 }

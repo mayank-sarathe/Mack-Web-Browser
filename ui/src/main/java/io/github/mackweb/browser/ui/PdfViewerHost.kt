@@ -57,7 +57,7 @@ class PdfViewerHost(
         val origin = runCatching { val u = java.net.URI(url); "${u.scheme}://${u.rawAuthority.substringAfterLast('@')}/" }.getOrNull()
         val fetch = PdfFetch(url, agent, { u -> cookiesOnMain(u, profile) }, origin)
         fun prompt() { if (there(tab)) downloads.request(tab, url, userAgent, contentDisposition, mimeType, contentLength) }
-        signals.showPillFor("Opening PDF\u2026", listOf("Cancel" to { fetch.canceled = true }, "Download" to { fetch.canceled = true; prompt() }), 4000)
+        signals.showPillFor(context.getString(R.string.opening_pdf), listOf(context.getString(R.string.cancel) to { fetch.canceled = true }, context.getString(R.string.download) to { fetch.canceled = true; prompt() }), 4000)
         pool.execute {
             val document = PdfDocumentClient(context)
             val sizes = try {

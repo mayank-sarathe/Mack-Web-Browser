@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opening_pdf">Opening PDF…</string>
+    <string name="pdf_first_matches">Showing the first %1$d matches</string>
+    <string name="pdf_no_search">This PDF has no text to search. It may be scanned pictures</string>
+    <string name="pdf_no_select">This page has no text to select. It may be a scanned picture</string>
+    <string name="pdf_text">PDF text</string>
+    <string name="pdf_web_links">Only web links open from a PDF</string>
+</resources>

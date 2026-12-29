@@ -64,7 +64,7 @@ class DeviceSync(
 
     fun status(): String {
         val t = state.getLong(k("last"), 0L)
-        return if (t <= 0L) "Not synced yet" else "Last synced " + android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
+        return if (t <= 0L) context.getString(R.string.not_synced_yet) else context.getString(R.string.last_synced, android.text.format.DateUtils.getRelativeTimeSpanString(t, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS))
     }
 
     // ---- syncing ----
@@ -164,7 +164,7 @@ class DeviceSync(
                                 if (state.getString(k("salt", id), null) != Base64.getEncoder().encodeToString(salt)) { finish(false, ""); return@onSuccess }
                                 forget(id)
                                 val m = "Tab sync was turned off: the synced data was deleted from another device"
-                                signals.toast(m); finish(false, m)
+                                signals.toast(context.accountMessage(m)); finish(false, m)
                             }
                             is DeviceRounds.Result.Done -> {
                                 if (!state.contains(k("key", id))) { finish(false, "Tab sync is off"); return@onSuccess }
@@ -194,7 +194,7 @@ class DeviceSync(
             opened += device.name
         }
         state.edit { putString(k("seen", id), JSONObject().also { o -> seen.forEach { (s, t) -> o.put(s, t) } }.toString()) }
-        if (opened.isNotEmpty()) signals.toast(if (opened.size == 1) "A tab from ${opened[0]} opened" else "${opened.size} tabs from your other devices opened")
+        if (opened.isNotEmpty()) signals.toast(if (opened.size == 1) context.getString(R.string.tab_from_opened, opened[0]) else context.resources.getQuantityString(R.plurals.tabs_from_devices, opened.size, opened.size))
     }
 
     // ---- send a tab ----
@@ -203,18 +203,18 @@ class DeviceSync(
     fun pageRows(tab: EngineTab): List<PageMenuRow> {
         if (tab.isPrivate || !enabled || DeviceSyncRules.cleanUrl(tab.url) == null) return emptyList()
         val title = tab.title; val url = tab.url
-        return listOf(PageMenuRow("share", "Send to your devices", true) { chooseDevice(title, url) })
+        return listOf(PageMenuRow("share", context.getString(R.string.send_to_devices), true) { chooseDevice(title, url) })
     }
 
     private fun chooseDevice(title: String, url: String) {
         fun show(list: List<DevicePayload>) {
-            if (list.isEmpty()) { signals.toast("No other device yet. Set up tab sync on it with the same account and passphrase."); return }
-            StyledDialog.choices(context, kit, "Send to your devices", "It opens when that device next opens Mack. Waits up to 7 days.",
-                buttons = list.map { d -> StyledDialog.Btn(d.name) { send(d, title, url) } } + StyledDialog.Btn("Cancel"))
+            if (list.isEmpty()) { signals.toast(context.getString(R.string.no_device_toast)); return }
+            StyledDialog.choices(context, kit, context.getString(R.string.send_to_devices), context.getString(R.string.send_waits),
+                buttons = list.map { d -> StyledDialog.Btn(d.name) { send(d, title, url) } } + StyledDialog.Btn(context.getString(R.string.cancel)))
         }
         others?.takeIf { it.isNotEmpty() }?.let { show(it); return }
-        signals.toast("Looking for your devices\u2026")
-        syncNow { ok, msg -> if (ok) show(others.orEmpty()) else signals.toast(msg) }
+        signals.toast(context.getString(R.string.looking_devices))
+        syncNow { ok, msg -> if (ok) show(others.orEmpty()) else signals.toast(context.accountMessage(msg)) }
     }
 
     private fun send(to: DevicePayload, title: String, url: String) {
@@ -222,7 +222,7 @@ class DeviceSync(
         val box = DeviceSyncRules.send(outbox(), to.id, title, url, System.currentTimeMillis()) ?: return
         state.edit { putString(k("outbox"), DeviceCodec.outbox(box).toString()) }
         queueRetry()
-        syncNow { ok, _ -> signals.toast(if (ok) "Sent to ${to.name}" else "Not sent yet. It goes with the next sync.") }
+        syncNow { ok, _ -> signals.toast(if (ok) context.getString(R.string.sent_to, to.name) else context.getString(R.string.not_sent_yet)) }
     }
 
     // ---- set up, turn off, delete ----
@@ -230,15 +230,15 @@ class DeviceSync(
     /** Android's own consent, then [use] the token on [io] and hand the answer back on the main thread. */
     private fun <T> withDrive(use: (String) -> T, got: (Result<T>) -> Unit) {
         val act = window(); val account = email()
-        if (act == null || account == null) { signals.toast("Sign in with Google on this profile first"); got(Result.failure(IllegalStateException("not signed in"))); return }
+        if (act == null || account == null) { signals.toast(context.getString(R.string.sign_in_first)); got(Result.failure(IllegalStateException("not signed in"))); return }
         drive.authorize(act, account, true) { token, err ->
-            if (token == null) { signals.toast(err); got(Result.failure(IllegalStateException(err))); return@authorize }
-            tabSyncIo.execute { val r = runCatching { use(token) }; main.post { r.onFailure { signals.toast(drive.explain(it)) }; got(r) } }
+            if (token == null) { signals.toast(context.accountMessage(err)); got(Result.failure(IllegalStateException(err))); return@authorize }
+            tabSyncIo.execute { val r = runCatching { use(token) }; main.post { r.onFailure { signals.toast(context.accountMessage(drive.explain(it))) }; got(r) } }
         }
     }
 
     fun setUp() {
-        signals.toast("Looking in your Google Drive\u2026")
+        signals.toast(context.getString(R.string.looking_drive))
         withDrive({ DeviceRounds.keyFile(remote, it) }) { r -> r.onSuccess { askPassphrase(it) } }
     }
 
@@ -250,28 +250,28 @@ class DeviceSync(
         val id = profiles.activeId; val account = email() ?: return
         val body = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
         fun add(v: android.view.View) = body.addView(v, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(8) })
-        val name = StyledDialog.field(context, kit, "Name of this device", android.os.Build.MODEL.orEmpty())
-        val first = secretField(if (existing == null) "New passphrase (${DeviceSyncCrypto.MIN_PASSPHRASE} characters or more)" else "Your sync passphrase")
-        val second = if (existing == null) secretField("The passphrase again") else null
+        val name = StyledDialog.field(context, kit, context.getString(R.string.device_name), android.os.Build.MODEL.orEmpty())
+        val first = secretField(if (existing == null) context.getString(R.string.new_passphrase_hint, DeviceSyncCrypto.MIN_PASSPHRASE) else context.getString(R.string.your_passphrase))
+        val second = if (existing == null) secretField(context.getString(R.string.passphrase_again)) else null
         add(name); add(first); second?.let { add(it) }
         val error = kit.text("", 12.5f, kit.danger); add(error)
         var dialog: android.app.Dialog? = null
-        if (existing != null) add(kit.smallButton("Forgot it? Delete all synced data", danger = true) { dialog?.dismiss(); confirmDeleteAll() })
+        if (existing != null) add(kit.smallButton(context.getString(R.string.forgot_passphrase), danger = true) { dialog?.dismiss(); confirmDeleteAll() })
         var working = false
-        dialog = StyledDialog.show(context, kit, if (existing == null) "Create a sync passphrase" else "Enter your sync passphrase",
-            "Your tabs are encrypted with it before they go to your Google Drive. A forgotten passphrase cannot be recovered.",
-            content = android.widget.ScrollView(context).apply { addView(body) }, positive = "Turn on", autoClose = false) {
+        dialog = StyledDialog.show(context, kit, if (existing == null) context.getString(R.string.create_passphrase) else context.getString(R.string.enter_your_passphrase),
+            context.getString(R.string.passphrase_explain),
+            content = android.widget.ScrollView(context).apply { addView(body) }, positive = context.getString(R.string.turn_on), autoClose = false) {
             if (working) return@show
             val pass = CharArray(first.text.length).also { first.text.getChars(0, it.size, it, 0) }
             error.text = when {
-                existing == null && pass.size < DeviceSyncCrypto.MIN_PASSPHRASE -> "Use at least ${DeviceSyncCrypto.MIN_PASSPHRASE} characters."
-                second != null && second.text.toString() != first.text.toString() -> "The two passphrases are not the same."
-                pass.isEmpty() -> "Enter the passphrase."
+                existing == null && pass.size < DeviceSyncCrypto.MIN_PASSPHRASE -> context.getString(R.string.passcode_too_short, DeviceSyncCrypto.MIN_PASSPHRASE)
+                second != null && second.text.toString() != first.text.toString() -> context.getString(R.string.passphrase_mismatch)
+                pass.isEmpty() -> context.getString(R.string.enter_passphrase)
                 else -> ""
             }
             if (error.text.isNotEmpty()) { pass.fill('\u0000'); return@show }
             working = true
-            error.setTextColor(kit.mute); error.text = "Working\u2026"
+            error.setTextColor(kit.mute); error.text = context.getString(R.string.working)
             fun fail(m: String) { working = false; error.setTextColor(kit.danger); error.text = m }
             val device = DeviceSyncRules.cleanName(name.text.toString(), android.os.Build.MODEL.orEmpty().ifBlank { "Android" })
             withDrive({ token ->
@@ -282,12 +282,12 @@ class DeviceSync(
             }) { r ->
                 val made = r.getOrNull()
                 when {
-                    r.isFailure -> fail("Could not reach Google Drive.")
-                    made == null -> fail(if (existing != null) "Wrong passphrase." else "Another device set up sync just now. Close this and try again.")
-                    !save(id, account, device, made.first, made.second) -> fail("Android could not keep the key on this device.")
+                    r.isFailure -> fail(context.getString(R.string.drive_unreachable_dot))
+                    made == null -> fail(if (existing != null) context.getString(R.string.wrong_passphrase) else context.getString(R.string.sync_race))
+                    !save(id, account, device, made.first, made.second) -> fail(context.getString(R.string.key_not_kept))
                     else -> {
                         dialog?.dismiss(); onChanged()
-                        if (profiles.activeId == id) syncNow { _, msg -> signals.toast(msg) }
+                        if (profiles.activeId == id) syncNow { _, msg -> signals.toast(context.accountMessage(msg)) }
                     }
                 }
             }
@@ -315,7 +315,7 @@ class DeviceSync(
         lastAttempt.remove(id)
     }
 
-    fun rename() = kit.prompt("Name of this device", deviceName) { n ->
+    fun rename() = kit.prompt(context.getString(R.string.device_name), deviceName) { n ->
         if (!enabled) return@prompt
         state.edit { putString(k("name"), DeviceSyncRules.cleanName(n, deviceName)) }
         onChanged(); run(deliver = true)
@@ -325,33 +325,33 @@ class DeviceSync(
         if (!enabled) return
         withHistory = on
         queueRetry() // off leaves Drive even if this sync cannot get there now
-        run(deliver = true, interactive = true) { ok, msg -> if (!ok) signals.toast(msg) } // off takes it out of Drive at once
+        run(deliver = true, interactive = true) { ok, msg -> if (!ok) signals.toast(context.accountMessage(msg)) } // off takes it out of Drive at once
     }
 
     fun confirmTurnOff() {
         val id = profiles.activeId; val device = deviceId
-        StyledDialog.show(context, kit, "Turn off tab sync?", "This device's file is deleted from your Google Drive. Your other devices keep syncing.", positive = "Turn off") {
+        StyledDialog.show(context, kit, context.getString(R.string.turn_off_sync_title), context.getString(R.string.turn_off_sync_message), positive = context.getString(R.string.turn_off)) {
             closing = true
             dropPending(id) // no background try may put the file back
             withDrive({ DeviceRounds.removeDevice(remote, it, device) }) { r ->
                 closing = false
                 if (r.isSuccess) { forget(id); onChanged() }
-                else StyledDialog.show(context, kit, "Turn off anyway?", "Drive could not be reached, so this device's last upload stays there, encrypted, until you remove it.", positive = "Turn off") { forget(id); onChanged() }
+                else StyledDialog.show(context, kit, context.getString(R.string.turn_off_anyway_title), context.getString(R.string.turn_off_anyway_message), positive = context.getString(R.string.turn_off)) { forget(id); onChanged() }
             }
         }
     }
 
     fun confirmDeleteAll() {
         val id = profiles.activeId
-        StyledDialog.show(context, kit, "Delete all synced data?", "Every device's tabs and history are deleted from your Google Drive, and tab sync turns off on all of them. Bookmarks are not affected.", positive = "Delete", danger = true) {
+        StyledDialog.show(context, kit, context.getString(R.string.delete_synced_title), context.getString(R.string.delete_synced_message), positive = context.getString(R.string.delete), danger = true) {
             closing = true
             dropPending(id)
-            withDrive({ DeviceRounds.deleteAll(remote, it) }) { r -> closing = false; if (r.isSuccess) { forget(id); onChanged(); signals.toast("Synced data deleted") } }
+            withDrive({ DeviceRounds.deleteAll(remote, it) }) { r -> closing = false; if (r.isSuccess) { forget(id); onChanged(); signals.toast(context.getString(R.string.synced_deleted)) } }
         }
     }
 
     fun confirmRemove(device: DevicePayload) {
-        StyledDialog.show(context, kit, "Remove ${device.name}?", "Its file is deleted from your Google Drive. If tab sync is still on there, it comes back at its next sync: turn it off on that device, or delete all synced data and start again with a new passphrase.", positive = "Remove", danger = true) {
+        StyledDialog.show(context, kit, context.getString(R.string.remove_device_title, device.name), context.getString(R.string.remove_device_message), positive = context.getString(R.string.remove), danger = true) {
             withDrive({ DeviceRounds.removeDevice(remote, it, device.id) }) { r ->
                 if (r.isSuccess) { found = found?.let { (p, l) -> p to l.filter { it.id != device.id } }; onChanged() }
             }
@@ -365,17 +365,17 @@ class DeviceSync(
         if (!available) return null
         val box = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
         if (!enabled) {
-            box.addView(kit.row(kit.icon("device", kit.mute), "Tabs on your other devices", "Off. Encrypted with a passphrase, in your own Google Drive.", kit.smallButton("Set up") { setUp() }))
+            box.addView(kit.row(kit.icon("device", kit.mute), context.getString(R.string.tabs_other_devices), context.getString(R.string.tab_sync_off_note), kit.smallButton(context.getString(R.string.set_up)) { setUp() }))
             return box
         }
-        box.addView(kit.row(kit.icon("device", kit.ink), "Tab sync: $deviceName", status(), kit.smallButton("Sync now", primary = true) { syncNow { _, m -> signals.toast(m) } }))
-        box.addView(kit.toggleRow("Include history", "The last ${DeviceSyncRules.MAX_HISTORY} pages of this device, encrypted. Off takes them out of Drive.", withHistory, { setHistory(it) }, kit.icon("history", kit.mute)))
-        box.addView(kit.text("A sent tab arrives when the other device next opens Mack. A forgotten passphrase cannot be recovered. Private tabs are never included.", 12f, kit.mute).apply { setPaddingRelative(kit.dp(48), 0, kit.dp(14), kit.dp(4)) })
+        box.addView(kit.row(kit.icon("device", kit.ink), context.getString(R.string.tab_sync_named, deviceName), status(), kit.smallButton(context.getString(R.string.sync_now), primary = true) { syncNow { _, m -> signals.toast(context.accountMessage(m)) } }))
+        box.addView(kit.toggleRow(context.getString(R.string.include_history), context.getString(R.string.include_history_note, DeviceSyncRules.MAX_HISTORY), withHistory, { setHistory(it) }, kit.icon("history", kit.mute)))
+        box.addView(kit.text(context.getString(R.string.sent_tab_note), 12f, kit.mute).apply { setPaddingRelative(kit.dp(48), 0, kit.dp(14), kit.dp(4)) })
         val acts = android.widget.LinearLayout(context).apply { setPadding(kit.dp(12), kit.dp(4), kit.dp(12), kit.dp(8)) }
         fun act(v: android.view.View) = acts.addView(v, android.widget.LinearLayout.LayoutParams(-2, -2).apply { marginEnd = kit.dp(6) })
-        act(kit.smallButton("Rename") { rename() })
-        act(kit.smallButton("Turn off") { confirmTurnOff() })
-        act(kit.smallButton("Delete all", danger = true) { confirmDeleteAll() })
+        act(kit.smallButton(context.getString(R.string.rename)) { rename() })
+        act(kit.smallButton(context.getString(R.string.turn_off)) { confirmTurnOff() })
+        act(kit.smallButton(context.getString(R.string.delete_all), danger = true) { confirmDeleteAll() })
         box.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(acts) })
         return box
     }

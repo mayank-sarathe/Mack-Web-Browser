@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_word">Add</string>
+    <string name="play_word">Play</string>
+    <string name="save_offline_word">Save page for offline</string>
+    <string name="saved_groups_word">Saved groups</string>
+    <string name="try_again_word">Try again</string>
+    <string name="nothing_to_print">Nothing to print</string>
+    <string name="print_needs_window">Printing needs a window</string>
+    <string name="cannot_print">This page cannot be printed</string>
+    <string name="nothing_to_capture">Nothing to capture</string>
+    <string name="screenshot_word">Screenshot</string>
+    <string name="visible_area">Visible area</string>
+    <string name="full_page">Full page</string>
+    <string name="capture_failed">Could not capture the page</string>
+    <string name="capture_no_memory">Not enough memory for the whole page</string>
+    <string name="capture_whole_failed">Could not capture the whole page</string>
+    <string name="screenshot_failed">Could not save the screenshot</string>
+    <string name="screenshot_saved">Screenshot saved</string>
+    <string name="camera_in_call">The camera may be in use by a call. End the call first.</string>
+    <string name="camera_needed">Mack needs the camera to scan a code</string>
+    <string name="camera_unavailable">The camera is not available</string>
+    <string name="point_camera">Point the camera at a QR code</string>
+    <string name="scanned_link">Scanned link</string>
+    <string name="scanned_code">Scanned code</string>
+</resources>

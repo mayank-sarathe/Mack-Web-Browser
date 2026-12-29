@@ -70,9 +70,9 @@ class TopBanners(
         if (pills.any { it.key == "desktop" }) return
         val row = card()
         row.addView(kit.icon("monitor", kit.ink, 22), LinearLayout.LayoutParams(kit.dp(24), kit.dp(24)).apply { marginEnd = kit.dp(12) })
-        row.addView(kit.text(reason.text, 14f, kit.ink, false, 2).apply { maxWidth = kit.dp(300) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        row.addView(kit.text(reason.words(context), 14f, kit.ink, false, 2).apply { maxWidth = kit.dp(300) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val sw = Switch(context).apply {
-            isChecked = false; contentDescription = "Request desktop sites"
+            isChecked = false; contentDescription = context.getString(R.string.request_desktop)
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
             thumbTintList = android.content.res.ColorStateList(states, intArrayOf(kit.accent, kit.faint))
             trackTintList = android.content.res.ColorStateList(states, intArrayOf((kit.accent and 0x00FFFFFF) or 0x66000000, kit.surfacePill))
@@ -82,7 +82,7 @@ class TopBanners(
         }
         row.addView(sw, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = kit.dp(14) })
         row.addView(kit.icon("close", kit.mute, 18).apply {
-            contentDescription = "Dismiss"; setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15))
+            contentDescription = context.getString(R.string.dismiss_word); setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15))
             setOnClickListener { dismissed += reason; remove("desktop") }; announceAs()
         }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)).apply { marginStart = kit.dp(6) })
         add("desktop", row, null)

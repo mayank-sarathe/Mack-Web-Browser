@@ -265,7 +265,7 @@ class TabDragController(
                 else v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).alpha(1f).translationZ(0f).setDuration(140).start()
             }
             surface.dragEnded()
-            if (moved) surface.bounds.announceForAccessibility("Tab moved")
+            if (moved) surface.bounds.announceForAccessibility(context.getString(R.string.tab_moved))
         }
         // A drop moves or rebuilds the very view this touch is being delivered to, so it runs right after the touch, not inside it.
         if (wanted) surface.bounds.post { settle() } else settle()
@@ -297,7 +297,7 @@ class TabDragController(
             v.animate().translationX(if (dx > 0) w * 1.1f else -w * 1.1f).alpha(0f).setDuration(140).withEndAction { v.translationX = 0f; v.alpha = 1f; close(id) }.start()
         } else {
             v.animate().translationX(0f).alpha(1f).setDuration(160).start()
-            if (released && pinned && abs(dx) > w * CardSwipe.DISMISS_FRACTION) toast("Pinned tab. Unpin it first to close it")
+            if (released && pinned && abs(dx) > w * CardSwipe.DISMISS_FRACTION) toast(context.getString(R.string.pinned_close_hint))
         }
     }
 }

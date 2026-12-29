@@ -115,11 +115,11 @@ class PlaybackController(private val context: Context, private val ui: Handler, 
     }
 
     override fun current(): Playback? {
-        held?.let { return Playback(BackgroundPlayback.title(false, it.isPrivate, it.title), heldPlaying) }
+        held?.let { return Playback(context.said(BackgroundPlayback.title(false, it.isPrivate, it.title)), heldPlaying) }
         val tab = reader.speakingTab ?: return null
         val state = reader.speechState
         if (state == ReadAloud.State.IDLE || readingQuiet) return null
-        return Playback(BackgroundPlayback.title(true, tab.isPrivate, tab.title), state != ReadAloud.State.PAUSED)
+        return Playback(context.said(BackgroundPlayback.title(true, tab.isPrivate, tab.title)), state != ReadAloud.State.PAUSED)
     }
 
     override fun play() {

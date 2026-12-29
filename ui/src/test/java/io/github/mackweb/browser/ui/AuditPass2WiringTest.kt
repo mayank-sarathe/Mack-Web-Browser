@@ -43,13 +43,15 @@ class AuditPass2WiringTest {
         assertTrue(File(e + "SegmentDownloader.kt").readText().contains("HttpDownloadJob.Result(stop ?: HttpDownloadJob.Outcome.FAILED"))
     }
     @Test fun theRowSaysWhyADownloadIsWaiting() {
-        assertTrue(read("SidebarPanels.kt").contains("d.error?.takeIf { it.startsWith(\"Waiting for\") } ?: \"Paused\""))
+        assertTrue(read("SidebarPanels.kt").contains("d.error?.takeIf { it.startsWith(\"Waiting for\") }?.let { context.downloadMessage(it) } ?: context.getString(R.string.dl_paused)"))
+        assertEquals("Paused", StringResources.en("dl_paused"))
         assertTrue(read("DownloadController.kt").contains("error = if (id in heldByNetwork) it.error else null"))
     }
     @Test fun clearAllHistorySaysHowMuchItReallyClears() {
         val s = read("SidebarPanels.kt")
-        assertTrue("the count is the whole history, not the search result", s.contains("store.historyCount().let { n -> \"All \$n visited"))
-        assertTrue(s.contains("not only the ones this search shows"))
+        assertTrue("the count is the whole history, not the search result", s.contains("store.historyCount().let { n -> context.resources.getQuantityString(if (query.isEmpty()) R.plurals.clear_history_message else R.plurals.clear_history_message_search, n, n) }"))
+        val words = StringResources.of("values").getValue("clear_history_message_search")
+        assertTrue(words.values.all { it.contains("not only the ones this search shows") })
     }
     @Test fun theTwoStartPagesPanelMessagesDoNotSwallowEachOther() {
         // found when the Classic and Material You branches were merged: Material You's `panel:<id>` handler came first and took
@@ -68,8 +70,8 @@ class AuditPass2WiringTest {
     }
     @Test fun destructiveActionsAskFirst() {
         val s = read("SidebarPanels.kt")
-        assertTrue(s.contains("\"Clear all history?\"") && s.contains("\"Delete this download?\""))
-        assertFalse("a finished download must not be deleted without asking", s.contains("downloads.share(d.id) }; add(\"Delete\""))
+        assertTrue(s.contains("R.string.clear_all_history_title") && s.contains("R.string.delete_download_title"))
+        assertFalse("a finished download must not be deleted without asking", s.contains("downloads.share(d.id) }; add(context.getString(R.string.delete)"))
     }
     @Test fun aPrivateTabIsRefusedWhenProfilesCannotBeKeptApart() {
         assertTrue(read("TabController.kt").contains("if (private && !profiles.isGuest && !engine.supportsProfiles)"))

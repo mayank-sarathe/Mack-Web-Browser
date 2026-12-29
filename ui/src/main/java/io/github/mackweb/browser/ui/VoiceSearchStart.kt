@@ -59,15 +59,15 @@ class VoiceSearchStart(
 
     private fun failed(card: VoiceSheet, id: Int, chip: SearchEngine?, fail: VoiceSession.Step.Fail) {
         val message = when (fail.problem) {
-            VoiceSession.Problem.NOTHING_HEARD -> "Didn’t catch that"
-            VoiceSession.Problem.OFFLINE -> "Voice search needs a connection"
-            VoiceSession.Problem.MIC_BUSY -> "The microphone is busy"
+            VoiceSession.Problem.NOTHING_HEARD -> context.getString(R.string.didnt_catch)
+            VoiceSession.Problem.OFFLINE -> context.getString(R.string.voice_needs_net)
+            VoiceSession.Problem.MIC_BUSY -> context.getString(R.string.mic_busy)
             VoiceSession.Problem.USE_SYSTEM -> { card.dismiss(); askDevice(id, chip); return }
         }
-        val again = VoiceSheet.Choice("Try again", primary = true) { listen(id, chip) }
-        val cancel = VoiceSheet.Choice("Cancel") {}
+        val again = VoiceSheet.Choice(context.getString(R.string.try_again_word), primary = true) { listen(id, chip) }
+        val cancel = VoiceSheet.Choice(context.getString(R.string.cancel)) {}
         if (fail.words.isEmpty()) card.failed(message, "", cancel, again)
-        else card.failed(message, fail.words, cancel, VoiceSheet.Choice("Search") { open(id, chip, fail.words) }, again)
+        else card.failed(message, fail.words, cancel, VoiceSheet.Choice(context.getString(R.string.search_word)) { open(id, chip, fail.words) }, again)
     }
 
     private fun askDevice(id: Int, chip: SearchEngine?) {
@@ -78,7 +78,7 @@ class VoiceSearchStart(
             // The speech screen gets no allowance from "Lock private tabs": if it takes Mack off the screen, they lock as usual.
             PrivateLock.away.left()
         } catch (_: ActivityNotFoundException) {
-            signals.toast("This device has no voice input app")
+            signals.toast(context.getString(R.string.no_voice_app))
         }
     }
 

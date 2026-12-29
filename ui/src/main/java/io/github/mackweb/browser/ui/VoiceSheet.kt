@@ -20,7 +20,7 @@ import android.widget.TextView
  */
 internal class VoiceSheet(private val context: Context, private val kit: Kit, private val tapMic: () -> Unit, gone: () -> Unit) {
     private val dialog = Dialog(context).apply { requestWindowFeature(Window.FEATURE_NO_TITLE) }
-    private val title = kit.text("Listening…", 20f, kit.ink, true).apply {
+    private val title = kit.text(context.getString(R.string.listening), 20f, kit.ink, true).apply {
         gravity = Gravity.CENTER; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private val words: TextView = kit.text("", 17f, kit.ink).apply { gravity = Gravity.CENTER; maxLines = 3; minLines = 2 }
@@ -30,7 +30,7 @@ internal class VoiceSheet(private val context: Context, private val kit: Kit, pr
     }
     private val mic = FrameLayout(context).apply {
         background = kit.ripple(null, kit.dp(48))
-        contentDescription = "Stop listening and search"; isClickable = true; isFocusable = true
+        contentDescription = context.getString(R.string.stop_listening); isClickable = true; isFocusable = true
         setOnClickListener { tapMic() }; announceAs()
         addView(halo, FrameLayout.LayoutParams(kit.dp(72), kit.dp(72), Gravity.CENTER))
         addView(kit.icon("mic", kit.accent, 32), FrameLayout.LayoutParams(kit.dp(32), kit.dp(32), Gravity.CENTER))
@@ -53,7 +53,7 @@ internal class VoiceSheet(private val context: Context, private val kit: Kit, pr
             setLayout(minOf(context.resources.displayMetrics.widthPixels - kit.dp(32), kit.dp(440)), WindowManager.LayoutParams.WRAP_CONTENT)
         }
         dialog.setOnDismissListener { gone() }
-        buttons(Choice("Cancel") {})
+        buttons(Choice(context.getString(R.string.cancel)) {})
     }
 
     val isShowing get() = dialog.isShowing

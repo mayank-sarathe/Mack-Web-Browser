@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shields_status">इस साइट के लिए शील्ड्स %1$s</string>
+    <string name="shields_up">चालू</string>
+    <string name="shields_down">बंद</string>
+    <plurals name="shields_blocked_rest">
+        <item quantity="one">%1$d ट्रैकर, विज्ञापन या ऐसी चीज़ रोकी गई</item>
+        <item quantity="other">%1$d ट्रैकर, विज्ञापन और ऐसी चीज़ें रोकी गईं</item>
+    </plurals>
+    <string name="shields_footer_up">साइट ठीक न चले तो शील्ड्स बंद करके देखें.</string>
+    <string name="shields_footer_down">इससे Mack की प्राइवेसी सुरक्षा घट सकती है.</string>
+    <string name="shields_off_note">इस साइट के लिए शील्ड्स बंद हैं</string>
+    <string name="reset_zoom">ज़ूम रीसेट करें</string>
+    <string name="zoom">ज़ूम</string>
+    <string name="full_screen_menu">फ़ुल स्क्रीन</string>
+    <string name="expanded_no">सिमटा हुआ</string>
+    <string name="expanded_yes">फैला हुआ</string>
+    <string name="edit_profile">प्रोफ़ाइल बदलें</string>
+    <string name="guest_nothing_saved">गेस्ट · कुछ सेव नहीं होता</string>
+    <string name="local_not_signed_in">साइन इन नहीं · लोकल प्रोफ़ाइल</string>
+    <string name="sync_word">सिंक करें</string>
+    <string name="leave_guest">गेस्ट सेशन से निकलें</string>
+    <string name="back_to_profile">%1$s पर वापस जाएं</string>
+    <string name="google_services">Google सेवाएं</string>
+    <string name="add_account_profile">खाता / प्रोफ़ाइल जोड़ें</string>
+    <string name="guest">गेस्ट</string>
+    <string name="manage_profiles">प्रोफ़ाइल मैनेज करें</string>
+    <string name="shields_for">%1$s के लिए शील्ड्स</string>
+    <string name="allow_third_party">तीसरे पक्ष की कुकी की अनुमति दें</string>
+    <string name="allow_third_party_note">सिर्फ़ इस साइट के लिए, अगर साइन इन, भुगतान या वीडियो न चले</string>
+    <string name="advanced_options">और विकल्प</string>
+    <string name="shields_strict_short">सोशल विजेट और सेशन रीप्ले भी रोकता है, और सेटिंग में स्विच बंद हो तब भी तीसरे पक्ष की कुकी रोकता है. कुछ साइटें शायद न चलें.</string>
+    <string name="shields_maximum_short">सख्त के साथ ट्रैकर की बड़ी सूची. कुछ ट्रैकर और छोटे लिंक वाली सेवाएं बिगड़ सकती हैं.</string>
+    <string name="shields_down_note">इस साइट के लिए शील्ड्स बंद हैं. फिर चालू करने के लिए कोई मोड चुनें.</string>
+    <string name="mode_for_site">इस साइट के लिए मोड</string>
+    <string name="fingerprint_short">आंशिक: कैनवस, ऑडियो और डिवाइस के दो मान</string>
+    <string name="hide_cookie_short">बैनर छिपाता है; ‘मना करें’ दबा सकता है</string>
+    <string name="sponsor_on">चालू · YouTube के स्पॉन्सर वाले हिस्से छोड़ता है</string>
+    <string name="sponsor_off">बंद · शील्ड्स सेटिंग में चालू करें</string>
+    <string name="built_in_lists">पहले से शामिल सूचियां</string>
+    <string name="desktop_site_note">इस साइट से डेस्कटॉप लेआउट मांगें</string>
+    <string name="allow_popups">पॉप-अप की अनुमति दें</string>
+    <string name="allow_popups_note">इस साइट को नई विंडो खोलने दें</string>
+    <string name="all_site_permissions">साइट की सभी अनुमतियां</string>
+    <string name="all_site_permissions_note">कैमरा, माइक्रोफ़ोन, जगह और बाकी</string>
+    <string name="open_shields_settings">शील्ड्स की सभी सेटिंग खोलें</string>
+    <string name="learn_more">ज़्यादा जानें</string>
+</resources>

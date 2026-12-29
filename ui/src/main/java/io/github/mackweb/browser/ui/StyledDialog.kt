@@ -19,7 +19,7 @@ object StyledDialog {
     @android.annotation.SuppressLint("MissingPermission", "ClickableViewAccessibility")
     fun show(
         context: Context, kit: Kit, title: String, message: String? = null, content: View? = null,
-        positive: String, danger: Boolean = false, negative: String? = "Cancel",
+        positive: String, danger: Boolean = false, negative: String? = context.getString(R.string.cancel),
         /** Taps on the positive button earlier than this after the dialog appeared are ignored (they were meant for the page underneath). */
         guardMs: Long = 0, /** Runs whenever the dialog goes away without the positive button having been accepted. */ onDecline: (() -> Unit)? = null,
         /** True when the dialog is a consent: not dismissed by an outside tap, and Enter picks the safe button. */ consent: Boolean = false,
@@ -76,7 +76,7 @@ object StyledDialog {
                     button.setOnTouchListener { _, ev ->
                         val covered = ev.flags and android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED != 0
                         if (covered && ev.actionMasked == android.view.MotionEvent.ACTION_UP)
-                            android.widget.Toast.makeText(context, "Another app is drawing over Mack. Turn it off, then try again.", android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(context, context.getString(R.string.overlay_blocking), android.widget.Toast.LENGTH_LONG).show()
                         covered
                     }
                 }

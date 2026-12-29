@@ -37,11 +37,12 @@ object ProxyApplier {
     fun flush(then: () -> Unit) = gate.flush(then)
 
     /** What to answer instead of letting [request] out, or null to go on. Call it off the main thread only: it may wait. */
-    fun refusal(request: WebResourceRequest): WebResourceResponse? {
+    fun refusal(request: WebResourceRequest, context: android.content.Context): WebResourceResponse? {
         if (request.url.scheme?.lowercase() !in setOf("http", "https") || gate.mayConnect()) return null
         val page = if (!request.isForMainFrame) "" else
-            "<!doctype html><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px'><h2>Mack can’t use your proxy</h2>" +
-                "<p>Nothing is loaded without it. Turn the proxy off in Settings, Privacy &amp; Shields, or update Android System WebView.</p>"
+            "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><body style='font-family:sans-serif;padding:24px'>" +
+                "<h2>${android.text.TextUtils.htmlEncode(context.getString(R.string.web_proxy_unusable_title))}</h2>" +
+                "<p>${android.text.TextUtils.htmlEncode(context.getString(R.string.web_proxy_unusable))}</p>"
         return WebResourceResponse("text/html", "utf-8", 403, "Proxy unavailable", mapOf("Cache-Control" to "no-store"), ByteArrayInputStream(page.toByteArray()))
     }
 }

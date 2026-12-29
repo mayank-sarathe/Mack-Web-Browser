@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clear_scope_guest">Only this Guest session is cleared.</string>
+    <string name="clear_scope_profile">Only the current profile, “%1$s”, is cleared.</string>
+    <string name="clear_scope_shared">Exception: this Android System WebView shares cookies and site data between profiles, so those are cleared for all of them.</string>
+    <string name="clear_choose">Choose what to delete.</string>
+    <string name="range_phrase_hour">from the last hour</string>
+    <string name="range_phrase_day">from the last 24 hours</string>
+    <string name="range_phrase_week">from the last 7 days</string>
+    <string name="range_phrase_four_weeks">from the last 4 weeks</string>
+    <string name="range_phrase_all">from all time</string>
+    <string name="clear_part_history">history and recently closed tabs %1$s</string>
+    <string name="clear_part_site_data">cookies, site data and cache from all time</string>
+    <string name="clear_part_downloads">finished entries in the download list %1$s</string>
+    <string name="clear_deletes">Deletes %1$s.</string>
+    <string name="clear_also_shields">The record of what Shields blocked, shared by all profiles, is deleted too.</string>
+    <string name="clear_signed_out">You will be signed out of sites.</string>
+    <string name="clear_keeps">Bookmarks and downloaded files are kept.</string>
+    <string name="clear_private_closed">Your private tabs are closed too.</string>
+    <string name="time_range_button">"Time range: %1$s  ▾"</string>
+    <string name="time_range">Time range, %1$s</string>
+    <string name="clear_history_hint">Also your recently closed tabs, and the Back history of open tabs.</string>
+    <string name="clear_site_data">Cookies, site data and cache</string>
+    <string name="clear_site_data_hint">Always all time: Android cannot delete these by time.</string>
+    <string name="download_list">Download list</string>
+    <string name="download_list_hint">Finished entries only. Downloaded files stay.</string>
+    <string name="clear_data_title">Clear browsing data?</string>
+</resources>

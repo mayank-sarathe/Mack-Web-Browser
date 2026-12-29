@@ -79,8 +79,8 @@ class BookmarksBarView(
         view.setBackgroundColor(style.toolbarBg2)
         line.setBackgroundColor(kit.line)
         allButton.apply {
-            text = "All Bookmarks"; textSize = 12.5f; setTextColor(kit.ink); gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
-            contentDescription = "All Bookmarks"; isClickable = true; isFocusable = true
+            text = context.getString(R.string.all_bookmarks); textSize = 12.5f; setTextColor(kit.ink); gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), 0)
+            contentDescription = context.getString(R.string.all_bookmarks); isClickable = true; isFocusable = true
             setCompoundDrawablesRelativeWithIntrinsicBounds(Icons.get("star", kit.mute).also { it.setBounds(0, 0, dp(16), dp(16)) }, null, null, null); compoundDrawablePadding = dp(6)
             insetBackground(kit.ripple(null, dp(8)), dp(10)); setOnClickListener { actions.allBookmarks() }; announceAs()
         }
@@ -97,7 +97,7 @@ class BookmarksBarView(
         chipRow.removeAllViews()
         if (view.width == 0) return
         val groupsWidth = fillGroups()
-        if (list.isEmpty()) { chipRow.addView(kit.text("Bookmarks you save show up here. Press Ctrl+D on a page.", 12f, kit.faint).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END }); return }
+        if (list.isEmpty()) { chipRow.addView(kit.text(context.getString(R.string.bookmarks_bar_empty), 12f, kit.faint).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END }); return }
         val chips = list.map { if (it is BookmarkFolder) folderChip(it) else chip(it as BrowserStore.Entry) }
         val widths = chips.map { c -> c.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); c.measuredWidth }
         allButton.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
@@ -122,7 +122,7 @@ class BookmarksBarView(
     }
 
     private fun folderChip(f: BookmarkFolder): View =
-        chipFrame(f, kit.icon("folder", kit.mute, 16), f.name, "Folder ${f.name}", f.name, { folderPopover(it, f.id) }, { folderMenu(it, f) })
+        chipFrame(f, kit.icon("folder", kit.mute, 16), f.name, context.getString(R.string.folder_named, f.name), f.name, { folderPopover(it, f.id) }, { folderMenu(it, f) })
 
     private fun chipFrame(item: Any, lead: View, label: String, description: String, tip: String, click: (View) -> Unit, menu: (View) -> Unit) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(8), 0, dp(10), 0); tag = item
@@ -149,7 +149,7 @@ class BookmarksBarView(
 
     private fun chevron(all: List<Any>, from: Int): View = TextView(context).apply {
         text = "\u00BB"; textSize = 16f; setTextColor(kit.ink); gravity = Gravity.CENTER; setPadding(dp(10), 0, dp(10), dp(2)); tag = OVERFLOW
-        contentDescription = "More bookmarks"; tooltipText = "More bookmarks"; isClickable = true; isFocusable = true; insetBackground(kit.ripple(null, dp(8)), dp(10)); minWidth = dp(48)
+        contentDescription = context.getString(R.string.more_bookmarks); tooltipText = context.getString(R.string.more_bookmarks); isClickable = true; isFocusable = true; insetBackground(kit.ripple(null, dp(8)), dp(10)); minWidth = dp(48)
         setOnClickListener { popover(it, all.drop(from)) }; announceAs()
     }
 
@@ -166,8 +166,8 @@ class BookmarksBarView(
         popup?.dismiss()
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
         lateinit var pw: PopupWindow
-        if (folder != null && folder.parent.isNotEmpty()) col.addView(kit.row(kit.icon("back", kit.mute, 16), "Back") { folderPopover(anchor, folder.parent) })
-        if (folder != null && items.isEmpty()) col.addView(kit.text("Empty folder", 13f, kit.faint).apply { setPadding(dp(12), dp(10), dp(12), dp(10)) })
+        if (folder != null && folder.parent.isNotEmpty()) col.addView(kit.row(kit.icon("back", kit.mute, 16), context.getString(R.string.back)) { folderPopover(anchor, folder.parent) })
+        if (folder != null && items.isEmpty()) col.addView(kit.text(context.getString(R.string.empty_folder), 13f, kit.faint).apply { setPadding(dp(12), dp(10), dp(12), dp(10)) })
         items.forEach { item ->
             if (item is BookmarkFolder) {
                 col.addView(kit.row(kit.icon("folder", kit.mute, 20), item.name) { folderPopover(anchor, item.id) }.apply {
@@ -181,7 +181,7 @@ class BookmarksBarView(
                 setOnLongClickListener { chipMenu(this, e); true }; setOnContextClickListener { chipMenu(this, e); true }
             })
         }
-        if (more > 0) col.addView(kit.row(kit.icon("star", kit.mute, 16), "$more more in All Bookmarks") { pw.dismiss(); actions.allBookmarks() })
+        if (more > 0) col.addView(kit.row(kit.icon("star", kit.mute, 16), context.getString(R.string.more_in_all_bookmarks, more)) { pw.dismiss(); actions.allBookmarks() })
         val scroll = ScrollView(context).apply { addView(col) }
         pw = PopupWindow(scroll, dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
             setBackgroundDrawable(GradientDrawable().apply { setColor(kit.surfacePopover); cornerRadius = kit.popRadius.toFloat(); setStroke(1, kit.line) })
@@ -197,11 +197,11 @@ class BookmarksBarView(
 
     private fun chipMenu(anchor: View, e: BrowserStore.Entry) {
         PopupMenu(context, anchor).apply {
-            menu.add(0, 1, 0, "Open in new tab"); menu.add(0, 2, 1, "Edit\u2026"); menu.add(0, 4, 2, "Move to\u2026"); menu.add(0, 3, 3, "Remove")
+            menu.add(0, 1, 0, context.getString(R.string.open_in_new_tab)); menu.add(0, 2, 1, context.getString(R.string.edit_ellipsis)); menu.add(0, 4, 2, context.getString(R.string.move_to_ellipsis)); menu.add(0, 3, 3, context.getString(R.string.remove))
             setOnMenuItemClickListener { m ->
                 when (m.itemId) {
                     1 -> actions.openInNewTab(e.url); 2 -> actions.rename(e.url, e.title); 3 -> { popup?.dismiss(); actions.remove(e.url) }
-                    4 -> { popup?.dismiss(); BookmarkDialogs.moveTo(context, kit, store().folders(), "Move to folder", e.folder, { true }) { store().moveBookmark(e.url, it); actions.changed() } }
+                    4 -> { popup?.dismiss(); BookmarkDialogs.moveTo(context, kit, store().folders(), context.getString(R.string.move_to_folder), e.folder, { true }) { store().moveBookmark(e.url, it); actions.changed() } }
                 }
                 true
             }
@@ -210,7 +210,7 @@ class BookmarksBarView(
 
     private fun folderMenu(anchor: View, f: BookmarkFolder) {
         PopupMenu(context, anchor).apply {
-            menu.add(0, 1, 0, "Rename\u2026"); menu.add(0, 2, 1, "Delete\u2026")
+            menu.add(0, 1, 0, context.getString(R.string.rename_ellipsis)); menu.add(0, 2, 1, context.getString(R.string.delete_ellipsis))
             setOnMenuItemClickListener { m ->
                 popup?.dismiss()
                 if (m.itemId == 1) BookmarkDialogs.renameFolder(context, kit, store(), f) { actions.changed() }

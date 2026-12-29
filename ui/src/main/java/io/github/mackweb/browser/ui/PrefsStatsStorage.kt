@@ -20,17 +20,17 @@ class PrefsHistoryStorage(private val prefs: SharedPreferences) : io.github.mack
 
 /** The one place the Start Pages and mack://shields get their numbers: a snapshot (and its JSON) of the shared [io.github.mackweb.browser.engine.ShieldsHistory]. */
 object PrivacyPayload {
-    fun json(s: io.github.mackweb.browser.engine.PrivacyStatsSnapshot, meetings: Boolean, protectedNow: Boolean): org.json.JSONObject = org.json.JSONObject()
+    fun json(s: io.github.mackweb.browser.engine.PrivacyStatsSnapshot, meetings: Boolean, protectedNow: Boolean, locale: java.util.Locale = java.util.Locale.ENGLISH): org.json.JSONObject = org.json.JSONObject()
         .put("today", s.blockedToday).put("last7", s.blocked7Days).put("all", s.blockedAllTime)
         .put("bytesToday", s.estimatedBytesSavedToday).put("bytesAll", s.estimatedBytesSavedAllTime)
         .put("msToday", s.estimatedMsSavedToday).put("msAll", s.estimatedMsSavedAllTime)
         .put("dataToday", s.dataToday).put("dataAll", s.dataAllTime).put("timeToday", s.timeToday).put("timeAll", s.timeAllTime)
         .put("visible", s.showNumbers).put("gpc", s.gpcEnabled).put("meetings", meetings).put("protected", protectedNow)
-        .put("days", days(s.daily))
+        .put("days", days(s.daily, locale))
 
     /** `[{d:"yyyy-MM-dd", w:"M", n:131}]`, oldest first: the per-day bars. Real totals only ([io.github.mackweb.browser.engine.ShieldsHistory.dailyTotals]); with fewer than two days the pages draw no bars. */
-    fun days(daily: List<Pair<String, Long>>): org.json.JSONArray = org.json.JSONArray().also { a -> daily.forEach { (day, n) ->
-        val w = try { java.time.LocalDate.parse(day).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.ENGLISH) } catch (_: Exception) { "" }
+    fun days(daily: List<Pair<String, Long>>, locale: java.util.Locale = java.util.Locale.ENGLISH): org.json.JSONArray = org.json.JSONArray().also { a -> daily.forEach { (day, n) ->
+        val w = try { java.time.LocalDate.parse(day).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale) } catch (_: Exception) { "" }
         a.put(org.json.JSONObject().put("d", day).put("w", w).put("n", n))
     } }
 }

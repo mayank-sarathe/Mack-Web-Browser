@@ -64,7 +64,7 @@ class BookmarksBarGroups(
         val col = model.groups.color(g)
         val open = model.groups.count(g.id)
         return pill(g.name, col, if (open > 0) (col and 0x00FFFFFF) or (0x33 shl 24) else 0).apply {
-            contentDescription = SavedGroups.describe(g.name, open, g.saved.size); tooltipText = contentDescription
+            contentDescription = context.groupWords(g.name, open, g.saved.size); tooltipText = contentDescription
             setOnClickListener { actions.openGroup(g.id) }
             setOnLongClickListener { chips.groupMenu(g, this); true }
             setOnContextClickListener { chips.groupMenu(g, this); true }
@@ -72,7 +72,7 @@ class BookmarksBarGroups(
     }
 
     private fun overflow(rest: List<TabGroups.Group>): View = pill("+${rest.size}", kit.line, 0).apply {
-        contentDescription = if (rest.size == 1) "1 more tab group" else "${rest.size} more tab groups"
+        contentDescription = context.resources.getQuantityString(R.plurals.more_groups, rest.size, rest.size)
         setOnClickListener { anchor ->
             PopupMenu(context, anchor).apply {
                 rest.forEach { g -> menu.add(0, g.id, 0, g.name) }
@@ -97,7 +97,7 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
         val now = listOf(compact, kit.ink, kit.dark, list.map { listOf(it.id, it.name, it.color, it.saved.size) })
         if (now == sig) return views
         sig = now
-        val heading = if (compact || list.isEmpty()) emptyList<View>() else listOf(kit.text("Saved groups", 11f, kit.faint, bold = true).apply {
+        val heading = if (compact || list.isEmpty()) emptyList<View>() else listOf(kit.text(context.getString(R.string.saved_groups_word), 11f, kit.faint, bold = true).apply {
             setPaddingRelative(dp(6), dp(8), dp(6), dp(4)); ViewCompat.setAccessibilityHeading(this, true)
         })
         views = heading + list.map { row(it, compact, onOpen) }
@@ -114,7 +114,7 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
             addView(kit.text(g.name, 13f, kit.ink, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(9) })
             addView(kit.text(g.saved.size.toString(), 11.5f, kit.mute, bold = true), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
         }
-        contentDescription = SavedGroups.describe(g.name, 0, g.saved.size) + ". Open"
+        contentDescription = context.getString(R.string.group_then_open, context.groupWords(g.name, 0, g.saved.size))
         tooltipText = if (compact) g.name else null
         announceAs()
         setOnClickListener { onOpen(g.id) }
@@ -126,5 +126,5 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
 /** The mark of a grouped tab on a card of the tab overview. */
 fun groupDot(context: Context, color: Int, name: String): View = View(context).apply {
     background = GradientDrawable().apply { cornerRadius = context.dpPx(3).toFloat(); setColor(color) }
-    contentDescription = "In tab group $name"
+    contentDescription = context.getString(R.string.in_tab_group, name)
 }

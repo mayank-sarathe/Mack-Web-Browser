@@ -105,7 +105,7 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
     private val kit get() = theme.kit
     private companion object { const val TYPING_PAUSE_MS = 200L }
     private fun dp(v: Int) = context.dpPx(v)
-    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = pageMode; elevation = if (pageMode) 0f else dp(8).toFloat(); if (!pageMode) accessibilityPaneTitle = "Sidebar" }
+    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; isVisible = pageMode; elevation = if (pageMode) 0f else dp(8).toFloat(); if (!pageMode) accessibilityPaneTitle = context.getString(R.string.sidebar) }
     /** Page mode (an internal tab): the title, search field and list share one centred, scrolling column. */
     private val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val tabsRow = LinearLayout(context)
@@ -134,11 +134,12 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
     fun restyle() {
         if (pageMode) { restylePage(); return }
         root.removeAllViews()
+        root.accessibilityPaneTitle = context.getString(R.string.sidebar)
         root.setBackgroundColor(kit.canvas)
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(16), dp(10), dp(6), dp(4)); setBackgroundColor(kit.surfaceChrome) }
-        header.addView(kit.text("Sidebar", 17f, kit.ink, true).apply { isAccessibilityHeading = true }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(kit.text(context.getString(R.string.sidebar), 17f, kit.ink, true).apply { isAccessibilityHeading = true }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         header.addView(kit.icon("close", kit.mute, 16).apply {
-            contentDescription = "Close sidebar"; setPadding(dp(16), dp(16), dp(16), dp(16)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true; announceAs()
+            contentDescription = context.getString(R.string.close_sidebar); setPadding(dp(16), dp(16), dp(16), dp(16)); background = kit.ripple(null, dp(18)); isClickable = true; isFocusable = true; announceAs()
             layoutParams = LayoutParams(dp(48), dp(48)); setOnClickListener { hide() }
         })
         root.addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))

@@ -43,7 +43,7 @@ class TabSwitcher(
     private fun dp(v: Int) = context.dpPx(v)
     private val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)) }
     private val scroll = android.widget.ScrollView(context).apply { addView(body) }
-    val root = FrameLayout(context).apply { isVisible = false; accessibilityPaneTitle = "Tabs"; addView(scroll, FrameLayout.LayoutParams(-1, -1)); elevation = dp(6).toFloat() }
+    val root = FrameLayout(context).apply { isVisible = false; accessibilityPaneTitle = context.getString(R.string.tabs); addView(scroll, FrameLayout.LayoutParams(-1, -1)); elevation = dp(6).toFloat() }
     private val pictures = CardPictures(scroll, thumbs::loadThumb)
     private companion object { const val ROWS_AT_ONCE = 3 }
     /** The phone card grid; used instead of the desktop grid while [touchMode] is true. Set once by the composition root. */
@@ -54,7 +54,7 @@ class TabSwitcher(
     val private = PrivateView()
     val isVisible get() = root.isVisible
 
-    fun restyle() { root.setBackgroundColor(kit.surfaceCanvas); mobile?.restyle(); if (root.isVisible) render() }
+    fun restyle() { root.accessibilityPaneTitle = context.getString(R.string.tabs); root.setBackgroundColor(kit.surfaceCanvas); mobile?.restyle(); if (root.isVisible) render() }
 
     private var shownMobile = false
     /** What the grid was drawn from, so it is redrawn only when something on it really changed. */
@@ -119,33 +119,33 @@ class TabSwitcher(
         fun chip(label: String, tone: PrivateUi.Tone = PrivateUi.Tone.TONAL, icon: String? = null, onClick: () -> Unit) = ui.button(label, icon, tone, onClick)
         val area = private.area
         if (private.shown) {
-            add(chip("All tabs") { private.shown = false; render() })
-            add(chip("+ Private tab", PrivateUi.Tone.PRIMARY) { actions.open(null, private = true) })
+            add(chip(context.getString(R.string.all_tabs)) { private.shown = false; render() })
+            add(chip(context.getString(R.string.add_private_tab), PrivateUi.Tone.PRIMARY) { actions.open(null, private = true) })
         } else {
-            add(chip("+ New tab", PrivateUi.Tone.PRIMARY) { actions.open(null) })
-            add(chip("Private") {
+            add(chip(context.getString(R.string.add_new_tab), PrivateUi.Tone.PRIMARY) { actions.open(null) })
+            add(chip(context.getString(R.string.private_word)) {
                 if (area == null || private.guest()) actions.open(null, private = true) else area.enter { private.shown = true; render() }
-            }.apply { contentDescription = rules.AREA_TITLE })
-            if (area?.canLockNow == true) add(chip(rules.LOCK_NOW, icon = "lock") { area.lockNow() })
+            }.apply { contentDescription = context.getString(R.string.private_tabs) })
+            if (area?.canLockNow == true) add(chip(context.getString(R.string.lock_now), icon = "lock") { area.lockNow() })
         }
         if (!private.shown) add(chips.switcher.chip().apply { minimumHeight = ui.touch })
         bar.addView(android.widget.HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(buttons) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(chip("Done") { hide() })
+        bar.addView(chip(context.getString(R.string.done)) { hide() })
         body.addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val shownTabs = if (private.shown) model.tabs.filter { it.isPrivate } else model.visible()
         if (private.shown) {
             val head = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ui.gap, 0, 0) }
             val count = shownTabs.size
-            val sub = when (count) { 0 -> "No private tabs"; 1 -> "1 private tab"; else -> "$count private tabs" }
-            head.addView(ui.header(rules.AREA_TITLE, sub, area?.let { ui.statusOf(it.on, it.locked) }))
+            val sub = if (count == 0) context.getString(R.string.no_private_tabs) else context.resources.getQuantityString(R.plurals.private_tab_count, count, count)
+            head.addView(ui.header(context.getString(R.string.private_tabs), sub, area?.let { ui.statusOf(it.on, it.locked) }))
             if (area != null) {
-                if (!area.on) head.addView(kit.text("Set a passcode to hide these tabs when you leave Mack.", 13f, kit.mute).apply { setPadding(ui.dp(4), 0, ui.dp(4), ui.gap) })
+                if (!area.on) head.addView(kit.text(context.getString(R.string.private_set_passcode), 13f, kit.mute).apply { setPadding(ui.dp(4), 0, ui.dp(4), ui.gap) })
                 head.addView(privateActions(context, kit, area, count) { if (root.isVisible) render() })
             }
             body.addView(ui.column(head, 960), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        if (private.shown && shownTabs.isEmpty()) body.addView(ui.emptyState("No private tabs", "Private tabs leave no history on this device.",
-            ui.button("+ Private tab", null, PrivateUi.Tone.PRIMARY) { actions.open(null, private = true) }), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        if (private.shown && shownTabs.isEmpty()) body.addView(ui.emptyState(context.getString(R.string.no_private_tabs), context.getString(R.string.private_no_history),
+            ui.button(context.getString(R.string.add_private_tab), null, PrivateUi.Tone.PRIMARY) { actions.open(null, private = true) }), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val cols = if (private.shown) ui.columns(contentWidth() - dp(20)) else (contentWidth() / dp(170)).coerceIn(2, 6)
         val cardW = (contentWidth() - dp(20) - dp(8) * cols) / cols
         val previewH = if (ui.size == PrivateUi.Size.SHORT) minOf((cardW * 0.62f).toInt(), dp(130)) else (cardW * 0.62f).toInt()
@@ -162,8 +162,8 @@ class TabSwitcher(
                 elevation = dp(if (sel) 3 else 1).toFloat()
                 isFocusable = true
                 setOnFocusChangeListener { v, has -> v.foreground = if (has) GradientDrawable().apply { cornerRadius = if (priv) ui.cardRadius.toFloat() else dp(14).toFloat(); setStroke(dp(3), if (priv) ui.onSurface else kit.ink) } else null }
-                if (priv) contentDescription = listOfNotNull("Private tab, ${chips.tabTitle(tab)}", "selected".takeIf { sel }, "sleeping".takeIf { tab.isSleeping }, "playing sound".takeIf { tab.isAudible && !tab.isMuted },
-                    "muted".takeIf { tab.isMuted }, "pinned".takeIf { model.isPinned(tab) }).joinToString(", ")
+                if (priv) contentDescription = listOfNotNull(context.getString(R.string.private_tab_listed, chips.tabTitle(tab)), context.getString(R.string.state_selected).takeIf { sel }, context.getString(R.string.state_sleeping).takeIf { tab.isSleeping }, context.getString(R.string.state_playing_sound).takeIf { tab.isAudible && !tab.isMuted },
+                    context.getString(R.string.state_muted).takeIf { tab.isMuted }, context.getString(R.string.state_pinned).takeIf { model.isPinned(tab) }).joinToString(", ")
                 setOnClickListener { actions.select(tab) }
                 // The tab's menu (move it to a group, pin, close): long press, or a mouse right-click.
                 setOnLongClickListener { chips.tabMenu(tab, this); true }
@@ -173,7 +173,7 @@ class TabSwitcher(
             val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
             top.addView(chips.faviconView(tab, 18), LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
             top.addView(TextView(context).apply {
-                text = chips.tabTitle(tab); contentDescription = if (!priv && tab.isSleeping) "Sleeping: ${chips.tabTitle(tab)}" else null; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+                text = chips.tabTitle(tab); contentDescription = if (!priv && tab.isSleeping) context.getString(R.string.spoken_sleeping_tab_title, chips.tabTitle(tab)) else null; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(if (priv) ui.onSurface else kit.ink)
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             // Pinned and sound, as icons; the card's description says them.
@@ -183,7 +183,7 @@ class TabSwitcher(
             model.workspaces[tab.id]?.let { g -> top.addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Workspaces.COLORS[g]?.let { Color.parseColor(it) } ?: kit.ink) } }, LayoutParams(dp(8), dp(8)).apply { marginStart = dp(4) }) }
             model.groups.get(model.groups.groupOf(tab.id))?.let { g -> top.addView(groupDot(context, model.groups.color(g), g.name), LayoutParams(dp(10), dp(10)).apply { marginStart = dp(4) }) }
             top.addView(ImageButton(context).apply {
-                setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab: ${chips.tabTitle(tab)}"; setPadding(dp(16), dp(16), dp(16), dp(16))
+                setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = context.getString(R.string.close_tab_named, chips.tabTitle(tab)); setPadding(dp(16), dp(16), dp(16), dp(16))
                 setColorFilter(if (priv) ui.onSurfaceMute else kit.mute)
                 setOnClickListener { actions.close(tab); if (root.isVisible) render() }
             }, LayoutParams(ui.touch, ui.touch))
@@ -200,7 +200,7 @@ class TabSwitcher(
             val holder = FrameLayout(context)
             holder.addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             if (!pictured || tab.isSleeping) holder.addView(TextView(context).apply {
-                text = if (tab.isSleeping) "Sleeping" else (if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE); gravity = Gravity.CENTER; textSize = 12f
+                text = if (tab.isSleeping) context.getString(R.string.sleeping) else (if (chips.hidden(tab)) context.getString(R.string.locked) else ShieldsRequestFilter.hostOf(tab.url) ?: context.getString(R.string.new_tab_title)); gravity = Gravity.CENTER; textSize = 12f
                 setTextColor(soft)
                 if (tab.isSleeping) {
                     setCompoundDrawables(null, Icons.get("moon", soft).apply { setBounds(0, 0, dp(20), dp(20)) }, null, null)
@@ -209,7 +209,7 @@ class TabSwitcher(
             }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
             card.addView(holder, LayoutParams(LayoutParams.MATCH_PARENT, previewH).apply { topMargin = dp(4) })
             card.addView(TextView(context).apply {
-                text = if (chips.hidden(tab)) "Locked" else ShieldsRequestFilter.hostOf(tab.url) ?: io.github.mackweb.browser.engine.HomePageTarget.TITLE; textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(soft); setPaddingRelative(dp(2), dp(6), 0, 0)
+                text = if (chips.hidden(tab)) context.getString(R.string.locked) else ShieldsRequestFilter.hostOf(tab.url) ?: context.getString(R.string.new_tab_title); textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(soft); setPaddingRelative(dp(2), dp(6), 0, 0)
             })
             return card
         }

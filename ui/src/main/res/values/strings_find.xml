@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="previous_match">Previous match</string>
+    <string name="next_match">Next match</string>
+    <string name="close_find">Close find</string>
+    <string name="find_unavailable">Find isn’t available on this page</string>
+    <string name="searching">Searching…</string>
+    <string name="match_position">%1$d of %2$d</string>
+</resources>

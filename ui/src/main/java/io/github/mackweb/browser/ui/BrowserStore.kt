@@ -29,7 +29,7 @@ class BrowserStore(
 ) : HistoryRepository {
     constructor(context: Context, suffix: String = "") : this(context.getSharedPreferences("browser_data$suffix", Context.MODE_PRIVATE), suffix, lazyHistory(context, suffix)) {
         val app = context.applicationContext
-        onBookmarkDropped = { title -> android.widget.Toast.makeText(app, "Bookmarks are full ($MAX_BOOKMARKS). \u201C${title.take(40)}\u201D was removed to make room.", android.widget.Toast.LENGTH_LONG).show() }
+        onBookmarkDropped = { title -> android.widget.Toast.makeText(app, app.getString(R.string.bookmarks_full_removed, MAX_BOOKMARKS.toString(), title.take(40)), android.widget.Toast.LENGTH_LONG).show() }
     }
 
     /** A new bookmark pushed this one off a full list: the user is told, never left to find it gone. */

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_page_says">%1$s कहता है</string>
+    <string name="web_this_page">यह पेज</string>
+    <string name="web_stop_dialogs">इस पेज के डायलॉग रोकें</string>
+    <string name="web_open_with">इससे खोलें</string>
+    <string name="web_go_back">वापस जाएं</string>
+    <string name="web_continue_once">एक बार जारी रखें (असुरक्षित)</string>
+    <string name="web_always_http">%1$s पर हमेशा HTTP की अनुमति दें (असुरक्षित)</string>
+    <string name="web_try_again">फिर कोशिश करें</string>
+    <string name="web_not_secure">यह कनेक्शन सुरक्षित नहीं है</string>
+    <string name="web_redirect_loop">यह साइट HTTPS से आने वालों को वापस साधारण HTTP पर भेजती है.</string>
+    <string name="web_http_risk">HTTP पर नेटवर्क के दूसरे लोग आपका देखा और भेजा हुआ पढ़ या बदल सकते हैं.</string>
+    <string name="web_not_private">आपका कनेक्शन निजी नहीं है</string>
+    <string name="web_attackers">%1$s (%2$s) इस नेटवर्क पर कोई हमलावर %3$s को भेजा डेटा पढ़ या बदल सकता है. विकल्पों के लिए पता बार में सर्च इंजन के आइकन के पास चेतावनी के आइकन पर टैप करें.</string>
+    <string name="web_form_not_sent">आपने फ़ॉर्म में जो भरा था, वह इस पते पर नहीं भेजा गया.</string>
+    <string name="web_proxy_down_title">आपकी प्रॉक्सी तक पहुंच नहीं हो रही</string>
+    <string name="web_proxy_down">प्रॉक्सी ने जवाब नहीं दिया या कनेक्शन से मना किया. सेटिंग, निजता और Shields, प्रॉक्सी में जांचें.</string>
+    <string name="web_no_secure">यह साइट सुरक्षित कनेक्शन नहीं दे सकती</string>
+    <string name="web_https_failed">Mack इस साइट को HTTPS से नहीं खोल सका (%1$s).</string>
+    <string name="web_cant_reach">इस पेज तक पहुंच नहीं हो रही</string>
+    <string name="web_proxy_unusable_title">Mack आपकी प्रॉक्सी इस्तेमाल नहीं कर सकता</string>
+    <string name="web_proxy_unusable">इसके बिना कुछ लोड नहीं होता. सेटिंग, निजता और Shields में प्रॉक्सी बंद करें, या Android System WebView अपडेट करें.</string>
+    <string name="web_stopped_title">यह पेज रुक गया</string>
+    <string name="web_stopped">पेज की प्रक्रिया रुक गई. इसे अपने आप दोबारा लोड नहीं किया गया.</string>
+    <string name="web_reload">फिर लोड करें</string>
+    <string name="web_open_other">दूसरे ऐप में खोलें</string>
+    <string name="web_cert_not_yet">सर्टिफ़िकेट अभी मान्य नहीं हुआ है.</string>
+    <string name="web_cert_expired">सर्टिफ़िकेट की मियाद खत्म हो चुकी है.</string>
+    <string name="web_cert_name">सर्टिफ़िकेट किसी दूसरी वेबसाइट के नाम का है.</string>
+    <string name="web_cert_authority">सर्टिफ़िकेट किसी भरोसेमंद संस्था ने जारी नहीं किया (हो सकता है खुद साइन किया हो).</string>
+    <string name="web_cert_date">सर्टिफ़िकेट की मियाद खत्म है या वह अभी मान्य नहीं है (हर साइट पर ऐसा हो तो डिवाइस की तारीख जांचें).</string>
+    <string name="web_cert_invalid">सर्टिफ़िकेट मान्य नहीं है.</string>
+    <string name="web_no_https">इस साइट ने सुरक्षित (HTTPS) कनेक्शन से जवाब नहीं दिया. हो सकता है वह HTTPS न चलाती हो, या उसकी सेटिंग खराब हो.</string>
+    <string name="web_old_protocol">यह साइट पुराना सुरक्षा प्रोटोकॉल या साइफ़र इस्तेमाल करती है जिसे Android System WebView रोकता है. HTTPS पर इसे पार नहीं किया जा सकता.</string>
+</resources>

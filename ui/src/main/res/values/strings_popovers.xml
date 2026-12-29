@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shields_status">Shields %1$s for this site</string>
+    <string name="shields_up">up</string>
+    <string name="shields_down">down</string>
+    <plurals name="shields_blocked_rest">
+        <item quantity="one">%1$d tracker, ad, or more blocked</item>
+        <item quantity="other">%1$d trackers, ads, and more blocked</item>
+    </plurals>
+    <string name="shields_footer_up">If this site seems broken, try Shields down.</string>
+    <string name="shields_footer_down">This may reduce Mack\'s privacy protections.</string>
+    <string name="shields_off_note">Shields are off for this site</string>
+    <string name="reset_zoom">Reset zoom</string>
+    <string name="zoom">Zoom</string>
+    <string name="full_screen_menu">Full screen</string>
+    <string name="expanded_no">Collapsed</string>
+    <string name="expanded_yes">Expanded</string>
+    <string name="edit_profile">Edit profile</string>
+    <string name="guest_nothing_saved">Guest · nothing is saved</string>
+    <string name="local_not_signed_in">Not signed in · local profile</string>
+    <string name="sync_word">Sync</string>
+    <string name="leave_guest">Leave guest session</string>
+    <string name="back_to_profile">Back to %1$s</string>
+    <string name="google_services">Google services</string>
+    <string name="add_account_profile">Add account / profile</string>
+    <string name="guest">Guest</string>
+    <string name="manage_profiles">Manage profiles</string>
+    <string name="shields_for">Shields for %1$s</string>
+    <string name="allow_third_party">Allow third-party cookies</string>
+    <string name="allow_third_party_note">For this site, if signing in, paying or a video fails</string>
+    <string name="advanced_options">Advanced options</string>
+    <string name="shields_strict_short">Also blocks social widgets and session replay, and third-party cookies even with that switch off in Settings. Some sites may not work.</string>
+    <string name="shields_maximum_short">Strict plus an aggressive tracker list. Can break rare trackers and link shorteners.</string>
+    <string name="shields_down_note">Shields are down for this site. Pick a mode to put them back up.</string>
+    <string name="mode_for_site">Mode for this site</string>
+    <string name="fingerprint_short">Partial: canvas, audio and two device values</string>
+    <string name="hide_cookie_short">Hides them; may press Reject</string>
+    <string name="sponsor_on">On · skips YouTube sponsor segments</string>
+    <string name="sponsor_off">Off · turn on in Shields settings</string>
+    <string name="built_in_lists">Built-in lists</string>
+    <string name="desktop_site_note">Ask this site for its desktop layout</string>
+    <string name="allow_popups">Allow pop-ups</string>
+    <string name="allow_popups_note">Let this site open new windows</string>
+    <string name="all_site_permissions">All site permissions</string>
+    <string name="all_site_permissions_note">Camera, microphone, location and more</string>
+    <string name="open_shields_settings">Open all Shields settings</string>
+    <string name="learn_more">Learn more</string>
+</resources>

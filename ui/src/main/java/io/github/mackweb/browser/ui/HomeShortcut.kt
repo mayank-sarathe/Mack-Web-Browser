@@ -19,10 +19,10 @@ class HomeShortcut(private val context: Context, private val theme: ChromeTheme,
     /** Asks for the name, then the launcher asks where it goes. */
     fun ask(title: String, url: String): Dialog {
         val kit = theme.kit
-        val field = StyledDialog.field(context, kit, "Name", PageEntryPoints.shortcutName(title, url))
-        return StyledDialog.choices(context, kit, "Add to Home screen", content = field, buttons = listOf(
-            StyledDialog.Btn("Cancel"),
-            StyledDialog.Btn("Add", StyledDialog.Btn.Kind.PRIMARY) { pin(PageEntryPoints.shortcutName(field.text.toString(), url), url) },
+        val field = StyledDialog.field(context, kit, context.getString(R.string.name), PageEntryPoints.shortcutName(title, url))
+        return StyledDialog.choices(context, kit, context.getString(R.string.add_to_home), content = field, buttons = listOf(
+            StyledDialog.Btn(context.getString(R.string.cancel)),
+            StyledDialog.Btn(context.getString(R.string.add_word), StyledDialog.Btn.Kind.PRIMARY) { pin(PageEntryPoints.shortcutName(field.text.toString(), url), url) },
         ))
     }
 
@@ -36,7 +36,7 @@ class HomeShortcut(private val context: Context, private val theme: ChromeTheme,
                     .setIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setComponent(app))
                     .build(), null)
         }.getOrDefault(false)
-        if (!done) signals.toast("This Home screen does not take shortcuts")
+        if (!done) signals.toast(context.getString(R.string.no_shortcuts))
     }
 
     /** The site's icon on white, or its first letter; drawn inside the middle of an adaptive icon, which the launcher crops. */

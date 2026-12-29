@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="all_bookmarks">सभी बुकमार्क</string>
+    <string name="bookmarks_bar_empty">आपके सेव किए बुकमार्क यहां दिखते हैं. किसी पेज पर Ctrl+D दबाएं.</string>
+    <string name="folder_named">%1$s फ़ोल्डर</string>
+    <string name="more_bookmarks">और बुकमार्क</string>
+    <string name="more_in_all_bookmarks">‘सभी बुकमार्क’ में %1$d और</string>
+    <string name="edit_ellipsis">बदलें…</string>
+    <plurals name="n_folders">
+        <item quantity="one">%1$d फ़ोल्डर</item>
+        <item quantity="other">%1$d फ़ोल्डर</item>
+    </plurals>
+    <string name="and_folders">%1$s और %2$s</string>
+    <string name="no_room_for_folder">यहां और फ़ोल्डर के लिए जगह नहीं है (%1$d फ़ोल्डर, %2$d स्तर)</string>
+    <string name="rename_folder">फ़ोल्डर का नाम बदलें</string>
+    <string name="folder_name">फ़ोल्डर का नाम</string>
+    <string name="delete_named_question">%1$s मिटाएं?</string>
+    <string name="delete_folder_message">फ़ोल्डर और उसके अंदर की सारी चीज़ें (%1$s) मिट जाएंगी. इसे वापस नहीं किया जा सकता.</string>
+    <string name="top_level">सबसे ऊपरी स्तर</string>
+    <string name="no_other_folder">अभी कोई और फ़ोल्डर नहीं है.</string>
+    <string name="bookmark_removed">बुकमार्क हटाया गया</string>
+    <string name="bookmarks_full_removed">बुकमार्क भर गए (%1$s). जगह बनाने के लिए “%2$s” हटाया गया.</string>
+</resources>

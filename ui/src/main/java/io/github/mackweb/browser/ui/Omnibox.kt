@@ -84,8 +84,8 @@ class OmniboxController(
     /** Phone split layout: the active engine's logo at the left edge of the pill, always there; tap for the quick picker. */
     private val engineLead = ImageView(context).apply {
         scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(8), dp(14), dp(8), dp(14)); visibility = View.GONE
-        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }; announceAs()
-    }
+        setOnClickListener { showEnginePicker(it) }; announceAs()
+    }.localized { contentDescription = context.getString(R.string.section_search) }
     val omnibox = object : EditText(context) {
         /** Touch chrome: one Back press cancels the edit (IME + suggestions) and restores the compact host. */
         override fun onKeyPreIme(keyCode: Int, event: android.view.KeyEvent): Boolean {
@@ -100,7 +100,7 @@ class OmniboxController(
             return super.onKeyPreIme(keyCode, event)
         }
     }.apply {
-        setSingleLine(); background = null; hint = "Search or enter address"; textSize = 15f
+        setSingleLine(); background = null; hint = context.getString(R.string.enter_address); textSize = 15f
         inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_URI
         imeOptions = ADDRESS_IME_OPTIONS
         setSelectAllOnFocus(true)
@@ -129,25 +129,27 @@ class OmniboxController(
     private fun defaultHint(tab: EngineTab? = host.currentTab): String {
         val private = tab?.isPrivate == true
         // The phone bar shows the engine's logo already, and has no room for its name beside the mic.
-        return if (engineLeading) "Search ${if (private) "privately " else ""}or type URL"
-            else if (private) "Search privately or enter address" else "Search or enter address"
+        return context.getString(
+            if (engineLeading) (if (private) R.string.type_url_private else R.string.type_url)
+            else (if (private) R.string.enter_address_private else R.string.enter_address),
+        )
     }
     private var chipEngine: SearchEngine? = null
     private val engineChip = TextView(context).apply {
         visibility = View.GONE; textSize = 12f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER
-        setPaddingRelative(dp(10), 0, dp(8), 0); contentDescription = "Search engine for this search. Tap to remove."; announceAs()
-    }
+        setPaddingRelative(dp(10), 0, dp(8), 0); announceAs()
+    }.localized { contentDescription = context.getString(R.string.chip_remove) }
     private val engineButton = ImageView(context).apply {
         scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(12), dp(12), dp(12), dp(12)); visibility = View.GONE
-        contentDescription = "Search engine"; setOnClickListener { showEnginePicker(it) }; announceAs()
-    }
-    val star = toolButton(context, kit, R.drawable.ic_star_outline, "Bookmark this page") { host.toggleBookmark() }.apply { setPadding(dp(14), dp(14), dp(14), dp(14)) }
-    private val micButton: ImageView = entryButton("Voice search") { voiceSearch() }
-    private val scanButton = entryButton("Scan a QR code") { dismissEdit(); host.scanQr() }
+        setOnClickListener { showEnginePicker(it) }; announceAs()
+    }.localized { contentDescription = context.getString(R.string.section_search) }
+    val star = toolButton(context, kit, R.drawable.ic_star_outline, "") { host.toggleBookmark() }.localized { contentDescription = context.getString(R.string.bookmark_this_page) }.apply { setPadding(dp(14), dp(14), dp(14), dp(14)) }
+    private val micButton: ImageView = entryButton("") { voiceSearch() }.localized { contentDescription = context.getString(R.string.voice_search) }
+    private val scanButton = entryButton("") { dismissEdit(); host.scanQr() }.localized { contentDescription = context.getString(R.string.scan_qr) }
     /** The current page, what was copied and the user's sites, while the focused bar has not been typed in. Placed in the page area by the chrome. */
     val panel: AddressPanelView = AddressPanelView(context, theme, object : AddressPanelView.Actions {
         override fun share(page: AddressPanel.CurrentPage) { closePanel(); sharePage(context, page.url, page.title) }
-        override fun copy(page: AddressPanel.CurrentPage) { clipboard().setPrimaryClip(ClipData.newPlainText("Link", page.url)); closePanel(); signals.toast("Link copied") }
+        override fun copy(page: AddressPanel.CurrentPage) { clipboard().setPrimaryClip(ClipData.newPlainText("Link", page.url)); closePanel(); signals.toast(context.getString(R.string.link_copied)) }
         override fun edit(page: AddressPanel.CurrentPage) = editAddress(page.url)
         override fun open(site: AddressPanel.Site) = openFromPanel(site.url, site.url)
         override fun copiedText(): String? = runCatching { clipboard().primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim() }.getOrNull()
@@ -237,6 +239,7 @@ class OmniboxController(
         tintToolButton(star, kit)
         micButton.setImageDrawable(Icons.get("mic", kit.ink)); scanButton.setImageDrawable(Icons.get("qr", kit.ink))
         applyBackground()
+        if (chipEngine == null) omnibox.hint = defaultHint()
         panel.restyle()
     }
 
@@ -321,9 +324,9 @@ class OmniboxController(
         if (blank && tab.isPrivate) { showPrivateMark(); engineButton.isVisible = true; return }
         if (searching && engineLeading) {
             val d = search.default
-            security.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search engine: ${d.name}. Tap to change."
+            security.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = context.getString(R.string.engine_tap_change, d.name)
         } else if (searching) {
-            security.setImageDrawable(Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = "Search"
+            security.setImageDrawable(Icons.get("search", kit.mute)); security.clearColorFilter(); security.contentDescription = context.getString(R.string.search_word)
         } else {
             drawSecurity(kind)
         }
@@ -334,7 +337,7 @@ class OmniboxController(
     private fun applyPhoneLeading(tab: EngineTab, searching: Boolean) {
         val d = search.default
         engineLead.isVisible = true
-        engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = "Search engine: ${d.name}. Tap to change."
+        engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = context.getString(R.string.engine_tap_change, d.name)
         engineButton.isVisible = false
         val kind = io.github.mackweb.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
         val lead = dp(if (compactUnfocused) 36 else 48)
@@ -352,7 +355,7 @@ class OmniboxController(
     /** A new private tab's address bar says so. */
     private fun showPrivateMark() {
         security.isVisible = true; security.clearColorFilter()
-        security.setImageDrawable(Icons.get("private", kit.mute)); security.contentDescription = "Private tab"
+        security.setImageDrawable(Icons.get("private", kit.mute)); security.contentDescription = context.getString(R.string.private_tab)
     }
 
     /** The icon for [kind]: a lock for valid https, a red open lock for a certificate problem, a circled (i) for http and for neutral or Mack pages (never a lock there). */
@@ -364,7 +367,7 @@ class OmniboxController(
             io.github.mackweb.browser.engine.SecurityGlyph.INFO -> security.setImageDrawable(Icons.get("info", if (kind == io.github.mackweb.browser.engine.ConnectionSecurity.NOT_SECURE) kit.warn else kit.mute))
             io.github.mackweb.browser.engine.SecurityGlyph.NONE -> security.isVisible = false
         }
-        security.contentDescription = kind.title
+        security.contentDescription = kind.words(context)
     }
 
     /** Leaves edit mode: no selection block, no keyboard, no suggestions; the unfocused text comes back. */
@@ -393,7 +396,7 @@ class OmniboxController(
         chipEngine = e
         engineChip.isVisible = e != null
         if (e != null) {
-            engineChip.text = "${e.name} \u00B7 ${e.keyword}"; engineChip.setTextColor(kit.ink); engineChip.insetBackground(kit.shape(kit.surfacePill, dp(13)), dp(11)); omnibox.hint = "Search ${e.name}"
+            engineChip.text = "${e.name} \u00B7 ${e.keyword}"; engineChip.setTextColor(kit.ink); engineChip.insetBackground(kit.shape(kit.surfacePill, dp(13)), dp(11)); omnibox.hint = context.getString(R.string.search_named, e.name)
             engineChip.compoundDrawablePadding = dp(6)
             kit.engineDrawable(e)?.let { d -> d.setBounds(0, 0, dp(18), dp(18)); engineChip.setCompoundDrawablesRelative(d, null, null, null) } ?: engineChip.setCompoundDrawablesRelative(null, null, null, null)
         } else omnibox.hint = defaultHint()
@@ -404,7 +407,7 @@ class OmniboxController(
     fun refreshEngineUi() {
         val d = search.default
         engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute))
-        engineButton.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineButton.contentDescription = "Search engine: ${d.name}"
+        engineButton.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineButton.contentDescription = context.getString(R.string.engine_named, d.name)
         if (chipEngine == null) omnibox.hint = defaultHint()
         host.currentTab?.let { applyLeading(it) }
         host.currentTab?.takeIf { it.url == UrlPolicy.BLANK }?.postToPage(PrefKeys.HOME_BRIDGE, JSONObject().put("type", "engine").put("engine", engineJson()).toString())
@@ -426,7 +429,7 @@ class OmniboxController(
                 e.name, e.keyword, if (on) kit.icon("check", kit.accent, 18) else null) { search.defaultId = e.id; pw.dismiss() })
         }
         col.addView(kit.hairline())
-        col.addView(kit.row(kit.icon("settings", kit.mute, 20), "Search engine settings", null, null) { pw.dismiss(); host.openSearchSettings() })
+        col.addView(kit.row(kit.icon("settings", kit.mute, 20), context.getString(R.string.engine_settings), null, null) { pw.dismiss(); host.openSearchSettings() })
         val r = root ?: return
         val card = CappedScroll(context).apply { addView(col); maxHeightPx = (r.height * .8f).toInt(); background = kit.popover(); clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }
         pw = PopupWindow(card, minOf(dp(300), (r.width * .92f).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT, true)
@@ -557,8 +560,8 @@ class OmniboxController(
             val icon = when (s.kind) { Suggestion.Kind.HISTORY -> "history"; Suggestion.Kind.BOOKMARK -> "star"; Suggestion.Kind.TAB -> "tab"; Suggestion.Kind.ENGINE -> "search"; else -> "search" }
             val tint = if (s.kind == Suggestion.Kind.BOOKMARK) kit.accent else kit.mute
             val pill: View? = when (s.kind) {
-                Suggestion.Kind.TAB -> kit.badge("Switch to tab", kit.accent, kit.accentSoft)
-                Suggestion.Kind.ENGINE -> kit.badge("Search engine", kit.mute, kit.surfacePill)
+                Suggestion.Kind.TAB -> kit.badge(context.getString(R.string.switch_to_tab), kit.accent, kit.accentSoft)
+                Suggestion.Kind.ENGINE -> kit.badge(context.getString(R.string.section_search), kit.mute, kit.surfacePill)
                 else -> null
             }
             val r = kit.row(kit.icon(icon, tint, 18), s.text, s.subtitle, pill) { choose(s) }

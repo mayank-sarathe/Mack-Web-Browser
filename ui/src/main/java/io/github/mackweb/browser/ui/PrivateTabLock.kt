@@ -430,7 +430,7 @@ class PrivateTabLock(
             val shared = sharing()
             val blockShots = prefs.getBoolean(PrefKeys.PRIVATE_BLOCK_SHOTS, true)
             val want = session.secureWindow(on, profiles.isGuest, front, gridOpen(), n, shared, recentsByFlag = android.os.Build.VERSION.SDK_INT < 33, blockShots = blockShots)
-            if (session.warnsShare(on, profiles.isGuest, front, gridOpen(), n, shared, blockShots)) signals.toast(PrivateLock.SHARE_WARNING)
+            if (session.warnsShare(on, profiles.isGuest, front, gridOpen(), n, shared, blockShots)) signals.toast(context.getString(R.string.lock_share_warning))
             // Once away the flag only goes up: Android may still be picturing the window as it was left.
             if (want != secure && (want || !away)) {
                 secure = want
@@ -463,20 +463,20 @@ class PrivateTabLock(
         fun column() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         val about = column().apply {
             addView(ui.emblem("lock", if (short) 48 else 72))
-            addView(k.text(PrivateLock.LOCKED_TITLE, 22f, k.ink, true).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(14), 0, 0); isAccessibilityHeading = true })
-            addView(k.text(PrivateLock.LOCKED_BODY, 14f, k.mute).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(8), 0, 0) })
-            if (running) addView(k.text("A call or screen share is still running.", 14f, k.ink, true).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(12), 0, 0) })
+            addView(k.text(context.getString(R.string.lock_locked_title), 22f, k.ink, true).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(14), 0, 0); isAccessibilityHeading = true })
+            addView(k.text(context.getString(R.string.lock_locked_body), 14f, k.mute).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(8), 0, 0) })
+            if (running) addView(k.text(context.getString(R.string.call_still_running), 14f, k.ink, true).apply { gravity = Gravity.CENTER; setPadding(0, k.dp(12), 0, 0) })
         }
         val actions = column()
-        val unlock = ui.button(PrivateLock.UNLOCK, "lock", PrivateUi.Tone.PRIMARY) { unlock {} }
+        val unlock = ui.button(context.getString(R.string.unlock), "lock", PrivateUi.Tone.PRIMARY) { unlock {} }
         // No passcode: these only end a locked tab's call or share, and show nothing of it.
         val enders = live.map { label ->
-            ui.button(label, tone = PrivateUi.Tone.DANGER) { if (label == PrivateLock.END_CALL) endCalls(::hides) else stopSharing() }
+            ui.button(context.liveAction(label), tone = PrivateUi.Tone.DANGER) { if (label == PrivateLock.END_CALL) endCalls(::hides) else stopSharing() }
         }
         (listOf(unlock) + enders + listOf(
-            ui.button(PrivateLock.OTHER_TABS) { otherTabs() },
-            ui.button(PrivateLock.CLOSE_ALL, tone = PrivateUi.Tone.DANGER) { confirmCloseAll {} },
-            ui.button(PrivateLock.FORGOT, tone = PrivateUi.Tone.TEXT) { reset {} },
+            ui.button(context.getString(R.string.lock_other_tabs)) { otherTabs() },
+            ui.button(context.getString(R.string.lock_close_all), tone = PrivateUi.Tone.DANGER) { confirmCloseAll {} },
+            ui.button(context.getString(R.string.lock_forgot), tone = PrivateUi.Tone.TEXT) { reset {} },
         )).forEachIndexed { i, b -> actions.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = ui.gap }) }
         val box: View = if (short) LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(0, k.dp(12), 0, k.dp(12))
@@ -493,7 +493,7 @@ class PrivateTabLock(
         val v = ScrollView(context).apply {
             isFillViewport = true; setBackgroundColor(k.surfaceCanvas or 0xFF000000.toInt()) // opaque whatever the theme says
             isClickable = true; isFocusable = true; elevation = k.dp(24).toFloat()
-            accessibilityPaneTitle = PrivateLock.LOCKED_TITLE
+            accessibilityPaneTitle = context.getString(R.string.lock_locked_title)
             addView(holder, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             fitsSystemWindows = true
         }
@@ -538,15 +538,15 @@ class PrivateTabLock(
 
     private fun confirmCloseAll(then: () -> Unit) {
         val n = privateTabs()
-        tracked(StyledDialog.show(context, kit, "Close all private tabs?", "This closes ${if (unread) "your private tabs" else if (n == 1) "1 private tab" else "$n private tabs"} and deletes their cookies and site data. It cannot be undone.",
-            positive = "Close all", danger = true) { closeAllPrivate(); then() })
+        tracked(StyledDialog.show(context, kit, context.getString(R.string.close_all_private_title), if (unread) context.getString(R.string.close_private_unread) else context.resources.getQuantityString(R.plurals.close_private_message, n, n),
+            positive = context.getString(R.string.close_all), danger = true) { closeAllPrivate(); then() })
     }
 
     override fun closeAll(then: () -> Unit) = confirmCloseAll(then)
 
     /** "Clear browsing data" (and clearing this profile) takes the saved private tabs with it. */
     fun onDataCleared() { if (on) closeAllPrivate(); sync() }
-    fun clearNote(): String = if (on && privateTabs() > 0) " Your private tabs are closed too." else ""
+    fun clearNote(): String = if (on && privateTabs() > 0) " " + context.getString(R.string.clear_private_closed) else ""
 
     // ---- the private area ----
 
@@ -566,10 +566,10 @@ class PrivateTabLock(
     /** The private-tab rows of the main menu, offered while a private page is in front. */
     fun menuRows(): List<PrivateMenuRow> {
         if (profiles.isGuest || model.current?.isPrivate != true || session.locked) return emptyList()
-        if (!on) return listOf(PrivateMenuRow("lock", PrivateLock.SETTING) { turnOn {} })
+        if (!on) return listOf(PrivateMenuRow("lock", context.getString(R.string.lock_setting)) { turnOn {} })
         return listOfNotNull(
-            if (canLockNow) PrivateMenuRow("lock", PrivateLock.LOCK_NOW_MENU) { lockNow() } else null,
-            PrivateMenuRow("gear", PrivateLock.SETTINGS_TITLE) { openSettings() },
+            if (canLockNow) PrivateMenuRow("lock", context.getString(R.string.lock_now_menu)) { lockNow() } else null,
+            PrivateMenuRow("gear", context.getString(R.string.lock_settings_title)) { openSettings() },
         )
     }
 
@@ -590,23 +590,23 @@ class PrivateTabLock(
         fun act(run: () -> Unit) { dialog?.dismiss(); run() }
         fun caption(label: String) = k.section(label).apply { isAccessibilityHeading = true }
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(caption("Lock"))
+        col.addView(caption(context.getString(R.string.lock_section)))
         val lockRows = ArrayList<View>()
-        lockRows += ui.settingRow("lock", PrivateLock.WHEN_TITLE, lockWhen.label) { act { chooseLockWhen(again) } }
-        if (biometricAvailable) lockRows += k.toggleRow(PrivateLock.BIOMETRIC, null, biometric, { want -> act { setBiometric(want) { again() } } }, k.icon("key", k.mute, 22)).apply {
+        lockRows += ui.settingRow("lock", context.getString(R.string.lock_when_title), lockWhen.words(context)) { act { chooseLockWhen(again) } }
+        if (biometricAvailable) lockRows += k.toggleRow(context.getString(R.string.lock_biometric), null, biometric, { want -> act { setBiometric(want) { again() } } }, k.icon("key", k.mute, 22)).apply {
             minimumHeight = ui.dp(56)
             ((getChildAt(1) as? LinearLayout)?.getChildAt(0) as? TextView)?.maxLines = 3 // the label must not be cut at large text
-            getChildAt(2)?.contentDescription = PrivateLock.BIOMETRIC
+            getChildAt(2)?.contentDescription = context.getString(R.string.lock_biometric)
         }
-        lockRows += ui.settingRow("key", "Change passcode", null) { act { changePasscode { again() } } }
+        lockRows += ui.settingRow("key", context.getString(R.string.change_passcode), null) { act { changePasscode { again() } } }
         col.addView(ui.group(lockRows))
-        col.addView(caption("Privacy"))
-        col.addView(ui.group(listOf(ui.settingRow("private", PrivateLock.CLOSE_TITLE, onClose.label) { act { chooseOnClose(again) } })))
-        col.addView(ui.group(listOf(ui.settingRow("close", "Turn lock off", null, danger = true) { act { turnOff { again() } } })),
+        col.addView(caption(context.getString(R.string.privacy_section)))
+        col.addView(ui.group(listOf(ui.settingRow("private", context.getString(R.string.lock_close_title), onClose.words(context)) { act { chooseOnClose(again) } })))
+        col.addView(ui.group(listOf(ui.settingRow("close", context.getString(R.string.turn_lock_off), null, danger = true) { act { turnOff { again() } } })),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.dp(16) })
-        col.addView(k.text(PrivateLock.SETTING_NOTE, 12.5f, k.mute).apply { setPadding(k.dp(4), k.dp(12), k.dp(4), 0) })
-        val buttons = listOfNotNull(if (canLockNow) StyledDialog.Btn(PrivateLock.LOCK_NOW) { lockNow() } else null, StyledDialog.Btn("Done", StyledDialog.Btn.Kind.PRIMARY))
-        dialog = secured(ui.panel(PrivateLock.SETTINGS_TITLE, PrivateUi.Status.UNLOCKED, col, buttons))
+        col.addView(k.text(context.getString(R.string.lock_setting_note), 12.5f, k.mute).apply { setPadding(k.dp(4), k.dp(12), k.dp(4), 0) })
+        val buttons = listOfNotNull(if (canLockNow) StyledDialog.Btn(context.getString(R.string.lock_now)) { lockNow() } else null, StyledDialog.Btn(context.getString(R.string.done_word), StyledDialog.Btn.Kind.PRIMARY))
+        dialog = secured(ui.panel(context.getString(R.string.lock_settings_title), PrivateUi.Status.UNLOCKED, col, buttons))
         settings = dialog; settingsSize = ui.size
     }
 
@@ -614,16 +614,16 @@ class PrivateTabLock(
         val k = kit
         val options = PrivateLock.LockWhen.entries
         var dialog: Dialog? = null
-        val cards = PrivateUi(context, k).optionCards(options.map { it.label to "" }, options.indexOf(lockWhen)) { i -> dialog?.dismiss(); setLockWhen(options[i]) { again() } }
-        dialog = secured(StyledDialog.choices(context, k, PrivateLock.WHEN_TITLE, "A closed or restarted Mack is always locked.", cards, listOf(StyledDialog.Btn("Back") { again() })))
+        val cards = PrivateUi(context, k).optionCards(options.map { it.words(context) to "" }, options.indexOf(lockWhen)) { i -> dialog?.dismiss(); setLockWhen(options[i]) { again() } }
+        dialog = secured(StyledDialog.choices(context, k, context.getString(R.string.lock_when_title), context.getString(R.string.always_locked), cards, listOf(StyledDialog.Btn(context.getString(R.string.back)) { again() })))
     }
 
     private fun chooseOnClose(again: () -> Unit) {
         val k = kit
         val options = PrivateLock.OnClose.entries
         var dialog: Dialog? = null
-        val cards = PrivateUi(context, k).optionCards(options.map { it.label to it.note }, options.indexOf(onClose)) { i -> dialog?.dismiss(); setOnClose(options[i]) { again() } }
-        dialog = secured(StyledDialog.choices(context, k, PrivateLock.CLOSE_TITLE, PrivateLock.CLOSE_NOTE, cards, listOf(StyledDialog.Btn("Back") { again() })))
+        val cards = PrivateUi(context, k).optionCards(options.map { it.words(context) to it.noteWords(context) }, options.indexOf(onClose)) { i -> dialog?.dismiss(); setOnClose(options[i]) { again() } }
+        dialog = secured(StyledDialog.choices(context, k, context.getString(R.string.lock_close_title), context.getString(R.string.lock_close_note), cards, listOf(StyledDialog.Btn(context.getString(R.string.back)) { again() })))
     }
 
     /** False when Mack was left while the answer was on its way: it stays locked. */
@@ -646,7 +646,7 @@ class PrivateTabLock(
         if (!session.locked || !on) { then(); return }
         if (unread) {
             load(); apply()
-            if (unread) { signals.toast("Your saved private tabs can\u2019t be read right now. Try again in a moment."); return }
+            if (unread) { signals.toast(context.getString(R.string.private_unreadable)); return }
             if (!session.locked) { then(); return }
         }
         val done = { if (unlocked()) then() }
@@ -655,12 +655,12 @@ class PrivateTabLock(
     }
 
     private fun askForUnlock(done: () -> Unit) {
-        unlockDialog = askPasscode("Unlock private tabs", PrivateLock.UNLOCK, forgot = true) { done() }
+        unlockDialog = askPasscode(context.getString(R.string.unlock_private_title), context.getString(R.string.unlock), forgot = true) { done() }
     }
 
     /** [deliberate] asks for a tap after a face match, so a change never happens just by looking at the phone. False when no prompt could be shown. */
     @android.annotation.SuppressLint("MissingPermission") // USE_BIOMETRIC is in the app manifest
-    private fun askBiometric(ok: () -> Unit, title: String = "Unlock private tabs", note: String? = null, deliberate: Boolean = false, cancelled: () -> Unit = {}, negative: String = "Use passcode", passcode: () -> Unit): Boolean {
+    private fun askBiometric(ok: () -> Unit, title: String = context.getString(R.string.unlock_private_title), note: String? = null, deliberate: Boolean = false, cancelled: () -> Unit = {}, negative: String = context.getString(R.string.use_passcode), passcode: () -> Unit): Boolean {
         val a = activity ?: return false
         return try {
             val prompt = BiometricPrompt.Builder(a).setTitle(title).setSubtitle("Mack").apply { if (note != null) setDescription(note) }
@@ -692,7 +692,7 @@ class PrivateTabLock(
         field.setPaddingRelative(field.paddingStart, field.paddingTop, k.dp(52), field.paddingBottom)
         val eye = k.icon("eye", k.mute, 20).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE; setPadding(k.dp(13), k.dp(10), k.dp(13), k.dp(10))
-            background = k.ripple(null, k.dp(22)); isFocusable = true; isClickable = true; contentDescription = "Show passcode"; announceAs()
+            background = k.ripple(null, k.dp(22)); isFocusable = true; isClickable = true; contentDescription = context.getString(R.string.show_passcode); announceAs()
         }
         var shown = false
         eye.setOnClickListener {
@@ -701,7 +701,7 @@ class PrivateTabLock(
             field.transformationMethod = if (shown) android.text.method.HideReturnsTransformationMethod.getInstance() else android.text.method.PasswordTransformationMethod.getInstance()
             if (start >= 0 && end >= 0) field.setSelection(start, end)
             eye.setImageDrawable(Icons.get(if (shown) "eyeOff" else "eye", k.mute))
-            eye.contentDescription = if (shown) "Hide passcode" else "Show passcode"
+            eye.contentDescription = if (shown) context.getString(R.string.hide_passcode) else context.getString(R.string.show_passcode)
         }
         addView(field, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(eye, FrameLayout.LayoutParams(k.dp(48), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END or Gravity.CENTER_VERTICAL))
@@ -721,23 +721,23 @@ class PrivateTabLock(
 
     /** One field for the current passcode. [ok] runs on the main thread after it was right; wrong tries are counted and slowed down. */
     private fun askPasscode(title: String, positive: String, note: String? = null, forgot: Boolean = false, onCancel: (() -> Unit)? = null, ok: () -> Unit): Dialog {
-        val field = passField("Passcode")
+        val field = passField(context.getString(R.string.passcode))
         val msg = status()
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(withEye(field)); addView(msg) }
         if (note != null) col.addView(kit.text(note, 12f, kit.faint).apply { setPadding(kit.dp(2), kit.dp(10), kit.dp(2), 0) })
         var forget: () -> Unit = {}
-        if (forgot) col.addView(PrivateUi(context, kit).button(PrivateLock.FORGOT, tone = PrivateUi.Tone.TEXT) { forget() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(8) })
-        attempts.waitMs(now()).takeIf { it > 0 }?.let { say(msg, "Too many wrong tries. Try again in ${PrivateLock.waitText(it)}.") }
+        if (forgot) col.addView(PrivateUi(context, kit).button(context.getString(R.string.lock_forgot), tone = PrivateUi.Tone.TEXT) { forget() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(8) })
+        attempts.waitMs(now()).takeIf { it > 0 }?.let { say(msg, context.getString(R.string.too_many_tries, context.waitWords(it))) }
         var busy = false; var right = false
         var dialog: Dialog? = null
         val submit = submit@{
             if (busy) return@submit
             val wait = attempts.waitMs(now())
-            if (wait > 0) { say(msg, "Too many wrong tries. Try again in ${PrivateLock.waitText(wait)}."); return@submit }
+            if (wait > 0) { say(msg, context.getString(R.string.too_many_tries, context.waitWords(wait))); return@submit }
             val rec = record
             val pass = chars(field)
             if (pass.isEmpty()) return@submit
-            busy = true; say(msg, "Checking\u2026", error = false)
+            busy = true; say(msg, context.getString(R.string.checking), error = false)
             worker.execute {
                 var stronger: String? = null
                 val match = try {
@@ -751,7 +751,7 @@ class PrivateTabLock(
                     attempts = if (match) PrivateLock.Attempts.NONE else attempts.failed(now)   // counted even when the dialog was closed meanwhile
                     field.text.clear()
                     if (dialog?.isShowing != true) return@post
-                    if (match) { right = true; dialog?.dismiss(); ok() } else say(msg, PrivateLock.wrongText(attempts, now))
+                    if (match) { right = true; dialog?.dismiss(); ok() } else say(msg, context.wrongPasscode(attempts, now))
                 }
             }
         }
@@ -766,42 +766,42 @@ class PrivateTabLock(
 
     /** Two fields for a new passcode, and the fingerprint choice when the device has one. */
     private fun askNew(title: String, done: (Boolean) -> Unit) {
-        val a = passField("New passcode (${PrivateLock.MIN_LENGTH} characters or more)")
-        val b = passField("The same passcode again")
+        val a = passField(context.getString(R.string.new_passcode_hint, PrivateLock.MIN_LENGTH))
+        val b = passField(context.getString(R.string.passcode_again))
         val msg = status()
         // What stays on the phone: the user's own pick. Nothing is selected for them; only an earlier choice is shown again.
         var choice = if (on) PrivateLock.OnClose.chosen(prefs.getString(PrefKeys.PRIVATE_LOCK_ON_CLOSE, null)) else null
         var save: View? = null
         fun arm() { save?.let { it.isEnabled = choice != null; it.alpha = if (choice != null) 1f else .4f } }
         val options = PrivateLock.OnClose.entries
-        val choices = PrivateUi(context, kit).optionCards(options.map { it.label to it.note }, choice?.let { options.indexOf(it) } ?: -1) { choice = options[it]; arm() }
-        val bio = if (biometricAvailable) StyledDialog.check(context, kit, PrivateLock.BIOMETRIC).apply { isChecked = biometric } else null
+        val choices = PrivateUi(context, kit).optionCards(options.map { it.words(context) to it.noteWords(context) }, choice?.let { options.indexOf(it) } ?: -1) { choice = options[it]; arm() }
+        val bio = if (biometricAvailable) StyledDialog.check(context, kit, context.getString(R.string.lock_biometric)).apply { isChecked = biometric } else null
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(withEye(a)); addView(withEye(b), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(10) })
-            addView(kit.text(PrivateLock.CLOSE_TITLE, 14f, kit.ink, true).apply { setPaddingRelative(kit.dp(2), kit.dp(12), 0, kit.dp(2)); isAccessibilityHeading = true })
+            addView(kit.text(context.getString(R.string.lock_close_title), 14f, kit.ink, true).apply { setPaddingRelative(kit.dp(2), kit.dp(12), 0, kit.dp(2)); isAccessibilityHeading = true })
             addView(choices)
-            addView(kit.text(PrivateLock.CLOSE_NOTE, 12f, kit.faint).apply { setPadding(kit.dp(2), kit.dp(4), kit.dp(2), 0) })
+            addView(kit.text(context.getString(R.string.lock_close_note), 12f, kit.faint).apply { setPadding(kit.dp(2), kit.dp(4), kit.dp(2), 0) })
             addView(msg); bio?.let { addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(8) }) }
-            addView(kit.text("A PIN or a password, your choice. Mack keeps only a salted hash of it, on this device. If you forget it, close all private tabs and set a new one: nothing else is locked by it.", 12f, kit.faint).apply { setPadding(kit.dp(2), kit.dp(10), kit.dp(2), 0) })
+            addView(kit.text(context.getString(R.string.passcode_explain), 12f, kit.faint).apply { setPadding(kit.dp(2), kit.dp(10), kit.dp(2), 0) })
         }
         var busy = false; var saved = false
         var dialog: Dialog? = null
         val submit = submit@{
             if (busy) return@submit
-            PrivateLock.problem(a.text, b.text)?.let { say(msg, it.text); return@submit }
-            val picked = choice ?: run { say(msg, PrivateLock.CHOOSE_ON_CLOSE); return@submit }
+            PrivateLock.problem(a.text, b.text)?.let { say(msg, it.words(context)); return@submit }
+            val picked = choice ?: run { say(msg, context.getString(R.string.lock_choose_close)); return@submit }
             val pass = chars(a)
             // The choice as it stood when Save was pressed: saving takes about a second, and the box must not change under it.
             val wantBiometric = bio?.isChecked == true
             bio?.isEnabled = false
-            busy = true; say(msg, "Saving\u2026", error = false)
+            busy = true; say(msg, context.getString(R.string.saving), error = false)
             worker.execute {
                 val rec = try { PasscodeHash.create(pass) } catch (_: Exception) { null } finally { pass.fill('\u0000') }
                 signals.ui.post {
                     busy = false
                     if (dialog?.isShowing != true || away) return@post
-                    if (rec == null) { bio?.isEnabled = true; say(msg, "Could not save the passcode on this device."); return@post }
+                    if (rec == null) { bio?.isEnabled = true; say(msg, context.getString(R.string.passcode_not_saved)); return@post }
                     record = rec; attempts = PrivateLock.Attempts.NONE
                     applyOnClose(picked)
                     prefs.edit().putBoolean(PrefKeys.PRIVATE_LOCK_BIOMETRIC, wantBiometric).apply()
@@ -812,7 +812,7 @@ class PrivateTabLock(
             }
         }
         val scroll = ScrollView(context).apply { addView(col) }
-        dialog = tracked(StyledDialog.show(context, kit, title, content = scroll, positive = "Save", consent = true, autoClose = false, positiveView = { save = it; arm() }) { submit() })
+        dialog = tracked(StyledDialog.show(context, kit, title, content = scroll, positive = context.getString(R.string.save), consent = true, autoClose = false, positiveView = { save = it; arm() }) { submit() })
         b.setOnEditorActionListener { _, _, _ -> submit(); true }
         dialog.setOnDismissListener { a.text.clear(); b.text.clear(); if (!saved) done(false) }
         guard(dialog, a)
@@ -833,35 +833,35 @@ class PrivateTabLock(
         passcode()
     }
 
-    override fun turnOn(done: () -> Unit) { if (on) done() else askNew("Set a passcode for private tabs") { ok -> if (ok) signals.toast("Private tabs lock when you leave Mack"); done() } }
+    override fun turnOn(done: () -> Unit) { if (on) done() else askNew(context.getString(R.string.set_passcode_title)) { ok -> if (ok) signals.toast(context.getString(R.string.lock_enabled_toast)); done() } }
 
     fun turnOff(done: () -> Unit) {
         if (!on) { done(); return }
-        confirm("Turn off the private-tab lock", "Turn off", note = PrivateLock.TURN_OFF_NOTE, done = done) { closeAllPrivate(); clear(); done() }
+        confirm(context.getString(R.string.turn_off_lock_title), context.getString(R.string.turn_off), note = context.getString(R.string.lock_turn_off_note), done = done) { closeAllPrivate(); clear(); done() }
     }
 
     fun changePasscode(done: () -> Unit) {
         if (!on) { done(); return }
-        confirm("Change the private-tab passcode", "Continue", done = done) { askNew("New passcode for private tabs") { done() } }
+        confirm(context.getString(R.string.change_passcode_title), context.getString(R.string.continue_word), done = done) { askNew(context.getString(R.string.new_passcode_title)) { done() } }
     }
 
     fun setBiometric(on: Boolean, done: () -> Unit) {
         if (!this.on) { done(); return }
         if (on == biometric) { done(); return }
-        if (!on) { confirm("Turn off fingerprint or face", "Turn off", done = done) { prefs.edit().putBoolean(PrefKeys.PRIVATE_LOCK_BIOMETRIC, false).apply(); done() }; return }
+        if (!on) { confirm(context.getString(R.string.turn_off_biometric), context.getString(R.string.turn_off), done = done) { prefs.edit().putBoolean(PrefKeys.PRIVATE_LOCK_BIOMETRIC, false).apply(); done() }; return }
         // Adding a second way in: the passcode only, as a fingerprint cannot allow itself.
-        askPasscode("Passcode, to allow fingerprint or face", "Allow", onCancel = done) { prefs.edit().putBoolean(PrefKeys.PRIVATE_LOCK_BIOMETRIC, true).apply(); done() }
+        askPasscode(context.getString(R.string.passcode_for_biometric), context.getString(R.string.allow), onCancel = done) { prefs.edit().putBoolean(PrefKeys.PRIVATE_LOCK_BIOMETRIC, true).apply(); done() }
     }
 
     fun setLockWhen(w: PrivateLock.LockWhen, done: () -> Unit) {
         if (!on || w == lockWhen) { done(); return }
-        confirm("Change when private tabs lock", "Change", done = done) { prefs.edit().putString(PrefKeys.PRIVATE_LOCK_WHEN, w.name).apply(); done() }
+        confirm(context.getString(R.string.change_lock_when), context.getString(R.string.change), done = done) { prefs.edit().putString(PrefKeys.PRIVATE_LOCK_WHEN, w.name).apply(); done() }
     }
 
     fun setOnClose(choice: PrivateLock.OnClose, done: () -> Unit) {
         if (!on || choice.name == prefs.getString(PrefKeys.PRIVATE_LOCK_ON_CLOSE, null)) { done(); return }
-        val note = choice.note + if (choice.stricterThan(onClose)) " Private tabs are signed out now." else ""
-        confirm("Change what happens on close", "Change", note = note, done = done) { applyOnClose(choice); done() }
+        val note = choice.noteWords(context) + if (choice.stricterThan(onClose)) " " + context.getString(R.string.signed_out_now) else ""
+        confirm(context.getString(R.string.change_on_close), context.getString(R.string.change), note = note, done = done) { applyOnClose(choice); done() }
     }
 
     /** A stricter choice removes what is no longer wanted at once: the sign-ins, and with "delete" the saved list. */
@@ -881,11 +881,10 @@ class PrivateTabLock(
 
     fun reset(done: () -> Unit) {
         val n = privateTabs()
-        tracked(StyledDialog.show(context, kit, "Forgot the passcode?",
-            "Mack cannot show it to you: it was never kept. You can remove the lock, and that deletes your private tabs${if (n > 0) " ($n open)" else ""} and their sign-ins (cookies and site data)" +
-                "${if (others().isEmpty()) "" else ", including those kept for your other profiles"}. It cannot be undone. Nothing else changes." +
-                if (biometric && biometricAvailable) " Your fingerprint or face is asked next." else "",
-            positive = "Delete and remove the lock", danger = true, onDecline = done) { removeForgotten(done) })
+        tracked(StyledDialog.show(context, kit, context.getString(R.string.forgot_passcode_title),
+            context.getString(if (others().isEmpty()) R.string.forgot_message else R.string.forgot_message_all, if (n > 0) " " + context.getString(R.string.forgot_open_count, n) else "") +
+                if (biometric && biometricAvailable) " " + context.getString(R.string.forgot_biometric) else "",
+            positive = context.getString(R.string.delete_and_remove_lock), danger = true, onDecline = done) { removeForgotten(done) })
     }
 
     /**
@@ -897,9 +896,9 @@ class PrivateTabLock(
         val remove = { closeAllPrivate(); clear(); done() }
         if (!biometric || !biometricAvailable) { remove(); return }
         val asked = departures
-        val refused = { signals.toast("Nothing was removed. Your fingerprint or face is needed."); done() }
-        val shown = askBiometric({ if (!away && on && asked == departures) remove() else done() }, "Remove the private-tab lock",
-            "Deletes your private tabs and their sign-ins.", deliberate = true, cancelled = done, negative = "Cancel", passcode = refused)
+        val refused = { signals.toast(context.getString(R.string.biometric_needed)); done() }
+        val shown = askBiometric({ if (!away && on && asked == departures) remove() else done() }, context.getString(R.string.remove_lock_title),
+            context.getString(R.string.remove_lock_note), deliberate = true, cancelled = done, negative = context.getString(R.string.cancel), passcode = refused)
         if (!shown) refused()
     }
 

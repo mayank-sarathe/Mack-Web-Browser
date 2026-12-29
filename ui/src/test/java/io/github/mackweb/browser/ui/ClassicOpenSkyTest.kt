@@ -22,7 +22,7 @@ class ClassicOpenSkyTest {
         assertTrue(controller.contains("message.startsWith(\"preset:\") -> applyPreset(profile, message.removePrefix(\"preset:\"))"))
         assertTrue(controller.contains("data.setHead(profile, p.head); layout.startHero = p.line; layout.startProjects = p.proj"))
         assertTrue(controller.contains("data.setWidgets(profile, StartLayout.apply(p, data.widgets(profile)))"))
-        assertTrue("\"Custom\" beside the heading after any later change", home.contains("$('pcap').textContent=st.preset==='custom'?'Custom':''"))
+        assertTrue("\"Custom\" beside the heading after any later change", home.contains("$('pcap').textContent=st.preset==='custom'?_t('Custom'):''"))
         assertTrue(home.contains("$('tidy').onclick=function(){ send('preset:balanced') }") && home.contains("Getting busy. This many widgets covers most of the wallpaper."))
     }
 
@@ -39,7 +39,7 @@ class ClassicOpenSkyTest {
         assertTrue(controller.contains("it[0] in StartLayout.WIDGETS && (it[1] == \"on\" || it[1] == \"off\")"))
         assertTrue(controller.contains("message.startsWith(\"widgets:order:\") -> data.setWidgets(profile, StartLayout.reorder(data.widgets(profile)"))
         // reordering uses buttons (never drag only), and each is a real 48 dp control with a spoken name
-        assertTrue(home.contains("'Move '+d.name+' earlier'") && home.contains("'Move '+d.name+' later'") && home.contains("s.setAttribute('role','switch')"))
+        assertTrue(home.contains("_f('Move %1\$s earlier',d.name)") && home.contains("_f('Move %1\$s later',d.name)") && home.contains("s.setAttribute('role','switch')"))
     }
     @Test fun aWidgetTakesItsOwnSegmentOutOfTheStatusLineSoNoFactShowsTwice() {
         val line = home.substring(home.indexOf("function drawLine(n)"), home.indexOf("/* ---------- widget shelf ---------- */"))
@@ -95,9 +95,9 @@ class ClassicOpenSkyTest {
     }
     @Test fun screenSharingNeverClaimsReady() {
         assertFalse(Regex("\\bReady\\b").containsMatchIn(home)); assertFalse(home.contains("IPC ready"))
-        assertTrue(home.contains("'Screen sharing','',' \\u00b7 no app needed'") && home.contains("Screen sharing &#xB7; no app needed") && home.contains("el('div','pl','No app needed')"))
+        assertTrue(home.contains("_t('Screen sharing'),'',' \\u00b7 '+_t('no app needed')") && home.contains("Screen sharing &#xB7; no app needed") && home.contains("el('div','pl',_t('No app needed'))"))
         // the MackDex row shows the helper's real state, worded natively (ChipStates), and its dialog is the shared one
-        assertTrue(home.contains("$('helper-t').textContent=c.mackdex.label||'MackDex'") && home.contains("$('helper').className='rw s-'+s") && home.contains("send('chip:mackdex')"))
+        assertTrue(home.contains("$('helper-t').textContent=_t(c.mackdex.label||'MackDex')") && home.contains("$('helper').className='rw s-'+s") && home.contains("send('chip:mackdex')"))
         assertEquals("Get MackDex", ChipStates { HelperState.MISSING }.json().getJSONObject("mackdex").getString("label"))
     }
     @Test fun noNumberIsShownBeforeTheFirstStateAndNoneIsTypedIntoThePage() {
@@ -133,7 +133,7 @@ class ClassicOpenSkyTest {
 
     // ---- wallpapers and readability
     @Test fun fiveBuiltInWallpapersAreDrawnInThePageWithNoFilesNoNetworkAndNoBlur() {
-        val inPage = Regex("""\n   (\w+):\{name:'""").findAll(home.substring(home.indexOf("var WALLS={"), home.indexOf("var WALL_ORDER"))).map { it.groupValues[1] }.toList()
+        val inPage = Regex("""\n   (\w+):\{name:_t\('""").findAll(home.substring(home.indexOf("var WALLS={"), home.indexOf("var WALL_ORDER"))).map { it.groupValues[1] }.toList()
         assertEquals(StartLayout.WALLS.keys.toList(), inPage)
         assertFalse("blur filters are slow to paint in System WebView", home.contains("feGaussianBlur") || home.contains("backdrop-filter"))
         assertTrue(home.contains("var WALL_ORDER=['clean','gradient','dusk','ribbon','aurora','dawn','tide','image']"))
@@ -167,7 +167,9 @@ class ClassicOpenSkyTest {
         assertFalse(fav.contains("toUpperCase")); assertFalse(fav.contains("innerHTML"))
         assertTrue(fav.contains("'No favorites yet'") && fav.contains("add.onclick=function(){ openPanel('fav') }"))
         assertTrue("every favorite the app sends, in one line that scrolls sideways", fav.contains("list=ok.slice(0,12)"))
-        assertTrue(controller.contains("if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast(\"That does not look like a web address\"); return }"))
-        assertTrue(controller.contains("if (store.has(url)) { signals.toast(\"Already in Favorites\"); return }"))
+        assertTrue(controller.contains("if (!UrlPolicy.isNavigable(url) || url == UrlPolicy.BLANK) { signals.toast(context.getString(R.string.not_web_address)); return }"))
+        assertEquals("That does not look like a web address", StringResources.en("not_web_address"))
+        assertTrue(controller.contains("if (store.has(url)) { signals.toast(context.getString(R.string.already_favorite)); return }"))
+        assertEquals("Already in Favorites", StringResources.en("already_favorite"))
     }
 }

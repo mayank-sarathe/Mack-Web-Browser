@@ -57,14 +57,14 @@ class MobileMenuSheet(
         sheet.addView(handle(d, sheet), LayoutParams(LayoutParams.MATCH_PARENT, dp(28)))
         sheet.addView(utilityRow(d), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         sheet.addView(divider())
-        if (privateRows().isNotEmpty()) sheet.addView(kit.section("Private tabs").apply { setPadding(dp(4), dp(4), dp(4), dp(8)); isAccessibilityHeading = true })
+        if (privateRows().isNotEmpty()) sheet.addView(kit.section(context.getString(R.string.private_tabs)).apply { setPadding(dp(4), dp(4), dp(4), dp(8)); isAccessibilityHeading = true })
         privateRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }) }
         MobileTile.rows.forEach { row -> sheet.addView(LinearLayout(context).apply { row.forEach { addView(tile(d, it), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)) }; repeat(MobileTile.COLUMNS - row.size) { addView(View(context), LayoutParams(0, 1, 1f)) } }) }
         sheet.addView(divider())
         sheet.addView(controls(d))
         pageRows().forEach { r -> sheet.addView(wideRow(d, r.icon, r.label, r.action).apply { isEnabled = r.enabled; alpha = if (r.enabled) 1f else .38f }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
-        if (overlays.canBecomeDefault()) sheet.addView(wideRow(d, "external", DefaultBrowserPrompt.MENU_ITEM) { overlays.setAsDefaultBrowser() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
-        openHelp?.let { help -> sheet.addView(wideRow(d, "help", io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW, help), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
+        if (overlays.canBecomeDefault()) sheet.addView(wideRow(d, "external", context.said(DefaultBrowserPrompt.MENU_ITEM)) { overlays.setAsDefaultBrowser() }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        openHelp?.let { help -> sheet.addView(wideRow(d, "help", context.said(io.github.mackweb.browser.engine.GuideText.HELP_PHONE_ROW), help), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }) }
         val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(sheet) }
         d.setContentView(scroll)
         d.window?.apply {
@@ -131,7 +131,7 @@ class MobileMenuSheet(
             val tint = when { u == MobileUtility.SUPPORT -> SUPPORT_RED; u == MobileUtility.BOOKMARK && bookmarked -> kit.accent; else -> kit.ink }
             val loading = tab != null && tab.progress in 1..99
             val icon = if (u == MobileUtility.RELOAD && loading) "close" else u.icon
-            addView(cell(icon, if (u == MobileUtility.RELOAD && loading) "Stop" else if (u == MobileUtility.BOOKMARK && bookmarked) "Bookmarked" else u.label, tint, enabled, filled = u == MobileUtility.BOOKMARK && bookmarked, badge = u == MobileUtility.SUPPORT) {
+            addView(cell(icon, if (u == MobileUtility.RELOAD && loading) context.getString(R.string.stop) else if (u == MobileUtility.BOOKMARK && bookmarked) context.getString(R.string.bookmarked) else u.words(context), tint, enabled, filled = u == MobileUtility.BOOKMARK && bookmarked, badge = u == MobileUtility.SUPPORT) {
                 d.dismiss()
                 when (u) {
                     MobileUtility.BACK -> actions.navigate { it.goBack() }
@@ -150,7 +150,7 @@ class MobileMenuSheet(
         val desktop = defaults.desktopMode
         val active = downloadsActive()
         val checked = t == MobileTile.DESKTOP_SITE && desktop
-        val label = t.label
+        val label = t.words(context)
         return cell(t.icon, label, if (checked) kit.accent else kit.ink, enabled = true, filled = checked, toggled = if (t == MobileTile.DESKTOP_SITE) checked else null) {
             d.dismiss()
             when (t) {
@@ -196,9 +196,9 @@ class MobileMenuSheet(
     private fun controls(d: Dialog): View {
         val zoomLabel = kit.text("${defaults.zoom}%", 14f, kit.ink, bold = true).apply { gravity = Gravity.CENTER; minWidth = dp(56); isClickable = true }
         val steps = ArrayList<Pair<TextView, Int>>()
-        fun sync() { zoomLabel.text = "${defaults.zoom}%"; zoomLabel.contentDescription = "Zoom ${defaults.zoom}%. Reset zoom"; steps.forEach { (v, dir) -> val ok = if (dir < 0) defaults.zoom > 50 else defaults.zoom < 200; v.isEnabled = ok; v.alpha = if (ok) 1f else .38f } }
+        fun sync() { zoomLabel.text = "${defaults.zoom}%"; zoomLabel.contentDescription = context.getString(R.string.zoom_reset, defaults.zoom); steps.forEach { (v, dir) -> val ok = if (dir < 0) defaults.zoom > 50 else defaults.zoom < 200; v.isEnabled = ok; v.alpha = if (ok) 1f else .38f } }
         fun step(sym: String, dir: Int) = kit.text(sym, 20f, kit.ink, bold = true).apply {
-            gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = if (dir < 0) "Zoom out" else "Zoom in"; background = pressFeedback(context)
+            gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = if (dir < 0) context.getString(R.string.zoom_out) else context.getString(R.string.zoom_in); background = pressFeedback(context)
             setOnClickListener { if (isEnabled) { defaults.stepZoom(dir); sync() } }; announceAs()
         }.also { steps += it to dir }
         val zoom = LinearLayout(context).apply {
@@ -210,9 +210,9 @@ class MobileMenuSheet(
         sync()
         // One button that cycles System, Light, Dark; the sheet redraws itself in the new theme, so reopen it to keep it on screen.
         val themeRow = LinearLayout(context).apply {
-            gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = "Theme: ${theme.choice.label}. Tap to change."; background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
+            gravity = Gravity.CENTER; isClickable = true; isFocusable = true; contentDescription = context.getString(R.string.theme_tap_to_change, theme.choice.words(context)); background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(kit.surfacePill) }
             addView(kit.icon("contrast", kit.ink, 22), LayoutParams(dp(22), dp(22)))
-            addView(kit.text("Theme · ${theme.choice.label}", 14f, kit.ink, bold = true).apply { setPaddingRelative(dp(10), 0, 0, 0) })
+            addView(kit.text(context.getString(R.string.theme_value, theme.choice.words(context)), 14f, kit.ink, bold = true).apply { setPaddingRelative(dp(10), 0, 0, 0) })
             setOnClickListener { d.dismiss(); theme.setChoice(ThemeChoice.entries[(theme.choice.ordinal + 1) % ThemeChoice.entries.size]); show() }; announceAs()
         }
         return LinearLayout(context).apply {

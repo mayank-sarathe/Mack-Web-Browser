@@ -22,6 +22,7 @@
     if (!todoContainer || !todoulList || !todoAdd || !todoInput) return;
 
     var send = window.mackdexSend || function () {};
+    var _t = window._t || function (s) { return s; }, _f = window._f || function (s) { return s; };   // mack-words.js
     var ID = /^t[0-9]{1,15}$/;                 // the only shape of id the browser hands out; anything else is never sent back
     var MAX_TEXT = 200, UNDO_MS = 8000;
     var T = null;                              // the last state from the browser: the only source of what is drawn
@@ -32,14 +33,14 @@
     function el(tag, id, text) { var e = document.createElement(tag); if (id) e.id = id; if (text != null) e.textContent = text; return e; }
     function button(id, text) { var b = el("button", id, text); b.type = "button"; return b; }
     var note = el("p", "todoNote"); note.hidden = true; note.setAttribute("role", "status");
-    var empty = el("p", "todoEmpty", "Nothing to do. Add a task above. Your list is kept on this device, for this profile, and is the same on both Start Pages."); empty.hidden = true;
+    var empty = el("p", "todoEmpty", _t("Nothing to do. Add a task above. Your list is kept on this device, for this profile, and is the same on both Start Pages.")); empty.hidden = true;
     var foot = el("div", "todoFoot"); foot.hidden = true;
-    var leftEl = el("span", "todoLeft"), undoBtn = button("todoUndo", "Undo"), sortBtn = button("todoSort", "Reorder"), clearBtn = button("todoClear", "Clear completed");
+    var leftEl = el("span", "todoLeft"), undoBtn = button("todoUndo", _t("Undo")), sortBtn = button("todoSort", _t("Reorder")), clearBtn = button("todoClear", _t("Clear completed"));
     foot.appendChild(leftEl); foot.appendChild(undoBtn); foot.appendChild(sortBtn); foot.appendChild(clearBtn);
     todoContainer.insertBefore(note, todoulList); todoContainer.appendChild(empty); todoContainer.appendChild(foot);
     todoInput.maxLength = MAX_TEXT;
     var remRow = el("p", "todoRem"), remText = el("span"), remBtn = button("todoRemBtn"); remRow.hidden = true;
-    var remOff = button("todoRemOff", "Turn off"); remOff.hidden = true;
+    var remOff = button("todoRemOff", _t("Turn off")); remOff.hidden = true;
     remRow.appendChild(remText); remRow.appendChild(remBtn); remRow.appendChild(remOff); todoContainer.appendChild(remRow);
     remOff.addEventListener("click", function () { send("todo:remind:0"); });
     remBtn.addEventListener("click", function () { send(remBtn.getAttribute("data-wish")); });
@@ -47,23 +48,23 @@
         var r = T.rem; remRow.hidden = !T.available || !r; if (remRow.hidden) return;
         var bad = r.on && r.blocked && T.items.some(function (x) { return !x.done && x.due; });
         var late = r.on && !bad && !r.exact;
-        remText.textContent = bad ? "Android is not showing Mack\u2019s reminders." : late ? "Reminders may arrive a few minutes late." : r.on ? "Deadline reminders are on." : "Deadline reminders are off.";
-        remBtn.textContent = bad ? "Allow" : late ? "Allow exact time" : r.on ? "Turn off" : "Turn on";
+        remText.textContent = bad ? _t("Android is not showing Mack\u2019s reminders.") : late ? _t("Reminders may arrive a few minutes late.") : r.on ? _t("Deadline reminders are on.") : _t("Deadline reminders are off.");
+        remBtn.textContent = bad ? _t("Allow") : late ? _t("Allow exact time") : r.on ? _t("Turn off") : _t("Turn on");
         remBtn.setAttribute("data-wish", bad ? "todo:remindfix" : late ? "todo:remindexact" : "todo:remind:" + (r.on ? 0 : 1));
         remOff.hidden = !late;
     }
 
     // ---- deadlines (todo-due.js): a button beside the add field, and the chosen deadline under it until the task is added
     var Due = window.TodoDue, addDue = "";
-    var dueBtn = button("todoDueAdd"), pickRow = el("p", "todoPick"), pickText = el("span"), pickX = button("todoDueClear", "Remove");
-    dueBtn.setAttribute("aria-haspopup", "dialog"); pickX.setAttribute("aria-label", "Remove the deadline"); pickRow.hidden = true;
+    var dueBtn = button("todoDueAdd"), pickRow = el("p", "todoPick"), pickText = el("span"), pickX = button("todoDueClear", _t("Remove"));
+    dueBtn.setAttribute("aria-haspopup", "dialog"); pickX.setAttribute("aria-label", _t("Remove the deadline")); pickRow.hidden = true;
     pickRow.appendChild(pickText); pickRow.appendChild(pickX);
     if (todoAdd.parentNode && todoAdd.parentNode.parentNode) {
         var addRow = todoAdd.parentNode.parentNode; addRow.insertBefore(dueBtn, todoAdd.parentNode); todoContainer.insertBefore(pickRow, addRow.nextSibling);
     }
     function addDraw() {
         var l = Due.line(addDue, new Date()); pickRow.hidden = !l; dueBtn.className = l ? "set" : "";
-        dueBtn.setAttribute("aria-label", l ? "Change the deadline: " + l.text : "Add a deadline");
+        dueBtn.setAttribute("aria-label", l ? _f("Change the deadline: %1$s", l.text) : _t("Add a deadline"));
         if (l) { pickText.textContent = l.text; pickText.className = l.late ? "late" : ""; }
     }
     dueBtn.addEventListener("click", function () { Due.ask({ value: addDue, done: function (v) { addDue = v; addDraw(); }, closed: function () { todoInput.focus(); } }); });
@@ -158,24 +159,24 @@
         var l = Due.line(x.due, new Date(), x.done);
         if (l) { li.className += " hasdue"; li.appendChild(dueLine(l)); }
         if (sorting) {
-            var up = act("todoupbtn", "Move up: " + x.text, "\u2191"), down = act("tododownbtn", "Move down: " + x.text, "\u2193");
+            var up = act("todoupbtn", _f("Move up: %1$s", x.text), "\u2191"), down = act("tododownbtn", _f("Move down: %1$s", x.text), "\u2193");
             if (i === 0) up.setAttribute("aria-disabled", "true"); if (i === n - 1) down.setAttribute("aria-disabled", "true");
             li.appendChild(up); li.appendChild(down);
         } else {
-            li.appendChild(act("todoeditbtn", "Edit: " + x.text));
-            li.appendChild(act("todoremovebtn", "Delete: " + x.text, "\u00d7"));
-            li.appendChild(act("todopinbtn", (x.pinned ? "Unpin: " : "Pin: ") + x.text));
-            li.appendChild(act("tododuebtn", (l ? "Change the deadline: " : "Add a deadline: ") + x.text));   // shown while the row is edited
+            li.appendChild(act("todoeditbtn", _f("Edit: %1$s", x.text)));
+            li.appendChild(act("todoremovebtn", _f("Delete: %1$s", x.text), "\u00d7"));
+            li.appendChild(act("todopinbtn", _f(x.pinned ? "Unpin: %1$s" : "Pin: %1$s", x.text)));
+            li.appendChild(act("tododuebtn", _f(l ? "Change the deadline: %1$s" : "Add a deadline: %1$s", x.text)));   // shown while the row is edited
         }
         return li;
     }
     function notes() {
         var lines = [];
-        if (!T.available) lines.push("To-Do is not kept in a Guest session or a private tab.");
+        if (!T.available) lines.push(_t("To-Do is not kept in a Guest session or a private tab."));
         else {
-            if (T.full) lines.push("The list is full (" + T.max + " tasks). Complete or delete one to add more.");
-            if (waiting) lines.push(waiting + (waiting === 1 ? " older task is" : " older tasks are") + " waiting for room and will be added as soon as there is some.");
-            if (shortened) lines.push(shortened + (shortened === 1 ? " task was" : " tasks were") + " shortened to " + MAX_TEXT + " characters.");
+            if (T.full) lines.push(_f("The list is full (%1$s tasks). Complete or delete one to add more.", T.max));
+            if (waiting) lines.push(_f(waiting === 1 ? "%1$s older task is waiting for room and will be added as soon as there is some." : "%1$s older tasks are waiting for room and will be added as soon as there is some.", waiting));
+            if (shortened) lines.push(_f(shortened === 1 ? "%1$s task was shortened to %2$s characters." : "%1$s tasks were shortened to %2$s characters.", shortened, MAX_TEXT));
         }
         return lines;
     }
@@ -193,9 +194,9 @@
         empty.hidden = !T.available || n > 0;
         foot.hidden = !T.available || (n === 0 && !T.undo);
         var urgent = Due.summary(T.items, new Date());
-        leftEl.textContent = n ? (open ? open + " left" : "All done") + (urgent ? " \u00b7 " + urgent : "") : "";
-        undoBtn.hidden = !T.undo; undoBtn.textContent = T.undo > 1 ? "Undo (" + T.undo + ")" : "Undo";
-        sortBtn.hidden = n < 2; sortBtn.textContent = sorting ? "Done reordering" : "Reorder"; sortBtn.setAttribute("aria-pressed", String(sorting));
+        leftEl.textContent = n ? (open ? _f("%1$s left", open) : _t("All done")) + (urgent ? " \u00b7 " + urgent : "") : "";
+        undoBtn.hidden = !T.undo; undoBtn.textContent = T.undo > 1 ? _t("Undo") + " (" + T.undo + ")" : _t("Undo");
+        sortBtn.hidden = n < 2; sortBtn.textContent = sorting ? _t("Done reordering") : _t("Reorder"); sortBtn.setAttribute("aria-pressed", String(sorting));
         clearBtn.hidden = !clearable || sorting;
         remDraw();
         todoInput.disabled = !T.available; todoAdd.disabled = !T.available; dueBtn.disabled = !T.available || T.full;
@@ -218,7 +219,7 @@
         var titleNode = Array.prototype.filter.call(li.childNodes, function (nd) { return nd.nodeType === Node.TEXT_NODE; })[0];
         if (!titleNode) return;
         editing = x.id; li.classList.add("edit");
-        var input = document.createElement("input"); input.type = "text"; input.className = "edit-input"; input.maxLength = MAX_TEXT; input.value = x.text; input.setAttribute("aria-label", "Edit the task");
+        var input = document.createElement("input"); input.type = "text"; input.className = "edit-input"; input.maxLength = MAX_TEXT; input.value = x.text; input.setAttribute("aria-label", _t("Edit the task"));
         li.replaceChild(input, titleNode);
         var ended = false, picking = false, cal = li.querySelector(".tododuebtn");
         function end(save) {

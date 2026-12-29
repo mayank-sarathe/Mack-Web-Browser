@@ -1,6 +1,8 @@
 package io.github.mackweb.browser.ui
 
 import java.io.File
+import io.github.mackweb.browser.engine.PrivateLock
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,12 +43,17 @@ class PrivateLockLiveCallWiringTest {
     }
 
     @Test fun bothNotificationsHaveTheAction() {
-        assertTrue(share("CaptureService.kt").contains("Builder(null, PrivateLock.END_CALL, end)"))
-        assertTrue(share("ProjectionService.kt").contains("Builder(null, PrivateLock.STOP_SHARING, stop)"))
+        assertTrue(share("CaptureService.kt").contains("Builder(null, getString(R.string.call_end), end)"))
+        assertEquals(PrivateLock.END_CALL, shareEnglish("call_end"))
+        assertTrue(share("ProjectionService.kt").contains("Builder(null, getString(R.string.share_stop), stop)"))
+        assertEquals(PrivateLock.STOP_SHARING, shareEnglish("share_stop"))
         for (f in listOf("CaptureService.kt", "ProjectionService.kt")) {
             val s = share(f)
             assertTrue(f, s.contains("PendingIntent.getService(") && s.contains("FLAG_IMMUTABLE"))
             assertFalse("no page in the notification: $f", s.contains("origin"))
         }
     }
+
+    private fun shareEnglish(name: String): String =
+        Regex("<string name=\"$name\">([^<]*)</string>").find(java.io.File("../screenshare/src/main/res/values/strings_share.xml").readText())!!.groupValues[1]
 }

@@ -40,14 +40,14 @@ class UpdateNotice(
         if (!debug && UpdateCheck.checkDue(on, now, last)) request { offerSoon() } else offerSoon()
     }
 
-    fun checkNow(done: (String) -> Unit) = request { ok -> done(if (ok) status() else "Could not check. Try again later.") }
+    fun checkNow(done: (String) -> Unit) = request { ok -> done(if (ok) status() else context.getString(R.string.update_check_later)) }
 
     fun status(): String {
-        available?.let { return "Mack $it is available. You have $installed." }
+        available?.let { return context.getString(R.string.update_available_have, it, installed) }
         val checked = prefs.getLong("checked", 0)
-        if (checked == 0L) return "You have Mack $installed."
+        if (checked == 0L) return context.getString(R.string.you_have, installed)
         val at = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(checked))
-        return "You have Mack $installed. No newer version found, checked $at."
+        return context.getString(R.string.no_newer, installed, at)
     }
 
     /** The release page of the newest version seen. */
@@ -73,7 +73,7 @@ class UpdateNotice(
         val tag = latest ?: return
         if (!UpdateCheck.shouldShow(on, tag, installed, prefs.getString("announced", null), screen())) return
         prefs.edit { putString("announced", tag) }
-        pill.show("Mack ${UpdateCheck.name(tag)} is available", listOf("View" to { openPage(UpdateCheck.pageUrl(tag)) }), SHOWN_MS)
+        pill.show(context.getString(R.string.update_available, UpdateCheck.name(tag)), listOf(context.getString(R.string.view_word) to { openPage(UpdateCheck.pageUrl(tag)) }), SHOWN_MS)
         hideAt = SystemClock.uptimeMillis() + SHOWN_MS
         ui.removeCallbacks(watch); ui.postDelayed(watch, WATCH_MS)
     }

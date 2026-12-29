@@ -55,13 +55,13 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
     private fun dp(v: Int) = context.dpPx(v)
     private val tinted = ArrayList<ImageButton>()
     private var dlIcon: ImageView? = null
-    private fun button(icon: Int, desc: String, onClick: (View) -> Unit) = toolButton(context, kit, icon, desc, onClick).also { tinted += it }
+    private fun button(icon: Int, desc: Int, onClick: (View) -> Unit) = toolButton(context, kit, icon, "", onClick).localized { contentDescription = context.getString(desc) }.also { tinted += it }
 
-    val back = button(R.drawable.ic_back, "Back") { actions.back() }
-    val forward = button(R.drawable.ic_forward, "Forward") { actions.forward() }
-    val reload = button(R.drawable.ic_refresh, "Reload") { actions.reloadOrStop() }
-    val homeButton = button(R.drawable.ic_home, "Home") { actions.home() }
-    val shieldButton = button(R.drawable.ic_shield, "Shields") { actions.shields() }
+    val back = button(R.drawable.ic_back, R.string.back) { actions.back() }
+    val forward = button(R.drawable.ic_forward, R.string.forward) { actions.forward() }
+    val reload = button(R.drawable.ic_refresh, R.string.reload) { actions.reloadOrStop() }
+    val homeButton = button(R.drawable.ic_home, R.string.home) { actions.home() }
+    val shieldButton = button(R.drawable.ic_shield, R.string.shields) { actions.shields() }
     private val shieldBadge = TextView(context).apply { textSize = 9f; setTextColor(Color.WHITE); setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(4), 0, dp(4), 0); minWidth = dp(16); gravity = Gravity.CENTER; isVisible = false; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     private val shieldWrap = FrameLayout(context).apply {
         addView(shieldButton, FrameLayout.LayoutParams(dp(48), dp(48)))
@@ -69,34 +69,34 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         layoutParams = LayoutParams(dp(48), dp(48))
     }
     /** The top-right Portrait Mobile / Landscape Desktop switch (a phone icon while the desktop chrome shows, a monitor icon on the phone chrome). */
-    val modeSwitch = button(R.drawable.ic_desktop, "Switch to Landscape Desktop mode") { actions.toggleOrientation() }.also { it.setOnLongClickListener { actions.restoreAutomaticOrientation(); true } }
+    val modeSwitch = button(R.drawable.ic_desktop, R.string.switch_to_desktop_mode) { actions.toggleOrientation() }.also { it.setOnLongClickListener { actions.restoreAutomaticOrientation(); true } }
     private val desktopChip get() = modeSwitch
     /** Downloads (Ctrl+J). A thin accent ring fills while something downloads; it pulses once when a download finishes. */
     val downloadRing = DownloadRingView(context)
     val downloadsButton = FrameLayout(context).apply {
-        contentDescription = "Downloads"; isClickable = true; isFocusable = true; background = pressFeedback(context)
+        localized { contentDescription = context.getString(R.string.downloads) }; isClickable = true; isFocusable = true; background = pressFeedback(context)
         addView(ImageView(context).also { dlIcon = it }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         addView(downloadRing, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
         layoutParams = LayoutParams(dp(48), dp(48)); setOnClickListener { actions.downloads() }; announceAs()
     }
     val tabsButton = TextView(context).apply {
-        gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); contentDescription = "Tabs"
+        gravity = Gravity.CENTER; textSize = 12f; setTypeface(typeface, android.graphics.Typeface.BOLD); localized { contentDescription = context.getString(R.string.tabs) }
         layoutParams = LayoutParams(dp(48), dp(48)); setOnClickListener { actions.toggleSwitcher() }
         setOnLongClickListener { actions.tabsQuickMenu(it); true }
         announceAs()
     }
-    val sidebarButton = button(R.drawable.ic_sidebar, "Sidebar") { actions.toggleSidebar() }
+    val sidebarButton = button(R.drawable.ic_sidebar, R.string.sidebar) { actions.toggleSidebar() }
     private val profileAvatar = TextView(context).apply { gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.WHITE) }
     val profileSlot = FrameLayout(context).apply {
-        contentDescription = "Profile"; isClickable = true; isFocusable = true
+        localized { contentDescription = context.getString(R.string.profile) }; isClickable = true; isFocusable = true
         addView(profileAvatar, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
         layoutParams = LayoutParams(dp(48), dp(48)); background = pressFeedback(context); setOnClickListener { actions.profile(it) }; announceAs()
     }
-    val menu = button(R.drawable.ic_more, "Menu") { actions.menu(it) }
+    val menu = button(R.drawable.ic_more, R.string.menu) { actions.menu(it) }
     private val coordIcon = ImageView(context)
     private val coordDot = View(context).apply { visibility = View.GONE }
     val coordButton = FrameLayout(context).apply {
-        layoutParams = LayoutParams(dp(48), dp(48)); contentDescription = "Copy map coordinates. Long-press for formats"; tooltipText = "Copy map coordinates (long-press for formats)"; isFocusable = true; background = pressFeedback(context)
+        layoutParams = LayoutParams(dp(48), dp(48)); localized { contentDescription = context.getString(R.string.copy_coords_desc) }; localized { tooltipText = context.getString(R.string.copy_coords_tooltip) }; isFocusable = true; background = pressFeedback(context)
         addView(coordIcon, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         addView(coordDot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.END).apply { topMargin = dp(11); marginEnd = dp(12) })
         setOnClickListener { actions.copyCoordinates() }
@@ -128,7 +128,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             field = v
             (tabsButton.parent as? ViewGroup)?.removeView(tabsButton)
             bar.addView(tabsButton, if (v) 0 else bar.indexOfChild(sidebarButton))
-            describeTabs(); tabsButton.tooltipText = if (v) "Show tabs (Ctrl+Alt+B)" else null
+            describeTabs()
             lastWidth = -1
         }
     /** The location pin belongs to map pages only; when this flips the toolbar budget is recomputed. */
@@ -187,7 +187,8 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
 
     private var lastCount = 0
     private fun describeTabs() {
-        tabsButton.contentDescription = (if (tabPanelHidden) "Show tabs" else "Tabs") + if (lastCount == 1) ", 1 open" else ", $lastCount open"
+        tabsButton.contentDescription = context.resources.getQuantityString(if (tabPanelHidden) R.plurals.show_tabs_open else R.plurals.tabs_open, lastCount, lastCount)
+        tabsButton.tooltipText = if (tabPanelHidden) context.getString(R.string.show_tabs_tooltip) else null
     }
     private var hideIdleReload = false
     private var loading = false
@@ -208,7 +209,7 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             profileAvatar.text = name.trim().take(1).uppercase().ifEmpty { "?" }
             profileAvatar.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
         }
-        profileSlot.contentDescription = "Profile: $name"
+        profileSlot.contentDescription = context.getString(R.string.profile_named, name)
     }
 
     /** Fits the buttons into [totalWidth], most important first; what does not fit goes to [hiddenSlots]. */
@@ -289,25 +290,25 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
         omnibox.render(tab, bookmarked, force)
         modeSwitch.alpha = 1f; modeSwitch.background = pressFeedback(context)
         modeSwitch.setImageDrawable(Icons.get(if (touchChrome) "monitor" else "phone", kit.ink))
-        modeSwitch.contentDescription = if (touchChrome) "Switch to Landscape Desktop mode" else "Switch to Portrait Mobile mode"
+        modeSwitch.contentDescription = if (touchChrome) context.getString(R.string.switch_to_desktop_mode) else context.getString(R.string.switch_to_mobile_mode)
         val badge = if (tab.isErrorPage) null else io.github.mackweb.browser.engine.ShieldsPopupText.badge(state.blocked, state.shieldsOff)
         shieldBadge.isVisible = badge != null
         shieldBadge.text = badge ?: ""
         shieldButton.alpha = if (state.shieldsOff) .35f else 1f
-        shieldButton.contentDescription = if (state.shieldsOff) "Shields, off for this site" else if (badge != null) "Shields, $badge blocked" else "Shields"
+        shieldButton.contentDescription = if (state.shieldsOff) context.getString(R.string.shields_off_site) else if (badge != null) context.getString(R.string.shields_blocked, badge) else context.getString(R.string.shields)
     }
 
     /** The Download icon for [info]'s stage; [finished] fires the completion pulse. */
     fun setDownloads(info: DownloadIconInfo, finished: Boolean) {
         downloadRing.set(info.state, info.fraction, info.count); if (finished) downloadRing.pulse()
         downloadsButton.contentDescription = when (info.state) {
-            io.github.mackweb.browser.engine.DownloadIconState.IDLE -> "Downloads"
-            io.github.mackweb.browser.engine.DownloadIconState.DOWNLOADING -> "Downloads: downloading" + (info.fraction?.takeIf { it >= 0f }?.let { " ${(it * 100).toInt()}%" } ?: "")
-            io.github.mackweb.browser.engine.DownloadIconState.PROBING -> "Downloads: connecting"
-            io.github.mackweb.browser.engine.DownloadIconState.SAVING -> "Downloads: saving"
-            io.github.mackweb.browser.engine.DownloadIconState.PAUSED -> "Downloads: paused"
-            io.github.mackweb.browser.engine.DownloadIconState.COMPLETED -> "Downloads: finished"
-            io.github.mackweb.browser.engine.DownloadIconState.FAILED -> "Downloads: a download failed"
+            io.github.mackweb.browser.engine.DownloadIconState.IDLE -> context.getString(R.string.downloads)
+            io.github.mackweb.browser.engine.DownloadIconState.DOWNLOADING -> context.getString(R.string.dl_state_downloading) + (info.fraction?.takeIf { it >= 0f }?.let { " ${(it * 100).toInt()}%" } ?: "")
+            io.github.mackweb.browser.engine.DownloadIconState.PROBING -> context.getString(R.string.dl_state_connecting)
+            io.github.mackweb.browser.engine.DownloadIconState.SAVING -> context.getString(R.string.dl_state_saving)
+            io.github.mackweb.browser.engine.DownloadIconState.PAUSED -> context.getString(R.string.dl_state_paused)
+            io.github.mackweb.browser.engine.DownloadIconState.COMPLETED -> context.getString(R.string.dl_state_finished)
+            io.github.mackweb.browser.engine.DownloadIconState.FAILED -> context.getString(R.string.dl_state_failed)
         }
     }
 

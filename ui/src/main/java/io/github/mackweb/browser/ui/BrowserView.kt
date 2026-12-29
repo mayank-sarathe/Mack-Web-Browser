@@ -74,9 +74,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val bodyRow = LinearLayout(context).apply { orientation = HORIZONTAL }
     private val body = FrameLayout(context)
     private val customHost = FrameLayout(context).apply { setBackgroundColor(Color.BLACK); isVisible = false } // video letterbox: black in both themes
-    private val pullHint = TextView(context).apply { text = "Release to refresh"; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE); setBackgroundColor(0xCC1F2430.toInt()); isVisible = false }
+    private val pullHint = TextView(context).apply { localized { text = context.getString(R.string.release_to_refresh) }; gravity = Gravity.CENTER; textSize = 12f; setTextColor(Color.WHITE); setBackgroundColor(0xCC1F2430.toInt()); isVisible = false }
     private val exitFullscreen = TextView(context).apply {
-        text = "Exit full screen  (Esc)"; textSize = 12.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
+        localized { text = context.getString(R.string.exit_full_screen) }; textSize = 12.5f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(14), dp(8), dp(14), dp(8))
         background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xCC1F2430.toInt()) }; isVisible = false
         minHeight = dp(48); setOnClickListener { setChromeFullscreen(false) }; announceAs()
     }
@@ -251,9 +251,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun offerInPlace(link: String) {
         val tab = model.current?.takeIf { !it.isPrivate } ?: model.tabs.lastOrNull { !it.isPrivate && !model.isPinned(it) } ?: return
         limitDialog?.dismiss()
-        limitDialog = StyledDialog.show(context, c.theme.kit, "Tab limit reached",
-            "Mack keeps at most ${PrefKeys.MAX_TABS} tabs. Open ${UrlPolicy.webHostOf(link) ?: "this link"} in place of \u201c${tab.title.take(60)}\u201d? Or cancel, close a tab and open the link again.",
-            positive = "Open there", guardMs = 500, consent = true) {
+        limitDialog = StyledDialog.show(context, c.theme.kit, context.getString(R.string.tab_limit_reached),
+            context.getString(R.string.tab_limit_body, PrefKeys.MAX_TABS, UrlPolicy.webHostOf(link) ?: context.getString(R.string.this_link), tab.title.take(60)),
+            positive = context.getString(R.string.open_there), guardMs = 500, consent = true) {
             if (tab in model.tabs) { tabs.select(tab); tab.loadUrl(link) }
         }
     }
@@ -267,7 +267,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** A To-Do reminder was tapped: the Start Page of the task's profile, with the To-Do panel open. */
     fun openTodo(profile: String) {
-        if (c.profiles.isGuest) { signals.toast("Leave the Guest session to open To-Do"); return }   // never end a Guest session by itself
+        if (c.profiles.isGuest) { signals.toast(context.getString(R.string.leave_guest_for_todo)); return }   // never end a Guest session by itself
         closeOverlays()
         if (profile != c.profiles.activeId && c.profiles.get(profile) != null) c.profileSession.switchProfile(profile)
         if (showStartTab()) model.current?.let { c.newTab.openTodo(it) }
@@ -308,8 +308,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             if (!c.privateLock.coverShown && !overlays.guide.isOpen) when (action) {
                 LaunchAction.SEARCH -> focusOmnibox()
                 // As in the address bar: no voice search in a private or Guest tab.
-                LaunchAction.VOICE -> if (model.current?.isPrivate == true) signals.toast("Voice search is off in Guest sessions") else c.voiceSearch.start(null)
-                LaunchAction.SCAN -> if (c.qrScanner.available) c.qrScanner.start() else signals.toast("This device has no camera")
+                LaunchAction.VOICE -> if (model.current?.isPrivate == true) signals.toast(context.getString(R.string.voice_off_guest)) else c.voiceSearch.start(null)
+                LaunchAction.SCAN -> if (c.qrScanner.available) c.qrScanner.start() else signals.toast(context.getString(R.string.no_camera))
                 LaunchAction.NEW_TAB, LaunchAction.NEW_PRIVATE -> Unit
             }
         }
@@ -485,9 +485,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
      */
     fun offerGraphicsRestart(restart: () -> Unit) {
         if (graphicsDialog?.isShowing == true) return
-        graphicsDialog = StyledDialog.show(context, c.theme.kit, "Pages stopped drawing",
-            "The device's graphics driver failed, so pages stay blank or frozen until Mack restarts. Your tabs will come back. Text typed into pages, private tabs and running downloads will be lost.",
-            positive = "Restart Mack", negative = "Not now") { onStop(); tabs.states.flush(); c.closeCleaner.keepForRestart(); restart() }
+        graphicsDialog = StyledDialog.show(context, c.theme.kit, context.getString(R.string.pages_stopped_title),
+            context.getString(R.string.pages_stopped_body),
+            positive = context.getString(R.string.restart_mack), negative = context.getString(R.string.not_now)) { onStop(); tabs.states.flush(); c.closeCleaner.keepForRestart(); restart() }
     }
 
     fun destroy() {
@@ -660,7 +660,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     override fun menu(anchor: View) { if (appliedMode == ChromeMode.TOUCH) { c.omnibox.dismissEdit(); mobileMenu.show() } else menu.show(anchor) }
     override fun tabsQuickMenu(anchor: View) {
         val pm = android.widget.PopupMenu(context, anchor)
-        io.github.mackweb.browser.engine.TabPillAction.entries.forEach { pm.menu.add(0, it.ordinal, it.ordinal, it.label) }
+        io.github.mackweb.browser.engine.TabPillAction.entries.forEach { pm.menu.add(0, it.ordinal, it.ordinal, it.words(context)) }
         pm.setOnMenuItemClickListener { item ->
             when (io.github.mackweb.browser.engine.TabPillAction.entries[item.itemId]) {
                 io.github.mackweb.browser.engine.TabPillAction.NEW_TAB -> tabs.openTab(null)
@@ -766,10 +766,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private fun toggleBookmarksBar() {
-        if (appliedMode != ChromeMode.DESKTOP) { signals.toast("The bookmarks bar is part of the desktop layout"); return }
+        if (appliedMode != ChromeMode.DESKTOP) { signals.toast(context.getString(R.string.bmbar_desktop_only)); return }
         val next = layoutPrefs.bookmarksBar.toggled(c.bookmarksBar.view.isVisible)
         layoutPrefs.bookmarksBar = next
-        signals.toast(if (next == io.github.mackweb.browser.engine.BookmarksBarMode.HIDE) "Bookmarks bar hidden" else "Bookmarks bar shown")
+        signals.toast(if (next == io.github.mackweb.browser.engine.BookmarksBarMode.HIDE) context.getString(R.string.bmbar_hidden) else context.getString(R.string.bmbar_shown))
         applyLayout(); overlays.settings.refresh()
     }
 
@@ -791,7 +791,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.reader.restyle(); c.translate.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle(); c.tabBar.restyle()
         model.tabs.forEach { it.setDarkTheme(theme.dark) }
         // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
-        if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html(it.isPrivate && !c.profiles.isGuest)) }
+        if (lastDark != null && lastDark != theme.dark) reloadStartTabs()
         lastDark = theme.dark
         applyStyleViews()
         refreshStrip(); refreshToolbar(true)
@@ -799,6 +799,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private var lastDark: Boolean? = null
+    /** The open Start Pages are written again, for a new theme or language; a sleeping one is written when it wakes. */
+    private fun reloadStartTabs() = model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html(it.isPrivate && !c.profiles.isGuest)) }
     private var lastTabs: io.github.mackweb.browser.engine.TabLayoutPolicy.Decision? = null
     private var appliedSplit = false
 
@@ -847,7 +849,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
      */
     private fun redrawFor(config: Configuration): TypedInput? {
         val now = lookOf(config)
-        if (!ConfigRedraw.change(look, now).any) return null
+        val change = ConfigRedraw.change(look, now)
+        if (!change.any) return null
         val old = DisplayMetrics().apply { setTo(metrics) }
         look = now
         metrics.setTo(resources.displayMetrics)
@@ -856,7 +859,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         redrawRoots().forEachIndexed { i, v -> rescale.walk(v, keepPadding = i < 2) } // this view and its parent are padded by the insets
         requestApplyInsets()
         c.omnibox.dismissSuggestions()
+        if (change.language) (redrawRoots() + pipButton).forEach(::relocalize) // words set once on views that are kept
         restyleAll(arrange = false)
+        if (change.language) { refreshProfileButton(); toolbar.setDownloads(c.downloadBadge.last, false); reloadStartTabs() }
         model.tabs.forEach { it.setZoomPercent(c.defaults.zoom) } // a page's text size includes the system's font size
         return typed
     }
@@ -955,7 +960,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     private val pipButton by lazy {
         kit.icon("pip", Color.WHITE, 22).apply {
-            val pad = dp(13); setPadding(pad, pad, pad, pad); contentDescription = "Picture-in-picture"
+            val pad = dp(13); setPadding(pad, pad, pad, pad); localized { contentDescription = context.getString(R.string.pip) }
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
             setOnClickListener { c.media.enterPip() }; announceAs()
         }

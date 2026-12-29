@@ -76,8 +76,8 @@ class DownloadService : Service() {
         ui.removeCallbacks(tick)
         stopForegroundCompat()
         runCatching {
-            nm().notify(ID + 1, Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("Downloads paused")
-                .setContentText("Android's time limit for background transfers was reached. Open Downloads to resume.").setContentIntent(openIntent(this)).setAutoCancel(true).build())
+            nm().notify(ID + 1, Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle(this.getString(R.string.downloads_paused))
+                .setContentText(this.getString(R.string.background_limit)).setContentIntent(openIntent(this)).setAutoCancel(true).build())
         }
         stopSelf()
     }
@@ -94,7 +94,8 @@ class DownloadService : Service() {
 
         fun channel(c: Context) {
             val nm = c.getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+            // Creating a channel that exists only renames it, so the name follows the language.
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.downloads), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         }
 
         /** Starts (or keeps) the service. Called from the foreground UI when a download begins, so Android allows it. */
@@ -107,9 +108,9 @@ class DownloadService : Service() {
 
         fun build(c: Context, s: DownloadNotifier.Summary): Notification {
             val b = Notification.Builder(c, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download).setOnlyAlertOnce(true).setOngoing(true).setContentIntent(openIntent(c))
-                .setContentTitle(DownloadNotifier.title(s)).setContentText(DownloadNotifier.line(s))
-                .addAction(Notification.Action.Builder(null, "Pause", action(c, ACTION_PAUSE, 1)).build())
-                .addAction(Notification.Action.Builder(null, "Cancel", action(c, ACTION_CANCEL, 2)).build())
+                .setContentTitle(c.notificationTitle(s)).setContentText(c.notificationLine(s))
+                .addAction(Notification.Action.Builder(null, c.getString(R.string.pause), action(c, ACTION_PAUSE, 1)).build())
+                .addAction(Notification.Action.Builder(null, c.getString(R.string.cancel), action(c, ACTION_CANCEL, 2)).build())
             if (s.total > 0) b.setProgress(1000, (s.done * 1000 / s.total).toInt().coerceIn(0, 1000), false) else b.setProgress(0, 0, true)
             return b.build()
         }

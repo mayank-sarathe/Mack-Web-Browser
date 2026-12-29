@@ -6,6 +6,9 @@ import android.view.ViewGroup
 import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.ClosedTab
 import io.github.mackweb.browser.engine.ClosedTabs
+import io.github.mackweb.browser.engine.GroupPage
+import io.github.mackweb.browser.engine.SavedGroups
+import io.github.mackweb.browser.engine.TabGroupMoves
 import io.github.mackweb.browser.engine.TabGroupScope
 import io.github.mackweb.browser.engine.TabOrder
 import io.github.mackweb.browser.engine.EngineTab
@@ -220,6 +223,7 @@ class TabController(
         val wasSplit = model.split === tab
         val shownBefore = model.visible().map { it.id }
         remember(tab)
+        keepForGroup(tab)
         hooks.closing(tab)
         val i = model.remove(tab)
         thumbs.dropThumb(tab, model.tabs)
@@ -267,7 +271,7 @@ class TabController(
         val stack = closed.of(profiles.activeId)
         if (c !in stack) return null // already reopened from a list drawn before
         val t = openTab(c.url, place = { n ->
-            c.groupId?.takeIf { model.groups.get(it) != null }?.let { model.groups.assign(n.id, it) }
+            c.groupId?.let { model.groups.get(it) }?.let { g -> model.groups.assign(n.id, g.id); if (!n.isPrivate) g.saved = SavedGroups.reopened(g.saved, c.url) }
             c.workspace?.takeIf { it in Workspaces.NAMES }?.let { model.workspaces[n.id] = it }
         }) ?: return null
         stack.remove(c)
@@ -323,7 +327,10 @@ class TabController(
     fun closeToTheRight(tab: EngineTab) { closeThese(TabOrder.toTheRight(model.visible().map { it.id }, tab.id, model.pinned).mapNotNull { model.byId(it) }) }
 
     /** The tab in front goes last, so that closing many does not wake one after the other just to close it. */
-    private fun closeThese(tabs: List<EngineTab>) = tabs.sortedBy { it === model.current }.forEach { closeTab(it) }
+    private fun closeThese(tabs: List<EngineTab>) {
+        rememberEmptied(tabs)
+        tabs.sortedBy { it === model.current }.forEach { closeTab(it) }
+    }
 
     /** Closes the tabs of the shown group (pinned ones too); a shown group stays, with a new tab. */
     fun closeShown() = closeThese(model.visible().toList())
@@ -349,6 +356,8 @@ class TabController(
         changingScope {
             choose(group, workspace)
             group?.let(model.groups::expand)
+            // A closed group that is chosen comes back with its pages.
+            group?.let(model.groups::get)?.takeIf { model.groups.count(it.id) == 0 }?.let(::openSaved)
             val shown = model.visible()
             val front = model.current ?: preferred
             val next = TabGroupScope.pick(shown.map { it.id }, front?.id, recent) { model.byId(it)?.isPrivate == true }?.let(model::byId)
@@ -398,6 +407,90 @@ class TabController(
         signals.refreshStrip(); signals.sessionChanged()
     }
 
+    // ---- closed and saved groups ----
+
+    private fun pageOf(tab: EngineTab) = GroupPage(tab.url, tab.title)
+
+    private fun remember(g: TabGroups.Group, tabs: List<EngineTab>) { g.saved = SavedGroups.remember(g.saved, tabs.filter { SavedGroups.keeps(it.url, it.isPrivate) }.map(::pageOf)) }
+
+    /** [tab] is closing on its own. The shown group is left out: it gets a new tab and stays open. */
+    private fun keepForGroup(tab: EngineTab) {
+        val g = model.groups.get(model.groups.groupOf(tab.id)) ?: return
+        if (model.activeGroup != g.id && SavedGroups.keeps(tab.url, tab.isPrivate)) g.saved = SavedGroups.closedOne(g.saved, pageOf(tab), model.groups.count(g.id) - 1)
+    }
+
+    /** Many tabs close at once: a group that loses all of its open ones keeps all their pages. */
+    private fun rememberEmptied(closing: List<EngineTab>) {
+        for ((id, tabs) in closing.groupBy { model.groups.groupOf(it.id) }) {
+            val g = model.groups.get(id) ?: continue
+            if (model.activeGroup != g.id && tabs.size == model.groups.count(g.id)) remember(g, tabs)
+        }
+    }
+
+    /** Opens the pages [g] keeps, asleep, so that only the one looked at loads. What the tab limit refuses stays kept. */
+    private fun openSaved(g: TabGroups.Group): List<EngineTab> {
+        val opened = ArrayList<EngineTab>()
+        for (page in g.saved) {
+            val tab = restoreSaved(page.url, page.title, false) ?: break
+            model.groups.assign(tab.id, g.id)
+            opened += tab
+        }
+        g.saved = g.saved.drop(opened.size)
+        if (g.saved.isNotEmpty()) signals.toast("Tab limit reached (${PrefKeys.MAX_TABS}). The other pages stay saved in ${g.name}.")
+        return opened
+    }
+
+    /** Opens a saved group, or goes to it when it is open already. */
+    fun openGroup(id: Int) {
+        val g = model.groups.get(id) ?: return
+        model.activeWorkspace = null // the group's pages are not filed under the workspace that happens to be shown
+        val opened = openSaved(g)
+        g.collapsed = false
+        val members = model.tabs.filter { model.groups.groupOf(it.id) == id }
+        val current = model.current
+        val next = opened.firstOrNull() ?: current?.takeIf { it in members } ?: recent.firstNotNullOfOrNull { r -> members.firstOrNull { it.id == r } } ?: members.firstOrNull()
+        if (next == null) { if (g.saved.isNotEmpty() || newTabInGroup(id) == null) return } else { select(next); endSplitOutside(model.visible()) }
+        signals.refreshStrip(); signals.sessionChanged()
+    }
+
+    fun newTabInGroup(id: Int): EngineTab? {
+        val g = model.groups.get(id) ?: return null
+        g.collapsed = false
+        return openTab(null, place = { model.groups.assign(it.id, id) })
+    }
+
+    /** Closes the group's tabs and keeps the group with their pages, to be opened again. */
+    fun closeGroup(id: Int) {
+        val g = model.groups.get(id) ?: return
+        val members = model.tabs.filter { model.groups.groupOf(it.id) == id }
+        if (model.activeGroup == id) model.activeGroup = null
+        g.collapsed = false
+        changingScope { closeThese(members) }
+        signals.refreshStrip(); signals.sessionChanged()
+    }
+
+    /** A tap on a group's chip. The tab in front is never hidden by it: another tab comes forward, or a new one when there is none. */
+    fun toggleGroup(id: Int) {
+        val g = model.groups.get(id) ?: return
+        if (g.collapsed) g.collapsed = false
+        else {
+            val current = model.current
+            if (current != null && model.activeGroup == null && model.groups.groupOf(current.id) == id) {
+                val ids = io.github.mackweb.browser.engine.TabGroupLogic.order(model.visible().map { it.id }) { model.groups.groupOf(it) }
+                val next = TabGroupMoves.leaveFor(ids, { model.groups.groupOf(it) }, { it == id || model.groups.get(it)?.collapsed == true }, current.id) { model.byId(it)?.isPrivate == true }
+                changingScope { if (next != null) model.byId(next)?.let(::select) else openTab(null) } // the tab list it was tapped in stays open
+            }
+            g.collapsed = true
+        }
+        signals.refreshStrip(); signals.sessionChanged()
+    }
+
+    /** Moves the whole group one place towards the start (-1) or the end. */
+    fun moveGroup(id: Int, step: Int) {
+        val ids = TabGroupMoves.move(model.tabs.map { it.id }, model.pinned, { model.groups.groupOf(it) }, id, step) ?: return
+        if (model.reorder(ids)) { signals.refreshStrip(); signals.sessionChanged() }
+    }
+
     /**
      * Destroys every tab (profile switch, Guest, "Close all tabs"). The model is cleared; the caller opens the next tabs.
      * Private tabs closed this way leave nothing behind, exactly as when the last one is closed by hand. [keepHidden]: the locked
@@ -406,6 +499,8 @@ class TabController(
     fun closeAll(keepHidden: Boolean = false, keepGroups: Boolean = false) {
         val hadPrivate = (privateDataLeft || model.tabs.any { it.isPrivate }) && !(keepHidden && hiddenPrivate() > 0)
         model.split = null
+        // "Close all tabs" keeps the groups, and with them their pages. A profile switch keeps neither here: they are saved already.
+        if (keepGroups) model.groups.all().forEach { g -> remember(g, model.tabs.filter { model.groups.groupOf(it.id) == g.id }) }
         hooks.closingAll()
         model.tabs.toList().forEach { t ->
             hooks.closing(t)

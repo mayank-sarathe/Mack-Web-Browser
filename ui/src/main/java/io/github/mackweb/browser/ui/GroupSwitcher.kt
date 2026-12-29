@@ -15,6 +15,7 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.PopupMenu
 import android.widget.TextView
 import io.github.mackweb.browser.engine.TabGroupLogic
+import io.github.mackweb.browser.engine.TabGroupMoves
 import io.github.mackweb.browser.engine.TabGroupScope
 
 /**
@@ -34,7 +35,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
     fun description(): String = "Tab group: ${name()}, ${tabsWord(model.visible().size)}. Switch tab group"
 
     /** Changes whenever the pill or what is shown does: the places that draw it compare this. */
-    fun signature(): Any = listOf(model.activeGroup, model.activeWorkspace, model.groups.all().map { listOf(it.id, it.name, it.color, model.groups.count(it.id)) })
+    fun signature(): Any = listOf(model.activeGroup, model.activeWorkspace, model.groups.all().map { listOf(it.id, it.name, it.color, model.groups.count(it.id), it.saved.size) })
 
     private fun tabsWord(n: Int) = if (n == 1) "1 tab" else "$n tabs"
 
@@ -93,7 +94,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
 
         val shownGroup = model.activeGroup
         row(leadIcon("tab"), "All tabs", model.size, shownGroup == null && model.activeWorkspace == null, null) { actions.showGroup(null) }
-        model.groups.all().forEach { g -> row(leadDot(model.groups.color(g)), g.name, model.groups.count(g.id), g.id == shownGroup, g) { actions.showGroup(g.id) } }
+        model.groups.all().forEach { g -> row(leadDot(model.groups.color(g)), g.name, model.groups.count(g.id) + g.saved.size, g.id == shownGroup, g) { actions.showGroup(g.id) } }
         // The workspaces that have tabs (tabs are filed in them from a tab's menu).
         val spaces = Workspaces.NAMES.filter { w -> w == model.activeWorkspace || model.tabs.any { model.workspaces[it.id] == w } }
         if (spaces.isNotEmpty()) {
@@ -110,8 +111,22 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
     /** A group's own menu; [chosen] runs when an item is picked. */
     fun groupMenu(g: TabGroups.Group, anchor: View, chosen: () -> Unit = {}) {
         PopupMenu(context, anchor).apply {
+            val open = model.groups.count(g.id)
+            val kept = g.saved.size
+            // Moving only means something while every tab is listed.
+            val movable = open > 0 && model.activeGroup == null && model.activeWorkspace == null
+            val order = model.tabs.map { it.id }
+            fun canMove(step: Int) = TabGroupMoves.move(order, model.pinned, { model.groups.groupOf(it) }, g.id, step) != null
+            if (kept > 0) menu.add(0, 5, 0, if (open == 0) "Open group (${pagesWord(kept)})" else if (kept == 1) "Open 1 saved page" else "Open $kept saved pages")
             if (model.activeGroup != g.id) menu.add(0, 1, 1, "Show only this group")
-            menu.add(0, 2, 2, "Rename group…"); menu.add(0, 3, 3, "Change colour…"); menu.add(0, 4, 4, "Delete group…")
+            menu.add(0, 6, 1, "New tab in group")
+            menu.add(0, 2, 2, "Rename group…"); menu.add(0, 3, 3, "Change colour…")
+            if (movable) {
+                menu.add(0, 7, 3, "Move group towards the start").isEnabled = canMove(-1)
+                menu.add(0, 8, 3, "Move group towards the end").isEnabled = canMove(1)
+            }
+            if (open > 0) { menu.add(0, 9, 4, "Ungroup"); menu.add(0, 10, 4, "Close group") }
+            menu.add(0, 4, 4, "Delete group…")
             setOnMenuItemClickListener { m ->
                 chosen()
                 when (m.itemId) {
@@ -119,6 +134,12 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
                     2 -> rename(g)
                     3 -> recolor(g)
                     4 -> delete(g)
+                    5 -> actions.openGroup(g.id)
+                    6 -> actions.newTabInGroup(g.id)
+                    7 -> actions.moveGroup(g.id, -1)
+                    8 -> actions.moveGroup(g.id, 1)
+                    9 -> ungroup(g)
+                    10 -> actions.closeGroup(g.id)
                 }
                 true
             }
@@ -164,14 +185,24 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
         dlg = kit.sheet("Group colour", rows, "Close", null) { true }; dlg.show()
     }
 
+    private fun pagesWord(n: Int) = if (n == 1) "1 page" else "$n pages"
+    private fun forgotten(n: Int) = if (n == 1) "Its 1 saved page is forgotten." else "Its $n saved pages are forgotten."
+
+    /** The tabs stay, the group goes. Asked about only when saved pages would go with it. */
+    private fun ungroup(g: TabGroups.Group) {
+        val kept = g.saved.size
+        if (kept == 0) actions.deleteGroup(g.id, false)
+        else StyledDialog.show(context, kit, "Ungroup “${g.name}”?", "Its open tabs stay. " + forgotten(kept), positive = "Ungroup", danger = true) { actions.deleteGroup(g.id, false) }
+    }
+
     /** Asks whether the group's tabs close with it or stay open. */
     fun delete(g: TabGroups.Group) {
         val n = model.groups.count(g.id)
         if (n == 0) {
-            StyledDialog.show(context, kit, "Delete “${g.name}”?", "The group has no tabs.", positive = "Delete", danger = true) { actions.deleteGroup(g.id, false) }
+            StyledDialog.show(context, kit, "Delete “${g.name}”?", if (g.saved.isEmpty()) "The group has no tabs." else forgotten(g.saved.size), positive = "Delete", danger = true) { actions.deleteGroup(g.id, false) }
             return
         }
-        StyledDialog.choices(context, kit, "Delete “${g.name}”?", "It has ${tabsWord(n)}. Keep them open without a group, or close them too?", buttons = listOf(
+        StyledDialog.choices(context, kit, "Delete “${g.name}”?", "It has ${tabsWord(n)}. Keep them open without a group, or close them too?" + if (g.saved.isEmpty()) "" else " " + forgotten(g.saved.size), buttons = listOf(
             StyledDialog.Btn(if (n == 1) "Keep the tab" else "Keep tabs", StyledDialog.Btn.Kind.PRIMARY) { actions.deleteGroup(g.id, false) },
             StyledDialog.Btn("Close ${tabsWord(n)}", StyledDialog.Btn.Kind.DANGER) { actions.deleteGroup(g.id, true) },
             StyledDialog.Btn("Cancel"),

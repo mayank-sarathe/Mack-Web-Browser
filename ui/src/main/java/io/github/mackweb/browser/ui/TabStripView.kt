@@ -21,6 +21,7 @@ class TabStripView(
     private val strip = object : LinearLayout(context) {
         override fun dispatchDraw(c: Canvas) {
             super.dispatchDraw(c)
+            drawGroupLines(c)
             val n = childCount
             if (n < 3) return
             val kinds = (0 until n).map { i -> val v = getChildAt(i); when { v.tag is io.github.mackweb.browser.engine.EngineTab -> TabDividers.Kind.TAB; v.tag == HEADER_TAG -> TabDividers.Kind.GROUP_HEADER; else -> TabDividers.Kind.OTHER } }
@@ -83,6 +84,25 @@ class TabStripView(
     private fun dp(v: Int) = context.dpPx(v)
 
     fun clear() { drag.cancel(); strip.removeAllViews(); shown = emptyList(); views = emptyList(); sig = null }
+
+    private val groupLine = Paint()
+    /** A group's colour runs from its name to its last tab, through the gaps between them. Not while a tab is being dragged. */
+    private fun drawGroupLines(c: Canvas) {
+        if (drag.active) return
+        var i = 0
+        while (i < shown.size) {
+            val head = shown[i] as? TabPanelList.Entry.Group
+            var end = i + 1
+            if (head != null) while ((shown.getOrNull(end) as? TabPanelList.Entry.Tab)?.groupId == head.groupId) end++
+            val group = model.groups.get(head?.groupId)
+            if (group != null && end > i + 1 && end <= views.size) {
+                val run = views.subList(i, end)
+                groupLine.color = model.groups.color(group)
+                c.drawRect(run.minOf { it.left }.toFloat(), (run[1].bottom - dp(3)).toFloat(), run.maxOf { it.right }.toFloat(), run[1].bottom.toFloat(), groupLine)
+            }
+            i = end
+        }
+    }
 
     // ---- drag to reorder ----
     private var shown: List<TabPanelList.Entry> = emptyList()
@@ -151,7 +171,7 @@ class TabStripView(
         for (it in items) {
             val t = it.tabId?.let { id -> model.byId(id) }
             val v = if (t == null) chips.groupHeader(it).also { h -> h.tag = HEADER_TAG; it.groupId?.let { gid -> headers[gid] = h } }
-                else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id) }
+                else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id); model.groups.get(it.groupId)?.let { g -> androidx.core.view.ViewCompat.setStateDescription(c, "In group ${g.name}") } }
             strip.addView(v)
             entries += when {
                 t == null -> TabPanelList.Entry.Group(it.groupId ?: -1, it.count, it.groupId?.let(chips::isCollapsed) == true)

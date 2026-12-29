@@ -175,6 +175,11 @@ class BrowserComponent(
         override fun newGroupWith(tab: EngineTab, name: String) { tabs.newGroupWith(tab, name) }
         override fun moveToGroup(tab: EngineTab, id: Int?) = tabs.moveToGroup(tab, id)
         override fun deleteGroup(id: Int, closeTabs: Boolean) = tabs.deleteGroup(id, closeTabs)
+        override fun toggleGroup(id: Int) = tabs.toggleGroup(id)
+        override fun openGroup(id: Int) = tabs.openGroup(id)
+        override fun closeGroup(id: Int) = tabs.closeGroup(id)
+        override fun newTabInGroup(id: Int) { tabs.newTabInGroup(id) }
+        override fun moveGroup(id: Int, step: Int) = tabs.moveGroup(id, step)
         override fun groupsChanged() = signals.sessionChanged()
         override fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean) = tabs.drop(tab, entries, over, after)
         override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }
@@ -259,6 +264,7 @@ class BrowserComponent(
         override fun changed() { signals.renderPanel(); signals.refreshToolbar() }
     })
     private fun kit0() = theme.kit
+    init { bookmarksBar.groups = BookmarksBarGroups(context, theme, model, chips, tabActions) }
     val palettes = ThemePaletteStore(context.getSharedPreferences("newtab", Context.MODE_PRIVATE), theme) { profiles.activeId }
     init { profileSession.newTabData = palettes.data; profileSession.onProfileLeft = { policy.forgetMediaChoices() } }
     /** Clearing history deletes the saved site icons too, except those of what any profile saved or still has in its history. */

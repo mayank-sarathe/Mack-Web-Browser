@@ -62,6 +62,15 @@ interface TabActions {
     /** Null takes the tab out of its group. */
     fun moveToGroup(tab: EngineTab, id: Int?)
     fun deleteGroup(id: Int, closeTabs: Boolean)
+    /** Collapses or expands a group. */
+    fun toggleGroup(id: Int)
+    /** Opens a saved group, or goes to it when it is open. */
+    fun openGroup(id: Int)
+    /** Closes a group's tabs and keeps the group and their pages. */
+    fun closeGroup(id: Int)
+    fun newTabInGroup(id: Int)
+    /** Moves a whole group: -1 towards the start. */
+    fun moveGroup(id: Int, step: Int)
     /** A group was renamed or recoloured: saved with the session. */
     fun groupsChanged()
     fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean
@@ -208,7 +217,7 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
     /** A tap on a group's header: closes or opens it, or its menu when it is the group being shown. */
     fun headerPressed(groupId: Int, anchor: View) {
         val g = tgroups.get(groupId) ?: return
-        if (model.activeGroup != null) groupMenu(g, anchor) else { tgroups.toggle(groupId); refreshStrip() }
+        if (model.activeGroup != null) groupMenu(g, anchor) else actions.toggleGroup(groupId)
     }
 
     fun arrangeTabs(vis: List<EngineTab>) = TabGroupLogic.arrange(vis.map { it.id }, { tgroups.groupOf(it) }, ::isCollapsed, current?.id)

@@ -325,8 +325,12 @@ class MobileTabGrid(
             if (groups.isEmpty()) body.addView(empty("No tab groups yet", "Tap Group below to put the current tab in a new group."))
             groups.forEach { g ->
                 val members = list.filter { model.groups.groupOf(it.id) == g.id }
-                if (members.isEmpty()) return@forEach
-                body.addView(header(g.name, members.size, model.groups.color(g)))
+                if (members.isEmpty()) {
+                    // A closed group is one row: a tap brings its tabs back.
+                    if (model.groups.count(g.id) == 0 && !g.privateOnly) body.addView(ClosedGroupRows(context, theme, model, chips).row(g, compact = false) { actions.openGroup(it); done() })
+                    return@forEach
+                }
+                body.addView(header(g.name, members.size, model.groups.color(g)).apply { minimumHeight = dp(48); setOnLongClickListener { chips.groupMenu(g, it); true } })
                 body.addView(grid(members))
             }
             val rest = list.filter { model.groups.groupOf(it.id) == null }
@@ -386,6 +390,7 @@ class MobileTabGrid(
         if (pinned) badge("pin", "Pinned")
         if (tab.isMuted) badge("mute", "Muted") else if (priv && tab.isAudible) badge("volume", "Playing sound")
         if (priv && tab.isSleeping) badge("moon", "Sleeping")
+        model.groups.get(model.groups.groupOf(tab.id))?.let { g -> head.addView(groupDot(context, model.groups.color(g), g.name), LayoutParams(dp(10), dp(10)).apply { marginStart = dp(4) }) }
         head.addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab: ${chips.tabTitle(tab)}"; setPadding(dp(16), dp(16), dp(16), dp(16)); setColorFilter(muteInk)
             setOnClickListener { closeWithUndo(tab) }; announceAs()

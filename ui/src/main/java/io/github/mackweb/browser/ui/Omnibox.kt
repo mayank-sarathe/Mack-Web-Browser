@@ -112,7 +112,9 @@ class OmniboxController(
             val whole: CharSequence = if (typed) text else hint ?: ""
             val room = (width - compoundPaddingLeft - compoundPaddingRight).toFloat()
             if (!compactUnfocused || hasFocus() || room <= 0 || paint.measureText(whole, 0, whole.length) <= room) return super.onDraw(canvas)
-            val cut = TextUtils.ellipsize(whole, paint, room, if (typed) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END)
+            // Plain text only: given the field's own text, ellipsize copies the field's watchers onto the cut copy, and every draw
+            // then counted as typing (the mic vanished, the bar redrew without end and the cut address went to suggestions).
+            val cut = TextUtils.ellipsize(whole.toString(), paint, room, if (typed) TextUtils.TruncateAt.MIDDLE else TextUtils.TruncateAt.END)
             paint.color = if (typed) currentTextColor else currentHintTextColor
             canvas.drawText(cut, 0, cut.length, (scrollX + compoundPaddingLeft).toFloat(), baseline.toFloat(), paint)
         }

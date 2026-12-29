@@ -181,6 +181,7 @@ class TabSwitcher(
                 top.addView(kit.icon(name, ui.onSurfaceMute, 14).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LayoutParams(dp(14), dp(14)).apply { marginStart = dp(4) })
             }
             model.workspaces[tab.id]?.let { g -> top.addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Workspaces.COLORS[g]?.let { Color.parseColor(it) } ?: kit.ink) } }, LayoutParams(dp(8), dp(8)).apply { marginStart = dp(4) }) }
+            model.groups.get(model.groups.groupOf(tab.id))?.let { g -> top.addView(groupDot(context, model.groups.color(g), g.name), LayoutParams(dp(10), dp(10)).apply { marginStart = dp(4) }) }
             top.addView(ImageButton(context).apply {
                 setImageResource(R.drawable.ic_close); background = pressFeedback(context); contentDescription = "Close tab: ${chips.tabTitle(tab)}"; setPadding(dp(16), dp(16), dp(16), dp(16))
                 setColorFilter(if (priv) ui.onSurfaceMute else kit.mute)

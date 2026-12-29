@@ -280,6 +280,8 @@ class TabPanelView(
         override val swipeClose: ((Int) -> Unit)? get() = if (phone) ({ id: Int -> model.byId(id)?.let { closeTab(it) }; Unit }) else null
     }, { kit.accent }, toast)
 
+    private val closedGroups = ClosedGroupRows(context, theme, model, chips)
+
     /** A tab is lifted or being dragged here. */
     val dragging: Boolean get() = drag.active
     /** Esc while dragging: the tab goes back. False when nothing was being dragged. */
@@ -404,6 +406,7 @@ class TabPanelView(
         val want = ArrayList<View>()
         if (tileViews.isNotEmpty()) { if (!compact) want += pinnedLabel; want += grid; if (!compact && listViews.isNotEmpty()) want += tabsLabel }
         want += listViews
+        if (query.isEmpty() && only == null) want += closedGroups.views(compact) { actions.openGroup(it) }
         if (entries.isEmpty() && query.isNotEmpty()) want += emptyNote
         sync(grid, tileViews); sync(list, want)
         rows.keys.retainAll(liveRows); tiles.keys.retainAll(liveTiles); headers.keys.retainAll(liveHeaders)
@@ -507,7 +510,7 @@ class TabPanelView(
             code == KeyEvent.KEYCODE_MOVE_END -> go(TabListNav.Key.END)
             groupId != null && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) -> {
                 val g = model.groups.get(groupId)
-                if (g != null && TabListNav.collapseFor(code == KeyEvent.KEYCODE_DPAD_LEFT, host.rtl, g.collapsed) != null) { model.groups.toggle(groupId); actions.refreshStrip() }
+                if (g != null && TabListNav.collapseFor(code == KeyEvent.KEYCODE_DPAD_LEFT, host.rtl, g.collapsed) != null) actions.toggleGroup(groupId)
                 true
             }
             tab != null && (code == KeyEvent.KEYCODE_FORWARD_DEL || code == KeyEvent.KEYCODE_DEL) -> {

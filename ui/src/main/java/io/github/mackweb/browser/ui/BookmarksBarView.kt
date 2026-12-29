@@ -61,6 +61,25 @@ class BookmarksBarView(
         view.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) view.post { refresh(true) } }
     }
 
+    /** The saved tab groups, at the start of the bar. Set once by the composition root. */
+    var groups: BookmarksBarGroups? = null
+        set(v) { field = v; v?.let { row.addView(it.view, 0, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT)) } }
+    private var groupSig: Any? = null
+    private var plainHeight = 0
+    /** A group or its tabs changed: the bar is drawn again only when a chip would differ. */
+    fun groupsChanged() { if (view.visibility == View.VISIBLE && groups?.signature() != groupSig) refresh(true) }
+
+    /** The group chips get up to half the bar, and a bar with them is 48 dp high, so they can be touched. */
+    private fun fillGroups(): Int {
+        groupSig = groups?.signature()
+        val used = groups?.fill((view.width - row.paddingLeft - row.paddingRight) / 2) ?: 0
+        val lp = row.layoutParams
+        if (plainHeight == 0) plainHeight = lp.height
+        val want = if (used > 0) maxOf(plainHeight, dp(48)) else plainHeight
+        if (lp.height != want) { lp.height = want; row.layoutParams = lp }
+        return used
+    }
+
     private fun skin() {
         view.setBackgroundColor(style.toolbarBg2)
         line.setBackgroundColor(kit.line)
@@ -76,17 +95,18 @@ class BookmarksBarView(
     fun refresh(force: Boolean) {
         val folders = store().folders()
         val list: List<Any> = BookmarkFolders.children(folders, "") + store().bookmarksIn("").take(MAX)
-        val s = list.hashCode() * 31 + view.width * 7 + kit.accent + (if (kit.dark) 1 else 0)
+        val s = list.hashCode() * 31 + view.width * 7 + kit.accent + (if (kit.dark) 1 else 0) + groups?.signature().hashCode()
         if (!force && s == sig) return
         sig = s
         skin()
         chipRow.removeAllViews()
         if (view.width == 0) return
+        val groupsWidth = fillGroups()
         if (list.isEmpty()) { chipRow.addView(kit.text("Bookmarks you save show up here. Press Ctrl+D on a page.", 12f, kit.faint).apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END }); return }
         val chips = list.map { if (it is BookmarkFolder) folderChip(it) else chip(it as BrowserStore.Entry) }
         val widths = chips.map { c -> c.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED); c.measuredWidth }
         allButton.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val avail = view.width - row.paddingLeft - row.paddingRight - allButton.measuredWidth - dp(8)
+        val avail = view.width - row.paddingLeft - row.paddingRight - allButton.measuredWidth - dp(8) - groupsWidth
         val gap = dp(4)
         val chevron = chevron(list, 0)
         chevron.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)

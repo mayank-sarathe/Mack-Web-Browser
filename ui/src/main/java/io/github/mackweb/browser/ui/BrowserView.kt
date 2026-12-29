@@ -777,6 +777,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         toolbar.setTabCount(model.size); navBar.setTabCount(model.size)
         c.privateLock.sync() // before the strips are drawn: a last private tab that closed ends the lock
         c.tabBar.render(width); c.switcher.tabsChanged() // the phone's tab list is open: it follows the change too
+        c.bookmarksBar.groupsChanged() // the saved tab groups at its start
         // Split view opened or closed: the page now has to keep 800 dp instead of 600 (or the reverse), so the tab panel is laid out again.
         if ((model.split != null) != appliedSplit && layout != null) post { applyLayout() }
     }

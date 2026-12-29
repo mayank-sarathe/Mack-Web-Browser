@@ -43,7 +43,8 @@ class HttpsOnlyTab {
 
 object HttpsOnly {
     private val NETWORK = listOf("ERR_INTERNET_DISCONNECTED", "ERR_NAME_NOT_RESOLVED", "ERR_ADDRESS_UNREACHABLE", "ERR_NETWORK_CHANGED",
-        "ERR_PROXY_CONNECTION_FAILED", "ERR_TUNNEL_CONNECTION_FAILED", "ERR_SOCKS_CONNECTION_FAILED") // the user's proxy, not the site
+        "ERR_PROXY_CONNECTION_FAILED", "ERR_TUNNEL_CONNECTION_FAILED", "ERR_SOCKS_CONNECTION_FAILED", // the user's proxy, not the site
+        "ERR_SOCKS_CONNECTION_HOST_UNREACHABLE") // a SOCKS proxy could not reach the name, over HTTP it could not either
 
     /** False for a load error that plain HTTP would hit too (offline, unknown name), so it must not be blamed on HTTPS. */
     fun isHttpsFailure(description: String?): Boolean = description.orEmpty().uppercase().let { d -> NETWORK.none { it in d } }

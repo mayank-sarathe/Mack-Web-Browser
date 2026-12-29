@@ -21,6 +21,12 @@
     <string name="proxy_turn_off">प्रॉक्सी बंद करें</string>
     <string name="proxy_use">प्रॉक्सी इस्तेमाल करें</string>
     <string name="proxy_note">हर प्रोफ़ाइल और प्राइवेट टैब इसे इस्तेमाल करते हैं. प्रॉक्सी तक पहुंच न हो तो पेज लोड नहीं होते; Mack सीधे कनेक्शन पर नहीं लौटता.\n\nयह VPN नहीं है. दूसरे ऐप पर असर नहीं होता. पेज के अंदर कॉल और स्क्रीन साझा करना (WebRTC) फिर भी आपका असली पता दिखा सकता है. Google साइन-इन, बोलकर खोज और Safe Browsing Android के ज़रिए, प्रॉक्सी के बाहर से जाते हैं. पासवर्ड वाली प्रॉक्सी समर्थित नहीं हैं.\n\nइसके चालू रहते यूज़रस्क्रिप्ट अपने अनुरोध नहीं भेज सकतीं और इंस्टॉल नहीं हो सकतीं. HTTPS प्रॉक्सी के साथ सिर्फ़ वेब पेज चलते हैं: डाउनलोड, अपडेट, फ़िल्टर सूचियां, इस्तेमाल की गिनती, आइकन, खोज के सुझाव, अनुवाद मॉडल और सिंक रुक जाते हैं. पहले से खुले पेज दोबारा लोड करें.</string>
+    <string name="proxy_orbot_use">Orbot (Tor नेटवर्क) इस्तेमाल करें</string>
+    <string name="proxy_orbot_note">साइटों से आपका IP पता छिपाता है. यह Tor Browser नहीं है: साइटें फिर भी इस ब्राउज़र को पहचान सकती हैं. पेज के अंदर कॉल (WebRTC) फिर भी आपका असली पता दिखा सकती हैं, और आपका नेटवर्क कुछ साइटों के नाम खोजे जाते देख सकता है. पहले से खुले पेज दोबारा लोड करें.</string>
+    <string name="proxy_orbot_start">Orbot में Start दबाएं, फिर वापस आएं. Orbot के कनेक्ट होने तक पेज लोड नहीं होंगे.</string>
+    <string name="proxy_orbot_missing_title">Orbot इंस्टॉल नहीं है</string>
+    <string name="proxy_orbot_missing">Orbot, Guardian Project का Tor ऐप है. Mack इसे न डाउनलोड करता है, न इंस्टॉल. आप इसका आधिकारिक पेज एक टैब में खोल सकते हैं.</string>
+    <string name="proxy_orbot_page">पेज खोलें</string>
     <string name="use_camera_title">अपना कैमरा इस्तेमाल करें?</string>
     <string name="use_mic_title">अपना माइक्रोफ़ोन इस्तेमाल करें?</string>
     <string name="use_both_title">अपना कैमरा और माइक्रोफ़ोन इस्तेमाल करें?</string>

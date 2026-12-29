@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.engine
 
+import java.net.URLEncoder
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -22,6 +23,8 @@ object CrashLog {
     private const val MAX_CAUSES = 4
     private const val MAX_WORD = 200
     private const val SEPARATOR = "\n\n"
+    private const val ISSUE_PAGE = "https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new"
+    const val MAX_ISSUE_URL = 7000
 
     /** Why Android ended the app without an error Mack could catch. */
     enum class Exit(val text: String) {
@@ -76,6 +79,23 @@ object CrashLog {
     fun report(log: String, exits: List<Pair<Exit, Long>>): List<String> =
         (entries(log).take(MAX_ENTRIES) + exits.sortedByDescending { it.second }.take(MAX_EXITS).map { exit(it.first, it.second) })
             .sortedByDescending { it.substringBefore(' ') }
+
+    /**
+     * GitHub's new-issue page with [report] filled in. The address itself carries the text, so whole lines are dropped from the
+     * end until GitHub accepts its length. Nothing is posted until the user presses Submit there.
+     */
+    fun issueUrl(report: String): String {
+        var body = report
+        while (true) {
+            val url = ISSUE_PAGE + "?title=" + encoded("Crash report") + "&body=" +
+                encoded("What were you doing when it happened?\n\n\n```\n$body\n```\n")
+            if (url.length <= MAX_ISSUE_URL || body.isEmpty()) return url
+            val shorter = body.take(body.length * 9 / 10)
+            body = shorter.substringBeforeLast('\n', shorter)
+        }
+    }
+
+    private fun encoded(s: String) = URLEncoder.encode(s, "UTF-8")
 
     private fun time(at: Long) = Instant.ofEpochMilli(at).truncatedTo(ChronoUnit.SECONDS).toString()
 

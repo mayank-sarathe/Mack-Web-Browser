@@ -6,6 +6,10 @@
     <string name="share_crash_log">क्रैश लॉग साझा करें</string>
     <string name="delete_crash_log">क्रैश लॉग मिटाएं</string>
     <string name="crash_log">क्रैश लॉग</string>
+    <string name="report_on_github">GitHub पर रिपोर्ट करें</string>
+    <string name="report_on_github_title">GitHub पर रिपोर्ट करें?</string>
+    <string name="report_on_github_explain">Mack के GitHub पेज पर लॉग भरा हुआ नया issue खुलता है. पेज खुलते ही लॉग GitHub तक पहुंच जाता है. यह सार्वजनिक तभी होता है जब आप वहां साइन इन करके Submit दबाते हैं.</string>
+    <string name="open_github">GitHub खोलें</string>
     <string name="no_share_app">इसे साझा करने वाला कोई ऐप नहीं</string>
     <string name="delete_crash_log_title">क्रैश लॉग मिटाएं?</string>
     <string name="crash_log_removed">एंट्री इस डिवाइस से हट जाती हैं.</string>

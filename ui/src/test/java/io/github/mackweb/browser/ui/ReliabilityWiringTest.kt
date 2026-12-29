@@ -44,11 +44,15 @@ class ReliabilityWiringTest {
         assertTrue(playback.contains("it.pauseMedia()"))
     }
 
-    @Test fun theCrashLogLeavesTheDeviceOnlyByShare() {
+    @Test fun theCrashLogLeavesTheDeviceOnlyByTheUsersOwnTap() {
         for (name in listOf("CrashRecorder.kt", "CrashLogSection.kt")) for (no in listOf("http://", "https://", "URL(", "HttpURLConnection", "issues/new"))
             assertFalse("$name $no", ui(name).contains(no))
         assertFalse(ui("CrashRecorder.kt").contains("ACTION_SEND"))
-        assertTrue(ui("AboutPage.kt").contains("CrashLogSection(context, kit, host, ::renderContent)"))
+        assertTrue(ui("AboutPage.kt").contains("CrashLogSection(context, kit, host, ::open, ::renderContent)"))
+        // The GitHub page is opened from one place, the confirmation that says the address carries the log.
+        val section = ui("CrashLogSection.kt")
+        assertTrue(Regex("\\bopen\\(").findAll(section).count() == 1)
+        assertTrue(section.substringAfter("fun confirmReport").substringBefore("fun confirmDelete").contains("open(CrashLog.issueUrl(report(entries)))"))
         assertTrue(read("PRIVACY.md").contains("## Crash log (on your device only)"))
     }
 

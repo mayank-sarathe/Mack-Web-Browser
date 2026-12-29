@@ -330,8 +330,14 @@ class ElementsPanel(private val c: DevCtx, private val toConsole: () -> Unit) : 
             val isEl = n.nt == 1
             val has = isEl && n.kids > 0
             val line = LinearLayout(c.context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(kit.dp(6 + depth * 12), c.rowPad, kit.dp(6), c.rowPad); if (sel?.id == n.id) setBackgroundColor(kit.accentSoft); background = kit.ripple(background) }
-            val caret = kit.text(if (has) (if (n.id in open) "▾" else "▸") else " ", 12f, kit.mute).apply { width = kit.dp(16); setOnClickListener { if (has) { if (n.id in open) { open.remove(n.id); renderTree() } else { open.add(n.id); if (kids.containsKey(n.id)) renderTree() else loadKids(n.id) } } } }
-            line.addView(caret)
+            val caret = kit.text(if (has) (if (n.id in open) "▾" else "▸") else " ", 12f, kit.mute).apply { width = kit.dp(16) }
+            if (has) {
+                // The arrow is also touched across the empty indent before it and the whole height of its row. Rows are lower than 48 dp, so it cannot be more.
+                val before = minOf(kit.dp(6 + depth * 12), kit.dp(48) - kit.dp(16))
+                caret.width = kit.dp(16) + before; caret.gravity = Gravity.CENTER_VERTICAL; caret.setPaddingRelative(before, 0, 0, 0)
+                caret.setOnClickListener { if (n.id in open) { open.remove(n.id); renderTree() } else { open.add(n.id); if (kids.containsKey(n.id)) renderTree() else loadKids(n.id) } }
+                line.addView(caret, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { marginStart = -before; topMargin = -c.rowPad; bottomMargin = -c.rowPad })
+            } else line.addView(caret)
             val sp = if (isEl) {
                 val a = n.attrs; val sb = StringBuilder("<" + n.tag)
                 a?.keys()?.asSequence()?.take(4)?.forEach { k -> sb.append(' ').append(k).append("=\"").append(a.getString(k).take(36)).append('"') }

@@ -12,7 +12,7 @@ import android.widget.Toast
 import io.github.mackweb.browser.engine.CrashLog
 
 /** The "Crash log" card of About > Contact: view, share or delete what [CrashReports] keeps on the device. */
-internal class CrashLogSection(private val context: Context, private val kit: Kit, private val host: AboutHost, private val changed: () -> Unit) {
+internal class CrashLogSection(private val context: Context, private val kit: Kit, private val host: AboutHost, private val open: (String) -> Unit, private val changed: () -> Unit) {
 
     fun view(): View {
         val entries = CrashReports.entries(context)
@@ -29,6 +29,8 @@ internal class CrashLogSection(private val context: Context, private val kit: Ki
         add(context.getString(R.string.share), context.getString(R.string.share_crash_log)) { share(entries) }
         add(context.getString(R.string.delete), context.getString(R.string.delete_crash_log), danger = true) { confirmDelete() }
         card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(12) })
+        card.addView(kit.smallButton(context.getString(R.string.report_on_github), false, false) { confirmReport(entries) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kit.dp(48)).apply { topMargin = kit.dp(8) })
         return card
     }
 
@@ -48,6 +50,13 @@ internal class CrashLogSection(private val context: Context, private val kit: Ki
             .putExtra(Intent.EXTRA_SUBJECT, "Mack Web Browser crash log").putExtra(Intent.EXTRA_TEXT, report(entries))
         try { context.startActivity(Intent.createChooser(send, context.getString(R.string.share_crash_log)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: Exception) { Toast.makeText(context, context.getString(R.string.no_share_app), Toast.LENGTH_SHORT).show() }
+    }
+
+    /** Said first, because the address of the page takes the log to GitHub as soon as it opens. */
+    private fun confirmReport(entries: List<String>) {
+        StyledDialog.show(context, kit, context.getString(R.string.report_on_github_title), context.getString(R.string.report_on_github_explain), positive = context.getString(R.string.open_github)) {
+            open(CrashLog.issueUrl(report(entries)))
+        }
     }
 
     private fun confirmDelete() {

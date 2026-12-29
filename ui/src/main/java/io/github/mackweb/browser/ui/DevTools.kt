@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -46,7 +47,24 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
     val recorder get() = panels[Tab.RECORDER] as RecorderPanel
     private var settingsPanel: SettingsDrawer? = null
 
-    val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; elevation = 6f * context.resources.displayMetrics.density }
+    /** The grip is 14 dp thin: a finger may also start to drag it from the 34 dp of the dock beside it, where a tap still reaches the buttons. */
+    val root: LinearLayout = object : LinearLayout(context) {
+        private val drag = HandleDrag(ViewConfiguration.get(context).scaledTouchSlop, ViewConfiguration.getLongPressTimeout().toLong())
+        /** From the finger to the dock's grip edge, so that taking hold does not make the dock jump. */
+        private var offX = 0f
+        private var offY = 0f
+        private fun follow(e: MotionEvent) = drag.follow(e, horizontal = dock == Dock.RIGHT) {
+            offX = if (dock == Dock.RIGHT && layoutDirection == View.LAYOUT_DIRECTION_RTL) e.x - width else e.x; offY = e.y
+            besideGrip(e.x, e.y)
+        }
+        override fun onInterceptTouchEvent(e: MotionEvent): Boolean = follow(e)
+        @android.annotation.SuppressLint("ClickableViewAccessibility") // only drags are taken: there is no click to perform
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            val dragging = follow(e)
+            if (dragging) { parent?.requestDisallowInterceptTouchEvent(true); resizeTo(e.rawX - offX, e.rawY - offY) }
+            return dragging || drag.watching || super.onTouchEvent(e)
+        }
+    }.apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; elevation = 6f * context.resources.displayMetrics.density }
     private val content = FrameLayout(context)
     private val tick = object : Runnable { override fun run() { if (isOpen) { (if (showSettings) null else panels[current])?.tick(); ctx.ui.postDelayed(this, 1000) } } }
 
@@ -87,6 +105,25 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
             Dock.MAX -> { lp.width = ViewGroup.LayoutParams.MATCH_PARENT; lp.height = ViewGroup.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.TOP; host.docked(0, 0) }
         }
         root.layoutParams = lp
+    }
+
+    /**
+     * Within 48 dp of the dock's grip edge, past the grip itself. A bottom dock takes this all along its top, where only the header's
+     * buttons lie; a right dock only around the grip's mark, so that the panel below scrolls sideways as before.
+     */
+    private fun besideGrip(x: Float, y: Float): Boolean = when (dock) {
+        Dock.BOTTOM -> y >= kit.dp(14) && y <= kit.dp(48)
+        Dock.RIGHT -> (if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) root.width - x else x).let { it >= kit.dp(14) && it <= kit.dp(48) } && kotlin.math.abs(y - root.height / 2f) <= kit.dp(24)
+        Dock.MAX -> false
+    }
+
+    /** Puts the dock's grip edge at the screen point ([x], [y]). */
+    private fun resizeTo(x: Float, y: Float) {
+        val parent = root.parent as? ViewGroup ?: return
+        val loc = IntArray(2); parent.getLocationOnScreen(loc)
+        val across = (x - loc[0]) / parent.width
+        val fraction = if (dock != Dock.RIGHT) 1f - (y - loc[1]) / parent.height else if (parent.layoutDirection == View.LAYOUT_DIRECTION_RTL) across else 1f - across
+        frac = fraction.coerceIn(.2f, .8f); layoutDock()
     }
 
     /** Called by the browser when its size changes. */
@@ -143,12 +180,7 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
                 val parent = root.parent as? ViewGroup ?: return false
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); return true }
-                    MotionEvent.ACTION_MOVE -> {
-                        val loc = IntArray(2); parent.getLocationOnScreen(loc)
-                        val fromEnd = if (parent.layoutDirection == View.LAYOUT_DIRECTION_RTL) (e.rawX - loc[0]) / parent.width else 1f - (e.rawX - loc[0]) / parent.width
-                        frac = if (vertical) fromEnd else 1f - (e.rawY - loc[1]) / parent.height
-                        frac = frac.coerceIn(.2f, .8f); layoutDock(); return true
-                    }
+                    MotionEvent.ACTION_MOVE -> { resizeTo(e.rawX, e.rawY); return true }
                 }
                 return true
             }

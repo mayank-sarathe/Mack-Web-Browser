@@ -2,11 +2,14 @@ package io.github.mackweb.browser.ui
 
 import android.app.Dialog
 import android.content.Context
+import android.content.Intent
 import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Toast
 import io.github.mackweb.browser.engine.BrowserEngine
 import io.github.mackweb.browser.engine.NetRoute
+import io.github.mackweb.browser.engine.Orbot
 import io.github.mackweb.browser.engine.ProxySettings
 
 /** The saved proxy, for the whole app: every profile, private tabs and Mack's own requests. */
@@ -32,6 +35,31 @@ object ProxyStore {
         return on to proxy
     }
 
+    /** Saves [proxy] as the one in use and puts it in force. */
+    private fun use(context: Context, engine: BrowserEngine, proxy: ProxySettings) {
+        // Written at once: a process that dies right after must not come back without the proxy.
+        prefs(context).edit().putBoolean("on", true).putString("type", proxy.type.name)
+            .putString("address", proxy.address).putString("bypass", proxy.bypass.joinToString(", ")).commit()
+        apply(context, engine)
+    }
+
+    /**
+     * Without Orbot, says so and offers its official page: Mack downloads and installs nothing. With it, the proxy is saved first,
+     * so that nothing goes out directly while Orbot is still off, and then Orbot is opened.
+     */
+    private fun useOrbot(context: Context, kit: Kit, engine: BrowserEngine, openPage: (String) -> Unit, done: () -> Unit) {
+        val orbot = context.packageManager.getLaunchIntentForPackage(Orbot.PACKAGE)
+        if (orbot == null) {
+            StyledDialog.show(context, kit, context.getString(R.string.proxy_orbot_missing_title), context.getString(R.string.proxy_orbot_missing),
+                positive = context.getString(R.string.proxy_orbot_page)) { done(); openPage(Orbot.PAGE) }
+            return
+        }
+        use(context, engine, Orbot.PROXY)
+        done()
+        Toast.makeText(context, context.getString(R.string.proxy_orbot_start), Toast.LENGTH_LONG).show()
+        runCatching { context.startActivity(orbot.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
     private fun apply(context: Context, engine: BrowserEngine) {
         val (on, proxy) = start(context)
         engine.setProxy(on, proxy)
@@ -43,8 +71,8 @@ object ProxyStore {
         return "${p.type.label} ${p.address}"
     }
 
-    /** The card behind Settings, Proxy. [changed] redraws the row. */
-    fun show(context: Context, kit: Kit, engine: BrowserEngine, changed: () -> Unit) {
+    /** The card behind Settings, Proxy. [openPage] opens an address in a tab, [changed] redraws the row. */
+    fun show(context: Context, kit: Kit, engine: BrowserEngine, openPage: (String) -> Unit, changed: () -> Unit) {
         val on = on(context)
         if (!engine.canUseProxy && !on) {
             StyledDialog.show(context, kit, context.getString(R.string.proxy_word), context.getString(R.string.proxy_webview_old), positive = context.getString(android.R.string.ok), negative = null) {}
@@ -59,6 +87,11 @@ object ProxyStore {
         val error = kit.text("", 12.5f, kit.danger)
         val form = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            addView(kit.smallButton(context.getString(R.string.proxy_orbot_use), primary = true) {
+                if (!engine.canUseProxy) error.text = context.getString(R.string.proxy_webview_none)
+                else useOrbot(context, kit, engine, openPage) { dialog?.dismiss(); changed() }
+            }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, kit.dp(48)) })
+            addView(kit.text(context.getString(R.string.proxy_orbot_note), 12.5f, kit.mute).apply { setPadding(0, kit.dp(4), 0, kit.dp(14)) })
             addView(kit.segmented(ProxySettings.Type.entries.map { it.label }, type.ordinal) { type = ProxySettings.Type.entries[it] })
             addView(addressRow.apply { setPadding(0, kit.dp(12), 0, kit.dp(10)) })
             addView(bypassRow)
@@ -76,10 +109,7 @@ object ProxyStore {
                 proxy == null -> error.text = parsed.error?.let { context.said(it) }
                 !engine.canUseProxy -> error.text = context.getString(R.string.proxy_webview_none)
                 else -> {
-                    // Written at once: a process that dies right after must not come back without the proxy.
-                    prefs(context).edit().putBoolean("on", true).putString("type", proxy.type.name)
-                        .putString("address", proxy.address).putString("bypass", proxy.bypass.joinToString(", ")).commit()
-                    apply(context, engine); dialog?.dismiss(); changed()
+                    use(context, engine, proxy); dialog?.dismiss(); changed()
                 }
             }
         }

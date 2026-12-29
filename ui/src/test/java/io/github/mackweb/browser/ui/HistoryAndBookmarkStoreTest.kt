@@ -122,7 +122,7 @@ class HistoryAndBookmarkStoreTest {
 
     @Test fun closedTabsAreListedAboveHistoryAndNeverPrivateOnes() {
         val panel = read("SidebarPanels.kt").substringAfter("class HistoryPanel(")
-        assertTrue(panel.indexOf("recentlyClosed(body") in 0 until panel.indexOf("History is empty"))
+        assertTrue(panel.indexOf("recentlyClosed(body") in 0 until panel.indexOf("R.string.history_empty"))
         assertTrue(read("TabController.kt").contains("if (tab.isPrivate || profiles.isGuest || tab is InternalTab) return"))
         val component = read("BrowserComponent.kt")
         assertTrue(component.contains("BrowserStore.historyRangeCleared = {"))

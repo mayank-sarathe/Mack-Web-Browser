@@ -59,17 +59,17 @@ class DownloadPrompt(
         tile.addView(kit.icon("download", kit.accent, 22), android.widget.FrameLayout.LayoutParams(kit.dp(24), kit.dp(24), Gravity.CENTER))
         head.addView(tile, LinearLayout.LayoutParams(kit.dp(44), kit.dp(44)).apply { marginEnd = kit.dp(14) })
         val titles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(kit.text("Choose where to download", 19f, kit.ink, true))
-        if (!from.isNullOrEmpty()) titles.addView(kit.text("$from wants to download a file", 13f, kit.mute, false, 2))
-        val sizePill = kit.badge(AskWhere.sizeLabel(size), kit.mute, kit.surfacePill)
+        titles.addView(kit.text(context.getString(R.string.choose_where), 19f, kit.ink, true))
+        if (!from.isNullOrEmpty()) titles.addView(kit.text(context.getString(R.string.site_wants_download, from), 13f, kit.mute, false, 2))
+        val sizePill = kit.badge(context.sizeLabel(size), kit.mute, kit.surfacePill)
         titles.addView(sizePill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = kit.dp(6) })
         head.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(head)
         // File name: outlined, accent ring while focused.
-        box.addView(kit.text("File name", 12f, kit.mute, true).apply { setPaddingRelative(kit.dp(2), kit.dp(18), 0, kit.dp(6)) })
+        box.addView(kit.text(context.getString(R.string.file_name), 12f, kit.mute, true).apply { setPaddingRelative(kit.dp(2), kit.dp(18), 0, kit.dp(6)) })
         val edit = EditText(context).apply {
             setText(name); setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setTextColor(kit.ink); textSize = 16f; contentDescription = "File name"
+            setTextColor(kit.ink); textSize = 16f; contentDescription = context.getString(R.string.file_name)
             background = kit.shape(Color.TRANSPARENT, kit.radius, kit.line); setPadding(kit.dp(14), kit.dp(11), kit.dp(14), kit.dp(11))
             setOnFocusChangeListener { v, f -> v.background = if (f) kit.shape(Color.TRANSPARENT, kit.radius, kit.accent, kit.dp(2)) else kit.shape(Color.TRANSPARENT, kit.radius, kit.line) }
             val dot = name.lastIndexOf('.'); setSelection(0, if (dot > 0) dot else name.length)
@@ -80,8 +80,8 @@ class DownloadPrompt(
         fun checkName() {
             val n = edit.text.toString()
             val msg = when {
-                FileNames.isRisky(n) -> "This type of file can install or run code. Keep it only if you trust the site."
-                FileNames.extensionChanged(name, n) && n.isNotBlank() -> "The file extension changed, so it may not open with the same app."
+                FileNames.isRisky(n) -> context.getString(R.string.risky_file)
+                FileNames.extensionChanged(name, n) && n.isNotBlank() -> context.getString(R.string.extension_changed)
                 else -> ""
             }
             warn.text = msg; warn.visibility = if (msg.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
@@ -93,10 +93,10 @@ class DownloadPrompt(
         })
         checkName()
         // Save folder: tapping it opens Android's folder picker directly.
-        box.addView(kit.text("Save to", 12f, kit.mute, true).apply { setPaddingRelative(kit.dp(2), kit.dp(16), 0, kit.dp(6)) })
+        box.addView(kit.text(context.getString(R.string.save_to), 12f, kit.mute, true).apply { setPaddingRelative(kit.dp(2), kit.dp(16), 0, kit.dp(6)) })
         val folderValue = kit.text(label(target), 15f, kit.ink, false, 1).apply { ellipsize = android.text.TextUtils.TruncateAt.MIDDLE }
         val folderRow = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; contentDescription = "Save folder"
+            gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true; contentDescription = context.getString(R.string.save_folder)
             background = kit.ripple(kit.shape(Color.TRANSPARENT, kit.radius, kit.line), kit.radius); setPaddingRelative(kit.dp(14), kit.dp(11), kit.dp(10), kit.dp(11))
         }
         folderRow.addView(kit.icon("folder", kit.mute, 20), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)).apply { marginEnd = kit.dp(12) })
@@ -104,10 +104,10 @@ class DownloadPrompt(
         folderRow.addView(kit.icon("chevron", kit.faint, 16), LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)))
         box.addView(folderRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // Footer.
-        val dont = StyledDialog.check(context, kit, "Don't show again").apply { textSize = 13.5f }
+        val dont = StyledDialog.check(context, kit, context.getString(R.string.dont_show_again)).apply { textSize = 13.5f }
         val dialog = Dialog(context).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
-        val cancel = kit.smallButton("Cancel") { dialog.dismiss() }
-        val ok = kit.smallButton("Download", primary = true) {
+        val cancel = kit.smallButton(context.getString(R.string.cancel)) { dialog.dismiss() }
+        val ok = kit.smallButton(context.getString(R.string.download), primary = true) {
             if (android.os.SystemClock.uptimeMillis() - shownAt < GUARD_MS) return@smallButton // tapped before the box could be read
             val clean = FileNames.sanitize(edit.text.toString(), FileNames.sanitize(name))
             prefs.askWhere = AskWhere.afterDialog(prefs.askWhere, dont.isChecked)
@@ -137,7 +137,7 @@ class DownloadPrompt(
         if (android.os.Build.VERSION.SDK_INT >= 31 && context.display?.displayId == android.view.Display.DEFAULT_DISPLAY) dialog.window?.setHideOverlayWindows(true)
         shownAt = android.os.SystemClock.uptimeMillis()
         open.add(dialog)
-        probe?.invoke { total -> if (total > 0 && dialog.isShowing) sizePill.text = AskWhere.sizeLabel(total) }
+        probe?.invoke { total -> if (total > 0 && dialog.isShowing) sizePill.text = context.sizeLabel(total) }
     }
 
     /** Straight to Android's folder picker: no menu of our own in between. A cancelled picker leaves the folder as it was. */
@@ -150,7 +150,7 @@ class DownloadPrompt(
             try {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 picked(SaveTarget.Tree(uri.toString()))
-            } catch (e: Exception) { android.widget.Toast.makeText(context, "That folder cannot be used for downloads", android.widget.Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) { android.widget.Toast.makeText(context, context.getString(R.string.folder_unusable), android.widget.Toast.LENGTH_LONG).show() }
         }
     }
 

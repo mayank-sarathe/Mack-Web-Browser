@@ -484,7 +484,7 @@ class OverlayHost(
             set(v) { layoutPrefs.tabPanelHoverOpen = v; shell.applyLayout() }
         override val tabPanelWidthDp get() = layoutPrefs.tabPanelWidthDp
         override fun resetTabPanelWidth() { layoutPrefs.tabPanelWidthDp = io.github.mackweb.browser.engine.TabLayoutPolicy.DEFAULT_WIDTH_DP; shell.applyLayout() }
-        override val tabLayoutNote get() = tabLayoutNow().reason.message
+        override val tabLayoutNote get() = tabLayoutNow().reason.words(context)
         override val rtl get() = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         override var desktopByDefault: Boolean
             get() = defaults.desktopMode

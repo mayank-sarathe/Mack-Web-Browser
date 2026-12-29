@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clear_scope_guest">सिर्फ़ यह गेस्ट सेशन साफ़ होगा.</string>
+    <string name="clear_scope_profile">सिर्फ़ मौजूदा प्रोफ़ाइल “%1$s” साफ़ होगी.</string>
+    <string name="clear_scope_shared">अपवाद: यह Android System WebView कुकी और साइट डेटा सभी प्रोफ़ाइल में साझा रखता है, इसलिए वे सबके लिए साफ़ होंगे.</string>
+    <string name="clear_choose">चुनें कि क्या मिटाना है.</string>
+    <string name="range_phrase_hour">पिछले एक घंटे</string>
+    <string name="range_phrase_day">पिछले 24 घंटे</string>
+    <string name="range_phrase_week">पिछले 7 दिन</string>
+    <string name="range_phrase_four_weeks">पिछले 4 हफ़्ते</string>
+    <string name="range_phrase_all">अब तक</string>
+    <string name="clear_part_history">%1$s का इतिहास और हाल ही में बंद टैब</string>
+    <string name="clear_part_site_data">अब तक की कुकी, साइट डेटा और कैश</string>
+    <string name="clear_part_downloads">डाउनलोड सूची में %1$s की पूरी हो चुकी प्रविष्टियां</string>
+    <string name="clear_deletes">मिटाया जाएगा: %1$s.</string>
+    <string name="clear_also_shields">शील्ड्स ने क्या रोका, इसका रिकॉर्ड (सभी प्रोफ़ाइल का साझा) भी मिट जाएगा.</string>
+    <string name="clear_signed_out">आप साइटों से साइन आउट हो जाएंगे.</string>
+    <string name="clear_keeps">बुकमार्क और डाउनलोड की गई फ़ाइलें रहेंगी.</string>
+    <string name="clear_private_closed">आपके प्राइवेट टैब भी बंद होंगे.</string>
+    <string name="time_range_button">"समय सीमा: %1$s  ▾"</string>
+    <string name="time_range">समय सीमा, %1$s</string>
+    <string name="clear_history_hint">हाल ही में बंद टैब और खुले टैब का ‘वापस’ इतिहास भी.</string>
+    <string name="clear_site_data">कुकी, साइट डेटा और कैश</string>
+    <string name="clear_site_data_hint">हमेशा पूरा: Android इन्हें समय के हिसाब से नहीं मिटा सकता.</string>
+    <string name="download_list">डाउनलोड सूची</string>
+    <string name="download_list_hint">सिर्फ़ पूरी हो चुकी प्रविष्टियां. डाउनलोड की गई फ़ाइलें रहेंगी.</string>
+    <string name="clear_data_title">ब्राउज़िंग डेटा साफ़ करें?</string>
+</resources>

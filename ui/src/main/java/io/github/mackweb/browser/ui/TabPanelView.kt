@@ -119,7 +119,7 @@ class TabPanelView(
         setOnClickListener { chips.switcher.show() }; announceAs()
     }
     private val searchBtn = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = "Search tabs"; tooltipText = "Search tabs"
+        scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = context.getString(R.string.search_tabs); tooltipText = context.getString(R.string.search_tabs)
         setOnClickListener { if (compact) host.openFloating(focusSearch = true) else if (searchBox.isVisible && query.isEmpty()) hideSearch() else focusSearch() }; announceAs()
     }
     private val header = LinearLayout(context).apply {
@@ -129,7 +129,7 @@ class TabPanelView(
     }
     private val searchIcon = ImageView(context)
     private val searchEdit = EditText(context).apply {
-        hint = "Search tabs"; textSize = 13.5f; setSingleLine(); background = null; setPadding(0, 0, 0, 0)
+        hint = context.getString(R.string.search_tabs); textSize = 13.5f; setSingleLine(); background = null; setPadding(0, 0, 0, 0)
         imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -147,7 +147,7 @@ class TabPanelView(
         }
     }
     private val searchClear = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = "Clear search"
+        scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = context.getString(R.string.clear_search)
         setOnClickListener { searchEdit.setText(""); searchEdit.requestFocus() }; announceAs()
     }
     private val searchBox = LinearLayout(context).apply {
@@ -156,10 +156,10 @@ class TabPanelView(
         addView(searchEdit, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
         addView(searchClear, LayoutParams(dp(32), LayoutParams.MATCH_PARENT))
     }
-    private val pinnedLabel = sectionLabel("Pinned")
-    private val tabsLabel = sectionLabel("Tabs")
+    private val pinnedLabel = sectionLabel(context.getString(R.string.pinned))
+    private val tabsLabel = sectionLabel(context.getString(R.string.tabs_word))
     private val grid = TileGrid(context)
-    private val emptyNote = TextView(context).apply { text = "No tabs match"; textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(8), dp(20), dp(8), dp(20)) }
+    private val emptyNote = TextView(context).apply { text = context.getString(R.string.no_tabs_match); textSize = 13f; gravity = Gravity.CENTER; setPadding(dp(8), dp(20), dp(8), dp(20)) }
     private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipToPadding = false } // a lifted row is a little larger than its slot and must not be cut at the padding
     private val pressAnchor = View(context)
     private val scroll = ScrollView(context).apply {
@@ -174,7 +174,7 @@ class TabPanelView(
         setOnTouchListener { _, e -> press.onTouchEvent(e); false }
     }
     private val newTabIcon = ImageView(context)
-    private val newTabText = TextView(context).apply { text = "New tab"; textSize = 13f; maxLines = 1; setTypeface(typeface, Typeface.BOLD) }
+    private val newTabText = TextView(context).apply { text = context.getString(R.string.new_tab); textSize = 13f; maxLines = 1; setTypeface(typeface, Typeface.BOLD) }
     private val newTab = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; isClickable = true; isFocusable = true
         addView(newTabIcon, LayoutParams(dp(18), dp(18)))
@@ -184,7 +184,7 @@ class TabPanelView(
     private val heart = chips.supportHeart(48)
     private val count = TextView(context).apply { textSize = 11.5f; gravity = Gravity.CENTER; maxLines = 1; fontFeatureSettings = "tnum" }
     private val gear = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = "Tab layout"; tooltipText = "Tab layout"
+        scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; contentDescription = context.getString(R.string.tab_layout); tooltipText = context.getString(R.string.tab_layout)
         setOnClickListener { actions.layoutMenu(it) }; announceAs()
     }
     private val handle = ImageView(context).apply {
@@ -244,7 +244,7 @@ class TabPanelView(
         addView(edge, FrameLayout.LayoutParams(1, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         addView(pressAnchor, FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.LEFT)) // moved by translationX, from the left
         if (!phone) setOnContextClickListener { actions.layoutMenu(anchorAtPress()); true } // right-click on the background (a row takes its own first)
-        ViewCompat.setAccessibilityPaneTitle(this, "Tabs")
+        ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.tabs_word))
         if (floating) elevation = dp(8).toFloat()
     }
 
@@ -385,12 +385,12 @@ class TabPanelView(
         }
         applyChrome(touch)
         setTextIfChanged(wsText, chips.switcher.name())
-        workspace.contentDescription = chips.switcher.description(); workspace.tooltipText = "Tab groups"
+        workspace.contentDescription = chips.switcher.description(); workspace.tooltipText = context.getString(R.string.tab_groups)
         wsDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(chips.switcher.color()) }
         val full = !TabLimit.allows(null, model.size)
         setTextIfChanged(count, context.tabCountLabel(model.size, PrefKeys.MAX_TABS)); count.setTextColor(if (full) kit.warn else kit.mute)
         newTab.alpha = if (full) .5f else 1f
-        newTab.contentDescription = if (full) "New tab. The tab limit of ${PrefKeys.MAX_TABS} is reached" else "New tab"
+        newTab.contentDescription = if (full) context.getString(R.string.new_tab_limit, PrefKeys.MAX_TABS) else context.getString(R.string.new_tab)
         newTab.tooltipText = if (compact) newTab.contentDescription else null
         searchClear.visibility = if (query.isEmpty()) View.INVISIBLE else View.VISIBLE
 
@@ -569,14 +569,14 @@ class TabPanelView(
 
     /** Everything a row or tile says about its tab, for TalkBack: "Title, site, selected, playing sound, sleeping, in group Research". */
     private fun describe(tab: EngineTab, selected: Boolean, pinned: Boolean, groupName: String?): String = buildList {
-        add((if (pinned) "Pinned tab: " else "") + chips.tabTitle(tab))
+        add(chips.tabTitle(tab).let { if (pinned) context.getString(R.string.pinned_tab_named, it) else it })
         ShieldsRequestFilter.hostOf(chips.shownUrl(tab))?.removePrefix("www.")?.takeIf { it.isNotEmpty() && !chips.tabTitle(tab).contains(it, true) }?.let { add(it) }
-        if (selected) add("selected")
-        if (tab.progress in 1..99) add("loading")
-        if (tab.isMuted) add("muted") else if (tab.isAudible) add("playing sound")
-        if (tab.isSleeping) add("sleeping")
-        if (tab.isPrivate) add("private")
-        if (groupName != null) add("in group $groupName")
+        if (selected) add(context.getString(R.string.state_selected))
+        if (tab.progress in 1..99) add(context.getString(R.string.state_loading))
+        if (tab.isMuted) add(context.getString(R.string.state_muted)) else if (tab.isAudible) add(context.getString(R.string.state_playing))
+        if (tab.isSleeping) add(context.getString(R.string.state_sleeping))
+        if (tab.isPrivate) add(context.getString(R.string.state_private))
+        if (groupName != null) add(context.getString(R.string.state_in_group, groupName))
     }.joinToString(", ")
 
     private fun isLoading(tab: EngineTab) = !tab.isSleeping && (tab.progress in 1..99 || tab.id in model.loadingRequested)
@@ -597,11 +597,11 @@ class TabPanelView(
                 info.isSelected = selected()
             }
         })
-        ViewCompat.addAccessibilityAction(v, "Close tab") { _, _ -> tab()?.let { closeTab(it) }; true }
-        ViewCompat.addAccessibilityAction(v, "Pin or unpin tab") { _, _ -> tab()?.let { actions.togglePin(it) }; true }
-        ViewCompat.addAccessibilityAction(v, "Mute or unmute tab") { _, _ -> tab()?.let { actions.toggleMute(it) }; true }
-        ViewCompat.addAccessibilityAction(v, "Move tab up") { _, _ -> tab()?.let { actions.move(it, -1) }; true }
-        ViewCompat.addAccessibilityAction(v, "Move tab down") { _, _ -> tab()?.let { actions.move(it, 1) }; true }
+        ViewCompat.addAccessibilityAction(v, context.getString(R.string.close_tab)) { _, _ -> tab()?.let { closeTab(it) }; true }
+        ViewCompat.addAccessibilityAction(v, context.getString(R.string.pin_or_unpin)) { _, _ -> tab()?.let { actions.togglePin(it) }; true }
+        ViewCompat.addAccessibilityAction(v, context.getString(R.string.mute_or_unmute)) { _, _ -> tab()?.let { actions.toggleMute(it) }; true }
+        ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_up)) { _, _ -> tab()?.let { actions.move(it, -1) }; true }
+        ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_down)) { _, _ -> tab()?.let { actions.move(it, 1) }; true }
     }
 
     /** One tab in the list. Full: icon, title, sound / sleeping / private marks, close. Rail: the icon alone, with the title as its tooltip. */
@@ -619,10 +619,10 @@ class TabPanelView(
         private val site = TextView(context).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; textSize = 11.5f; isVisible = false }
         private val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(site) }
         private val audio = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = true; setOnClickListener { model.byId(tabId)?.let { actions.toggleMute(it) } }; announceAs() }
-        private val moon = ImageView(context).apply { contentDescription = "Sleeping" }
-        private val glasses = ImageView(context).apply { contentDescription = "Private tab" }
+        private val moon = ImageView(context).apply { contentDescription = context.getString(R.string.sleeping) }
+        private val glasses = ImageView(context).apply { contentDescription = context.getString(R.string.private_tab) }
         private val close = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = false; contentDescription = "Close tab"
+            scaleType = ImageView.ScaleType.CENTER_INSIDE; isClickable = true; isFocusable = false; contentDescription = context.getString(R.string.close_tab)
             setOnClickListener { model.byId(tabId)?.let { closeTab(it) } }
         }
         val view: LinearLayout = object : LinearLayout(context) {
@@ -674,14 +674,14 @@ class TabPanelView(
             box.bind(tab, loading, soundMark = compact)
             setTextIfChanged(title, chips.tabTitle(tab)); texts.isVisible = !compact
             title.setTextColor(if (sel) s.tabText else s.tabTextDim); title.alpha = if (tab.isSleeping) .55f else 1f
-            val siteName = if (!phone) null else if (chips.shownUrl(tab) == UrlPolicy.BLANK) "Start Page" else ShieldsRequestFilter.hostOf(chips.shownUrl(tab))?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
+            val siteName = if (!phone) null else if (chips.shownUrl(tab) == UrlPolicy.BLANK) context.getString(R.string.start_page_name) else ShieldsRequestFilter.hostOf(chips.shownUrl(tab))?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
             site.isVisible = siteName != null
             if (siteName != null) { setTextIfChanged(site, siteName); site.setTextColor(k.faint); site.alpha = title.alpha }
             val sound = !compact && (tab.isMuted || tab.isAudible)
             audio.isVisible = sound
             if (sound) {
                 audio.setImageDrawable(Icons.get(if (tab.isMuted) "mute" else "volume", if (tab.isMuted) k.warn else k.accent))
-                audio.contentDescription = if (tab.isMuted) "Tab is muted. Tap to unmute" else "Tab is playing sound. Tap to mute"
+                audio.contentDescription = if (tab.isMuted) context.getString(R.string.tab_muted_tap) else context.getString(R.string.tab_playing_tap)
                 audio.background = s.sideControl(audio, 14f); val p = dp(if (touch) 16 else 6); audio.setPadding(p, 0, p, 0)
                 (audio.layoutParams as LayoutParams).let { lp -> lp.width = dp(if (touch) 48 else 28); audio.layoutParams = lp }
             }
@@ -756,9 +756,9 @@ class TabPanelView(
             setTextIfChanged(name, g.name); name.setTextColor(k.ink); name.isVisible = !compact
             setTextIfChanged(num, e.count.toString()); num.setTextColor(k.mute)
             chevron.isVisible = !compact; chevron.setImageDrawable(Icons.get(if (e.collapsed) "chevron" else "chevronDown", k.mute)) // down when open; along the reading direction when closed
-            val tabsWord = if (e.count == 1) "1 tab" else "${e.count} tabs"
-            view.contentDescription = "Tab group ${g.name}, $tabsWord"
-            ViewCompat.setStateDescription(view, if (e.collapsed) "collapsed" else "expanded")
+            val tabsWord = context.resources.getQuantityString(R.plurals.n_tabs, e.count, e.count)
+            view.contentDescription = context.getString(R.string.tab_group_named, g.name, tabsWord)
+            ViewCompat.setStateDescription(view, context.getString(if (e.collapsed) R.string.state_collapsed else R.string.state_expanded))
             view.tooltipText = if (compact) "${g.name}, $tabsWord" else null
         }
     }

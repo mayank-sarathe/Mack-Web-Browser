@@ -146,7 +146,7 @@ class TabReorderWiringTest {
         assertTrue(chips.contains("addAccessibilityAction(this, context.getString(R.string.move_tab_start))")); assertTrue(chips.contains("addAccessibilityAction(this, context.getString(R.string.move_tab_end))"))
         assertTrue(chips.contains("if (vertical) context.getString(R.string.move_up) else context.getString(R.string.move_left)"))
         val p = read("TabPanelView.kt")
-        assertTrue(p.contains("ViewCompat.addAccessibilityAction(v, \"Move tab up\")")); assertTrue(p.contains("ViewCompat.addAccessibilityAction(v, \"Move tab down\")"))
+        assertTrue(p.contains("ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_up))")); assertTrue(p.contains("ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_down))"))
         val v = read("BrowserView.kt")
         assertTrue(v.contains("Command.MOVE_TAB_BACK -> { tab?.let { tabs.move(it, -1) }; true }")); assertTrue(v.contains("Command.MOVE_TAB_FORWARD -> { tab?.let { tabs.move(it, 1) }; true }"))
         assertTrue(read("MainMenu.kt").contains("\"Ctrl+Shift+PgUp / PgDn\" to"))

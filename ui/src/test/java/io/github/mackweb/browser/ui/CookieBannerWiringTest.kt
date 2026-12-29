@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +11,8 @@ class CookieBannerWiringTest {
     private fun src(name: String) = File("src/main/java/io/github/mackweb/browser/ui/$name").readText()
 
     @Test fun theShieldsCardAndSettingsHoldTheTwoSwitches() {
-        assertTrue(src("Popovers.kt").contains("\"Hide cookie banners\""))
+        assertTrue(src("Popovers.kt").contains("R.string.hide_cookie_banners)"))
+        assertEquals("Hide cookie banners", StringResources.en("hide_cookie_banners"))
         assertTrue(src("SitePanels.kt").contains("shields.sites.setCookieBanners(h, v, priv)"))
         assertTrue(src("SettingsPage.kt").contains("host.cookieBanners = it"))
         assertTrue(src("OverlayHost.kt").contains("shields.sites.cookieBanners = v"))

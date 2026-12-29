@@ -340,7 +340,7 @@ class TabLayoutWiringTest {
         assertTrue("and its gear", p.contains("setOnClickListener { actions.layoutMenu(it) }"))
         assertTrue(read("BrowserComponent.kt").contains("override fun layoutMenu(anchor: android.view.View) { tabBar.showLayoutMenu(anchor) }"))
         val h = read("TabBarHost.kt"); val menu = h.substring(h.indexOf("fun showLayoutMenu"), h.indexOf("// ---- keyboard ----"))
-        listOf("p.sentence(rtl)", "m.label", "\"Open when the pointer rests on it\"", "\"Reset width\"", "\"Tab layout settings\"", "openSettings()").forEach { assertTrue(it, menu.contains(it)) }
+        listOf("p.sentenceWords(context, rtl)", "m.words(context)", "R.string.panel_hover)", "R.string.reset_width)", "R.string.tab_layout_settings)", "openSettings()").forEach { assertTrue(it, menu.contains(it)) }
     }
     @Test fun theKeysReachTheHost() {
         val v = read("BrowserView.kt")
@@ -383,7 +383,7 @@ class TabLayoutWiringTest {
         assertTrue("$order", order.all { it >= 0 } && order == order.sorted())
         assertFalse("New tab is not a child of the scrolling list", p.contains("list.addView(newTab") || p.contains("want += newTab"))
         assertTrue(p.contains("context.tabCountLabel(model.size, PrefKeys.MAX_TABS)"))
-        assertTrue("the limit is visible before it is hit", p.contains("\"New tab. The tab limit of \${PrefKeys.MAX_TABS} is reached\""))
+        assertTrue("the limit is visible before it is hit", p.contains("context.getString(R.string.new_tab_limit, PrefKeys.MAX_TABS)"))
     }
     @Test fun theStartPageRowCarriesTheRealMackLogo() {
         val p = read("TabPanelView.kt")
@@ -393,13 +393,13 @@ class TabLayoutWiringTest {
     }
     @Test fun everyStopIsLabelledSelectableAndReachableByKeys() {
         val p = read("TabPanelView.kt")
-        listOf("ViewCompat.setAccessibilityPaneTitle(this, \"Tabs\")", "view.contentDescription = describe(tab, sel, false, g?.name)", "view.contentDescription = describe(tab, sel, true, null)",
+        listOf("ViewCompat.setAccessibilityPaneTitle(this, context.getString(R.string.tabs_word))", "view.contentDescription = describe(tab, sel, false, g?.name)", "view.contentDescription = describe(tab, sel, true, null)",
             "view.isSelected = sel", "info.isSelected = selected()", "CollectionItemInfoCompat.obtain(position(), 1, 0, 1, false, selected())", "CollectionInfoCompat.obtain(",
-            "ViewCompat.setAccessibilityHeading(this, true)", "ViewCompat.setStateDescription(view, if (e.collapsed) \"collapsed\" else \"expanded\")",
-            "ViewCompat.addAccessibilityAction(v, \"Close tab\")", "contentDescription = \"Close tab\"", "contentDescription = \"Search tabs\"", "contentDescription = \"Tab layout\"", "handle.contentDescription = handleLabel",
+            "ViewCompat.setAccessibilityHeading(this, true)", "ViewCompat.setStateDescription(view, context.getString(if (e.collapsed) R.string.state_collapsed else R.string.state_expanded))",
+            "ViewCompat.addAccessibilityAction(v, context.getString(R.string.close_tab))", "contentDescription = context.getString(R.string.close_tab)", "contentDescription = context.getString(R.string.search_tabs)", "contentDescription = context.getString(R.string.tab_layout)", "handle.contentDescription = handleLabel",
             "v.setOnKeyListener(navKeys(tabId, null))", "setOnKeyListener(navKeys(null, groupId))", "TabListNav.next(all.size, i, k)", "TabListNav.collapseFor(",
             "focusSearch(String(Character.toChars(e.unicodeChar)))", "view.tooltipText = if (compact) chips.tabTitle(tab) else null").forEach { assertTrue(it, p.contains(it)) }
-        assertEquals("same wording for both states was the old bug", 2, Regex("\"(Expand|Collapse) tab panel\"").findAll(read("TabBarHost.kt")).map { it.value }.toSet().size)
+        assertEquals("same wording for both states was the old bug", 2, Regex("R\\.string\\.(expand|collapse)_tab_panel").findAll(read("TabBarHost.kt")).map { it.value }.toSet().size)
     }
     @Test fun touchGetsFortyEightDpTargetsAndAMouseForty() {
         val p = read("TabPanelView.kt")
@@ -421,7 +421,7 @@ class TabLayoutWiringTest {
         assertTrue(drag.contains("TabLayoutPolicy.resize(wanted, windowDp, prefs.tabPanelWidthDp)")); assertTrue(drag.contains("if (moved) setWidth(r.widthDp, r.mode)"))
         assertFalse("the page must not be laid out on every move", drag.substring(drag.indexOf("if (Math.abs(x - dragStartX) <= dp(4)) return")).contains("applyLayout"))
         assertTrue("keys resize too", h.contains("TabLayoutPolicy.KEY_STEP_DP")); assertTrue("double-click resets", h.contains("override fun onDoubleTap(e: MotionEvent): Boolean { setWidth(TabLayoutPolicy.DEFAULT_WIDTH_DP, TabPanelMode.EXPANDED); return true }"))
-        assertTrue(h.contains("contentDescription = \"Resize tab panel\""))
+        assertTrue(h.contains("contentDescription = context.getString(R.string.resize_tab_panel)"))
     }
     @Test fun theFloatingPanelNeverMovesThePageAndHoverCanBeSwitchedOff() {
         val h = read("TabBarHost.kt")

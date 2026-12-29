@@ -116,7 +116,8 @@ class HistoryAndBookmarkStoreTest {
         val menu = read("MainMenu.kt")
         assertFalse(menu.contains("clearBrowsingData"))
         assertTrue(menu.contains("setOf(session.profiles.engineProfile(), tabs.privateProfile()).forEach(engine::clearProfileData)"))
-        assertTrue(read("ClearDataDialog.kt").contains("Always all time"))
+        assertTrue(read("ClearDataDialog.kt").contains("R.string.clear_site_data_hint"))
+        assertTrue(StringResources.en("clear_site_data_hint").startsWith("Always all time"))
         assertFalse(read("SettingsPage.kt").contains("in every profile"))
     }
 

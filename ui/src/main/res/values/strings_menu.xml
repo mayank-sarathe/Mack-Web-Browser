@@ -58,4 +58,9 @@
     <string name="clip_label_link_text">Link text</string>
     <string name="clip_label_image_address">Image address</string>
     <string name="clip_label_text">Text</string>
+    <string name="show_qr">Show QR for this page</string>
+    <string name="add_to_home">Add to Home screen</string>
+    <string name="qr_too_long">This address is too long for a QR code</string>
+    <string name="qr_of_page">QR code of this page\'s address</string>
+    <string name="qr_code">QR code</string>
 </resources>

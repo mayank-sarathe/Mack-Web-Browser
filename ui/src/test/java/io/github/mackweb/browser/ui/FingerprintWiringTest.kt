@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,7 +12,8 @@ class FingerprintWiringTest {
     private fun other(path: String) = File("../$path").readText()
 
     @Test fun theShieldsCardAndSettingsHoldTheTwoSwitches() {
-        assertTrue(src("Popovers.kt").contains("\"Fingerprinting protection\""))
+        assertTrue(src("Popovers.kt").contains("R.string.fingerprint_protection)"))
+        assertEquals("Fingerprinting protection", StringResources.en("fingerprint_protection"))
         assertTrue(src("SitePanels.kt").contains("shields.sites.setFingerprint(h, v, priv)"))
         assertTrue(src("SitePanels.kt").contains("Fingerprint.exempt(h)"))
         assertTrue(src("SettingsPage.kt").contains("host.fingerprintProtection = it"))

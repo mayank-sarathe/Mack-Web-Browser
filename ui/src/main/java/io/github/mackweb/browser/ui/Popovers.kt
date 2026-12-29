@@ -76,18 +76,18 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
 
     /** Label, minus, percent, plus and a full-screen button, all in one line. [step] returns the new percent. */
     fun zoomRow(percent: Int, step: (Int) -> Int, reset: () -> Int, fullscreen: () -> Unit) {
-        val pct = kit.text("$percent%", 13f, kit.ink, true).apply { gravity = Gravity.CENTER; minWidth = kit.dp(48); contentDescription = "Reset zoom"
+        val pct = kit.text("$percent%", 13f, kit.ink, true).apply { gravity = Gravity.CENTER; minWidth = kit.dp(48); contentDescription = context.getString(R.string.reset_zoom)
             background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; minHeight = kit.dp(48); setOnClickListener { text = "${reset()}%" }; announceAs(); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         fun btn(icon: String, desc: String, click: () -> Unit) = kit.icon(icon, kit.ink, 18).apply {
             contentDescription = desc; setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; setOnClickListener { click() }; announceAs()
         }
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(40); setPaddingRelative(kit.dp(10), 0, kit.dp(6), 0) }
-        row.addView(kit.text("Zoom", 14f, kit.ink), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(btn("zoomOut", "Zoom out") { pct.text = "${step(-1)}%" }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
+        row.addView(kit.text(context.getString(R.string.zoom), 14f, kit.ink), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(btn("zoomOut", context.getString(R.string.zoom_out)) { pct.text = "${step(-1)}%" }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         row.addView(pct, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kit.dp(48)))
-        row.addView(btn("zoomIn", "Zoom in") { pct.text = "${step(+1)}%" }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
+        row.addView(btn("zoomIn", context.getString(R.string.zoom_in)) { pct.text = "${step(+1)}%" }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         row.addView(View(context).apply { setBackgroundColor(kit.line) }, LinearLayout.LayoutParams(1, kit.dp(20)).apply { marginStart = kit.dp(6); marginEnd = kit.dp(4) })
-        row.addView(btn("fullscreen", "Full screen") { dismiss(); fullscreen() }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
+        row.addView(btn("fullscreen", context.getString(R.string.full_screen_menu)) { dismiss(); fullscreen() }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         column.addView(row)
     }
 
@@ -98,11 +98,11 @@ class MenuPopover(private val context: Context, private val kit: Kit) {
         val inner = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPaddingRelative(kit.dp(14), 0, 0, 0) }
         val chev = kit.icon("chevron", kit.faint, 16)
         val head = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(48); setPadding(kit.dp(10), 0, kit.dp(10), 0); background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; announceAs(); stateDescription = "Collapsed"
+            gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(48); setPadding(kit.dp(10), 0, kit.dp(10), 0); background = kit.ripple(null, kit.dp(8)); isClickable = true; isFocusable = true; announceAs(); stateDescription = context.getString(R.string.expanded_no)
             addView(kit.icon(icon, kit.ink, 19), LinearLayout.LayoutParams(kit.dp(19), kit.dp(19)).apply { marginEnd = kit.dp(12) })
             addView(kit.text(label, 14f, kit.ink), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(chev, LinearLayout.LayoutParams(kit.dp(16), kit.dp(16)))
-            setOnClickListener { val open = inner.visibility != View.VISIBLE; inner.visibility = if (open) View.VISIBLE else View.GONE; chev.setImageDrawable(Icons.get(if (open) "chevronDown" else "chevron", kit.faint)); stateDescription = if (open) "Expanded" else "Collapsed"; if (open) column.post { (column.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) } }
+            setOnClickListener { val open = inner.visibility != View.VISIBLE; inner.visibility = if (open) View.VISIBLE else View.GONE; chev.setImageDrawable(Icons.get(if (open) "chevronDown" else "chevron", kit.faint)); stateDescription = if (open) context.getString(R.string.expanded_yes) else context.getString(R.string.expanded_no); if (open) column.post { (column.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) } }
         }
         column.addView(head); column.addView(inner)
         inner.build(this)
@@ -173,19 +173,19 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         val nameRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         nameRow.addView(kit.text(if (acct != null && acct.displayName.isNotBlank()) acct.displayName else a.name, 17f, kit.ink, true, 1), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (!book.isGuest) nameRow.addView(kit.icon("pencil", kit.mute, 18).apply {
-            contentDescription = "Edit profile"; setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(20)); isClickable = true; isFocusable = true
+            contentDescription = context.getString(R.string.edit_profile); setPadding(kit.dp(15), kit.dp(15), kit.dp(15), kit.dp(15)); background = kit.ripple(null, kit.dp(20)); isClickable = true; isFocusable = true
             setOnClickListener { dismiss(); act.onEdit() }; announceAs()
         }, LinearLayout.LayoutParams(kit.dp(48), kit.dp(48)))
         t.addView(nameRow)
-        t.addView(kit.text(when { book.isGuest -> "Guest \u00b7 nothing is saved"; acct != null -> acct.email; else -> "Not signed in \u00b7 local profile" }, 12.5f, kit.mute, false, 1))
+        t.addView(kit.text(when { book.isGuest -> context.getString(R.string.guest_nothing_saved); acct != null -> acct.email; else -> context.getString(R.string.local_not_signed_in) }, 12.5f, kit.mute, false, 1))
         top.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(top)
         val actions = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, kit.dp(8), 0, 0) }
         if (acct == null && googleAvailable && !book.isGuest) {
-            actions.addView(kit.smallButton("Sign in with Google", primary = true) { dismiss(); act.onSignIn() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            actions.addView(kit.smallButton(context.getString(R.string.sign_in_google), primary = true) { dismiss(); act.onSignIn() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         } else if (acct != null) {
-            if (canSync) actions.addView(kit.smallButton("Sync") { dismiss(); act.onSync() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = kit.dp(8) })
-            actions.addView(kit.smallButton("Sign out", danger = true) { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (canSync) actions.addView(kit.smallButton(context.getString(R.string.sync_word)) { dismiss(); act.onSync() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = kit.dp(8) })
+            actions.addView(kit.smallButton(context.getString(R.string.sign_out), danger = true) { dismiss(); act.onSignOut() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         if (actions.childCount > 0) head.addView(actions)
         if (acct != null && canSync) head.addView(kit.text(syncStatus, 11f, kit.faint, false, 1).apply { setPadding(0, kit.dp(4), 0, 0) })
@@ -196,16 +196,16 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
         val others = book.all().filter { it.id != a.id && !(book.isGuest && it.id == back) }
         if (others.isNotEmpty() || book.isGuest) {
             val list = kit.card()
-            if (book.isGuest) list.addView(kit.row(kit.icon("user", kit.ink), "Leave guest session", "Back to ${book.get(back)?.name ?: book.all().first().name}", null) { dismiss(); act.onSwitch(back) })
+            if (book.isGuest) list.addView(kit.row(kit.icon("user", kit.ink), context.getString(R.string.leave_guest), context.getString(R.string.back_to_profile, book.get(back)?.name ?: book.all().first().name), null) { dismiss(); act.onSwitch(back) })
             others.forEachIndexed { i, p ->
                 if (i > 0 || book.isGuest) list.addView(kit.hairline(52))
-                list.addView(kit.row(kit.profileAvatar(p.name, p.color, book.avatarFile(p.id), 32, if (p.account != null) kit.accent else 0), p.name, p.account?.email ?: "Local profile", null) { dismiss(); act.onSwitch(p.id) })
+                list.addView(kit.row(kit.profileAvatar(p.name, p.color, book.avatarFile(p.id), 32, if (p.account != null) kit.accent else 0), p.name, p.account?.email ?: context.getString(R.string.local_profile), null) { dismiss(); act.onSwitch(p.id) })
             }
             col.addView(list, lp().apply { topMargin = kit.dp(8) })
         }
 
         // Google services: a four-column grid of bundled vector icons (nothing is fetched). Each tile opens the service in a tab.
-        col.addView(kit.section("Google services").apply { setPadding(kit.dp(4), kit.dp(10), kit.dp(4), kit.dp(4)) })
+        col.addView(kit.section(context.getString(R.string.google_services)).apply { setPadding(kit.dp(4), kit.dp(10), kit.dp(4), kit.dp(4)) })
         val sg = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         io.github.mackweb.browser.engine.GoogleServices.all.chunked(io.github.mackweb.browser.engine.GoogleServices.COLUMNS).forEach { row ->
             val r = LinearLayout(context)
@@ -236,13 +236,13 @@ class ProfileCard(private val context: Context, private val kit: Kit) {
             cell.addView(kit.text(label, 12.5f, kit.ink, false, 1))
             foot.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (foot.childCount > 0) marginStart = kit.dp(8) })
         }
-        chip("Add account / profile", "userAdd") { act.onAdd() }
-        if (!book.isGuest) chip("Guest", "guest") { act.onGuest() }
+        chip(context.getString(R.string.add_account_profile), "userAdd") { act.onAdd() }
+        if (!book.isGuest) chip(context.getString(R.string.guest), "guest") { act.onGuest() }
         col.addView(foot, lp().apply { topMargin = kit.dp(8) })
         col.addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER; setPadding(0, kit.dp(9), 0, kit.dp(9)); background = kit.ripple(null, kit.dp(10)); isClickable = true; isFocusable = true; contentDescription = "Manage profiles"
+            gravity = Gravity.CENTER; setPadding(0, kit.dp(9), 0, kit.dp(9)); background = kit.ripple(null, kit.dp(10)); isClickable = true; isFocusable = true; contentDescription = context.getString(R.string.manage_profiles)
             addView(kit.icon("settings", kit.accent, 16), LinearLayout.LayoutParams(kit.dp(16), kit.dp(16)).apply { marginEnd = kit.dp(8) })
-            addView(kit.text("Manage profiles", 13f, kit.accent, true, 1))
+            addView(kit.text(context.getString(R.string.manage_profiles), 13f, kit.accent, true, 1))
             setOnClickListener { dismiss(); act.onManage() }; minimumHeight = kit.dp(48); announceAs()
         }, lp().apply { topMargin = kit.dp(2) })
 
@@ -312,7 +312,7 @@ object ShieldsCard {
             val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
             thumbTintList = android.content.res.ColorStateList(states, intArrayOf(kit.accent, kit.faint))
             trackTintList = android.content.res.ColorStateList(states, intArrayOf((kit.accent and 0x00FFFFFF) or 0x66000000, kit.surfacePill))
-            contentDescription = "Shields for ${st.host}"
+            contentDescription = context.getString(R.string.shields_for, st.host)
         }
         val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(icon, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)).apply { marginEnd = kit.dp(12) })
@@ -325,7 +325,7 @@ object ShieldsCard {
         val pill = kit.text("", 14f, kit.ink).apply { background = kit.shape(kit.surfacePill, kit.radius); setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12)) }
         root.addView(pill, LinearLayout.LayoutParams(matchW, wrap).apply { bottomMargin = kit.dp(12) })
         // Outside "Advanced options": one tap when a site breaks without its cookies.
-        val thirdPartyRow = kit.toggleRow("Allow third-party cookies", "For this site, if signing in, paying or a video fails", st.thirdPartyAllowed, onThirdParty, kit.icon("key", kit.mute))
+        val thirdPartyRow = kit.toggleRow(context.getString(R.string.allow_third_party), context.getString(R.string.allow_third_party_note), st.thirdPartyAllowed, onThirdParty, kit.icon("key", kit.mute))
         root.addView(thirdPartyRow, LinearLayout.LayoutParams(matchW, wrap))
         root.addView(kit.hairline())
 
@@ -334,55 +334,55 @@ object ShieldsCard {
         val chevron = kit.icon("chevron", kit.mute, 18)
         val advHead = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = kit.dp(48); isClickable = true; isFocusable = true; background = kit.ripple(null)
-            contentDescription = "Advanced options"
+            contentDescription = context.getString(R.string.advanced_options)
             addView(kit.icon("gear", kit.mute, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(12) })
-            addView(kit.text("Advanced options", 14f, kit.ink, true), LinearLayout.LayoutParams(0, wrap, 1f))
+            addView(kit.text(context.getString(R.string.advanced_options), 14f, kit.ink, true), LinearLayout.LayoutParams(0, wrap, 1f))
             addView(chevron, LinearLayout.LayoutParams(kit.dp(18), kit.dp(18)))
         }
         val adv = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(0, 0, 0, kit.dp(6)) }
         val note = kit.text("", 12f, kit.mute).apply { setPadding(kit.dp(2), kit.dp(8), kit.dp(2), kit.dp(8)) }
         fun describe() { note.text = when (mode) {
-            ShieldsMode.STANDARD -> "Blocks known ads and third-party trackers."
-            ShieldsMode.STRICT -> "Also blocks social widgets and session replay, and third-party cookies even with that switch off in Settings. Some sites may not work."
-            ShieldsMode.MAXIMUM -> "Strict plus an aggressive tracker list. Can break rare trackers and link shorteners."
-            ShieldsMode.OFF -> "Shields are down for this site. Pick a mode to put them back up."
+            ShieldsMode.STANDARD -> context.getString(R.string.shields_standard_note)
+            ShieldsMode.STRICT -> context.getString(R.string.shields_strict_short)
+            ShieldsMode.MAXIMUM -> context.getString(R.string.shields_maximum_short)
+            ShieldsMode.OFF -> context.getString(R.string.shields_down_note)
         } }
         val modes = ShieldsMode.entries.filter { it != ShieldsMode.OFF }
         val segHolder = android.widget.FrameLayout(context)
         var refreshRef: () -> Unit = {}
         fun buildSeg() {
             segHolder.removeAllViews()
-            segHolder.addView(kit.segmented(modes.map { it.label }, modes.indexOf(mode)) { i -> val m = modes[i]; mode = m; refreshRef(); onMode(m) })
+            segHolder.addView(kit.segmented(modes.map { it.words(context) }, modes.indexOf(mode)) { i -> val m = modes[i]; mode = m; refreshRef(); onMode(m) })
         }
-        adv.addView(kit.text("Mode for this site", 12f, kit.mute).apply { setPaddingRelative(kit.dp(2), kit.dp(10), 0, kit.dp(6)) })
+        adv.addView(kit.text(context.getString(R.string.mode_for_site), 12f, kit.mute).apply { setPaddingRelative(kit.dp(2), kit.dp(10), 0, kit.dp(6)) })
         adv.addView(segHolder); adv.addView(note)
         val cookieRow = android.widget.FrameLayout(context)
         val fingerprintRow = android.widget.FrameLayout(context)
         fun buildFingerprintRow() {
             fingerprintRow.removeAllViews()
             val on = st.fingerprint ?: return
-            fingerprintRow.addView(kit.toggleRow("Fingerprinting protection", "Partial: canvas, audio and two device values", on(mode), onFingerprint, kit.icon("shield", kit.mute)))
+            fingerprintRow.addView(kit.toggleRow(context.getString(R.string.fingerprint_protection), context.getString(R.string.fingerprint_short), on(mode), onFingerprint, kit.icon("shield", kit.mute)))
         }
         fun buildCookieRow() {
             cookieRow.removeAllViews()
-            cookieRow.addView(kit.toggleRow("Hide cookie banners", "Hides them; may press Reject", st.cookies(mode), onCookies, kit.icon("popup", kit.mute)))
+            cookieRow.addView(kit.toggleRow(context.getString(R.string.hide_cookie_banners), context.getString(R.string.hide_cookie_short), st.cookies(mode), onCookies, kit.icon("popup", kit.mute)))
         }
         val extras = kit.card().apply {
             addView(cookieRow)
             addView(fingerprintRow)
             addView(kit.hairline(12))
-            addView(kit.row(kit.icon("play", kit.mute), "SponsorBlock", if (st.sponsorOn) "On \u00b7 skips YouTube sponsor segments" else "Off \u00b7 turn on in Shields settings", null) { dialog.dismiss(); onSettings() })
+            addView(kit.row(kit.icon("play", kit.mute), "SponsorBlock", if (st.sponsorOn) context.getString(R.string.sponsor_on) else context.getString(R.string.sponsor_off), null) { dialog.dismiss(); onSettings() })
             addView(kit.hairline(12))
-            addView(kit.row(kit.icon("shield", kit.mute), "Filter lists", st.filterEngine.ifEmpty { "Built-in lists" }, null) { dialog.dismiss(); onSettings() })
+            addView(kit.row(kit.icon("shield", kit.mute), context.getString(R.string.filter_lists), st.filterEngine.ifEmpty { context.getString(R.string.built_in_lists) }, null) { dialog.dismiss(); onSettings() })
             addView(kit.hairline(12))
-            addView(kit.toggleRow("Desktop site", "Ask this site for its desktop layout", st.desktop, onDesktop, kit.icon("layout", kit.mute)))
+            addView(kit.toggleRow(context.getString(R.string.desktop_site), context.getString(R.string.desktop_site_note), st.desktop, onDesktop, kit.icon("layout", kit.mute)))
             addView(kit.hairline(12))
-            addView(kit.toggleRow("Allow pop-ups", "Let this site open new windows", st.popups, onPopups, kit.icon("popup", kit.mute)))
+            addView(kit.toggleRow(context.getString(R.string.allow_popups), context.getString(R.string.allow_popups_note), st.popups, onPopups, kit.icon("popup", kit.mute)))
             addView(kit.hairline(12))
-            addView(kit.row(kit.icon("lock", kit.mute), "All site permissions", "Camera, microphone, location and more", null) { dialog.dismiss(); onSiteSettings() })
+            addView(kit.row(kit.icon("lock", kit.mute), context.getString(R.string.all_site_permissions), context.getString(R.string.all_site_permissions_note), null) { dialog.dismiss(); onSiteSettings() })
         }
         adv.addView(extras, LinearLayout.LayoutParams(matchW, wrap).apply { topMargin = kit.dp(10) })
-        adv.addView(kit.row(kit.icon("settings", kit.accent), "Open all Shields settings", null, null) { dialog.dismiss(); onSettings() }, LinearLayout.LayoutParams(matchW, wrap).apply { topMargin = kit.dp(6) })
+        adv.addView(kit.row(kit.icon("settings", kit.accent), context.getString(R.string.open_shields_settings), null, null) { dialog.dismiss(); onSettings() }, LinearLayout.LayoutParams(matchW, wrap).apply { topMargin = kit.dp(6) })
         root.addView(advHead); root.addView(adv)
         root.addView(kit.hairline())
 
@@ -394,24 +394,30 @@ object ShieldsCard {
             val up = ShieldsSwitch.isUp(mode)
             sw.setOnCheckedChangeListener(null); sw.isChecked = up
             sw.setOnCheckedChangeListener { _, v -> mode = ShieldsSwitch.modeAfterToggle(v, st.globalMode); onMode(mode); refresh() }
-            val (a, w, b) = ShieldsPopupText.statusParts(up)
-            status.text = SpannableString(a + w + b).apply { setSpan(StyleSpan(Typeface.BOLD), a.length, a.length + w.length, 0); setSpan(ForegroundColorSpan(kit.ink), a.length, a.length + w.length, 0) }
+            // "Shields up for this site", with the word for up or down in bold wherever the language puts it.
+            val word = context.getString(if (up) R.string.shields_up else R.string.shields_down)
+            val line = context.getString(R.string.shields_status, word)
+            val at = line.indexOf(word).coerceAtLeast(0)
+            status.text = SpannableString(line).apply { setSpan(StyleSpan(Typeface.BOLD), at, at + word.length, 0); setSpan(ForegroundColorSpan(kit.ink), at, at + word.length, 0) }
             if (up) {
-                val (n, rest) = ShieldsPopupText.blockedParts(st.blockedHere)
-                pill.text = SpannableString("$n $rest").apply { setSpan(StyleSpan(Typeface.BOLD), 0, n.length, 0); setSpan(ForegroundColorSpan(kit.accent), 0, n.length, 0); setSpan(RelativeSizeSpan(1.25f), 0, n.length, 0) }
+                val count = st.blockedHere.coerceAtLeast(0)
+                val words = context.resources.getQuantityString(R.plurals.shields_blocked_rest, count, count)
+                val n = count.toString()
+                val from = words.indexOf(n).coerceAtLeast(0); val to = (from + n.length).coerceAtMost(words.length)
+                pill.text = SpannableString(words).apply { setSpan(StyleSpan(Typeface.BOLD), from, to, 0); setSpan(ForegroundColorSpan(kit.accent), from, to, 0); setSpan(RelativeSizeSpan(1.25f), from, to, 0) }
                 pill.setTextColor(kit.ink)
-            } else { pill.text = ShieldsPopupText.OFF_NOTE; pill.setTextColor(kit.mute) }
+            } else { pill.text = context.getString(R.string.shields_off_note); pill.setTextColor(kit.mute) }
             buildCookieRow(); cookieRow.visibility = if (up) View.VISIBLE else View.GONE; buildFingerprintRow(); fingerprintRow.visibility = cookieRow.visibility; buildSeg(); segHolder.alpha = if (up) 1f else .45f
             describe()
             thirdPartyRow.visibility = if (up && st.cookiesBlocked(mode)) View.VISIBLE else View.GONE
-            val msg = ShieldsPopupText.footer(up) + " "
-            footer.text = SpannableString(msg + "Learn more").apply {
+            val msg = context.getString(if (up) R.string.shields_footer_up else R.string.shields_footer_down) + " "
+            footer.text = SpannableString(msg + context.getString(R.string.learn_more)).apply {
                 val s = msg.length; val e = length
                 setSpan(UnderlineSpan(), s, e, 0); setSpan(ForegroundColorSpan(kit.ink), s, e, 0)
                 setSpan(object : ClickableSpan() { override fun onClick(v: View) { dialog.dismiss(); onLearnMore() }; override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = true; ds.color = kit.ink } }, s, e, 0)
             }
         }
-        fun applyExpanded() { adv.visibility = if (expanded) View.VISIBLE else View.GONE; chevron.setImageDrawable(Icons.get("chevronDown", kit.mute)); chevron.rotation = if (expanded) 180f else 0f; advHead.stateDescription = if (expanded) "Expanded" else "Collapsed" }
+        fun applyExpanded() { adv.visibility = if (expanded) View.VISIBLE else View.GONE; chevron.setImageDrawable(Icons.get("chevronDown", kit.mute)); chevron.rotation = if (expanded) 180f else 0f; advHead.stateDescription = if (expanded) context.getString(R.string.expanded_yes) else context.getString(R.string.expanded_no) }
         advHead.announceAs()
         advHead.setOnClickListener { expanded = !expanded; applyExpanded() }
         refreshRef = { refresh() }; refresh(); applyExpanded()

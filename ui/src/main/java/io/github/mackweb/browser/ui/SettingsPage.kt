@@ -566,7 +566,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 block(context.getString(R.string.tab_layout), seg).also { b ->
                     b.addView(kit.text(context.getString(R.string.tab_layout_note), 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                     // The browser never changes the saved choice; when this window cannot show it, it says so here.
-                    (host.tabLayoutNote ?: if (host.touchChrome) io.github.mackweb.browser.engine.TabLayoutPolicy.Reason.PHONE_LAYOUT.message else null)?.let { b.addView(kit.text(it, 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) }) }
+                    (host.tabLayoutNote ?: if (host.touchChrome) io.github.mackweb.browser.engine.TabLayoutPolicy.Reason.PHONE_LAYOUT.words(context) else null)?.let { b.addView(kit.text(it, 12f, kit.warn).apply { setPadding(0, kit.dp(8), 0, 0) }) }
                     if (host.tabLayout.isSide && !host.touchChrome) {
                         b.addView(kit.text(context.getString(R.string.side_panel), 13f, kit.ink, true).apply { setPadding(0, kit.dp(14), 0, kit.dp(8)) })
                         b.addView(kit.segmented(modes.map { it.words(context) }, host.tabPanelMode.ordinal) { host.tabPanelMode = modes[it]; refresh() })

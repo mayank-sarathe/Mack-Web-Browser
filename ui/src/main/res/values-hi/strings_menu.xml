@@ -58,4 +58,9 @@
     <string name="clip_label_link_text">लिंक का टेक्स्ट</string>
     <string name="clip_label_image_address">इमेज का पता</string>
     <string name="clip_label_text">टेक्स्ट</string>
+    <string name="show_qr">इस पेज का QR दिखाएं</string>
+    <string name="add_to_home">होम स्क्रीन पर जोड़ें</string>
+    <string name="qr_too_long">QR कोड के लिए यह पता बहुत लंबा है</string>
+    <string name="qr_of_page">इस पेज के पते का QR कोड</string>
+    <string name="qr_code">QR कोड</string>
 </resources>

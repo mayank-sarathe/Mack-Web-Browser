@@ -42,7 +42,7 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
         addView(column); isFocusable = false; clipToOutline = true; outlineProvider = ViewOutlineProvider.BACKGROUND; elevation = dp(8).toFloat()
     }
     private val scrim = View(context).apply {
-        setBackgroundColor(0x66000000); contentDescription = "Close"; setOnClickListener { actions.dismiss() }; isFocusable = false; announceAs()
+        setBackgroundColor(0x66000000); contentDescription = context.getString(R.string.close_word); setOnClickListener { actions.dismiss() }; isFocusable = false; announceAs()
     }
     val root = FrameLayout(context).apply {
         isVisible = false
@@ -141,9 +141,9 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
         words.addView(kit.text(page.url, 12f, kit.mute, false, 1))
         addView(words, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         listOf(
-            Triple("share", "Share this page") { actions.share(page) },
-            Triple("copy", "Copy link") { actions.copy(page) },
-            Triple("pencil", "Edit address") { actions.edit(page) },
+            Triple("share", context.getString(R.string.share_this_page)) { actions.share(page) },
+            Triple("copy", context.getString(R.string.copy_link)) { actions.copy(page) },
+            Triple("pencil", context.getString(R.string.edit_address)) { actions.edit(page) },
         ).forEach { (glyph, label, tap) ->
             val button = ImageView(context).apply {
                 setImageDrawable(Icons.get(glyph, kit.ink)); contentDescription = label; tooltipText = label
@@ -157,13 +157,13 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
 
     private fun clipRow(clip: AddressPanel.Clip, taps: MutableList<View>): View {
         val text = revealed
-        val words = when { text == null -> "Tap to show"; text.isEmpty() -> "Nothing to show"; else -> text }
-        val open = if (text.isNullOrEmpty()) null else kit.badge("Open", kit.accent, kit.accentSoft)
+        val words = when { text == null -> context.getString(R.string.tap_to_show); text.isEmpty() -> context.getString(R.string.nothing_to_show); else -> text }
+        val open = if (text.isNullOrEmpty()) null else kit.badge(context.getString(R.string.open), kit.accent, kit.accentSoft)
         return kit.row(kit.icon("copy", kit.mute, 20), clip.label, words, open) {
             val now = revealed
             if (now == null) {
                 revealed = actions.copiedText().orEmpty().take(MAX_CLIP); build()
-                root.announceForAccessibility(revealed.orEmpty().ifEmpty { "Nothing to show" })
+                root.announceForAccessibility(revealed.orEmpty().ifEmpty { context.getString(R.string.nothing_to_show) })
             }
             else if (now.isNotEmpty()) actions.openCopied(now)
         }.apply { minimumHeight = dp(56); isFocusable = false; contentDescription = "${clip.label}. $words"; taps += this }
@@ -176,7 +176,7 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dp(4), dp(10), dp(4), dp(8)); minimumHeight = dp(76)
                 addView(siteIcon(UrlPolicy.hostOf(site.url), 36), LayoutParams(dp(36), dp(36)))
                 addView(kit.text(site.title, 11.5f, kit.mute, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                contentDescription = "Open ${site.title}"; background = kit.ripple(null)
+                contentDescription = context.getString(R.string.open_named, site.title); background = kit.ripple(null)
                 setOnClickListener { actions.open(site) }; isFocusable = false
             }
             taps += tile

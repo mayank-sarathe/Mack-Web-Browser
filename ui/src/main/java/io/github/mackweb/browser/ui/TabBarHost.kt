@@ -76,7 +76,7 @@ class TabBarHost(
     private val hoverOpen = Runnable { showFloating(byHover = true) }
     private val hoverClose = Runnable { if (floatByHover && !floating.dragging) closeFloating() }
     /** Catches the tap outside a floating panel. Not shown for a panel the pointer opened: that one closes when the pointer leaves. */
-    private val scrim = View(context).apply { isVisible = false; contentDescription = "Close tab panel"; setOnClickListener { closeFloating() }; announceAs() }
+    private val scrim = View(context).apply { isVisible = false; contentDescription = context.getString(R.string.close_tab_panel); setOnClickListener { closeFloating() }; announceAs() }
     /** Auto-hide: the pointer resting on the window edge shows the panel. It takes no clicks, so the page under it still works. */
     private val edgeSensor = View(context).apply {
         isVisible = false
@@ -93,7 +93,7 @@ class TabBarHost(
     private val guide = View(context).apply { isVisible = false }
     private val guideLabel = TextView(context).apply { isVisible = false; textSize = 12f; setPadding(dp(10), dp(5), dp(10), dp(5)); fontFeatureSettings = "tnum" }
     private val grip: View = View(context).apply {
-        isVisible = false; isFocusable = true; contentDescription = "Resize tab panel"
+        isVisible = false; isFocusable = true; contentDescription = context.getString(R.string.resize_tab_panel)
         pointerIcon = PointerIcon.getSystemIcon(context, PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW)
         val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean { setWidth(TabLayoutPolicy.DEFAULT_WIDTH_DP, TabPanelMode.EXPANDED); return true }
@@ -168,9 +168,9 @@ class TabBarHost(
         val showDocked = d.panel && d.panelWidthDp > 0 && !cover
         docked.compact = d.mode == TabPanelMode.COMPACT; docked.atEnd = atEnd; floating.atEnd = atEnd
         // The handle at the foot: collapse a full panel, open a rail; on the floating panel keep it open when there is room, else close it.
-        docked.handleOpens = docked.compact; docked.handleLabel = if (docked.compact) "Expand tab panel" else "Collapse tab panel"
+        docked.handleOpens = docked.compact; docked.handleLabel = if (docked.compact) context.getString(R.string.expand_tab_panel) else context.getString(R.string.collapse_tab_panel)
         val canKeepOpen = d.mode == TabPanelMode.COMPACT && !d.overridden
-        floating.handleOpens = canKeepOpen; floating.handleLabel = if (canKeepOpen) "Keep tab panel open" else "Close tab panel"
+        floating.handleOpens = canKeepOpen; floating.handleLabel = if (canKeepOpen) context.getString(R.string.keep_tab_panel_open) else context.getString(R.string.close_tab_panel)
         if (d.panel) place(atEnd)
         (docked.root.layoutParams as? LinearLayout.LayoutParams)?.let { lp -> val w = dp(d.panelWidthDp); if (lp.width != w) { lp.width = w; docked.root.layoutParams = lp } }
         docked.root.isVisible = showDocked
@@ -183,14 +183,14 @@ class TabBarHost(
             if (lp.gravity != side || lp.marginStart != ms || lp.marginEnd != me) { lp.gravity = side; lp.marginStart = ms; lp.marginEnd = me; grip.layoutParams = lp }
         }
         grip.isVisible = showDocked && !floatOpen
-        val state = if (d.mode == TabPanelMode.COMPACT) "Compact" else "${d.panelWidthDp} dp wide, from ${TabLayoutPolicy.MIN_WIDTH_DP} to ${TabLayoutPolicy.MAX_WIDTH_DP}"
+        val state = if (d.mode == TabPanelMode.COMPACT) context.getString(R.string.panel_compact_state) else context.getString(R.string.panel_width_state, d.panelWidthDp, TabLayoutPolicy.MIN_WIDTH_DP, TabLayoutPolicy.MAX_WIDTH_DP)
         if (state != gripState) { gripState = state; ViewCompat.setStateDescription(grip, state) }
         (edgeSensor.layoutParams as FrameLayout.LayoutParams).let { lp -> if (lp.gravity != side) { lp.gravity = side; edgeSensor.layoutParams = lp } }
         edgeSensor.isVisible = d.panel && d.mode == TabPanelMode.AUTO_HIDE && prefs.tabPanelHoverOpen && !cover
         // A change the browser made by itself is said once, in words, the first time it ever happens.
         if (d.reason != hintedFor) {
             hintedFor = d.reason
-            if (d.reason in SELF_MADE && prefs.firstTabLayoutHint(d.reason)) d.reason.message?.let { signals.toast(it) }
+            if (d.reason in SELF_MADE && prefs.firstTabLayoutHint(d.reason)) d.reason.words(context)?.let { signals.toast(it) }
         }
         return d
     }
@@ -266,7 +266,7 @@ class TabBarHost(
         }
         if (Math.abs(x - dragStartX) <= dp(4)) return
         guide.isVisible = true; guideLabel.isVisible = true
-        guideLabel.text = if (r.mode == TabPanelMode.COMPACT) "Compact" else "${r.widthDp} dp"
+        guideLabel.text = if (r.mode == TabPanelMode.COMPACT) context.getString(R.string.panel_compact_state) else context.getString(R.string.width_dp, r.widthDp)
         val shown = dp(if (r.mode == TabPanelMode.COMPACT) TabLayoutPolicy.RAIL_DP else r.widthDp).toFloat()
         val gx = if (onLeft) shown else frame.width - shown
         guide.translationX = gx - dp(1)
@@ -279,7 +279,7 @@ class TabBarHost(
     private fun setWidth(widthDp: Int, mode: TabPanelMode) {
         prefs.tabPanelWidthDp = TabLayoutPolicy.clampWidth(widthDp, windowDp); prefs.tabPanelMode = mode
         signals.applyLayout()
-        grip.announceForAccessibility(if (decision.mode == TabPanelMode.COMPACT) "Tab panel compact" else "Tab panel ${decision.panelWidthDp} dp wide")
+        grip.announceForAccessibility(if (decision.mode == TabPanelMode.COMPACT) context.getString(R.string.tab_panel_compact) else context.getString(R.string.tab_panel_width, decision.panelWidthDp))
     }
 
     // ---- the floating panel ----
@@ -357,7 +357,7 @@ class TabBarHost(
     fun togglePanel() {
         val d = decision
         when {
-            !prefs.tabLayout.isSide -> signals.toast("Tabs are on top. Ctrl+Shift+, moves them to the side.")
+            !prefs.tabLayout.isSide -> signals.toast(context.getString(R.string.tabs_on_top_hint))
             !d.panel -> explainIfRefused()
             d.canFloat && (d.overridden || d.mode == TabPanelMode.AUTO_HIDE) -> toggleFloating()
             else -> setMode(TabLayoutPolicy.toggled(prefs.tabPanelMode))
@@ -365,21 +365,21 @@ class TabBarHost(
     }
 
     /** A side was asked for and this window cannot have it (phone layout, or under 600 dp): say why, every time it is asked for. */
-    private fun explainIfRefused() { if (prefs.tabLayout.isSide && !decision.panel) decision.reason.message?.let { signals.toast(it) } }
+    private fun explainIfRefused() { if (prefs.tabLayout.isSide && !decision.panel) decision.reason.words(context)?.let { signals.toast(it) } }
 
     /** The tab layout menu: right-click or long-press on the empty strip or the panel's background, or the gear in the panel's footer. */
     fun showLayoutMenu(anchor: View) {
         val side = prefs.tabLayout.isSide
         PopupMenu(context, anchor).apply {
             menu.setGroupDividerEnabled(true)
-            decision.reason.message?.takeIf { decision.overridden }?.let { menu.add(0, 0, 0, it).isEnabled = false } // why the window differs from the choice
-            TabBarPosition.entries.forEachIndexed { i, p -> menu.add(1, 10 + i, 10 + i, p.sentence(rtl)).apply { isCheckable = true; isChecked = prefs.tabLayout == p } }
+            decision.reason.words(context)?.takeIf { decision.overridden }?.let { menu.add(0, 0, 0, it).isEnabled = false } // why the window differs from the choice
+            TabBarPosition.entries.forEachIndexed { i, p -> menu.add(1, 10 + i, 10 + i, p.sentenceWords(context, rtl)).apply { isCheckable = true; isChecked = prefs.tabLayout == p } }
             menu.setGroupCheckable(1, true, true)
-            TabPanelMode.entries.forEachIndexed { i, m -> menu.add(2, 20 + i, 20 + i, m.label).apply { isCheckable = true; isChecked = side && prefs.tabPanelMode == m; isEnabled = side } }
+            TabPanelMode.entries.forEachIndexed { i, m -> menu.add(2, 20 + i, 20 + i, m.words(context)).apply { isCheckable = true; isChecked = side && prefs.tabPanelMode == m; isEnabled = side } }
             menu.setGroupCheckable(2, true, true)
-            menu.add(3, 30, 30, "Open when the pointer rests on it").apply { isCheckable = true; isChecked = prefs.tabPanelHoverOpen; isEnabled = side }
-            menu.add(4, 40, 40, "Reset width").isEnabled = side && prefs.tabPanelWidthDp != TabLayoutPolicy.DEFAULT_WIDTH_DP
-            menu.add(4, 41, 41, "Tab layout settings")
+            menu.add(3, 30, 30, context.getString(R.string.panel_hover)).apply { isCheckable = true; isChecked = prefs.tabPanelHoverOpen; isEnabled = side }
+            menu.add(4, 40, 40, context.getString(R.string.reset_width)).isEnabled = side && prefs.tabPanelWidthDp != TabLayoutPolicy.DEFAULT_WIDTH_DP
+            menu.add(4, 41, 41, context.getString(R.string.tab_layout_settings))
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     in 10..12 -> setPosition(TabBarPosition.entries[item.itemId - 10])

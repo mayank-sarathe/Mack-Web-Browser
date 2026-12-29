@@ -11,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.ScrollView
 import io.github.mackweb.browser.engine.BrowserEngine
-import io.github.mackweb.browser.engine.ClearDataText
 import io.github.mackweb.browser.engine.ClearSelection
 import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.GuideText
@@ -159,7 +158,7 @@ class MainMenu(
     /** "Clear browsing data": the current profile only. */
     fun confirmClearData() {
         val profiles = session.profiles
-        val scope = ClearDataText.scope(profiles.active.name, profiles.isGuest, sharedSiteData = !tabs.supportsProfiles)
+        val scope = context.clearScope(profiles.active.name, profiles.isGuest, sharedSiteData = !tabs.supportsProfiles)
         ClearDataDialog.show(context, theme.kit, scope, clearNote, ::clearData)
     }
 

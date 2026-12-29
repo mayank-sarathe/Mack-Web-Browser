@@ -546,7 +546,7 @@ class PrivateTabLock(
 
     /** "Clear browsing data" (and clearing this profile) takes the saved private tabs with it. */
     fun onDataCleared() { if (on) closeAllPrivate(); sync() }
-    fun clearNote(): String = if (on && privateTabs() > 0) " Your private tabs are closed too." else ""
+    fun clearNote(): String = if (on && privateTabs() > 0) " " + context.getString(R.string.clear_private_closed) else ""
 
     // ---- the private area ----
 

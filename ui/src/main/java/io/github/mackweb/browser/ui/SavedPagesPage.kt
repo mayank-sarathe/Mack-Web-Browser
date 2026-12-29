@@ -90,7 +90,7 @@ class SavedPagesPage(private val env: PanelEnv, private val engine: BrowserEngin
 }
 
 private class SavedPagesPanel(private val env: PanelEnv, private val store: () -> SavedPageStore, private val changed: () -> Unit, private val read: (SavedPage) -> Unit) : SidebarPanel {
-    override val id = "saved"; override val label = context.getString(R.string.page_saved); override val icon = "download"; override val searchHint: String? = context.getString(R.string.search_saved_pages)
+    override val id = "saved"; override val label get() = context.getString(R.string.page_saved); override val icon = "download"; override val searchHint: String? get() = context.getString(R.string.search_saved_pages)
     private val k = PanelKit(env)
     private val kit get() = env.theme.kit
     private val context get() = env.context

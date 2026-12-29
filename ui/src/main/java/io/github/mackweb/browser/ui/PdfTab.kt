@@ -38,7 +38,7 @@ class PdfTab(
         text = context.getString(R.string.download); textSize = 14f; gravity = Gravity.CENTER; minHeight = context.dpPx(48)
         setPadding(context.dpPx(12), 0, context.dpPx(12), 0)
         isClickable = true; isFocusable = true; setOnClickListener { download(this@PdfTab) }
-    }
+    }.localized { text = context.getString(R.string.download) }
     private val bar = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(context.dpPx(12), context.dpPx(4), context.dpPx(8), context.dpPx(4))
         addView(name, LinearLayout.LayoutParams(0, -2, 1f)); addView(position); addView(save)

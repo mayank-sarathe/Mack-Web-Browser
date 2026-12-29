@@ -294,8 +294,18 @@ class TabPanelView(
     // ---- theme, look and mode ----
 
     /** The theme or the MackDex look changed: recolours the fixed parts and makes every row, tile and header rebind on the next [render]. */
+    /** The words set once on views this panel keeps, said again: a language change does not make the panel anew. */
+    private fun reword() {
+        pinnedLabel.text = context.getString(R.string.pinned); tabsLabel.text = context.getString(R.string.tabs_word)
+        emptyNote.text = context.getString(R.string.no_tabs_match); newTabText.text = context.getString(R.string.new_tab)
+        searchBtn.contentDescription = context.getString(R.string.search_tabs); searchBtn.tooltipText = searchBtn.contentDescription
+        searchEdit.hint = context.getString(R.string.search_tabs); searchClear.contentDescription = context.getString(R.string.clear_search)
+        gear.contentDescription = context.getString(R.string.tab_layout); gear.tooltipText = gear.contentDescription
+    }
+
     fun restyle() {
         styleGen++; chromeSig = null
+        reword()
         val k = kit; val s = style
         if (phone) root.background = GradientDrawable().apply { val r = dp(18).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setColor(s.sidePanelBg) }
         else root.setBackgroundColor(s.sidePanelBg)

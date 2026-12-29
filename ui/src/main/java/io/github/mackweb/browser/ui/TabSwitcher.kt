@@ -54,7 +54,7 @@ class TabSwitcher(
     val private = PrivateView()
     val isVisible get() = root.isVisible
 
-    fun restyle() { root.setBackgroundColor(kit.surfaceCanvas); mobile?.restyle(); if (root.isVisible) render() }
+    fun restyle() { root.accessibilityPaneTitle = context.getString(R.string.tabs); root.setBackgroundColor(kit.surfaceCanvas); mobile?.restyle(); if (root.isVisible) render() }
 
     private var shownMobile = false
     /** What the grid was drawn from, so it is redrawn only when something on it really changed. */

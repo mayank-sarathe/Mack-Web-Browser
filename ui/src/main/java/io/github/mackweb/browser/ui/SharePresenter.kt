@@ -30,6 +30,7 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     override fun floatWindow() = float()
     override fun requestProjection(intent: android.content.Intent, result: (Int, android.content.Intent?) -> Unit) = projection(intent, result)
 
+    private var sharedWith: String? = null
     private val bannerText = TextView(context).apply { setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) }
     /** Red on purpose in both themes: it has to read as an alert. */
     val banner = LinearLayout(context).apply {
@@ -41,6 +42,8 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     fun restyle() {
         val k = theme.kit
         banner.setBackgroundColor(k.danger)
+        (banner.getChildAt(1) as Button).text = context.getString(R.string.stop_sharing)
+        sharedWith?.let { bannerText.text = context.getString(R.string.sharing_with, it) }
         val on = Contrast.on(k.danger) // white on the light theme's red, near-black on the paler red of the dark theme
         bannerText.setTextColor(on)
         (banner.getChildAt(1) as Button).apply { setTextColor(k.danger); insetBackground(ColorDrawable(on), dp(6)); setPadding(dp(14), 0, dp(14), 0) }
@@ -63,7 +66,8 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     }
 
     override fun showBanner(origin: String) {
-        bannerText.text = context.getString(R.string.sharing_with, Uri.parse(origin).host ?: origin)
+        sharedWith = Uri.parse(origin).host ?: origin
+        bannerText.text = context.getString(R.string.sharing_with, sharedWith)
         banner.isVisible = true
         onLiveChange()
     }

@@ -228,6 +228,7 @@ class TabBarHost(
     fun restyle() {
         val k = theme.kit
         strip.restyle(); docked.restyle(); floating.restyle()
+        scrim.contentDescription = context.getString(R.string.close_tab_panel); grip.contentDescription = context.getString(R.string.resize_tab_panel)
         guide.setBackgroundColor(k.accent)
         guideLabel.background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(k.surfacePopover); setStroke(1, k.line) }
         guideLabel.setTextColor(k.ink); guideLabel.elevation = dp(6).toFloat()

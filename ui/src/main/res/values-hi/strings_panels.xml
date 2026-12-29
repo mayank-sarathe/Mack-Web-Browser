@@ -155,4 +155,10 @@
     <string name="script_code_hint">JavaScript (ज़्यादा से ज़्यादा 1 MB), या .user.js लिंक</string>
     <string name="add_userscript">यूज़रस्क्रिप्ट जोड़ें</string>
     <string name="close_sidebar">साइडबार बंद करें</string>
+    <string name="dl_error_link_expired_short">लिंक की समय-सीमा खत्म</string>
+    <plurals name="downloads_count">
+        <item quantity="one">%1$d डाउनलोड</item>
+        <item quantity="other">%1$d डाउनलोड</item>
+    </plurals>
+    <string name="todo_list_full">सूची भर गई है (%1$s काम). और जोड़ने के लिए किसी काम को पूरा करें या मिटाएं.</string>
 </resources>

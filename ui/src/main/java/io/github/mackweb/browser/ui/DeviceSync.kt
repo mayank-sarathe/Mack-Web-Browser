@@ -232,8 +232,8 @@ class DeviceSync(
         val act = window(); val account = email()
         if (act == null || account == null) { signals.toast(context.getString(R.string.sign_in_first)); got(Result.failure(IllegalStateException("not signed in"))); return }
         drive.authorize(act, account, true) { token, err ->
-            if (token == null) { signals.toast(err); got(Result.failure(IllegalStateException(err))); return@authorize }
-            tabSyncIo.execute { val r = runCatching { use(token) }; main.post { r.onFailure { signals.toast(drive.explain(it)) }; got(r) } }
+            if (token == null) { signals.toast(context.accountMessage(err)); got(Result.failure(IllegalStateException(err))); return@authorize }
+            tabSyncIo.execute { val r = runCatching { use(token) }; main.post { r.onFailure { signals.toast(context.accountMessage(drive.explain(it))) }; got(r) } }
         }
     }
 

@@ -88,7 +88,7 @@
     <string name="save">Save</string>
     <string name="group_colour">Group colour</string>
     <string name="ungroup_named_title">Ungroup “%1$s”?</string>
-    <string name="ungroup_body">"Its open tabs stay. "</string>
+    <string name="ungroup_body">Its open tabs stay.</string>
     <string name="delete_named_title">Delete “%1$s”?</string>
     <string name="group_empty_body">The group has no tabs.</string>
     <string name="delete">Delete</string>
@@ -194,4 +194,5 @@
     <string name="tab_limit">Tab limit reached (%1$s)</string>
     <string name="no_closed_tabs">No recently closed tabs</string>
     <string name="tab_limit_group">Tab limit reached (%1$s). The other pages stay saved in %2$s.</string>
+    <string name="popup_refused">Tab limit reached (%1$s). The page\'s new window was not opened.</string>
 </resources>

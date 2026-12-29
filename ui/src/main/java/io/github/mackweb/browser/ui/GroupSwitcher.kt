@@ -193,7 +193,7 @@ class GroupSwitcher(private val context: Context, private val theme: ChromeTheme
     private fun ungroup(g: TabGroups.Group) {
         val kept = g.saved.size
         if (kept == 0) actions.deleteGroup(g.id, false)
-        else StyledDialog.show(context, kit, context.getString(R.string.ungroup_named_title, g.name), context.getString(R.string.ungroup_body) + forgotten(kept), positive = context.getString(R.string.ungroup), danger = true) { actions.deleteGroup(g.id, false) }
+        else StyledDialog.show(context, kit, context.getString(R.string.ungroup_named_title, g.name), context.getString(R.string.ungroup_body) + " " + forgotten(kept), positive = context.getString(R.string.ungroup), danger = true) { actions.deleteGroup(g.id, false) }
     }
 
     /** Asks whether the group's tabs close with it or stay open. */

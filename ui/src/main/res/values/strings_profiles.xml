@@ -54,4 +54,5 @@
     <string name="clear_profile_message">Bookmarks, history, saved pages, cookies and site data of this profile are deleted. The profile and its Google account stay.</string>
     <string name="data_cleared_for">Data cleared for %1$s</string>
     <string name="signed_out_local">Signed out. This profile is local again</string>
+    <string name="profiles_blocked">This Android WebView cannot keep profiles apart, so extra profiles are off. Update Android System WebView to use them.</string>
 </resources>

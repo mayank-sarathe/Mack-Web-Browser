@@ -155,4 +155,10 @@
     <string name="script_code_hint">JavaScript (max 1 MB), or a .user.js link</string>
     <string name="add_userscript">Add userscript</string>
     <string name="close_sidebar">Close sidebar</string>
+    <string name="dl_error_link_expired_short">Link expired</string>
+    <plurals name="downloads_count">
+        <item quantity="one">%1$d download</item>
+        <item quantity="other">%1$d downloads</item>
+    </plurals>
+    <string name="todo_list_full">The list is full (%1$s tasks). Complete or delete one to add more.</string>
 </resources>

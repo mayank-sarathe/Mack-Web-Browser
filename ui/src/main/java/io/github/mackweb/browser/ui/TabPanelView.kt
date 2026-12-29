@@ -607,11 +607,17 @@ class TabPanelView(
                 info.isSelected = selected()
             }
         })
-        ViewCompat.addAccessibilityAction(v, context.getString(R.string.close_tab)) { _, _ -> tab()?.let { closeTab(it) }; true }
-        ViewCompat.addAccessibilityAction(v, context.getString(R.string.pin_or_unpin)) { _, _ -> tab()?.let { actions.togglePin(it) }; true }
-        ViewCompat.addAccessibilityAction(v, context.getString(R.string.mute_or_unmute)) { _, _ -> tab()?.let { actions.toggleMute(it) }; true }
-        ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_up)) { _, _ -> tab()?.let { actions.move(it, -1) }; true }
-        ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_down)) { _, _ -> tab()?.let { actions.move(it, 1) }; true }
+    }
+
+    /** The TalkBack actions of a row or tile, named again whenever it is drawn again: the row is kept, and the language may have changed. */
+    private fun sayActions(v: View, tabId: Int, ids: MutableList<Int>) {
+        fun tab() = model.byId(tabId)
+        ids.forEach { ViewCompat.removeAccessibilityAction(v, it) }; ids.clear()
+        ids += ViewCompat.addAccessibilityAction(v, context.getString(R.string.close_tab)) { _, _ -> tab()?.let { closeTab(it) }; true }
+        ids += ViewCompat.addAccessibilityAction(v, context.getString(R.string.pin_or_unpin)) { _, _ -> tab()?.let { actions.togglePin(it) }; true }
+        ids += ViewCompat.addAccessibilityAction(v, context.getString(R.string.mute_or_unmute)) { _, _ -> tab()?.let { actions.toggleMute(it) }; true }
+        ids += ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_up)) { _, _ -> tab()?.let { actions.move(it, -1) }; true }
+        ids += ViewCompat.addAccessibilityAction(v, context.getString(R.string.move_tab_down)) { _, _ -> tab()?.let { actions.move(it, 1) }; true }
     }
 
     /** One tab in the list. Full: icon, title, sound / sleeping / private marks, close. Rail: the icon alone, with the title as its tooltip. */
@@ -619,6 +625,7 @@ class TabPanelView(
         private var sig: Any? = null
         private var index = 0
         private var selected = false
+        private val actionIds = mutableListOf<Int>()
         private var hovered = false
         private var closable = false
         private val barPaint = Paint()
@@ -675,6 +682,8 @@ class TabPanelView(
                 g?.name, g?.let { model.groups.color(it) }, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(chips.shownUrl(tab)), only == null)
             if (now == sig) return
             sig = now; selected = sel; closable = !model.isPinned(tab)
+            sayActions(view, tabId, actionIds)
+            moon.contentDescription = context.getString(R.string.sleeping); glasses.contentDescription = context.getString(R.string.private_tab); close.contentDescription = context.getString(R.string.close_tab)
             val k = kit; val s = style
             (view.layoutParams as? LayoutParams ?: LayoutParams(LayoutParams.MATCH_PARENT, 0)).let { lp -> lp.height = dp(if (touch) 48 else 40) + (if (phone) dp(8) else 0); lp.bottomMargin = dp(s.sideGapDp); view.layoutParams = lp }
             view.gravity = if (compact) Gravity.CENTER else Gravity.CENTER_VERTICAL
@@ -713,6 +722,7 @@ class TabPanelView(
         private var sig: Any? = null
         private var index = 0
         private var selected = false
+        private val actionIds = mutableListOf<Int>()
         private val box = IconBox(20)
         val view = FrameLayout(context).apply { addView(box.view, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)) }
 
@@ -725,6 +735,7 @@ class TabPanelView(
             val now = listOf(chips.tabTitle(tab), System.identityHashCode(tab.favicon), tab.url == UrlPolicy.BLANK, sel, tab.isAudible, tab.isMuted, tab.isSleeping, tab.isPrivate, loading, compact, touch, styleGen, total, ShieldsRequestFilter.hostOf(chips.shownUrl(tab)))
             if (now == sig) return
             sig = now; selected = sel
+            sayActions(view, tabId, actionIds)
             view.background = style.sideTile(view, sel); view.isSelected = sel
             box.bind(tab, loading, soundMark = true)
             view.contentDescription = describe(tab, sel, true, null)

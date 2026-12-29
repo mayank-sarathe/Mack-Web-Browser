@@ -228,7 +228,7 @@ class ProfileSession(
     fun signIn(target: String?) {
         val a = auth
         if (a == null || !a.available) { toast(context.getString(R.string.sign_in_unavailable)); return }
-        if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
+        if (target == null) ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(context.said(it)); return }
         a.signIn(target) { r ->
             when (r) {
                 is SignInOutcome.Success -> {
@@ -280,7 +280,7 @@ class ProfileSession(
 
     /** The Chrome-style "Add profile" sheet: a name, a colour, and either Google or no account. */
     fun showAddProfile() {
-        ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(it); return }
+        ProfilePolicy.createBlockedReason(engine.supportsProfiles)?.let { toast(context.said(it)); return }
         val kit = theme.kit
         var color = ProfileRepository.COLORS[profiles.all().size % ProfileRepository.COLORS.size]
         val (nameField, name) = kit.field(context.getString(R.string.name), "", "Profile ${profiles.all().size + 1}")

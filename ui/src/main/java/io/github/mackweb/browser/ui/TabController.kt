@@ -164,7 +164,7 @@ class TabController(
         if (private && !profiles.isGuest && !engine.supportsProfiles) { signals.toast(signals.words(R.string.private_needs_webview)); return null }
         // The user asks for another private tab while they are locked: the passcode first, then this same call again. Popups and replacements of a locked tab stay locked with the rest.
         if (private && !profiles.isGuest && !popup && !replacing && privateGate?.invoke { openTab(url, select, private, insertAt, place = place) } == true) return null
-        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast(if (popup) io.github.mackweb.browser.engine.TabLimit.POPUP_REFUSED else signals.words(R.string.tab_limit, PrefKeys.MAX_TABS)); return null }
+        if (!replacing && !io.github.mackweb.browser.engine.TabLimit.allows(url, model.size)) { capToastAt = android.os.SystemClock.uptimeMillis(); signals.toast(if (popup) io.github.mackweb.browser.engine.TabLimit.POPUP_REFUSED.let(signals::said) else signals.words(R.string.tab_limit, PrefKeys.MAX_TABS)); return null }
         val page = InternalPage.parse(url)
         val tab = if (page != null && internal != null) internal!!(page, InternalPage.section(url))
         else engine.createTab(TabRequest(profile = if (private || profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)

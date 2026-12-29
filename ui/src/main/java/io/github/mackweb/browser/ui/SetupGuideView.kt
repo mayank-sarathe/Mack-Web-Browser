@@ -511,8 +511,8 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
         refreshers += {
             val v = host.read(b.setting)
             cells.forEach { (r, row, value) ->
-                val cell = r.cells[v] ?: t(GuideText.SHIELDS_OFF)
-                value.text = t(cell); value.setTextColor(if (cell == t(GuideText.CELL_BLOCKED)) okText else kit.mute)
+                val cell = r.cells[v] ?: GuideText.SHIELDS_OFF // the engine's English: compared as it is, translated as it is shown
+                value.text = t(cell); value.setTextColor(if (cell == GuideText.CELL_BLOCKED) okText else kit.mute)
                 row.contentDescription = "${t(r.label)}: ${t(cell)}"
             }
         }

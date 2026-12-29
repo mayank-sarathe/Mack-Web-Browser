@@ -541,7 +541,7 @@ class DownloadController(
                     ui.post { current().let { c -> c.update(id) { it.copy(url = newUrl, state = DownloadState.PAUSED.name, error = null, etag = it.etag ?: info.validator) }; c.run(id); c.signals.renderPanel() } }
                     null
                 }
-            } catch (e: Exception) { DownloadFlyoutText.friendlyError(e.message) ?: context.getString(R.string.link_unreachable) }
+            } catch (e: Exception) { context.downloadError(e.message) ?: context.getString(R.string.link_unreachable) }
             ui.post { done(msg) }
         }
     }

@@ -194,4 +194,5 @@
     <string name="tab_limit">टैब की सीमा पूरी हो गई (%1$s)</string>
     <string name="no_closed_tabs">हाल में बंद किया कोई टैब नहीं</string>
     <string name="tab_limit_group">टैब की सीमा पूरी हो गई (%1$s). बाकी पेज %2$s में सेव रहेंगे.</string>
+    <string name="popup_refused">टैब की सीमा (%1$s) पूरी हो गई. पेज की नई विंडो नहीं खोली गई.</string>
 </resources>

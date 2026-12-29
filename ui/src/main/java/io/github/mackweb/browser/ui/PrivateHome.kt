@@ -5,9 +5,11 @@ package io.github.mackweb.browser.ui
  * shortcuts and nothing of the profile. Its one script hands what is typed in the box to the browser, which reads it as the address bar does.
  */
 object PrivateHome {
-    fun html(ui: PrivateUi): String {
+    /** [words] is [StartWords.block] and [wordsScript] is mack-words.js, which puts them into the page as text. */
+    fun html(ui: PrivateUi, words: String = "{}", wordsScript: String = ""): String {
         fun hex(c: Int) = String.format("#%06x", c and 0xFFFFFF)
         return page(hex(ui.surface), hex(ui.onSurface), hex(ui.onSurfaceMute), hex(ui.surfaceAccent))
+            .replace("<!--words-->", "<script type=\"application/json\" id=\"mw\">$words</script>\n<script>$wordsScript</script>")
     }
 
     private fun page(bg: String, ink: String, mute: String, accent: String) = """<!doctype html>
@@ -51,7 +53,9 @@ object PrivateHome {
   </div>
   <footer>Closing the last private tab clears its cookies and site data.</footer>
 </main>
+<!--words-->
 <script>
+  if (window._apply) { window._apply(document.body); document.title = window._t(document.title); }
   document.getElementById('sf').addEventListener('submit', function (e) {
     e.preventDefault();
     var q = document.getElementById('q').value.trim(), b = window.${PrefKeys.HOME_BRIDGE};

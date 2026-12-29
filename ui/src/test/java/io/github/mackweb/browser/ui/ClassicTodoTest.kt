@@ -51,7 +51,7 @@ class ClassicTodoTest {
         assertTrue(b.json("a", true).getBoolean("full"))
         val over = b.handle("a", true, "todo:add:one more")
         assertFalse(over.changed); assertEquals("The list is full (100 tasks). Complete or delete one to add more.", over.toast); assertEquals(TodoList.MAX_ITEMS, texts(b).size)
-        assertTrue("the page says the same thing while the list is full", home.contains("'The list is full ('+(t.max||items.length)+' tasks). Complete or delete one to add more.'"))
+        assertTrue("the page says the same thing while the list is full", home.contains("_f('The list is full (%1\$s tasks). Complete or delete one to add more.',t.max||items.length)"))
     }
     @Test fun deleteAndClearCompletedOfferUndoUntilItIsUsedOrForgotten() {
         val b = bridge(); listOf("one", "two", "three").forEachIndexed { i, t -> b.handle("a", true, "todo:add:$t", i + 1L) }
@@ -104,22 +104,22 @@ class ClassicTodoTest {
     }
     @Test fun theWidgetIsOnTheShelfInCustomizeAndInEverything() {
         assertTrue("todo" in StartLayout.WIDGETS); assertTrue("todo" in StartLayout.preset("everything")!!.on)
-        assertTrue(home.contains("todo:{name:'To-Do',desc:'Your next task',icon:'todo'}"))
+        assertTrue(home.contains("todo:{name:_t('To-Do'),desc:_t('Your next task'),icon:'todo'}"))
         // no list (Guest, private): the widget is not shown and its switch is disabled and says why
         assertTrue(home.contains("(w.id!=='todo'||tdOk(n))") && home.contains("function tdOk(n){ return td(n).available===true }"))
-        assertTrue(home.contains("na?'Not kept in Guest or private tabs':d.desc") && home.contains("s.disabled=na;"))
+        assertTrue(home.contains("na?_t('Not kept in Guest or private tabs'):d.desc") && home.contains("s.disabled=na;"))
         // it counts towards "Getting busy" like any other widget
         assertTrue(home.contains("\$('busy').hidden=cnt<=busyAt()"))
         // typing in the quick-add field is never interrupted: the widget is built once and then only filled in
         assertTrue(home.contains("else if(k==='todo') w=todoBuild();") && home.contains("todo:0};") && home.contains("function todoFill(n)"))
-        assertTrue("a phone slot has no room for a field: the plate opens the list", home.contains("if(small()){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish','Open list')) }")
+        assertTrue("a phone slot has no room for a field: the plate opens the list", home.contains("if(small()){ o.appendChild(el('span','grow')); o.appendChild(el('span','linkish',_t('Open list'))) }")
             && home.contains("function small(){ return FORM==='phone'||R.hasAttribute('data-sh') }"))   // a phone upright, and a phone on its side
     }
     @Test fun thePanelUsesTheSharedShellAndEveryControlHasAName() {
         assertTrue(home.contains("<aside id=\"todo\" class=\"panel ls\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"h-todo\" aria-hidden=\"true\">"))
         assertTrue(home.contains("var PANELS={cust:'drawer',today:'today',proj:'pside',todo:'todo',apps:'apps',fav:'favadd'}"))
         assertTrue(home.contains("aria-label=\"Close To-Do\" data-close"))
-        for (name in listOf("'Mark done: '", "'Mark not done: '", "'Edit: '+x.text", "'Delete: '+x.text", "'Move up: '+x.text", "'Move down: '+x.text", "'Save the task'", "'Cancel the edit'", "aria-label=\"Add a task\"", "'Edit the task'"))
+        for (name in listOf("'Mark done: %1\$s'", "'Mark not done: %1\$s'", "_f('Edit: %1\$s',x.text)", "_f('Delete: %1\$s',x.text)", "_f('Move up: %1\$s',x.text)", "_f('Move down: %1\$s',x.text)", "_t('Save the task')", "_t('Cancel the edit')", "aria-label=\"Add a task\"", "_t('Edit the task')"))
             assertTrue(name, home.contains(name))
         // Enter adds and saves; Escape leaves an edit first and the panel second
         assertTrue(home.contains("if(e.key==='Enter'){ e.preventDefault(); tdSave() } else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); tdCancel() }"))

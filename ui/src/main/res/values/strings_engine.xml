@@ -91,4 +91,9 @@
     <string name="share_start_failed">Could not start screen capture</string>
     <string name="private_area_title">Private tabs</string>
     <string name="private_area_note">Set up and manage them inside Private tabs</string>
+    <string name="turbo_pill_single">%1$s · single stream</string>
+    <string name="turbo_pill_connections">%1$s · %2$s connections</string>
+    <string name="turbo_speedup">Up to %1$s× faster on capped mirrors</string>
+    <string name="turbo_measured_single">Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with 1 connection.</string>
+    <string name="turbo_measured_many">Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with %2$s connections, and %3$s with 1.</string>
 </resources>

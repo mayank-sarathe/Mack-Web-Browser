@@ -41,7 +41,8 @@ class MediaPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, this.getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        nm.createNotificationChannel( // every time: an existing channel takes the new name, so it follows the language
+            NotificationChannel(CHANNEL, this.getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         session = MediaSession(this, "mack-playback").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() { MediaHub.source?.play() }

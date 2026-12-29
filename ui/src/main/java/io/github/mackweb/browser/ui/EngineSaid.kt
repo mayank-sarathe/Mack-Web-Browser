@@ -7,6 +7,7 @@ import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.GpcInfo
 import io.github.mackweb.browser.engine.HttpAuthPolicy
 import io.github.mackweb.browser.engine.PrivateLock
+import io.github.mackweb.browser.engine.ProfilePolicy
 import io.github.mackweb.browser.engine.ProfileLinkOffer
 import io.github.mackweb.browser.engine.ProxySettings
 import io.github.mackweb.browser.engine.UploadFlow
@@ -28,6 +29,8 @@ private const val MEMORY_NOTE = " Memory closes are not crashes."
 private val SAID_ENTRIES = Regex("(\\d+) entries, newest first\\.")
 
 private val SAID_PATTERNS = listOf(
+    Regex("The list is full \\((\\d+) tasks\\)\\. Complete or delete one to add more\\.") to R.string.todo_list_full,
+    Regex("Tab limit reached \\((\\d+)\\)\\. The page's new window was not opened\\.") to R.string.popup_refused,
     Regex("It calls this area (.*)\\.") to R.string.auth_area,
     Regex("The address is for another kind of proxy\\. Leave out (.*)://") to R.string.proxy_other_kind,
     Regex("\"(.*)\" is not a host\\. Use names such as router\\.lan or \\*\\.example\\.com\\.") to R.string.proxy_not_host,
@@ -35,6 +38,7 @@ private val SAID_PATTERNS = listOf(
 )
 
 private val SAID = mapOf(
+    ProfilePolicy.createBlockedReason(false)!! to R.string.profiles_blocked,
     "1 entry." to R.string.crashes_one,
     DefaultBrowserPrompt.MENU_ITEM to R.string.set_default_browser,
     DefaultBrowserPrompt.TITLE to R.string.default_prompt_title,

@@ -791,7 +791,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         toolbar.restyle(); navBar.restyle(); c.findBar.restyle(); c.reader.restyle(); c.translate.restyle(); c.sharePresenter.restyle(); c.sidebar.restyle(); c.internal.restyle(); c.switcher.restyle(); c.split.restyle(); overlays.restyle(); c.tabBar.restyle()
         model.tabs.forEach { it.setDarkTheme(theme.dark) }
         // The start page picks Light or Dark when it loads, so a light/dark switch redraws the ones that are open (a palette change does not: its drawer stays open).
-        if (lastDark != null && lastDark != theme.dark) model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html(it.isPrivate && !c.profiles.isGuest)) }
+        if (lastDark != null && lastDark != theme.dark) reloadStartTabs()
         lastDark = theme.dark
         applyStyleViews()
         refreshStrip(); refreshToolbar(true)
@@ -799,6 +799,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     private var lastDark: Boolean? = null
+    /** The open Start Pages are written again, for a new theme or language; a sleeping one is written when it wakes. */
+    private fun reloadStartTabs() = model.tabs.filter { it.url == UrlPolicy.BLANK && !it.isSleeping }.forEach { it.loadHomePage(c.home.html(it.isPrivate && !c.profiles.isGuest)) }
     private var lastTabs: io.github.mackweb.browser.engine.TabLayoutPolicy.Decision? = null
     private var appliedSplit = false
 
@@ -859,7 +861,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.omnibox.dismissSuggestions()
         if (change.language) (redrawRoots() + pipButton).forEach(::relocalize) // words set once on views that are kept
         restyleAll(arrange = false)
-        if (change.language) { refreshProfileButton(); toolbar.setDownloads(c.downloadBadge.last, false) }
+        if (change.language) { refreshProfileButton(); toolbar.setDownloads(c.downloadBadge.last, false); reloadStartTabs() }
         model.tabs.forEach { it.setZoomPercent(c.defaults.zoom) } // a page's text size includes the system's font size
         return typed
     }

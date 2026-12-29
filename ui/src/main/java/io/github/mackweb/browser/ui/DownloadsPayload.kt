@@ -75,6 +75,15 @@ object DownloadsPayload {
         object PauseAll : Msg
     }
 
+    /** How a row's words are said. The default is the English the rules are written in; the app passes its own language ([DownloadsBridge.wording]). */
+    interface Wording {
+        fun note(english: String): String = english
+        fun left(seconds: Long): String = DownloadFlyoutText.timeLeft(seconds)
+        fun size(bytes: Long): String = AskWhere.sizeLabel(bytes)
+
+        companion object { val ENGLISH = object : Wording {} }
+    }
+
     private val ACT = Regex("^dl:(pause|resume|cancel|retry|open):([0-9]{1,19})$")
     private val FLAG = Regex("^dl:(wifi|ask|watch):(on|off)$")
     private val MAX = Regex("^dl:max:([1-4])$")
@@ -129,7 +138,7 @@ object DownloadsPayload {
     private fun cans(i: Item) = JSONArray().also { a -> can(i).forEach { a.put(it.name.lowercase()) } }
     private fun name(i: Item) = i.name.take(200)
 
-    private fun active(i: Item): JSONObject {
+    private fun active(i: Item, say: Wording): JSONObject {
         val pct = DownloadStages.percentDone(i.done, i.total)
         val moving = i.stage == DownloadStage.DOWNLOADING
         return JSONObject().put("id", i.id.toString()).put("name", name(i)).put("stage", stageName(i))
@@ -137,23 +146,23 @@ object DownloadsPayload {
             .put("fill", if (pct == null) JSONObject.NULL else (i.done.coerceIn(0L, i.total) * 1000 / i.total) / 10.0)
             .put("done", ByteFormat.size(i.done.coerceAtLeast(0L))).put("total", if (i.total > 0) ByteFormat.size(i.total) else JSONObject.NULL)
             .put("speed", if (moving) DownloadFlyoutText.speed(i.bytesPerSecond) else "")
-            .put("left", if (moving && i.total > i.done && i.bytesPerSecond >= 1.0) DownloadFlyoutText.timeLeft(((i.total - i.done) / i.bytesPerSecond).toLong().coerceAtLeast(1)) else "")
+            .put("left", if (moving && i.total > i.done && i.bytesPerSecond >= 1.0) say.left(((i.total - i.done) / i.bytesPerSecond).toLong().coerceAtLeast(1)) else "")
             .put("conns", if (moving) i.threads.coerceIn(0, 32) else 0)
-            .put("note", note(i)).put("can", cans(i))
+            .put("note", say.note(note(i))).put("can", cans(i))
     }
-    private fun recent(i: Item, now: Long): JSONObject = JSONObject().put("id", i.id.toString()).put("name", name(i)).put("stage", stageName(i))
-        .put("size", if (i.stage == DownloadStage.COMPLETED) AskWhere.sizeLabel(maxOf(i.done, i.total)) else "")
+    private fun recent(i: Item, now: Long, say: Wording): JSONObject = JSONObject().put("id", i.id.toString()).put("name", name(i)).put("stage", stageName(i))
+        .put("size", if (i.stage == DownloadStage.COMPLETED) say.size(maxOf(i.done, i.total)) else "")
         .put("at", (i.id / 1000).takeIf { it in 1_500_000_000_000L..(now + 60_000L) } ?: 0L)   // ids are made from the start time
-        .put("note", note(i)).put("expired", i.stage == DownloadStage.FAILED && i.linkExpired).put("can", cans(i))
+        .put("note", say.note(note(i))).put("expired", i.stage == DownloadStage.FAILED && i.linkExpired).put("can", cans(i))
 
     /** The `downloads` object for one tab. [visible] must already be [visibleTo] that tab. Newest first. */
-    fun json(visible: List<Item>, wifiOnly: Boolean, ask: Boolean, max: Int, now: Long): JSONObject {
+    fun json(visible: List<Item>, wifiOnly: Boolean, ask: Boolean, max: Int, now: Long, say: Wording = Wording.ENGLISH): JSONObject {
         val sorted = visible.sortedByDescending { it.id }
         val act = sorted.filter(::isActive)
         val rec = sorted.filter { it.stage == DownloadStage.COMPLETED || it.stage == DownloadStage.FAILED }
         return JSONObject()
-            .put("active", JSONArray().also { a -> act.take(MAX_ACTIVE).forEach { a.put(active(it)) } })
-            .put("recent", JSONArray().also { a -> rec.take(MAX_RECENT).forEach { a.put(recent(it, now)) } })
+            .put("active", JSONArray().also { a -> act.take(MAX_ACTIVE).forEach { a.put(active(it, say)) } })
+            .put("recent", JSONArray().also { a -> rec.take(MAX_RECENT).forEach { a.put(recent(it, now, say)) } })
             .put("running", act.count { it.stage == DownloadStage.PROBING || it.stage == DownloadStage.DOWNLOADING || it.stage == DownloadStage.SAVING })
             .put("paused", act.count { it.stage == DownloadStage.PAUSED })
             .put("more", (act.size - MAX_ACTIVE).coerceAtLeast(0))

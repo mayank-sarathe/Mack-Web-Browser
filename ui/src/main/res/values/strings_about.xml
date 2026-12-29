@@ -73,7 +73,7 @@
     <string name="blocked_today_word">Blocked today</string>
     <string name="requests_count">%1$d requests</string>
     <string name="webview_limits">Known WebView limits</string>
-    <string name="webview_limits_note">Pages run in Android System WebView, so the browser has no extensions and no sync. WebView adds an X-Requested-With header with this app\'s id to requests; versions that offer a switch have it turned off automatically, others (WebView 159 included) cannot remove it. Passkeys, Credential Manager and Chrome sync are not available.</string>
+    <string name="webview_limits_note">Pages run in Android System WebView, so the browser has no extensions and cannot use Chrome sync. Mack has its own sync, only when you sign in with Google: bookmarks through your Google Drive and, if you set it up, open tabs (and history, if you switch it on) between your devices, encrypted with your passphrase. WebView adds an X-Requested-With header with this app\'s id to requests; versions that offer a switch have it turned off automatically, others (WebView 159 included) cannot remove it. Passkeys, Credential Manager and Chrome sync are not available.</string>
     <string name="kind_bug">Bug</string>
     <string name="kind_idea">Idea</string>
     <string name="kind_question">Question</string>

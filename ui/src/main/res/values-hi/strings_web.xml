@@ -1,0 +1,517 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_lang">hi</string>
+    <string name="web_open_n_in_mack_screen_sharing" formatted="false">Mack में %1$s खोलें: बिना ऐप के स्क्रीन शेयरिंग</string>
+    <string name="web_dusk_ridge">डस्क रिज</string>
+    <string name="web_ribbon">रिबन</string>
+    <string name="web_aurora">ऑरोरा</string>
+    <string name="web_paper_dawn">पेपर डॉन</string>
+    <string name="web_tide">टाइड</string>
+    <string name="web_clean">सादा</string>
+    <string name="web_gradient">ग्रेडिएंट</string>
+    <string name="web_your_picture">आपकी तस्वीर</string>
+    <string name="web_shields">Shields</string>
+    <string name="web_blocked_today">आज ब्लॉक हुए</string>
+    <string name="web_turbo_downloads">टर्बो डाउनलोड</string>
+    <string name="web_connections_per_file">हर फ़ाइल के कनेक्शन</string>
+    <string name="web_to_do">To-Do</string>
+    <string name="web_your_next_task">आपका अगला काम</string>
+    <string name="web_screen_sharing">स्क्रीन शेयरिंग</string>
+    <string name="web_no_app_needed">ऐप की ज़रूरत नहीं</string>
+    <string name="web_today_all_time_and_the_last">आज, अब तक और पिछले दिन</string>
+    <string name="web_connections_and_what_is_downloading">कनेक्शन और चल रहे डाउनलोड</string>
+    <string name="web_how_it_works_in_three_steps">तीन कदम में समझें</string>
+    <string name="web_logo">लोगो</string>
+    <string name="web_opens_mack_today">\'आज का Mack\' खुलता है</string>
+    <string name="web_clock">घड़ी</string>
+    <string name="web_the_time_in_the_clock_style">समय, ऊपर चुनी घड़ी की शैली में</string>
+    <string name="web_date">तारीख</string>
+    <string name="web_with_the_clock">घड़ी के साथ</string>
+    <string name="web_search_box">खोज बॉक्स</string>
+    <string name="web_in_the_page_as_well_as">पेज में भी, पता बार के अलावा</string>
+    <string name="web_shortcut_row">शॉर्टकट पंक्ति</string>
+    <string name="web_favorites_and_meetings_always_one_row">पसंदीदा और मीटिंग, हमेशा एक पंक्ति</string>
+    <string name="web_status_line">स्थिति पंक्ति</string>
+    <string name="web_shields_turbo_and_screen_sharing">Shields, टर्बो और स्क्रीन शेयरिंग</string>
+    <string name="web_cards">कार्ड</string>
+    <string name="web_the_widgets_that_are_on_below">चालू विजेट, नीचे</string>
+    <string name="web_to_do_button">To-Do बटन</string>
+    <string name="web_your_task_list">आपके कामों की सूची</string>
+    <string name="web_apps_button">ऐप्स बटन</string>
+    <string name="web_google_apps">Google ऐप्स</string>
+    <string name="web_dynamic_mack_link">Dynamic Mack लिंक</string>
+    <string name="web_the_developers_own_projects">डेवलपर के अपने प्रोजेक्ट</string>
+    <string name="web_join">जुड़ें</string>
+    <string name="web_open">खोलें</string>
+    <string name="web_search">खोजें</string>
+    <string name="web_join_meeting">मीटिंग में जुड़ें</string>
+    <string name="web_open_link">लिंक खोलें</string>
+    <string name="web_search_or_paste_a_link">खोजें या लिंक चिपकाएं</string>
+    <string name="web_search_or_paste_a_meeting_link">खोजें या मीटिंग लिंक चिपकाएं</string>
+    <string name="web_the_desktop_shell_is_installed_and">डेस्कटॉप शेल इंस्टॉल है और भरोसेमंद है</string>
+    <string name="web_installed_but_not_the_build_mack">इंस्टॉल है, पर वह build नहीं जिस पर Mack भरोसा करता है</string>
+    <string name="web_optional_desktop_shell_mack_works_without">वैकल्पिक डेस्कटॉप शेल. Mack इसके बिना भी चलता है</string>
+    <string name="web_n_blocked_all_time" formatted="false">अब तक %1$s ब्लॉक</string>
+    <string name="web_shields_off_for_now">Shields · अभी बंद</string>
+    <string name="web_hide_numbers">आंकड़े छिपाएं</string>
+    <string name="web_show_numbers">आंकड़े दिखाएं</string>
+    <string name="web_bars_blocked_per_day_last_n" formatted="false">स्तंभ: हर दिन ब्लॉक हुए, पिछले %1$s दिन. बचा डेटा और समय अब तक के अनुमान हैं.</string>
+    <string name="web_data_and_time_saved_are_all">बचा डेटा और समय अब तक के अनुमान हैं.</string>
+    <string name="web_ads_and_trackers_blocked_per_day" formatted="false">हर दिन ब्लॉक हुए विज्ञापन और ट्रैकर, पुराने पहले: %1$s</string>
+    <string name="web_ads_and_trackers_blocked_on_each" formatted="false">पिछले %1$s दिनों में हर दिन ब्लॉक हुए विज्ञापन और ट्रैकर (आंकड़े छिपे हैं)</string>
+    <string name="web_all_projects">सभी प्रोजेक्ट</string>
+    <string name="web_other_projects">दूसरे प्रोजेक्ट</string>
+    <string name="web_learn_more">और जानें</string>
+    <string name="web_learn_more_about_n" formatted="false">%1$s के बारे में और जानें</string>
+    <string name="web_auto">ऑटो</string>
+    <string name="web_connections_per_download_n" formatted="false">हर डाउनलोड के कनेक्शन: %1$s</string>
+    <string name="web_single_stream_no_speedup_claimed">एक ही धारा, तेज़ होने का कोई दावा नहीं</string>
+    <string name="web_n_of_n" formatted="false">%2$s में से %1$s</string>
+    <string name="web_n_so_far" formatted="false">अब तक %1$s</string>
+    <string name="web_checking_the_file">फ़ाइल जांची जा रही है</string>
+    <string name="web_waiting_for_its_turn">अपनी बारी का इंतज़ार</string>
+    <string name="web_saving_to_your_folder">आपके फ़ोल्डर में सेव हो रही है</string>
+    <string name="web_waiting">इंतज़ार</string>
+    <string name="web_paused">रुका हुआ</string>
+    <string name="web_n_downloading_pause_or_cancel_in" formatted="false">%1$s डाउनलोड हो रहे हैं. सूची में रोकें या रद्द करें</string>
+    <string name="web_n_waiting_or_paused_open_the" formatted="false">%1$s इंतज़ार में या रुके हुए. सूची खोलें</string>
+    <string name="web_open_the_downloads_list">डाउनलोड सूची खोलें</string>
+    <string name="web_add_a_favorite">पसंदीदा जोड़ें</string>
+    <string name="web_add">जोड़ें</string>
+    <string name="web_no_favorites_yet">अभी कोई पसंदीदा नहीं</string>
+    <string name="web_add_one_here_or_star_any">यहां जोड़ें, या किसी पेज पर तारा लगाएं.</string>
+    <string name="web_shields_off">Shields बंद</string>
+    <string name="web_shields_are_off_for_now">Shields अभी बंद हैं</string>
+    <string name="web_blocked">ब्लॉक</string>
+    <string name="web_today">आज</string>
+    <string name="web_shields_n_blocked_today" formatted="false">Shields: आज %1$s ब्लॉक</string>
+    <string name="web_hidden_number">छिपी संख्या</string>
+    <string name="web_turbo">टर्बो</string>
+    <string name="web_turbo_downloads_n" formatted="false">टर्बो डाउनलोड: %1$s</string>
+    <string name="web_no_app_needed_2">ऐप की ज़रूरत नहीं</string>
+    <string name="web_screen_sharing_no_app_needed">स्क्रीन शेयरिंग, ऐप की ज़रूरत नहीं</string>
+    <string name="web_digital">डिजिटल</string>
+    <string name="web_bold">मोटी</string>
+    <string name="web_analog">सुई वाली</string>
+    <string name="web_numbers">आंकड़े</string>
+    <string name="web_analog_with_numbers">अंकों वाली सुई घड़ी</string>
+    <string name="web_shields_n_blocked_today_open_mack" formatted="false">Shields: आज %1$s ब्लॉक. \'आज का Mack\' खोलें</string>
+    <string name="web_n_downloading" formatted="false">%1$s डाउनलोड हो रहे हैं</string>
+    <string name="web_open_mack_today">\'आज का Mack\' खोलें</string>
+    <string name="web_how_it_works">यह कैसे काम करता है</string>
+    <string name="web_screen_sharing_no_app_needed_how">स्क्रीन शेयरिंग, ऐप की ज़रूरत नहीं. यह कैसे काम करता है</string>
+    <string name="web_more_from_dynamic_mack">Dynamic Mack की और चीज़ें</string>
+    <string name="web_n_downloading_now" formatted="false">अभी %1$s डाउनलोड हो रहे हैं</string>
+    <string name="web_to_do_n_left_open_the" formatted="false">To-Do: %1$s बाकी. सूची खोलें</string>
+    <string name="web_to_do_open_the_list">To-Do. सूची खोलें</string>
+    <string name="web_change_the_deadline_n" formatted="false">समय-सीमा बदलें: %1$s</string>
+    <string name="web_add_a_deadline">समय-सीमा जोड़ें</string>
+    <string name="web_open_list">सूची खोलें</string>
+    <string name="web_add_the_task">काम जोड़ें</string>
+    <string name="web_add_a_task">काम जोड़ें</string>
+    <string name="web_n_left" formatted="false">%1$s बाकी</string>
+    <string name="web_all_done">सब पूरा</string>
+    <string name="web_nothing_to_do_yet">अभी कोई काम नहीं</string>
+    <string name="web_every_task_is_ticked">सभी काम पूरे हैं</string>
+    <string name="web_mark_done_n" formatted="false">पूरा करें: %1$s</string>
+    <string name="web_to_do_n" formatted="false">To-Do: %1$s</string>
+    <string name="web_no_tasks_yet">अभी कोई काम नहीं</string>
+    <string name="web_next_n" formatted="false">अगला: %1$s</string>
+    <string name="web_open_the_list">सूची खोलें</string>
+    <string name="web_list_is_full">सूची भर गई है</string>
+    <string name="web_the_list_is_full_n_tasks" formatted="false">सूची भर गई है (%1$s काम). और जोड़ने के लिए कोई काम पूरा करें या हटाएं.</string>
+    <string name="web_n_done" formatted="false">%1$s पूरे</string>
+    <string name="web_done_reordering">क्रम तय हुआ</string>
+    <string name="web_reorder">क्रम बदलें</string>
+    <string name="web_finish_reordering">क्रम बदलना पूरा करें</string>
+    <string name="web_reorder_the_tasks">कामों का क्रम बदलें</string>
+    <string name="web_clear_completed">पूरे हुए हटाएं</string>
+    <string name="web_edit_the_task">काम बदलें</string>
+    <string name="web_save_the_task">काम सेव करें</string>
+    <string name="web_cancel_the_edit">बदलाव रद्द करें</string>
+    <string name="web_move_up_n" formatted="false">ऊपर ले जाएं: %1$s</string>
+    <string name="web_move_down_n" formatted="false">नीचे ले जाएं: %1$s</string>
+    <string name="web_mark_not_done_n" formatted="false">अधूरा करें: %1$s</string>
+    <string name="web_edit_n" formatted="false">बदलें: %1$s</string>
+    <string name="web_delete_n" formatted="false">मिटाएं: %1$s</string>
+    <string name="web_unpin_n" formatted="false">पिन हटाएं: %1$s</string>
+    <string name="web_pin_n" formatted="false">पिन करें: %1$s</string>
+    <string name="web_task_deleted">काम हटाया गया</string>
+    <string name="web_n_completed_tasks_cleared" formatted="false">पूरे हुए %1$s काम हटाए गए</string>
+    <string name="web_android_is_not_showing_macks_reminders">Android, Mack के रिमाइंडर नहीं दिखा रहा.</string>
+    <string name="web_reminders_may_arrive_a_few_minutes">रिमाइंडर कुछ मिनट देर से आ सकते हैं.</string>
+    <string name="web_deadline_reminders_are_on">समय-सीमा के रिमाइंडर चालू हैं.</string>
+    <string name="web_deadline_reminders_are_off">समय-सीमा के रिमाइंडर बंद हैं.</string>
+    <string name="web_allow">अनुमति दें</string>
+    <string name="web_allow_exact_time">सही समय की अनुमति दें</string>
+    <string name="web_turn_off">बंद करें</string>
+    <string name="web_turn_on">चालू करें</string>
+    <string name="web_custom">अपनी पसंद</string>
+    <string name="web_gradient_n" formatted="false">ग्रेडिएंट %1$s</string>
+    <string name="web_always_shown">हमेशा दिखता है</string>
+    <string name="web_only_on_new_tab">सिर्फ़ नए टैब पर</string>
+    <string name="web_hidden">छिपा</string>
+    <string name="web_n_style" formatted="false">%1$s शैली</string>
+    <string name="web_set_once">एक बार तय करें</string>
+    <string name="web_bookmarks_bar_n" formatted="false">बुकमार्क बार %1$s</string>
+    <string name="web_scroll_down_for_more_from_dynamic">Dynamic Mack की और चीज़ें देखने के लिए नीचे स्क्रोल करें</string>
+    <string name="web_off_everything_opens_in_a_side">बंद: सब कुछ किनारे के पैनल में खुलता है</string>
+    <string name="web_n_below_the_first_screen" formatted="false">%1$s, पहली स्क्रीन के नीचे</string>
+    <string name="web_n_of_n_on" formatted="false">%2$s में से %1$s चालू</string>
+    <string name="web_not_kept_in_guest_or_private">गेस्ट या प्राइवेट टैब में नहीं रहता</string>
+    <string name="web_move_n_earlier" formatted="false">%1$s को पहले करें</string>
+    <string name="web_move_n_later" formatted="false">%1$s को बाद में करें</string>
+    <string name="web_n_widget" formatted="false">%1$s विजेट</string>
+    <string name="web_turn_a_widget_on_below_first">पहले नीचे कोई विजेट चालू करें</string>
+    <string name="web_not_available_here">यहां उपलब्ध नहीं</string>
+    <string name="web_phone_upright">फ़ोन सीधा</string>
+    <string name="web_phone_on_its_side">फ़ोन आड़ा</string>
+    <string name="web_now_n_dp_wide" formatted="false">अभी %1$s dp चौड़ा</string>
+    <string name="web_search_engine_n_change" formatted="false">सर्च इंजन: %1$s. बदलें</string>
+    <string name="web_search_with_n_or_paste_a" formatted="false">%1$s से खोजें, या लिंक या मीटिंग लिंक चिपकाएं</string>
+    <string name="web_tools">टूल</string>
+    <string name="web_greeting_and_date">अभिवादन और तारीख</string>
+    <string name="web_shields_turbo_and_sharing">Shields, टर्बो और शेयरिंग</string>
+    <string name="web_meeting_shortcuts">मीटिंग शॉर्टकट</string>
+    <string name="web_projects">प्रोजेक्ट</string>
+    <string name="web_bookmarks">बुकमार्क</string>
+    <string name="web_apps">ऐप्स</string>
+    <string name="web_ai_tools">AI टूल</string>
+    <string name="web_available">उपलब्ध</string>
+    <string name="web_needs_permission">अनुमति चाहिए</string>
+    <string name="web_notifications_are_off">सूचनाएं बंद हैं</string>
+    <string name="web_needs_a_fix">ठीक करना है</string>
+    <string name="web_fix">ठीक करें</string>
+    <string name="web_sharing_now">अभी शेयर हो रही है</string>
+    <string name="web_live_now">लाइव</string>
+    <string name="web_stop">रोकें</string>
+    <string name="web_update_webview">WebView अपडेट करें</string>
+    <string name="web_version_too_old">संस्करण बहुत पुराना है</string>
+    <string name="web_needs_mackdex">MackDex चाहिए</string>
+    <string name="web_not_connected">कनेक्ट नहीं है</string>
+    <string name="web_in_this_browser">इस ब्राउज़र में</string>
+    <string name="web_1_connection">1 कनेक्शन</string>
+    <string name="web_up_to_n_connections" formatted="false">%1$s तक कनेक्शन</string>
+    <string name="web_connections_per_download">हर डाउनलोड के कनेक्शन</string>
+    <string name="web_blocked_today_2">आज ब्लॉक</string>
+    <string name="web_open_shields">Shields खोलें</string>
+    <string name="web_open_turbo_downloads">टर्बो डाउनलोड खोलें</string>
+    <string name="web_show_n" formatted="false">%1$s दिखाएं</string>
+    <string name="web_screen_sharing_2">स्क्रीन शेयरिंग</string>
+    <string name="web_sharing">शेयरिंग</string>
+    <string name="web_how_screen_sharing_works">स्क्रीन शेयरिंग कैसे काम करती है</string>
+    <string name="web_gpc_on">GPC चालू</string>
+    <string name="web_gpc_off">GPC बंद</string>
+    <string name="web_n_saved" formatted="false">%1$s बचत</string>
+    <string name="web_shields_paused">Shields रुके हैं</string>
+    <string name="web_last_7_days">पिछले 7 दिन</string>
+    <string name="web_last_n_days" formatted="false">पिछले %1$s दिन</string>
+    <string name="web_n_global_privacy_control_details" formatted="false">%1$s. Global Privacy Control का विवरण</string>
+    <string name="web_global_privacy_control">Global Privacy Control</string>
+    <string name="web_n_days" formatted="false">%1$s दिन</string>
+    <string name="web_today_2">आज</string>
+    <string name="web_meetings">मीटिंग</string>
+    <string name="web_search_engine_n" formatted="false">सर्च इंजन: %1$s</string>
+    <string name="web_good_morning">सुप्रभात</string>
+    <string name="web_good_afternoon">नमस्कार</string>
+    <string name="web_good_evening">शुभ संध्या</string>
+    <string name="web_search_or_link">खोजें या लिंक</string>
+    <string name="web_customize">कस्टमाइज़ करें</string>
+    <string name="web_projects_more_from_dynamic_mack">प्रोजेक्ट: Dynamic Mack की और चीज़ें</string>
+    <string name="web_search_apps">ऐप खोजें</string>
+    <string name="web_no_app_with_that_name">इस नाम का कोई ऐप नहीं.</string>
+    <string name="web_choose_tools">टूल चुनें</string>
+    <string name="web_show_hide_and_reorder">दिखाएं, छिपाएं और क्रम बदलें</string>
+    <string name="web_search_bookmarks">बुकमार्क खोजें</string>
+    <string name="web_developer_of_mack">Mack के डेवलपर</string>
+    <string name="web_support">सहयोग दें</string>
+    <string name="web_mack_is_one_of_several_projects">Mack इसी डेवलपर के कई प्रोजेक्ट में से एक है. ये उनके अपने प्रोजेक्ट हैं, पैसे वाले विज्ञापन नहीं.</string>
+    <string name="web_the_list_has_not_been_fetched">सूची अभी नहीं आई है. यह फ़िल्टर सूचियों के साथ, सिर्फ़ Wi-Fi पर आती है.</string>
+    <string name="web_about_mack">Mack के बारे में</string>
+    <string name="web_version_licences_privacy">संस्करण, लाइसेंस, निजता</string>
+    <string name="web_the_list_is_refreshed_from_the">यह सूची फ़िल्टर सूचियों के साथ डेवलपर के GitHub पेज से, सिर्फ़ Wi-Fi पर ताज़ा होती है. लिंक पर टैप करने तक और कुछ लोड नहीं होता. इस पैनल का बटन \'कस्टमाइज़\' में छिपा सकते हैं.</string>
+    <string name="web_off_counts_show_as_dots">बंद: गिनती बिंदुओं में दिखती है</string>
+    <string name="web_shields_history">Shields का इतिहास</string>
+    <string name="web_what_was_blocked_by_site">साइट के हिसाब से क्या ब्लॉक हुआ</string>
+    <string name="web_shields_settings">Shields की सेटिंग</string>
+    <string name="web_privacy_and_protection">निजता और सुरक्षा</string>
+    <string name="web_today_n_saved" formatted="false">आज: %1$s बचत</string>
+    <string name="web_numbers_are_hidden">आंकड़े छिपे हैं</string>
+    <string name="web_all_time_n_blocked" formatted="false">अब तक: %1$s ब्लॉक</string>
+    <string name="web_shields_are_paused">Shields रुके हैं.</string>
+    <string name="web_last_n_days_daily_totals" formatted="false">पिछले %1$s दिन (हर दिन का कुल)</string>
+    <string name="web_daily_totals_appear_after_two_days">दो दिन इस्तेमाल के बाद हर दिन का कुल दिखेगा</string>
+    <string name="web_blocked_per_day_oldest_first_n" formatted="false">हर दिन ब्लॉक, पुराने पहले: %1$s</string>
+    <string name="web_blocked_per_day_oldest_first">हर दिन ब्लॉक, पुराने पहले</string>
+    <string name="web_on">चालू</string>
+    <string name="web_off">बंद</string>
+    <string name="web_pause">रोकें</string>
+    <string name="web_resume">फिर शुरू करें</string>
+    <string name="web_try_again">फिर कोशिश करें</string>
+    <string name="web_cancel">रद्द करें</string>
+    <string name="web_started_just_now">अभी शुरू हुआ</string>
+    <string name="web_started_n_min_ago" formatted="false">%1$s मिनट पहले शुरू हुआ</string>
+    <string name="web_started_n_h_ago" formatted="false">%1$s घंटे पहले शुरू हुआ</string>
+    <string name="web_started_n" formatted="false">%1$s को शुरू हुआ</string>
+    <string name="web_n_connections" formatted="false">%1$s कनेक्शन</string>
+    <string name="web_try_now">अभी कोशिश करें</string>
+    <string name="web_size_unknown">साइज़ पता नहीं</string>
+    <string name="web_speed">रफ़्तार</string>
+    <string name="web_used_by_downloads_that_start_or">बदलने के बाद शुरू या जारी होने वाले डाउनलोड पर लागू.</string>
+    <string name="web_now_downloading">अभी डाउनलोड हो रहा है</string>
+    <string name="web_pause_all">सभी रोकें</string>
+    <string name="web_downloads_in_progress">चल रहे डाउनलोड</string>
+    <string name="web_no_downloads_yet">अभी कोई डाउनलोड नहीं</string>
+    <string name="web_a_file_you_download_shows_here">डाउनलोड होती फ़ाइल यहां अपनी रफ़्तार और बचे समय के साथ दिखती है. शुरू करने के लिए किसी पेज पर डाउनलोड लिंक पर टैप करें.</string>
+    <string name="web_nothing_is_downloading_right_now">अभी कुछ डाउनलोड नहीं हो रहा.</string>
+    <string name="web_recent">हाल के</string>
+    <string name="web_settings">सेटिंग</string>
+    <string name="web_wi_fi_only">सिर्फ़ Wi-Fi</string>
+    <string name="web_downloads_wait_until_you_are_on">Wi-Fi या Ethernet मिलने तक डाउनलोड रुके रहते हैं</string>
+    <string name="web_ask_where_to_save_each_file">हर फ़ाइल से पहले पूछें कि कहां सेव करें</string>
+    <string name="web_rename_the_file_or_pick_a">पहले फ़ाइल का नाम बदलें या फ़ोल्डर चुनें</string>
+    <string name="web_downloads_at_once">एक साथ डाउनलोड</string>
+    <string name="web_the_rest_wait_for_their_turn">बाकी अपनी बारी का इंतज़ार करते हैं</string>
+    <string name="web_how_turbo_works">टर्बो कैसे काम करता है</string>
+    <string name="web_turbo_fetches_one_file_in_several">टर्बो एक फ़ाइल को कई हिस्सों में एक साथ, हर हिस्से को अलग कनेक्शन से लाता है और आते-आते जोड़ देता है.</string>
+    <string name="web_it_helps_most_with_servers_that">यह सबसे ज़्यादा उन सर्वर पर काम आता है जो हर कनेक्शन की रफ़्तार सीमित करते हैं. जो सर्वर हिस्सों की अनुमति नहीं देता, उससे एक सादा कनेक्शन होता है, और फ़ाइल दोनों तरह से वही रहती है.</string>
+    <string name="web_your_real_speed_still_depends_on">असली रफ़्तार फिर भी आपके नेटवर्क और सर्वर पर निर्भर है.</string>
+    <string name="web_all_downloads">सभी डाउनलोड</string>
+    <string name="web_the_full_list_with_folders_and">पूरी सूची, फ़ोल्डर और शेयर करने के साथ</string>
+    <string name="web_and_n_more_in_all_downloads" formatted="false">और %1$s \'सभी डाउनलोड\' में.</string>
+    <string name="web_new_link">नया लिंक</string>
+    <string name="web_open_downloads_to_give_n_a" formatted="false">%1$s को नया लिंक देने के लिए डाउनलोड खोलें</string>
+    <string name="web_failed">नहीं हो पाया</string>
+    <string name="web_how_sharing_works">शेयरिंग कैसे काम करती है</string>
+    <string name="web_open_the_meeting_here">मीटिंग यहीं खोलें</string>
+    <string name="web_no_app_to_install">कोई ऐप इंस्टॉल नहीं करना</string>
+    <string name="web_press_share_in_the_meeting">मीटिंग में Share दबाएं</string>
+    <string name="web_mack_asks_before_anything_is_shared">कुछ भी शेयर होने से पहले Mack पूछता है</string>
+    <string name="web_a_ring_closes_while_you_are">लाइव होने पर एक घेरा पूरा होता है</string>
+    <string name="web_stop_from_the_ring_at_any">घेरे से कभी भी रोकें</string>
+    <string name="web_no_status_is_shown_until_the">ब्राउज़र के जांच पाने तक कोई स्थिति नहीं दिखाई जाती</string>
+    <string name="web_connected">कनेक्ट है</string>
+    <string name="web_installed_not_verified">इंस्टॉल है, सत्यापित नहीं</string>
+    <string name="web_not_installed_mack_works_without_it">इंस्टॉल नहीं है. Mack इसके बिना भी चलता है</string>
+    <string name="web_the_row_with_the_ribbon">रिबन वाली पंक्ति</string>
+    <string name="web_clock_and_date">घड़ी और तारीख</string>
+    <string name="web_projects_and_developer_credit">प्रोजेक्ट और डेवलपर का नाम</string>
+    <string name="web_the_projects_button_and_panel">प्रोजेक्ट बटन और पैनल</string>
+    <string name="web_motion">एनिमेशन</string>
+    <string name="web_off_nothing_slides_or_fades">बंद: कुछ खिसकता या धुंधलाता नहीं</string>
+    <string name="web_open_on_hover">पॉइंटर ले जाने पर खोलें</string>
+    <string name="web_true_dark">पूरा डार्क</string>
+    <string name="web_off_the_older_filtered_dark_which">बंद: पुराना फ़िल्टर वाला डार्क, जिसमें ऐप आइकन फीके दिखते हैं</string>
+    <string name="web_off_under_show_on_this_page">\'इस पेज पर दिखाएं\' में बंद है</string>
+    <string name="web_the_address_bar_above_does_the">ऊपर का पता बार भी यही करता है</string>
+    <string name="web_not_available_in_this_tab">इस टैब में उपलब्ध नहीं</string>
+    <string name="web_off_under_more_options">\'और विकल्प\' में बंद है</string>
+    <string name="web_start_page">Start Page</string>
+    <string name="web_classic">क्लासिक</string>
+    <string name="web_material_mack">Material Mack</string>
+    <string name="web_theme">थीम</string>
+    <string name="web_system">सिस्टम</string>
+    <string name="web_light">लाइट</string>
+    <string name="web_dark">डार्क</string>
+    <string name="web_compact">छोटा</string>
+    <string name="web_expanded">बड़ा</string>
+    <string name="web_compact_is_used_while_the_page">पेज इतना संकरा होने तक \'छोटा\' रहता है. जगह होने पर आपकी पसंद लौट आती है.</string>
+    <string name="web_show_on_this_page">इस पेज पर दिखाएं</string>
+    <string name="web_phone_layout">फ़ोन लेआउट</string>
+    <string name="web_phone_upright_2">फ़ोन सीधा</string>
+    <string name="web_phone_on_its_side_2">फ़ोन आड़ा</string>
+    <string name="web_back_to_the_default">डिफ़ॉल्ट पर लौटें</string>
+    <string name="web_tabs">टैब</string>
+    <string name="web_top">ऊपर</string>
+    <string name="web_left">बाएं</string>
+    <string name="web_right">दाएं</string>
+    <string name="web_auto_hide">अपने आप छिपे</string>
+    <string name="web_side_tabs">साइड टैब</string>
+    <string name="web_a_compact_or_hidden_panel_opens">छोटा या छिपा पैनल पॉइंटर के नीचे खुलता है</string>
+    <string name="web_open_side_tabs_on_hover">पॉइंटर ले जाने पर साइड टैब खोलें</string>
+    <string name="web_reset_the_panel_width">पैनल की चौड़ाई रीसेट करें</string>
+    <string name="web_help">मदद</string>
+    <string name="web_take_the_tour">टूर लें</string>
+    <string name="web_about_two_minutes">करीब दो मिनट</string>
+    <string name="web_new">नया</string>
+    <string name="web_what_is_new">नया क्या है</string>
+    <string name="web_version_notes">संस्करण के नोट</string>
+    <string name="web_more_options">और विकल्प</string>
+    <string name="web_browser_layout_clock_style_language_backup">ब्राउज़र लेआउट, घड़ी की शैली, भाषा, बैकअप</string>
+    <string name="web_browser_layout">ब्राउज़र लेआउट</string>
+    <string name="web_layout_style">लेआउट शैली</string>
+    <string name="web_address_bar_position">पता बार की जगह</string>
+    <string name="web_split">बंटा हुआ</string>
+    <string name="web_bottom">नीचे</string>
+    <string name="web_bookmarks_bar">बुकमार्क बार</string>
+    <string name="web_always">हमेशा</string>
+    <string name="web_new_tab">नया टैब</string>
+    <string name="web_hide">छिपाएं</string>
+    <string name="web_new_tab_background">नए टैब का बैकग्राउंड</string>
+    <string name="web_classic_start_page_only">सिर्फ़ क्लासिक Start Page पर</string>
+    <string name="web_gradients">ग्रेडिएंट</string>
+    <string name="web_image">तस्वीर</string>
+    <string name="web_name_in_the_greeting">अभिवादन में नाम</string>
+    <string name="web_what_the_page_shows_while_the">फ़ोन आड़ा रखने पर पेज क्या दिखाए. \'कस्टमाइज़\' हमेशा रहता है.</string>
+    <string name="web_what_the_page_shows_while_the_2">फ़ोन सीधा रखने पर पेज क्या दिखाए. \'कस्टमाइज़\' हमेशा रहता है.</string>
+    <string name="web_the_search_box_meetings_and_customize">खोज बॉक्स, मीटिंग और कस्टमाइज़</string>
+    <string name="web_everything_but_the_search_box">खोज बॉक्स को छोड़कर सब कुछ</string>
+    <string name="web_now_n_dp" formatted="false">अभी %1$s dp</string>
+    <string name="web_new_in_this_version">इस संस्करण में नया</string>
+    <string name="web_add_bookmark">बुकमार्क जोड़ें</string>
+    <string name="web_search_by_voice">बोलकर खोजें</string>
+    <string name="web_ai_tools_settings">AI टूल की सेटिंग</string>
+    <string name="web_bookmark_options">बुकमार्क के विकल्प</string>
+    <string name="web_back_up_settings">सेटिंग का बैकअप लें</string>
+    <string name="web_restore_settings">सेटिंग वापस लाएं</string>
+    <string name="web_nothing_to_do_add_a_task">कोई काम नहीं. ऊपर काम जोड़ें. आपकी सूची इसी डिवाइस पर, इसी प्रोफ़ाइल के लिए रहती है और दोनों Start Page पर एक जैसी है.</string>
+    <string name="web_undo">पहले जैसा करें</string>
+    <string name="web_remove">हटाएं</string>
+    <string name="web_remove_the_deadline">समय-सीमा हटाएं</string>
+    <string name="web_add_a_deadline_n" formatted="false">समय-सीमा जोड़ें: %1$s</string>
+    <string name="web_to_do_is_not_kept_in">गेस्ट सेशन या प्राइवेट टैब में To-Do नहीं रहता.</string>
+    <string name="web_n_older_task_is_waiting_for" formatted="false">%1$s पुराना काम जगह का इंतज़ार कर रहा है और जगह होते ही जुड़ जाएगा.</string>
+    <string name="web_n_older_tasks_are_waiting_for" formatted="false">%1$s पुराने काम जगह का इंतज़ार कर रहे हैं और जगह होते ही जुड़ जाएंगे.</string>
+    <string name="web_n_task_was_shortened_to_n" formatted="false">%1$s काम को %2$s अक्षरों तक छोटा किया गया.</string>
+    <string name="web_n_tasks_were_shortened_to_n" formatted="false">%1$s कामों को %2$s अक्षरों तक छोटा किया गया.</string>
+    <string name="web_due_n" formatted="false">%1$s तक</string>
+    <string name="web_overdue_since_n" formatted="false">%1$s से देरी</string>
+    <string name="web_overdue_by_1_day">1 दिन की देरी</string>
+    <string name="web_overdue_by_n_days" formatted="false">%1$s दिन की देरी</string>
+    <string name="web_due_today">आज तक</string>
+    <string name="web_due_tomorrow">कल तक</string>
+    <string name="web_n_overdue" formatted="false">%1$s की देरी</string>
+    <string name="web_n_due_today" formatted="false">%1$s आज के</string>
+    <string name="web_deadline">समय-सीमा</string>
+    <string name="web_tomorrow">कल</string>
+    <string name="web_time_optional">समय (वैकल्पिक)</string>
+    <string name="web_set">तय करें</string>
+    <string name="web_mack_today_shields_turbo_downloads_and">आज का Mack: Shields, टर्बो डाउनलोड और स्क्रीन शेयरिंग</string>
+    <string name="web_search_engine">सर्च इंजन</string>
+    <string name="web_search_or_paste_a_link_or">खोजें, या लिंक या मीटिंग लिंक चिपकाएं</string>
+    <string name="web_shortcuts">शॉर्टकट</string>
+    <string name="web_favorites">पसंदीदा</string>
+    <string name="web_paste_a_link_from_the_clipboard">क्लिपबोर्ड का लिंक खोज बॉक्स में चिपकाएं</string>
+    <string name="web_paste_link">लिंक चिपकाएं</string>
+    <string name="web_mack_today">आज का Mack</string>
+    <string name="web_widgets">विजेट</string>
+    <string name="web_ads_and_trackers_that_mack_stopped">विज्ञापन और ट्रैकर जिन्हें Mack ने लोड होने से पहले रोका, और इससे हुई बचत.</string>
+    <string name="web_blocked_all_time">अब तक ब्लॉक</string>
+    <string name="web_data_saved">डेटा की बचत</string>
+    <string name="web_time_saved">समय की बचत</string>
+    <string name="web_downloads">डाउनलोड</string>
+    <string name="web_share_your_screen_no_app_needed">स्क्रीन शेयर करें, ऐप की ज़रूरत नहीं</string>
+    <string name="web_meetings_run_in_mack_itself_nothing">मीटिंग Mack में ही चलती है. आपकी सहमति के बिना कुछ कैप्चर नहीं होता.</string>
+    <string name="web_open_a_meeting">मीटिंग खोलें</string>
+    <string name="web_open_a_meeting_link_here_or">मीटिंग लिंक यहां खोलें, या \'मीटिंग\' में कोई सेवा चुनें.</string>
+    <string name="web_press_share_screen">Share screen दबाएं</string>
+    <string name="web_use_the_button_inside_the_meeting">मीटिंग के अंदर का बटन दबाएं, जैसे कंप्यूटर पर करते हैं.</string>
+    <string name="web_choose_what_to_share">चुनें कि क्या शेयर करना है</string>
+    <string name="web_nothing_is_captured_until_you_agree">आपकी सहमति के बिना कुछ कैप्चर नहीं होता.</string>
+    <string name="web_show_the_meeting_services">मीटिंग सेवाएं दिखाएं</string>
+    <string name="web_mack_is_one_of_several_projects_2">Mack इसी डेवलपर के कई प्रोजेक्ट में से एक है.</string>
+    <string name="web_created_and_developed_by">बनाया और विकसित किया</string>
+    <string name="web_also_known_as_dynamic_mack">जिन्हें Dynamic_Mack भी कहते हैं.</string>
+    <string name="web_about_the_developer">डेवलपर के बारे में</string>
+    <string name="web_support_the_work">काम को सहयोग दें</string>
+    <string name="web_these_are_the_developers_own_projects">ये डेवलपर के अपने प्रोजेक्ट हैं, पैसे वाले विज्ञापन नहीं. यह सूची फ़िल्टर सूचियों के साथ उनके GitHub पेज से, सिर्फ़ Wi-Fi पर ताज़ा होती है; बटन पर टैप करने तक और कुछ लोड नहीं होता और कुछ ट्रैक नहीं होता. इसे \'कस्टमाइज़\' में छिपा सकते हैं.</string>
+    <string name="web_these_are_the_developers_own_projects_2">ये डेवलपर के अपने प्रोजेक्ट हैं, पैसे वाले विज्ञापन नहीं. यह सूची फ़िल्टर सूचियों के साथ उनके GitHub पेज से, सिर्फ़ Wi-Fi पर ताज़ा होती है; बटन पर टैप करने तक और कुछ लोड नहीं होता और कुछ ट्रैक नहीं होता. लिंक को \'कस्टमाइज़\' में छिपा सकते हैं.</string>
+    <string name="web_more_from">और चीज़ें</string>
+    <string name="web_start_page_layout">Start Page का लेआउट</string>
+    <string name="web_close_customize">कस्टमाइज़ बंद करें</string>
+    <string name="web_how_much_on_the_page">पेज पर कितना हो</string>
+    <string name="web_on_this_phone">इस फ़ोन पर</string>
+    <string name="web_reset">रीसेट करें</string>
+    <string name="web_which_way_the_phone_is_held">फ़ोन कैसे पकड़ा है</string>
+    <string name="web_each_way_of_holding_the_phone">फ़ोन पकड़ने के हर तरीके के अपने हिस्से रहते हैं. शॉर्टकट हमेशा एक पंक्ति में, और \'कस्टमाइज़\' हमेशा रहता है.</string>
+    <string name="web_wallpaper">वॉलपेपर</string>
+    <string name="web_choose_picture">तस्वीर चुनें</string>
+    <string name="web_remove_picture">तस्वीर हटाएं</string>
+    <string name="web_top_of_the_page">पेज का ऊपरी हिस्सा</string>
+    <string name="web_logo_clock">लोगो + घड़ी</string>
+    <string name="web_nothing">कुछ नहीं</string>
+    <string name="web_clock_style">घड़ी की शैली</string>
+    <string name="web_layout">लेआउट</string>
+    <string name="web_centred">बीच में</string>
+    <string name="web_two_columns">दो कॉलम</string>
+    <string name="web_two_columns_applies_when_the_tablet">दो कॉलम तब लागू होते हैं जब टैबलेट आड़ा हो. सीधे टैबलेट और फ़ोन पर सब बीच में रहता है.</string>
+    <string name="web_both_as_tabs">दोनों, टैब की तरह</string>
+    <string name="web_on_the_page">पेज पर</string>
+    <string name="web_shields_turbo_and_screen_sharing_in">Shields, टर्बो और स्क्रीन शेयरिंग एक पंक्ति में</string>
+    <string name="web_turn_off_before_you_share_your">स्क्रीन शेयर करने से पहले बंद करें</string>
+    <string name="web_the_developers_own_projects_not_paid">डेवलपर के अपने प्रोजेक्ट, पैसे वाले विज्ञापन नहीं</string>
+    <string name="web_page_scrolls">पेज स्क्रोल होता है</string>
+    <string name="web_getting_busy_this_many_widgets_covers">पेज भर रहा है. इतने विजेट वॉलपेपर का ज़्यादातर हिस्सा ढक देते हैं.</string>
+    <string name="web_back_to_balanced">संतुलित पर लौटें</string>
+    <string name="web_below_the_first_screen">पहली स्क्रीन के नीचे</string>
+    <string name="web_each_one_also_stays_where_it">हर चीज़ अपनी अभी की जगह पर भी रहती है: स्थिति पंक्ति में और अपने साइड पैनल में.</string>
+    <string name="web_where_the_tabs_are">टैब कहां हों</string>
+    <string name="web_top_strip">ऊपर की पट्टी</string>
+    <string name="web_side_left">किनारे पर, बाईं ओर</string>
+    <string name="web_side_right">किनारे पर, दाईं ओर</string>
+    <string name="web_side_tabs_widen_when_the_pointer">पॉइंटर ले जाने पर साइड टैब चौड़े होते हैं</string>
+    <string name="web_reset_the_side_width">साइड की चौड़ाई रीसेट करें</string>
+    <string name="web_mack_theme">Mack थीम</string>
+    <string name="web_browser">ब्राउज़र</string>
+    <string name="web_layout_style_address_bar_bookmarks_bar">लेआउट शैली, पता बार, बुकमार्क बार</string>
+    <string name="web_set_once_they_apply_to_the">एक बार तय करें; पूरे ब्राउज़र पर लागू</string>
+    <string name="web_automatic">अपने आप</string>
+    <string name="web_address_bar_position_phone_layout">पता बार की जगह (फ़ोन लेआउट)</string>
+    <string name="web_applies_to_portrait_mobile_mode_only">सिर्फ़ पोर्ट्रेट / मोबाइल मोड में लागू.</string>
+    <string name="web_always_show">हमेशा दिखाएं</string>
+    <string name="web_only_on_new_tab_2">सिर्फ़ नए टैब पर</string>
+    <string name="web_all_appearance_settings">रंग-रूप की सभी सेटिंग</string>
+    <string name="web_opens_settings">सेटिंग खुलती है</string>
+    <string name="web_setup_guide">सेटअप गाइड</string>
+    <string name="web_start_page_layout_shields_and_turbo">Start Page, लेआउट, Shields और टर्बो, लगभग एक मिनट में</string>
+    <string name="web_close_mack_today">\'आज का Mack\' बंद करें</string>
+    <string name="web_screen_sharing_no_app_needed_2">स्क्रीन शेयरिंग · ऐप की ज़रूरत नहीं</string>
+    <string name="web_press_share_screen_inside_the_meeting">मीटिंग के अंदर Share screen दबाएं.</string>
+    <string name="web_choose_what_to_share_nothing_is">चुनें कि क्या शेयर करना है. आपकी सहमति के बिना कुछ कैप्चर नहीं होता.</string>
+    <string name="web_status">स्थिति</string>
+    <string name="web_close_more_from_dynamic_mack">\'Dynamic Mack की और चीज़ें\' बंद करें</string>
+    <string name="web_more_projects_from_the_developer_of">Mack के डेवलपर के और प्रोजेक्ट</string>
+    <string name="web_mack_is_one_of_several_projects_3">Mack इसी डेवलपर के कई प्रोजेक्ट में से एक है. वे ये रहे.</string>
+    <string name="web_a_drawing_of_the_mackdex_desktop">MackDex डेस्कटॉप का चित्र: ऊपरी पट्टी, दो ऐप विंडो और एक डॉक</string>
+    <string name="web_the_mack_logo_above_a_browser">ब्राउज़र की टैब पट्टी और पता बार के ऊपर Mack का लोगो</string>
+    <string name="web_the_vantage_logo_a_pulse_line">Vantage का लोगो: नीली-हरी टाइल पर नब्ज़ की रेखा</string>
+    <string name="web_a_drawing_of_the_visionpath_cane">सिर, घुटने और ज़मीन की ऊंचाई पर आगे भांपती VisionPath छड़ी का चित्र</string>
+    <string name="web_head">सिर</string>
+    <string name="web_knee">घुटना</string>
+    <string name="web_ground">ज़मीन</string>
+    <string name="web_close_to_do">To-Do बंद करें</string>
+    <string name="web_tasks">काम</string>
+    <string name="web_nothing_to_do">कोई काम नहीं</string>
+    <string name="web_add_a_task_above_your_list">ऊपर काम जोड़ें. आपकी सूची इसी डिवाइस पर, सिर्फ़ इसी प्रोफ़ाइल के लिए रहती है.</string>
+    <string name="web_this_list_is_the_same_on">यह सूची दोनों Start Page पर एक जैसी है.</string>
+    <string name="web_close_apps">ऐप्स बंद करें</string>
+    <string name="web_close_add_a_favorite">\'पसंदीदा जोड़ें\' बंद करें</string>
+    <string name="web_address">पता</string>
+    <string name="web_name_optional">नाम (वैकल्पिक)</string>
+    <string name="web_favorites_are_your_bookmarks_you_can">पसंदीदा आपके बुकमार्क ही हैं. पता बार से किसी भी पेज पर तारा भी लगा सकते हैं.</string>
+    <string name="web_manage_bookmarks">बुकमार्क प्रबंधित करें</string>
+    <string name="web_bookmarks_saved">सेव बुकमार्क</string>
+    <string name="web_close_bookmarks">बुकमार्क बंद करें</string>
+    <string name="web_close">बंद करें</string>
+    <string name="web_no_bookmarks_yet">अभी कोई बुकमार्क नहीं</string>
+    <string name="web_star_a_page_and_it_lands">किसी पेज पर तारा लगाएं और वह यहां आ जाएगा.</string>
+    <string name="web_manage_all_bookmarks">सभी बुकमार्क प्रबंधित करें</string>
+    <string name="web_to_share_your_screen">अपनी स्क्रीन शेयर करने के लिए</string>
+    <string name="web_on_this_device">इस डिवाइस पर</string>
+    <string name="web_resize_the_sheet">शीट का आकार बदलें</string>
+    <string name="web_switch_panel">पैनल बदलें</string>
+    <string name="web_mackdex_connected">MackDex कनेक्ट है</string>
+    <string name="web_mackdex_untrusted">MackDex भरोसेमंद नहीं</string>
+    <string name="web_get_mackdex">MackDex पाएं</string>
+    <string name="web_new_meeting">नई मीटिंग</string>
+    <string name="web_join_a_meeting">मीटिंग में जुड़ें</string>
+    <string name="web_private_tab">प्राइवेट टैब</string>
+    <string name="web_search_or_enter_an_address_below">नीचे खोजें या पता लिखें, या पता बार का इस्तेमाल करें.</string>
+    <string name="web_search_or_enter_address">खोजें या पता लिखें</string>
+    <string name="web_go">जाएं</string>
+    <string name="web_not_saved">सेव नहीं होता</string>
+    <string name="web_browsing_history_page_pictures_site_icons">ब्राउज़िंग इतिहास, पेज की तस्वीरें, साइट आइकन और To-Do.</string>
+    <string name="web_still_visible">फिर भी दिखता है</string>
+    <string name="web_websites_your_network_provider_and_your">आप क्या देखते हैं, यह वेबसाइटें, आपका नेटवर्क प्रदाता और आपका दफ़्तर या स्कूल देख सकते हैं. डाउनलोड की गई फ़ाइलें और जोड़े गए बुकमार्क इस डिवाइस पर रहते हैं.</string>
+    <string name="web_closing_the_last_private_tab_clears">आखिरी प्राइवेट टैब बंद करने पर उसकी कुकी और साइट डेटा मिट जाते हैं.</string>
+</resources>

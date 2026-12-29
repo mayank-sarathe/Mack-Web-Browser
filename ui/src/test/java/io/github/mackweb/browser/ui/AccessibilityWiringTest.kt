@@ -26,7 +26,10 @@ class AccessibilityWiringTest {
         assertTrue(redraw.contains("TypedInput(::redrawRoots)"))
         assertTrue("the bar with the focus stays in place", redraw.contains("restyleAll(arrange = false)"))
         assertTrue("a page's text size includes the font size", redraw.contains("setZoomPercent(c.defaults.zoom)"))
-        assertTrue("engine pages are not remade", !redraw.contains("loadUrl") && !redraw.contains("reload"))
+        assertTrue("web pages are not remade", !redraw.contains("loadUrl") && !redraw.contains(".reload("))
+        // only the browser's own Start Pages are written again, and only for a new language: their words are put in when they are written
+        assertTrue(redraw.lines().single { "reload" in it }.trim().startsWith("if (change.language) {"))
+        assertTrue(view.substringAfter("private fun reloadStartTabs()").substringBefore("\n").contains("it.url == UrlPolicy.BLANK && !it.isSleeping"))
     }
 
     @Test fun whatAFullSizeLayerCoversIsHiddenFromScreenReaders() {

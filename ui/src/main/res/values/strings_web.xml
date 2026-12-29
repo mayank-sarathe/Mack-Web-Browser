@@ -1,0 +1,517 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_lang">en</string>
+    <string name="web_open_n_in_mack_screen_sharing" formatted="false">Open %1$s in Mack: screen sharing with no app</string>
+    <string name="web_dusk_ridge">Dusk Ridge</string>
+    <string name="web_ribbon">Ribbon</string>
+    <string name="web_aurora">Aurora</string>
+    <string name="web_paper_dawn">Paper Dawn</string>
+    <string name="web_tide">Tide</string>
+    <string name="web_clean">Clean</string>
+    <string name="web_gradient">Gradient</string>
+    <string name="web_your_picture">Your picture</string>
+    <string name="web_shields">Shields</string>
+    <string name="web_blocked_today">Blocked today</string>
+    <string name="web_turbo_downloads">Turbo downloads</string>
+    <string name="web_connections_per_file">Connections per file</string>
+    <string name="web_to_do">To-Do</string>
+    <string name="web_your_next_task">Your next task</string>
+    <string name="web_screen_sharing">Screen sharing</string>
+    <string name="web_no_app_needed">No app needed</string>
+    <string name="web_today_all_time_and_the_last">Today, all-time and the last days</string>
+    <string name="web_connections_and_what_is_downloading">Connections and what is downloading</string>
+    <string name="web_how_it_works_in_three_steps">How it works, in three steps</string>
+    <string name="web_logo">Logo</string>
+    <string name="web_opens_mack_today">Opens Mack today</string>
+    <string name="web_clock">Clock</string>
+    <string name="web_the_time_in_the_clock_style">The time, in the clock style chosen above</string>
+    <string name="web_date">Date</string>
+    <string name="web_with_the_clock">With the clock</string>
+    <string name="web_search_box">Search box</string>
+    <string name="web_in_the_page_as_well_as">In the page, as well as the address bar</string>
+    <string name="web_shortcut_row">Shortcut row</string>
+    <string name="web_favorites_and_meetings_always_one_row">Favorites and meetings, always one row</string>
+    <string name="web_status_line">Status line</string>
+    <string name="web_shields_turbo_and_screen_sharing">Shields, Turbo and screen sharing</string>
+    <string name="web_cards">Cards</string>
+    <string name="web_the_widgets_that_are_on_below">The widgets that are on, below</string>
+    <string name="web_to_do_button">To-Do button</string>
+    <string name="web_your_task_list">Your task list</string>
+    <string name="web_apps_button">Apps button</string>
+    <string name="web_google_apps">Google apps</string>
+    <string name="web_dynamic_mack_link">Dynamic Mack link</string>
+    <string name="web_the_developers_own_projects">The developer\'s own projects</string>
+    <string name="web_join">Join</string>
+    <string name="web_open">Open</string>
+    <string name="web_search">Search</string>
+    <string name="web_join_meeting">Join meeting</string>
+    <string name="web_open_link">Open link</string>
+    <string name="web_search_or_paste_a_link">Search or paste a link</string>
+    <string name="web_search_or_paste_a_meeting_link">Search, or paste a meeting link</string>
+    <string name="web_the_desktop_shell_is_installed_and">The desktop shell is installed and trusted</string>
+    <string name="web_installed_but_not_the_build_mack">Installed, but not the build Mack trusts</string>
+    <string name="web_optional_desktop_shell_mack_works_without">Optional desktop shell. Mack works without it</string>
+    <string name="web_n_blocked_all_time" formatted="false">%1$s blocked all-time</string>
+    <string name="web_shields_off_for_now">Shields · off for now</string>
+    <string name="web_hide_numbers">Hide numbers</string>
+    <string name="web_show_numbers">Show numbers</string>
+    <string name="web_bars_blocked_per_day_last_n" formatted="false">Bars: blocked per day, last %1$s days. Data and time saved are all-time estimates.</string>
+    <string name="web_data_and_time_saved_are_all">Data and time saved are all-time estimates.</string>
+    <string name="web_ads_and_trackers_blocked_per_day" formatted="false">Ads and trackers blocked per day, oldest first: %1$s</string>
+    <string name="web_ads_and_trackers_blocked_on_each" formatted="false">Ads and trackers blocked on each of the last %1$s days (numbers hidden)</string>
+    <string name="web_all_projects">All projects</string>
+    <string name="web_other_projects">Other projects</string>
+    <string name="web_learn_more">Learn more</string>
+    <string name="web_learn_more_about_n" formatted="false">Learn more about %1$s</string>
+    <string name="web_auto">Auto</string>
+    <string name="web_connections_per_download_n" formatted="false">Connections per download: %1$s</string>
+    <string name="web_single_stream_no_speedup_claimed">Single stream, no speedup claimed</string>
+    <string name="web_n_of_n" formatted="false">%1$s of %2$s</string>
+    <string name="web_n_so_far" formatted="false">%1$s so far</string>
+    <string name="web_checking_the_file">Checking the file</string>
+    <string name="web_waiting_for_its_turn">Waiting for its turn</string>
+    <string name="web_saving_to_your_folder">Saving to your folder</string>
+    <string name="web_waiting">Waiting</string>
+    <string name="web_paused">Paused</string>
+    <string name="web_n_downloading_pause_or_cancel_in" formatted="false">%1$s downloading. Pause or cancel in the list</string>
+    <string name="web_n_waiting_or_paused_open_the" formatted="false">%1$s waiting or paused. Open the list</string>
+    <string name="web_open_the_downloads_list">Open the downloads list</string>
+    <string name="web_add_a_favorite">Add a favorite</string>
+    <string name="web_add">Add</string>
+    <string name="web_no_favorites_yet">No favorites yet</string>
+    <string name="web_add_one_here_or_star_any">Add one here, or star any page.</string>
+    <string name="web_shields_off">Shields off</string>
+    <string name="web_shields_are_off_for_now">Shields are off for now</string>
+    <string name="web_blocked">blocked</string>
+    <string name="web_today">today</string>
+    <string name="web_shields_n_blocked_today" formatted="false">Shields: %1$s blocked today</string>
+    <string name="web_hidden_number">hidden number</string>
+    <string name="web_turbo">Turbo</string>
+    <string name="web_turbo_downloads_n" formatted="false">Turbo downloads: %1$s</string>
+    <string name="web_no_app_needed_2">no app needed</string>
+    <string name="web_screen_sharing_no_app_needed">Screen sharing, no app needed</string>
+    <string name="web_digital">Digital</string>
+    <string name="web_bold">Bold</string>
+    <string name="web_analog">Analog</string>
+    <string name="web_numbers">Numbers</string>
+    <string name="web_analog_with_numbers">Analog with numbers</string>
+    <string name="web_shields_n_blocked_today_open_mack" formatted="false">Shields: %1$s blocked today. Open Mack today</string>
+    <string name="web_n_downloading" formatted="false">%1$s downloading</string>
+    <string name="web_open_mack_today">Open Mack today</string>
+    <string name="web_how_it_works">How it works</string>
+    <string name="web_screen_sharing_no_app_needed_how">Screen sharing, no app needed. How it works</string>
+    <string name="web_more_from_dynamic_mack">More from Dynamic Mack</string>
+    <string name="web_n_downloading_now" formatted="false">%1$s downloading now</string>
+    <string name="web_to_do_n_left_open_the" formatted="false">To-Do: %1$s left. Open the list</string>
+    <string name="web_to_do_open_the_list">To-Do. Open the list</string>
+    <string name="web_change_the_deadline_n" formatted="false">Change the deadline: %1$s</string>
+    <string name="web_add_a_deadline">Add a deadline</string>
+    <string name="web_open_list">Open list</string>
+    <string name="web_add_the_task">Add the task</string>
+    <string name="web_add_a_task">Add a task</string>
+    <string name="web_n_left" formatted="false">%1$s left</string>
+    <string name="web_all_done">All done</string>
+    <string name="web_nothing_to_do_yet">Nothing to do yet</string>
+    <string name="web_every_task_is_ticked">Every task is ticked</string>
+    <string name="web_mark_done_n" formatted="false">Mark done: %1$s</string>
+    <string name="web_to_do_n" formatted="false">To-Do: %1$s</string>
+    <string name="web_no_tasks_yet">no tasks yet</string>
+    <string name="web_next_n" formatted="false">Next: %1$s</string>
+    <string name="web_open_the_list">Open the list</string>
+    <string name="web_list_is_full">List is full</string>
+    <string name="web_the_list_is_full_n_tasks" formatted="false">The list is full (%1$s tasks). Complete or delete one to add more.</string>
+    <string name="web_n_done" formatted="false">%1$s done</string>
+    <string name="web_done_reordering">Done reordering</string>
+    <string name="web_reorder">Reorder</string>
+    <string name="web_finish_reordering">Finish reordering</string>
+    <string name="web_reorder_the_tasks">Reorder the tasks</string>
+    <string name="web_clear_completed">Clear completed</string>
+    <string name="web_edit_the_task">Edit the task</string>
+    <string name="web_save_the_task">Save the task</string>
+    <string name="web_cancel_the_edit">Cancel the edit</string>
+    <string name="web_move_up_n" formatted="false">Move up: %1$s</string>
+    <string name="web_move_down_n" formatted="false">Move down: %1$s</string>
+    <string name="web_mark_not_done_n" formatted="false">Mark not done: %1$s</string>
+    <string name="web_edit_n" formatted="false">Edit: %1$s</string>
+    <string name="web_delete_n" formatted="false">Delete: %1$s</string>
+    <string name="web_unpin_n" formatted="false">Unpin: %1$s</string>
+    <string name="web_pin_n" formatted="false">Pin: %1$s</string>
+    <string name="web_task_deleted">Task deleted</string>
+    <string name="web_n_completed_tasks_cleared" formatted="false">%1$s completed tasks cleared</string>
+    <string name="web_android_is_not_showing_macks_reminders">Android is not showing Mack’s reminders.</string>
+    <string name="web_reminders_may_arrive_a_few_minutes">Reminders may arrive a few minutes late.</string>
+    <string name="web_deadline_reminders_are_on">Deadline reminders are on.</string>
+    <string name="web_deadline_reminders_are_off">Deadline reminders are off.</string>
+    <string name="web_allow">Allow</string>
+    <string name="web_allow_exact_time">Allow exact time</string>
+    <string name="web_turn_off">Turn off</string>
+    <string name="web_turn_on">Turn on</string>
+    <string name="web_custom">Custom</string>
+    <string name="web_gradient_n" formatted="false">Gradient %1$s</string>
+    <string name="web_always_shown">always shown</string>
+    <string name="web_only_on_new_tab">only on New Tab</string>
+    <string name="web_hidden">hidden</string>
+    <string name="web_n_style" formatted="false">%1$s style</string>
+    <string name="web_set_once">Set once</string>
+    <string name="web_bookmarks_bar_n" formatted="false">bookmarks bar %1$s</string>
+    <string name="web_scroll_down_for_more_from_dynamic">Scroll down for More from Dynamic Mack and more</string>
+    <string name="web_off_everything_opens_in_a_side">Off: everything opens in a side panel</string>
+    <string name="web_n_below_the_first_screen" formatted="false">%1$s, below the first screen</string>
+    <string name="web_n_of_n_on" formatted="false">%1$s of %2$s on</string>
+    <string name="web_not_kept_in_guest_or_private">Not kept in Guest or private tabs</string>
+    <string name="web_move_n_earlier" formatted="false">Move %1$s earlier</string>
+    <string name="web_move_n_later" formatted="false">Move %1$s later</string>
+    <string name="web_n_widget" formatted="false">%1$s widget</string>
+    <string name="web_turn_a_widget_on_below_first">Turn a widget on below first</string>
+    <string name="web_not_available_here">Not available here</string>
+    <string name="web_phone_upright">phone upright</string>
+    <string name="web_phone_on_its_side">phone on its side</string>
+    <string name="web_now_n_dp_wide" formatted="false">Now %1$s dp wide</string>
+    <string name="web_search_engine_n_change" formatted="false">Search engine: %1$s. Change</string>
+    <string name="web_search_with_n_or_paste_a" formatted="false">Search with %1$s, or paste a link or meeting link</string>
+    <string name="web_tools">Tools</string>
+    <string name="web_greeting_and_date">Greeting and date</string>
+    <string name="web_shields_turbo_and_sharing">Shields, Turbo and sharing</string>
+    <string name="web_meeting_shortcuts">Meeting shortcuts</string>
+    <string name="web_projects">Projects</string>
+    <string name="web_bookmarks">Bookmarks</string>
+    <string name="web_apps">Apps</string>
+    <string name="web_ai_tools">AI tools</string>
+    <string name="web_available">Available</string>
+    <string name="web_needs_permission">Needs permission</string>
+    <string name="web_notifications_are_off">Notifications are off</string>
+    <string name="web_needs_a_fix">Needs a fix</string>
+    <string name="web_fix">Fix</string>
+    <string name="web_sharing_now">Sharing now</string>
+    <string name="web_live_now">Live now</string>
+    <string name="web_stop">Stop</string>
+    <string name="web_update_webview">Update WebView</string>
+    <string name="web_version_too_old">Version too old</string>
+    <string name="web_needs_mackdex">Needs MackDex</string>
+    <string name="web_not_connected">Not connected</string>
+    <string name="web_in_this_browser">in this browser</string>
+    <string name="web_1_connection">1 connection</string>
+    <string name="web_up_to_n_connections" formatted="false">up to %1$s connections</string>
+    <string name="web_connections_per_download">Connections per download</string>
+    <string name="web_blocked_today_2">blocked today</string>
+    <string name="web_open_shields">Open Shields</string>
+    <string name="web_open_turbo_downloads">Open Turbo downloads</string>
+    <string name="web_show_n" formatted="false">Show %1$s</string>
+    <string name="web_screen_sharing_2">screen sharing</string>
+    <string name="web_sharing">Sharing</string>
+    <string name="web_how_screen_sharing_works">How screen sharing works</string>
+    <string name="web_gpc_on">GPC on</string>
+    <string name="web_gpc_off">GPC off</string>
+    <string name="web_n_saved" formatted="false">%1$s saved</string>
+    <string name="web_shields_paused">Shields paused</string>
+    <string name="web_last_7_days">last 7 days</string>
+    <string name="web_last_n_days" formatted="false">last %1$s days</string>
+    <string name="web_n_global_privacy_control_details" formatted="false">%1$s. Global Privacy Control details</string>
+    <string name="web_global_privacy_control">Global Privacy Control</string>
+    <string name="web_n_days" formatted="false">%1$s days</string>
+    <string name="web_today_2">Today</string>
+    <string name="web_meetings">Meetings</string>
+    <string name="web_search_engine_n" formatted="false">Search engine: %1$s</string>
+    <string name="web_good_morning">Good morning</string>
+    <string name="web_good_afternoon">Good afternoon</string>
+    <string name="web_good_evening">Good evening</string>
+    <string name="web_search_or_link">Search or link</string>
+    <string name="web_customize">Customize</string>
+    <string name="web_projects_more_from_dynamic_mack">Projects: more from Dynamic Mack</string>
+    <string name="web_search_apps">Search apps</string>
+    <string name="web_no_app_with_that_name">No app with that name.</string>
+    <string name="web_choose_tools">Choose tools</string>
+    <string name="web_show_hide_and_reorder">Show, hide and reorder</string>
+    <string name="web_search_bookmarks">Search bookmarks</string>
+    <string name="web_developer_of_mack">Developer of Mack</string>
+    <string name="web_support">Support</string>
+    <string name="web_mack_is_one_of_several_projects">Mack is one of several projects by the same developer. These are his own projects, not paid ads.</string>
+    <string name="web_the_list_has_not_been_fetched">The list has not been fetched yet. It arrives with the filter lists, on Wi-Fi only.</string>
+    <string name="web_about_mack">About Mack</string>
+    <string name="web_version_licences_privacy">Version, licences, privacy</string>
+    <string name="web_the_list_is_refreshed_from_the">The list is refreshed from the developer\'s GitHub page together with the filter lists, on Wi-Fi only. Nothing else loads until you tap a link. Hide this panel\'s button in Customize.</string>
+    <string name="web_off_counts_show_as_dots">Off: counts show as dots</string>
+    <string name="web_shields_history">Shields history</string>
+    <string name="web_what_was_blocked_by_site">What was blocked, by site</string>
+    <string name="web_shields_settings">Shields settings</string>
+    <string name="web_privacy_and_protection">Privacy and protection</string>
+    <string name="web_today_n_saved" formatted="false">Today: %1$s saved</string>
+    <string name="web_numbers_are_hidden">Numbers are hidden</string>
+    <string name="web_all_time_n_blocked" formatted="false">All-time: %1$s blocked</string>
+    <string name="web_shields_are_paused">Shields are paused.</string>
+    <string name="web_last_n_days_daily_totals" formatted="false">Last %1$s days (daily totals)</string>
+    <string name="web_daily_totals_appear_after_two_days">Daily totals appear after two days of use</string>
+    <string name="web_blocked_per_day_oldest_first_n" formatted="false">Blocked per day, oldest first: %1$s</string>
+    <string name="web_blocked_per_day_oldest_first">Blocked per day, oldest first</string>
+    <string name="web_on">On</string>
+    <string name="web_off">Off</string>
+    <string name="web_pause">Pause</string>
+    <string name="web_resume">Resume</string>
+    <string name="web_try_again">Try again</string>
+    <string name="web_cancel">Cancel</string>
+    <string name="web_started_just_now">started just now</string>
+    <string name="web_started_n_min_ago" formatted="false">started %1$s min ago</string>
+    <string name="web_started_n_h_ago" formatted="false">started %1$s h ago</string>
+    <string name="web_started_n" formatted="false">started %1$s</string>
+    <string name="web_n_connections" formatted="false">%1$s connections</string>
+    <string name="web_try_now">Try now</string>
+    <string name="web_size_unknown">Size unknown</string>
+    <string name="web_speed">Speed</string>
+    <string name="web_used_by_downloads_that_start_or">Used by downloads that start or continue after you change it.</string>
+    <string name="web_now_downloading">Now downloading</string>
+    <string name="web_pause_all">Pause all</string>
+    <string name="web_downloads_in_progress">Downloads in progress</string>
+    <string name="web_no_downloads_yet">No downloads yet</string>
+    <string name="web_a_file_you_download_shows_here">A file you download shows here while it arrives, with its speed and time left. Tap a download link on any page to start one.</string>
+    <string name="web_nothing_is_downloading_right_now">Nothing is downloading right now.</string>
+    <string name="web_recent">Recent</string>
+    <string name="web_settings">Settings</string>
+    <string name="web_wi_fi_only">Wi-Fi only</string>
+    <string name="web_downloads_wait_until_you_are_on">Downloads wait until you are on Wi-Fi or Ethernet</string>
+    <string name="web_ask_where_to_save_each_file">Ask where to save each file</string>
+    <string name="web_rename_the_file_or_pick_a">Rename the file or pick a folder first</string>
+    <string name="web_downloads_at_once">Downloads at once</string>
+    <string name="web_the_rest_wait_for_their_turn">The rest wait for their turn</string>
+    <string name="web_how_turbo_works">How Turbo works</string>
+    <string name="web_turbo_fetches_one_file_in_several">Turbo fetches one file in several parts at the same time, each over its own connection, and joins them as they arrive.</string>
+    <string name="web_it_helps_most_with_servers_that">It helps most with servers that limit the speed of each connection. A server that does not allow parts gets one plain connection, and the file is the same either way.</string>
+    <string name="web_your_real_speed_still_depends_on">Your real speed still depends on your network and on the server.</string>
+    <string name="web_all_downloads">All downloads</string>
+    <string name="web_the_full_list_with_folders_and">The full list, with folders and sharing</string>
+    <string name="web_and_n_more_in_all_downloads" formatted="false">And %1$s more in All downloads.</string>
+    <string name="web_new_link">New link</string>
+    <string name="web_open_downloads_to_give_n_a" formatted="false">Open Downloads to give %1$s a new link</string>
+    <string name="web_failed">Failed</string>
+    <string name="web_how_sharing_works">How sharing works</string>
+    <string name="web_open_the_meeting_here">Open the meeting here</string>
+    <string name="web_no_app_to_install">No app to install</string>
+    <string name="web_press_share_in_the_meeting">Press Share in the meeting</string>
+    <string name="web_mack_asks_before_anything_is_shared">Mack asks before anything is shared</string>
+    <string name="web_a_ring_closes_while_you_are">A ring closes while you are live</string>
+    <string name="web_stop_from_the_ring_at_any">Stop from the ring at any time</string>
+    <string name="web_no_status_is_shown_until_the">No status is shown until the browser can check it</string>
+    <string name="web_connected">Connected</string>
+    <string name="web_installed_not_verified">Installed, not verified</string>
+    <string name="web_not_installed_mack_works_without_it">Not installed. Mack works without it</string>
+    <string name="web_the_row_with_the_ribbon">The row with the ribbon</string>
+    <string name="web_clock_and_date">Clock and date</string>
+    <string name="web_projects_and_developer_credit">Projects and developer credit</string>
+    <string name="web_the_projects_button_and_panel">The Projects button and panel</string>
+    <string name="web_motion">Motion</string>
+    <string name="web_off_nothing_slides_or_fades">Off: nothing slides or fades</string>
+    <string name="web_open_on_hover">Open on hover</string>
+    <string name="web_true_dark">True Dark</string>
+    <string name="web_off_the_older_filtered_dark_which">Off: the older filtered Dark, which dulls app icons</string>
+    <string name="web_off_under_show_on_this_page">Off under Show on this page</string>
+    <string name="web_the_address_bar_above_does_the">The address bar above does the same</string>
+    <string name="web_not_available_in_this_tab">Not available in this tab</string>
+    <string name="web_off_under_more_options">Off under More options</string>
+    <string name="web_start_page">Start Page</string>
+    <string name="web_classic">Classic</string>
+    <string name="web_material_mack">Material Mack</string>
+    <string name="web_theme">Theme</string>
+    <string name="web_system">System</string>
+    <string name="web_light">Light</string>
+    <string name="web_dark">Dark</string>
+    <string name="web_compact">Compact</string>
+    <string name="web_expanded">Expanded</string>
+    <string name="web_compact_is_used_while_the_page">Compact is used while the page is this narrow. Your choice comes back when there is room.</string>
+    <string name="web_show_on_this_page">Show on this page</string>
+    <string name="web_phone_layout">Phone layout</string>
+    <string name="web_phone_upright_2">Phone upright</string>
+    <string name="web_phone_on_its_side_2">Phone on its side</string>
+    <string name="web_back_to_the_default">Back to the default</string>
+    <string name="web_tabs">Tabs</string>
+    <string name="web_top">Top</string>
+    <string name="web_left">Left</string>
+    <string name="web_right">Right</string>
+    <string name="web_auto_hide">Auto-hide</string>
+    <string name="web_side_tabs">Side tabs</string>
+    <string name="web_a_compact_or_hidden_panel_opens">A compact or hidden panel opens under the pointer</string>
+    <string name="web_open_side_tabs_on_hover">Open side tabs on hover</string>
+    <string name="web_reset_the_panel_width">Reset the panel width</string>
+    <string name="web_help">Help</string>
+    <string name="web_take_the_tour">Take the tour</string>
+    <string name="web_about_two_minutes">About two minutes</string>
+    <string name="web_new">New</string>
+    <string name="web_what_is_new">What is new</string>
+    <string name="web_version_notes">Version notes</string>
+    <string name="web_more_options">More options</string>
+    <string name="web_browser_layout_clock_style_language_backup">Browser layout, clock style, language, backup</string>
+    <string name="web_browser_layout">Browser layout</string>
+    <string name="web_layout_style">Layout style</string>
+    <string name="web_address_bar_position">Address bar position</string>
+    <string name="web_split">Split</string>
+    <string name="web_bottom">Bottom</string>
+    <string name="web_bookmarks_bar">Bookmarks bar</string>
+    <string name="web_always">Always</string>
+    <string name="web_new_tab">New Tab</string>
+    <string name="web_hide">Hide</string>
+    <string name="web_new_tab_background">New Tab background</string>
+    <string name="web_classic_start_page_only">Classic start page only</string>
+    <string name="web_gradients">Gradients</string>
+    <string name="web_image">Image</string>
+    <string name="web_name_in_the_greeting">Name in the greeting</string>
+    <string name="web_what_the_page_shows_while_the">What the page shows while the phone is on its side. Customize always stays.</string>
+    <string name="web_what_the_page_shows_while_the_2">What the page shows while the phone is held upright. Customize always stays.</string>
+    <string name="web_the_search_box_meetings_and_customize">The search box, Meetings and Customize</string>
+    <string name="web_everything_but_the_search_box">Everything but the search box</string>
+    <string name="web_now_n_dp" formatted="false">Now %1$s dp</string>
+    <string name="web_new_in_this_version">New in this version</string>
+    <string name="web_add_bookmark">Add bookmark</string>
+    <string name="web_search_by_voice">Search by voice</string>
+    <string name="web_ai_tools_settings">AI tools settings</string>
+    <string name="web_bookmark_options">Bookmark options</string>
+    <string name="web_back_up_settings">Back up settings</string>
+    <string name="web_restore_settings">Restore settings</string>
+    <string name="web_nothing_to_do_add_a_task">Nothing to do. Add a task above. Your list is kept on this device, for this profile, and is the same on both Start Pages.</string>
+    <string name="web_undo">Undo</string>
+    <string name="web_remove">Remove</string>
+    <string name="web_remove_the_deadline">Remove the deadline</string>
+    <string name="web_add_a_deadline_n" formatted="false">Add a deadline: %1$s</string>
+    <string name="web_to_do_is_not_kept_in">To-Do is not kept in a Guest session or a private tab.</string>
+    <string name="web_n_older_task_is_waiting_for" formatted="false">%1$s older task is waiting for room and will be added as soon as there is some.</string>
+    <string name="web_n_older_tasks_are_waiting_for" formatted="false">%1$s older tasks are waiting for room and will be added as soon as there is some.</string>
+    <string name="web_n_task_was_shortened_to_n" formatted="false">%1$s task was shortened to %2$s characters.</string>
+    <string name="web_n_tasks_were_shortened_to_n" formatted="false">%1$s tasks were shortened to %2$s characters.</string>
+    <string name="web_due_n" formatted="false">Due %1$s</string>
+    <string name="web_overdue_since_n" formatted="false">Overdue since %1$s</string>
+    <string name="web_overdue_by_1_day">Overdue by 1 day</string>
+    <string name="web_overdue_by_n_days" formatted="false">Overdue by %1$s days</string>
+    <string name="web_due_today">Due today</string>
+    <string name="web_due_tomorrow">Due tomorrow</string>
+    <string name="web_n_overdue" formatted="false">%1$s overdue</string>
+    <string name="web_n_due_today" formatted="false">%1$s due today</string>
+    <string name="web_deadline">Deadline</string>
+    <string name="web_tomorrow">Tomorrow</string>
+    <string name="web_time_optional">Time (optional)</string>
+    <string name="web_set">Set</string>
+    <string name="web_mack_today_shields_turbo_downloads_and">Mack today: Shields, Turbo downloads and screen sharing</string>
+    <string name="web_search_engine">Search engine</string>
+    <string name="web_search_or_paste_a_link_or">Search, or paste a link or meeting link</string>
+    <string name="web_shortcuts">Shortcuts</string>
+    <string name="web_favorites">Favorites</string>
+    <string name="web_paste_a_link_from_the_clipboard">Paste a link from the clipboard into the search box</string>
+    <string name="web_paste_link">Paste link</string>
+    <string name="web_mack_today">Mack today</string>
+    <string name="web_widgets">Widgets</string>
+    <string name="web_ads_and_trackers_that_mack_stopped">Ads and trackers that Mack stopped before they could load, with what that saved you.</string>
+    <string name="web_blocked_all_time">blocked all-time</string>
+    <string name="web_data_saved">data saved</string>
+    <string name="web_time_saved">time saved</string>
+    <string name="web_downloads">Downloads</string>
+    <string name="web_share_your_screen_no_app_needed">Share your screen, no app needed</string>
+    <string name="web_meetings_run_in_mack_itself_nothing">Meetings run in Mack itself. Nothing is captured until you agree.</string>
+    <string name="web_open_a_meeting">Open a meeting</string>
+    <string name="web_open_a_meeting_link_here_or">Open a meeting link here, or pick a service in Meetings.</string>
+    <string name="web_press_share_screen">Press Share screen</string>
+    <string name="web_use_the_button_inside_the_meeting">Use the button inside the meeting, as you would on a computer.</string>
+    <string name="web_choose_what_to_share">Choose what to share</string>
+    <string name="web_nothing_is_captured_until_you_agree">Nothing is captured until you agree.</string>
+    <string name="web_show_the_meeting_services">Show the meeting services</string>
+    <string name="web_mack_is_one_of_several_projects_2">Mack is one of several projects by the same developer.</string>
+    <string name="web_created_and_developed_by">Created and developed by</string>
+    <string name="web_also_known_as_dynamic_mack">also known as Dynamic_Mack.</string>
+    <string name="web_about_the_developer">About the developer</string>
+    <string name="web_support_the_work">Support the work</string>
+    <string name="web_these_are_the_developers_own_projects">These are the developer\'s own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists, on Wi-Fi only; nothing else loads and nothing is tracked until you tap a button. You can hide this in Customize.</string>
+    <string name="web_these_are_the_developers_own_projects_2">These are the developer\'s own projects, not paid ads. The list is refreshed from his GitHub page together with the filter lists, on Wi-Fi only; nothing else loads and nothing is tracked until you tap a button. You can hide the link in Customize.</string>
+    <string name="web_more_from">More from</string>
+    <string name="web_start_page_layout">Start Page layout</string>
+    <string name="web_close_customize">Close Customize</string>
+    <string name="web_how_much_on_the_page">How much on the page</string>
+    <string name="web_on_this_phone">On this phone</string>
+    <string name="web_reset">Reset</string>
+    <string name="web_which_way_the_phone_is_held">Which way the phone is held</string>
+    <string name="web_each_way_of_holding_the_phone">Each way of holding the phone keeps its own parts. Shortcuts are always one row, and Customize is always there.</string>
+    <string name="web_wallpaper">Wallpaper</string>
+    <string name="web_choose_picture">Choose picture</string>
+    <string name="web_remove_picture">Remove picture</string>
+    <string name="web_top_of_the_page">Top of the page</string>
+    <string name="web_logo_clock">Logo + clock</string>
+    <string name="web_nothing">Nothing</string>
+    <string name="web_clock_style">Clock style</string>
+    <string name="web_layout">Layout</string>
+    <string name="web_centred">Centred</string>
+    <string name="web_two_columns">Two columns</string>
+    <string name="web_two_columns_applies_when_the_tablet">Two columns applies when the tablet is on its side. Portrait and phone stay centred.</string>
+    <string name="web_both_as_tabs">Both, as tabs</string>
+    <string name="web_on_the_page">On the page</string>
+    <string name="web_shields_turbo_and_screen_sharing_in">Shields, Turbo and screen sharing in one line</string>
+    <string name="web_turn_off_before_you_share_your">Turn off before you share your screen</string>
+    <string name="web_the_developers_own_projects_not_paid">The developer\'s own projects, not paid ads</string>
+    <string name="web_page_scrolls">Page scrolls</string>
+    <string name="web_getting_busy_this_many_widgets_covers">Getting busy. This many widgets covers most of the wallpaper.</string>
+    <string name="web_back_to_balanced">Back to Balanced</string>
+    <string name="web_below_the_first_screen">Below the first screen</string>
+    <string name="web_each_one_also_stays_where_it">Each one also stays where it is now: in the status line and in its side panel.</string>
+    <string name="web_where_the_tabs_are">Where the tabs are</string>
+    <string name="web_top_strip">Top strip</string>
+    <string name="web_side_left">Side, left</string>
+    <string name="web_side_right">Side, right</string>
+    <string name="web_side_tabs_widen_when_the_pointer">Side tabs widen when the pointer is over them</string>
+    <string name="web_reset_the_side_width">Reset the side width</string>
+    <string name="web_mack_theme">Mack theme</string>
+    <string name="web_browser">Browser</string>
+    <string name="web_layout_style_address_bar_bookmarks_bar">Layout style, address bar, bookmarks bar</string>
+    <string name="web_set_once_they_apply_to_the">Set once; they apply to the whole browser</string>
+    <string name="web_automatic">Automatic</string>
+    <string name="web_address_bar_position_phone_layout">Address bar position (phone layout)</string>
+    <string name="web_applies_to_portrait_mobile_mode_only">Applies to Portrait / Mobile mode only.</string>
+    <string name="web_always_show">Always show</string>
+    <string name="web_only_on_new_tab_2">Only on New Tab</string>
+    <string name="web_all_appearance_settings">All appearance settings</string>
+    <string name="web_opens_settings">Opens Settings</string>
+    <string name="web_setup_guide">Setup guide</string>
+    <string name="web_start_page_layout_shields_and_turbo">Start Page, layout, Shields and Turbo in about a minute</string>
+    <string name="web_close_mack_today">Close Mack today</string>
+    <string name="web_screen_sharing_no_app_needed_2">Screen sharing · no app needed</string>
+    <string name="web_press_share_screen_inside_the_meeting">Press Share screen inside the meeting.</string>
+    <string name="web_choose_what_to_share_nothing_is">Choose what to share. Nothing is captured until you agree.</string>
+    <string name="web_status">Status</string>
+    <string name="web_close_more_from_dynamic_mack">Close More from Dynamic Mack</string>
+    <string name="web_more_projects_from_the_developer_of">More projects from the developer of Mack</string>
+    <string name="web_mack_is_one_of_several_projects_3">Mack is one of several projects by the same developer. Here they are.</string>
+    <string name="web_a_drawing_of_the_mackdex_desktop">A drawing of the MackDex desktop: a top bar, two app windows and a dock</string>
+    <string name="web_the_mack_logo_above_a_browser">The Mack logo above a browser tab strip and address bar</string>
+    <string name="web_the_vantage_logo_a_pulse_line">The Vantage logo: a pulse line on a blue and teal tile</string>
+    <string name="web_a_drawing_of_the_visionpath_cane">A drawing of the VisionPath cane sensing ahead at head, knee and ground level</string>
+    <string name="web_head">HEAD</string>
+    <string name="web_knee">KNEE</string>
+    <string name="web_ground">GROUND</string>
+    <string name="web_close_to_do">Close To-Do</string>
+    <string name="web_tasks">Tasks</string>
+    <string name="web_nothing_to_do">Nothing to do</string>
+    <string name="web_add_a_task_above_your_list">Add a task above. Your list is kept on this device, for this profile only.</string>
+    <string name="web_this_list_is_the_same_on">This list is the same on both Start Pages.</string>
+    <string name="web_close_apps">Close Apps</string>
+    <string name="web_close_add_a_favorite">Close Add a favorite</string>
+    <string name="web_address">Address</string>
+    <string name="web_name_optional">Name (optional)</string>
+    <string name="web_favorites_are_your_bookmarks_you_can">Favorites are your bookmarks. You can also star any page from the address bar.</string>
+    <string name="web_manage_bookmarks">Manage bookmarks</string>
+    <string name="web_bookmarks_saved">Bookmarks saved</string>
+    <string name="web_close_bookmarks">Close bookmarks</string>
+    <string name="web_close">Close</string>
+    <string name="web_no_bookmarks_yet">No bookmarks yet</string>
+    <string name="web_star_a_page_and_it_lands">Star a page and it lands here.</string>
+    <string name="web_manage_all_bookmarks">Manage all bookmarks</string>
+    <string name="web_to_share_your_screen">to share your screen</string>
+    <string name="web_on_this_device">on this device</string>
+    <string name="web_resize_the_sheet">Resize the sheet</string>
+    <string name="web_switch_panel">Switch panel</string>
+    <string name="web_mackdex_connected">MackDex connected</string>
+    <string name="web_mackdex_untrusted">MackDex untrusted</string>
+    <string name="web_get_mackdex">Get MackDex</string>
+    <string name="web_new_meeting">New meeting</string>
+    <string name="web_join_a_meeting">Join a meeting</string>
+    <string name="web_private_tab">Private tab</string>
+    <string name="web_search_or_enter_an_address_below">Search or enter an address below, or use the address bar.</string>
+    <string name="web_search_or_enter_address">Search or enter address</string>
+    <string name="web_go">Go</string>
+    <string name="web_not_saved">Not saved</string>
+    <string name="web_browsing_history_page_pictures_site_icons">Browsing history, page pictures, site icons and To-Do.</string>
+    <string name="web_still_visible">Still visible</string>
+    <string name="web_websites_your_network_provider_and_your">Websites, your network provider and your employer or school can see what you visit. Files you download and bookmarks you add stay on this device.</string>
+    <string name="web_closing_the_last_private_tab_clears">Closing the last private tab clears its cookies and site data.</string>
+</resources>

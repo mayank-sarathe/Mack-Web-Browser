@@ -34,7 +34,7 @@ class TodoDeadlineWiringTest {
     }
     @Test fun setChangeAndRemoveAreOnBothPages() {
         assertTrue(home.contains("send('todo:due:'+e.id+':'+e.due)") && home.contains("id=\"td-due\"") && home.contains("id=\"td-pick-x\""))
-        assertTrue(list.contains("send(\"todo:addat:\" + addDue + \"|\" + text)") && list.contains("wish(\"due\", x.id, v)") && list.contains("\"todoDueClear\", \"Remove\""))
+        assertTrue(list.contains("send(\"todo:addat:\" + addDue + \"|\" + text)") && list.contains("wish(\"due\", x.id, v)") && list.contains("\"todoDueClear\", _t(\"Remove\")"))
         assertTrue("redrawn when the day or the minute turns", home.contains("setInterval(todoTick,20000)") && list.contains("setInterval(tick, 20000)"))
         assertTrue("Back closes the picker first", home.contains("m.type === 'back' && TodoDue.back()") && File(my + "scripts/my-mackdex.js").readText().contains("window.TodoDue && TodoDue.back()"))
     }

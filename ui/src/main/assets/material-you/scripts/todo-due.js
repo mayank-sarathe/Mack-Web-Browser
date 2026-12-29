@@ -11,6 +11,11 @@
     "use strict";
     var RE = /^(\d{4})-(\d{2})-(\d{2})(?:T([01]\d|2[0-3]):([0-5]\d))?$/, MIN = 2000, MAX = 2100;
 
+    // The words in the app's language (mack-words.js). Without it, as here, the English.
+    function t(s) { return root._t ? root._t(s) : s; }
+    function f(s, a) { return t(s).replace("%1$s", a); }
+    function locale() { var l = root.mackWords ? root.mackWords.lang() : "en"; return l === "en" ? [] : l; }
+
     function parts(s) {
         var m = typeof s === "string" ? RE.exec(s) : null; if (!m) return null;
         var y = +m[1], mo = +m[2], d = +m[3], c = new Date(Date.UTC(y, mo - 1, d));
@@ -26,17 +31,17 @@
     function order(s) { return s.length === 10 ? s + "T24:00" : s; }
     function overdue(s, now) { var p = parts(s); return !!p && (p.time ? s < minuteOf(now) : p.day < dayOf(now)); }
 
-    function clock(time) { return new Date(2001, 0, 1, +time.slice(0, 2), +time.slice(3)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
-    function date(p, n) { var o = { day: "numeric", month: "short" }; if (n > 300 || n < -300) o.year = "numeric"; return new Date(p.y, p.mo - 1, p.d, 12).toLocaleDateString([], o); }
+    function clock(time) { return new Date(2001, 0, 1, +time.slice(0, 2), +time.slice(3)).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }); }
+    function date(p, n) { var o = { day: "numeric", month: "short" }; if (n > 300 || n < -300) o.year = "numeric"; return new Date(p.y, p.mo - 1, p.d, 12).toLocaleDateString(locale(), o); }
     /** The short words under a task: { text, late, soon }; null without a (valid) deadline. A completed task only names its date. */
     function line(s, now, done) {
         var p = parts(s); if (!p) return null;
         var n = daysBetween(dayOf(now), p.day), late = !done && overdue(s, now), at = p.time ? " " + clock(p.time) : "", text;
-        if (done) return { text: "Due " + date(p, n) + at, late: false, soon: false };
-        if (late) text = n === 0 ? "Overdue since " + clock(p.time) : "Overdue by " + (-n === 1 ? "1 day" : -n + " days");
-        else if (n === 0) text = "Due today" + at;
-        else if (n === 1) text = "Due tomorrow" + at;
-        else text = "Due " + date(p, n) + at;
+        if (done) return { text: f("Due %1$s", date(p, n) + at), late: false, soon: false };
+        if (late) text = n === 0 ? f("Overdue since %1$s", clock(p.time)) : -n === 1 ? t("Overdue by 1 day") : f("Overdue by %1$s days", -n);
+        else if (n === 0) text = t("Due today") + at;
+        else if (n === 1) text = t("Due tomorrow") + at;
+        else text = f("Due %1$s", date(p, n) + at);
         return { text: text, late: late, soon: !late && n === 0 };
     }
     /**
@@ -53,7 +58,7 @@
     function summary(items, now) {
         var late = 0, soon = 0;
         (items || []).forEach(function (x) { if (x.done) return; var l = line(x.due, now); if (l && l.late) late++; else if (l && l.soon) soon++; });
-        return [late ? late + " overdue" : "", soon ? soon + " due today" : ""].filter(Boolean).join(" \u00b7 ");
+        return [late ? f("%1$s overdue", late) : "", soon ? f("%1$s due today", soon) : ""].filter(Boolean).join(" \u00b7 ");
     }
     /** Changes exactly when any words on screen would: a page left open redraws at midnight or when a time passes. */
     function stamp(items, now) { return (items || []).map(function (x) { var l = x.done ? null : line(x.due, now); return l ? l.text : ""; }).join("|") + "|" + dayOf(now); }
@@ -73,16 +78,16 @@
     function ask(o) {
         close();
         var cur = parts(o.value), today = dayOf(new Date());
-        var d = el("dialog", "tddlg"); d.setAttribute("aria-label", "Deadline");
-        d.appendChild(el("h3", null, "Deadline"));
-        var quick = el("div", "tddlg-q"), a = btn("tddlg-b", "Today"), b = btn("tddlg-b", "Tomorrow");
+        var d = el("dialog", "tddlg"); d.setAttribute("aria-label", t("Deadline"));
+        d.appendChild(el("h3", null, t("Deadline")));
+        var quick = el("div", "tddlg-q"), a = btn("tddlg-b", t("Today")), b = btn("tddlg-b", t("Tomorrow"));
         quick.appendChild(a); quick.appendChild(b); d.appendChild(quick);
         function field(label, type, value) {
             var w = el("label", "tddlg-f"), i = el("input"); i.type = type; i.value = value; w.appendChild(el("span", null, label)); w.appendChild(i); d.appendChild(w); return i;
         }
-        var day = field("Date", "date", cur ? cur.day : ""), time = field("Time (optional)", "time", cur ? cur.time : "");
+        var day = field(t("Date"), "date", cur ? cur.day : ""), time = field(t("Time (optional)"), "time", cur ? cur.time : "");
         day.min = MIN + "-01-01"; day.max = MAX + "-12-31";
-        var foot = el("div", "tddlg-a"), rm = btn("tddlg-b", "Remove"), no = btn("tddlg-b", "Cancel"), ok = btn("tddlg-b pri", "Set");
+        var foot = el("div", "tddlg-a"), rm = btn("tddlg-b", t("Remove")), no = btn("tddlg-b", t("Cancel")), ok = btn("tddlg-b pri", t("Set"));
         rm.hidden = !cur; foot.appendChild(rm); foot.appendChild(el("span")); foot.appendChild(no); foot.appendChild(ok); d.appendChild(foot);
         function value(on) { var v = on + (time.value ? "T" + time.value.slice(0, 5) : ""); return valid(v) ? v : ""; }
         function give(v) { if (o.done) o.done(v); close(); }

@@ -105,7 +105,7 @@ class ClassicScrollTest {
         assertTrue(css.contains("#tdbtn{inset-inline-start:20px} #appbtn{inset-inline-end:20px}"))
         // To-Do: only where a list is kept, with the number left; Apps: only when there is a list to show
         val badge = home.substring(home.indexOf("function tdBadge(n)"), home.indexOf("/* ---------- To-Do: the profile's task list."))
-        assertTrue(badge.contains("bt.hidden=!ok;") && badge.contains("ok=tdOk(n)") && badge.contains("'To-Do'+(left?': '+left+' left':'')+'. Open the list'"))
+        assertTrue(badge.contains("bt.hidden=!ok;") && badge.contains("ok=tdOk(n)") && badge.contains("left?_f('To-Do: %1\$s left. Open the list',left):_t('To-Do. Open the list')"))
         assertTrue(home.contains("$('appbtn').hidden=!APPS;"))
         assertTrue("both start hidden", home.contains("id=\"tdbtn\" class=\"fab plate\" aria-label=\"To-Do\" hidden") && home.contains("id=\"appbtn\" class=\"fab plate\" aria-label=\"Apps\" hidden"))
         // they open on the side their button is on, as on the Material You page
@@ -139,7 +139,7 @@ class ClassicScrollTest {
         val build = home.substring(home.indexOf("function wBuild("), home.indexOf("function drawShelf("))
         assertEquals(3, Regex("""el\('div','pl',""").findAll(build).count()); assertTrue(build.contains("else if(k==='todo') w=todoBuild();"))
         assertFalse("no Clock card and no Dynamic Mack card", build.contains("k==='clock'") || build.contains("k==='proj'") || home.contains("w-clock") || home.contains(" w-proj") || home.contains(".w-proj"))
-        assertTrue("the Turbo card says what is downloading now", build.contains("v.run?v.run+' downloading':(t.mode||'')") && home.contains("if(NT&&was!==dlRun()){ drawShelf(NT); bandsDraw(NT) }"))
+        assertTrue("the Turbo card says what is downloading now", build.contains("v.run?_f('%1\$s downloading',v.run):(t.mode||'')") && home.contains("if(NT&&was!==dlRun()){ drawShelf(NT); bandsDraw(NT) }"))
     }
     @Test fun theStatusLineIsUntouched() {
         assertEquals("display:inline-flex;align-items:center;height:40px;border-radius:20px;margin-top:var(--sp-line);padding:0 6px;max-width:100%", rule("#line"))

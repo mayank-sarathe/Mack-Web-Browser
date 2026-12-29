@@ -328,7 +328,7 @@ class DownloadsPanel(private val env: PanelEnv, private val downloads: DownloadC
         var active = false
         views.clear(); segBars.clear(); chips.clear(); lastSig = signature(downloads.rows())
         val bar = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPaddingRelative(dp(4), dp(4), 0, dp(8)) }
-        bar.addView(kit.text("${list.size} ${if (list.size == 1) "download" else "downloads"}", 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(kit.text(context.resources.getQuantityString(R.plurals.downloads_count, list.size, list.size), 12f, kit.mute), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(kit.smallButton(context.getString(R.string.clear_finished)) { confirmClear(all = false) }, LayoutParams(LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
         bar.addView(kit.smallButton(context.getString(R.string.clear_all), danger = true) { confirmClear(all = true) })
         body.addView(bar)

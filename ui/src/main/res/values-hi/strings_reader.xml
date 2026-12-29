@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reading_speed">पढ़ने की रफ़्तार</string>
+    <string name="reading_speed_value">पढ़ने की रफ़्तार %1$s</string>
+    <string name="page_colour">पेज का रंग</string>
+    <string name="page_colour_value">पेज का रंग: %1$s</string>
+    <string name="smaller_text">छोटा टेक्स्ट</string>
+    <string name="larger_text">बड़ा टेक्स्ट</string>
+    <string name="close_reader">रीडर व्यू बंद करें</string>
+    <string name="listen">सुनें</string>
+    <string name="read_aloud">पढ़कर सुनाएं</string>
+    <string name="starting">शुरू हो रहा है…</string>
+    <string name="reader_web_only">रीडर व्यू वेब पेजों पर चलता है</string>
+    <string name="no_article">इस पेज पर कोई लेख नहीं मिला</string>
+    <string name="nothing_to_read">इस पेज पर पढ़ने के लिए कुछ नहीं</string>
+    <string name="no_tts">इस डिवाइस पर बोलकर पढ़ने वाला इंजन नहीं है</string>
+    <string name="voice_failed">पढ़ना रुक गया: आवाज़ में गड़बड़ी</string>
+    <string name="no_offline_voice">%1$s के लिए कोई ऑफ़लाइन आवाज़ नहीं है. Android की टेक्स्ट-से-बोली सेटिंग में जोड़ें.</string>
+    <string name="this_language">इस भाषा</string>
+</resources>

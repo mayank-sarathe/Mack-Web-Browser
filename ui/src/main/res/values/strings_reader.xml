@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reading_speed">Reading speed</string>
+    <string name="reading_speed_value">Reading speed %1$s</string>
+    <string name="page_colour">Page colour</string>
+    <string name="page_colour_value">Page colour: %1$s</string>
+    <string name="smaller_text">Smaller text</string>
+    <string name="larger_text">Larger text</string>
+    <string name="close_reader">Close reader view</string>
+    <string name="listen">Listen</string>
+    <string name="read_aloud">Read aloud</string>
+    <string name="starting">Starting…</string>
+    <string name="reader_web_only">Reader view works on web pages</string>
+    <string name="no_article">No article found on this page</string>
+    <string name="nothing_to_read">Nothing to read on this page</string>
+    <string name="no_tts">No text-to-speech engine on this device</string>
+    <string name="voice_failed">Reading stopped: the voice failed</string>
+    <string name="no_offline_voice">No offline voice for %1$s. Add one in Android\'s text-to-speech settings.</string>
+    <string name="this_language">this language</string>
+</resources>

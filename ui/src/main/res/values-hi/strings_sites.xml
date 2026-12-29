@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forget_site">इस साइट को भूलें</string>
+    <string name="forget_confirm">भूलें</string>
+    <string name="forget_unsupported">किसी एक साइट को भूलने के लिए Android System WebView अपडेट करें.</string>
+    <string name="forget_failed">इस साइट को भूला नहीं जा सका. ‘ब्राउज़िंग डेटा साफ़ करें’ इस्तेमाल करें.</string>
+    <string name="forget_title">%1$s को भूलें?</string>
+    <string name="forget_message">%1$s और उसके सभी सबडोमेन की कुकी, साइट डेटा और कैश इस प्रोफ़ाइल से मिट जाएंगे, साथ ही इतिहास, साइट की सेव पसंद और खुले टैब भी. आप वहां से साइन आउट हो जाएंगे, पर साइन-इन बॉक्स में लिखा नाम और पासवर्ड Mack बंद होने तक याद रह सकता है. बुकमार्क और डाउनलोड रहेंगे. इसे वापस नहीं किया जा सकता.</string>
+    <string name="forgot_site">%1$s को भूल गए</string>
+    <string name="secure_connection">सुरक्षित कनेक्शन (HTTPS)</string>
+    <string name="connection_not_secure">इस साइट से आपका कनेक्शन सुरक्षित नहीं है</string>
+    <string name="not_secure">सुरक्षित नहीं</string>
+    <string name="insecure_note">यहां आप जो भेजते या पढ़ते हैं, उसे नेटवर्क पर देखा या बदला जा सकता है. पासवर्ड या कार्ड की जानकारी न डालें.</string>
+    <string name="private_choices_forgotten">प्राइवेट टैब: टैब बंद होने पर यहां चुनी पसंद भुला दी जाती है.</string>
+    <string name="default_on">डिफ़ॉल्ट (चालू)</string>
+    <string name="default_off">डिफ़ॉल्ट (बंद)</string>
+    <string name="on_word">चालू</string>
+    <string name="off_word">बंद</string>
+    <string name="microphone">माइक्रोफ़ोन</string>
+    <string name="popups_row">पॉप-अप</string>
+    <string name="shields_word">शील्ड्स</string>
+    <string name="shields_websites_only">शील्ड्स सिर्फ़ वेबसाइटों पर लागू होते हैं</string>
+    <string name="site_settings_websites_only">साइट सेटिंग सिर्फ़ वेबसाइटों पर लागू होती हैं</string>
+    <string name="try_https">HTTPS आज़माएं</string>
+    <string name="continue_http">HTTP पर ही रहें</string>
+    <string name="done_word">हो गया</string>
+</resources>

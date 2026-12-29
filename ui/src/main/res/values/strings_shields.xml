@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shields_history">Shields history</string>
+    <string name="today">Today</string>
+    <string name="seven_days">7 days</string>
+    <string name="all_time">All-time</string>
+    <string name="blocked_word">blocked</string>
+    <string name="estimated_savings">Estimated savings</string>
+    <string name="data_saved">Data saved</string>
+    <string name="today_all_time">Today %1$s · All-time %2$s</string>
+    <string name="time_saved">Time saved</string>
+    <string name="estimates_note">Estimates: %1$s KB and %2$s ms for each blocked request.</string>
+    <string name="numbers_hidden">Numbers are hidden. Turn on Show numbers in the Start Page\'s Customize menu.</string>
+    <string name="top_blocked_sites">Top blocked sites (last 30 days)</string>
+    <string name="no_per_site_data">No per-site data yet. Earlier totals are kept above; the list of blocked hostnames starts filling from this version, as pages load.</string>
+    <string name="nothing_blocked">Nothing blocked yet. Blocked hostnames show up here as pages load.</string>
+    <string name="per_site_since">Per-site counts have been collected since %1$s. Totals from before that are included in the cards above.</string>
+    <string name="breakdown">Breakdown by category</string>
+    <string name="blocked_requests">Blocked requests</string>
+    <string name="breakdown_note">Ads, trackers, scripts and hidden page elements are not counted separately: the filter engine only reports that a request was blocked, so no split is shown rather than an invented one.</string>
+    <string name="actions">Actions</string>
+    <string name="open_shields">Open Shields settings</string>
+    <string name="open_shields_note">Mode, filter lists, sign-in protection</string>
+    <string name="check_filters">Check filter updates</string>
+    <string name="check_filters_note">Downloads newer EasyList, EasyPrivacy and uBlock lists</string>
+    <string name="checking_filters">Checking filter lists…</string>
+    <string name="update_check_failed">Could not check for updates.</string>
+    <string name="filters_unreachable">Could not reach %1$s list(s); kept the previous copies.</string>
+    <string name="filters_updated">Updated %1$s list(s).</string>
+    <string name="up_to_date">Already up to date.</string>
+    <string name="clear_shields_history">Clear Shields history</string>
+    <string name="clear_shields_note">Deletes the counts and blocked hostnames stored on this device</string>
+    <string name="clear_shields_title">Clear Shields history?</string>
+    <string name="clear_shields_message">The blocked counts (today, 7 days, all-time) and the list of blocked hostnames are deleted from this device. Shields keeps blocking. This cannot be undone.</string>
+    <string name="shields_cleared">Shields history cleared</string>
+</resources>

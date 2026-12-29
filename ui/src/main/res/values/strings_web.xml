@@ -517,4 +517,13 @@
     <string name="web_still_visible">Still visible</string>
     <string name="web_websites_your_network_provider_and_your">Websites, your network provider and your employer or school can see what you visit. Files you download and bookmarks you add stay on this device.</string>
     <string name="web_closing_the_last_private_tab_clears">Closing the last private tab clears its cookies and site data.</string>
+    <string name="web_open_in_new_tab">Open in new tab</string>
+    <string name="web_copy_url">Copy URL</string>
+    <string name="web_clear_search">Clear search</string>
+    <string name="web_decrease">Decrease</string>
+    <string name="web_increase">Increase</string>
+    <string name="web_favicon">Favicon</string>
+    <string name="web_language">Language</string>
+    <string name="web_expand_collapse">Expand / collapse</string>
+    <string name="web_section_options">Section options</string>
 </resources>

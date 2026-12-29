@@ -18,8 +18,8 @@
     // The page's own words in the app's language (mack-words.js): _t for a phrase, _f for one with places, h_ for a phrase put into markup.
     var _t = window._t || function (s) { return s; }, _f = window._f || function (s) { return s; };
     function h_(s) { return esc(_t(s)); }
-    // What index.html writes in Mack's own blocks, before anything of the user's is drawn into them.
-    if (window._apply) { ["bookmarkSidebar", "mdxPanel", "mackdexStatsSlot"].forEach(function (id) { window._apply(document.getElementById(id)); });
+    // What index.html writes in Mack's own blocks, and what the page's language files leave in English, before anything of the user's is drawn.
+    if (window._apply) { ["bookmarkSidebar", "editBookmarkModal", "searchbar", "menuBar", "mdxPanel", "mackdexStatsSlot"].forEach(function (id) { window._apply(document.getElementById(id)); });
         var tools = document.getElementById("mdxCorners"); if (tools) tools.setAttribute("aria-label", window._t("Tools")); }
     function setText(e, t) { if (e && e.textContent !== t) e.textContent = t; }
     function fmt(n) { try { return Number(n).toLocaleString(root.lang || "en"); } catch (e) { return String(n); } }

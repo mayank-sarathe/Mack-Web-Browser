@@ -549,4 +549,14 @@ private val START_WORDS: Map<String, Int> = mapOf(
     "Still visible" to R.string.web_still_visible,
     "Websites, your network provider and your employer or school can see what you visit. Files you download and bookmarks you add stay on this device." to R.string.web_websites_your_network_provider_and_your,
     "Closing the last private tab clears its cookies and site data." to R.string.web_closing_the_last_private_tab_clears,
+    // labels of the Material You page's own blocks that its language files do not name
+    "Open in new tab" to R.string.web_open_in_new_tab,
+    "Copy URL" to R.string.web_copy_url,
+    "Clear search" to R.string.web_clear_search,
+    "Decrease" to R.string.web_decrease,
+    "Increase" to R.string.web_increase,
+    "Favicon" to R.string.web_favicon,
+    "Language" to R.string.web_language,
+    "Expand / collapse" to R.string.web_expand_collapse,
+    "Section options" to R.string.web_section_options,
 )

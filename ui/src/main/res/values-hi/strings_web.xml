@@ -517,4 +517,13 @@
     <string name="web_still_visible">फिर भी दिखता है</string>
     <string name="web_websites_your_network_provider_and_your">आप क्या देखते हैं, यह वेबसाइटें, आपका नेटवर्क प्रदाता और आपका दफ़्तर या स्कूल देख सकते हैं. डाउनलोड की गई फ़ाइलें और जोड़े गए बुकमार्क इस डिवाइस पर रहते हैं.</string>
     <string name="web_closing_the_last_private_tab_clears">आखिरी प्राइवेट टैब बंद करने पर उसकी कुकी और साइट डेटा मिट जाते हैं.</string>
+    <string name="web_open_in_new_tab">नए टैब में खोलें</string>
+    <string name="web_copy_url">URL कॉपी करें</string>
+    <string name="web_clear_search">खोज साफ़ करें</string>
+    <string name="web_decrease">घटाएं</string>
+    <string name="web_increase">बढ़ाएं</string>
+    <string name="web_favicon">साइट का आइकन</string>
+    <string name="web_language">भाषा</string>
+    <string name="web_expand_collapse">खोलें या समेटें</string>
+    <string name="web_section_options">सेक्शन के विकल्प</string>
 </resources>

@@ -20,6 +20,7 @@ internal fun downloadWording(context: Context) = object : DownloadsPayload.Wordi
 /** What is stored in a download's error, or said by the engine, in the user's language. Anything else is shown as it came. */
 internal fun Context.downloadMessage(english: String): String {
     DOWNLOAD_MESSAGES[english]?.let { return getString(it) }
+    PAGE_TOO_LARGE.matchEntire(english)?.let { return getString(R.string.dl_error_page_too_large, it.groupValues[1]) }
     val code = Regex("HTTP (\\d{3})").find(english)?.groupValues?.get(1) ?: return english
     return getString(when {
         english.startsWith("The link expired") -> R.string.dl_error_link_expired_code
@@ -31,6 +32,8 @@ internal fun Context.downloadMessage(english: String): String {
     }, code)
 }
 
+private val PAGE_TOO_LARGE = Regex("Files over (\\d+) MB cannot be saved from a page")
+
 private val DOWNLOAD_MESSAGES = mapOf(
     "Waiting for Wi-Fi" to R.string.dl_waiting_wifi, "Waiting for network" to R.string.dl_waiting_network,
     "Connection lost" to R.string.dl_error_connection_lost, "No internet connection" to R.string.dl_error_no_internet,
@@ -41,6 +44,10 @@ private val DOWNLOAD_MESSAGES = mapOf(
     "Could not write the file" to R.string.dl_error_write, "The page took too long to hand over the file" to R.string.dl_error_page_slow,
     "The page closed the file before it was saved" to R.string.dl_error_page_closed, "The page returned no data" to R.string.dl_error_no_data,
     "The page returned an empty slice" to R.string.dl_error_empty_slice,
+    "Network error" to R.string.dl_error_network, "Connection closed early" to R.string.dl_error_closed_early,
+    "Connection stalled" to R.string.dl_error_stalled, "Download incomplete" to R.string.dl_error_incomplete,
+    "File size mismatch" to R.string.dl_error_size_mismatch, "Could not replace the partial file" to R.string.dl_error_replace_partial,
+    "Too many redirects" to R.string.dl_error_redirects, "Server keeps refusing parallel connections" to R.string.dl_error_no_parallel,
 )
 
 /** [DownloadFlyoutText.friendlyError] in the user's language. */

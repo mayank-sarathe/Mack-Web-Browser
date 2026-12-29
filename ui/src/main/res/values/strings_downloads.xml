@@ -51,4 +51,13 @@
     <string name="saved_named">Saved %1$s</string>
     <string name="no_app_for_file">No app can open this file</string>
     <string name="file_gone">The file is gone</string>
+    <string name="dl_error_page_too_large">Files over %1$s MB cannot be saved from a page</string>
+    <string name="dl_error_network">Network error</string>
+    <string name="dl_error_closed_early">Connection closed early</string>
+    <string name="dl_error_stalled">Connection stalled</string>
+    <string name="dl_error_incomplete">Download incomplete</string>
+    <string name="dl_error_size_mismatch">File size mismatch</string>
+    <string name="dl_error_replace_partial">Could not replace the partial file</string>
+    <string name="dl_error_redirects">Too many redirects</string>
+    <string name="dl_error_no_parallel">Server keeps refusing parallel connections</string>
 </resources>

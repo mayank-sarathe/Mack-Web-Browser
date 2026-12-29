@@ -340,7 +340,7 @@ class OverlayHost(
     val about: AboutPage = AboutPage(context, kit, object : AboutHost {
         override fun appVersion() = this@OverlayHost.appVersion()
         override fun engineName() = engine.name
-        override fun filterEngineName() = shields.engineName
+        override fun filterEngineName() = context.said(shields.engineName)
         override fun projects() = io.github.mackweb.browser.shields.ProjectsManager.of(context).current()
         override fun blockedToday() = shields.blockedToday()
         override fun close() { router.close(io.github.mackweb.browser.engine.InternalPage.ABOUT) }
@@ -377,19 +377,19 @@ class OverlayHost(
         override var fingerprintProtection: Boolean
             get() = shields.sites.fingerprint
             set(v) { shields.sites.fingerprint = v }
-        override val webAuthnStatus: String get() = engine.webAuthenticationStatus
+        override val webAuthnStatus: String get() = context.said(engine.webAuthenticationStatus)
         override val autofillStatus: String get() = context.getSystemService(android.view.autofill.AutofillManager::class.java)?.let {
             if (it.isAutofillSupported && it.hasEnabledAutofillServices()) context.getString(R.string.autofill_on) else if (it.isAutofillSupported) context.getString(R.string.autofill_none) else context.getString(R.string.not_supported)
         } ?: context.getString(R.string.not_supported)
         override var autoUpdateLists: Boolean
             get() = io.github.mackweb.browser.shields.FilterManager.of(context).autoUpdate
             set(v) { io.github.mackweb.browser.shields.FilterManager.of(context).autoUpdate = v }
-        override fun filterListRows(): List<FilterRow> = shields.adblock?.breakdown()?.map { FilterRow(it.list.title, it.source, it.rules, it.list.license, it.active, it.list.note) }.orEmpty()
+        override fun filterListRows(): List<FilterRow> = shields.adblock?.breakdown()?.map { FilterRow(it.list.title, context.said(it.source), it.rules, it.list.license, it.active, it.list.note) }.orEmpty()
         override fun filterLastUpdated(): String {
             val m = io.github.mackweb.browser.shields.FilterManager.of(context)
             val fmt = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
             val updated = if (m.lastUpdated > 0) context.getString(R.string.last_updated, fmt.format(java.util.Date(m.lastUpdated))) else context.getString(R.string.last_updated_never)
-            return if (m.lastCheck > 0) context.getString(R.string.checked_at, updated, fmt.format(java.util.Date(m.lastCheck)), if (m.lastSummary.isNotEmpty()) " (${m.lastSummary})" else "") else updated
+            return if (m.lastCheck > 0) context.getString(R.string.checked_at, updated, fmt.format(java.util.Date(m.lastCheck)), if (m.lastSummary.isNotEmpty()) " (${context.filterSummary(m.lastSummary)})" else "") else updated
         }
         override fun checkFilterUpdates(done: (String) -> Unit) {
             val h = android.os.Handler(android.os.Looper.getMainLooper())
@@ -497,7 +497,7 @@ class OverlayHost(
         override fun setSplit(on: Boolean) { if (on != shell.splitOn) shell.toggleSplit() }
         override fun layoutReadout() = shell.layoutReadout()
         override fun blockedToday() = shields.blockedToday()
-        override fun filterEngineName() = shields.engineName
+        override fun filterEngineName() = context.said(shields.engineName)
         override fun engineName() = engine.name
         override fun appVersion() = this@OverlayHost.appVersion()
         private val dlPrefs = DownloadPrefs(prefs)
@@ -516,7 +516,7 @@ class OverlayHost(
         override var downloadAskWhere: Boolean
             get() = dlPrefs.askWhere
             set(v) { dlPrefs.askWhere = v }
-        override fun downloadFolderLabel() = io.github.mackweb.browser.engine.SavePaths.label(dlPrefs.target)
+        override fun downloadFolderLabel() = context.said(io.github.mackweb.browser.engine.SavePaths.label(dlPrefs.target))
         override fun downloadCount() = session.store.downloads().size
         // Switching closes the old profile's tabs, Settings included: bring Settings back so the page does not vanish under the tap.
         override fun switchProfile(id: String) { session.switchProfile(id); openSettings(SettingsPage.Section.PROFILES) }

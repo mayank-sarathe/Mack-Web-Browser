@@ -39,7 +39,7 @@ class DownloadPrompt(
         open.toList().forEach { it.dismiss() }
     }
 
-    fun label(t: SaveTarget): String = SavePaths.label(t, (t as? SaveTarget.Tree)?.let { saver.treeName(it.uri) })
+    fun label(t: SaveTarget): String = context.said(SavePaths.label(t, (t as? SaveTarget.Tree)?.let { saver.treeName(it.uri) }))
 
     @android.annotation.SuppressLint("MissingPermission") // HIDE_OVERLAY_WINDOWS is declared by the app module
     /**

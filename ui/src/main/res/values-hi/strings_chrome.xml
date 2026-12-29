@@ -66,4 +66,22 @@
     <string name="dismiss_word">खारिज करें</string>
     <string name="overlay_blocking">कोई दूसरा ऐप Mack के ऊपर कुछ दिखा रहा है. उसे बंद करके फिर कोशिश करें.</string>
     <string name="read_more_mack">Mack के बारे में और पढ़ें, नए टैब में खुलता है</string>
+    <string name="coord_title">निर्देशांक</string>
+    <string name="coord_copied">कॉपी किया गया: %1$s</string>
+    <string name="coord_looking">निर्देशांक खोजे जा रहे हैं…</string>
+    <string name="coord_none">इस पेज पर कोई निर्देशांक नहीं मिला</string>
+    <string name="coord_none_allow">यहां कोई निर्देशांक नहीं है. GPS के लिए लोकेशन की अनुमति दें</string>
+    <string name="coord_note">मैप पर जैसे दिखते हैं ठीक वैसे ही कॉपी होते हैं, बिना राउंड किए.</string>
+    <string name="coord_drop_pin">यहां पिन लगाएं: मैप पर सही जगह को राइट-क्लिक करें (या दबाकर रखें), फिर पिन बटन पर टैप करें. पिन, मैप का बीच वाला बिंदु और GPS नीचे दिखते हैं; कॉपी करने के लिए पिन वाला सही है.</string>
+    <string name="coord_page_pin">पेज का पिन</string>
+    <string name="coord_map_centre">मैप का बीच</string>
+    <string name="coord_live_gps">लाइव GPS</string>
+    <string name="coord_allow">लोकेशन की अनुमति देने के लिए टैप करें</string>
+    <string name="coord_unavailable">इस पेज पर उपलब्ध नहीं</string>
+    <string name="coord_loading">खोज रहे हैं…</string>
+    <string name="coord_copy">कॉपी करें</string>
+    <string name="coord_decimal">दशमलव</string>
+    <string name="coord_maps_link">Maps लिंक</string>
+    <string name="coord_open_maps">Maps में खोलें</string>
+    <string name="coord_open_maps_note">सबसे सटीक निर्देशांक नए टैब में खुलता है</string>
 </resources>

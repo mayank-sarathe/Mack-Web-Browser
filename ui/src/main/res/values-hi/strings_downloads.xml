@@ -51,4 +51,13 @@
     <string name="saved_named">%1$s सेव हुआ</string>
     <string name="no_app_for_file">कोई ऐप यह फ़ाइल नहीं खोल सकता</string>
     <string name="file_gone">फ़ाइल अब मौजूद नहीं है</string>
+    <string name="dl_error_page_too_large">%1$s MB से बड़ी फ़ाइलें पेज से सेव नहीं हो सकतीं</string>
+    <string name="dl_error_network">नेटवर्क की गड़बड़ी</string>
+    <string name="dl_error_closed_early">कनेक्शन बीच में ही बंद हो गया</string>
+    <string name="dl_error_stalled">कनेक्शन अटक गया</string>
+    <string name="dl_error_incomplete">डाउनलोड अधूरा रह गया</string>
+    <string name="dl_error_size_mismatch">फ़ाइल का साइज़ मेल नहीं खाता</string>
+    <string name="dl_error_replace_partial">अधूरी फ़ाइल बदली नहीं जा सकी</string>
+    <string name="dl_error_redirects">बहुत ज़्यादा रीडायरेक्ट</string>
+    <string name="dl_error_no_parallel">सर्वर एक साथ कई कनेक्शन लेने से बार-बार मना कर रहा है</string>
 </resources>

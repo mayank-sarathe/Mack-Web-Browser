@@ -56,7 +56,7 @@ class CoordTool(private val context: Context, private var kit: Kit, private val 
     fun copy(c: Coord, asFormat: Boolean = true) {
         val value = if (asFormat) text(c) else c.decimal
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Coordinates", value))
-        showPill("Copied: $value")
+        showPill(context.getString(R.string.coord_copied, value))
     }
 
     fun showPill(msg: String) {
@@ -116,14 +116,14 @@ return JSON.stringify(o)}catch(e){return '{}'}})()"""
     fun quickCopy() {
         val url = host.currentTab?.url
         val urlPin = MapCoords.pin(url)
-        if (urlPin == null) showPill("Looking for coordinates\u2026")
+        if (urlPin == null) showPill(context.getString(R.string.coord_looking))
         probe { page ->
             val best = listOfNotNull(page, urlPin).maxWithOrNull(compareBy<Coord> { MapCoords.precision(it) }.thenBy { if (it === page) 1 else 0 })
             if (best != null) { copy(best); return@probe }
             MapCoords.view(url)?.let { copy(it); return@probe }
             gps { g, _ ->
                 if (g != null) copy(g)
-                else showPill(if (host.hasLocationPermission()) "No coordinates found on this page" else "No coordinates here. Allow location to use GPS")
+                else showPill(context.getString(if (host.hasLocationPermission()) R.string.coord_none else R.string.coord_none_allow))
             }
         }
     }
@@ -133,9 +133,9 @@ return JSON.stringify(o)}catch(e){return '{}'}})()"""
         popup?.dismiss()
         val url = host.currentTab?.url
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(14), kit.dp(16), kit.dp(14)) }
-        col.addView(kit.text("Coordinates", 17f, kit.ink, true))
-        col.addView(kit.text("Copied exactly as the map shows them, no rounding.", 12f, kit.mute).apply { setPadding(0, kit.dp(2), 0, kit.dp(if (MapPages.isMapUrl(url)) 6 else 10)) })
-        if (MapPages.isMapUrl(url)) col.addView(kit.text("Drop pin here: right-click (or press and hold) the exact spot on the map, then tap the pin button. Pin, map centre and GPS are shown below; the pin is the one to copy.", 12f, kit.ink).apply {
+        col.addView(kit.text(context.getString(R.string.coord_title), 17f, kit.ink, true))
+        col.addView(kit.text(context.getString(R.string.coord_note), 12f, kit.mute).apply { setPadding(0, kit.dp(2), 0, kit.dp(if (MapPages.isMapUrl(url)) 6 else 10)) })
+        if (MapPages.isMapUrl(url)) col.addView(kit.text(context.getString(R.string.coord_drop_pin), 12f, kit.ink).apply {
             setPadding(kit.dp(10), kit.dp(8), kit.dp(10), kit.dp(8)); background = kit.shape(kit.accentSoft, kit.dp(10)); (layoutParams as? LinearLayout.LayoutParams)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = kit.dp(10) })
         val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -143,17 +143,17 @@ return JSON.stringify(o)}catch(e){return '{}'}})()"""
         fun render() {
             rows.removeAllViews()
             val card = kit.card()
-            listOf("Page pin" to "pin", "Map centre" to "view", "Live GPS" to "gps").forEachIndexed { i, (label, key) ->
+            listOf(R.string.coord_page_pin to "pin", R.string.coord_map_centre to "view", R.string.coord_live_gps to "gps").forEachIndexed { i, (label, key) ->
                 if (i > 0) card.addView(kit.hairline(12))
                 val c = values[key]
                 val sub = when {
                     c != null -> text(c) + if (key == "gps") "" else ""
-                    key == "gps" && !host.hasLocationPermission() -> "Tap to allow location"
-                    values.containsKey(key) -> "Not available on this page"
-                    else -> "Looking…"
+                    key == "gps" && !host.hasLocationPermission() -> context.getString(R.string.coord_allow)
+                    values.containsKey(key) -> context.getString(R.string.coord_unavailable)
+                    else -> context.getString(R.string.coord_loading)
                 }
-                val btn = kit.smallButton("Copy", primary = c != null) { c?.let { copy(it); popup?.dismiss() } }.apply { isEnabled = c != null; alpha = if (c != null) 1f else .45f }
-                val r = kit.row(kit.icon(if (key == "gps") "pin" else "layout", kit.accent, 20), label, sub, btn) {
+                val btn = kit.smallButton(context.getString(R.string.coord_copy), primary = c != null) { c?.let { copy(it); popup?.dismiss() } }.apply { isEnabled = c != null; alpha = if (c != null) 1f else .45f }
+                val r = kit.row(kit.icon(if (key == "gps") "pin" else "layout", kit.accent, 20), context.getString(label), sub, btn) {
                     if (key == "gps" && c == null && !host.hasLocationPermission()) host.requestLocationPermission { ok -> if (ok) gps { g, _ -> values["gps"] = g; render() } }
                 }
                 (r.getChildAt(1) as LinearLayout).let { col2 -> (col2.getChildAt(1) as? TextView)?.let { kit.tnum(it).maxLines = 2 } }
@@ -161,9 +161,9 @@ return JSON.stringify(o)}catch(e){return '{}'}})()"""
             }
             rows.addView(card)
         }
-        col.addView(kit.segmented(listOf("Decimal", "DMS", "JSON", "Maps link"), format) { format = it; render() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = kit.dp(10) })
+        col.addView(kit.segmented(listOf(context.getString(R.string.coord_decimal), "DMS", "JSON", context.getString(R.string.coord_maps_link)), format) { format = it; render() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = kit.dp(10) })
         col.addView(rows)
-        col.addView(kit.row(kit.icon("external", kit.mute, 20), "Open in Maps", "Opens the best coordinate in a new tab", null) {
+        col.addView(kit.row(kit.icon("external", kit.mute, 20), context.getString(R.string.coord_open_maps), context.getString(R.string.coord_open_maps_note), null) {
             (values["pin"] ?: values["view"] ?: values["gps"])?.let { popup?.dismiss(); host.openUrl(it.mapsLink) }
         }.apply { setPadding(kit.dp(4), kit.dp(8), kit.dp(4), 0) })
         values["pin"] = MapCoords.pin(url); values["view"] = MapCoords.view(url)

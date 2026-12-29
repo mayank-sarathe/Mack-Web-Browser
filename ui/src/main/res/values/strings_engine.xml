@@ -96,4 +96,20 @@
     <string name="turbo_speedup">Up to %1$s× faster on capped mirrors</string>
     <string name="turbo_measured_single">Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with 1 connection.</string>
     <string name="turbo_measured_many">Measured: a 100 MiB file from a server capped at 500 KB/s per connection took %1$s with %2$s connections, and %3$s with 1.</string>
+    <string name="filter_engine_rules">adblock-rust %1$s (%2$s rules)</string>
+    <string name="filter_engine_loading">adblock-rust %1$s (%2$s rules, loading lists)</string>
+    <string name="filter_host_list">host list (%1$s rules)</string>
+    <string name="passkeys_not_offered">Not available: WebView %1$s does not offer WEB_AUTHENTICATION</string>
+    <string name="passkeys_off_could">Off in this browser (mode %1$s); sites use your password. WebView %2$s could support passkeys</string>
+    <string name="passkeys_off">Off in this browser; sites use your password (WebView %1$s)</string>
+    <string name="image_not_image">That address is not an image</string>
+    <string name="image_empty">The image is empty</string>
+    <string name="image_too_large">This image is too large to share (over 20 MB)</string>
+    <string name="filter_source_downloaded">downloaded</string>
+    <string name="filter_source_bundled">bundled copy</string>
+    <string name="filter_source_missing">not downloaded yet</string>
+    <string name="filter_updated">%1$s updated</string>
+    <string name="filter_up_to_date">up to date</string>
+    <string name="filter_summary_failed">%1$s, %2$s failed (kept the previous copy)</string>
+    <string name="chosen_folder">Chosen folder</string>
 </resources>

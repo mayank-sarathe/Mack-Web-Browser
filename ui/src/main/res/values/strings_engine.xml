@@ -83,4 +83,10 @@
     <string name="engine_keyword_rule">Keyword: @ plus 1 to 12 letters or digits, like @yt</string>
     <string name="engine_url_rule" formatted="false">Query URL must start with https:// and contain %s once</string>
     <string name="keyword_used">%1$s is already used</string>
+    <string name="share_cooling">You just chose Not now. Try sharing again in a moment.</string>
+    <string name="share_cancelled">Screen sharing was cancelled.</string>
+    <string name="share_stopped">The screen capture stopped unexpectedly.</string>
+    <string name="share_unsupported">This device cannot capture the screen</string>
+    <string name="share_no_permission">No screen-capture permission</string>
+    <string name="share_start_failed">Could not start screen capture</string>
 </resources>

@@ -1,0 +1,18 @@
+<resources>
+    <string name="search_with_mack">Mack में खोजें</string>
+    <!-- Home screen search widget -->
+    <string name="widget_search_label">Mack खोज</string>
+    <string name="widget_search_description">खोज, बोलकर खोज और QR स्कैनर</string>
+    <string name="widget_search_hint">खोजें या URL लिखें</string>
+    <string name="widget_voice">बोलकर खोजें</string>
+    <string name="widget_scan">QR कोड स्कैन करें</string>
+    <!-- Long-press on the app icon -->
+    <string name="shortcut_new_tab_short">नया टैब</string>
+    <string name="shortcut_new_tab_long">नया टैब</string>
+    <string name="shortcut_private_tab_short">प्राइवेट</string>
+    <string name="shortcut_private_tab_long">नया प्राइवेट टैब</string>
+    <string name="shortcut_search_short">खोजें</string>
+    <string name="shortcut_search_long">वेब पर खोजें</string>
+    <string name="shortcut_scan_short">QR स्कैन</string>
+    <string name="shortcut_scan_long">QR कोड स्कैन करें</string>
+</resources>

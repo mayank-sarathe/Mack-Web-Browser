@@ -83,4 +83,10 @@
     <string name="engine_keyword_rule">कीवर्ड: @ के साथ 1 से 12 अक्षर या अंक, जैसे @yt</string>
     <string name="engine_url_rule" formatted="false">क्वेरी URL https:// से शुरू हो और उसमें %s एक बार हो</string>
     <string name="keyword_used">%1$s पहले से इस्तेमाल में है</string>
+    <string name="share_cooling">आपने अभी ‘अभी नहीं’ चुना था. थोड़ी देर में फिर साझा करें.</string>
+    <string name="share_cancelled">स्क्रीन साझा करना रद्द हुआ.</string>
+    <string name="share_stopped">स्क्रीन कैप्चर अचानक रुक गया.</string>
+    <string name="share_unsupported">यह डिवाइस स्क्रीन कैप्चर नहीं कर सकता</string>
+    <string name="share_no_permission">स्क्रीन कैप्चर की अनुमति नहीं</string>
+    <string name="share_start_failed">स्क्रीन कैप्चर शुरू नहीं हो सका</string>
 </resources>

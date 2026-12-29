@@ -69,7 +69,7 @@ class SharePresenter(private val context: Context, private val theme: ChromeThem
     }
 
     override fun hideBanner() { banner.isVisible = false; onLiveChange() }
-    override fun notify(message: String) { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+    override fun notify(message: String) { Toast.makeText(context, context.said(message), Toast.LENGTH_LONG).show() }
 
     private companion object { const val CONSENT_GUARD_MS = 700L }
 }

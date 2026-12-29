@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Mack</string>
+    <string name="app_name" translatable="false">Mack</string>
     <string name="search_with_mack">Search with Mack</string>
     <!-- Home screen search widget -->
     <string name="widget_search_label">Mack search</string>

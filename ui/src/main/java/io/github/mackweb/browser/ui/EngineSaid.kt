@@ -106,6 +106,12 @@ private val SAID = mapOf(
     "Give the engine a name" to R.string.engine_needs_name,
     "Keyword: @ plus 1 to 12 letters or digits, like @yt" to R.string.engine_keyword_rule,
     "Query URL must start with https:// and contain %s once" to R.string.engine_url_rule,
+    "You just chose Not now. Try sharing again in a moment." to R.string.share_cooling,
+    "Screen sharing was cancelled." to R.string.share_cancelled,
+    "The screen capture stopped unexpectedly." to R.string.share_stopped,
+    "This device cannot capture the screen" to R.string.share_unsupported,
+    "No screen-capture permission" to R.string.share_no_permission,
+    "Could not start screen capture" to R.string.share_start_failed,
     ProfileLinkOffer.NO to R.string.link_offer_no,
     ClearOnClose.HISTORY to R.string.close_history,
 )

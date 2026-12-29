@@ -705,7 +705,7 @@ internal class WebViewTab(
     private fun showRedirectLoop(httpUrl: String) {
         val https = UrlPolicy.upgradeToHttps(httpUrl)
         lastUpgradeFrom = httpUrl; lastUpgradeTo = https
-        showErrorPage(https, "This connection is not secure", "This site sends HTTPS visitors back to plain HTTP. $HTTP_RISK")
+        showErrorPage(https, ctx.getString(R.string.web_not_secure), "${ctx.getString(R.string.web_redirect_loop)} ${ctx.getString(R.string.web_http_risk)}")
         listener.onLoadError(this, https, LoadError.TLS)
     }
 
@@ -719,10 +719,19 @@ internal class WebViewTab(
         retrying = false
         val token = WarningLinks.newToken().also { errorToken = it }
         val scheme = io.github.mackweb.browser.engine.CrashRecovery.EXTERNAL_SCHEME
-        val html = io.github.mackweb.browser.engine.CrashRecovery.html(url).replace("href=\"$scheme:", "href=\"${WarningLinks.href(scheme, token)}")
+        val html = crashPage(url).replace("href=\"$scheme:", "href=\"${WarningLinks.href(scheme, token)}")
         webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", url)
         currentUrl = url; currentTitle = io.github.mackweb.browser.engine.CrashRecovery.HEADING
         listener.onUrlChanged(this, url); listener.onTitleChanged(this, currentTitle)
+    }
+
+    /** The engine's crash page with its sentences in the current language. */
+    private fun crashPage(url: String?): String {
+        val rules = io.github.mackweb.browser.engine.CrashRecovery
+        return rules.html(url).replace(rules.HEADING, esc(ctx.getString(R.string.web_stopped_title)))
+            .replace("The page's process was stopped. It was not reloaded automatically.", esc(ctx.getString(R.string.web_stopped)))
+            .replace(">Reload</a>", ">${esc(ctx.getString(R.string.web_reload))}</a>")
+            .replace(">Open in another app</a>", ">${esc(ctx.getString(R.string.web_open_other))}</a>")
     }
 
     /** "Open in another app" on the crash page: only for the very URL that crashed, through a chooser that leaves this browser out. */
@@ -732,7 +741,7 @@ internal class WebViewTab(
         if (errorUrl == null || wanted != crashedUrl || !io.github.mackweb.browser.engine.CrashRecovery.offersExternal(wanted)) return
         try {
             val view = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(wanted)).addCategory(android.content.Intent.CATEGORY_BROWSABLE)
-            val chooser = android.content.Intent.createChooser(view, "Open with")
+            val chooser = android.content.Intent.createChooser(view, ctx.getString(R.string.web_open_with))
                 .putExtra(android.content.Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(ctx.packageName, "io.github.mackweb.browser.MainActivity")))
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(chooser)
@@ -956,10 +965,10 @@ internal class WebViewTab(
         val token = WarningLinks.newToken().also { errorToken = it }
         downgradeOffer?.let { http ->
             val link = esc(java.net.URLEncoder.encode(http, "UTF-8"))
-            offer = """<p><a href="${WarningLinks.href(BACK_SCHEME, token)}">Go back</a></p><p><a href="${WarningLinks.href(DOWNGRADE_SCHEME, token, link)}">Continue once (not secure)</a></p>"""
-            if (!isPrivate) UrlPolicy.webHostOf(http)?.let { offer += """<p><a href="${WarningLinks.href(ALWAYS_SCHEME, token, link)}">Always allow HTTP on ${esc(it.lowercase())} (not secure)</a></p>""" }
+            offer = """<p><a href="${WarningLinks.href(BACK_SCHEME, token)}">${esc(ctx.getString(R.string.web_go_back))}</a></p><p><a href="${WarningLinks.href(DOWNGRADE_SCHEME, token, link)}">${esc(ctx.getString(R.string.web_continue_once))}</a></p>"""
+            if (!isPrivate) UrlPolicy.webHostOf(http)?.let { offer += """<p><a href="${WarningLinks.href(ALWAYS_SCHEME, token, link)}">${esc(ctx.getString(R.string.web_always_http, it.lowercase()))}</a></p>""" }
         }
-        val retry = if (failingUrl != null && UrlPolicy.isNavigable(failingUrl)) """<p><a href="${esc(failingUrl)}">Try again</a></p>""" else ""
+        val retry = if (failingUrl != null && UrlPolicy.isNavigable(failingUrl)) """<p><a href="${esc(failingUrl)}">${esc(ctx.getString(R.string.web_try_again))}</a></p>""" else ""
         val html = """<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>${esc(heading)}</title><body style="font-family:sans-serif;margin:12vh 8vw;color:#1f2430;background:#f6f7fb">
             <h2>${esc(heading)}</h2><p>${esc(detail)}</p>$retry$offer<p style="color:#666;word-break:break-all">${esc(failingUrl ?: "")}</p></body>"""
@@ -1023,10 +1032,10 @@ internal class WebViewTab(
             if (!ok) result.cancel() else if (input != null && result is JsPromptResult) result.confirm(input.text.toString()) else result.confirm()
         }
         val builder = android.app.AlertDialog.Builder(webView.context)
-            .setTitle("${UrlPolicy.hostOf(url).ifEmpty { "This page" }} says")
+            .setTitle(webView.context.run { getString(R.string.web_page_says, UrlPolicy.hostOf(url).ifEmpty { getString(R.string.web_this_page) }) })
             .setMessage(message.orEmpty().take(4000))
             .setPositiveButton(android.R.string.ok) { _, _ -> answer(true) }
-            .setNeutralButton("Stop dialogs from this page") { _, _ -> dialogs.stop(); answer(false) }
+            .setNeutralButton(R.string.web_stop_dialogs) { _, _ -> dialogs.stop(); answer(false) }
             .setOnDismissListener { answer(false); jsDialog = null }
         if (input != null) builder.setView(input)
         if (cancellable) builder.setNegativeButton(android.R.string.cancel) { _, _ -> answer(false) }
@@ -1096,7 +1105,7 @@ internal class WebViewTab(
                 if (request.isForMainFrame) loadingUrl = null // no web page any more: nothing left over from it judges what the Start Page asks for
                 return assetLoader.shouldInterceptRequest(request.url) ?: refused(404, "Not found")
             }
-            ProxyApplier.refusal(request)?.let { return it }
+            ProxyApplier.refusal(request, ctx)?.let { return it }
             if (request.isForMainFrame) { authPage = target; auth.started(); noteRetry(target); sentForm.mainRequest(request.method.orEmpty()) }
             else sentForm.otherRequest(target)
             // The page a sub-resource belongs to is the main-frame request that began this load: currentUrl only moves once the page commits,
@@ -1104,7 +1113,7 @@ internal class WebViewTab(
             if (request.isForMainFrame && request.method == "GET") loadingUrl = target
             if (request.isForMainFrame && request.method == "GET" && target.startsWith("https://", true)) {
                 ssl.revokedIssue(SslPolicy.hostOf(target))?.let { found ->
-                    view.post { if (!destroyed) { issue = found; showErrorPage(target, "Your connection is not private", "${found.reason} (${found.code}) Attackers on this network could read or change data sent to ${found.host}. Tap the warning icon next to the search-engine icon in the address bar for options."); listener.onLoadError(this@WebViewTab, target, LoadError.TLS) } }
+                    view.post { if (!destroyed) { issue = found; showErrorPage(target, ctx.getString(R.string.web_not_private), ctx.getString(R.string.web_attackers, ctx.tlsReason(found.reason), found.code, found.host)); listener.onLoadError(this@WebViewTab, target, LoadError.TLS) } }
                     return refused(204, "Blocked")
                 }
             }
@@ -1180,9 +1189,9 @@ internal class WebViewTab(
             val formStopped = !ownAddress && sentForm.isItsRedirect(error.url)
             if (!ownAddress && !formStopped) return
             issue = found
-            showErrorPage(error.url, "Your connection is not private",
-                "${found.reason} (${found.code}) Attackers on this network could read or change data sent to ${found.host}. Tap the warning icon next to the search-engine icon in the address bar for options." +
-                    if (formStopped) " What you entered in the form was not sent to this address." else "")
+            showErrorPage(error.url, ctx.getString(R.string.web_not_private),
+                ctx.getString(R.string.web_attackers, ctx.tlsReason(found.reason), found.code, found.host) +
+                    if (formStopped) " " + ctx.getString(R.string.web_form_not_sent) else "")
             listener.onLoadError(this@WebViewTab, error.url, LoadError.TLS)
         }
 
@@ -1193,14 +1202,14 @@ internal class WebViewTab(
             // A proxy that fails is no fault of the site's, and no reason to offer the site without HTTPS.
             val proxy = io.github.mackweb.browser.engine.ProxySettings
             if (proxy.isProxyError(error.description?.toString())) {
-                showErrorPage(failing, "Can't reach your proxy", "${proxy.UNREACHABLE} (${error.description})", mayOffer = false)
+                showErrorPage(failing, ctx.getString(R.string.web_proxy_down_title), "${ctx.getString(R.string.web_proxy_down)} (${error.description})", mayOffer = false)
                 listener.onLoadError(this@WebViewTab, failing, LoadError.NETWORK)
                 return
             }
             if (SslPolicy.isProtocolError(error.errorCode, error.description?.toString())) {
                 val p = SslPolicy.protocolIssue(failing, error.description?.toString())
                 issue = p
-                showErrorPage(failing, "This site can't provide a secure connection", "${p.reason} (${p.code})", offerHttp = p.httpUrl)
+                showErrorPage(failing, ctx.getString(R.string.web_no_secure), "${ctx.tlsReason(p.reason)} (${p.code})", offerHttp = p.httpUrl)
                 listener.onLoadError(this@WebViewTab, failing, LoadError.TLS)
                 return
             }
@@ -1209,8 +1218,8 @@ internal class WebViewTab(
             // Plain HTTP is offered only when HTTPS itself failed: never for an unknown name, or while the device is offline.
             val httpsFailed = rules.isHttpsFailure(error.description?.toString()) && isOnline()
             if (httpsFailed && (typed != null || rules.sameAddress(failing, lastUpgradeTo)))
-                showErrorPage(failing, "This connection is not secure", "Mack could not open this site over HTTPS (${error.description}). $HTTP_RISK", offerHttp = typed?.let { SslPolicy.httpFallback(it) })
-            else showErrorPage(failing, "Can't reach this page", error.description?.toString().orEmpty(), mayOffer = false)
+                showErrorPage(failing, ctx.getString(R.string.web_not_secure), "${ctx.getString(R.string.web_https_failed, error.description?.toString().orEmpty())} ${ctx.getString(R.string.web_http_risk)}", offerHttp = typed?.let { SslPolicy.httpFallback(it) })
+            else showErrorPage(failing, ctx.getString(R.string.web_cant_reach), error.description?.toString().orEmpty(), mayOffer = false)
             listener.onLoadError(this@WebViewTab, failing, LoadError.NETWORK)
         }
 
@@ -1330,7 +1339,6 @@ internal class WebViewTab(
     }
 }
 
-private const val HTTP_RISK = "Over HTTP, others on the network can read or change what you see and send."
 /** Document-start bootstrap for scriptlets (main frame only). `KEY` is replaced by the tab's secret for [WebViewTab]'s bridge. */
 private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.BRIDGE;if(!b)return;var c=b.s('KEY',location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f('KEY')}catch(_){}}}catch(e){}})();"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"

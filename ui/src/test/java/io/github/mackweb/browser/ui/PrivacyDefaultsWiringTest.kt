@@ -25,8 +25,8 @@ class PrivacyDefaultsWiringTest {
     }
 
     @Test fun pageRequestsAskTheProxyGate() {
-        assertTrue(tab.contains("ProxyApplier.refusal(request)"))
-        assertTrue(read("engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewEngine.kt").contains("ProxyApplier.refusal(request)"))
+        assertTrue(tab.contains("ProxyApplier.refusal(request, ctx)"))
+        assertTrue(read("engine-webview/src/main/java/io/github/mackweb/browser/engine/webview/WebViewEngine.kt").contains("ProxyApplier.refusal(request, context)"))
         assertTrue(read("app/src/main/java/io/github/mackweb/browser/MackApp.kt").contains("ProxyStore.start(this)"))
     }
 

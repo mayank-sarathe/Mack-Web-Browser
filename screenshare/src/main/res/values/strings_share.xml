@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls_channel">Calls</string>
+    <string name="call_in_use">Mack is using your camera or microphone</string>
+    <string name="call_end">End call</string>
+    <string name="share_channel">Screen sharing</string>
+    <string name="share_running">Mack is sharing your screen</string>
+    <string name="share_stop">Stop sharing</string>
+</resources>

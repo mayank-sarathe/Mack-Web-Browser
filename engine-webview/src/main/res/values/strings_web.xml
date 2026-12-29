@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_page_says">%1$s says</string>
+    <string name="web_this_page">This page</string>
+    <string name="web_stop_dialogs">Stop dialogs from this page</string>
+    <string name="web_open_with">Open with</string>
+    <string name="web_go_back">Go back</string>
+    <string name="web_continue_once">Continue once (not secure)</string>
+    <string name="web_always_http">Always allow HTTP on %1$s (not secure)</string>
+    <string name="web_try_again">Try again</string>
+    <string name="web_not_secure">This connection is not secure</string>
+    <string name="web_redirect_loop">This site sends HTTPS visitors back to plain HTTP.</string>
+    <string name="web_http_risk">Over HTTP, others on the network can read or change what you see and send.</string>
+    <string name="web_not_private">Your connection is not private</string>
+    <string name="web_attackers">%1$s (%2$s) Attackers on this network could read or change data sent to %3$s. Tap the warning icon next to the search-engine icon in the address bar for options.</string>
+    <string name="web_form_not_sent">What you entered in the form was not sent to this address.</string>
+    <string name="web_proxy_down_title">Can\'t reach your proxy</string>
+    <string name="web_proxy_down">The proxy did not answer, or refused this connection. Check it in Settings, Privacy &amp; Shields, Proxy.</string>
+    <string name="web_no_secure">This site can\'t provide a secure connection</string>
+    <string name="web_https_failed">Mack could not open this site over HTTPS (%1$s).</string>
+    <string name="web_cant_reach">Can\'t reach this page</string>
+    <string name="web_proxy_unusable_title">Mack can’t use your proxy</string>
+    <string name="web_proxy_unusable">Nothing is loaded without it. Turn the proxy off in Settings, Privacy &amp; Shields, or update Android System WebView.</string>
+    <string name="web_stopped_title">This page stopped unexpectedly</string>
+    <string name="web_stopped">The page\'s process was stopped. It was not reloaded automatically.</string>
+    <string name="web_reload">Reload</string>
+    <string name="web_open_other">Open in another app</string>
+    <string name="web_cert_not_yet">The certificate is not valid yet.</string>
+    <string name="web_cert_expired">The certificate has expired.</string>
+    <string name="web_cert_name">The certificate is for a different website name.</string>
+    <string name="web_cert_authority">The certificate was not issued by a trusted authority (it may be self-signed).</string>
+    <string name="web_cert_date">The certificate has expired or is not valid yet (if every site says this, check the date on this device).</string>
+    <string name="web_cert_invalid">The certificate is not valid.</string>
+    <string name="web_no_https">This site did not answer with a secure (HTTPS) connection. It may not support HTTPS, or its setup is broken.</string>
+    <string name="web_old_protocol">This site uses an outdated security protocol or cipher that Android System WebView blocks. It cannot be bypassed over HTTPS.</string>
+</resources>

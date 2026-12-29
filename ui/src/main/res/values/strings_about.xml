@@ -71,7 +71,7 @@
     <string name="engine_limits">Engine and limits</string>
     <string name="web_engine">Web engine</string>
     <string name="blocked_today_word">Blocked today</string>
-    <string name="requests_count">%1$s requests</string>
+    <string name="requests_count">%1$d requests</string>
     <string name="webview_limits">Known WebView limits</string>
     <string name="webview_limits_note">Pages run in Android System WebView, so the browser has no extensions and no sync. WebView adds an X-Requested-With header with this app\'s id to requests; versions that offer a switch have it turned off automatically, others (WebView 159 included) cannot remove it. Passkeys, Credential Manager and Chrome sync are not available.</string>
     <string name="kind_bug">Bug</string>

@@ -176,6 +176,8 @@ internal val GUIDE_WORDS: Map<String, Int> = mapOf(
     "A new Classic Start Page." to R.string.whats_new_19,
     "A one-minute guide to set up your layout, Shields and Turbo." to R.string.whats_new_20,
     "Start Page" to R.string.guide_setting_start,
+    "Side panel, left" to R.string.guide_side_left,
+    "Side panel, right" to R.string.guide_side_right,
     "Theme" to R.string.guide_setting_theme,
     "Tab layout" to R.string.guide_setting_tabs,
     "Address bar position" to R.string.guide_setting_bar,

@@ -36,7 +36,7 @@ import io.github.mackweb.browser.shields.ShieldsMode
 fun Context.shownTitle(title: String, url: String): String = when {
     url == UrlPolicy.BLANK && (title.isBlank() || title == HomePageTarget.TITLE) -> getString(R.string.new_tab_title)
     title.isBlank() -> url
-    else -> title
+    else -> InternalPage.parse(url)?.takeIf { it.title == title }?.words(this) ?: title
 }
 
 /** A built-in workspace's name. The stored name stays in English. */

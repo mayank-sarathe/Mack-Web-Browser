@@ -9,7 +9,7 @@
     <string name="data_saved">बचा हुआ डेटा</string>
     <string name="today_all_time">आज %1$s · अब तक %2$s</string>
     <string name="time_saved">बचा हुआ समय</string>
-    <string name="estimates_note">अनुमान: हर रोके गए अनुरोध के लिए %1$s KB और %2$s ms.</string>
+    <string name="estimates_note">अनुमान: हर रोके गए अनुरोध के लिए %1$d KB और %2$d ms.</string>
     <string name="numbers_hidden">संख्याएं छिपी हैं. शुरुआती पेज के ‘पसंद बदलें’ मेन्यू में ‘Show numbers’ चालू करें.</string>
     <string name="top_blocked_sites">सबसे ज़्यादा रोकी गई साइटें (पिछले 30 दिन)</string>
     <string name="no_per_site_data">अभी साइट के हिसाब से डेटा नहीं है. पहले की कुल गिनती ऊपर रखी गई है; रोके गए होस्ट नामों की सूची इस वर्शन से, पेज लोड होने के साथ बनती है.</string>
@@ -25,8 +25,8 @@
     <string name="check_filters_note">नई EasyList, EasyPrivacy और uBlock सूचियां डाउनलोड करता है</string>
     <string name="checking_filters">फ़िल्टर सूचियां जांची जा रही हैं…</string>
     <string name="update_check_failed">अपडेट नहीं जांचे जा सके.</string>
-    <string name="filters_unreachable">%1$s सूचियां नहीं मिलीं; पिछली प्रतियां रखी गई हैं.</string>
-    <string name="filters_updated">%1$s सूचियां अपडेट हुईं.</string>
+    <string name="filters_unreachable">%1$d सूचियां नहीं मिलीं; पिछली प्रतियां रखी गई हैं.</string>
+    <string name="filters_updated">%1$d सूचियां अपडेट हुईं.</string>
     <string name="up_to_date">पहले से अप-टू-डेट है.</string>
     <string name="clear_shields_history">शील्ड्स का इतिहास साफ़ करें</string>
     <string name="clear_shields_note">इस डिवाइस पर सेव गिनती और रोके गए होस्ट नाम मिटाता है</string>

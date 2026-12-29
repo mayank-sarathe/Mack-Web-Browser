@@ -159,14 +159,14 @@ class AddressPanelView(private val context: Context, private val theme: ChromeTh
         val text = revealed
         val words = when { text == null -> context.getString(R.string.tap_to_show); text.isEmpty() -> context.getString(R.string.nothing_to_show); else -> text }
         val open = if (text.isNullOrEmpty()) null else kit.badge(context.getString(R.string.open), kit.accent, kit.accentSoft)
-        return kit.row(kit.icon("copy", kit.mute, 20), clip.label, words, open) {
+        return kit.row(kit.icon("copy", kit.mute, 20), clip.words(context), words, open) {
             val now = revealed
             if (now == null) {
                 revealed = actions.copiedText().orEmpty().take(MAX_CLIP); build()
                 root.announceForAccessibility(revealed.orEmpty().ifEmpty { context.getString(R.string.nothing_to_show) })
             }
             else if (now.isNotEmpty()) actions.openCopied(now)
-        }.apply { minimumHeight = dp(56); isFocusable = false; contentDescription = "${clip.label}. $words"; taps += this }
+        }.apply { minimumHeight = dp(56); isFocusable = false; contentDescription = "${clip.words(context)}. $words"; taps += this }
     }
 
     private fun siteRow(sites: List<AddressPanel.Site>, taps: MutableList<View>): View {

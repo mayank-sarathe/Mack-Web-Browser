@@ -5,5 +5,5 @@
     <string name="close_find">खोज बंद करें</string>
     <string name="find_unavailable">इस पेज पर खोज उपलब्ध नहीं है</string>
     <string name="searching">खोजा जा रहा है…</string>
-    <string name="match_position">%2$s में से %1$s</string>
+    <string name="match_position">%2$d में से %1$d</string>
 </resources>

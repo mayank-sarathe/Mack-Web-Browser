@@ -74,7 +74,7 @@
     <string name="open">Open</string>
     <string name="data_saver">Data Saver / Fast Browse</string>
     <string name="data_saver_note">Sends Save-Data: on with page loads, stops video autoplay and preloading, and lazy-loads images a page adds late. Nothing is blocked. Applies from the next page load.</string>
-    <string name="blocked_today">%1$s blocked today</string>
+    <string name="blocked_today">%1$d blocked today</string>
     <string name="blocked_today_note">Ads and trackers stopped on this device</string>
     <string name="auto_update_filters">Auto-update filter lists</string>
     <string name="auto_update_filters_note">Downloads fresh EasyList, EasyPrivacy and uBlock filter lists over HTTPS from easylist.to, ublockorigin.github.io, filters.adtidy.org and (Maximum only) raw.githubusercontent.com, on Wi-Fi or other unmetered networks only. Quick fixes about every 10 hours, the rest every 4 days. The short list of the developer\'s other projects (one small file from raw.githubusercontent.com, about once a day) is refreshed with them unless you hid that section. Off: nothing is fetched and lists stay as they are.</string>
@@ -105,7 +105,7 @@
     <string name="panel_hover">Open when the pointer rests on it</string>
     <string name="panel_hover_note">With a mouse, a compact or hidden panel opens over the page. Touch never triggers it.</string>
     <string name="panel_width">Panel width</string>
-    <string name="panel_width_note">%1$s dp. Drag the panel\'s inner edge to change it.</string>
+    <string name="panel_width_note">%1$d dp. Drag the panel\'s inner edge to change it.</string>
     <string name="reset_width">Reset width</string>
     <string name="tab_layout_also">Also in the menu (Tabs on the side, Ctrl+Shift+,) and by right-clicking or long-pressing the tab bar.</string>
     <string name="address_bar_position">Address bar position</string>
@@ -135,7 +135,7 @@
     <string name="open_pdfs_note">Shows a PDF a page links to instead of downloading it. A file the site sends to be saved, or one Mack cannot show, is downloaded as before.</string>
     <string name="download_location">Download location</string>
     <string name="on_this_device">" on this device"</string>
-    <string name="items_count">%1$s items</string>
+    <string name="items_count">%1$d items</string>
     <string name="autofill_service">Autofill service</string>
     <string name="autofill_service_note">Choose the app that fills passwords and cards</string>
     <string name="passkeys">Passkeys (WebAuthn)</string>

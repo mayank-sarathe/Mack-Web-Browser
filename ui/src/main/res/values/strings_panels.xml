@@ -40,8 +40,8 @@
     <string name="dl_paused">Paused</string>
     <string name="dl_of">%1$s of %2$s</string>
     <string name="dl_so_far">%1$s so far</string>
-    <string name="dl_percent_left">%1$s%% left</string>
-    <string name="dl_percent_done">%1$s%% done</string>
+    <string name="dl_percent_left">%1$d%% left</string>
+    <string name="dl_percent_done">%1$d%% done</string>
     <string name="dl_waiting_to_start">Waiting to start…</string>
     <string name="dl_checking_file">Checking file info…</string>
     <string name="dl_saving_folder">Saving to folder…</string>
@@ -69,9 +69,9 @@
     <string name="dl_error_busy_code">The server is busy (HTTP %1$s)</string>
     <string name="dl_error_server_code">Server error (HTTP %1$s)</string>
     <string name="size_unknown">Size unknown</string>
-    <string name="time_left_seconds">%1$s s left</string>
-    <string name="time_left_minutes">%1$s min left</string>
-    <string name="time_left_hours">%1$s h %2$s min left</string>
+    <string name="time_left_seconds">%1$d s left</string>
+    <string name="time_left_minutes">%1$d min left</string>
+    <string name="time_left_hours">%1$d h %2$d min left</string>
     <string name="downloading">Downloading</string>
     <plurals name="downloading_files">
         <item quantity="one">Downloading %1$d file</item>
@@ -98,7 +98,7 @@
     <string name="empty_folder_hint">Use Move to on a bookmark to put it here.</string>
     <string name="no_bookmarks">No bookmarks yet</string>
     <string name="no_bookmarks_hint">Tap the star in the address bar, or import an HTML bookmarks file from another browser.</string>
-    <string name="show_more">Show more (%1$s)</string>
+    <string name="show_more">Show more (%1$d)</string>
     <string name="more_for_folder">More for folder %1$s</string>
     <string name="rename_ellipsis">Rename…</string>
     <string name="move_to_ellipsis">Move to…</string>
@@ -121,7 +121,7 @@
     <string name="history_no_match">Nothing in your history matches that search.</string>
     <string name="recently_closed">Recently closed</string>
     <string name="reopen_closed_named">Reopen closed tab, %1$s, %2$s</string>
-    <string name="show_all">Show all (%1$s)</string>
+    <string name="show_all">Show all (%1$d)</string>
     <string name="remove_from_history">Remove %1$s from history</string>
     <string name="removed_history_announce">Removed from history. Undo is available.</string>
     <string name="undo_remove_history">Undo removing from history</string>
@@ -148,7 +148,7 @@
     <string name="no_scripts_hint">Add a userscript to change how a site looks or behaves. Chrome extensions are not supported.</string>
     <string name="scripts_no_match">No script matches that search.</string>
     <string name="delete_named">Delete %1$s</string>
-    <string name="invalid_pattern">"Invalid pattern, never matches: "</string>
+    <string name="invalid_pattern">Invalid pattern, never matches: %1$s</string>
     <string name="run_in_private">Run in private tabs</string>
     <string name="script_name_hint">Name (or from @name)</string>
     <string name="script_urls_hint">URL patterns, or leave empty to use @match</string>

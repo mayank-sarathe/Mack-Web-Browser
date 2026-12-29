@@ -51,11 +51,20 @@ class HindiStringsTest {
         }
     }
 
+    @Test fun noPlaceIsLeftUnfilled() {
+        for (module in modules) for (folder in listOf("values", "values-hi")) {
+            for ((name, word) in words(module, folder)) assertTrue("${module.name} $folder $name", word.texts.none { LEFT_OVER.containsMatchIn(it) })
+        }
+    }
+
     @Test fun aPluralSaysBothForms() {
         for (module in modules) for (folder in listOf("values", "values-hi")) {
             for ((name, word) in words(module, folder)) if (name.startsWith("plurals/")) assertEquals("${module.name} $folder $name", 2, word.texts.size)
         }
     }
 
-    private companion object { val PLACE = Regex("%(\\d+\\$)?[sd]") }
+    private companion object {
+        val PLACE = Regex("%(\\d+\\$)?[sd]")
+        val LEFT_OVER = Regex("\\{(\\d+|n)\\}")
+    }
 }

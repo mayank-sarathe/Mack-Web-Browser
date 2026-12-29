@@ -30,8 +30,8 @@
     <string name="on_close_keep_note">Stays on this phone: your private tabs, their sign-ins and site data.</string>
     <string name="on_close_sign_out_note">Stays on this phone: the encrypted list of your private tabs. Cookies and site data are cleared.</string>
     <string name="on_close_delete_note">Nothing stays: private tabs, cookies and site data are cleared.</string>
-    <string name="passcode_too_short">Use at least %1$s characters.</string>
-    <string name="passcode_too_long">Use at most %1$s characters.</string>
+    <string name="passcode_too_short">Use at least %1$d characters.</string>
+    <string name="passcode_too_long">Use at most %1$d characters.</string>
     <string name="passcode_mismatch">The two passcodes are not the same.</string>
     <plurals name="n_seconds">
         <item quantity="one">%1$d second</item>
@@ -63,10 +63,9 @@
         <item quantity="other">This closes %1$d private tabs and deletes their cookies and site data. It cannot be undone.</item>
     </plurals>
     <string name="close_private_unread">This closes your private tabs and deletes their cookies and site data. It cannot be undone.</string>
-    <string name="forgot_title">Forgot the passcode?</string>
     <string name="forgot_message">Mack cannot show it to you: it was never kept. You can remove the lock, and that deletes your private tabs%1$s and their sign-ins (cookies and site data). It cannot be undone. Nothing else changes.</string>
     <string name="forgot_message_all">Mack cannot show it to you: it was never kept. You can remove the lock, and that deletes your private tabs%1$s and their sign-ins (cookies and site data), including those kept for your other profiles. It cannot be undone. Nothing else changes.</string>
-    <string name="forgot_open_count">(%1$s open)</string>
+    <string name="forgot_open_count">(%1$d open)</string>
     <string name="forgot_biometric">Your fingerprint or face is asked next.</string>
     <string name="call_still_running">A call or screen share is still running.</string>
     <string name="close_all_private_title">Close all private tabs?</string>
@@ -81,7 +80,7 @@
     <string name="show_passcode">Show passcode</string>
     <string name="hide_passcode">Hide passcode</string>
     <string name="passcode">Passcode</string>
-    <string name="new_passcode_hint">New passcode (%1$s characters or more)</string>
+    <string name="new_passcode_hint">New passcode (%1$d characters or more)</string>
     <string name="passcode_again">The same passcode again</string>
     <string name="passcode_explain">A PIN or a password, your choice. Mack keeps only a salted hash of it, on this device. If you forget it, close all private tabs and set a new one: nothing else is locked by it.</string>
     <string name="saving">Saving…</string>

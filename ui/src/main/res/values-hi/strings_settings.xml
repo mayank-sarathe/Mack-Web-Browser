@@ -74,7 +74,7 @@
     <string name="open">खोलें</string>
     <string name="data_saver">डेटा सेवर / तेज़ ब्राउज़िंग</string>
     <string name="data_saver_note">पेज लोड के साथ Save-Data: on भेजता है, वीडियो का अपने-आप चलना और पहले से लोड होना रोकता है, और पेज में बाद में जुड़ी इमेज ज़रूरत पर लोड करता है. कुछ ब्लॉक नहीं होता. अगली बार पेज लोड होने से लागू.</string>
-    <string name="blocked_today">आज %1$s रोके गए</string>
+    <string name="blocked_today">आज %1$d रोके गए</string>
     <string name="blocked_today_note">इस डिवाइस पर रोके गए विज्ञापन और ट्रैकर</string>
     <string name="auto_update_filters">फ़िल्टर सूचियां अपने-आप अपडेट करें</string>
     <string name="auto_update_filters_note">नई EasyList, EasyPrivacy और uBlock फ़िल्टर सूचियां HTTPS पर easylist.to, ublockorigin.github.io, filters.adtidy.org और (सिर्फ़ सबसे सख्त स्तर में) raw.githubusercontent.com से डाउनलोड होती हैं, सिर्फ़ Wi-Fi या दूसरे अनमीटर्ड नेटवर्क पर. क्विक फ़िक्स लगभग हर 10 घंटे, बाकी हर 4 दिन में. डेवलपर के दूसरे प्रोजेक्ट की छोटी सूची (raw.githubusercontent.com से एक छोटी फ़ाइल, लगभग दिन में एक बार) भी इनके साथ ताज़ा होती है, जब तक आपने वह हिस्सा न छिपाया हो. बंद होने पर कुछ नहीं मंगाया जाता और सूचियां वैसी ही रहती हैं.</string>
@@ -105,7 +105,7 @@
     <string name="panel_hover">पॉइंटर रुकने पर खोलें</string>
     <string name="panel_hover_note">माउस से, छोटा या छिपा पैनल पेज के ऊपर खुलता है. टच से यह कभी नहीं खुलता.</string>
     <string name="panel_width">पैनल की चौड़ाई</string>
-    <string name="panel_width_note">%1$s dp. बदलने के लिए पैनल का भीतरी किनारा खींचें.</string>
+    <string name="panel_width_note">%1$d dp. बदलने के लिए पैनल का भीतरी किनारा खींचें.</string>
     <string name="reset_width">चौड़ाई रीसेट करें</string>
     <string name="tab_layout_also">मेन्यू (टैब बगल में, Ctrl+Shift+,) में और टैब बार पर राइट-क्लिक या देर तक दबाने पर भी.</string>
     <string name="address_bar_position">पता बार की जगह</string>
@@ -135,7 +135,7 @@
     <string name="open_pdfs_note">पेज में लिंक की गई PDF को डाउनलोड करने के बजाय दिखाता है. साइट जो फ़ाइल सेव करने के लिए भेजती है, या जिसे Mack नहीं दिखा सकता, वह पहले की तरह डाउनलोड होती है.</string>
     <string name="download_location">डाउनलोड की जगह</string>
     <string name="on_this_device">" इस डिवाइस पर"</string>
-    <string name="items_count">%1$s आइटम</string>
+    <string name="items_count">%1$d आइटम</string>
     <string name="autofill_service">ऑटोफ़िल सेवा</string>
     <string name="autofill_service_note">पासवर्ड और कार्ड भरने वाला ऐप चुनें</string>
     <string name="passkeys">पासकी (WebAuthn)</string>

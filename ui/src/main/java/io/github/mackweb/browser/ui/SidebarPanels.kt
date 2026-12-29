@@ -449,7 +449,7 @@ class ScriptsPanel(private val env: PanelEnv, private val scripts: UserscriptSto
             val sw = Switch(context).apply { isChecked = sc.enabled; setOnCheckedChangeListener { _, on -> scripts.setEnabled(sc.id, on) } }
             val del = k.iconButton("trash", context.getString(R.string.delete_named, sc.name), 48, kit.danger) { scripts.remove(sc.id); env.sidebar().renderBody() }
             val right = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; addView(sw); addView(del) }
-            val urls = if (sc.invalidPatterns.isEmpty()) (sc.matches + sc.includes).joinToString(", ") else context.getString(R.string.invalid_pattern, "") + sc.invalidPatterns.joinToString(", ")
+            val urls = if (sc.invalidPatterns.isEmpty()) (sc.matches + sc.includes).joinToString(", ") else context.getString(R.string.invalid_pattern, sc.invalidPatterns.joinToString(", "))
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(kit.row(kit.icon("code", kit.accent, 22), sc.name, urls, right), LinearLayout.LayoutParams(-1, -2))

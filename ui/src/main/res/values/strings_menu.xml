@@ -49,7 +49,7 @@
     <string name="open_in">Open in</string>
     <string name="no_other_browser">No other browser found</string>
     <string name="private_tabs">Private tabs</string>
-    <string name="zoom_reset">Zoom %1$s%%. Reset zoom</string>
+    <string name="zoom_reset">Zoom %1$d%%. Reset zoom</string>
     <string name="zoom_out">Zoom out</string>
     <string name="zoom_in">Zoom in</string>
     <string name="copied">Copied</string>

@@ -49,7 +49,7 @@
     <string name="open_in">इसमें खोलें</string>
     <string name="no_other_browser">कोई दूसरा ब्राउज़र नहीं मिला</string>
     <string name="private_tabs">प्राइवेट टैब</string>
-    <string name="zoom_reset">ज़ूम %1$s%%. ज़ूम रीसेट करें</string>
+    <string name="zoom_reset">ज़ूम %1$d%%. ज़ूम रीसेट करें</string>
     <string name="zoom_out">ज़ूम घटाएं</string>
     <string name="zoom_in">ज़ूम बढ़ाएं</string>
     <string name="copied">कॉपी हो गया</string>

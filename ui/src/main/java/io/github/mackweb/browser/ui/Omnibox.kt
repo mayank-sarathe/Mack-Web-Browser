@@ -367,7 +367,7 @@ class OmniboxController(
             io.github.mackweb.browser.engine.SecurityGlyph.INFO -> security.setImageDrawable(Icons.get("info", if (kind == io.github.mackweb.browser.engine.ConnectionSecurity.NOT_SECURE) kit.warn else kit.mute))
             io.github.mackweb.browser.engine.SecurityGlyph.NONE -> security.isVisible = false
         }
-        security.contentDescription = kind.title
+        security.contentDescription = kind.words(context)
     }
 
     /** Leaves edit mode: no selection block, no keyboard, no suggestions; the unfocused text comes back. */

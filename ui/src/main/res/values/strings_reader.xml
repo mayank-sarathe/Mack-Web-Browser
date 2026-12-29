@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="reading_speed">Reading speed</string>
     <string name="reading_speed_value">Reading speed %1$s</string>
-    <string name="page_colour">Page colour</string>
     <string name="page_colour_value">Page colour: %1$s</string>
     <string name="smaller_text">Smaller text</string>
     <string name="larger_text">Larger text</string>

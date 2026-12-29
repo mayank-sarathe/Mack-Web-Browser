@@ -38,7 +38,7 @@
         <item quantity="one">Open %1$d saved page</item>
         <item quantity="other">Open %1$d saved pages</item>
     </plurals>
-    <string name="colour_number">Colour %1$s</string>
+    <string name="colour_number">Colour %1$d</string>
     <string name="value_selected">%1$s, selected</string>
     <plurals name="page_count">
         <item quantity="one">%1$d page</item>
@@ -112,7 +112,7 @@
     <string name="private_set_passcode">Set a passcode to hide these tabs when you leave Mack.</string>
     <string name="private_no_history">Private tabs leave no history on this device.</string>
     <string name="spoken_sleeping_tab_title">Sleeping: %1$s</string>
-    <string name="tabs_with_count">Tabs (%1$s)</string>
+    <string name="tabs_with_count">Tabs (%1$d)</string>
     <string name="show_tabs_as_list">Show tabs as list</string>
     <string name="show_tabs_as_cards">Show tabs as cards</string>
     <plurals name="close_group_tabs_title">
@@ -160,7 +160,7 @@
     <string name="clear_search">Clear search</string>
     <string name="tabs_word">Tabs</string>
     <string name="no_tabs_match">No tabs match</string>
-    <string name="new_tab_limit">New tab. The tab limit of %1$s is reached</string>
+    <string name="new_tab_limit">New tab. The tab limit of %1$d is reached</string>
     <string name="pin_or_unpin">Pin or unpin tab</string>
     <string name="mute_or_unmute">Mute or unmute tab</string>
     <string name="move_tab_up">Move tab up</string>
@@ -174,10 +174,10 @@
     <string name="expand_tab_panel">Expand tab panel</string>
     <string name="keep_tab_panel_open">Keep tab panel open</string>
     <string name="panel_compact_state">Compact</string>
-    <string name="panel_width_state">%1$s dp wide, from %2$s to %3$s</string>
-    <string name="width_dp">%1$s dp</string>
+    <string name="panel_width_state">%1$d dp wide, from %2$d to %3$d</string>
+    <string name="width_dp">%1$d dp</string>
     <string name="tab_panel_compact">Tab panel compact</string>
-    <string name="tab_panel_width">Tab panel %1$s dp wide</string>
+    <string name="tab_panel_width">Tab panel %1$d dp wide</string>
     <string name="tabs_on_top_hint">Tabs are on top. Ctrl+Shift+, moves them to the side.</string>
     <string name="tab_layout_settings">Tab layout settings</string>
     <string name="tab_moved">Tab moved</string>

@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="reading_speed">पढ़ने की रफ़्तार</string>
     <string name="reading_speed_value">पढ़ने की रफ़्तार %1$s</string>
-    <string name="page_colour">पेज का रंग</string>
     <string name="page_colour_value">पेज का रंग: %1$s</string>
     <string name="smaller_text">छोटा टेक्स्ट</string>
     <string name="larger_text">बड़ा टेक्स्ट</string>

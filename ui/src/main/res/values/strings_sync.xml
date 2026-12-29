@@ -17,7 +17,7 @@
     <string name="sign_in_first">Sign in with Google on this profile first</string>
     <string name="looking_drive">Looking in your Google Drive…</string>
     <string name="device_name">Name of this device</string>
-    <string name="new_passphrase_hint">New passphrase (%1$s characters or more)</string>
+    <string name="new_passphrase_hint">New passphrase (%1$d characters or more)</string>
     <string name="your_passphrase">Your sync passphrase</string>
     <string name="passphrase_again">The passphrase again</string>
     <string name="forgot_passphrase">Forgot it? Delete all synced data</string>
@@ -46,7 +46,7 @@
     <string name="set_up">Set up</string>
     <string name="tab_sync_named">Tab sync: %1$s</string>
     <string name="include_history">Include history</string>
-    <string name="include_history_note">The last %1$s pages of this device, encrypted. Off takes them out of Drive.</string>
+    <string name="include_history_note">The last %1$d pages of this device, encrypted. Off takes them out of Drive.</string>
     <string name="sent_tab_note">A sent tab arrives when the other device next opens Mack. A forgotten passphrase cannot be recovered. Private tabs are never included.</string>
     <string name="delete_all">Delete all</string>
     <string name="your_other_devices">Your other devices</string>

@@ -9,7 +9,7 @@
     <string name="data_saved">Data saved</string>
     <string name="today_all_time">Today %1$s · All-time %2$s</string>
     <string name="time_saved">Time saved</string>
-    <string name="estimates_note">Estimates: %1$s KB and %2$s ms for each blocked request.</string>
+    <string name="estimates_note">Estimates: %1$d KB and %2$d ms for each blocked request.</string>
     <string name="numbers_hidden">Numbers are hidden. Turn on Show numbers in the Start Page\'s Customize menu.</string>
     <string name="top_blocked_sites">Top blocked sites (last 30 days)</string>
     <string name="no_per_site_data">No per-site data yet. Earlier totals are kept above; the list of blocked hostnames starts filling from this version, as pages load.</string>
@@ -25,8 +25,8 @@
     <string name="check_filters_note">Downloads newer EasyList, EasyPrivacy and uBlock lists</string>
     <string name="checking_filters">Checking filter lists…</string>
     <string name="update_check_failed">Could not check for updates.</string>
-    <string name="filters_unreachable">Could not reach %1$s list(s); kept the previous copies.</string>
-    <string name="filters_updated">Updated %1$s list(s).</string>
+    <string name="filters_unreachable">Could not reach %1$d list(s); kept the previous copies.</string>
+    <string name="filters_updated">Updated %1$d list(s).</string>
     <string name="up_to_date">Already up to date.</string>
     <string name="clear_shields_history">Clear Shields history</string>
     <string name="clear_shields_note">Deletes the counts and blocked hostnames stored on this device</string>

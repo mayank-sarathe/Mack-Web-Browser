@@ -48,7 +48,7 @@
     <string name="release_to_refresh">रीफ़्रेश करने के लिए छोड़ें</string>
     <string name="exit_full_screen">"फ़ुल स्क्रीन से बाहर निकलें  (Esc)"</string>
     <string name="tab_limit_reached">टैब की सीमा पूरी हो गई</string>
-    <string name="tab_limit_body">Mack में ज़्यादा से ज़्यादा %1$s टैब रहते हैं. “%3$s” की जगह %2$s खोलें? या रद्द करें, कोई टैब बंद करें और लिंक दोबारा खोलें.</string>
+    <string name="tab_limit_body">Mack में ज़्यादा से ज़्यादा %1$d टैब रहते हैं. “%3$s” की जगह %2$s खोलें? या रद्द करें, कोई टैब बंद करें और लिंक दोबारा खोलें.</string>
     <string name="this_link">यह लिंक</string>
     <string name="open_there">वहां खोलें</string>
     <string name="leave_guest_for_todo">To-Do खोलने के लिए गेस्ट सेशन से बाहर निकलें</string>

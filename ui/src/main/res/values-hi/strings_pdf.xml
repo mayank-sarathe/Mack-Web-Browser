@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="opening_pdf">PDF खुल रहा है…</string>
-    <string name="pdf_first_matches">पहले %1$s मिलान दिखाए जा रहे हैं</string>
+    <string name="pdf_first_matches">पहले %1$d मिलान दिखाए जा रहे हैं</string>
     <string name="pdf_no_search">इस PDF में खोजने लायक टेक्स्ट नहीं है. यह स्कैन की तस्वीरें हो सकती हैं</string>
     <string name="pdf_no_select">इस पेज में चुनने लायक टेक्स्ट नहीं है. यह स्कैन की तस्वीर हो सकती है</string>
     <string name="pdf_text">PDF का टेक्स्ट</string>

@@ -123,7 +123,7 @@ class FileUpload(
         override fun showOptions(options: List<UploadOption>, onPick: (UploadOption) -> Unit, onDismiss: () -> Unit) {
             var picked = false
             val buttons = options.mapIndexed { i, o ->
-                StyledDialog.Btn(o.label, if (i == 0) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { picked = true; onPick(o) }
+                StyledDialog.Btn(o.words(context), if (i == 0) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { picked = true; onPick(o) }
             } + StyledDialog.Btn(context.getString(R.string.cancel))
             val dialog = StyledDialog.choices(context, theme.kit, context.getString(R.string.add_file), buttons = buttons)
             if (!dialog.isShowing) return onDismiss()

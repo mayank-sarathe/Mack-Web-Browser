@@ -6,7 +6,7 @@
     <string name="open_live">लाइव खोलें</string>
     <string name="all_saved">सभी सेव पेज</string>
     <string name="search_saved_pages">सेव पेज खोजें</string>
-    <string name="saved_count">%2$s में से %1$s, सिर्फ़ इस डिवाइस पर</string>
+    <string name="saved_count">%2$d में से %1$d, सिर्फ़ इस डिवाइस पर</string>
     <string name="no_saved_pages">कोई सेव पेज नहीं</string>
     <string name="save_offline_hint">बिना इंटरनेट पढ़ने के लिए मेन्यू में ‘ऑफ़लाइन के लिए पेज सेव करें’ चुनें.</string>
     <string name="delete_saved_page">सेव पेज मिटाएं</string>

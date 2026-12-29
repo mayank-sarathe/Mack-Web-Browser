@@ -48,7 +48,7 @@
     <string name="release_to_refresh">Release to refresh</string>
     <string name="exit_full_screen">"Exit full screen  (Esc)"</string>
     <string name="tab_limit_reached">Tab limit reached</string>
-    <string name="tab_limit_body">Mack keeps at most %1$s tabs. Open %2$s in place of “%3$s”? Or cancel, close a tab and open the link again.</string>
+    <string name="tab_limit_body">Mack keeps at most %1$d tabs. Open %2$s in place of “%3$s”? Or cancel, close a tab and open the link again.</string>
     <string name="this_link">this link</string>
     <string name="open_there">Open there</string>
     <string name="leave_guest_for_todo">Leave the Guest session to open To-Do</string>

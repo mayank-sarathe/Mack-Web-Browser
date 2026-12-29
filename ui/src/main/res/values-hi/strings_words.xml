@@ -122,7 +122,7 @@
     <string name="ctx_forward">आगे</string>
     <string name="ctx_reload">फिर से लोड करें</string>
     <string name="ctx_inspect">एलिमेंट जांचें</string>
-    <string name="pdf_page_of">PDF, %2$s में से पेज %1$s</string>
+    <string name="pdf_page_of">PDF, %2$d में से पेज %1$d</string>
     <string name="release_refresh">रीफ़्रेश करने के लिए छोड़ें</string>
     <string name="pull_refresh">रीफ़्रेश करने के लिए खींचें</string>
     <string name="zoom_percent">ज़ूम %1$s%%</string>

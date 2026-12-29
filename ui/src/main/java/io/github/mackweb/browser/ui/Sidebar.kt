@@ -152,7 +152,8 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
                 minimumHeight = dp(48)
                 announceAs(selected = { p === current })
             }
-            tabsRow.addView(cell, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            // From each label's own width, the spare shared out: equal cells cut "Bookmarks" while others had room.
+            tabsRow.addView(cell, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, 1f))
         }
         root.addView(tabsRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         root.addView(kit.hairline(), LayoutParams(LayoutParams.MATCH_PARENT, 1))

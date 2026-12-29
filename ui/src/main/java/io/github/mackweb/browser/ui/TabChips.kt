@@ -71,6 +71,8 @@ interface TabActions {
     fun newTabInGroup(id: Int)
     /** Moves a whole group: -1 towards the start. */
     fun moveGroup(id: Int, step: Int)
+    /** A dragged group was dropped beside the tab [anchor] (after it when [after]). False when that changes nothing. */
+    fun dropGroup(id: Int, anchor: Int, after: Boolean): Boolean
     /** A group was renamed or recoloured: saved with the session. */
     fun groupsChanged()
     fun drop(tab: EngineTab, entries: List<io.github.mackweb.browser.engine.TabPanelList.Entry>, over: Int, after: Boolean): Boolean

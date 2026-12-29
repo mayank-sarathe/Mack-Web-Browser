@@ -491,6 +491,14 @@ class TabController(
         if (model.reorder(ids)) { signals.refreshStrip(); signals.sessionChanged() }
     }
 
+    /** A group's name chip was dragged beside the tab [anchor]. False when the order stays as it was. */
+    fun dropGroup(id: Int, anchor: Int, after: Boolean): Boolean {
+        val ids = TabGroupMoves.moveNextTo(model.tabs.map { it.id }, model.pinned, { model.groups.groupOf(it) }, id, anchor, after) ?: return false
+        if (!model.reorder(ids)) return false
+        signals.refreshStrip(); signals.sessionChanged()
+        return true
+    }
+
     /**
      * Destroys every tab (profile switch, Guest, "Close all tabs"). The model is cleared; the caller opens the next tabs.
      * Private tabs closed this way leave nothing behind, exactly as when the last one is closed by hand. [keepHidden]: the locked

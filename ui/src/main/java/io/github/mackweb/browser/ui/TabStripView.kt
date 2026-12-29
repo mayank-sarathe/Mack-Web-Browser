@@ -123,7 +123,10 @@ class TabStripView(
         override fun entries() = shown
         override fun viewOf(index: Int) = views.getOrNull(index)
         override fun canDrag(tabId: Int) = true
-        override fun menu(tabId: Int, anchor: View) { model.byId(tabId)?.let { chips.tabMenu(it, anchor) } }
+        override fun menu(tabId: Int, anchor: View) {
+            val group = TabDragController.groupOfKey(tabId)
+            if (group != null) model.groups.get(group)?.let { chips.groupMenu(it, anchor) } else model.byId(tabId)?.let { chips.tabMenu(it, anchor) }
+        }
         // The strip rebuilds its chips, so a redraw asked for while a tab is held waits until it is let go.
         override fun dragEnded() { if (pending) { pending = false; render(lastWidth) } }
     }, { theme.kit.accent })
@@ -170,7 +173,7 @@ class TabStripView(
         val entries = ArrayList<TabPanelList.Entry>(); val made = ArrayList<View>()
         for (it in items) {
             val t = it.tabId?.let { id -> model.byId(id) }
-            val v = if (t == null) chips.groupHeader(it).also { h -> h.tag = HEADER_TAG; it.groupId?.let { gid -> headers[gid] = h } }
+            val v = if (t == null) chips.groupHeader(it).also { h -> h.tag = HEADER_TAG; it.groupId?.let { gid -> headers[gid] = h; drag.attachGroup(h, gid) } }
                 else chips.tabChip(t, if (model.isPinned(t)) pinnedW else tabW).also { c -> drag.attach(c, t.id); model.groups.get(it.groupId)?.let { g -> androidx.core.view.ViewCompat.setStateDescription(c, context.getString(R.string.in_group, g.name)) } }
             strip.addView(v)
             entries += when {

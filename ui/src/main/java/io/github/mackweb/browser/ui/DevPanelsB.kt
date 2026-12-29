@@ -76,7 +76,7 @@ class SourcesPanel(private val c: DevCtx, private val host: DevHost) : DevCtx.Pa
         if (sel == null) {
             val l = c.vlist()
             if (files.isEmpty()) l.addView(kit.empty("code", "No files found yet", "Scripts, styles and the page itself appear here once the page has loaded."))
-            files.forEach { (u, t) -> l.addView(kit.row(kit.badge(t.uppercase(), if (t == "js") c.WARN else if (t == "css") c.SYN_VAL else kit.mute), u.substringAfterLast('/').ifEmpty { u }.take(70), u.substringAfter("://").substringBefore('/'), null) { selected = u; tries = 0; pretty = false; find = ""; fetch(u) }.apply { minimumHeight = kit.dp(44) }) ; l.addView(c.divider()) }
+            files.forEach { (u, t) -> l.addView(kit.row(kit.badge(t.uppercase(), if (t == "js") c.WARN else if (t == "css") c.SYN_VAL else kit.mute), u.substringAfterLast('/').ifEmpty { u }.take(70), u.substringAfter("://").substringBefore('/'), null) { selected = u; tries = 0; pretty = false; find = ""; fetch(u) }.apply { minimumHeight = kit.dp(48) }) ; l.addView(c.divider()) }
             col.addView(c.scroll(l), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         } else {
             val ff = kit.searchField("Find in file") { find = it; val t2 = text; (b.tag as? TextView)?.text = highlight(t2) }
@@ -306,7 +306,7 @@ class LighthousePanel(private val c: DevCtx) : DevCtx.Panel() {
             a.sortedBy { it.status.ordinal.let { s -> -s } }.forEach { au ->
                 val col = when (au.status) { DevLogic.Status.PASS -> c.OK; DevLogic.Status.WARN -> c.WARN; else -> c.ERR }
                 val key = cat.name + au.id
-                b.addView(kit.row(kit.text(when (au.status) { DevLogic.Status.PASS -> "●"; DevLogic.Status.WARN -> "▲"; else -> "■" }, 14f, col, true), au.title, if (key in open) au.detail else null, kit.text(au.status.name.lowercase(), 11f, col, true)) { if (key in open) open.remove(key) else open.add(key); render() }.apply { minimumHeight = kit.dp(44) })
+                b.addView(kit.row(kit.text(when (au.status) { DevLogic.Status.PASS -> "●"; DevLogic.Status.WARN -> "▲"; else -> "■" }, 14f, col, true), au.title, if (key in open) au.detail else null, kit.text(au.status.name.lowercase(), 11f, col, true)) { if (key in open) open.remove(key) else open.add(key); render() }.apply { minimumHeight = kit.dp(48) })
                 b.addView(c.divider())
             }
         }

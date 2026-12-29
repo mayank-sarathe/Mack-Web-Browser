@@ -115,11 +115,14 @@ class DevCtx(val context: Context, var kit: Kit, val host: DevHost, private val 
     fun divider() = View(context).apply { setBackgroundColor(kit.line); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1) }
 
     fun chips(labels: List<String>, selected: Int, onPick: (Int) -> Unit): View {
-        val row = LinearLayout(context).apply { setPadding(kit.dp(8), kit.dp(4), kit.dp(8), kit.dp(4)) }
+        val row = LinearLayout(context).apply { setPadding(kit.dp(8), 0, kit.dp(8), 0) }
         labels.forEachIndexed { i, l ->
             row.addView(kit.text(l, 12f, if (i == selected) kit.accent else kit.mute, i == selected).apply {
-                setPadding(kit.dp(12), kit.dp(6), kit.dp(12), kit.dp(6)); background = kit.ripple(if (i == selected) kit.shape(kit.accentSoft, kit.dp(16)) else kit.shape(kit.surfacePill, kit.dp(16)), kit.dp(16))
-                setOnClickListener { onPick(i) }
+                // 48 dp to touch, drawn 28 dp high.
+                gravity = Gravity.CENTER; minHeight = kit.dp(48); minimumHeight = kit.dp(48); minWidth = kit.dp(48); minimumWidth = kit.dp(48)
+                insetBackground(kit.ripple(if (i == selected) kit.shape(kit.accentSoft, kit.dp(16)) else kit.shape(kit.surfacePill, kit.dp(16)), kit.dp(16)), kit.dp(10))
+                setPadding(kit.dp(12), 0, kit.dp(12), 0)
+                setOnClickListener { onPick(i) }; announceAs(selected = { i == selected })
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = kit.dp(6) })
         }
         return hscroll(row)

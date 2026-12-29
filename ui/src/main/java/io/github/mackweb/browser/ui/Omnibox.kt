@@ -112,7 +112,7 @@ class OmniboxController(
     }
     /** Phone split layout: the engine logo leads the pill while searching (tap to switch engines) and the hint names the engine. */
     var engineLeading = false
-        set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48) }; security.setPadding(dp(14), 0, dp(14), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
+        set(v) { if (field != v) { field = v; if (!v) { engineLead.isVisible = false; security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48); marginEnd = 0 }; security.translationZ = 0f; security.setPadding(dp(14), 0, dp(14), 0) }; refreshEngineUi(); host.currentTab?.let { applyLeading(it) } } }
     private var leadingSearching = false
     /** Phone chrome: show only the site while the bar is not focused; the full address returns on focus. */
     var compactUnfocused = false
@@ -171,8 +171,9 @@ class OmniboxController(
 
     val omniWrap = GestureLinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        // 48 dp high everywhere. The two icons before the address share the pill's start, so on the phone they are narrower than 48 dp.
-        addView(engineLead, LayoutParams(dp(36), dp(48)))
+        // 48 dp to touch, each way. On the phone the pill is drawn [PILL_START_DP] in from this row's start and the lock reaches
+        // over the start of the address, so the two icons before the address are full targets and still look close together.
+        addView(engineLead, LayoutParams(dp(48), dp(48)))
         addView(security, LayoutParams(dp(48), dp(48)))
         addView(engineChip, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48)).apply { marginEnd = dp(6) })
         addView(omnibox, LayoutParams(0, dp(48), 1f))
@@ -250,7 +251,7 @@ class OmniboxController(
     fun applyBackground() {
         val b = style.omniBackground(omniWrap, omniFocused, if (pill) 24f else null)
         // The row is always 48 dp to touch; the pill is drawn 40 dp high, 44 on the phone, and fills the row while it is edited.
-        omniBg = b; omniWrap.insetBackground(b.drawable, dp(if (omniFocused) 0 else if (pill) 2 else 4))
+        omniBg = b; omniWrap.insetBackground(b.drawable, dp(if (omniFocused) 0 else if (pill) 2 else 4), startExtra = if (pill) dp(PILL_START_DP) else 0)
         b.setProgress(host.currentTab?.progress ?: 0)
     }
 
@@ -262,6 +263,11 @@ class OmniboxController(
     /** Minimum width the address text needs: the budget never squeezes the field below this. */
     /** Width of the buttons inside the phone pill: Shields plus Reload, or Shields alone while idle Reload is hidden. */
     var pillButtonsDp = 96
+    /** The phone pill is too narrow for the mic and a site name together: the mic then waits until the bar is tapped. */
+    var micYields = false
+        set(v) { if (field != v) { field = v; showEntryButtons() } }
+    /** Whether the unfocused phone pill has room for the mic beside a site name. [roomPx] is the pill less the buttons docked in it. */
+    fun micFits(roomPx: Int) = ToolbarBudget.micFits(roomPx - dp(LEAD_DP + MIC_DP), omnibox.paint.measureText("github.com"))
     fun minWidthPx(): Int {
         // The phone pill shows the bare domain and carries Reload and Shields inside it; the desktop bar shows the path and keeps them outside.
         val sample = if (compactUnfocused) "github.com" else "https://www.example.com/path"
@@ -304,7 +310,8 @@ class OmniboxController(
     private fun showEntryButtons() {
         // "Empty" means untyped: the page's own address, selected when the bar is tapped, does not count.
         val empty = !userEditing || omnibox.text.isNullOrEmpty()
-        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, empty, host.currentTab?.isPrivate != false)
+        val crowded = micYields && !omniFocused && !omnibox.text.isNullOrEmpty()
+        micButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.micOffered(host.voiceSearchOn, empty, host.currentTab?.isPrivate != false) && !crowded
         scanButton.isVisible = io.github.mackweb.browser.engine.VoiceSearch.scanOffered(omniFocused, empty, host.canScan)
     }
 
@@ -340,12 +347,13 @@ class OmniboxController(
         engineLead.setImageDrawable(kit.engineDrawable(d) ?: Icons.get("search", kit.mute)); engineLead.contentDescription = context.getString(R.string.engine_tap_change, d.name)
         engineButton.isVisible = false
         val kind = io.github.mackweb.browser.engine.ConnectionSecurity.classify(tab.url, tab.isErrorPage, tab.securityIssue)
-        val lead = dp(if (compactUnfocused) 36 else 48)
-        val lock = dp(if (compactUnfocused) 32 else 48)
-        engineLead.layoutParams = (engineLead.layoutParams as LayoutParams).apply { width = lead }
-        engineLead.setPadding((lead - dp(20)) / 2, dp(14), (lead - dp(20)) / 2, dp(14))
-        security.setPadding((lock - dp(18)) / 2, 0, (lock - dp(18)) / 2, 0)
-        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = lock }
+        // Both are 48 dp wide. On the phone the logo's extra width is the space before the pill, and the lock's lies over the first
+        // 16 dp of the address (drawn above it, so the touch goes to the lock): neither icon nor the address moves.
+        val compact = compactUnfocused
+        engineLead.setPaddingRelative(dp(if (compact) 8 + PILL_START_DP else 14), dp(14), dp(if (compact) 8 else 14), dp(14))
+        security.setPaddingRelative(dp(if (compact) 7 else 15), 0, dp(if (compact) 7 + LOCK_OVERLAP_DP else 15), 0)
+        security.layoutParams = (security.layoutParams as LayoutParams).apply { width = dp(48); marginEnd = dp(if (compact) -LOCK_OVERLAP_DP else 0) }
+        security.translationZ = if (compact) 1f else 0f
         if (tab.url == UrlPolicy.BLANK && tab.isPrivate) { showPrivateMark(); return }
         if (searching || kind == io.github.mackweb.browser.engine.ConnectionSecurity.NONE) { security.isVisible = false; return }
         security.isVisible = true
@@ -569,14 +577,23 @@ class OmniboxController(
         }
         rowViews = views
         col.background = kit.popover()
-        val pw = PopupWindow(col, omniWrap.width, ViewGroup.LayoutParams.WRAP_CONTENT, false)
+        // As wide as the pill that is drawn, which on the phone starts inside the row.
+        val inset = if (pill) dp(PILL_START_DP) else 0
+        val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val pw = PopupWindow(col, omniWrap.width - inset, ViewGroup.LayoutParams.WRAP_CONTENT, false)
         pw.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); pw.elevation = dp(10).toFloat()
         suggestPop = pw
-        pw.showAsDropDown(omniWrap, 0, dp(4))
+        pw.showAsDropDown(omniWrap, if (rtl) -inset else inset, dp(4))
     }
 
-    private companion object {
-        const val MAX_SUGGESTIONS = 8
-        const val ADDRESS_IME_OPTIONS = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+    companion object {
+        /** Phone chrome: how far in from the start of [omniWrap] the pill is drawn. The bar gives up as much side space. */
+        const val PILL_START_DP = 12
+        private const val LOCK_OVERLAP_DP = 16
+        /** The logo and the lock as they look, before the address, and the mic. */
+        private const val LEAD_DP = 36 + 32
+        private const val MIC_DP = 48
+        private const val MAX_SUGGESTIONS = 8
+        private const val ADDRESS_IME_OPTIONS = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
     }
 }

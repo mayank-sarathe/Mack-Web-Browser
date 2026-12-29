@@ -9,7 +9,10 @@ object VoiceSearch {
     const val DEFAULT_ON = true
     private const val MAX_QUERY = 2000
 
-    /** The mic stays in the address bar on every page, whether or not the bar is in use, until something is typed. */
+    /**
+     * The mic stays in the address bar on every page, whether or not the bar is in use, until something is typed. The one exception is a
+     * phone bar too narrow for it beside the site name: there it appears once the bar is tapped.
+     */
     fun micOffered(enabled: Boolean, textEmpty: Boolean, privateTab: Boolean) = enabled && textEmpty && !privateTab
 
     /** A whole utterance that is a web address said aloud: "google dot com", "Google.com", "bbc . co . uk". */

@@ -67,5 +67,14 @@ enum class MobileTile(val label: String, val icon: String) {
     }
 }
 
+/**
+ * How many equal columns the rows of labelled buttons in the phone menu sheet get: the usual count, or fewer when a word of a label
+ * would be cut in its column (large text, long words). [choices] are in order of preference.
+ */
+object SheetColumns {
+    fun fit(choices: List<Int>, widthPx: Int, paddingPx: Int, widestWordPx: Float): Int =
+        choices.firstOrNull { widthPx / it - paddingPx >= widestWordPx } ?: choices.last()
+}
+
 /** Entries of the quick popup on the tab-count pill (long press). */
 enum class TabPillAction(val label: String) { NEW_TAB("New tab"), NEW_GUEST_TAB("New Guest tab"), CLOSE_TAB("Close current tab") }

@@ -145,15 +145,16 @@ class Sidebar(private val context: Context, private val theme: ChromeTheme, priv
         root.addView(header, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         tabsRow.removeAllViews(); tabsRow.setBackgroundColor(kit.surfaceChrome); tabsRow.setPadding(dp(6), 0, dp(6), dp(6))
         for (p in panels) {
+            val name = kit.text(p.label, 11f, kit.mute, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }
             val cell = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; tag = p; contentDescription = p.label; setPadding(dp(2), dp(7), dp(2), dp(6))
-                addView(kit.icon(p.icon, kit.mute, 20)); addView(kit.text(p.label, 11f, kit.mute, false, 1).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
+                addView(kit.icon(p.icon, kit.mute, 20)); addView(name)
                 setOnClickListener { query = ""; show(p.id) }
                 minimumHeight = dp(48)
                 announceAs(selected = { p === current })
             }
-            // From each label's own width, the spare shared out: equal cells cut "Bookmarks" while others had room.
-            tabsRow.addView(cell, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, 1f))
+            // Widths in proportion to the labels: equal cells cut "Bookmarks" while the others had room to spare.
+            tabsRow.addView(cell, LayoutParams(0, LayoutParams.WRAP_CONTENT, maxOf(name.paint.measureText(p.label) + dp(8), dp(48).toFloat())))
         }
         root.addView(tabsRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         root.addView(kit.hairline(), LayoutParams(LayoutParams.MATCH_PARENT, 1))

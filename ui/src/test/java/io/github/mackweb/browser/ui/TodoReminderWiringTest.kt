@@ -40,7 +40,8 @@ class TodoReminderWiringTest {
         assertEquals(1, Regex("openExactSettings\\(").findAll(controller).count())
         assertTrue(read("ui/src/main/java/io/github/mackweb/browser/ui/BrowserView.kt").contains("post { resumeReminders() }"))
         for (f in listOf("ui/src/main/res/raw/home.html", "ui/src/main/assets/material-you/scripts/todo-list.js")) assertTrue(f, read(f).contains("todo:remindexact"))
-        assertTrue(read("ui/src/main/java/io/github/mackweb/browser/ui/SettingsPage.kt").contains("Allow exact time"))
+        assertTrue(read("ui/src/main/java/io/github/mackweb/browser/ui/SettingsPage.kt").contains("R.string.allow_exact_time"))
+        assertEquals("Allow exact time", StringResources.en("allow_exact_time"))
     }
 
     @Test fun thePermissionIsAskedOnlyWhereADeadlineIsSetOrTheUserTapsAllow() {

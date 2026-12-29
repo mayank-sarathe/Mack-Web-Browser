@@ -311,11 +311,12 @@ class TabLayoutWiringTest {
     }
     @Test fun settingsHasATabLayoutBlockAndNoVerticalTabsSwitch() {
         val s = read("SettingsPage.kt")
-        assertTrue(s.contains("block(\"Tab layout\", seg)")); assertFalse(s.contains("\"Vertical tabs\"")); assertFalse(s.contains("host.verticalTabs"))
+        assertTrue(s.contains("block(context.getString(R.string.tab_layout), seg)")); assertEquals("Tab layout", StringResources.en("tab_layout")); assertFalse(s.contains("\"Vertical tabs\"")); assertFalse(s.contains("host.verticalTabs"))
         assertTrue("old searches still find it", s.contains("Entry(\"tab layout tabs top strip side panel sidebar tabs vertical tabs left right"))
         assertTrue("the second row only when a side is chosen", s.contains("if (host.tabLayout.isSide && !host.touchChrome) {"))
-        assertTrue(s.indexOf("block(\"Layout style\"") < s.indexOf("block(\"Tab layout\"") && s.indexOf("block(\"Tab layout\"") < s.indexOf("block(\"Address bar position\""))
-        listOf("\"Open when the pointer rests on it\"", "\"Reset width\"", "host.tabLayoutNote").forEach { assertTrue(it, s.contains(it)) }
+        val layout = s.indexOf("block(context.getString(R.string.tab_layout)")
+        assertTrue(s.indexOf("block(context.getString(R.string.layout_style)") < layout && layout < s.indexOf("block(context.getString(R.string.address_bar_position)"))
+        listOf("R.string.panel_hover)", "R.string.reset_width)", "host.tabLayoutNote").forEach { assertTrue(it, s.contains(it)) }
         val o = read("OverlayHost.kt")
         assertTrue(o.contains("layoutPrefs.resetTabLayout()")); assertFalse(o.contains("verticalTabs"))
         assertTrue(o.contains("set(v) { layoutPrefs.tabLayout = v; shell.applyLayout() }"))

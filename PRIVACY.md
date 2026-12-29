@@ -137,6 +137,11 @@ sign-in, voice search and Safe Browsing checks are done by Google and Android se
 stops its own requests (downloads, update and filter checks, usage counts, icons, search suggestions, translation models and sync).
 While any proxy is on, userscripts cannot make requests of their own or be installed. The proxy's address is kept on your device.
 
+**Use Orbot (Tor network)**, in the same place, saves Orbot on your device (SOCKS5, 127.0.0.1:9050) as the proxy and opens Orbot, a
+separate app that Mack does not include, download or install; you start Tor there. Pages do not load while Orbot is off. It hides your
+IP address from sites, but this is not Tor Browser: sites can still fingerprint this browser, calls inside a page (WebRTC) can still
+reveal your real address, and names a page asks the browser to look up in advance may be looked up outside Tor.
+
 ## Crash log (on your device only)
 
 When Mack's own code fails, it writes a short note to the app's private storage: the time, the Mack and Android versions, whether it
@@ -146,7 +151,9 @@ kept, the oldest dropped first. **Nothing is ever sent by itself.** About & Supp
 with up to 3 of the latest times Android says it ended Mack because it stopped responding, crashed in native code or needed the memory
 (Android's own record, of which Mack shows only the reason and the time). Closing an app that was only waiting in the background to free
 memory is ordinary and is not listed. **Share** hands the text you can see under **View**, with your Android
-version, device model and web engine, to the app you pick. **Delete** removes it. A crash of a website's page process is not
+version, device model and web engine, to the app you pick. **Report on GitHub**, after asking, opens a new issue on Mack's public
+GitHub page with that same text filled in: the page address carries it to GitHub as soon as the page opens, and it is published only
+if you sign in there and press Submit. **Delete** removes it. A crash of a website's page process is not
 recorded.
 
 ## Removing what is stored

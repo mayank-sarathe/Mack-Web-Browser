@@ -201,10 +201,29 @@ class TabChips(private val context: Context, private val theme: ChromeTheme, pri
                 audio?.let { addView(it, LayoutParams(dp(15), dp(48) - above - gap).apply { marginStart = dp(3) }); it.setPadding(0, 0, 0, 0) }
             } else {
                 addView(label, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                audio?.let { addView(it, LayoutParams(dp(32), LayoutParams.MATCH_PARENT)); it.setPadding(dp(7), 0, dp(7), 0) }
+                // The two buttons are touched over the tab's whole 48 dp height and, where it has the room, 48 dp wide. Negative margins
+                // and matching padding give them that without moving anything drawn; the close button, added last, is on top.
+                val endPad = dp(2 + style.tabContentInsetDp())
+                val dotRoom = if (dot.isVisible) dp(6) + dp(7) else 0
+                val shows = TabChipTargets.shows(widthPx - paddingStart - (dp(18) + dp(8)) - dp(40) - endPad, if (audio != null) dp(32) else 0, dotRoom)
+                val sound = audio?.takeIf { shows.sound }
+                dot.isVisible = shows.dot
+                val reach = TabChipTargets.of(
+                    widthPx, widthPx + minOf(0, dp(style.tabGapDp)), endPad, dp(40),
+                    if (sound != null) dp(32) else 0, if (shows.dot) dotRoom else 0, dp(48),
+                )
+                if (audio != null && sound == null) {
+                    // No room for the sound button: muting stays in the tab's menu, and the tab itself says and does it for a screen reader.
+                    contentDescription = spokenLabel(tab) + ", " + context.getString(if (tab.isMuted) R.string.state_muted else R.string.state_playing)
+                    androidx.core.view.ViewCompat.addAccessibilityAction(this, context.getString(R.string.mute_or_unmute)) { _, _ -> actions.toggleMute(tab); true }
+                }
+                fun addButton(v: View, width: Int, pad: Int, start: Int, end: Int) {
+                    addView(v, LayoutParams(width + start + end, LayoutParams.MATCH_PARENT).apply { gravity = Gravity.TOP; marginStart = -start; marginEnd = -end; topMargin = -above; bottomMargin = -gap })
+                    v.setPaddingRelative(pad + start, above, pad + end, gap)
+                }
+                sound?.let { addButton(it, dp(32), dp(7), reach.audioStart, reach.audioEnd) }
                 addView(dot, LayoutParams(dp(7), dp(7)).apply { marginStart = dp(6) })
-                addView(close, LayoutParams(dp(40), LayoutParams.MATCH_PARENT))
-                close.setPadding(dp(12), 0, dp(12), 0)
+                addButton(close, dp(40), dp(12), reach.closeStart, reach.closeEnd)
             }
             setOnClickListener { select(tab) }
             setOnLongClickListener { tabMenu(tab, this); true }

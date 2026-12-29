@@ -29,8 +29,9 @@ data class ProxySettings(val type: Type, val host: String, val port: Int, val by
     class Parsed(val settings: ProxySettings?, val error: String?)
 
     companion object {
-        /** A load that failed at the proxy, not at the site: WebView's net error names both ways a proxy lets a load down. */
-        fun isProxyError(description: String?): Boolean = description.orEmpty().uppercase().let { "ERR_PROXY_" in it || "ERR_TUNNEL_" in it }
+        /** A load that failed at the proxy, not at the site, as WebView's net error names it. */
+        fun isProxyError(description: String?): Boolean =
+            description.orEmpty().uppercase().let { "ERR_PROXY_" in it || "ERR_TUNNEL_" in it || "ERR_SOCKS_CONNECTION_FAILED" in it }
 
         const val UNREACHABLE = "The proxy did not answer, or refused this connection. Check it in Settings, Privacy & Shields, Proxy."
 
@@ -56,6 +57,17 @@ data class ProxySettings(val type: Type, val host: String, val port: Int, val by
             return Parsed(ProxySettings(type, host.trim('[', ']'), port, list.distinct()), null)
         }
     }
+}
+
+/**
+ * Orbot, the Tor app of the Guardian Project. Since Orbot 17.9.6 no other app can start it (its `StartTorReceiver` was deleted), so
+ * Mack only opens it, for the user to tap Start there, and uses the SOCKS port Orbot has by default.
+ */
+object Orbot {
+    const val PACKAGE = "org.torproject.android"
+    const val PAGE = "https://orbot.app/en/download/"
+    /** Nothing is on the direct list: every host goes through Tor, except this device itself. */
+    val PROXY = ProxySettings(ProxySettings.Type.SOCKS, "127.0.0.1", 9050)
 }
 
 /**

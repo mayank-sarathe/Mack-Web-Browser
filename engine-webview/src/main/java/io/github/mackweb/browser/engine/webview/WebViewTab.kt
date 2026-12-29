@@ -432,6 +432,8 @@ internal class WebViewTab(
         if (destroyed || !ProxyApplier.ready) return
         val o = io.github.mackweb.browser.engine.Preconnect.originOf(origin) ?: return
         if (!isHomeUrl(currentUrl) && currentUrl != UrlPolicy.BLANK) return
+        // With a proxy on, a dns-prefetch hint would still look the name up on this device.
+        if (io.github.mackweb.browser.engine.NetRoute.proxied(java.net.URL(o).host)) return
         if (!gate.allow(o, android.os.SystemClock.uptimeMillis())) return
         val perf = "MdxPerf"
         if (Log.isLoggable(perf, Log.DEBUG)) Log.d(perf, "preconnect $o") // which tile was touched is browsing data: never logged by default

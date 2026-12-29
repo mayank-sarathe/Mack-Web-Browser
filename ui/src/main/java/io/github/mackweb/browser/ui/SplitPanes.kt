@@ -11,10 +11,28 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.core.view.isVisible
 
-/** The page area. It watches touches to learn which of two split panes the user is working in, but never consumes them. */
+/**
+ * The page area. It watches touches to learn which of two split panes the user is working in. It takes one only when a finger
+ * drags sideways from beside the split divider's grip; a tap or a scroll there stays with the page.
+ */
 class PagesLayout(context: Context) : FrameLayout(context) {
     var onPaneTouch: ((Float) -> Unit)? = null
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean { if (ev.actionMasked == MotionEvent.ACTION_DOWN) onPaneTouch?.invoke(ev.x); return false }
+    /** Whether a press here is within reach of the divider's grip, and what dragging it [dx] pixels sideways does. */
+    var nearGrip: (Float, Float) -> Boolean = { _, _ -> false }
+    var onGripDrag: (dx: Float) -> Unit = {}
+    private val grip = HandleDrag(android.view.ViewConfiguration.get(context).scaledTouchSlop, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) onPaneTouch?.invoke(ev.x)
+        return grip.follow(ev, horizontal = true) { nearGrip(ev.x, ev.y) }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility") // only drags are taken: there is no click to perform
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        val dragging = grip.follow(ev, horizontal = true) { nearGrip(ev.x, ev.y) }
+        if (dragging) { parent?.requestDisallowInterceptTouchEvent(true); onGripDrag(ev.rawX - grip.downX) }
+        return dragging || grip.watching || super.onTouchEvent(ev)
+    }
 }
 
 @android.annotation.SuppressLint("RtlHardcoded") // the panes are placed by leftMargin, which START would ignore right to left
@@ -27,6 +45,7 @@ class SplitPanes(
     /** Set by the chrome on every layout pass: whether the window is wide enough for two panes. */
     var canSplit: () -> Boolean = { false }
     private var ratio = 0.5f
+    private var markerColor: Int? = null
     /** The tab sharing the screen stays laid out under the others, so the meeting keeps sending what the user is looking at. */
     var sharingTab: () -> EngineTab? = { null }
     /** Set by the composition root: true while this private tab is locked ([PrivateTabLock]). It is then never one of the two panes. */
@@ -42,6 +61,15 @@ class SplitPanes(
 
     init {
         pages.onPaneTouch = { x -> onPaneTouch(x) }
+        // The divider is 10 dp wide. Around its grip a finger may also start on either page: 48 dp to drag, and no tap is taken.
+        var gripFrom = ratio
+        pages.nearGrip = { x, y ->
+            val near = divider.isVisible && kotlin.math.abs(x - (divider.left + divider.width / 2 - pages.left)) <= dp(24) &&
+                kotlin.math.abs(y - (divider.top + divider.height / 2 - pages.top)) <= dp(24)
+            if (near) gripFrom = ratio
+            near
+        }
+        pages.onGripDrag = { dx -> if (pages.width > 0) { ratio = (gripFrom + dx / pages.width).coerceIn(0.3f, 0.7f); layout() } }
         divider.setOnTouchListener { v, ev ->
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) v.parent.requestDisallowInterceptTouchEvent(true)
             if (ev.actionMasked == MotionEvent.ACTION_MOVE || ev.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -75,9 +103,10 @@ class SplitPanes(
         for (t in model.tabs) {
             if (t.isSleeping) continue
             val v = t.view
-            val lp = (v.layoutParams as? FrameLayout.LayoutParams) ?: FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-            lp.height = FrameLayout.LayoutParams.MATCH_PARENT
-            lp.leftMargin = 0
+            val old = v.layoutParams as? FrameLayout.LayoutParams
+            var width = old?.width ?: FrameLayout.LayoutParams.MATCH_PARENT
+            var gravity = old?.gravity ?: FrameLayout.LayoutParams.UNSPECIFIED_GRAVITY
+            var left = 0
             val locked = hidden(t)
             val live = locked && lockedButLive(t)
             val underneath = (t === sharingTab() || live) && t !== model.current && t !== split
@@ -87,27 +116,40 @@ class SplitPanes(
                 locked && !live -> v.visibility = View.GONE
                 t === model.current || t === split -> {
                     val right = if (t === model.current) model.currentOnRight else !model.currentOnRight
-                    if (split == null) { lp.width = FrameLayout.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.LEFT }
-                    else { lp.width = if (right) rightW else leftW; lp.gravity = Gravity.LEFT; lp.leftMargin = if (right) leftW + grip else 0 }
+                    gravity = Gravity.LEFT
+                    if (split == null) width = FrameLayout.LayoutParams.MATCH_PARENT
+                    else { width = if (right) rightW else leftW; left = if (right) leftW + grip else 0 }
                     v.visibility = View.VISIBLE
                 }
-                underneath -> { lp.width = FrameLayout.LayoutParams.MATCH_PARENT; v.visibility = View.VISIBLE }
+                underneath -> { width = FrameLayout.LayoutParams.MATCH_PARENT; v.visibility = View.VISIBLE }
                 else -> v.visibility = View.GONE
             }
-            v.layoutParams = lp
+            place(v, width, FrameLayout.LayoutParams.MATCH_PARENT, left, old?.topMargin ?: 0, gravity)
         }
         divider.isVisible = split != null
         marker.isVisible = split != null
         if (split != null) {
-            val dlp = divider.layoutParams as FrameLayout.LayoutParams
-            dlp.width = grip; dlp.gravity = Gravity.LEFT; dlp.leftMargin = leftW; divider.layoutParams = dlp
-            val mlp = marker.layoutParams as FrameLayout.LayoutParams
-            mlp.width = (if (model.currentOnRight) rightW else leftW) - dp(24); mlp.height = dp(2); mlp.gravity = Gravity.TOP or Gravity.LEFT
-            mlp.leftMargin = (if (model.currentOnRight) leftW + grip else 0) + dp(12); mlp.topMargin = dp(1)
-            marker.background = GradientDrawable().apply { cornerRadius = dp(1).toFloat(); setColor(theme.style.accent) }
-            marker.layoutParams = mlp
-            divider.bringToFront(); marker.bringToFront()
+            place(divider, grip, (divider.layoutParams as FrameLayout.LayoutParams).height, leftW, 0, Gravity.LEFT)
+            val markerWidth = (if (model.currentOnRight) rightW else leftW) - dp(24)
+            val markerLeft = (if (model.currentOnRight) leftW + grip else 0) + dp(12)
+            place(marker, markerWidth, dp(2), markerLeft, dp(1), Gravity.TOP or Gravity.LEFT)
+            if (markerColor != theme.style.accent) {
+                markerColor = theme.style.accent
+                marker.background = GradientDrawable().apply { cornerRadius = dp(1).toFloat(); setColor(theme.style.accent) }
+            }
         }
+    }
+
+    /**
+     * Gives [v] this place, writing nothing when it already has it: every write asks for another layout pass, and [layout] runs
+     * after each pass, so an unchanged write would keep the screen being measured 60 to 120 times a second for as long as Mack is open.
+     */
+    private fun place(v: View, width: Int, height: Int, left: Int, top: Int, gravity: Int) {
+        val old = v.layoutParams as? FrameLayout.LayoutParams
+        if (old != null && old.width == width && old.height == height && old.leftMargin == left && old.topMargin == top && old.gravity == gravity) return
+        val lp = old ?: FrameLayout.LayoutParams(width, height)
+        lp.width = width; lp.height = height; lp.leftMargin = left; lp.topMargin = top; lp.gravity = gravity
+        v.layoutParams = lp
     }
 
     private fun onPaneTouch(x: Float) {

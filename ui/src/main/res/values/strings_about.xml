@@ -6,6 +6,10 @@
     <string name="share_crash_log">Share the crash log</string>
     <string name="delete_crash_log">Delete the crash log</string>
     <string name="crash_log">Crash log</string>
+    <string name="report_on_github">Report on GitHub</string>
+    <string name="report_on_github_title">Report on GitHub?</string>
+    <string name="report_on_github_explain">Opens a new issue on Mack\'s GitHub page with the log filled in. Opening the page already takes the log to GitHub. It becomes public only if you sign in and press Submit there.</string>
+    <string name="open_github">Open GitHub</string>
     <string name="no_share_app">No app can share this</string>
     <string name="delete_crash_log_title">Delete the crash log?</string>
     <string name="crash_log_removed">The entries are removed from this device.</string>

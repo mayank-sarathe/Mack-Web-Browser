@@ -3,6 +3,7 @@ package io.github.mackweb.browser.engine
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.DataInputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -150,9 +151,42 @@ class ProxySettingsTest {
         assertTrue(gate.ready)
     }
 
+    @Test fun `Orbot is SOCKS5 on this device with nothing reached directly`() {
+        assertEquals("socks://127.0.0.1:9050", Orbot.PROXY.rule)
+        // What is saved reads back as the same setting.
+        assertEquals(Orbot.PROXY, ProxySettings.parse(Orbot.PROXY.type, Orbot.PROXY.address, "").settings)
+        assertFalse(Orbot.PROXY.bypasses("example.com"))
+    }
+
+    @Test fun `a SOCKS proxy is given the host name, not an address looked up here`() {
+        ServerSocket(0).use { server ->
+            var asked = ""
+            val proxy = thread {
+                server.accept().use { s ->
+                    val from = DataInputStream(s.getInputStream()); val to = s.getOutputStream()
+                    from.readByte(); from.readFully(ByteArray(from.readUnsignedByte())); to.write(byteArrayOf(5, 0))
+                    from.readFully(ByteArray(3))
+                    if (from.readUnsignedByte() == 3) asked = String(ByteArray(from.readUnsignedByte()).also { from.readFully(it) })
+                    from.readFully(ByteArray(2)); to.write(byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+                    val request = s.getInputStream().bufferedReader()
+                    while (!request.readLine().isNullOrEmpty()) Unit
+                    to.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray()); to.flush()
+                }
+            }
+            NetRoute.use(true, Orbot.PROXY.copy(port = server.localPort))
+            assertEquals("ok", NetRoute.open(URL("http://unknown.invalid/a")).inputStream.bufferedReader().readText())
+            proxy.join(5000)
+            assertEquals("unknown.invalid", asked)
+        }
+    }
+
     @Test fun `a failure at the proxy is told apart from a failure of the site`() {
         assertTrue(ProxySettings.isProxyError("net::ERR_PROXY_CONNECTION_FAILED"))
         assertTrue(ProxySettings.isProxyError("net::ERR_TUNNEL_CONNECTION_FAILED"))
+        assertTrue(ProxySettings.isProxyError("net::ERR_SOCKS_CONNECTION_FAILED"))
+        // The SOCKS proxy works and the site does not: not the proxy's fault, and plain HTTP would fare no better.
+        assertFalse(ProxySettings.isProxyError("net::ERR_SOCKS_CONNECTION_HOST_UNREACHABLE"))
+        assertFalse(HttpsOnly.isHttpsFailure("net::ERR_SOCKS_CONNECTION_HOST_UNREACHABLE"))
         assertFalse(ProxySettings.isProxyError("net::ERR_SSL_PROTOCOL_ERROR"))
         assertFalse(ProxySettings.isProxyError("net::ERR_NAME_NOT_RESOLVED"))
         assertFalse(ProxySettings.isProxyError(null))

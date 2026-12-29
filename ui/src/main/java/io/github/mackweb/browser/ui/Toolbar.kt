@@ -296,7 +296,6 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             if (coordsVisible) coordButton.animate().alpha(1f).setDuration(180).start()
         }
         omnibox.render(tab, bookmarked, force)
-        modeSwitch.alpha = 1f; modeSwitch.background = pressFeedback(context)
         modeSwitch.setImageDrawable(Icons.get(if (touchChrome) "monitor" else "phone", kit.ink))
         modeSwitch.contentDescription = if (touchChrome) context.getString(R.string.switch_to_desktop_mode) else context.getString(R.string.switch_to_mobile_mode)
         val badge = if (tab.isErrorPage) null else io.github.mackweb.browser.engine.ShieldsPopupText.badge(state.blocked, state.shieldsOff)
@@ -319,7 +318,4 @@ class ToolbarView(private val context: Context, private val theme: ChromeTheme, 
             io.github.mackweb.browser.engine.DownloadIconState.FAILED -> context.getString(R.string.dl_state_failed)
         }
     }
-
-    val badgeText: String get() = shieldBadge.text.toString()
-    val badgeVisible: Boolean get() = shieldBadge.isVisible
 }

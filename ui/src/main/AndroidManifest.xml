@@ -4,6 +4,8 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Settings, Proxy, "Use Orbot": whether Orbot is installed, and opening it. -->
+        <package android:name="org.torproject.android" />
     </queries>
 
     <application>

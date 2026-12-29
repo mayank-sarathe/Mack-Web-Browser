@@ -287,7 +287,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
             open("${AboutLinks.BROWSER_REPO}/issues/new?labels=${Uri.encode(labelName)}&title=${Uri.encode("[$name] ${subject.trim()}")}&body=${Uri.encode(body)}")
         }.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(16) } })
         c.addView(label(context.getString(R.string.crash_log)))
-        c.addView(CrashLogSection(context, kit, host, ::renderContent).view())
+        c.addView(CrashLogSection(context, kit, host, ::open, ::renderContent).view())
     }
 
     private fun watch(onText: (String) -> Unit) = object : android.text.TextWatcher {

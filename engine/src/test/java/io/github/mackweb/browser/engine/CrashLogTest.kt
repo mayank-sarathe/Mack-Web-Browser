@@ -83,4 +83,15 @@ class CrashLogTest {
         assertEquals("No crashes recorded.", CrashLog.summary(emptyList()))
         assertTrue(memory.contains("(not a crash)"))
     }
+
+    @Test fun theIssuePageCarriesTheReportAndStaysShortEnoughForGitHub() {
+        val short = CrashLog.issueUrl("java.lang.IllegalStateException\n  at a.B.c(B.kt:1)")
+        assertTrue(short.startsWith("https://github.com/mayank-sarathe/Mack-Web-Browser/issues/new?title=Crash+report&body="))
+        assertTrue(short.contains("java.lang.IllegalStateException"))
+        assertTrue("no raw line break or space in the address", short.none { it == '\n' || it == ' ' })
+
+        val long = CrashLog.issueUrl((1..2000).joinToString("\n") { "  at io.github.mackweb.browser.Frame$it.run(Frame.kt:$it)" })
+        assertTrue(long.length <= CrashLog.MAX_ISSUE_URL)
+        assertTrue("the newest, first lines are the ones kept", long.contains("Frame1.run"))
+    }
 }

@@ -21,6 +21,12 @@
     <string name="proxy_turn_off">Turn the proxy off</string>
     <string name="proxy_use">Use proxy</string>
     <string name="proxy_note">Used by every profile and by private tabs. If it cannot be reached, pages do not load; Mack does not fall back to a direct connection.\n\nThis is not a VPN. Other apps are not affected. Calls and screen sharing in a page (WebRTC) can still show your real address. Google sign-in, voice search and Safe Browsing go through Android, outside the proxy. Proxies that need a password are not supported.\n\nWhile it is on, userscripts cannot make their own requests or be installed. With an HTTPS proxy only web pages work: downloads, updates, filter lists, usage counts, icons, search suggestions, translation models and sync are stopped. Reload pages that were already open.</string>
+    <string name="proxy_orbot_use">Use Orbot (Tor network)</string>
+    <string name="proxy_orbot_note">Hides your IP address from sites. This is not Tor Browser: sites can still fingerprint this browser. Calls in a page (WebRTC) can still show your real address, and your network may still see some site names looked up. Reload pages that were already open.</string>
+    <string name="proxy_orbot_start">Tap Start in Orbot, then come back. Pages will not load until Orbot is connected.</string>
+    <string name="proxy_orbot_missing_title">Orbot is not installed</string>
+    <string name="proxy_orbot_missing">Orbot is the Tor app from Guardian Project. Mack does not download or install it. You can open its official page in a tab.</string>
+    <string name="proxy_orbot_page">Open page</string>
     <string name="use_camera_title">Use your camera?</string>
     <string name="use_mic_title">Use your microphone?</string>
     <string name="use_both_title">Use your camera and microphone?</string>

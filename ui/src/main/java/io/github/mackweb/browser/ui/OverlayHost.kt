@@ -432,7 +432,7 @@ class OverlayHost(
             get() = prefs.getBoolean(PrefKeys.PRIVATE_BLOCK_SHOTS, true)
             set(v) { prefs.edit().putBoolean(PrefKeys.PRIVATE_BLOCK_SHOTS, v).apply(); privateLock?.sync() }
         override val proxySummary get() = ProxyStore.summary(context)
-        override fun openProxySettings() = ProxyStore.show(context, kit, engine) { refreshSettings() }
+        override fun openProxySettings() = ProxyStore.show(context, kit, engine, { url -> shell.hideTransients(); taskManager.close(); tabs.openTab(url) }) { refreshSettings() }
         override var deadlineReminders: Boolean
             get() = TodoReminderCenter.enabled(context)
             set(v) { TodoReminderCenter.setEnabled(context, v) }

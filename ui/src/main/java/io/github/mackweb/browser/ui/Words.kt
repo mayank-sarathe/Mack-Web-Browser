@@ -247,3 +247,14 @@ fun CtxItem.words(context: Context, selection: String?, engineName: String): Str
 /** "7 of 12 tabs": the count and the limit; past the limit (the browser's own pages may be) only the count. */
 fun Context.tabCountLabel(count: Int, limit: Int): String =
     if (count > limit) resources.getQuantityString(R.plurals.tab_count, count, count) else resources.getQuantityString(R.plurals.tab_count_of_limit, limit, count, limit)
+
+/** [SavedGroups.describe] in the current language. */
+fun Context.groupWords(name: String, open: Int, saved: Int): String {
+    fun count(id: Int, n: Int) = resources.getQuantityString(id, n, n)
+    return when {
+        open > 0 && saved > 0 -> getString(R.string.group_open_saved, name, count(R.plurals.n_tabs_open, open), count(R.plurals.n_saved_pages, saved))
+        open > 0 -> getString(R.string.group_open, name, count(R.plurals.n_tabs_open, open))
+        saved > 0 -> getString(R.string.group_closed, name, count(R.plurals.n_pages, saved))
+        else -> getString(R.string.group_empty, name)
+    }
+}

@@ -10,4 +10,32 @@
     <string name="add_file">फ़ाइल जोड़ें</string>
     <string name="password_word">पासवर्ड</string>
     <string name="sign_in_word">साइन इन करें</string>
+    <string name="proxy_word">प्रॉक्सी</string>
+    <string name="proxy_off_direct">बंद. सीधे कनेक्ट करें.</string>
+    <string name="proxy_unreadable">सेव की हुई प्रॉक्सी पढ़ी नहीं जा सकती, इसलिए कुछ लोड नहीं होता. ठीक करने के लिए इसे खोलें.</string>
+    <string name="proxy_webview_old">यह Android System WebView प्रॉक्सी इस्तेमाल नहीं कर सकता. इसे अपडेट करके फिर कोशिश करें.</string>
+    <string name="proxy_webview_none">यह Android System WebView प्रॉक्सी इस्तेमाल नहीं कर सकता.</string>
+    <string name="proxy_address">पता</string>
+    <string name="proxy_address_hint">host:port, जैसे 192.168.1.10:8080</string>
+    <string name="proxy_bypass">इनसे सीधे जुड़ें (वैकल्पिक)</string>
+    <string name="proxy_turn_off">प्रॉक्सी बंद करें</string>
+    <string name="proxy_use">प्रॉक्सी इस्तेमाल करें</string>
+    <string name="proxy_note">हर प्रोफ़ाइल और प्राइवेट टैब इसे इस्तेमाल करते हैं. प्रॉक्सी तक पहुंच न हो तो पेज लोड नहीं होते; Mack सीधे कनेक्शन पर नहीं लौटता.\n\nयह VPN नहीं है. दूसरे ऐप पर असर नहीं होता. पेज के अंदर कॉल और स्क्रीन साझा करना (WebRTC) फिर भी आपका असली पता दिखा सकता है. Google साइन-इन, बोलकर खोज और Safe Browsing Android के ज़रिए, प्रॉक्सी के बाहर से जाते हैं. पासवर्ड वाली प्रॉक्सी समर्थित नहीं हैं.\n\nइसके चालू रहते यूज़रस्क्रिप्ट अपने अनुरोध नहीं भेज सकतीं और इंस्टॉल नहीं हो सकतीं. HTTPS प्रॉक्सी के साथ सिर्फ़ वेब पेज चलते हैं: डाउनलोड, अपडेट, फ़िल्टर सूचियां, इस्तेमाल की गिनती, आइकन, खोज के सुझाव, अनुवाद मॉडल और सिंक रुक जाते हैं. पहले से खुले पेज दोबारा लोड करें.</string>
+    <string name="use_camera_title">अपना कैमरा इस्तेमाल करें?</string>
+    <string name="use_mic_title">अपना माइक्रोफ़ोन इस्तेमाल करें?</string>
+    <string name="use_both_title">अपना कैमरा और माइक्रोफ़ोन इस्तेमाल करें?</string>
+    <string name="wants_camera">%1$s आपका कैमरा इस्तेमाल करना चाहता है. ब्राउज़र बंद करने तक इस साइट के लिए आपका फ़ैसला याद रहेगा.</string>
+    <string name="wants_mic">%1$s आपका माइक्रोफ़ोन इस्तेमाल करना चाहता है. ब्राउज़र बंद करने तक इस साइट के लिए आपका फ़ैसला याद रहेगा.</string>
+    <string name="wants_both">%1$s आपका कैमरा और माइक्रोफ़ोन इस्तेमाल करना चाहता है. ब्राउज़र बंद करने तक इस साइट के लिए आपका फ़ैसला याद रहेगा.</string>
+    <string name="allow_word">अनुमति दें</string>
+    <string name="todo_channel">To-Do के रिमाइंडर</string>
+    <string name="todo_channel_note">आपके To-Do कामों की समय-सीमा</string>
+    <string name="todo_due_today">आज की समय-सीमा</string>
+    <string name="todo_deadline">समय-सीमा आ गई</string>
+    <string name="todo_reminder">काम का रिमाइंडर</string>
+    <string name="todo_open_mack">देखने के लिए Mack खोलें</string>
+    <plurals name="todo_missed">
+        <item quantity="one">%1$d समय-सीमा निकल गई</item>
+        <item quantity="other">%1$d समय-सीमाएं निकल गईं</item>
+    </plurals>
 </resources>

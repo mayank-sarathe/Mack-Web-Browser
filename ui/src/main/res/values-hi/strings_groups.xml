@@ -5,4 +5,17 @@
         <item quantity="other">%1$d और टैब ग्रुप</item>
     </plurals>
     <string name="in_tab_group">टैब ग्रुप %1$s में</string>
+    <plurals name="n_tabs_open">
+        <item quantity="one">%1$d टैब खुला</item>
+        <item quantity="other">%1$d टैब खुले</item>
+    </plurals>
+    <plurals name="n_saved_pages">
+        <item quantity="one">%1$d सेव पेज</item>
+        <item quantity="other">%1$d सेव पेज</item>
+    </plurals>
+    <string name="group_open_saved">टैब ग्रुप %1$s, %2$s, %3$s</string>
+    <string name="group_open">टैब ग्रुप %1$s, %2$s</string>
+    <string name="group_closed">सेव किया टैब ग्रुप %1$s, बंद, %2$s</string>
+    <string name="group_empty">सेव किया टैब ग्रुप %1$s, खाली</string>
+    <string name="group_then_open">%1$s. खोलें</string>
 </resources>

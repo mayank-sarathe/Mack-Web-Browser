@@ -10,4 +10,32 @@
     <string name="add_file">Add a file</string>
     <string name="password_word">Password</string>
     <string name="sign_in_word">Sign in</string>
+    <string name="proxy_word">Proxy</string>
+    <string name="proxy_off_direct">Off. Connect directly.</string>
+    <string name="proxy_unreadable">The saved proxy cannot be read, so nothing loads. Open this to fix it.</string>
+    <string name="proxy_webview_old">This Android System WebView cannot use a proxy. Update it, then try again.</string>
+    <string name="proxy_webview_none">This Android System WebView cannot use a proxy.</string>
+    <string name="proxy_address">Address</string>
+    <string name="proxy_address_hint">host:port, for example 192.168.1.10:8080</string>
+    <string name="proxy_bypass">Connect directly to (optional)</string>
+    <string name="proxy_turn_off">Turn the proxy off</string>
+    <string name="proxy_use">Use proxy</string>
+    <string name="proxy_note">Used by every profile and by private tabs. If it cannot be reached, pages do not load; Mack does not fall back to a direct connection.\n\nThis is not a VPN. Other apps are not affected. Calls and screen sharing in a page (WebRTC) can still show your real address. Google sign-in, voice search and Safe Browsing go through Android, outside the proxy. Proxies that need a password are not supported.\n\nWhile it is on, userscripts cannot make their own requests or be installed. With an HTTPS proxy only web pages work: downloads, updates, filter lists, usage counts, icons, search suggestions, translation models and sync are stopped. Reload pages that were already open.</string>
+    <string name="use_camera_title">Use your camera?</string>
+    <string name="use_mic_title">Use your microphone?</string>
+    <string name="use_both_title">Use your camera and microphone?</string>
+    <string name="wants_camera">%1$s wants to use your camera. Your choice is remembered for this site until you close the browser.</string>
+    <string name="wants_mic">%1$s wants to use your microphone. Your choice is remembered for this site until you close the browser.</string>
+    <string name="wants_both">%1$s wants to use your camera and microphone. Your choice is remembered for this site until you close the browser.</string>
+    <string name="allow_word">Allow</string>
+    <string name="todo_channel">To-Do reminders</string>
+    <string name="todo_channel_note">Deadlines of your To-Do tasks</string>
+    <string name="todo_due_today">Due today</string>
+    <string name="todo_deadline">Deadline reached</string>
+    <string name="todo_reminder">Task reminder</string>
+    <string name="todo_open_mack">Open Mack to see it</string>
+    <plurals name="todo_missed">
+        <item quantity="one">%1$d deadline passed</item>
+        <item quantity="other">%1$d deadlines passed</item>
+    </plurals>
 </resources>

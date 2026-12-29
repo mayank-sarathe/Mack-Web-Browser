@@ -103,7 +103,11 @@ class SitePolicy(
         }
         val undecided = kinds.filter { it !in cache }
         if (undecided.isEmpty()) { finishMedia(kinds.filter { cache[it] == true }.toSet(), decision); return }
-        val what = undecided.joinToString(" and ") { if (it == MediaKind.CAMERA) "camera" else "microphone" }
+        val (title, question) = when {
+            MediaKind.CAMERA !in undecided -> R.string.use_mic_title to R.string.wants_mic
+            undecided.size == 1 -> R.string.use_camera_title to R.string.wants_camera
+            else -> R.string.use_both_title to R.string.wants_both
+        }
         var answered = false
         // [remember] is false when the question just went away (Back): refused this time, asked again next time.
         fun answer(allow: Boolean, remember: Boolean) {
@@ -112,9 +116,9 @@ class SitePolicy(
             if (remember) undecided.forEach { cache[it] = allow }
             finishMedia(kinds.filter { cache[it] == true }.toSet(), decision)
         }
-        StyledDialog.show(context, theme.kit, "Use your $what?",
-            "$origin wants to use your $what. Your choice is remembered for this site until you close the browser.",
-            positive = "Allow", negative = context.getString(R.string.perm_block), consent = true, onDecline = { answer(false, remember = false) }, onNegative = { answer(false, remember = true) },
+        StyledDialog.show(context, theme.kit, context.getString(title),
+            context.getString(question, origin),
+            positive = context.getString(R.string.allow_word), negative = context.getString(R.string.perm_block), consent = true, onDecline = { answer(false, remember = false) }, onNegative = { answer(false, remember = true) },
             onPositive = { answer(true, remember = true) })
     }
 

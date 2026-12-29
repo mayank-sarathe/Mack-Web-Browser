@@ -38,8 +38,8 @@ object ProxyStore {
     }
 
     fun summary(context: Context): String {
-        if (!on(context)) return "Off. Connect directly."
-        val p = saved(context) ?: return "The saved proxy cannot be read, so nothing loads. Open this to fix it."
+        if (!on(context)) return context.getString(R.string.proxy_off_direct)
+        val p = saved(context) ?: return context.getString(R.string.proxy_unreadable)
         return "${p.type.label} ${p.address}"
     }
 
@@ -47,14 +47,14 @@ object ProxyStore {
     fun show(context: Context, kit: Kit, engine: BrowserEngine, changed: () -> Unit) {
         val on = on(context)
         if (!engine.canUseProxy && !on) {
-            StyledDialog.show(context, kit, "Proxy", "This Android System WebView cannot use a proxy. Update it, then try again.", positive = "OK", negative = null) {}
+            StyledDialog.show(context, kit, context.getString(R.string.proxy_word), context.getString(R.string.proxy_webview_old), positive = context.getString(android.R.string.ok), negative = null) {}
             return
         }
         val (savedType, address, bypass) = typed(context)
         var type = savedType
         var dialog: Dialog? = null
-        val (addressRow, addressField) = kit.field("Address", address, "host:port, for example 192.168.1.10:8080")
-        val (bypassRow, bypassField) = kit.field("Connect directly to (optional)", bypass, "router.lan, *.example.com")
+        val (addressRow, addressField) = kit.field(context.getString(R.string.proxy_address), address, context.getString(R.string.proxy_address_hint))
+        val (bypassRow, bypassField) = kit.field(context.getString(R.string.proxy_bypass), bypass, "router.lan, *.example.com")
         listOf(addressField, bypassField).forEach { it.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
         val error = kit.text("", 12.5f, kit.danger)
         val form = LinearLayout(context).apply {
@@ -63,18 +63,18 @@ object ProxyStore {
             addView(addressRow.apply { setPadding(0, kit.dp(12), 0, kit.dp(10)) })
             addView(bypassRow)
             addView(error)
-            addView(kit.text(NOTE, 12.5f, kit.mute).apply { setPadding(0, kit.dp(6), 0, kit.dp(6)) })
-            if (on) addView(kit.smallButton("Turn the proxy off", danger = true) {
+            addView(kit.text(context.getString(R.string.proxy_note), 12.5f, kit.mute).apply { setPadding(0, kit.dp(6), 0, kit.dp(6)) })
+            if (on) addView(kit.smallButton(context.getString(R.string.proxy_turn_off), danger = true) {
                 prefs(context).edit().putBoolean("on", false).apply()
                 apply(context, engine); dialog?.dismiss(); changed()
             }.apply { minHeight = kit.dp(48); layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, kit.dp(48)) })
         }
-        dialog = StyledDialog.show(context, kit, "Proxy", content = ScrollView(context).apply { addView(form) }, positive = "Use proxy", autoClose = false) {
+        dialog = StyledDialog.show(context, kit, context.getString(R.string.proxy_word), content = ScrollView(context).apply { addView(form) }, positive = context.getString(R.string.proxy_use), autoClose = false) {
             val parsed = ProxySettings.parse(type, addressField.text.toString(), bypassField.text.toString())
             val proxy = parsed.settings
             when {
                 proxy == null -> error.text = parsed.error?.let { context.said(it) }
-                !engine.canUseProxy -> error.text = "This Android System WebView cannot use a proxy."
+                !engine.canUseProxy -> error.text = context.getString(R.string.proxy_webview_none)
                 else -> {
                     // Written at once: a process that dies right after must not come back without the proxy.
                     prefs(context).edit().putBoolean("on", true).putString("type", proxy.type.name)
@@ -84,10 +84,4 @@ object ProxyStore {
             }
         }
     }
-
-    private const val NOTE = "Used by every profile and by private tabs. If it cannot be reached, pages do not load; Mack does not fall back to a direct connection.\n\n" +
-        "This is not a VPN. Other apps are not affected. Calls and screen sharing in a page (WebRTC) can still show your real address. " +
-        "Google sign-in, voice search and Safe Browsing go through Android, outside the proxy. Proxies that need a password are not supported.\n\n" +
-        "While it is on, userscripts cannot make their own requests or be installed. With an HTTPS proxy only web pages work: downloads, " +
-        "updates, filter lists, usage counts, icons, search suggestions, translation models and sync are stopped. Reload pages that were already open."
 }

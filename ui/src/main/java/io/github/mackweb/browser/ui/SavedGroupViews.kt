@@ -64,7 +64,7 @@ class BookmarksBarGroups(
         val col = model.groups.color(g)
         val open = model.groups.count(g.id)
         return pill(g.name, col, if (open > 0) (col and 0x00FFFFFF) or (0x33 shl 24) else 0).apply {
-            contentDescription = SavedGroups.describe(g.name, open, g.saved.size); tooltipText = contentDescription
+            contentDescription = context.groupWords(g.name, open, g.saved.size); tooltipText = contentDescription
             setOnClickListener { actions.openGroup(g.id) }
             setOnLongClickListener { chips.groupMenu(g, this); true }
             setOnContextClickListener { chips.groupMenu(g, this); true }
@@ -114,7 +114,7 @@ class ClosedGroupRows(private val context: Context, private val theme: ChromeThe
             addView(kit.text(g.name, 13f, kit.ink, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(9) })
             addView(kit.text(g.saved.size.toString(), 11.5f, kit.mute, bold = true), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(5); marginEnd = dp(5) })
         }
-        contentDescription = SavedGroups.describe(g.name, 0, g.saved.size) + ". Open"
+        contentDescription = context.getString(R.string.group_then_open, context.groupWords(g.name, 0, g.saved.size))
         tooltipText = if (compact) g.name else null
         announceAs()
         setOnClickListener { onOpen(g.id) }

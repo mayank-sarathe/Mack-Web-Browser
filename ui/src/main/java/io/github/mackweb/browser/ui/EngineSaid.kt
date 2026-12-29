@@ -6,6 +6,7 @@ import io.github.mackweb.browser.engine.ClearOnClose
 import io.github.mackweb.browser.engine.DefaultBrowserPrompt
 import io.github.mackweb.browser.engine.GpcInfo
 import io.github.mackweb.browser.engine.HttpAuthPolicy
+import io.github.mackweb.browser.engine.PrivateLock
 import io.github.mackweb.browser.engine.ProfileLinkOffer
 import io.github.mackweb.browser.engine.ProxySettings
 import io.github.mackweb.browser.engine.UploadFlow
@@ -112,6 +113,8 @@ private val SAID = mapOf(
     "This device cannot capture the screen" to R.string.share_unsupported,
     "No screen-capture permission" to R.string.share_no_permission,
     "Could not start screen capture" to R.string.share_start_failed,
+    PrivateLock.AREA_TITLE to R.string.private_area_title,
+    PrivateLock.AREA_NOTE to R.string.private_area_note,
     ProfileLinkOffer.NO to R.string.link_offer_no,
     ClearOnClose.HISTORY to R.string.close_history,
 )

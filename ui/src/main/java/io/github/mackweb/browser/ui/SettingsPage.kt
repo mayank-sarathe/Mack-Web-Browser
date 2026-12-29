@@ -517,7 +517,7 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                 val button = kit.smallButton(context.getString(R.string.open)) { open() }.apply {
                     minHeight = kit.dp(48); minimumHeight = kit.dp(48); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 }
-                kit.row(kit.icon("private", kit.accent), io.github.mackweb.browser.engine.PrivateLock.AREA_TITLE, io.github.mackweb.browser.engine.PrivateLock.AREA_NOTE, button)
+                kit.row(kit.icon("private", kit.accent), context.said(io.github.mackweb.browser.engine.PrivateLock.AREA_TITLE), context.said(io.github.mackweb.browser.engine.PrivateLock.AREA_NOTE), button)
                     .apply { ((getChildAt(1) as? LinearLayout)?.getChildAt(1) as? android.widget.TextView)?.maxLines = 3 } // the line under the title is the whole explanation
             }) } ?: emptyArray()),
             Entry("data saver fast browse save-data lazy images autoplay video preload bandwidth") { kit.toggleRow(context.getString(R.string.data_saver), context.getString(R.string.data_saver_note), host.dataSaver, { host.dataSaver = it }, kit.icon("download", kit.mute)) },

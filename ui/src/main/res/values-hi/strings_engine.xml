@@ -89,4 +89,6 @@
     <string name="share_unsupported">यह डिवाइस स्क्रीन कैप्चर नहीं कर सकता</string>
     <string name="share_no_permission">स्क्रीन कैप्चर की अनुमति नहीं</string>
     <string name="share_start_failed">स्क्रीन कैप्चर शुरू नहीं हो सका</string>
+    <string name="private_area_title">प्राइवेट टैब</string>
+    <string name="private_area_note">इन्हें प्राइवेट टैब के अंदर सेट और संभालें</string>
 </resources>

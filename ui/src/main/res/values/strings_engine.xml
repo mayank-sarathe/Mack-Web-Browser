@@ -89,4 +89,6 @@
     <string name="share_unsupported">This device cannot capture the screen</string>
     <string name="share_no_permission">No screen-capture permission</string>
     <string name="share_start_failed">Could not start screen capture</string>
+    <string name="private_area_title">Private tabs</string>
+    <string name="private_area_note">Set up and manage them inside Private tabs</string>
 </resources>

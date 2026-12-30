@@ -33,6 +33,8 @@ class DefaultBrowserSheet(
     private fun dp(v: Int) = context.dpPx(v)
     private fun isPhone() = context.resources.configuration.screenWidthDp < PHONE_BELOW_DP
 
+    fun dismiss() { dialog?.dismiss() }
+
     fun show() {
         dialog?.dismiss()
         val d = Dialog(context)

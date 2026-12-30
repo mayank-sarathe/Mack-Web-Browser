@@ -41,12 +41,15 @@ internal class FrameAudioBridge {
         }
     }
 
+    val video get() = beats.video(SystemClock.elapsedRealtime())
+    val videoSize get() = beats.videoSize(SystemClock.elapsedRealtime())
+
     fun pause() { tell(FrameAudio.PAUSE); beats.silence() }
     fun resume() = tell(FrameAudio.PLAY)
     /** The page is gone, and its frames with it. */
     fun clear() = beats.clear()
 
-    private fun tell(word: String) = beats.frames().forEach {
+    fun tell(word: String) = beats.frames().forEach {
         try { it.postMessage(word) } catch (e: Exception) { Log.w("MackDexTab", "frame audio: ${e.javaClass.simpleName}") }
     }
 }

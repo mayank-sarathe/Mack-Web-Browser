@@ -26,6 +26,21 @@ class QrScanTest {
         }
     }
 
+    @Test fun aLightCodeOnADarkBackgroundIsReadToo() {
+        val (bytes, stride, side) = frame("upi://pay?pa=shop@bank", 6, 32)
+        val inverted = ByteArray(bytes.size) { (255 - (bytes[it].toInt() and 255)).toByte() }
+        assertEquals("upi://pay?pa=shop@bank", QrScan.decode(inverted, stride, side, side))
+    }
+
+    @Test fun onlyAUpiCodeWithOnePlainPayeeGoesToAPaymentApp() {
+        val code = QrScan.read("upi://pay?pa=shop.1%40bank&pn=Shop&cu=INR")
+        assertEquals("shop.1@bank", code.payee)
+        assertEquals("upi://pay?pa=shop.1%40bank&pn=Shop&cu=INR", code.upi)
+        assertNull(code.url)
+        for (t in listOf("upi://mandate?pa=a@b", "upi://pay?pn=Shop", "upi://pay?pa=a@b&PA=evil@b", "upi://pay?pa=a b@c", "https://example.com/?pa=a@b", "intent://pay?pa=a@b"))
+            assertNull(t, QrScan.read(t).upi)
+    }
+
     @Test fun aFrameWithNoCodeOrTheWrongSizeGivesNothing() {
         assertNull(QrScan.decode(ByteArray(640 * 480) { -1 }, 640, 640, 480))
         assertNull(QrScan.decode(ByteArray(10), 640, 640, 480))

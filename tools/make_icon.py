@@ -1,53 +1,61 @@
 #!/usr/bin/env python3
-"""Extract a transparent adaptive-icon foreground from assets/branding/mackdex-browser-icon.webp.
+"""Make every logo file from the two source tiles in assets/branding (white is the main one, dark for dark surfaces).
 
-The source art sits on a white rounded tile. We turn white into transparency (distance from white),
-crop to the ribbon artwork, then scale it so every visible pixel lies inside the 66dp safe circle of the 108dp
-adaptive canvas (432px at xxxhdpi). Also writes a single-colour monochrome layer for themed icons.
+The white one is shown "clear light": the faint glass deepened while white stays white, and in the tiles the mark drawn
+larger. The source pictures are left as they were given.
+
+The adaptive icon keeps the artwork as drawn, faded at its edge into the tile's own colour (the faint globe would be lost
+by keying out white), inside the 66dp safe circle of the 108dp canvas. The themed (monochrome) layer is the ribbons,
+picked out by their saturation.
 Usage: python3 tools/make_icon.py   (needs Pillow)
 """
-from PIL import Image
-import math, os
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
+import os, shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "assets/branding/mackdex-browser-icon.webp")
-OUT = os.path.join(ROOT, "app/src/main/res/mipmap-xxxhdpi")
-CANVAS, SAFE_R = 432, 66 / 108 * 432 / 2          # 432px canvas, safe-zone radius in px
-FLOOR, FULL = 0.09, 0.35                          # distance from white: below FLOOR (tile + shadow) is transparent, above FULL is opaque
+def path(p): return os.path.join(ROOT, p)
+light = Image.open(path("assets/branding/mack-icon.webp")).convert("RGB")
+dark = Image.open(path("assets/branding/mack-icon-dark.webp")).convert("RGB")
+# The tile's bounds, the same in both pictures; found on the dark one, where it stands out from the white around it.
+TILE = dark.convert("L").point(lambda v: 255 if v < 90 else 0).getbbox()
 
-src = Image.open(SRC).convert("RGB")
-W, H = src.size
-# Ribbon artwork bounds inside the tile (found by inspection), with margin; excludes the tile edge and shadow.
-box = (255, 315, 765, 782)
-crop = src.crop(box)
-px = crop.load()
-out = Image.new("RGBA", crop.size)
-op = out.load()
-for y in range(crop.height):
-    for x in range(crop.width):
-        r, g, b = px[x, y]
-        d = max(255 - r, 255 - g, 255 - b) / 255.0          # how far from white
-        a = max(0.0, min(1.0, (d - FLOOR) / (FULL - FLOOR)))
-        op[x, y] = (r, g, b, round(a * 255)) if a > 0 else (0, 0, 0, 0)  # keep the true colour; the icon background is white
+def clear(img):
+    white = img.getpixel((40, 40))
+    img = img.point([min(255, round(255 - max(0, white[c] - v) * 1.2)) for c in range(3) for v in range(256)])
+    return ImageEnhance.Color(img).enhance(1.02).filter(ImageFilter.UnsharpMask(2, 80, 2))
 
-bbox = out.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-art = out.crop(bbox)
-# Smallest circle enclosing every visible pixel (Badoiu-Clarkson), so the art fills the safe zone evenly.
-ap = art.load(); aw, ah = art.size
-pts = [(x, y) for y in range(0, ah, 2) for x in range(0, aw, 2) if ap[x, y][3] > 40]
-cx = sum(p[0] for p in pts) / len(pts); cy = sum(p[1] for p in pts) / len(pts)
-for i in range(1, 2000):
-    fx, fy = max(pts, key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2)
-    cx += (fx - cx) / (i + 1); cy += (fy - cy) / (i + 1)
-radius = max(math.hypot(p[0] - cx, p[1] - cy) for p in pts) + 3
-scale = (SAFE_R - 2) / radius
-art = art.resize((max(1, round(aw * scale)), max(1, round(ah * scale))), Image.LANCZOS)
+ZOOM = int(light.width * .755)               # the middle of the white picture, which becomes its whole tile
+EDGE = (light.width - ZOOM) // 2
+big = clear(light.crop((EDGE, EDGE, EDGE + ZOOM, EDGE + ZOOM)).resize((1024, 1024), Image.LANCZOS))
 
+def rounded(img, size, box=(TILE[0] + 5, TILE[1] + 5, TILE[2] - 5, TILE[3] - 5)):
+    out = img.crop(box).resize((size * 4, size * 4), Image.LANCZOS).convert("RGBA")
+    mask = Image.new("L", out.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, out.width - 1, out.height - 1), radius=int(out.width * 0.235), fill=255)
+    out.putalpha(mask)
+    return out.resize((size, size), Image.LANCZOS)
+
+rounded(big, 256, (0, 0, 1024, 1024)).save(path("ui/src/main/res/drawable-nodpi/brand_logo.png"), optimize=True)
+rounded(big, 256, (0, 0, 1024, 1024)).save(path("ui/src/main/res/drawable-nodpi/brand_logo_clear.webp"), quality=92, method=6)
+rounded(dark, 256).save(path("ui/src/main/res/drawable-nodpi/brand_logo_dark.webp"), lossless=True)
+shutil.copy(path("ui/src/main/res/drawable-nodpi/brand_logo_clear.webp"), path("ui/src/main/assets/material-you/images/brand_logo_clear.webp"))
+
+CANVAS, HALF, ART_R = 432, 375, 350          # canvas px; half-width of the source crop; radius of the artwork in it
+CX, CY = 512, 508                            # centre of the artwork in the source
+SCALE = 120 / ART_R                          # a little inside the 132px safe radius
+side = round(HALF * 2 * SCALE)
+art = clear(light).crop((CX - HALF, CY - HALF, CX + HALF, CY + HALF)).resize((side, side), Image.LANCZOS).convert("RGBA")
+fade = Image.new("L", (side, side), 0)
+r = ART_R * SCALE
+ImageDraw.Draw(fade).ellipse((side / 2 - r - 3, side / 2 - r - 3, side / 2 + r + 3, side / 2 + r + 3), fill=255)
+art.putalpha(fade.filter(ImageFilter.GaussianBlur(4)))
 fg = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
-fg.paste(art, (round(CANVAS / 2 - cx * scale), round(CANVAS / 2 - cy * scale)), art)
-fg.save(os.path.join(OUT, "ic_launcher_foreground.png"), optimize=True)
-
+at = (CANVAS - side) // 2
+fg.paste(art, (at, at))
+out = path("app/src/main/res/mipmap-xxxhdpi")
+fg.save(os.path.join(out, "ic_launcher_foreground.png"), optimize=True)
+sat = fg.convert("RGB").convert("HSV").getchannel("S").point(lambda v: max(0, min(255, (v - 70) * 4)))
 mono = Image.new("RGBA", fg.size, (0, 0, 0, 0))
-mono.putalpha(fg.getchannel("A"))
-mono.save(os.path.join(OUT, "ic_launcher_monochrome.png"), optimize=True)
-print("art %dx%d scaled x%.2f on %d canvas; safe radius %.1fpx" % (aw, ah, scale, CANVAS, SAFE_R))
+mono.putalpha(ImageChops.multiply(sat, fg.getchannel("A")))
+mono.save(os.path.join(out, "ic_launcher_monochrome.png"), optimize=True)
+print("tile", TILE, "background #%02X%02X%02X" % light.getpixel((CX - 340, CY - 340)))

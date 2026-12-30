@@ -35,6 +35,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.ExternalLinks
 import io.github.mackweb.browser.engine.QrScan
 
 /**
@@ -115,16 +116,25 @@ class QrScanner(
     private fun show(text: String, tabId: Int, private: Boolean) {
         val read = QrScan.read(text)
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        read.host?.let { col.addView(kit.text(it, 18f, kit.ink, true)) }
-        col.addView(kit.text(read.shown, 13f, kit.mute).apply { setPadding(0, dp(if (read.host != null) 8 else 0), 0, 0) })
+        val heading = read.host ?: read.payee
+        heading?.let { col.addView(kit.text(it, 18f, kit.ink, true)) }
+        col.addView(kit.text(read.shown, 13f, kit.mute).apply { setPadding(0, dp(if (heading != null) 8 else 0), 0, 0) })
         val url = read.url
         val buttons = listOfNotNull(
             url?.let { StyledDialog.Btn(context.getString(R.string.open), StyledDialog.Btn.Kind.PRIMARY) { openLink(it, tabId, private) } },
-            StyledDialog.Btn(context.getString(R.string.ctx_copy), if (url == null) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { copy(read.text) },
+            read.upi?.let { StyledDialog.Btn(context.getString(R.string.open_payment_app), StyledDialog.Btn.Kind.PRIMARY) { pay(it) } },
+            StyledDialog.Btn(context.getString(R.string.ctx_copy), if (url == null && read.upi == null) StyledDialog.Btn.Kind.PRIMARY else StyledDialog.Btn.Kind.PLAIN) { copy(read.text) },
             StyledDialog.Btn(context.getString(R.string.cancel)),
         )
         result = StyledDialog.choices(context, kit, if (url != null) context.getString(R.string.scanned_link) else context.getString(R.string.scanned_code), content = col, buttons = buttons)
             .also { if (private) it.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+
+    /** Hands a UPI code to the payment app, with the same hardening as a `upi:` link on a page. Nothing is paid from here. */
+    private fun pay(uri: String) {
+        val link = ExternalLinks.parse(uri) ?: return
+        val intent = ExternalLinkPrompt.intentFor(link, context.packageName) ?: return
+        try { context.startActivity(intent) } catch (_: Exception) { signals.toast(context.getString(R.string.no_app_for_link)) }
     }
 
     /** Opens in the tab that asked. A code scanned from a private tab is never opened anywhere else. */

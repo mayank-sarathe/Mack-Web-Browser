@@ -322,6 +322,15 @@ interface EngineTab {
     fun pauseMedia() {}
     fun resumeMedia() {}
 
+    /** True while an embedded frame plays a video that is heard. */
+    val isFrameVideoPlaying: Boolean get() = false
+    /** Width and height of that video, when the frame told them. */
+    val frameVideoSize: Pair<Int, Int>? get() = null
+    /** A button for the players in embedded frames: one of [FrameAudio]'s words. */
+    fun frameCommand(command: String) {}
+    /** Next or previous: the player's own if it has one, else [otherwise], run in the top page. */
+    fun mediaTrack(forward: Boolean, otherwise: String) {}
+
     /** Asks for the context menu where the pointer last touched (keyboard: Shift+F10 / Menu). */
     fun requestContextMenuAtLastPoint() {}
 

@@ -4,4 +4,9 @@
     <string name="stop_word">रोकें</string>
     <string name="play_video_first">पहले कोई वीडियो चलाएं</string>
     <string name="pip_unavailable">पिक्चर-इन-पिक्चर उपलब्ध नहीं</string>
+    <string name="pip_play">चलाएँ</string>
+    <string name="pip_back">10 सेकंड पीछे</string>
+    <string name="pip_forward">10 सेकंड आगे</string>
+    <string name="previous_video">पिछला वीडियो</string>
+    <string name="next_video">अगला वीडियो</string>
 </resources>

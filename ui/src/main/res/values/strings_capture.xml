@@ -23,4 +23,5 @@
     <string name="point_camera">Point the camera at a QR code</string>
     <string name="scanned_link">Scanned link</string>
     <string name="scanned_code">Scanned code</string>
+    <string name="open_payment_app">Open in payment app</string>
 </resources>

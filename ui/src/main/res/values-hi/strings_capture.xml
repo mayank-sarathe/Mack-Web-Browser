@@ -23,4 +23,5 @@
     <string name="point_camera">कैमरा QR कोड की ओर करें</string>
     <string name="scanned_link">स्कैन किया लिंक</string>
     <string name="scanned_code">स्कैन किया कोड</string>
+    <string name="open_payment_app">भुगतान ऐप में खोलें</string>
 </resources>

@@ -114,7 +114,7 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
         lock.readLock().lock()
         try {
             val parts = handlesFor(state, mode).map { NativeShields.nativeScriptlets(it, url) }.filter { it.isNotEmpty() }
-            return parts.joinToString("\n")
+            return joinScriptlets(parts)
         } finally { lock.readLock().unlock() }
     }
 
@@ -336,3 +336,9 @@ class AdblockEngine private constructor(initial: State, private val lists: Filte
         }
     }
 }
+
+/**
+ * One script from each engine's scriptlets. Every part declares what it uses (`class JSONPath`, say), so each gets a block of
+ * its own: two declarations of one name in the same scope are a syntax error, and then none of them runs.
+ */
+internal fun joinScriptlets(parts: List<String>): String = parts.joinToString("\n") { "try{\n$it\n}catch(e){}" }

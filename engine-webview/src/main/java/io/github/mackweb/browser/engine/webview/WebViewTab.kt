@@ -32,6 +32,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewFeature
+import io.github.mackweb.browser.engine.FrameAudio
 import io.github.mackweb.browser.engine.CrashLog
 import io.github.mackweb.browser.engine.DevCapture
 import io.github.mackweb.browser.engine.DialogLimit
@@ -557,6 +558,23 @@ internal class WebViewTab(
 
     override fun pauseMedia() { if (!isSleeping && !destroyed) { web?.evaluateJavascript(MuteScript.pause(frameAudio.name), null); frameAudio.pause() } }
     override fun resumeMedia() { if (!isSleeping && !destroyed) { web?.evaluateJavascript(MuteScript.resume(frameAudio.name), null); frameAudio.resume() } }
+
+    override val isFrameVideoPlaying: Boolean get() = !isSleeping && !destroyed && frameAudio.video
+    override val frameVideoSize: Pair<Int, Int>? get() = if (isFrameVideoPlaying) frameAudio.videoSize else null
+    override fun frameCommand(command: String) {
+        if (isSleeping || destroyed) return
+        frameAudio.tell(command)
+        // Music made with new Audio() is in no document: only the mute script's own list reaches it.
+        if (command.startsWith(FrameAudio.SEEK)) command.removePrefix(FrameAudio.SEEK).toIntOrNull()?.let { by ->
+            web?.evaluateJavascript("(function(){try{var A=window['${frameAudio.name}'];A&&A.els&&A.els.forEach(function(m){if(!m.isConnected&&!m.paused)m.currentTime+=($by)})}catch(e){}})()", null)
+        }
+    }
+    override fun mediaTrack(forward: Boolean, otherwise: String) {
+        if (isSleeping || destroyed) return
+        val word = if (forward) FrameAudio.NEXT else FrameAudio.PREVIOUS
+        frameAudio.tell(word)
+        web?.evaluateJavascript("(function(){try{var A=window['${frameAudio.name}'],h=A&&A.h&&A.h['$word'];if(h){h({action:'$word'});return}}catch(e){}$otherwise})()", null)
+    }
 
     override fun saveArchive(path: String, done: (Boolean) -> Unit) {
         val webView = web
@@ -1348,8 +1366,11 @@ internal class WebViewTab(
     }
 }
 
-/** Document-start bootstrap for scriptlets (main frame only). `KEY` is replaced by the tab's secret for [WebViewTab]'s bridge. */
-private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.BRIDGE;if(!b)return;var c=b.s('KEY',location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{b.f('KEY')}catch(_){}}}catch(e){}})();"
+/** A page that demands Trusted Types (YouTube) refuses a plain string to eval, so it is offered as a TrustedScript before the
+ * late run through the embedder.
+ *
+ * Document-start bootstrap for scriptlets (main frame only). `KEY` is replaced by the tab's secret for [WebViewTab]'s bridge. */
+private const val SCRIPTLET_BOOTSTRAP = "(function(){try{if(window.top!==window)return;var p=location.protocol;if(p!=='https:'&&p!=='http:')return;if(location.hostname==='appassets.androidplatform.net')return;var b=window.BRIDGE;if(!b)return;var c=b.s('KEY',location.href);if(!c)return;try{(0,eval)(c)}catch(e){try{if(!(e instanceof EvalError))throw e;(0,eval)(window.trustedTypes.createPolicy('BRIDGE',{createScript:function(s){return s}}).createScript(c))}catch(x){try{b.f('KEY')}catch(_){}}}}catch(e){}})();"
 private const val GPC_JS = "try{Object.defineProperty(Navigator.prototype,'globalPrivacyControl',{get:function(){return true},configurable:true})}catch(e){}"
 
 /** Remembers the `download` attribute of the last anchor that was clicked (by the user or by script) so a blob: or data: download keeps its file name. */

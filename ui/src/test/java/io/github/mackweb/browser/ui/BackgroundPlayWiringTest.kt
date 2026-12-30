@@ -19,7 +19,10 @@ class BackgroundPlayWiringTest {
     @Test fun theTabIsHeldBeforeItWouldBePaused() {
         val pause = view.substringAfter("fun onPause(inPip").substringBefore("fun onStop()")
         assertTrue(pause.indexOf("c.playback.onLeaving(") in 0 until pause.indexOf("model.current?.onPause()"))
-        assertTrue(view.substringAfter("fun onResume()").take(300).contains("c.playback.onReturn(model.current)"))
+        // Let go on focus, not on resume: the window is not visible yet then, and the page would pause as hidden.
+        assertTrue(view.substringAfter("fun onResume()").take(300).contains("if (hasWindowFocus()) cameBack()"))
+        assertTrue(view.substringAfter("fun onWindowFocusChanged(").take(200).contains("cameBack()"))
+        assertTrue(view.contains("fun cameBack() { if (!c.media.state.inPip) c.playback.onReturn(model.current) }"))
         assertTrue(view.substringAfter("override fun closing(tab: EngineTab)").take(300).contains("c.playback.drop(tab)"))
         assertTrue(view.contains("c.playback.close()"))
     }

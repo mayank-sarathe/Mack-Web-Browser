@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.SystemClock
 import io.github.mackweb.browser.engine.BackgroundPlayback
 import io.github.mackweb.browser.engine.EngineTab
+import io.github.mackweb.browser.engine.FrameAudio
 import io.github.mackweb.browser.engine.PrivateLock
 
 /**
@@ -115,7 +116,7 @@ class PlaybackController(private val context: Context, private val ui: Handler, 
     }
 
     override fun current(): Playback? {
-        held?.let { return Playback(context.said(BackgroundPlayback.title(false, it.isPrivate, it.title)), heldPlaying) }
+        held?.let { return Playback(context.said(BackgroundPlayback.title(false, it.isPrivate, it.title)), heldPlaying, seekable = true, tracks = true) }
         val tab = reader.speakingTab ?: return null
         val state = reader.speechState
         if (state == ReadAloud.State.IDLE || readingQuiet) return null
@@ -135,6 +136,11 @@ class PlaybackController(private val context: Context, private val ui: Handler, 
         if (tab == null) { reader.pauseSpeech(); return }
         tab.runScript(MediaScript.PAUSE); tab.pauseMedia(); tab.refreshAudio(); setHeldPlaying(false); refresh()
     }
+
+    override fun skip(forward: Boolean) { held?.mediaTrack(forward, MediaScript.skip(forward)) }
+
+    /** Only a page's video or music has a place to jump in; an article read aloud does not. */
+    override fun seek(seconds: Int) { held?.let { it.runScript(MediaScript.seek(seconds)); it.frameCommand(FrameAudio.SEEK + seconds) } }
 
     override fun stop() {
         held?.let { it.runScript(MediaScript.PAUSE); it.pauseMedia() }

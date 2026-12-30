@@ -28,8 +28,14 @@ interface BrowserHost {
     /** Hides or shows the system bars for full-screen video. */
     fun setFullscreen(on: Boolean)
 
-    /** Floats the window as Picture-in-Picture with this aspect ratio. False when the system refuses. */
-    fun enterPictureInPicture(width: Int, height: Int): Boolean = false
+    /** Floats the window as Picture-in-Picture with this aspect ratio and its video buttons. False when the system refuses. */
+    fun enterPictureInPicture(width: Int, height: Int, playing: Boolean): Boolean = false
+
+    /** The floating window's Play or Pause button follows the video. */
+    fun updatePictureInPicture(width: Int, height: Int, playing: Boolean) {}
+
+    /** False once the screen is off: a floating window that stops then was locked away, not closed. */
+    fun isScreenOn(): Boolean = true
 
     /** Whether this window is the one in use (resumed). */
     fun isInFront(): Boolean = true

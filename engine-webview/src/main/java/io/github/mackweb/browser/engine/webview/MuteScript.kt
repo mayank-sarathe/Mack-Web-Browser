@@ -18,7 +18,8 @@ internal object MuteScript {
         "function scan(){document.querySelectorAll('audio,video').forEach(tr)}" +
         "A.set=function(v,s){A.muted=v;scan();A.els.forEach(function(m){if(v)hush(m);else if(A.own.has(m)){m.muted=A.own.get(m);A.own.delete(m)}});" +
         "try{A.wa&&A.wa.mute(v&&s)}catch(e){}};" +
-        "A.n=function(){var c=0;A.els.forEach(function(m){if(!m.paused&&!m.ended&&m.readyState>2&&!m.muted&&m.volume>0)c++});" +
+        // Buffering counts: a video that stalls for a moment as the screen locks must still be kept.
+        "A.n=function(){var c=0;A.els.forEach(function(m){if(!m.paused&&!m.ended&&m.readyState>0&&!m.muted&&m.volume>0)c++});" +
         "try{if(A.wa)c+=A.wa.n()}catch(e){}return c};" +
         // What the notification's Pause stopped, and nothing else, is what its Play starts again.
         "A.pause=function(){var on=[];A.els.forEach(function(m){if(!m.paused&&!m.ended)on.push(m)});if(on.length)A.held=on;on.forEach(function(m){m.pause()});" +

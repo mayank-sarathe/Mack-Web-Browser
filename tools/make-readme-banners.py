@@ -7,27 +7,12 @@ import base64, os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "readme")
-def _logo_on_transparent():
-    """brand_logo.png has an opaque near-white background; turn the white into transparency so the ribbon sits on the dark card."""
-    import io
-    from PIL import Image
-    im = Image.open(os.path.join(ROOT, "ui/src/main/res/drawable-nodpi/brand_logo.png")).convert("RGB")
-    out = Image.new("RGBA", im.size)
-    src, dst = im.load(), out.load()
-    for y in range(im.size[1]):
-        for x in range(im.size[0]):
-            r, g, b = src[x, y]
-            a = max(255 - r, 255 - g, 255 - b)
-            a = 0 if a < 10 else min(255, int(a * 1.25))
-            if a == 0:
-                dst[x, y] = (0, 0, 0, 0)
-            else:
-                k = a / 255.0
-                dst[x, y] = tuple(max(0, min(255, int((c - 255 * (1 - k)) / k))) for c in (r, g, b)) + (a,)
-    buf = io.BytesIO(); out.save(buf, "PNG")
-    return base64.b64encode(buf.getvalue()).decode()
+def _logo():
+    """The white logo tile; its corners are already transparent."""
+    with open(os.path.join(ROOT, "ui/src/main/res/drawable-nodpi/brand_logo.png"), "rb") as f:
+        return base64.b64encode(f.read()).decode()
 
-LOGO = _logo_on_transparent()
+LOGO = _logo()
 BROWSER = sys.argv[1] if len(sys.argv) > 1 else "brave-browser"
 
 BANNERS = [  # file, number, label, title

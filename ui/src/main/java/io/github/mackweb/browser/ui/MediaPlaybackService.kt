@@ -14,7 +14,7 @@ import android.media.session.PlaybackState
 import android.os.IBinder
 
 /** What the notification shows. [title] is already safe to show outside Mack. */
-data class Playback(val title: String, val playing: Boolean)
+data class Playback(val title: String, val playing: Boolean, val seekable: Boolean = false, val tracks: Boolean = false)
 
 /** What the service needs from the running [PlaybackController] (a plain hook so the service never holds UI objects). */
 interface PlaybackSource {
@@ -22,6 +22,8 @@ interface PlaybackSource {
     fun play()
     fun pause()
     fun stop()
+    fun seek(seconds: Int)
+    fun skip(forward: Boolean)
 }
 
 object MediaHub {
@@ -50,7 +52,11 @@ class MediaPlaybackService : Service() {
                 override fun onPlay() { MediaHub.source?.play() }
                 override fun onPause() { MediaHub.source?.pause() }
                 override fun onStop() { MediaHub.source?.stop() }
-                override fun onCustomAction(action: String, extras: android.os.Bundle?) { if (action == ACTION_STOP) MediaHub.source?.stop() }
+                override fun onSkipToNext() { MediaHub.source?.skip(true) }
+                override fun onSkipToPrevious() { MediaHub.source?.skip(false) }
+                override fun onRewind() { MediaHub.source?.seek(-SKIP) }
+                override fun onFastForward() { MediaHub.source?.seek(SKIP) }
+                override fun onCustomAction(action: String, extras: android.os.Bundle?) { handle(action) }
             })
         }
     }
@@ -58,13 +64,21 @@ class MediaPlaybackService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         running = this
         shown = null
-        when (intent?.action) {
+        handle(intent?.action)
+        show()
+        return START_NOT_STICKY
+    }
+
+    private fun handle(action: String?) {
+        when (action) {
             ACTION_PLAY -> MediaHub.source?.play()
             ACTION_PAUSE -> MediaHub.source?.pause()
             ACTION_STOP -> MediaHub.source?.stop()
+            ACTION_BACK -> MediaHub.source?.seek(-SKIP)
+            ACTION_FORWARD -> MediaHub.source?.seek(SKIP)
+            ACTION_PREVIOUS -> MediaHub.source?.skip(false)
+            ACTION_NEXT -> MediaHub.source?.skip(true)
         }
-        show()
-        return START_NOT_STICKY
     }
 
     private fun show() {
@@ -76,9 +90,18 @@ class MediaPlaybackService : Service() {
         s.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, p.title).build())
         s.setPlaybackState(
             PlaybackState.Builder()
-                .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP)
-                .addCustomAction(ACTION_STOP, this.getString(R.string.stop_word), android.R.drawable.ic_menu_close_clear_cancel)
-                .setState(if (p.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
+                    (if (p.seekable) PlaybackState.ACTION_REWIND or PlaybackState.ACTION_FAST_FORWARD else 0L) or
+                    (if (p.tracks) PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT else 0L))
+                .apply { // Android 13 and later draws only custom actions beside play and pause, in this order
+                    if (p.seekable) {
+                        addCustomAction(ACTION_BACK, getString(R.string.pip_back), android.R.drawable.ic_media_rew)
+                        addCustomAction(ACTION_FORWARD, getString(R.string.pip_forward), android.R.drawable.ic_media_ff)
+                    }
+                    // Five places in all: with previous and next there is none left for Stop, and swiping it away stops instead.
+                    if (!p.tracks) addCustomAction(ACTION_STOP, getString(R.string.stop_word), android.R.drawable.ic_menu_close_clear_cancel)
+                }
+                                .setState(if (p.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
                 .build(),
         )
         s.isActive = now != null
@@ -99,9 +122,15 @@ class MediaPlaybackService : Service() {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
         return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(p.title)
             .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(p.playing)
+            .setDeleteIntent(PendingIntent.getService(this, ACTION_STOP.hashCode(), Intent(this, MediaPlaybackService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE))
+            .apply { if (p.tracks) addAction(action(android.R.drawable.ic_media_previous, getString(R.string.previous_video), ACTION_PREVIOUS)) }
+            .apply { if (p.seekable) addAction(action(android.R.drawable.ic_media_rew, getString(R.string.pip_back), ACTION_BACK)) }
             .addAction(if (p.playing) action(android.R.drawable.ic_media_pause, this.getString(R.string.pause), ACTION_PAUSE) else action(android.R.drawable.ic_media_play, this.getString(R.string.play_word), ACTION_PLAY))
-            .addAction(action(android.R.drawable.ic_menu_close_clear_cancel, this.getString(R.string.stop_word), ACTION_STOP))
-            .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken).setShowActionsInCompactView(0, 1))
+            .apply { if (p.seekable) addAction(action(android.R.drawable.ic_media_ff, getString(R.string.pip_forward), ACTION_FORWARD)) }
+            .apply { if (p.tracks) addAction(action(android.R.drawable.ic_media_next, getString(R.string.next_video), ACTION_NEXT)) }
+            .apply { if (!p.tracks) addAction(action(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.stop_word), ACTION_STOP)) }
+            .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken)
+                .setShowActionsInCompactView(*if (p.seekable) intArrayOf(0, 1, 2) else intArrayOf(0, 1)))
             .build()
     }
 
@@ -120,6 +149,11 @@ class MediaPlaybackService : Service() {
         private const val ACTION_PLAY = "io.github.mackweb.browser.MEDIA_PLAY"
         private const val ACTION_PAUSE = "io.github.mackweb.browser.MEDIA_PAUSE"
         private const val ACTION_STOP = "io.github.mackweb.browser.MEDIA_STOP"
+        private const val ACTION_BACK = "io.github.mackweb.browser.MEDIA_BACK"
+        private const val ACTION_FORWARD = "io.github.mackweb.browser.MEDIA_FORWARD"
+        private const val SKIP = 10
+        private const val ACTION_PREVIOUS = "io.github.mackweb.browser.MEDIA_PREVIOUS"
+        private const val ACTION_NEXT = "io.github.mackweb.browser.MEDIA_NEXT"
         private var running: MediaPlaybackService? = null
 
         /** Brings the notification in step with [MediaHub]. It is first started by something the user just did, with Mack in front. */

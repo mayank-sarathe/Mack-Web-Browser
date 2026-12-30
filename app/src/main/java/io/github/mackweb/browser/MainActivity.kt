@@ -1,5 +1,9 @@
 package io.github.mackweb.browser
 
+import io.github.mackweb.browser.ui.PIP_BACK
+import io.github.mackweb.browser.ui.PIP_FORWARD
+import io.github.mackweb.browser.ui.PIP_PLAY_PAUSE
+import io.github.mackweb.browser.ui.R as UiR
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -27,6 +31,9 @@ import io.github.mackweb.browser.ui.GpuWatch
 import io.github.mackweb.browser.ui.BrowserComponent
 import io.github.mackweb.browser.ui.BrowserView
 import io.github.mackweb.browser.ui.TodoReminderCenter
+
+private const val PIP_ACTION = "io.github.mackweb.browser.PIP"
+private const val PIP_CODE = "code"
 
 class MainActivity : AppCompatActivity(), BrowserHost {
     private lateinit var browser: BrowserView
@@ -129,13 +136,39 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         else c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
     }
 
-    override fun enterPictureInPicture(width: Int, height: Int): Boolean = try {
+    override fun enterPictureInPicture(width: Int, height: Int, playing: Boolean): Boolean = try {
+        enterPictureInPictureMode(pipParams(width, height, playing))
+    } catch (_: Exception) { false }
+
+    override fun updatePictureInPicture(width: Int, height: Int, playing: Boolean) {
+        try { setPictureInPictureParams(pipParams(width, height, playing)) } catch (_: Exception) {}
+    }
+
+    override fun isScreenOn(): Boolean = getSystemService(android.os.PowerManager::class.java).isInteractive
+
+    private fun pipParams(width: Int, height: Int, playing: Boolean): android.app.PictureInPictureParams {
         val w = width.coerceAtLeast(1); val h = height.coerceAtLeast(1)
         // Android only accepts ratios between 1:2.39 and 2.39:1.
         val ratio = (w.toFloat() / h).coerceIn(0.42f, 2.39f)
-        val r = android.util.Rational((ratio * 1000).toInt(), 1000)
-        enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(r).build())
-    } catch (_: Exception) { false }
+        fun button(code: Int, icon: Int, label: Int) = android.app.RemoteAction(
+            android.graphics.drawable.Icon.createWithResource(this, icon), getString(label), getString(label),
+            android.app.PendingIntent.getBroadcast(this, code, android.content.Intent(PIP_ACTION).setPackage(packageName).putExtra(PIP_CODE, code),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        return android.app.PictureInPictureParams.Builder()
+            .setAspectRatio(android.util.Rational((ratio * 1000).toInt(), 1000))
+            .setActions(listOf(
+                button(PIP_BACK, android.R.drawable.ic_media_rew, UiR.string.pip_back),
+                button(PIP_PLAY_PAUSE, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) UiR.string.pause else UiR.string.pip_play),
+                button(PIP_FORWARD, android.R.drawable.ic_media_ff, UiR.string.pip_forward)))
+            .build()
+    }
+
+    /** The floating window's buttons. Registered for Mack alone. */
+    private val pipButtons = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+            if (::browser.isInitialized) browser.onPipAction(intent.getIntExtra(PIP_CODE, 0))
+        }
+    }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -151,6 +184,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.content.ContextCompat.registerReceiver(this, pipButtons, android.content.IntentFilter(PIP_ACTION), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         val shields = ShieldsRequestFilter(this)
         val engine = WebViewEngine(this, shields, BrowserComponent.bridges(), io.github.mackweb.browser.ui.earlyPageScripts(this),
             keepPrivate = io.github.mackweb.browser.ui.PrivateSessionStore.keepsData(this))
@@ -225,7 +259,7 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         }, 2000)
     }
     override fun onStart() { super.onStart(); GpuWatch.listen { browser.offerGraphicsRestart(::restartProcess) } }
-    override fun onDestroy() { try { unregisterReceiver(screenOff) } catch (_: Exception) {}; GpuWatch.listen(null); browser.destroy(); super.onDestroy() }
+    override fun onDestroy() { try { unregisterReceiver(screenOff) } catch (_: Exception) {}; try { unregisterReceiver(pipButtons) } catch (_: Exception) {}; GpuWatch.listen(null); browser.destroy(); super.onDestroy() }
 
     /** The screen going dark locks the private tabs even while a screen Mack opened itself (a file chooser, say) is still in front. */
     private val screenOff = object : android.content.BroadcastReceiver() {

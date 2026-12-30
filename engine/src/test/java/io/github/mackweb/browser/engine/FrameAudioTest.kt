@@ -2,6 +2,7 @@ package io.github.mackweb.browser.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,7 +45,7 @@ class FrameAudioTest {
     @Test fun inTheTopPageTheScriptOnlyLeavesTheWebAudioTrackerUnderItsName() {
         val js = FrameAudio.script("_port", "_name")
         assertTrue(js.contains("var top=window.top===window;if(!p&&!top)return;"))
-        assertTrue(js.contains("if(top){try{Object.defineProperty(window,'_name',{value:{wa:W},writable:true,configurable:true})}catch(e){}return}"))
+        assertTrue(js.contains("if(top){try{Object.defineProperty(window,'_name',{value:{wa:W,h:H},writable:true,configurable:true})}catch(e){}return}"))
         assertFalse("not listed among the page's own globals", js.contains("enumerable:true"))
         assertEquals(js.count { it == '{' }, js.count { it == '}' })
         assertEquals(js.count { it == '(' }, js.count { it == ')' })
@@ -61,8 +62,30 @@ class FrameAudioTest {
     @Test fun webAudioIsHeardPausedAndResumedWithTheMedia() {
         val js = FrameAudio.script("_port", "_name")
         assertTrue(js.contains("if(!a&&W.n()>0)a=true;"))
-        assertTrue(js.contains("on.forEach(function(m){m.pause()});W.pause()}"))
+        assertTrue(js.contains("on.forEach(halt);W.pause()}"))
         assertTrue(js.contains("held=[];W.play()}"))
+    }
+
+    @Test fun aPlayersVideoInAFrameIsKnownAndAnswersTheButtons() {
+        val beats = FrameBeats<String>()
+        beats.message("a", FrameAudio.HEARD, 1_000)
+        assertFalse("sound alone has nothing to float", beats.video(1_000))
+        beats.message("a", FrameAudio.HEARD_VIDEO, 2_000)
+        assertTrue(beats.video(2_000) && beats.audible(2_000))
+        beats.message("a", FrameAudio.QUIET, 3_000)
+        assertFalse(beats.video(3_000))
+        val js = FrameAudio.script("_port", "_name")
+        for (word in listOf(FrameAudio.TOGGLE, FrameAudio.SEEK, FrameAudio.NEXT, FrameAudio.PREVIOUS, FrameAudio.FLOAT, FrameAudio.UNFLOAT))
+            assertTrue(word, js.contains("'$word'"))
+    }
+
+    @Test fun aFramesPictureTellsItsShape() {
+        val beats = FrameBeats<String>()
+        beats.message("a", FrameAudio.HEARD_VIDEO + ":360x640", 1_000)
+        assertEquals(360 to 640, beats.videoSize(1_000))
+        beats.message("a", FrameAudio.HEARD_VIDEO + ":junk", 2_000)
+        assertNull(beats.videoSize(2_000))
+        assertTrue(beats.video(2_000))
     }
 
     @Test fun noPageCanTellMackByTheNamesOrKnowTheTabAgainByThePort() {

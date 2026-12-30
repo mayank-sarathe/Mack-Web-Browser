@@ -86,7 +86,7 @@ class DefaultBrowserSheet(
     /** The transparent mark on a dark surface, the white-tile mark on a light one. Decorative: the headline says the name. */
     private fun logo(kit: Kit) = ImageView(context).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        if (kit.dark) setImageResource(R.drawable.brand_logo_clear)
+        if (kit.dark) setImageResource(R.drawable.brand_logo_dark)
         else {
             setImageResource(R.drawable.brand_logo); background = kit.shape(Color.WHITE, dp(18), kit.line); clipToOutline = true
         }

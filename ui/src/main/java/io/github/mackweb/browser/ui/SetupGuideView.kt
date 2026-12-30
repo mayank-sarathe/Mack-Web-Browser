@@ -331,7 +331,7 @@ class SetupGuideView(private val context: Context, private var kit: Kit, private
     /** The exact logo: the transparent mark on a dark surface, the white-tile mark on a light one. Never a letter. */
     private fun logo() = ImageView(context).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // the title beside it already says the name
-        if (kit.dark) setImageResource(R.drawable.brand_logo_clear)
+        if (kit.dark) setImageResource(R.drawable.brand_logo_dark)
         else {
             setImageResource(R.drawable.brand_logo); setBackgroundColor(Color.WHITE)
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, v.width * .24f) } }; clipToOutline = true

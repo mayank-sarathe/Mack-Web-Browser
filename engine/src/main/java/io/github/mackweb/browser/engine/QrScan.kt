@@ -2,6 +2,7 @@ package io.github.mackweb.browser.engine
 
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
 import com.google.zxing.common.HybridBinarizer
@@ -9,7 +10,8 @@ import com.google.zxing.qrcode.QRCodeReader
 
 /**
  * The QR scanner's rules: reading a camera frame (ZXing core, on the device), and what a scanned text may do. A code is made by
- * a stranger, so it is only ever shown; a web address can be opened from there, anything else only copied.
+ * a stranger, so it is only ever shown first; from there a web address can be opened, a UPI code handed to a payment app, and
+ * anything can be copied.
  */
 object QrScan {
     private const val MAX_LINK = 8000
@@ -19,22 +21,34 @@ object QrScan {
     fun decode(luma: ByteArray, rowStride: Int, width: Int, height: Int): String? {
         if (width <= 0 || height <= 0 || rowStride < width || luma.size < rowStride * height) return null
         val source = PlanarYUVLuminanceSource(luma, rowStride, height, 0, 0, width, height, false)
-        return try {
-            QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), mapOf(DecodeHintType.TRY_HARDER to true)).text.takeIf { it.isNotEmpty() }
-        } catch (_: ReaderException) { null } catch (_: IllegalArgumentException) { null } catch (_: IndexOutOfBoundsException) { null } // ZXing on a half-seen code
+        return read(source) ?: read(source.invert()) // apps in a dark theme draw their codes light on dark
     }
+
+    private fun read(source: LuminanceSource): String? = try {
+        QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), mapOf(DecodeHintType.TRY_HARDER to true)).text.takeIf { it.isNotEmpty() }
+    } catch (_: ReaderException) { null } catch (_: IllegalArgumentException) { null } catch (_: IndexOutOfBoundsException) { null } // ZXing on a half-seen code
 
     /**
      * [shown] is the scanned text made safe to display. [url] and [host] are set only for a web address: [host] is where [url]
-     * goes, in its ASCII form, so a look-alike name in another alphabet shows as `xn--`.
+     * goes, in its ASCII form, so a look-alike name in another alphabet shows as `xn--`. [upi] and [payee] (the UPI ID that would be
+     * paid) are set only for a UPI payment code.
      */
-    class Result(val text: String, val shown: String, val url: String? = null, val host: String? = null)
+    class Result(val text: String, val shown: String, val url: String? = null, val host: String? = null, val upi: String? = null, val payee: String? = null)
 
     fun read(text: String): Result {
         val cleaned = text.map { if (hidden(it)) '\uFFFD' else it }.joinToString("")
         val shown = if (cleaned.length > MAX_SHOWN) cleaned.take(MAX_SHOWN) + "\u2026" else cleaned
+        upi(text.trim())?.let { (uri, payee) -> return Result(text, shown, upi = uri, payee = payee) }
         val link = link(text.trim()) ?: return Result(text, shown)
         return Result(text, shown, link.first, link.second)
+    }
+
+    /** The address and payee of a `upi://pay` code, or null when it is not one. Exactly one payee, so the one shown is the one paid. */
+    private fun upi(t: String): Pair<String, String>? {
+        if (t.length > MAX_LINK || !t.startsWith("upi://pay?", true) || t.any { hidden(it) || it == '\n' || it == '#' }) return null
+        val ids = t.substringAfter('?').split('&').filter { it.substringBefore('=').equals("pa", true) }
+        val payee = ids.singleOrNull()?.substringAfter('=', "")?.let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+        return if (payee != null && Regex("[A-Za-z0-9._-]+@[A-Za-z0-9.-]+").matches(payee)) t to payee else null
     }
 
     /** Characters that are invisible or reorder the text around them. */

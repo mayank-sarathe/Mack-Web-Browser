@@ -295,9 +295,13 @@ object ShieldsSwitch {
  * "Advanced options" block (mode, extras, all settings) and a muted footer. Anchored top-right on wide windows, a bottom sheet on phones.
  */
 object ShieldsCard {
+    private var shown: java.lang.ref.WeakReference<Dialog>? = null
+    fun dismiss() { shown?.get()?.takeIf { it.isShowing }?.dismiss(); shown = null }
+
     fun show(context: Context, kit: Kit, st: ShieldsState, onMode: (ShieldsMode) -> Unit, onDesktop: (Boolean) -> Unit, onPopups: (Boolean) -> Unit, onSettings: () -> Unit, onSiteSettings: () -> Unit, onLearnMore: () -> Unit = onSettings, onCookies: (Boolean) -> Unit = {}, onFingerprint: (Boolean) -> Unit = {}, onThirdParty: (Boolean) -> Unit = {}) {
         var mode = st.mode
         val dialog = Dialog(context)
+        shown = java.lang.ref.WeakReference(dialog)
         val dm = context.resources.displayMetrics
         val wide = dm.widthPixels / dm.density >= 600f && dm.widthPixels > dm.heightPixels
         val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(kit.dp(16), kit.dp(16), kit.dp(16), kit.dp(14)) }

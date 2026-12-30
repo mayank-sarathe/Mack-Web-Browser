@@ -197,7 +197,7 @@ class SetupGuideWiringTest {
     // ---- honesty: the logo, the words, the network ----
 
     @Test fun theExactLogoNeverALetter() {
-        assertTrue(view.contains("if (kit.dark) setImageResource(R.drawable.brand_logo_clear)")); assertTrue(view.contains("setImageResource(R.drawable.brand_logo); setBackgroundColor(Color.WHITE)"))
+        assertTrue(view.contains("if (kit.dark) setImageResource(R.drawable.brand_logo_dark)")); assertTrue(view.contains("setImageResource(R.drawable.brand_logo); setBackgroundColor(Color.WHITE)"))
         assertFalse(view.contains("letterBadge") || view.contains("kit.avatar"))
         assertTrue(File("src/main/res/drawable-nodpi/brand_logo_clear.webp").exists() && File("src/main/res/drawable-nodpi/brand_logo.png").exists())
         assertTrue(view.contains("if (step.id == SetupGuide.WELCOME) column.addView(logo()"))

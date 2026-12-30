@@ -406,10 +406,11 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** Called from Activity.onStop: the process may be killed any time after this. */
     fun onStop() {
+        c.translate.dismiss()
         c.playback.onStop()
+        if (c.media.state.inPip) model.current?.let(::leftFloating)
         model.current?.onPause()
         model.current?.keepStateForReclaim(); model.split?.keepStateForReclaim() // while the views are alive: Android may take their process later
-        c.translate.dismiss()
         c.voiceSearch.dismiss() // the microphone is not used from the background
         c.pageEntry.dismiss() // a QR code must not be left above the lock screen
         c.omnibox.panel.hide() // nor copied text the panel was showing
@@ -447,9 +448,15 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (visibility == View.VISIBLE) post { (tabListener as? BrowserTabListener)?.wakeReclaimed() }
     }
 
+    /**
+     * What was kept sounding is let go only once Mack is on the screen. Activity.onResume comes before the window is visible:
+     * letting go there told the page it was hidden, and YouTube paused on unlock. Over a floating video nobody has come back.
+     */
+    private fun cameBack() { if (!c.media.state.inPip) c.playback.onReturn(model.current) }
+
     fun onResume() {
         c.privateLock.onReturn()
-        c.playback.onReturn(model.current)
+        if (hasWindowFocus()) cameBack() // not yet on screen, or behind the lock screen: the focus brings it
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResume(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeftLate()
         post { resumeReminders() }
         val link = openedByLink; openedByLink = false
@@ -823,7 +830,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Coming back from another app: what was copied there is offered by the panel of a bar that is still focused. */
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
-        if (hasWindowFocus) { c.omnibox.refreshPanel(); post { runWhenFocused() } }
+        if (hasWindowFocus) { cameBack(); c.omnibox.refreshPanel(); post { runWhenFocused() } }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); post { applyLayout() } }
@@ -960,10 +967,36 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     fun pageTopPx(): Int = c.tabBar.frame.top
 
     /** Activity.onUserLeaveHint. */
-    fun onUserLeaveHint() { if (!c.privateLock.coverShown) c.media.onUserLeaveHint() } // no floating window of a locked tab
+    fun onUserLeaveHint() {
+        // No floating window of a locked tab. A floating one must keep playing, or the page pauses itself on the way out.
+        if (!c.privateLock.coverShown && c.media.onUserLeaveHint()) { model.current?.setBackgroundPlay(true); closePopups() }
+    }
+
+    /** Dialogs and panels are windows or layers of their own: left open, they are drawn inside the floating window. */
+    private fun closePopups() {
+        ShieldsCard.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.translate.dismiss(); c.dlFlyout.dismiss()
+        c.dlPrompt.dismiss(); c.fileUpload.dismissSheet(); c.qrScanner.dismiss(); c.tabBar.closeFloating()
+    }
+
+    fun onPipAction(action: Int) = c.media.onPipAction(action)
+
+    /** Mack stopped while floating: locked (the sound may go on, as with "Play in background") or closed (it ends). */
+    private fun leftFloating(tab: EngineTab) {
+        if (!host.isScreenOn()) c.playback.onLeaving(tab)
+        else { if (c.playback.uses(tab)) c.playback.stop(); tab.runScript(MediaScript.PAUSE); tab.pauseMedia() }
+        if (host.isScreenOn() || !c.playback.uses(tab)) tab.setBackgroundPlay(false)
+    }
 
     /** Activity.onPictureInPictureModeChanged. */
-    fun onPictureInPictureModeChanged(inPip: Boolean) { c.media.onPipChanged(inPip); if (inPip) model.current?.takeUnless { c.privateLock.hidesPage(it) }?.onResume() }
+    fun onPictureInPictureModeChanged(inPip: Boolean) {
+        c.media.onPipChanged(inPip)
+        val tab = model.current ?: return
+        if (!inPip) {
+            if (host.isInFront()) c.playback.onReturn(tab) // expanded again: what was held over a lock is let go
+            if (!c.playback.uses(tab)) tab.setBackgroundPlay(false)
+        }
+        else if (!c.privateLock.hidesPage(tab)) { tab.setBackgroundPlay(true); tab.onResume() }
+    }
 
     private val pipButton by lazy {
         kit.icon("pip", Color.WHITE, 22).apply {

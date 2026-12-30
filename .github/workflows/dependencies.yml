@@ -1,0 +1,31 @@
+# Tells GitHub which libraries the released app contains, so Dependabot can warn about known flaws in them.
+# GitHub cannot read Gradle build files by itself. Only what goes into the release APK is listed, not build or test tools.
+name: Dependencies
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Needed to send the list to GitHub. The workflow runs only for main, never for a pull request.
+permissions:
+  contents: write
+
+jobs:
+  submit:
+    name: Submit Android libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/dependency-submission@v6
+        with:
+          cache-disabled: true
+        env:
+          DEPENDENCY_GRAPH_INCLUDE_CONFIGURATIONS: releaseRuntimeClasspath

@@ -976,6 +976,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private fun closePopups() {
         ShieldsCard.dismiss(); c.contextMenu.dismiss(); c.omnibox.dismissIfShowing(); c.translate.dismiss(); c.dlFlyout.dismiss()
         c.dlPrompt.dismiss(); c.fileUpload.dismissSheet(); c.qrScanner.dismiss(); c.tabBar.closeFloating()
+        overlays.dismissDefaultPrompt()
     }
 
     fun onPipAction(action: Int) = c.media.onPipAction(action)

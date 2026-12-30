@@ -42,4 +42,17 @@ class BackgroundPlayWiringTest {
         assertTrue(manifest.contains("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"))
         assertTrue(manifest.contains("android:foregroundServiceType=\"mediaPlayback\""))
     }
+
+    @Test fun nextAndPreviousInShortsPressTheFeedsOwnButtons() {
+        val forward = MediaScript.skip(true); val back = MediaScript.skip(false)
+        assertTrue(forward.contains("ytShortsCarouselShortsA11yNavButton')") && forward.contains("s[1].click()"))
+        assertTrue(back.contains("s[0].click()"))
+        assertTrue(forward.contains("#navigation-button-down button") && back.contains("#navigation-button-up button"))
+        // Elsewhere the player is asked as before: the Shorts branch comes first and returns.
+        assertTrue(forward.indexOf("s[1].click()") < forward.indexOf("movie_player"))
+    }
+
+    @Test fun theDefaultBrowserQuestionIsNotDrawnOverTheFloatingVideo() {
+        assertTrue(view.substringAfter("private fun closePopups()").take(400).contains("overlays.dismissDefaultPrompt()"))
+    }
 }

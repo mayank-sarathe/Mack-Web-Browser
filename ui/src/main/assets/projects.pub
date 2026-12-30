@@ -1,2 +1,3 @@
-# The public key that signed project lists are checked with. Empty: no downloaded list is used, only the one inside the app.
-# `tools/sign-projects.py keygen` writes the key here. This is the public half only; never put a private key in this repository.
+# The public key that signed project lists are checked with. Written by `tools/sign-projects.py keygen`.
+# This is the public half only; never put a private key in this repository.
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAErxPSOBG3IlPKPEYpWNTEu8HD2GGpO9E8gtotku3oyzj7kWH3xe9vSs4+Fl4p33ULQXAPT3e2deupfaYywRNF7w==

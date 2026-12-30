@@ -13,3 +13,11 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20231013' // the Android stub of org.json does nothing on the JVM
 }
+
+// Some tests read files from outside this module. Naming them here makes Gradle run the tests again when one changes.
+tasks.withType(Test).configureEach {
+    inputs.files(rootProject.fileTree('.') {
+        include 'docs/projects.json*', 'server/sample-payloads.jsonl', 'tools/usage-counters.txt', 'ui/src/main/assets/projects.*',
+                'ui/src/main/assets/material-you/scripts/my-mackdex.js', 'ui/src/main/assets/translate/catalogue.json', 'ui/src/main/res/raw/home.html'
+    }).withPropertyName('outsideFiles').withPathSensitivity(PathSensitivity.RELATIVE)
+}

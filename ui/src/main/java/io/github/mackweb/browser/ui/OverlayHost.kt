@@ -280,6 +280,7 @@ class OverlayHost(
     /** Space kept free under the phone sheet (the MackDex dock). Set by the chrome. */
     var sheetExtraBottomPx: Int by defaultSheet::extraBottomPx
     private var launched = false
+    fun dismissDefaultPrompt() = defaultSheet.dismiss()
     private fun today() = java.time.LocalDate.now().toEpochDay()
     private fun savedDay(key: String) = if (prefs.contains(key)) prefs.getLong(key, 0L) else null
 

@@ -141,8 +141,13 @@ object MediaScript {
     /**
      * YouTube's own player: next is what it would play next; previous is the playlist's, else the page watched before. A site whose
      * videos are pages under /video/ (Dailymotion) tells no next one, so the first other video its page offers is opened.
+     * In YouTube Shorts the player's own calls do nothing; the feed has two hidden buttons, previous then next, named by class
+     * because their labels are in the page's language. The desktop site (a tablet held sideways) has two of its own, up and down.
      */
-    fun skip(forward: Boolean) = "(function(){var p=document.getElementById('movie_player');" + if (forward)
+    fun skip(forward: Boolean) = "(function(){if(location.pathname.indexOf('/shorts')===0){" +
+        "var s=document.querySelectorAll('button.ytShortsCarouselShortsA11yNavButton');if(s.length===2){s[${if (forward) 1 else 0}].click();return}" +
+        "var d=document.querySelector('#navigation-button-${if (forward) "down" else "up"} button');if(d){d.click();return}}" +
+        "var p=document.getElementById('movie_player');" + if (forward)
         "if(p&&p.nextVideo){p.nextVideo();return}var here=location.pathname;if(here.indexOf('/video/')!==0)return;" +
         "var n=[].slice.call(document.querySelectorAll('a[href]')).filter(function(a){return a.origin===location.origin&&" +
         "a.pathname.indexOf('/video/')===0&&a.pathname!==here})[0];if(n)n.click()})()" else

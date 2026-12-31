@@ -71,6 +71,10 @@ internal object PrefKeys {
     const val APP_BARS = "app_mode_bars"
     const val APP_BARS_EXPLAINED = "app_mode_bars_explained"
     const val APP_BUTTON_LEFT = "app_mode_button_left"
+    const val MINI_EVERYWHERE = "mini_player_every_tab"
+    const val MINI_SOUND_AWAY = "mini_player_sound_on_other_tabs"
+    /** The words and icon shapes of a site's own bar, as last read, for the bar drawn on Shorts. */
+    const val SITE_BAR_LOOK = "app_mode_site_bar_look"
     /** The optional Material You Start Page. Off (Classic) unless the user turns it on. */
     const val MATERIAL_YOU_START = "material_you_start"
     /** Start Page privacy + Turbo Downloads hero (both Start Pages). On by default. */

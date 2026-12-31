@@ -36,7 +36,10 @@ object AppModePolicy {
         return host in HOSTS || host !in NOT_VIDEO && DOMAINS.any { host == it || host.endsWith(".$it") }
     }
 
-    fun isMeetingSite(url: String): Boolean = isAppSite(url) && runCatching { java.net.URI(url.substringBefore('?').substringBefore('#')).host.lowercase() in HOSTS }.getOrDefault(false)
+    private val MEETING_DOMAINS = listOf("zoom.us", "webex.com")
+
+    fun isMeetingSite(url: String): Boolean = isAppSite(url) && runCatching { java.net.URI(url.substringBefore('?').substringBefore('#')).host.lowercase() }
+        .getOrNull()?.let { host -> host in HOSTS || MEETING_DOMAINS.any { host == it || host.endsWith(".$it") } } == true
 
     /** A page with a player or a call on it, where a finger moving down is meant for the player, not for reloading the page. */
     fun isPlayerPage(url: String): Boolean {

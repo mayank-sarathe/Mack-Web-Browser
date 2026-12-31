@@ -82,4 +82,49 @@ class LaunchWiringTest {
         assertTrue(restore.contains("delete v.pause;agree()") && restore.contains("if(!v.paused&&says){HTMLMediaElement.prototype.pause.call(v);var r=v.play()"))
         assertTrue(MediaScript.TOGGLE.contains("p.pauseVideo()") && MediaScript.TOGGLE.contains("p.playVideo()"))
     }
+
+    @Test fun aFullScreenVideoTurnsTheScreenAndKeepsItWhole() {
+        val view = ui("BrowserView.kt")
+        assertTrue(view.contains("turnForVideo(view, 5)") && view.contains("c.orientation.videoHidden()"))
+        assertTrue("a re-layout must not bring the bars back", view.contains("hideSystemBars || chromeFs || customView != null"))
+        assertTrue(app("AndroidManifest.xml").contains("PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"))
+    }
+
+    @Test fun aPlayingShortCanBeDraggedAlongItsBar() {
+        assertTrue(ui("BrowserView.kt").contains("tab.runScript(MediaScript.SHORTS_SEEK)"))
+        val seek = MediaScript.SHORTS_SEEK
+        assertTrue("only while the site's own bar is read only", seek.contains("indexOf('ReadOnly')>=0"))
+        assertTrue("a swipe to the next Short is not taken", seek.contains("dy>dx&&dy>8){on=null;return}"))
+    }
+
+    @Test fun aFinishedVideoShrinksShrinkingSpringsAndAPinchFillsTheScreen() {
+        val mini = ui("MiniPlayer.kt")
+        assertTrue("the player box, not the slid-away video", mini.contains("querySelector('#movie_player')||document.querySelector('video')"))
+        assertTrue(mini.contains("minimise(box[0] - at[1], speed") && mini.contains("waiting?.invoke(found)") && mini.contains("slide(-toLeft.toFloat(), fromTop - toTop, 0f, speed"))
+        assertTrue(ui("BrowserView.kt").contains("pinch.onTouchEvent(ev); if (pullOutOfFullScreen(ev)) return true"))
+        assertTrue(MediaScript.zoom(true).contains("if(true){") && MediaScript.zoom(false).contains("if(false){"))
+    }
+
+    @Test fun aSwipeGoesBetweenTheHalfViewAndFullScreen() {
+        val view = ui("BrowserView.kt")
+        assertTrue(view.contains("tab.runScript(MediaScript.SWIPE_UP_FULL)") && view.contains("pullOutOfFullScreen(ev)"))
+        val up = MediaScript.SWIPE_UP_FULL
+        assertTrue(up.contains("requestFullscreen()") && up.contains("dy>8&&dy>dx*2"))
+    }
+
+    @Test fun backFromAnotherAppsLinkReturnsToThatApp() {
+        val view = ui("BrowserView.kt")
+        assertTrue(view.contains("if (fromApps.remove(tab.id)) { if (model.size > 1) tabs.closeTab(tab); return false }"))
+        assertTrue(view.contains("if (intent?.action == Intent.ACTION_MAIN) fromApps.clear()"))
+        assertTrue(view.contains("ShoppingApp.open(context, link)"))
+        assertTrue(app("java/io/github/mackweb/browser/MainActivity.kt").contains("onBackPressedDispatcher.onBackPressed(); isEnabled = true }"))
+    }
+
+    @Test fun cardsSwipeAwayTheWindowCanStayPutAndMeetingsKeepTheBottomBar() {
+        assertTrue(ui("TabSwitcher.kt").contains("swipeToClose(card, cardW, model.isPinned(tab)") && ui("MobileTabGrid.kt").contains("swipeToClose(card, cardW, pinned"))
+        assertTrue(ui("MiniPlayer.kt").contains("private fun away() = !everywhere() && model.current !== browse"))
+        assertTrue(ui("BrowserView.kt").contains("p.everywhere = { layoutPrefs.miniEverywhere }") && ui("BrowserView.kt").contains("p.soundAway = { layoutPrefs.miniSoundAway }"))
+        assertTrue("sound goes on unless it is switched off", ui("MiniPlayer.kt").contains("if (!soundAway() && !held && watch.isAudible)"))
+        assertTrue(ui("MobileChrome.kt").contains("!b.onTop && appBars() != null && AppModePolicy.isMeetingSite"))
+    }
 }

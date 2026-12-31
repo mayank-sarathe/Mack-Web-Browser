@@ -221,7 +221,7 @@
     <string name="app_bars_auto">अपने-आप छिपें</string>
     <string name="app_bars_visible">हमेशा दिखें</string>
     <string name="app_bars_hidden">छिपे रहें</string>
-    <string name="app_bars_note">फ़ोन लेआउट में, YouTube, Dailymotion, Google Meet, Teams और Zoom जैसी वीडियो और मीटिंग साइटों पर। अपने-आप छिपें: आवाज़ के साथ कुछ चलते या कॉल के दौरान बार हट जाते हैं। हमेशा दिखें: स्क्रॉल करते समय भी बने रहते हैं। छिपे हुए: रुकने पर भी नहीं दिखते। उन्हें वापस लाने के लिए साइट की निचली पट्टी में Mack पर टैप करें, या ऊपर स्क्रॉल करके गोल बटन पर टैप करें।</string>
+    <string name="app_bars_note">फ़ोन लेआउट में, YouTube, Dailymotion, Google Meet, Teams और Zoom जैसी वीडियो और मीटिंग साइटों पर। अपने-आप छिपें: आवाज़ के साथ कुछ चलते या कॉल के दौरान बार हट जाते हैं। हमेशा दिखें: स्क्रॉल करते समय भी बने रहते हैं। छिपे हुए: रुकने पर भी नहीं दिखते। उन्हें वापस लाने के लिए साइट की निचली पट्टी में Mack पर टैप करें, या ऊपर स्क्रॉल करके गोल बटन पर टैप करें। मीटिंग में सिर्फ़ ऊपर की पट्टी हटती है; नीचे की पट्टी बनी रहती है।</string>
     <string name="show_bars">ब्राउज़र के बार दिखाएं</string>
     <string name="hide_bars">बार छिपाएँ</string>
     <string name="mini_player_open">वीडियो खोलें</string>
@@ -236,4 +236,8 @@
     <string name="site_subscriptions">सदस्यताएँ</string>
     <string name="site_you">आप</string>
     <string name="mini_player_show">छोटा वीडियो दिखाएँ</string>
+    <string name="mini_everywhere">दूसरे टैब पर भी छोटी वीडियो विंडो</string>
+    <string name="mini_everywhere_note">चालू: Mack के टैब बदलने पर भी विंडो स्क्रीन पर रहती है। बंद: वह सिर्फ़ उसी पेज पर दिखती है जिस पर खुली थी, जैसे YouTube का होम। आवाज़ चलती रहे या नहीं, यह नीचे की सेटिंग तय करती है।</string>
+    <string name="mini_sound_away">विंडो छिपी होने पर आवाज़ चलाएँ</string>
+    <string name="mini_sound_away_note">तब लागू, जब विंडो दूसरे टैब पर नहीं आती। चालू: वीडियो चलता रहता है और आवाज़ सुनाई देती है, जैसे स्क्रीन लॉक होने पर। बंद: वीडियो रुक जाता है और लौटने पर फिर चलता है।</string>
 </resources>

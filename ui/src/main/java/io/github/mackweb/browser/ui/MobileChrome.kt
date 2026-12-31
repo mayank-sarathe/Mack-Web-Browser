@@ -103,7 +103,7 @@ class MobileChrome(
             if (behavior.reveal() != null) animate(false)
         }
         // Full-screen video puts the address bar back by itself: take it away again.
-        if (mode != null && behavior.hidden && bars().any { it.view.visibility == View.VISIBLE && it.view.alpha == 1f && it.view.translationY == 0f }) animate(true)
+        if (mode != null && behavior.hidden && bars().any { if (stays(it)) it.view.visibility != View.VISIBLE else it.view.visibility == View.VISIBLE && it.view.alpha == 1f && it.view.translationY == 0f }) animate(true)
         // With "Hidden" the tab stays while the bars are out, to put them away again.
         handle(mode != null && (behavior.hidden || mode == AppBars.HIDDEN), behavior.hidden)
     }
@@ -137,13 +137,19 @@ class MobileChrome(
         for (b in bars()) { b.view.animate().cancel(); b.view.visibility = View.VISIBLE; b.view.alpha = 1f; b.view.translationY = 0f }
     }
 
+    /** In a meeting only the bar at the top leaves: the one at the bottom stays at hand. */
+    private fun stays(b: Bar) = !b.onTop && appBars() != null && AppModePolicy.isMeetingSite(model.current?.url.orEmpty())
+
     private fun animate(hide: Boolean) {
         for (b in bars()) {
             val bar = b.view
-            if (bar.visibility == View.GONE && hide) continue
+            val away = hide && !stays(b)
+            if (bar.visibility == View.GONE && away) continue
             bar.animate().cancel()
+            // One that is already there is left alone, not faded in again.
+            if (!away && bar.visibility == View.VISIBLE && bar.alpha == 1f && bar.translationY == 0f) continue
             val off = (if (b.onTop) -1 else 1) * bar.height.toFloat().coerceAtLeast(1f)
-            if (hide) bar.animate().translationY(off).alpha(0f).setDuration(180).withEndAction { if (behavior.hidden) { bar.visibility = View.GONE; bar.translationY = 0f; bar.alpha = 1f } }.start()
+            if (away) bar.animate().translationY(off).alpha(0f).setDuration(180).withEndAction { if (behavior.hidden) { bar.visibility = View.GONE; bar.translationY = 0f; bar.alpha = 1f } }.start()
             else { bar.visibility = View.VISIBLE; bar.translationY = off; bar.alpha = 0f; bar.animate().translationY(0f).alpha(1f).setDuration(180).start() }
         }
     }

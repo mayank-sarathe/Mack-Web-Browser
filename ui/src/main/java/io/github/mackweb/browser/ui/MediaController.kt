@@ -121,6 +121,55 @@ const val PIP_FORWARD = 3
 
 /** Page-side helpers for [MediaController]. Nothing here is exposed to the page: it is plain script run by the browser. */
 object MediaScript {
+    /**
+     * YouTube's website leaves a playing Short's progress bar read only; its app lets a finger drag it. A sideways drag that
+     * starts on or just above the bar seeks the video. A paused Short's bar works by itself and is left to the site.
+     */
+    const val SHORTS_SEEK = """(function(){if(window.__mdxSeek)return;window.__mdxSeek=1;var on=null;
+        function seen(q,ok){return [].filter.call(document.querySelectorAll(q),function(e){var r=e.getBoundingClientRect();return r.width>0&&ok(r,e)})[0]}
+        function end(e){if(on&&on.moved){e.preventDefault();e.stopPropagation();on.bar.style.transform=''}on=null}
+        var how={capture:true,passive:false};
+        addEventListener('touchstart',function(e){on=null;if(e.touches.length!==1||location.pathname.indexOf('/shorts')!==0)return;var t=e.touches[0],
+            bar=seen('yt-progress-bar',function(r){return t.clientY>=r.top-24&&r.top<=innerHeight+4}),v=seen('video',function(r,v){return v.duration>0&&r.top<innerHeight/2&&r.bottom>innerHeight/2});
+            if(bar&&v&&String(bar.className).indexOf('ReadOnly')>=0)on={bar:bar,v:v,r:bar.getBoundingClientRect(),x:t.clientX,y:t.clientY,moved:false}},how);
+        addEventListener('touchmove',function(e){if(!on)return;var t=e.touches[0],dx=Math.abs(t.clientX-on.x),dy=Math.abs(t.clientY-on.y);
+            if(!on.moved&&dy>dx&&dy>8){on=null;return}e.preventDefault();e.stopPropagation();if(!on.moved&&dx<8)return;
+            if(!on.moved)e.target.dispatchEvent(new TouchEvent('touchcancel',{bubbles:true,changedTouches:[t]}));
+            on.moved=true;on.bar.style.transform='scaleY(2.5)';on.v.currentTime=Math.min(1,Math.max(0,(t.clientX-on.r.left)/on.r.width))*on.v.duration},how);
+        addEventListener('touchend',end,how);addEventListener('touchcancel',function(e){if(e.isTrusted)end(e)},how)})()"""
+
+    /**
+     * Full screen, pinched: [fill] grows the video until no bars are left, as the video apps do, or puts it back. The site's
+     * controls keep their size. Answers "frame" for another site's player, whose video cannot be reached.
+     */
+    fun zoom(fill: Boolean) = """(function(){var e=document.fullscreenElement||document.webkitFullscreenElement;if(!e)return null;
+        if(e.tagName==='IFRAME')return 'frame';var v=e.tagName==='VIDEO'?e:e.querySelector('video');if(!v||!v.videoWidth)return null;
+        function fit(){if(!window.__mdxZoom)return;var a=v.videoWidth/v.videoHeight,w=Math.min(v.offsetWidth,v.offsetHeight*a);
+            v.style.transform='scale('+Math.max(innerWidth/w,innerHeight*a/w)+')'}
+        function off(){window.__mdxZoom=0;v.style.transform='';removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',left)}
+        function left(){if(!document.fullscreenElement)off()}
+        v.style.transition='transform .2s ease-out';
+        if($fill){window.__mdxZoom=1;addEventListener('resize',fit);document.addEventListener('fullscreenchange',left);fit()}else off();return 1})()"""
+
+    /**
+     * A pull upward on YouTube's half-height player takes it full screen, as in its app. Done by the page itself: only a touch
+     * of its own may ask for full screen. A sideways or downward drag is left alone.
+     */
+    const val SWIPE_UP_FULL = """(function(){if(window.__mdxUp)return;window.__mdxUp=1;var on=null,how={capture:true,passive:false};
+        addEventListener('touchstart',function(e){on=null;if(e.touches.length!==1||location.pathname!=='/watch'||document.fullscreenElement)return;
+            var p=document.querySelector('#movie_player');if(!p)return;var t=e.touches[0],r=p.getBoundingClientRect();
+            if(r.height&&t.clientY>=r.top&&t.clientY<=r.bottom)on={p:p,x:t.clientX,y:t.clientY,up:false,far:0}},how);
+        addEventListener('touchmove',function(e){if(!on)return;if(e.touches.length!==1){on=null;return}
+            var t=e.touches[0],dx=Math.abs(t.clientX-on.x),dy=on.y-t.clientY;
+            if(!on.up){if(dy>8&&dy>dx*2)on.up=true;else{if(dx>8||dy<-8)on=null;return}}
+            e.preventDefault();on.far=dy},how);
+        addEventListener('touchend',function(e){if(on&&on.up&&on.far>60){e.preventDefault();on.p.requestFullscreen()}on=null},how);
+        addEventListener('touchcancel',function(){on=null},how)})()"""
+
+    /** [width, height] of the video that went full screen, "frame" for another site's player (the probe's shape then), else null. */
+    const val FULLSCREEN_SHAPE = """(function(){var e=document.fullscreenElement||document.webkitFullscreenElement;if(!e)return null;
+        if(e.tagName==='IFRAME')return 'frame';var v=e.tagName==='VIDEO'?e:e.querySelector('video');return v&&v.videoWidth?[v.videoWidth,v.videoHeight]:null})()"""
+
     /** [playing 0/1, videoWidth, videoHeight, muted 0/1] of the first playing video, or the first video; null without any. */
     const val PROBE = """(function(){var v=[].slice.call(document.querySelectorAll('video'));if(!v.length)return null;
         var p=v.filter(function(x){return !x.paused&&!x.ended&&x.readyState>2});var t=(p[0]||v[0]);return [p.length?1:0,t.videoWidth|0,t.videoHeight|0,(t.muted||t.volume===0)?1:0]})()"""

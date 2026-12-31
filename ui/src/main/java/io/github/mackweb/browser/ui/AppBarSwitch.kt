@@ -1,15 +1,20 @@
 package io.github.mackweb.browser.ui
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Shader
 import android.graphics.SweepGradient
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
@@ -42,6 +47,9 @@ class AppBarSwitch(
     private val current: () -> EngineTab?,
     private val onLeft: () -> Boolean,
     private val toggle: () -> Unit,
+    /** The site's own bar as last read ([SiteBarPolicy.LOOK_SCRIPT]) without its picture, and where to keep it. */
+    private val savedLook: () -> String,
+    private val saveLook: (String) -> Unit,
 ) {
     private fun dp(v: Int) = context.dpPx(v)
     private val density = context.resources.displayMetrics.density
@@ -54,6 +62,11 @@ class AppBarSwitch(
     private var pulled = 0f
     private var builtLeft: Boolean? = null
     private var lastUrl = ""
+    private var look: SiteLook? = null
+    private var lookLoaded = false
+    private var read = ""
+    /** The picture on You: kept in memory only, never written down. */
+    private var picture: Bitmap? = null
 
     /** The floating button for pages with no bottom bar. */
     val button: View = ImageView(context).apply {
@@ -84,6 +97,7 @@ class AppBarSwitch(
     /** Called on the ticker and when the page changes. [shorts]: this page is one the browser draws the bar for. */
     fun update(shorts: Boolean) {
         val left = onLeft()
+        if (!lookLoaded) { lookLoaded = true; look = SiteLook.of(savedLook()) }
         if (shorts && builtLeft != left) build(left)
         bar.isVisible = shorts
         val tab = current()
@@ -96,6 +110,7 @@ class AppBarSwitch(
             if (current() !== tab) return@evaluate
             inPage = r == "1"
             if (inPage) hideButton() else if (moved) flash() // shown once on arrival, so that it is known to be there
+            if (inPage && !tab.isPrivate && SiteBarPolicy.isYouTube(url)) tab.evaluate(SiteBarPolicy.LOOK_SCRIPT) { answer -> answer?.let(::learn) }
         }
     }
 
@@ -130,27 +145,60 @@ class AppBarSwitch(
         button.rotation = if (barsHidden) 180f else 0f // the chevron points where the bars will go
     }
 
+    private fun learn(answer: String) {
+        if (answer == read) return
+        val now = SiteLook.of(answer) ?: return
+        read = answer
+        look = now
+        picture = now.picture?.let(::round)
+        saveLook(SiteLook.withoutPicture(answer))
+        builtLeft = null // drawn again the next time it shows
+    }
+
+    private fun round(source: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        Canvas(out).drawCircle(source.width / 2f, source.height / 2f, minOf(source.width, source.height) / 2f, paint)
+        return out
+    }
+
+    /** Laid out to the measures of the site's own bar: 24 dp icons 10 dp down, 11 dp words right under them. */
     private fun build(left: Boolean) {
         builtLeft = left
         bar.removeAllViews()
-        fun cell(label: String, icon: android.graphics.drawable.Drawable?, on: Boolean, press: () -> Unit) = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = true; isFocusable = true
+        fun cell(label: String, icon: Drawable, size: Int, text: Float, press: () -> Unit) = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; isClickable = true; isFocusable = true
             contentDescription = label
-            addView(ImageView(context).apply { setImageDrawable(icon) }, LinearLayout.LayoutParams(dp(24), dp(24)))
-            addView(TextView(context).apply { text = label; textSize = 10f; setTextColor(if (on) Color.WHITE else 0xFFAAAAAA.toInt()); gravity = Gravity.CENTER; maxLines = 1 })
+            setPadding(0, dp(10), 0, 0)
+            val space = dp(24 - size) / 2
+            addView(ImageView(context).apply { setImageDrawable(icon); scaleType = ImageView.ScaleType.FIT_XY },
+                LinearLayout.LayoutParams(dp(size), dp(size)).apply { topMargin = space; bottomMargin = space })
+            addView(TextView(context).apply {
+                this.text = label; setTextSize(TypedValue.COMPLEX_UNIT_DIP, text); setTextColor(Color.WHITE); includeFontPadding = false
+                gravity = Gravity.CENTER; maxLines = 1
+            })
             setOnClickListener { press() }
         }
         val cells = SiteBarPolicy.Item.entries.map { item ->
             val on = item == SiteBarPolicy.Item.SHORTS
-            val (label, icon) = when (item) {
+            // The site's own words and shapes; our own stand in only until its bar has been seen once.
+            val (name, stand) = when (item) {
                 SiteBarPolicy.Item.HOME -> R.string.site_home to "home"
                 SiteBarPolicy.Item.SHORTS -> R.string.site_shorts to "play"
                 SiteBarPolicy.Item.SUBSCRIPTIONS -> R.string.site_subscriptions to "star"
                 SiteBarPolicy.Item.YOU -> R.string.site_you to "user"
             }
-            cell(context.getString(label), Icons.get(icon, if (on) Color.WHITE else 0xFFAAAAAA.toInt()), on) { current()?.let { it.loadUrl(SiteBarPolicy.address(it.url, item)) } }
+            val seen = look?.items?.get(item.ordinal)
+            val shapes = seen?.let { if (on) it.filled else it.outline }.orEmpty()
+            val face = picture.takeIf { item == SiteBarPolicy.Item.YOU }
+            val icon = when {
+                face != null -> BitmapDrawable(context.resources, face)
+                shapes.isNotEmpty() -> SiteIcon(shapes)
+                else -> Icons.get(stand, Color.WHITE)
+            }
+            cell(seen?.label?.takeIf { it.isNotBlank() } ?: context.getString(name), icon, 24, 11f) { current()?.let { it.loadUrl(SiteBarPolicy.address(it.url, item)) } }
         }.toMutableList()
-        cells.add(if (left) 0 else cells.size, cell("Mack", RingDrawable(4 * density), false) { toggle() })
+        cells.add(if (left) 0 else cells.size, cell("Mack", RingDrawable(5 * density), 22, 10f) { toggle() })
         cells.forEach { bar.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)) }
     }
 

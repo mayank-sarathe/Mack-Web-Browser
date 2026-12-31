@@ -221,7 +221,7 @@
     <string name="app_bars_auto">Auto-hide</string>
     <string name="app_bars_visible">Always shown</string>
     <string name="app_bars_hidden">Hidden</string>
-    <string name="app_bars_note">Phone layout, on video and meeting sites such as YouTube, Dailymotion, Google Meet, Teams and Zoom. Auto-hide: the bars leave while something plays with sound or a call runs. Always shown: they stay, also while you scroll. Hidden: they stay away, also when paused. To bring them back, tap Mack in the site\'s bottom bar, or scroll up and tap the round button.</string>
+    <string name="app_bars_note">Phone layout, on video and meeting sites such as YouTube, Dailymotion, Google Meet, Teams and Zoom. Auto-hide: the bars leave while something plays with sound or a call runs. Always shown: they stay, also while you scroll. Hidden: they stay away, also when paused. To bring them back, tap Mack in the site\'s bottom bar, or scroll up and tap the round button. In a meeting only the top bar leaves; the bottom bar stays.</string>
     <string name="show_bars">Show the browser bars</string>
     <string name="hide_bars">Hide bars</string>
     <string name="mini_player_open">Open the video</string>
@@ -236,4 +236,8 @@
     <string name="site_subscriptions">Subscriptions</string>
     <string name="site_you">You</string>
     <string name="mini_player_show">Show the small video</string>
+    <string name="mini_everywhere">Small video window on other tabs</string>
+    <string name="mini_everywhere_note">On: the window stays on screen while you move between Mack\'s tabs. Off: it shows only on the page it was opened over, such as YouTube\'s home. The setting below decides whether its sound goes on.</string>
+    <string name="mini_sound_away">Play sound while the window is hidden</string>
+    <string name="mini_sound_away_note">Used when the window stays off other tabs. On: the video keeps playing and you hear it, as with the screen locked. Off: the video pauses, and plays again when you come back.</string>
 </resources>

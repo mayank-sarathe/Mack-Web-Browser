@@ -28,4 +28,19 @@ class SiteBarTest {
         assertTrue(SiteBarPolicy.showsButtonOnTap("https://meet.google.com/abc-defg-hij"))
         assertFalse(SiteBarPolicy.showsButtonOnTap("https://m.youtube.com/watch?v=a"))
     }
+
+    @Test fun theSitesOwnBarIsReadFromYouTubeAloneAndOnlyShapesAreTaken() {
+        assertTrue(SiteBarPolicy.isYouTube("https://m.youtube.com/"))
+        assertFalse(SiteBarPolicy.isYouTube("https://m.youtube.com.example.org/"))
+        assertFalse(SiteBarPolicy.isYouTube("https://www.dailymotion.com/"))
+        assertTrue(SiteBarPolicy.isPath("m11.485 2.143-8 4.8a1 1 0 001.03 1.714Z"))
+        for (bad in listOf("", "M", "url(#a)", "M0 0<script>", "M" + "0".repeat(5000))) assertFalse(bad.take(20), SiteBarPolicy.isPath(bad))
+        assertTrue(SiteBarPolicy.LOOK_SCRIPT.contains("ytm-pivot-bar-item-renderer"))
+    }
+
+    @Test fun arcFlagsThatRunIntoTheNextNumberAreSetApart() {
+        assertEquals("m 2 1.2 a 1 1 0 0 0 1.03 1.714 L 3 9.5 Z", SiteBarPolicy.spaced("m2 1.2a1 1 0 001.03 1.714L3 9.5Z"))
+        assertEquals("a 5 5 0 0 0 -.255 8.46 5 5 0 0 1 5 .5", SiteBarPolicy.spaced("a5 5 0 00-.255 8.46 5 5 0 015 .5"))
+        assertEquals("M .7 .5 l 1.5 -2", SiteBarPolicy.spaced("M.7.5l1.5-2"))
+    }
 }

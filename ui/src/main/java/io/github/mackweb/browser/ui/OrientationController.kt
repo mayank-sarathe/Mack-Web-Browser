@@ -50,6 +50,25 @@ class OrientationController(
         signals.applyLayout()
     }
 
+    /** A full-screen video turned the screen: it is turned back when the video leaves. */
+    private var turned = false
+
+    /**
+     * A video has taken the whole screen. A wide one turns it to landscape, as the video apps do, also with Auto-rotate off;
+     * a tall one stays as it is.
+     */
+    fun videoShown(width: Int, height: Int) {
+        if (width <= height) return
+        turned = true
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
+    fun videoHidden() {
+        if (!turned) return
+        turned = false
+        activity?.requestedOrientation = requested(lock)
+    }
+
     /** Long press on the switch: hand orientation back to the system. */
     fun restoreAutomatic() { clearLock(announce = true) }
 

@@ -201,11 +201,13 @@ class MiniPlayer(
     }
 
     /** Already laid out in its corner, the window is drawn from where the finger left it and springs home, a little past and back. */
-    private fun slide(x: Float, y: Float, xSpeed: Float, ySpeed: Float) {
+    private fun slide(x: Float, y: Float, xSpeed: Float, ySpeed: Float, grown: Float = 1f) {
         val views = listOfNotNull(overlay, tab?.view)
         fun draw(t: Float) {
             val rest = t >= MiniPlayerPolicy.SPRING_SECONDS
             for (v in views) {
+                v.pivotX = 0f; v.pivotY = 0f
+                (if (rest) 1f else 1f + MiniPlayerPolicy.spring(t, grown - 1f, 0f)).let { v.scaleX = it; v.scaleY = it }
                 v.translationX = if (rest) 0f else MiniPlayerPolicy.spring(t, x, xSpeed)
                 v.translationY = if (rest) 0f else MiniPlayerPolicy.spring(t, y, ySpeed)
             }
@@ -229,7 +231,7 @@ class MiniPlayer(
     private fun settle() {
         glide?.cancel(); glide = null
         dragged = null
-        for (v in listOfNotNull(overlay, tab?.view)) { v.translationX = 0f; v.translationY = 0f }
+        for (v in listOfNotNull(overlay, tab?.view)) { v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f }
     }
 
     private fun tuck(edge: Int) {
@@ -244,7 +246,7 @@ class MiniPlayer(
     fun place(width: Int, height: Int): MiniPlace {
         val (x, y) = MiniPlayerPolicy.spot(pages.width, pages.height, width, height, atX, atY, dp(MARGIN), dp(BELOW))
         // A Short has the whole screen, and the small video is paused meanwhile: both wait out of sight.
-        if (model.current?.url?.contains("/shorts") == true) return android.graphics.Rect(x, pages.height, x + width, pages.height + height).let { MiniPlace(it, it) }
+        if (model.current?.url?.contains("/shorts") == true || away()) return android.graphics.Rect(x, pages.height, x + width, pages.height + height).let { MiniPlace(it, it) }
         if (!tucked) return android.graphics.Rect(x, y, x + width, y + height).let { MiniPlace(it, it) }
         val w = dp(32); val h = dp(72)
         val left = if (side < 0) 0 else pages.width - w
@@ -268,13 +270,22 @@ class MiniPlayer(
         setOnClickListener { onClick() }
     }
 
+    /** Asked of the settings: may the window come along to other tabs? */
+    var everywhere: () -> Boolean = { true }
+    /** Asked of the settings: does the sound go on while the window is kept off another tab? */
+    var soundAway: () -> Boolean = { true }
+    /** The video was paused because its window left the screen with a tab switch. */
+    private var held = false
+    private fun away() = !everywhere() && model.current !== browse
+
     fun canMinimise(): Boolean {
         val t = model.current ?: return false
         // Never a private tab: its lock must be able to take it off the screen at any time.
         return phone() && !covered() && model.split == null && t !== tab && !t.isPrivate && !t.isSleeping && !t.isErrorPage && MiniPlayerPolicy.canMinimise(t.url)
     }
 
-    fun minimise(): Boolean {
+    /** [fromTop] is where the video's top was, in the page area, and [speed] how fast the finger pulled it down. */
+    fun minimise(fromTop: Float = 0f, speed: Float = 0f): Boolean {
         if (!canMinimise()) return false
         val watch = model.current ?: return false
         release() // one video at a time; the other one keeps its tab
@@ -292,6 +303,10 @@ class MiniPlayer(
         browse = home
         watch.onResume()
         signals.layoutPanes()
+        // Drawn from the big video it was, the window springs down into its corner.
+        val (w, h) = MiniPlayerPolicy.size(pages.width, pages.height, shape.first, shape.second, context.resources.displayMetrics.density)
+        val (toLeft, toTop) = MiniPlayerPolicy.spot(pages.width, pages.height, w, h, atX, atY, dp(MARGIN), dp(BELOW))
+        if (w > 0) slide(-toLeft.toFloat(), fromTop - toTop, 0f, speed, pages.width.toFloat() / w)
         signals.refreshStrip()
         signals.ui.removeCallbacks(follow); signals.ui.post(follow)
         return true
@@ -330,6 +345,10 @@ class MiniPlayer(
         val lastFront = shownUrl
         shownUrl = front.url
         if (front !== watch && front.url != lastFront) signals.layoutPanes()
+        if (front !== watch) {
+            if (away()) { if (!soundAway() && !held && watch.isAudible) { held = true; watch.runScript(MediaScript.PAUSE); watch.frameCommand(io.github.mackweb.browser.engine.FrameAudio.TOGGLE) } }
+            else if (held) { held = false; watch.runScript(MediaScript.RESUME); watch.frameCommand(io.github.mackweb.browser.engine.FrameAudio.TOGGLE); signals.layoutPanes() }
+        }
         if (front === watch) { clear(); media.unshrink(watch); signals.layoutPanes() }
         // Shorts plays at once with its own sound: the small video waits, as it does in the app.
         else if (front.url != lastFront && front.url.contains("/shorts")) watch.runScript(MediaScript.PAUSE)
@@ -350,7 +369,11 @@ class MiniPlayer(
     }
 
     /** The small video's tab is being closed. */
-    fun forget(closing: EngineTab) { if (closing === tab) clear() else if (closing === browse) browse = null }
+    fun forget(closing: EngineTab) {
+        if (closing === tab) clear()
+        // With the window kept to its own page, closing that page ends it: there is nowhere left to show it.
+        else if (closing === browse) { browse = null; if (!everywhere()) signals.ui.post { release() } }
+    }
 
     /** Split view and the wide layout have no miniplayer. Also keeps the page behind ready while a video is watched. */
     fun validate() {
@@ -388,7 +411,7 @@ class MiniPlayer(
         watch.frameCommand(io.github.mackweb.browser.engine.FrameAudio.TOGGLE)
     }
 
-    private fun clear() { settle(); tab = null; browse = null; overlay.isVisible = false }
+    private fun clear() { settle(); held = false; tab = null; browse = null; overlay.isVisible = false }
 
     private fun reshape(to: Pair<Int, Int>?) {
         if (to == null || to.first <= 0 || to.second <= 0 || to == shape) return
@@ -397,10 +420,15 @@ class MiniPlayer(
     }
 
     /** Watches touches on the screen; never takes them. A pull down that starts on the video minimises it. */
+    /** A drag that ended before the page had said where its video is: it is judged when the answer comes. */
+    private var waiting: ((FloatArray) -> Unit)? = null
+    private var touches = 0
+
     fun onTouch(ev: MotionEvent) {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                video = null
+                video = null; waiting = null
+                val touch = ++touches
                 val at = IntArray(2); pages.getLocationOnScreen(at)
                 watching = canMinimise() && ev.rawX >= at[0] && ev.rawX <= at[0] + pages.width && ev.rawY >= at[1] && ev.rawY <= at[1] + pages.height
                 if (!watching) return
@@ -412,13 +440,24 @@ class MiniPlayer(
                     if (n[2] <= 0f) return@evaluate
                     val scale = view.width / n[2]
                     val v = IntArray(2); view.getLocationOnScreen(v)
-                    video = floatArrayOf(v[1] + n[0] * scale, v[1] + n[1] * scale)
+                    if (touch != touches) return@evaluate
+                    val found = floatArrayOf(v[1] + n[0] * scale, v[1] + n[1] * scale)
+                    video = found
+                    waiting?.invoke(found); waiting = null
                 }
             }
             MotionEvent.ACTION_UP -> {
-                val box = video
-                if (watching && box != null && downY >= box[0] && downY <= box[1] &&
-                    MiniPlayerPolicy.isMinimiseDrag(ev.rawX - downX, ev.rawY - downY, MiniPlayerPolicy.DRAG_DP * context.resources.displayMetrics.density)) minimise()
+                if (watching && MiniPlayerPolicy.isMinimiseDrag(ev.rawX - downX, ev.rawY - downY, MiniPlayerPolicy.DRAG_DP * context.resources.displayMetrics.density)) {
+                    val top = downY
+                    val speed = ((ev.rawY - downY) * 1000 / (ev.eventTime - ev.downTime).coerceAtLeast(1)).coerceAtMost(dp(THROW).toFloat())
+                    val judge = { box: FloatArray ->
+                        if (top >= box[0] && top <= box[1]) {
+                            val at = IntArray(2); pages.getLocationOnScreen(at)
+                            minimise(box[0] - at[1], speed)
+                        }
+                    }
+                    video?.let { judge(it) } ?: run { waiting = judge }
+                }
                 watching = false
             }
             MotionEvent.ACTION_CANCEL -> watching = false
@@ -434,7 +473,8 @@ class MiniPlayer(
         /** The fastest throw (dp a second) that counts, so that a hard flick still bounces only so far. */
         const val THROW = 1200
         /** [top, bottom, window width] of the video, or of the frame a player is embedded in. */
-        const val VIDEO_BOX = """(function(){var e=document.querySelector('video');if(!e||!e.getBoundingClientRect().height){
+        // YouTube slides a finished video off the top of the page: its player box stays where the picture is.
+        const val VIDEO_BOX = """(function(){var e=document.querySelector('#movie_player')||document.querySelector('video');if(!e||!e.getBoundingClientRect().height){
             e=[].slice.call(document.querySelectorAll('iframe')).filter(function(f){var r=f.getBoundingClientRect();return r.width>=200&&r.height>=110})[0]}
             if(!e)return null;var r=e.getBoundingClientRect();return [r.top,r.bottom,window.innerWidth]})()"""
     }

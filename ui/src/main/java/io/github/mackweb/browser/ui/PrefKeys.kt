@@ -68,6 +68,9 @@ internal object PrefKeys {
     const val ADDRESS_BAR = "address_bar_position"
     const val DOCK_CLEARANCE = "dock_clearance"
     const val FULLSCREEN = "system_bars_hidden"
+    const val APP_BARS = "app_mode_bars"
+    const val APP_BARS_EXPLAINED = "app_mode_bars_explained"
+    const val APP_BUTTON_LEFT = "app_mode_button_left"
     /** The optional Material You Start Page. Off (Classic) unless the user turns it on. */
     const val MATERIAL_YOU_START = "material_you_start"
     /** Start Page privacy + Turbo Downloads hero (both Start Pages). On by default. */

@@ -217,4 +217,23 @@
     <string name="history_cleared">इतिहास साफ़ हो गया</string>
     <string name="appearance_reset">रूप रीसेट हो गया</string>
     <string name="permissions_reset">साइट अनुमतियां रीसेट हो गईं</string>
+    <string name="app_bars">वीडियो और मीटिंग साइटों पर बार</string>
+    <string name="app_bars_auto">अपने-आप छिपें</string>
+    <string name="app_bars_visible">हमेशा दिखें</string>
+    <string name="app_bars_hidden">छिपे रहें</string>
+    <string name="app_bars_note">फ़ोन लेआउट में, YouTube, Dailymotion, Google Meet, Teams और Zoom जैसी वीडियो और मीटिंग साइटों पर। अपने-आप छिपें: आवाज़ के साथ कुछ चलते या कॉल के दौरान बार हट जाते हैं। हमेशा दिखें: स्क्रॉल करते समय भी बने रहते हैं। छिपे हुए: रुकने पर भी नहीं दिखते। उन्हें वापस लाने के लिए साइट की निचली पट्टी में Mack पर टैप करें, या ऊपर स्क्रॉल करके गोल बटन पर टैप करें।</string>
+    <string name="show_bars">ब्राउज़र के बार दिखाएं</string>
+    <string name="hide_bars">बार छिपाएँ</string>
+    <string name="mini_player_open">वीडियो खोलें</string>
+    <string name="mini_player_close">वीडियो बंद करें</string>
+    <string name="mini_player_toggle">चलाएं या रोकें</string>
+    <string name="app_bars_hint">बार छिपे हैं। नीचे Mack पर टैप करें, या बटन के लिए ऊपर स्क्रॉल करें।</string>
+    <string name="app_button_side">Mack बटन किस ओर</string>
+    <string name="app_button_left">बाएँ</string>
+    <string name="app_button_right">दाएँ</string>
+    <string name="site_home">होम</string>
+    <string name="site_shorts">Shorts</string>
+    <string name="site_subscriptions">सदस्यताएँ</string>
+    <string name="site_you">आप</string>
+    <string name="mini_player_show">छोटा वीडियो दिखाएँ</string>
 </resources>

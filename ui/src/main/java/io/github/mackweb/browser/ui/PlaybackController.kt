@@ -74,9 +74,12 @@ class PlaybackController(private val context: Context, private val ui: Handler, 
     fun onStop() { if (awaySince == null) awaySince = now() }
 
     /** Back in Mack: [front] needs no keeping. A tab that is no longer in front (a link opened another) is paused like any other. */
+    /** A page that is on screen without being in front (the miniplayer's): coming back must not pause it. */
+    var onScreen: () -> EngineTab? = { null }
+
     fun onReturn(front: EngineTab?) {
         awaySince = null
-        release(pausePage = held !== front)
+        release(pausePage = held !== front && held !== onScreen())
         refresh()
     }
 

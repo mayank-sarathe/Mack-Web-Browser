@@ -217,4 +217,23 @@
     <string name="history_cleared">History cleared</string>
     <string name="appearance_reset">Appearance reset</string>
     <string name="permissions_reset">Site permissions reset</string>
+    <string name="app_bars">Bars on video and meeting sites</string>
+    <string name="app_bars_auto">Auto-hide</string>
+    <string name="app_bars_visible">Always shown</string>
+    <string name="app_bars_hidden">Hidden</string>
+    <string name="app_bars_note">Phone layout, on video and meeting sites such as YouTube, Dailymotion, Google Meet, Teams and Zoom. Auto-hide: the bars leave while something plays with sound or a call runs. Always shown: they stay, also while you scroll. Hidden: they stay away, also when paused. To bring them back, tap Mack in the site\'s bottom bar, or scroll up and tap the round button.</string>
+    <string name="show_bars">Show the browser bars</string>
+    <string name="hide_bars">Hide bars</string>
+    <string name="mini_player_open">Open the video</string>
+    <string name="mini_player_close">Close the video</string>
+    <string name="mini_player_toggle">Play or pause</string>
+    <string name="app_bars_hint">Bars hidden. Tap Mack at the bottom, or scroll up for the button.</string>
+    <string name="app_button_side">Side of the Mack button</string>
+    <string name="app_button_left">Left</string>
+    <string name="app_button_right">Right</string>
+    <string name="site_home">Home</string>
+    <string name="site_shorts">Shorts</string>
+    <string name="site_subscriptions">Subscriptions</string>
+    <string name="site_you">You</string>
+    <string name="mini_player_show">Show the small video</string>
 </resources>

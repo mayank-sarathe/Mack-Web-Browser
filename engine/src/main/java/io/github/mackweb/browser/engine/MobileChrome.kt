@@ -45,6 +45,9 @@ class ScrollChromeBehavior(private val hideAfterPx: Float = 48f, private val sho
         }
     }
 
+    /** Takes the bar away without a scroll (app mode). True when it was shown. */
+    fun hide(): Boolean { run = 0f; return if (hidden) false else { hidden = true; true } }
+
     /** Shows the bar at once (page top, pinned page, new tab). Null when it was already shown. */
     fun reveal(): Boolean? { run = 0f; return if (hidden) { hidden = false; false } else null }
 }

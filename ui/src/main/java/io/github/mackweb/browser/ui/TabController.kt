@@ -55,6 +55,8 @@ class TabController(
     var states: TabStates = NoTabStates
     /** Which tabs stay awake. Set by the composition root. */
     var residency: TabResidency = NoResidency
+    /** The page in the miniplayer: it is on screen, so choosing another tab does not pause it. */
+    var keepsPlaying: () -> EngineTab? = { null }
     /** Private tabs are locked ([PrivateTabLock]): asks for the passcode and runs the given block after it, and answers true. False when nothing is locked. */
     var privateGate: ((() -> Unit) -> Boolean)? = null
     /** True while "Lock private tabs" is on (never in Guest). */
@@ -180,6 +182,47 @@ class TabController(
         if (select) select(tab) else { signals.refreshStrip(); residency.enforceSoon() }
         signals.sessionChanged()   // also saves which tab is in front
         return tab
+    }
+
+    /**
+     * A page loaded ahead of need, under the one in front and not yet a tab: the miniplayer's home, so that minimising shows
+     * a page that is already there. [adoptPrepared] makes it a tab, [dropPrepared] throws it away.
+     */
+    fun prepare(url: String): EngineTab {
+        val tab = engine.createTab(TabRequest(profile = if (profiles.isGuest) privateProfile() else profiles.engineProfile(), desktopMode = defaults.desktopMode, zoomPercent = defaults.zoom, forceZoom = defaults.forceZoom), listener)
+        tab.view.translationZ = -2f
+        tab.view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        pages.addView(tab.view, 0)
+        hooks.created(tab)
+        tab.loadUrl(url)
+        return tab
+    }
+
+    /** A prepared page becomes a tab and comes to the front. False at the tab limit. */
+    fun adoptPrepared(tab: EngineTab, like: EngineTab): Boolean {
+        if (!io.github.mackweb.browser.engine.TabLimit.allows(tab.url, model.size)) return false
+        model.add(tab)
+        sameHome(tab, like)
+        residency.used(tab)
+        select(tab)
+        signals.sessionChanged()
+        return true
+    }
+
+    /** The reverse of [adoptPrepared]: the page leaves the tabs and stays loaded, with its scroll position. */
+    fun unadopt(tab: EngineTab) {
+        thumbs.dropThumb(tab, model.tabs - tab)
+        model.remove(tab)
+        if (model.current === tab) model.current = null
+        residency.forget(tab)
+        tab.view.translationZ = -2f
+        tab.view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+
+    fun dropPrepared(tab: EngineTab) {
+        pages.removeView(tab.view)
+        tab.destroy()
+        pageGone(tab)
     }
 
     /** Adds a tab that was built elsewhere ([PdfViewerHost]). False at the tab limit; [replacing] a tab that is dropped right after. */
@@ -527,7 +570,7 @@ class TabController(
         val old = model.current
         if (model.split === tab) { model.split = old; model.currentOnRight = !model.currentOnRight }
         old?.takeIf { it !== tab }?.let(residency::used) // what was just looked at sleeps after what was not
-        old?.takeIf { it !== tab && it !== model.split }?.let { it.onPause(); it.clearFind() }
+        old?.takeIf { it !== tab && it !== model.split && it !== keepsPlaying() }?.let { it.onPause(); it.clearFind() }
         model.current = tab
         recent.remove(tab.id); recent.add(0, tab.id)
         val g = model.workspaces[tab.id]

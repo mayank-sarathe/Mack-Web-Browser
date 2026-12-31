@@ -72,7 +72,14 @@ class LaunchWiringTest {
     }
 
     @Test fun forceZoomReachesEveryTab() {
-        assertEquals(3, Regex("forceZoom = defaults.forceZoom").findAll(ui("TabController.kt")).count())
-        assertEquals(3, Regex("TabRequest\\(").findAll(ui("TabController.kt")).count())
+        assertEquals(4, Regex("forceZoom = defaults.forceZoom").findAll(ui("TabController.kt")).count())
+        assertEquals(4, Regex("TabRequest\\(").findAll(ui("TabController.kt")).count())
+    }
+
+    @Test fun aVideoThatGrowsBackIsMadeToAgreeWithItsButton() {
+        val restore = MediaScript.RESTORE
+        assertTrue(restore.contains("if(e.isTrusted)tapped=1") && restore.contains("if(tapped)HTMLMediaElement.prototype.pause.call(v)"))
+        assertTrue(restore.contains("delete v.pause;agree()") && restore.contains("if(!v.paused&&says){HTMLMediaElement.prototype.pause.call(v);var r=v.play()"))
+        assertTrue(MediaScript.TOGGLE.contains("p.pauseVideo()") && MediaScript.TOGGLE.contains("p.playVideo()"))
     }
 }

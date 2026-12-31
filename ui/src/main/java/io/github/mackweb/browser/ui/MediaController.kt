@@ -13,6 +13,8 @@ class MediaController(private val model: TabsModel, private val host: BrowserHos
     val state = PipChrome()
     private var width = 16; private var height = 9
     private var muted = false
+    /** The front page's video, width to height, as last seen. */
+    val shape get() = width to height
     private var shownPlaying = false
     private var shownShape = 16 to 9
     var onChromeVisible: (Boolean) -> Unit = {}
@@ -58,6 +60,9 @@ class MediaController(private val model: TabsModel, private val host: BrowserHos
 
     fun floatOverSharedApp() { float() }
 
+    /** The video just brought back from the miniplayer, which no probe has seen yet. */
+    fun floatFor(): Boolean { if (sharingScreen()) return false; state.videoPlaying = true; return float() }
+
     private fun float(): Boolean { shownPlaying = state.videoPlaying; shownShape = width to height; return host.enterPictureInPicture(width, height, shownPlaying) }
 
     /** A button on the floating window: one of [PIP_BACK], [PIP_PLAY_PAUSE], [PIP_FORWARD]. */
@@ -76,6 +81,19 @@ class MediaController(private val model: TabsModel, private val host: BrowserHos
 
     private fun fit(tab: io.github.mackweb.browser.engine.EngineTab) {
         if (tab.isFrameVideoPlaying) { tab.runScript(MediaScript.STRETCH_FRAME); tab.frameCommand(FrameAudio.FLOAT) } else tab.runScript(MediaScript.STRETCH)
+    }
+
+    /** The miniplayer: [tab]'s video alone, playing or paused, fills its small view. */
+    fun shrink(tab: io.github.mackweb.browser.engine.EngineTab) {
+        tab.runScript(if (tab.isFrameVideoPlaying) MediaScript.STRETCH_FRAME else MediaScript.STRETCH_ANY)
+        // An embedded player that is paused or muted is not reported as playing: it is asked to fill its frame all the same.
+        tab.frameCommand(FrameAudio.FLOAT)
+    }
+
+    fun unshrink(tab: io.github.mackweb.browser.engine.EngineTab) {
+        tab.runScript(MediaScript.RESTORE)
+        tab.frameCommand(FrameAudio.UNFLOAT)
+        for (wait in longArrayOf(700, 1600)) later.postDelayed({ tab.frameCommand(FrameAudio.UNFLOAT) }, wait)
     }
 
     private val later = android.os.Handler(android.os.Looper.getMainLooper())
@@ -122,6 +140,8 @@ object MediaScript {
         .sort(function(a,b){var p=a.getBoundingClientRect(),q=b.getBoundingClientRect();return q.width*q.height-p.width*p.height})[0]"""
 
     val STRETCH get() = stretch(PLAYING_VIDEO)
+    /** As [STRETCH], but a paused video too: minimising must not depend on it playing. */
+    val STRETCH_ANY get() = stretch("(" + PLAYING_VIDEO + "||document.querySelector('video')||" + PLAYER_FRAME + ")")
     val STRETCH_FRAME get() = stretch(PLAYER_FRAME)
 
     private fun stretch(pick: String) = """(function(){var v=""" + pick + """;var o=window.__mdxPip;if(o&&!o.v.isConnected){o.up.forEach(function(e){e.removeAttribute('data-mdxpip-up')});
@@ -135,8 +155,30 @@ object MediaScript {
         v.pause=function(){};
         document.adoptedStyleSheets=Array.from(document.adoptedStyleSheets).concat(s)})()"""
 
+    /**
+     * YouTube's button can show Play over a running video when a pause it asked for never happened. Seen twice in a row, the
+     * video is really paused and started again, which the player hears. Not while the video is small or still growing back.
+     */
+    const val HONEST = """(function(){var p=document.getElementById('movie_player'),v=p&&p.querySelector('video');if(!v||window.__mdxPip||window.__mdxGrow)return;
+        var off=!v.paused&&!v.ended&&v.readyState>2&&(p.classList.contains('paused-mode')||!!p.getPlayerState&&p.getPlayerState()===2);
+        if(off&&window.__mdxOff){delete v.pause;HTMLMediaElement.prototype.pause.call(v);var r=v.play();if(r&&r.catch)r.catch(function(){})}window.__mdxOff=off})()"""
+
+    /** [time, duration, paused 0/1, width, height] of the video shown small; null without one in this document. */
+    const val STATE = """(function(){var v=document.querySelector('video[data-mdxpip]')||document.querySelector('video');if(!v)return null;
+        return [v.currentTime||0,isFinite(v.duration)?v.duration:0,v.paused?1:0,v.videoWidth|0,v.videoHeight|0]})()"""
+
+    /**
+     * On a video site's home page, tapping its Home button or logo again loads the page afresh from the top, as in the site's
+     * app. Their websites only scroll, or do nothing. Elsewhere the tap is the site's own, and takes the user home.
+     */
+    const val HOME_REFRESH = """(function(){if(window.__mdxHome)return;window.__mdxHome=1;document.addEventListener('click',function(e){
+        if(!/^\/([a-z]{2}\/?)?${'$'}/.test(location.pathname)||!e.target.closest)return;
+        if(e.target.closest('.pivot-w2w,ytm-home-logo,header a[data-testid="logo"]')){window.scrollTo(0,0);location.reload()}},true)})()"""
+
+    /** YouTube is asked through its own player, so that its button follows; the element is paused too, held or not. */
     const val TOGGLE = """(function(){var v=document.querySelector('video[data-mdxpip]')||document.querySelector('video');if(!v)return;
-        if(v.paused){var r=v.play();if(r&&r.catch)r.catch(function(){})}else HTMLMediaElement.prototype.pause.call(v)})()"""
+        var p=document.getElementById('movie_player');if(!p||!p.playVideo||!p.contains(v))p=null;
+        if(v.paused){if(p)p.playVideo();var r=v.play();if(r&&r.catch)r.catch(function(){})}else{if(p)p.pauseVideo();HTMLMediaElement.prototype.pause.call(v)}})()"""
 
     /**
      * YouTube's own player: next is what it would play next; previous is the playlist's, else the page watched before. A site whose
@@ -169,8 +211,22 @@ object MediaScript {
     /*
      * A player that was laid out while floating keeps the small window's size on its video (YouTube writes it inline). The window
      * is back to full size by the time these go out, so each makes it lay out again; several, as the expanding takes a while.
+     * A pause the player asked for while small was swallowed, so its button may say Play over a running video, the opposite of
+     * the small window's. Once it has its size back it is made to agree: a real pause and play, which it hears. Until then
+     * only a finger on the page can pause.
      */
-    const val RESTORE = """(function(){var p=window.__mdxPip;if(!p)return;p.v.removeAttribute('data-mdxpip');setTimeout(function(){if(!window.__mdxPip)delete p.v.pause},3500);p.v.controls=p.c;
+    const val RESTORE = """(function(){var p=window.__mdxPip;if(!p)return;p.v.removeAttribute('data-mdxpip');p.v.controls=p.c;
+        var v=p.v,tapped=0,tap=function(e){if(e.isTrusted)tapped=1};
+        addEventListener('pointerdown',tap,true);addEventListener('touchstart',tap,true);
+        window.__mdxGrow=(window.__mdxGrow||0)+1;
+        v.pause=function(){if(tapped)HTMLMediaElement.prototype.pause.call(v)};
+        var agree=function(){if(window.__mdxPip)return;var m=document.getElementById('movie_player');if(!m||!m.getPlayerState||!m.contains(v))m=null;
+            var says=m&&(m.getPlayerState()===2||m.classList.contains('paused-mode'));
+            if(!v.paused&&says){HTMLMediaElement.prototype.pause.call(v);var r=v.play();if(r&&r.catch)r.catch(function(){})}
+            else if(v.paused&&m&&!says&&m.getPlayerState()===1)m.pauseVideo();
+            else if(!m)v.dispatchEvent(new Event(v.paused?'pause':'playing'))};
+        setTimeout(function(){delete v.pause;agree()},600);
+        setTimeout(function(){removeEventListener('pointerdown',tap,true);removeEventListener('touchstart',tap,true);window.__mdxGrow--;agree()},1800);
         p.up.forEach(function(e){e.removeAttribute('data-mdxpip-up')});
         document.adoptedStyleSheets=Array.from(document.adoptedStyleSheets).filter(function(x){return x!==p.s});window.__mdxPip=null;
         [150,700,1600].forEach(function(t){setTimeout(function(){window.dispatchEvent(new Event('resize'))},t)})})()"""

@@ -139,7 +139,9 @@ class BrowserTabListener(
     }
 
     override fun onNavigationStateChanged(tab: EngineTab) { if (tab === current) signals.refreshToolbar() }
-    override fun onConsoleMessage(tab: EngineTab, level: String, message: String, source: String, line: Int) { overlays.devTools.onConsole(tab, level, message, source, line) }
+    /** True for a console message that is the browser's own page button speaking, which then goes no further. */
+    var pageSignal: (EngineTab, String) -> Boolean = { _, _ -> false }
+    override fun onConsoleMessage(tab: EngineTab, level: String, message: String, source: String, line: Int) { if (!pageSignal(tab, message)) overlays.devTools.onConsole(tab, level, message, source, line) }
     override fun onRequestSeen(tab: EngineTab, method: String, url: String, kind: String, blocked: Boolean, status: Int) { overlays.devTools.onRequest(tab, method, url, kind, blocked, status) }
 
     override fun onLoadError(tab: EngineTab, failingUrl: String?, error: LoadError) {

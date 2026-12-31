@@ -561,6 +561,7 @@ internal class WebViewTab(
 
     override val isFrameVideoPlaying: Boolean get() = !isSleeping && !destroyed && frameAudio.video
     override val frameVideoSize: Pair<Int, Int>? get() = if (isFrameVideoPlaying) frameAudio.videoSize else null
+    override val frameShape: Pair<Int, Int>? get() = frameAudio.shape
     override fun frameCommand(command: String) {
         if (isSleeping || destroyed) return
         frameAudio.tell(command)

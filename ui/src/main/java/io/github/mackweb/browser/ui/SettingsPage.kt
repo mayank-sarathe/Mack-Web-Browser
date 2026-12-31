@@ -109,6 +109,10 @@ interface SettingsHost {
     /** Right-to-left layout: the side labels swap so "Left" is always the left of the screen. */
     val rtl: Boolean
     var dockClearance: io.github.mackweb.browser.engine.DockClearance
+    var appBars: io.github.mackweb.browser.engine.AppBars
+    var appButtonLeft: Boolean
+    var miniEverywhere: Boolean
+    var miniSoundAway: Boolean
     var hideSystemBars: Boolean
     var bookmarksBar: io.github.mackweb.browser.engine.BookmarksBarMode
     var desktopByDefault: Boolean
@@ -607,6 +611,15 @@ class SettingsPage(private val context: Context, private var kit: Kit, private v
                     b.addView(kit.text(context.getString(R.string.dock_clearance_note), 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
                 }
             },
+            Entry("app mode bars auto hide video meeting youtube dailymotion meet teams address navigation") {
+                block(context.getString(R.string.app_bars), kit.segmented(listOf(context.getString(R.string.app_bars_auto), context.getString(R.string.app_bars_visible), context.getString(R.string.app_bars_hidden)), host.appBars.ordinal) { host.appBars = io.github.mackweb.browser.engine.AppBars.entries[it] }).also { b ->
+                    b.addView(kit.text(context.getString(R.string.app_bars_note), 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })
+                    b.addView(kit.text(context.getString(R.string.app_button_side), 13f, kit.ink).apply { setPadding(0, kit.dp(12), 0, kit.dp(6)) })
+                    b.addView(kit.segmented(listOf(context.getString(R.string.app_button_left), context.getString(R.string.app_button_right)), if (host.appButtonLeft) 0 else 1) { host.appButtonLeft = it == 0 })
+                }
+            },
+            Entry("small floating video window miniplayer youtube dailymotion other tabs switch carry over") { kit.toggleRow(context.getString(R.string.mini_everywhere), context.getString(R.string.mini_everywhere_note), host.miniEverywhere, { host.miniEverywhere = it }, kit.icon("fullscreen", kit.mute)) },
+            Entry("small floating video window miniplayer sound audio background other tabs hidden pause") { kit.toggleRow(context.getString(R.string.mini_sound_away), context.getString(R.string.mini_sound_away_note), host.miniSoundAway, { host.miniSoundAway = it }, kit.icon("volume", kit.mute)) },
             Entry("bookmarks bar favorites toolbar show hide new tab ctrl shift b") {
                 block(context.getString(R.string.bookmarks_bar), kit.segmented(io.github.mackweb.browser.engine.BookmarksBarMode.entries.map { it.words(context) }, host.bookmarksBar.ordinal) { host.bookmarksBar = io.github.mackweb.browser.engine.BookmarksBarMode.entries[it] }).also { b ->
                     b.addView(kit.text(context.getString(R.string.bookmarks_bar_note), 12f, kit.mute).apply { setPadding(0, kit.dp(8), 0, 0) })

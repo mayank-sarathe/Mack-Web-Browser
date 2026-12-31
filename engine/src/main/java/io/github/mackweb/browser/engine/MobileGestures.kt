@@ -5,9 +5,9 @@ object SheetActions {
     fun canBookmarkOrShare(url: String?, isErrorPage: Boolean) = !isErrorPage && !MapPages.isInternal(url) && UrlPolicy.isNavigable(url.orEmpty())
 }
 
-/** Pull-to-refresh belongs to ordinary pages at the very top. Never on maps (a downward pan must not reload), the Start Page or `mack://` pages. */
+/** Pull-to-refresh belongs to ordinary pages at the very top. Never on maps (a downward pan must not reload), a video or call page, the Start Page or `mack://` pages. */
 object PullToRefreshPolicy {
-    fun allows(url: String?, atTop: Boolean) = atTop && !MapPages.isInternal(url) && !MapPages.isMapUrl(url)
+    fun allows(url: String?, atTop: Boolean) = atTop && !MapPages.isInternal(url) && !MapPages.isMapUrl(url) && !AppModePolicy.isPlayerPage(url.orEmpty())
 }
 
 /** What a finger drag on the phone address bar means. */

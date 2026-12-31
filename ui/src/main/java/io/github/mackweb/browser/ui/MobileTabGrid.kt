@@ -401,7 +401,7 @@ class MobileTabGrid(
         card.addView(preview(tab, priv), LayoutParams(-1, previewH))
         // The tab's menu (move it to a group, pin, close) on a long press, as a row of the list has it.
         card.setOnLongClickListener { chips.tabMenu(tab, it); true }
-        attachSwipe(card, tab, cardW, pinned)
+        swipeToClose(card, cardW, pinned, { signals.toast(context.getString(R.string.pinned_unpin_first)) }) { closeWithUndo(tab) }
         return card
     }
 
@@ -441,33 +441,6 @@ class MobileTabGrid(
             }, FrameLayout.LayoutParams(-1, -1))
         }
         return holder
-    }
-
-    /** Horizontal swipe on a card slides it away; far enough closes it (not for pinned tabs, which spring back with a hint). */
-    private fun attachSwipe(card: View, tab: EngineTab, cardW: Int, pinned: Boolean) {
-        var downX = 0f; var downY = 0f; var dragging = false
-        val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-        card.setOnTouchListener { v, ev ->
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; dragging = false }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = ev.rawX - downX; val dy = ev.rawY - downY
-                    if (!dragging && abs(dx) > slop * 2 && abs(dx) > abs(dy) * 1.5f) { dragging = true; v.cancelLongPress(); v.parent?.requestDisallowInterceptTouchEvent(true) }
-                    if (dragging) { v.translationX = if (pinned) dx * .25f else dx; v.alpha = 1f - (abs(v.translationX) / (cardW * 1.2f)).coerceAtMost(.7f) }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
-                    val dx = ev.rawX - downX
-                    if (ev.actionMasked == MotionEvent.ACTION_UP && CardSwipe.shouldClose(dx, cardW.toFloat(), pinned)) {
-                        v.animate().translationX(if (dx > 0) cardW * 1.3f else -cardW * 1.3f).alpha(0f).setDuration(140).withEndAction { closeWithUndo(tab) }.start()
-                    } else {
-                        v.animate().translationX(0f).alpha(1f).setDuration(160).start()
-                        if (pinned && abs(dx) > cardW * CardSwipe.DISMISS_FRACTION) signals.toast(context.getString(R.string.pinned_unpin_first))
-                    }
-                    dragging = false; return@setOnTouchListener true
-                }
-            }
-            dragging
-        }
     }
 
     private fun closeWithUndo(tab: EngineTab) {
@@ -564,4 +537,34 @@ class MobileTabGrid(
     }
 
     private companion object { const val COLS = 2; const val ROWS_AT_ONCE = 3; const val LIST_MAX_DP = 640; const val TIGHT_DP = 430 }
+}
+
+/**
+ * A card of either tab grid: swiped sideways it slides away, and far enough closes its tab. A pinned one springs back, and [refused]
+ * says why.
+ */
+internal fun swipeToClose(card: View, cardW: Int, pinned: Boolean, refused: () -> Unit, close: () -> Unit) {
+    var downX = 0f; var downY = 0f; var dragging = false
+    val slop = android.view.ViewConfiguration.get(card.context).scaledTouchSlop
+    card.setOnTouchListener { v, ev ->
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; dragging = false }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.rawX - downX; val dy = ev.rawY - downY
+                if (!dragging && abs(dx) > slop * 2 && abs(dx) > abs(dy) * 1.5f) { dragging = true; v.cancelLongPress(); v.isPressed = false; v.parent?.requestDisallowInterceptTouchEvent(true) }
+                if (dragging) { v.translationX = if (pinned) dx * .25f else dx; v.alpha = 1f - (abs(v.translationX) / (cardW * 1.2f)).coerceAtMost(.7f) }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                val dx = ev.rawX - downX
+                if (ev.actionMasked == MotionEvent.ACTION_UP && CardSwipe.shouldClose(dx, cardW.toFloat(), pinned)) {
+                    v.animate().translationX(if (dx > 0) cardW * 1.3f else -cardW * 1.3f).alpha(0f).setDuration(140).withEndAction { close() }.start()
+                } else {
+                    v.animate().translationX(0f).alpha(1f).setDuration(160).start()
+                    if (pinned && abs(dx) > cardW * CardSwipe.DISMISS_FRACTION) refused()
+                }
+                dragging = false; return@setOnTouchListener true
+            }
+        }
+        dragging
+    }
 }

@@ -143,7 +143,7 @@ class BrowserComponent(
     }
     val sleeper = io.github.mackweb.browser.engine.TabSleeper(object : io.github.mackweb.browser.engine.TabFacts {
         override fun pages() = model.tabs.filter { it !is InternalTab && it !is PdfTab }
-        override fun inUse(tab: EngineTab) = tab === model.current || tab === model.split || tab.isAudible ||
+        override fun inUse(tab: EngineTab) = tab === model.current || tab === model.split || tab === tabs.keepsPlaying() || tab.isAudible ||
             share.keepsRunning(tab) || playback.uses(tab) || downloads.fetchingFrom(tab) ||
             io.github.mackweb.browser.engine.MeetingSites.needsDesktop(tab.url) || // listening only: no microphone to tell a call by
             tab.progress in 1..99 || tab.id in model.loadingRequested

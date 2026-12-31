@@ -59,7 +59,7 @@ object MapCoords {
         PIN.findAll(u).lastOrNull()?.let { m -> make(m.groupValues[1], m.groupValues[2], Coord.Source.PIN)?.let { return it } }
         param(u, "mlat")?.let { la -> param(u, "mlon")?.let { lo -> make(la, lo, Coord.Source.PIN)?.let { return it } } }
         for (k in listOf("q", "query", "destination", "daddr", "saddr")) param(u, k)?.let { v -> PAIR.find(v.trim())?.let { m -> make(m.groupValues[1], m.groupValues[2], Coord.Source.PIN)?.let { return it } } }
-        Regex("/(?:place|search|dir)/($N),\\s*($N)(?:/|\$|\\?|@)").find(u)?.let { m -> make(m.groupValues[1], m.groupValues[2], Coord.Source.PIN)?.let { return it } }
+        PATH_PAIR.find(u)?.let { m -> make(m.groupValues[1], m.groupValues[2], Coord.Source.PIN)?.let { return it } }
         return null
     }
 
@@ -92,6 +92,10 @@ object MapCoords {
             if (m.groupValues[1].substringAfter('.', "").length < 4 || m.groupValues[2].substringAfter('.', "").length < 4) null else make(m.groupValues[1], m.groupValues[2], source)
         }.toList() }.maxByOrNull { precision(it) }
 
+    /** Built once per key: this runs on the main thread each time a page's loading bar moves. */
+    private val PARAMS = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+    private val PATH_PAIR by lazy { Regex("/(?:place|search|dir)/($N),\\s*($N)(?:/|\$|\\?|@)") }
+
     private fun param(url: String, key: String): String? =
-        Regex("[?&#]$key=([^&#]*)").find(url)?.groupValues?.get(1)
+        PARAMS.getOrPut(key) { Regex("[?&#]$key=([^&#]*)") }.find(url)?.groupValues?.get(1)
 }

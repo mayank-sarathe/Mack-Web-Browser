@@ -1,5 +1,6 @@
 package io.github.mackweb.browser.ui
 
+import io.github.mackweb.browser.engine.AppModePolicy
 import io.github.mackweb.browser.engine.ConfigRedraw
 import android.util.DisplayMetrics
 import android.content.Context
@@ -92,11 +93,62 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     })
     /** Split phone layout: top pill bar plus the bottom navigation bar. */
     private var splitLayout = false
-    private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.reader.isVisible || c.translate.isVisible || c.omnibox.omniWrap.findFocus() != null })
+    private val mobile = MobileChrome(model, { if (splitLayout) listOf(MobileChrome.Bar(toolbar.bar, true), MobileChrome.Bar(navBar.bar, false)) else listOf(MobileChrome.Bar(toolbar.bar, toolbar.barOnTop)) }, signals, { c.findBar.isVisible || c.reader.isVisible || c.translate.isVisible || c.omnibox.omniWrap.findFocus() != null },
+        appBars = { model.current?.takeIf { io.github.mackweb.browser.engine.AppModePolicy.isAppSite(it.url) }?.let {
+            // With a screen reader on, bars that leave by themselves would be lost: they stay.
+            if (context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) io.github.mackweb.browser.engine.AppBars.VISIBLE else layoutPrefs.appBars
+        } },
+        covered = { appModeCovered() },
+        tookAway = { sayHowToGetBarsBack() },
+        active = { model.current?.let { it.isAudible || c.share.keepsRunning(it) } == true },
+        handle = { shown, hidden -> appSwitch.state(shown, hidden) })
+    private fun appModeCovered() = customView != null || chromeFs || c.media.state.inPip || c.switcher.isVisible || c.sidebar.isVisible ||
+        mobileMenu.isShowing || overlays.covering || ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    private fun sayHowToGetBarsBack() {
+        if (layoutPrefs.appBarsExplained) return
+        layoutPrefs.appBarsExplained = true
+        android.widget.Toast.makeText(context, R.string.app_bars_hint, android.widget.Toast.LENGTH_LONG).show()
+    }
+    /** App mode: how Mack's bars are called back without covering the site. */
+    private val appSwitch: AppBarSwitch by lazy {
+        AppBarSwitch(context, { model.current }, { layoutPrefs.appButtonLeft }, { mobile.toggleAppBars() }, { layoutPrefs.siteBarLook }, { layoutPrefs.siteBarLook = it }).also { s ->
+            (c.tabs.listener as? BrowserTabListener)?.pageSignal = s::heard
+        }
+    }
+    private fun keepPlayerButtonTrue() {
+        val tab = model.current ?: return
+        if (appliedMode == ChromeMode.TOUCH && io.github.mackweb.browser.engine.AppModePolicy.isAppSite(tab.url)) tab.runScript(MediaScript.HONEST)
+        if (appliedMode == ChromeMode.TOUCH && io.github.mackweb.browser.engine.SiteBarPolicy.isYouTube(tab.url)) tab.runScript(MediaScript.SWIPE_UP_FULL)
+        if (appliedMode == ChromeMode.TOUCH && io.github.mackweb.browser.engine.SiteBarPolicy.hasOwnBar(tab.url)) tab.runScript(MediaScript.SHORTS_SEEK)
+    }
+    private fun updateAppSwitch() {
+        val url = model.current?.url.orEmpty()
+        appSwitch.update(appliedMode == ChromeMode.TOUCH && !appModeCovered() && io.github.mackweb.browser.engine.SiteBarPolicy.hasOwnBar(url))
+        if (appliedMode == ChromeMode.TOUCH) placeAppButton()
+    }
+    /** Bottom corner of the chosen side, above the site's own controls and above the miniplayer when that is there. */
+    private fun placeAppButton() {
+        val lp = appSwitch.button.layoutParams as? FrameLayout.LayoutParams ?: return
+        val side = if (layoutPrefs.appButtonLeft) Gravity.START else Gravity.END
+        // Above the small video when that sits where the button comes.
+        val small = mini.overlay.takeIf { it.isVisible && it.height > 0 && if (layoutPrefs.appButtonLeft) it.left < dp(80) else it.right > c.pages.width - dp(80) }
+        val bottom = if (small != null && small.bottom > c.pages.height - dp(144)) c.pages.height - small.top + dp(8) else dp(80)
+        if (lp.gravity == side or Gravity.BOTTOM && lp.bottomMargin == bottom) return
+        lp.gravity = side or Gravity.BOTTOM; lp.bottomMargin = bottom; appSwitch.button.layoutParams = lp
+    }
     private val mobileMenu = MobileMenuSheet(context, theme, model, tabs, c.profileSession, c.defaults, overlays, c.sitePanels, c.findBar, c.capture, { this }, this) { c.downloads.rows().count { it.state == io.github.mackweb.browser.engine.DownloadState.RUNNING || it.state == io.github.mackweb.browser.engine.DownloadState.QUEUED } }
     init { mobileMenu.openDownloads = { c.dlFlyout.toggle() }; mobileMenu.openHelp = { menu.showHelp() } }
     private val omniSwipe = OmniboxSwipeController(context, c.omnibox.omniWrap, { appliedMode == ChromeMode.TOUCH && !c.switcher.isVisible && customView == null }, { c.omnibox.hasFocus }, { toolbar.barOnTop }, { tabs.cycle(it) }, { c.omnibox.dismissEdit(); c.switcher.toggle { c.sidebar.hide() } })
-    private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || c.omnibox.panel.showing || customView != null }, mobile::onPageDrag)
+    private val mini by lazy {
+        MiniPlayer(context, model, tabs, c.pages, c.media, signals, { appliedMode == ChromeMode.TOUCH },
+            { customView != null || c.switcher.isVisible || c.sidebar.isVisible || mobileMenu.isShowing || overlays.covering }).also { p ->
+            p.everywhere = { layoutPrefs.miniEverywhere }
+            p.soundAway = { layoutPrefs.miniSoundAway }
+            c.split.mini = { p.tab }; c.split.miniPlace = p::place; c.split.miniShape = { p.shape }; c.split.miniOverlay = p.overlay; tabs.keepsPlaying = { p.tab }; c.playback.onScreen = { p.tab }
+            val crashed = tabs.hiddenCrashed; tabs.hiddenCrashed = { p.lost(it); crashed(it) }
+        }
+    }
+    private val gestures = TouchGestures(context, model, tabs, c.pages, toolbar.bar, c.omnibox.omniWrap, pullHint, { c.sidebar.isVisible || c.switcher.isVisible || c.omnibox.panel.showing || customView != null }, { dy -> mobile.onPageDrag(dy); appSwitch.onDrag(dy) })
 
     // ---- layout state, decided from live window geometry and input devices, never from a fixed width ----
     private var layout: LayoutState? = null
@@ -179,6 +231,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         body.addView(c.switcher.root, fill())
         body.addView(c.sidebar.root, FrameLayout.LayoutParams(dp(360), FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END))
         overlays.views.forEach { (v, lp) -> body.addView(v, lp) }
+        body.addView(appSwitch.button, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.BOTTOM).apply { marginStart = dp(16); marginEnd = dp(16); bottomMargin = dp(80) })
         body.addView(exitFullscreen, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(12) })
         body.addView(customHost, fill())
         body.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob -> if (b - t != ob - ot || r - l != or - ol) post { overlays.devTools.onResize(); signals.applyPagesFrame() } }
@@ -240,12 +293,21 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     /** A link, or text shared into Mack or searched with it, opens in a normal tab. Anything else is ignored. */
     fun handleIntent(intent: Intent?): Boolean {
-        if (tabs.openTab(linkOf(intent) ?: return false) == null) linkOf(intent)?.let { offerInPlace(it) }
+        // Opened from the launcher: the user is here to browse, and no tab leads back to another app any more.
+        if (intent?.action == Intent.ACTION_MAIN) fromApps.clear()
+        val link = linkOf(intent) ?: return false
+        val tab = tabs.openTab(link)
+        if (tab == null) offerInPlace(link)
+        else if (intent?.getBooleanExtra(EXTRA_OWN_LINK, false) != true) fromApps += tab.id
+        if (io.github.mackweb.browser.engine.ShoppingSites.shopOf(link) != null) io.github.mackweb.browser.engine.ShoppingApp.open(context, link)
         openedByLink = true
         return true
     }
 
     private var limitDialog: android.app.Dialog? = null
+
+    /** Tabs another app's link opened: Back from the first page of one returns to that app, not to Mack's other tabs. */
+    private val fromApps = mutableSetOf<Int>()
 
     /** A link from another app at the tab limit is not thrown away: the user says whether it takes the place of a page. */
     private fun offerInPlace(link: String) {
@@ -329,12 +391,18 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         if (overlays.guide.isOpen) return overlays.closeTop() // the guide's own Back, before anything of the browser beside it
         if (c.privateLock.coverShown) return c.privateLock.onBack() // the lock screen: Back never reaches the page behind it
         if (closeOverlays()) return true
+        // Only for a real Back: clean-up elsewhere calls closeOverlays() too.
+        // As in the site's own app, Back on a playing video shrinks it and keeps it playing, before it means anything else.
+        if (model.current?.isAudible == true && mini.minimise()) return true
+        if (model.current?.canGoBack != true && mobile.revealAppBars()) return true
         if (c.newTab.closePanel(model.current)) return true   // a Start Page side panel (Customize, Mack today, projects) closes first
         if (tabs.consumeCapToast()) return true
         val tab = model.current ?: return false
         if (c.newTab.consumeBack(tab)) return true // a panel or sheet of the Material You Start Page closes first
         if (c.savedPages.consumeBack(tab)) return true // a saved copy closes back to the list first
         if (tab.canGoBack) { c.pageActions.navigate { it.goBack() }; return true }
+        if (fromApps.remove(tab.id)) { if (model.size > 1) tabs.closeTab(tab); return false }
+        if (mini.tab != null && mini.restore()) return true
         if (model.size > 1) { tabs.closeTab(tab); return true }
         return false
     }
@@ -399,7 +467,10 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** [inPip]: the window shrank to Picture-in-Picture. The page keeps running there (a paused WebView would freeze the video). */
     fun onPause(inPip: Boolean = false) {
         c.qrScanner.closeCamera() // the camera is on only while the scanner can be seen
-        if (!inPip) { ui.removeCallbacks(ticker); model.current?.let { c.thumbs.captureThumb(it) }; c.playback.onLeaving(model.current); model.current?.onPause() }
+        if (!inPip) { ui.removeCallbacks(ticker); model.current?.let { c.thumbs.captureThumb(it) }; c.playback.onLeaving(mini.tab?.takeIf { it.isAudible } ?: model.current); model.current?.onPause()
+            // The small video stops with the app unless playing in the background has taken it.
+            mini.onPause()
+            mini.tab?.takeIf { !c.playback.uses(it) }?.let { it.runScript(MediaScript.PAUSE); it.onPause() } }
         c.engine.flushCookies()
         c.sessionStore.save()
     }
@@ -456,6 +527,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     fun onResume() {
         c.privateLock.onReturn()
+        mini.tab?.onResume(); mini.onResume()
         if (hasWindowFocus()) cameBack() // not yet on screen, or behind the lock screen: the focus brings it
         if (io.github.mackweb.browser.engine.PrivateLock.away.locksOnResume(android.os.SystemClock.elapsedRealtime())) c.privateLock.onLeftLate()
         post { resumeReminders() }
@@ -479,7 +551,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     private val ticker = object : Runnable {
         override fun run() {
             run { var sig = 0; model.tabs.forEach { t -> t.refreshAudio(); if (t.isAudible) sig = sig * 31 + t.id + 1 }; if (sig != lastAudioSig) { lastAudioSig = sig; refreshStrip() } }
-            c.media.tick(); c.downloadBadge.kick()
+            c.media.tick(); c.downloadBadge.kick(); mobile.updateAppMode(); keepPlayerButtonTrue(); mini.validate(); updateAppSwitch()
+            model.current?.let { if (appliedMode == ChromeMode.TOUCH && AppModePolicy.isAppSite(it.url)) it.runScript(MediaScript.HOME_REFRESH) }
             if (++ticks % MEMORY_CHECK_TICKS == 0 && memoryIsLow()) sleepBackgroundTabs(spare = { false })
             model.current?.let { t -> val seen = t.id to c.shields.blockedCount(t.id); if (seen != lastBlocked) { lastBlocked = seen; refreshToolbar(false) } }
             ui.postDelayed(this, 1500)
@@ -500,12 +573,15 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     fun destroy() {
-        c.playback.close(); c.translate.close(); c.qrScanner.dismiss(); c.voiceSearch.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); model.tabs.toList().forEach { it.destroy() }; model.clear()
+        c.playback.close(); c.translate.close(); c.qrScanner.dismiss(); c.voiceSearch.dismiss(); c.share.close(); c.avatars.close(); c.privateLock.destroy(); mini.dropSpare(); model.tabs.toList().forEach { it.destroy() }; model.clear()
         sessionSaver.drop() // nothing may write the tabs back after this
         c.closeCleaner.onDestroy(GoogleProfileAuth.activityOf(context)?.isFinishing != false) { c.profileSession.store.clearHistory() }
     }
 
-    fun onTrimMemory(level: Int) { c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
+    fun onTrimMemory(level: Int) {
+        // Short of memory, the page kept ready behind the miniplayer goes first.
+        if (level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) mini.dropSpare()
+        c.engine.onTrimMemory(level); c.thumbs.onTrim(level) { sleepBackgroundTabs() } }
 
     /**
      * Frees the WebView of every background tab that can spare it (called on low memory). They wake when selected. A tab in use,
@@ -607,6 +683,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         customHost.addView(pipButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(56); marginEnd = dp(16) })
         customHost.isVisible = true
         c.media.setFullscreenVideo(true)
+        turnForVideo(view, 5)
         c.tabBar.setCovered(true) // the strip and the side panel: a video owns the whole window, not just the page area beside a panel
         toolbar.bar.isVisible = false; c.findBar.view.isVisible = false; c.reader.view.isVisible = false; c.translate.view.isVisible = false
         updateBookmarksBar(false) // full-screen video owns the whole window: no bookmarks bar either
@@ -614,11 +691,24 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         fullscreenDone = onHidden
     }
 
+    /** The page records what went full screen a moment after it hands the view over: asked until it has, [tries] times. */
+    private fun turnForVideo(view: View, tries: Int) {
+        if (customView !== view || tries == 0) return
+        model.current?.evaluate(MediaScript.FULLSCREEN_SHAPE) { r ->
+            if (customView !== view) return@evaluate
+            val size = runCatching { org.json.JSONArray(r).let { it.getInt(0) to it.getInt(1) } }.getOrNull()
+                ?: c.media.shape.takeIf { r == "\"frame\"" }
+            if (size != null) c.orientation.videoShown(size.first, size.second) else view.postDelayed({ turnForVideo(view, tries - 1) }, 250)
+        }
+    }
+
     override fun hideCustomView(callEngine: Boolean) {
         customView?.let { customHost.removeView(it) }
         customHost.removeView(pipButton)
         customView = null
         c.media.setFullscreenVideo(false)
+        c.orientation.videoHidden()
+        pinched = 1f
         customHost.isVisible = false
         toolbar.bar.isVisible = !chromeFs
         layout?.let { applyTabBar(it) }; refreshStrip() // the tabs come back exactly as they were
@@ -706,8 +796,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         c.reader.forget(tab)
         c.translate.forget(tab)
         c.playback.drop(tab)
+        mini.forget(tab)
     }
-    override fun closingAll() { overlays.closeAll(); closeOverlays() }
+    override fun closingAll() { mini.dropSpare(); overlays.closeAll(); closeOverlays() }
     override fun selected(tab: EngineTab) {
         if (c.findBar.isVisible) c.findBar.close()
         c.reader.sync(); c.translate.sync()
@@ -760,7 +851,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         val state = ToolbarState(c.defaults.desktopMode, c.shields.blockedCount(tab.id), h != null && c.shields.sites.modeFor(h, tab.isPrivate) == ShieldsMode.OFF, overlays.coordTool.visibleFor(tab.url), overlays.coordTool.hasExactPin(tab.url))
         val marked = c.profileSession.store.isBookmarked(tab.url)
         toolbar.refresh(tab, state, marked, force); navBar.setBookmarked(marked)
-        mobile.onTabShown(tab.id)
+        mobile.onTabShown(tab.id, tab.url)
+        mini.onShown(tab)
         syncBottomNavVisibility()
         updateBookmarksBar(force)
         applyStripColour(tab.isPrivate)
@@ -931,7 +1023,8 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
         }
         (context as? android.app.Activity)?.window?.let { w ->
             val ctl = androidx.core.view.WindowCompat.getInsetsController(w, w.decorView)
-            if (layoutPrefs.hideSystemBars) { ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; ctl.hide(WindowInsetsCompat.Type.systemBars()) }
+            // A full-screen video or page keeps the bars away through a re-layout, which turning the screen causes.
+            if (layoutPrefs.hideSystemBars || chromeFs || customView != null) { ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; ctl.hide(WindowInsetsCompat.Type.systemBars()) }
             else ctl.show(WindowInsetsCompat.Type.systemBars())
         }
         if (model.split != null && !st.canSplitAt(c.tabBar.pageWidthDpForSplit(st))) model.split = null
@@ -953,7 +1046,7 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
 
     // ---- Picture-in-Picture: only the video is left, then the chrome comes back ----
     private val pipSaved = HashMap<View, Int>()
-    private val pipChromeViews get() = c.tabBar.views + listOf(toolbar.bar, c.sidebar.root, c.switcher.root, c.findBar.view, c.reader.view, c.translate.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton, overlays.topLayer) + overlays.views.map { it.first }
+    private val pipChromeViews get() = c.tabBar.views + listOf(toolbar.bar, c.sidebar.root, c.switcher.root, c.findBar.view, c.reader.view, c.translate.view, c.sharePresenter.banner, c.bookmarksBar.view, navBar.bar, pipButton, overlays.topLayer) + overlays.views.map { it.first } + appSwitch.button + appSwitch.bar
 
     private fun hidePipChrome() { pipChromeViews.forEach { v -> if (v !in pipSaved) pipSaved[v] = v.visibility; v.visibility = View.GONE } }
 
@@ -969,6 +1062,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     /** Activity.onUserLeaveHint. */
     fun onUserLeaveHint() {
         // No floating window of a locked tab. A floating one must keep playing, or the page pauses itself on the way out.
+        // Leaving the app with a small video playing: it becomes the full page again, so the floating window shows it.
+        val small = mini.tab?.takeIf { it.isAudible && !c.privateLock.coverShown }
+        if (small != null && mini.restore()) { if (c.media.floatFor()) { small.setBackgroundPlay(true); closePopups() }; return }
         if (!c.privateLock.coverShown && c.media.onUserLeaveHint()) { model.current?.setBackgroundPlay(true); closePopups() }
     }
 
@@ -1027,15 +1123,76 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
             addView(c.translate.view, LayoutParams(mp, dp(52)))
             addView(c.sharePresenter.banner, LayoutParams(mp, dp(52)))
             addView(c.tabBar.frame, LayoutParams(mp, 0, 1f))
+            addView(appSwitch.bar, LayoutParams(mp, dp(56))) // the site's bar on Shorts: below the page, never over it
             if (splitLayout) addView(navBar.bar, LayoutParams(mp, LayoutParams.WRAP_CONTENT))
             else if (!toolbar.barOnTop) addView(toolbar.bar, LayoutParams(mp, dp(52) + toolbar.extraBottom))
         }
         mobile.setEnabled(mode == ChromeMode.TOUCH)
     }
 
+    private var touchOnMini = false
+
+    private var pinched = 1f
+    /** Where one finger went down on a full-screen video, or null once a second joins. */
+    private var pullFrom: Pair<Float, Float>? = null
+
+    /** The finger on a full-screen video is pulling it down: the touch is now the browser's. */
+    private var pulling = false
+
+    /**
+     * A pull downward on a full-screen video brings the half view back, as in the video apps. True once the touch is taken:
+     * the page is told it was cancelled, or it would think the finger still held (YouTube then plays at double speed).
+     */
+    private fun pullOutOfFullScreen(ev: MotionEvent): Boolean {
+        val from = pullFrom
+        when (ev.actionMasked) {
+            // Not from the very top: that pull is Android's, for the status bar.
+            MotionEvent.ACTION_DOWN -> { pulling = false; pullFrom = if (ev.y > dp(40)) ev.x to ev.y else null }
+            MotionEvent.ACTION_POINTER_DOWN -> if (!pulling) pullFrom = null
+            MotionEvent.ACTION_MOVE -> if (!pulling && from != null &&
+                io.github.mackweb.browser.engine.MiniPlayerPolicy.isMinimiseDrag(ev.x - from.first, ev.y - from.second, 2f * android.view.ViewConfiguration.get(context).scaledTouchSlop)) {
+                pulling = true
+                MotionEvent.obtain(ev).let { c -> c.action = MotionEvent.ACTION_CANCEL; super.dispatchTouchEvent(c); c.recycle() }
+            }
+            MotionEvent.ACTION_UP -> {
+                val was = pulling
+                pulling = false; pullFrom = null
+                if (was && from != null && ev.y - from.second >= io.github.mackweb.browser.engine.MiniPlayerPolicy.DRAG_DP * resources.displayMetrics.density) hideCustomView(callEngine = true)
+                return was
+            }
+            MotionEvent.ACTION_CANCEL -> pullFrom = null
+        }
+        return pulling
+    }
+    /** Two fingers on a full-screen video: apart fills the screen with it, together puts it back. */
+    private val pinch by lazy {
+        android.view.ScaleGestureDetector(context, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(d: android.view.ScaleGestureDetector): Boolean { pinched = 1f; return true }
+            override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+                pinched *= d.scaleFactor
+                return true
+            }
+            override fun onScaleEnd(d: android.view.ScaleGestureDetector) { if (pinched > 1.1f) zoomVideo(true) else if (pinched < 0.9f) zoomVideo(false) }
+        })
+    }
+
+    private fun zoomVideo(fill: Boolean) {
+        val view = customView ?: return
+        model.current?.evaluate(MediaScript.zoom(fill)) { r ->
+            if (customView !== view || r != "\"frame\"") return@evaluate
+            // Another site's player: the whole of it is grown instead.
+            val (w, h) = c.media.shape
+            val grown = if (!fill || w <= 0 || h <= 0 || view.height <= 0) 1f else (view.width.toFloat() / view.height / (w.toFloat() / h)).let { maxOf(it, 1 / it) }
+            view.animate().scaleX(grown).scaleY(grown).setDuration(200).start()
+        }
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (customView != null) { pinch.onTouchEvent(ev); if (pullOutOfFullScreen(ev)) return true }
         if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) notePress(ev)
-        if (appliedMode == ChromeMode.TOUCH) gestures.onTouch(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) touchOnMini = appliedMode == ChromeMode.TOUCH && mini.holds(ev.rawX, ev.rawY)
+        // A finger dragging the small window must not also pull the page under it to reload, or move its bars.
+        if (appliedMode == ChromeMode.TOUCH && !touchOnMini) { gestures.onTouch(ev); mini.onTouch(ev); if (ev.actionMasked == MotionEvent.ACTION_UP) appSwitch.onTap() }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -1059,6 +1216,9 @@ class BrowserView internal constructor(context: Context, private val c: BrowserC
     }
 
     companion object {
+        /** Mack opening one of its own links: Back stays in Mack. */
+        const val EXTRA_OWN_LINK = "mdx.own_link"
+
         private const val TAG = "MackDexUI"
         /** Every 15 s of the 1.5 s ticker. */
         private const val MEMORY_CHECK_TICKS = 10

@@ -99,9 +99,10 @@ class DevTools(private val context: Context, kit: Kit, private val host: DevHost
         val parent = root.parent as? ViewGroup ?: return
         val pw = parent.width.takeIf { it > 0 } ?: return; val ph = parent.height
         val lp = root.layoutParams as FrameLayout.LayoutParams
+        // A window smaller than the dock's least size (picture-in-picture, a split window) gives it what there is.
         when (dock) {
-            Dock.BOTTOM -> { lp.width = ViewGroup.LayoutParams.MATCH_PARENT; lp.height = (ph * frac).toInt().coerceIn(kit.dp(160), (ph * .85f).toInt()); lp.gravity = Gravity.BOTTOM; host.docked(lp.height, 0) }
-            Dock.RIGHT -> { lp.height = ViewGroup.LayoutParams.MATCH_PARENT; lp.width = (pw * frac).toInt().coerceIn(kit.dp(280), (pw * .8f).toInt()); lp.gravity = Gravity.END; host.docked(lp.width, 1) }
+            Dock.BOTTOM -> { lp.width = ViewGroup.LayoutParams.MATCH_PARENT; lp.height = (ph * frac).toInt().coerceAtLeast(kit.dp(160)).coerceAtMost((ph * .85f).toInt()); lp.gravity = Gravity.BOTTOM; host.docked(lp.height, 0) }
+            Dock.RIGHT -> { lp.height = ViewGroup.LayoutParams.MATCH_PARENT; lp.width = (pw * frac).toInt().coerceAtLeast(kit.dp(280)).coerceAtMost((pw * .8f).toInt()); lp.gravity = Gravity.END; host.docked(lp.width, 1) }
             Dock.MAX -> { lp.width = ViewGroup.LayoutParams.MATCH_PARENT; lp.height = ViewGroup.LayoutParams.MATCH_PARENT; lp.gravity = Gravity.TOP; host.docked(0, 0) }
         }
         root.layoutParams = lp

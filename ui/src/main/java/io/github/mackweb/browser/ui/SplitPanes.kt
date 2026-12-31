@@ -1,6 +1,7 @@
 package io.github.mackweb.browser.ui
 
 import android.content.Context
+import io.github.mackweb.browser.engine.MiniPlayerPolicy
 import io.github.mackweb.browser.engine.EngineTab
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -50,6 +51,11 @@ class SplitPanes(
     var sharingTab: () -> EngineTab? = { null }
     /** Set by the composition root: true while this private tab is locked ([PrivateTabLock]). It is then never one of the two panes. */
     var hidden: (EngineTab) -> Boolean = { false }
+    /** The miniplayer's page and the controls drawn over it; null and nothing while there is none. */
+    var mini: () -> EngineTab? = { null }
+    var miniShape: () -> Pair<Int, Int> = { 16 to 9 }
+    var miniOverlay: View? = null
+    var miniPlace: (Int, Int) -> MiniPlace = { w, h -> android.graphics.Rect(0, 0, w, h).let { MiniPlace(it, it) } }
     /**
      * Set by the composition root: this locked tab is in a call or sharing the screen ([PrivateTabLock.keepsRunning]). Its page is
      * never taken off the screen: it stays laid out, in front under the lock screen or underneath the tab that is in front.
@@ -110,10 +116,21 @@ class SplitPanes(
             val locked = hidden(t)
             val live = locked && lockedButLive(t)
             val underneath = (t === sharingTab() || live) && t !== model.current && t !== split
-            v.translationZ = if (underneath) -1f else 0f
+            val small = t === mini() && t !== model.current && t !== split && !locked
+            v.translationZ = if (underneath) -1f else if (small) dp(8).toFloat() else 0f
             v.importantForAccessibility = if (underneath) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO // the page under the one in front is not read
             when {
                 locked && !live -> v.visibility = View.GONE
+                small -> {
+                    // In the video's shape, where the user left it.
+                    val shape = miniShape()
+                    val (w, h) = MiniPlayerPolicy.size(pages.width, pages.height, shape.first, shape.second, v.resources.displayMetrics.density)
+                    val at = miniPlace(w, h)
+                    v.visibility = View.VISIBLE
+                    place(v, at.video.width(), at.video.height(), at.video.left, at.video.top, Gravity.TOP or Gravity.LEFT)
+                    miniOverlay?.let { place(it, at.controls.width(), at.controls.height(), at.controls.left, at.controls.top, Gravity.TOP or Gravity.LEFT); it.isVisible = true }
+                    continue
+                }
                 t === model.current || t === split -> {
                     val right = if (t === model.current) model.currentOnRight else !model.currentOnRight
                     gravity = Gravity.LEFT
@@ -124,8 +141,10 @@ class SplitPanes(
                 underneath -> { width = FrameLayout.LayoutParams.MATCH_PARENT; v.visibility = View.VISIBLE }
                 else -> v.visibility = View.GONE
             }
-            place(v, width, FrameLayout.LayoutParams.MATCH_PARENT, left, old?.topMargin ?: 0, gravity)
+            // A page that was in the miniplayer keeps no top margin from there.
+            place(v, width, FrameLayout.LayoutParams.MATCH_PARENT, left, 0, gravity)
         }
+        if (mini().let { it == null || it === model.current || it !in model.tabs || it.isSleeping || model.split != null || hidden(it) }) miniOverlay?.isVisible = false
         divider.isVisible = split != null
         marker.isVisible = split != null
         if (split != null) {

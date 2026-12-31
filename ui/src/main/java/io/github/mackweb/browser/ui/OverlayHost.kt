@@ -467,6 +467,18 @@ class OverlayHost(
         override var styleChoice: LayoutStyle
             get() = layoutPrefs.styleChoice
             set(v) { layoutPrefs.styleChoice = v; shell.applyLayout() }
+        override var appBars: io.github.mackweb.browser.engine.AppBars
+            get() = layoutPrefs.appBars
+            set(v) { layoutPrefs.appBars = v; shell.applyLayout() }
+        override var miniEverywhere: Boolean
+            get() = layoutPrefs.miniEverywhere
+            set(v) { layoutPrefs.miniEverywhere = v; shell.applyLayout() }
+        override var miniSoundAway: Boolean
+            get() = layoutPrefs.miniSoundAway
+            set(v) { layoutPrefs.miniSoundAway = v }
+        override var appButtonLeft: Boolean
+            get() = layoutPrefs.appButtonLeft
+            set(v) { layoutPrefs.appButtonLeft = v; shell.applyLayout() }
         override var hideSystemBars: Boolean
             get() = layoutPrefs.hideSystemBars
             set(v) { layoutPrefs.hideSystemBars = v; shell.applyLayout() }
@@ -600,6 +612,9 @@ class OverlayHost(
     }
 
     fun toggleTaskManager() { if (taskManager.isOpen) taskManager.close() else { shell.hideTransients(); taskManager.open() } }
+
+    /** A tool is open over the page. */
+    val covering get() = guide.isOpen || whatsNew.isOpen || taskManager.isOpen || devTools.isOpen || deviceMode.isOn
 
     /** Closes the topmost tool. Returns true if one was open. */
     fun closeTop(): Boolean {

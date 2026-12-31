@@ -13,7 +13,7 @@ class EntryPointsWiringTest {
     @Test fun textFromOtherAppsNeverOpensAPrivateTab() {
         val v = read("BrowserView.kt")
         val handler = v.substringAfter("fun handleIntent(intent: Intent?)").substringBefore("fun openTodo")
-        assertTrue(handler.contains("tabs.openTab(linkOf(intent) ?: return false)"))
+        assertTrue(handler.contains("val link = linkOf(intent) ?: return false") && handler.contains("val tab = tabs.openTab(link)\n"))
         assertFalse(handler.contains("private = true"))
         assertFalse(handler.contains("privateLock"))
         assertFalse(handler.contains("privateGate"))

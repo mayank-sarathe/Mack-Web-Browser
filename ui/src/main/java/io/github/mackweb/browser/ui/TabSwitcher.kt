@@ -211,6 +211,9 @@ class TabSwitcher(
             card.addView(TextView(context).apply {
                 text = if (chips.hidden(tab)) context.getString(R.string.locked) else ShieldsRequestFilter.hostOf(tab.url) ?: context.getString(R.string.new_tab_title); textSize = 11f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setTextColor(soft); setPaddingRelative(dp(2), dp(6), 0, 0)
             })
+            swipeToClose(card, cardW, model.isPinned(tab), { android.widget.Toast.makeText(context, R.string.pinned_unpin_first, android.widget.Toast.LENGTH_SHORT).show() }) {
+                actions.close(tab); if (root.isVisible) render()
+            }
             return card
         }
         shownTabs.forEachIndexed { i, tab ->

@@ -65,6 +65,27 @@ class LayoutPrefs(private val prefs: SharedPreferences) {
     /** Phone chrome: lift the bottom bar above the MackDex dock. */
     var dockClearance: io.github.mackweb.browser.engine.DockClearance = io.github.mackweb.browser.engine.DockClearance.parse(prefs.getString(PrefKeys.DOCK_CLEARANCE, null))
         set(v) { field = v; prefs.edit { putString(PrefKeys.DOCK_CLEARANCE, v.name) }; onChange() }
+    /** Phone layout: what the bars do on video and meeting sites. */
+    var appBars: io.github.mackweb.browser.engine.AppBars = io.github.mackweb.browser.engine.AppBars.parse(prefs.getString(PrefKeys.APP_BARS, null))
+        set(v) { field = v; prefs.edit { putString(PrefKeys.APP_BARS, v.name) }; onChange() }
+    /** The one-time note on how to get hidden bars back has been shown. */
+    /** The Mack button of app mode: at the left for a left hand, otherwise at the right. */
+    var appButtonLeft: Boolean
+        get() = prefs.getBoolean(PrefKeys.APP_BUTTON_LEFT, false)
+        set(v) { prefs.edit().putBoolean(PrefKeys.APP_BUTTON_LEFT, v).apply() }
+    /** Whether the small video window comes along to Mack's other tabs, or waits for the page it was opened over. */
+    var miniEverywhere: Boolean
+        get() = prefs.getBoolean(PrefKeys.MINI_EVERYWHERE, true)
+        set(v) { prefs.edit().putBoolean(PrefKeys.MINI_EVERYWHERE, v).apply() }
+    /** With [miniEverywhere] off: whether the video's sound goes on while its window is out of sight. */
+    var miniSoundAway: Boolean
+        get() = prefs.getBoolean(PrefKeys.MINI_SOUND_AWAY, true)
+        set(v) { prefs.edit().putBoolean(PrefKeys.MINI_SOUND_AWAY, v).apply() }
+    var siteBarLook: String
+        get() = prefs.getString(PrefKeys.SITE_BAR_LOOK, null).orEmpty()
+        set(v) { prefs.edit { putString(PrefKeys.SITE_BAR_LOOK, v) } }
+    var appBarsExplained: Boolean = prefs.getBoolean(PrefKeys.APP_BARS_EXPLAINED, false)
+        set(v) { field = v; prefs.edit { putBoolean(PrefKeys.APP_BARS_EXPLAINED, v) } }
     /** Hide Android's own navigation and status bars (swipe from the edge to bring them back for a moment). Off by default. */
     var hideSystemBars: Boolean = prefs.getBoolean(PrefKeys.FULLSCREEN, false)
         set(v) { field = v; prefs.edit { putBoolean(PrefKeys.FULLSCREEN, v) }; onChange() }

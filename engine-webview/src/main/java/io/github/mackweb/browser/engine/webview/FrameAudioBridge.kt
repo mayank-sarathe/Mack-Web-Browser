@@ -43,6 +43,7 @@ internal class FrameAudioBridge {
 
     val video get() = beats.video(SystemClock.elapsedRealtime())
     val videoSize get() = beats.videoSize(SystemClock.elapsedRealtime())
+    val shape get() = beats.shape
 
     fun pause() { tell(FrameAudio.PAUSE); beats.silence() }
     fun resume() = tell(FrameAudio.PLAY)

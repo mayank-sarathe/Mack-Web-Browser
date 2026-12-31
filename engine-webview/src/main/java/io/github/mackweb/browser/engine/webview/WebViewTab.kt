@@ -561,6 +561,7 @@ internal class WebViewTab(
 
     override val isFrameVideoPlaying: Boolean get() = !isSleeping && !destroyed && frameAudio.video
     override val frameVideoSize: Pair<Int, Int>? get() = if (isFrameVideoPlaying) frameAudio.videoSize else null
+    override val frameShape: Pair<Int, Int>? get() = frameAudio.shape
     override fun frameCommand(command: String) {
         if (isSleeping || destroyed) return
         frameAudio.tell(command)
@@ -1089,6 +1090,13 @@ internal class WebViewTab(
             if (request.isForMainFrame && StartPageAssets.isAssetHost(target) && view.url?.startsWith(MY_HOME_PREFIX) != true) return true
             // Installing from a link: only a tap on it, and never from a private tab (the script and its address would be kept).
             if (request.isForMainFrame && request.hasGesture() && !request.isRedirect && !isPrivate && isScriptLink(target) && listener.onUserscriptLink(this@WebViewTab, target)) return true
+            // A tapped link into a shop opens the shop's app, and Mack stays where it was. Never from a private tab.
+            if (request.isForMainFrame && !isPrivate && request.method == "GET" &&
+                (if (request.isRedirect) !committedPage || askGate.touchedRecently(android.os.SystemClock.uptimeMillis()) else request.hasGesture() || (!committedPage && openedByGesture)) &&
+                io.github.mackweb.browser.engine.ShoppingSites.enters(view.url, target) && io.github.mackweb.browser.engine.ShoppingApp.open(ctx, target)) {
+                // A tab with nothing in it yet keeps loading the page, so that coming back does not show a blank one.
+                if (committedPage) return true
+            }
             if (request.isForMainFrame) {
                 if (!request.isRedirect) pageChain = true
                 noteRetry(target)

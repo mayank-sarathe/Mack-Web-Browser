@@ -199,7 +199,8 @@ class MainActivity : AppCompatActivity(), BrowserHost {
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (!browser.handleBack()) { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+                // Leaving does not end the activity: Back has to be Mack's again when the user returns.
+                if (!browser.handleBack()) { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
             }
         })
         ContextCompat.registerReceiver(this, screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)

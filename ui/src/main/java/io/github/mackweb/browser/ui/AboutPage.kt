@@ -131,7 +131,7 @@ class AboutPage(private val context: Context, private var kit: Kit, private val 
         kit.row(badge(res, bg), title, sub, kit.icon("chevron", kit.faint, 16), onClick).apply { minimumHeight = dp(60) }
 
     private fun open(url: String) {
-        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(BrowserView.EXTRA_OWN_LINK, true)) }
         catch (_: Exception) { Toast.makeText(context, context.getString(R.string.no_link_app), Toast.LENGTH_SHORT).show() }
     }
 
